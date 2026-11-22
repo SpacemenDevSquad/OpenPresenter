@@ -22,9 +22,9 @@
 //!   scale with the image height) at which the text fits inside the margins,
 //!   keeping the typed line breaks. Lines are only wrapped when that would
 //!   need a size below the minimum.
-//! - Only the bundled Noto Sans font is used. Nothing is loaded from the
-//!   system, so creating a [`SlideRenderer`] is fast and output is identical
-//!   on every machine (see ADR-0002).
+//! - Fonts: a set of OFL fonts is compiled in ([`BUNDLED_FAMILIES`],
+//!   ADR-0009). Nothing is loaded from the system, so creating a
+//!   [`SlideRenderer`] is fast and output is identical on every machine.
 
 use cosmic_text::{
     Align, Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, SwashCache, Wrap, fontdb,
@@ -32,11 +32,12 @@ use cosmic_text::{
 use model::Slide;
 use std::sync::Arc;
 
-/// The bundled font (Noto Sans Regular, SIL Open Font License 1.1).
-static NOTO_SANS_REGULAR: &[u8] = include_bytes!("../fonts/NotoSans-Regular.ttf");
+mod fonts;
 
-/// Family name of the bundled font, as stored inside the font file.
-const FONT_FAMILY: &str = "Noto Sans";
+pub use fonts::{BUNDLED_FAMILIES, DEFAULT_FAMILY, is_bundled};
+
+/// Family name of the font slides are drawn in.
+const FONT_FAMILY: &str = DEFAULT_FAMILY;
 
 /// Empty space kept around the text, as a fraction of the image width
 /// (left and right) and height (top and bottom).
@@ -108,10 +109,12 @@ impl Default for SlideRenderer {
 }
 
 impl SlideRenderer {
-    /// Creates a renderer that uses only the bundled font.
+    /// Creates a renderer that uses only the bundled fonts.
     pub fn new() -> Self {
         let mut database = fontdb::Database::new();
-        database.load_font_source(fontdb::Source::Binary(Arc::new(NOTO_SANS_REGULAR)));
+        for font in fonts::BUNDLED_FONTS {
+            database.load_font_source(fontdb::Source::Binary(Arc::new(*font)));
+        }
         database.set_sans_serif_family(FONT_FAMILY);
         // A fixed locale keeps line breaking identical on every machine.
         let font_system = FontSystem::new_with_locale_and_db("en-US".to_string(), database);
@@ -383,6 +386,27 @@ mod tests {
                 !inside && image.rgba[index..index + 3] != [0, 0, 0]
             })
         })
+    }
+
+    #[test]
+    fn every_bundled_family_is_loaded() {
+        let renderer = SlideRenderer::new();
+        let database = renderer.font_system.db();
+        for family in BUNDLED_FAMILIES {
+            let query = fontdb::Query {
+                families: &[fontdb::Family::Name(family)],
+                ..fontdb::Query::default()
+            };
+            let id = database.query(&query).expect(family);
+            let face = database.face(id).expect("face exists");
+            assert!(
+                face.families.iter().any(|(name, _)| name == family),
+                "{family} matched {:?}",
+                face.families
+            );
+        }
+        assert!(is_bundled("noto sans"));
+        assert!(!is_bundled("Comic Sans MS"));
     }
 
     #[test]
