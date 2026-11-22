@@ -34,6 +34,10 @@ pub(super) enum Pending {
     DeleteCategory(CategoryId),
     /// Typing a new name for a category.
     RenameCategory(CategoryId),
+    /// Typing a new title for a presentation item.
+    RenameItem(usize),
+    /// "Are you sure?" before removing an item from the presentation.
+    RemoveItem(usize),
 }
 
 /// Songs being added to the library one by one, pausing to ask when a
@@ -221,7 +225,7 @@ impl Controller {
         self.ask_category_and_add(songs);
     }
 
-    /// The + next to an item's title in the grid: adds it to the library.
+    /// ⋯ → Add to Library… next to an item's title: adds it to the library.
     pub fn add_item_to_library(&mut self, item_index: usize) {
         let Some(item) = self.presentation.items.get(item_index) else {
             return;
@@ -505,7 +509,13 @@ impl Controller {
         ui.set_category_dialog_open(true);
     }
 
-    fn open_confirm_dialog(&mut self, title: &str, message: &str, button: &str, pending: Pending) {
+    pub(super) fn open_confirm_dialog(
+        &mut self,
+        title: &str,
+        message: &str,
+        button: &str,
+        pending: Pending,
+    ) {
         self.dialog = Some(pending);
         if let Some(ui) = self.ui.upgrade() {
             ui.set_confirm_title(title.into());
@@ -607,6 +617,10 @@ impl Controller {
         if !confirmed {
             return;
         }
+        if let Some(Pending::RemoveItem(item_index)) = pending {
+            self.apply_item_removal(item_index);
+            return;
+        }
         let Some(database) = self.database() else {
             return;
         };
@@ -654,6 +668,10 @@ impl Controller {
         ui.set_name_dialog_open(false);
         let pending = self.dialog.take();
         if !ok {
+            return;
+        }
+        if let Some(Pending::RenameItem(item_index)) = pending {
+            self.apply_item_rename(item_index, &ui.get_name_dialog_value());
             return;
         }
         if let (Some(Pending::RenameCategory(id)), Some(database)) = (pending, self.database()) {
@@ -776,7 +794,7 @@ impl Controller {
 }
 
 /// "1 song", "3 songs", "0 categories"…
-fn plural(count: u32, noun: &str) -> String {
+pub(super) fn plural(count: u32, noun: &str) -> String {
     match (count, noun) {
         (1, _) => format!("1 {noun}"),
         (_, "category") => format!("{count} categories"),

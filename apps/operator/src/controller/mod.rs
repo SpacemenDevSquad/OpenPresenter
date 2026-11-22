@@ -9,6 +9,7 @@
 //! output's events come back. The operator owns the presentation and its
 //! file.
 
+mod items;
 mod library;
 
 use crate::connection::{Link, LinkEvent};

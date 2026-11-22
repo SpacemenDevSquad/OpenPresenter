@@ -192,6 +192,12 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_add_item_to_library(|index| {
         with_controller(|c| c.add_item_to_library(usize::try_from(index).unwrap_or_default()))
     });
+    ui.on_rename_item(|index| {
+        with_controller(|c| c.rename_item(usize::try_from(index).unwrap_or_default()))
+    });
+    ui.on_remove_item(|index| {
+        with_controller(|c| c.remove_item(usize::try_from(index).unwrap_or_default()))
+    });
     ui.on_library_import(|| with_controller(|c| c.import_library()));
     ui.on_library_export(|| with_controller(|c| c.export_library()));
     ui.on_library_clear(|| with_controller(|c| c.clear_library()));

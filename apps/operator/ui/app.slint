@@ -217,6 +217,8 @@ export component AppWindow inherits Window {
     callback close-song-view();
     callback add-viewed-song();
     callback add-item-to-library(int);
+    callback rename-item(int);
+    callback remove-item(int);
     callback library-import();
     callback library-export();
     callback library-clear();
@@ -450,9 +452,29 @@ export component AppWindow inherits Window {
                                             color: Theme.text;
                                             vertical-alignment: center;
                                         }
-                                        if root.viewing-song == "": IconButton {
-                                            icon: "+";
-                                            clicked => { root.add-item-to-library(item-index); }
+                                        // The item's menu: click ⋯ (or right-click it).
+                                        if root.viewing-song == "": item-menu := ContextMenuArea {
+                                            width: 26px;
+                                            height: 26px;
+                                            Menu {
+                                                MenuItem {
+                                                    title: "Rename…";
+                                                    activated => { root.rename-item(item-index); }
+                                                }
+                                                MenuItem {
+                                                    title: "Add to Library…";
+                                                    activated => { root.add-item-to-library(item-index); }
+                                                }
+                                                MenuSeparator {}
+                                                MenuItem {
+                                                    title: "Remove from Presentation…";
+                                                    activated => { root.remove-item(item-index); }
+                                                }
+                                            }
+                                            IconButton {
+                                                icon: "⋯";
+                                                clicked => { item-menu.show({ x: 0px, y: self.height }); }
+                                            }
                                         }
                                     }
                                     Rectangle {
