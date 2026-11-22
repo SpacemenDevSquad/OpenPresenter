@@ -8,7 +8,7 @@
 //             displays, with "Add display…" (red ring on hover, then a 15 s
 //             confirmation) and Remove.
 //
-// Colours come from the owner's palette (the Theme global). All state lives
+// Colours: mostly black, highlights in the logo gradient (the Theme global). All state lives
 // in Rust; this file only lays it out and reports clicks.
 
 import { ScrollView, Palette } from "std-widgets.slint";
@@ -35,16 +35,24 @@ export struct DisplayData {
 
 export enum ConnectionState { connecting, connected, reconnecting, failed }
 
-// The owner's palette (Adobe Color "My Color Theme"), plus red for "live".
+// Mostly black, with highlights in the app icon's gradient (logo.svg:
+// #3B6BFF blue to #8B5CF6 violet). Red is kept for "live".
 global Theme {
-    out property <color> background: #101D26;
-    out property <color> surface: #0D444F;
-    out property <color> accent: #72A199;
-    out property <color> secondary: #97C5C9;
-    out property <color> text: #FFFFFF;
-    out property <color> muted-text: #97C5C9;
-    out property <color> line: #97C5C9.with-alpha(0.25);
-    out property <color> live: #D93636;
+    out property <color> background: #0B0B10;
+    out property <color> surface: #14141C;
+    out property <color> surface-raised: #1D1D28;
+    out property <color> text: #F2F2F7;
+    out property <color> muted-text: #9A9AB2;
+    out property <color> line: #FFFFFF14;
+    out property <color> accent-blue: #3B6BFF;
+    out property <color> accent-violet: #8B5CF6;
+    // The logo gradient, for selected and primary things.
+    out property <brush> accent: @linear-gradient(135deg, #3B6BFF 0%, #8B5CF6 100%);
+    out property <brush> accent-hover: @linear-gradient(135deg, #5480FF 0%, #9D74F8 100%);
+    out property <brush> accent-pressed: @linear-gradient(135deg, #2F59DB 0%, #7647E0 100%);
+    // A faint version of the gradient, for a selected row.
+    out property <brush> accent-soft: @linear-gradient(135deg, #3B6BFF40 0%, #8B5CF640 100%);
+    out property <color> live: #E5484D;
 }
 
 component ThemeButton inherits Rectangle {
@@ -56,13 +64,13 @@ component ThemeButton inherits Rectangle {
     min-width: label.preferred-width + 28px;
     border-radius: 6px;
     background: !root.enabled ? Theme.surface.with-alpha(0.5)
-        : root.primary ? (touch.pressed ? Theme.accent.darker(0.2) : touch.has-hover ? Theme.accent.brighter(0.1) : Theme.accent)
-        : (touch.has-hover ? Theme.surface.brighter(0.25) : Theme.surface);
+        : root.primary ? (touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent)
+        : (touch.has-hover ? Theme.surface-raised : Theme.surface);
     border-width: root.primary ? 0px : 1px;
     border-color: Theme.line;
     label := Text {
         text: root.text;
-        color: root.enabled ? (root.primary ? Theme.background : Theme.text) : Theme.muted-text.with-alpha(0.5);
+        color: root.enabled ? Theme.text : Theme.muted-text.with-alpha(0.5);
         font-weight: root.primary ? 700 : 400;
         vertical-alignment: center;
         horizontal-alignment: center;
@@ -80,11 +88,11 @@ component TabButton inherits Rectangle {
     height: 34px;
     width: label.preferred-width + 36px;
     border-radius: 6px;
-    background: root.active ? Theme.accent : touch.has-hover ? Theme.background.with-alpha(0.4) : transparent;
+    background: root.active ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
     label := Text {
         text: root.text;
         font-weight: root.active ? 700 : 400;
-        color: root.active ? Theme.background : Theme.text;
+        color: Theme.text;
         vertical-alignment: center;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
@@ -97,7 +105,7 @@ component SlideCard inherits Rectangle {
     background: black;
     border-radius: 5px;
     border-width: root.live ? 3px : touch.has-hover ? 2px : 1px;
-    border-color: root.live ? Theme.live : touch.has-hover ? Theme.accent : Theme.line;
+    border-color: root.live ? Theme.live : touch.has-hover ? Theme.accent-violet : Theme.line;
     clip: true;
     if root.slide.has-thumbnail: Image {
         x: 2px;
@@ -332,7 +340,7 @@ export component AppWindow inherits Window {
                         width: 9px;
                         height: 9px;
                         border-radius: 4.5px;
-                        background: root.connection == ConnectionState.connected ? Theme.accent
+                        background: root.connection == ConnectionState.connected ? Theme.accent-blue
                             : root.connection == ConnectionState.failed ? Theme.live : #E0A100;
                     }
                     Text {
@@ -517,7 +525,7 @@ export component AppWindow inherits Window {
                             Text {
                                 x: 10px;
                                 text: "Displays";
-                                color: Theme.background;
+                                color: Theme.text;
                                 font-weight: 700;
                                 vertical-alignment: center;
                             }
@@ -609,10 +617,10 @@ export component AppWindow inherits Window {
             for display in root.available-displays: Rectangle {
                 height: 48px;
                 border-radius: 6px;
-                background: root.add-dialog-choice == display.label ? Theme.accent.with-alpha(0.35)
-                    : row-touch.has-hover ? Theme.background.with-alpha(0.5) : transparent;
+                background: root.add-dialog-choice == display.label ? Theme.accent-soft
+                    : row-touch.has-hover ? Theme.surface-raised : transparent;
                 border-width: root.add-dialog-choice == display.label ? 1px : 0px;
-                border-color: Theme.accent;
+                border-color: Theme.accent-violet;
                 VerticalLayout {
                     padding-left: 12px;
                     alignment: center;
