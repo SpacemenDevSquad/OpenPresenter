@@ -12,7 +12,6 @@ rust-version = "1.85"
 license = "GPL-3.0-or-later"
 authors = ["OpenPresenter contributors"]
 repository = "https://github.com/SpacemenDevSquad/OpenPresenter"
-homepage = "https://github.com/SpacemenDevSquad/OpenPresenter"
 publish = false
 
 # ---------------------------------------------------------------------------

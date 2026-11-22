@@ -12,7 +12,7 @@ When a phase is done: tick its criteria, tag the release, update `features.md`, 
 
 ---
 
-## Current phase: **Phase 0 — Foundation**
+## Current phase: **Phase 1 — Words on a screen**
 
 ---
 
@@ -50,12 +50,12 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 **Out of scope:** Any real functionality.
 
 **Done when**
-- [x] Workspace builds, passes fmt/clippy/tests/rustdoc locally (verified on Linux)
-- [ ] `cargo build` and `cargo test` pass on all three OSes in CI *(runs once pushed to GitHub)*
-- [ ] CI fails on unformatted code or clippy warnings *(verify with a deliberately bad PR)*
-- [ ] `cargo deny check` passes in CI
+- [x] Workspace builds, passes fmt/clippy/tests/rustdoc locally (verified on Linux and macOS Apple Silicon)
+- [x] `cargo build` and `cargo test` pass on all three OSes in CI
+- [x] CI fails on unformatted code or clippy warnings (verified with a deliberately bad PR)
+- [x] `cargo deny check` passes in CI
 - [x] ADR-0001 records the stack and the two-process architecture
-- [ ] Tagged `v0.0.1`
+- [x] Tagged `v0.0.1`
 
 ---
 

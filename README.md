@@ -17,7 +17,7 @@
 
 OpenPresenter puts song lyrics, scripture, images and video on projectors and screens during worship services. It is built to replace ProPresenter: it launches fast, stays responsive, and runs well on old hardware.
 
-> **Status: pre-alpha / planning.** There is no usable build yet. See [`development_plan.md`](development_plan.md) for where the project is and what comes next.
+> **Status: pre-alpha / planning.** There is no usable build yet. See [`development_plan.md`](docs/development_plan.md) for where the project is and what comes next.
 
 ---
 
@@ -49,7 +49,7 @@ The open-source alternatives are much less developed. OpenPresenter aims to do t
 
 ## What it will do
 
-The full list is in [`features.md`](features.md). In short:
+The full list is in [`features.md`](docs/features.md). In short:
 
 - Show lyric slides on any number of displays, with smooth transitions
 - Play video and show image backgrounds behind text
@@ -133,7 +133,7 @@ cargo deny check        # needs: cargo install cargo-deny
 
 ## Contributing
 
-Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`CLAUDE.md`](CLAUDE.md) first. It holds the development rules for this project, whether you are a person or an AI assistant: code style, testing, documentation and the one-step-at-a-time workflow. The current phase is in [`development_plan.md`](development_plan.md). Please only work on that phase.
+Read [`CONTRIBUTING.md`](docs/CONTRIBUTING.md) and [`CLAUDE.md`](docs/CLAUDE.md) first. It holds the development rules for this project, whether you are a person or an AI assistant: code style, testing, documentation and the one-step-at-a-time workflow. The current phase is in [`development_plan.md`](docs/development_plan.md). Please only work on that phase.
 
 ## License
 
