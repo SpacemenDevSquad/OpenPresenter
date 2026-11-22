@@ -935,6 +935,107 @@ mod tests {
         assert!(!database.remove_display("PJ").expect("removes"));
     }
 
+    /// Builds a 1,000-song library and times searches (Phase 4: "search
+    /// results update as you type with no visible lag"). Run by hand:
+    /// `OPENPRESENTER_BENCH_DB=/path/to/openpresenter.db cargo test -p
+    /// database --release -- --ignored --nocapture benchmark`.
+    #[test]
+    #[ignore = "benchmark; run by hand"]
+    fn benchmark_a_thousand_songs() {
+        let path = std::env::var_os("OPENPRESENTER_BENCH_DB")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| std::env::temp_dir().join("openpresenter-bench.db"));
+        let _ = std::fs::remove_file(&path);
+        let database = Database::open(&path).expect("opens");
+        let words = [
+            "grace",
+            "glory",
+            "holy",
+            "lord",
+            "praise",
+            "amazing",
+            "mercy",
+            "love",
+            "light",
+            "king",
+            "faithful",
+            "hallelujah",
+            "savior",
+            "shepherd",
+            "river",
+            "mountain",
+            "cross",
+            "hope",
+            "peace",
+            "joy",
+            "song",
+            "heart",
+            "soul",
+            "forever",
+            "great",
+            "wonderful",
+        ];
+        let categories = [
+            "Hymns",
+            "Contemporary",
+            "Christmas",
+            "Communion",
+            "Pastor notes",
+        ];
+        let started = std::time::Instant::now();
+        database
+            .in_transaction(|database| {
+                for number in 0..1000_usize {
+                    let word = |offset: usize| words[(number * 7 + offset * 13) % words.len()];
+                    let title = format!("{} {} {number}", word(0), word(1));
+                    let slides = (0..6)
+                        .map(|slide| {
+                            Slide::new(
+                                (0..4)
+                                    .map(|line| {
+                                        format!(
+                                            "{} {} {} {}",
+                                            word(slide + line),
+                                            word(slide * 3 + line),
+                                            word(line + 5),
+                                            word(slide + 9)
+                                        )
+                                    })
+                                    .collect::<Vec<_>>()
+                                    .join("\n"),
+                            )
+                        })
+                        .collect();
+                    database.add_song(
+                        &LibrarySong {
+                            title,
+                            category: Some(categories[number % categories.len()].to_string()),
+                            slides,
+                        },
+                        OnSameTitle::KeepBoth,
+                    )?;
+                }
+                Ok(())
+            })
+            .expect("fills");
+        println!("filled 1000 songs in {:?}", started.elapsed());
+        let started = std::time::Instant::now();
+        let reopened = Database::open(&path).expect("reopens");
+        println!("opened in {:?}", started.elapsed());
+        for query in ["", "g", "gr", "gra", "grace", "grace glo", "holy river 7"] {
+            let started = std::time::Instant::now();
+            let results = reopened
+                .search(query, CategoryFilter::All)
+                .expect("searches");
+            println!(
+                "search {query:?}: {} results in {:?}",
+                results.len(),
+                started.elapsed()
+            );
+        }
+        println!("database at {}", path.display());
+    }
+
     #[test]
     fn a_newer_schema_is_refused_and_changes_by_others_are_noticed() {
         let folder = std::env::temp_dir().join(format!("op-db-test-{}", std::process::id()));
