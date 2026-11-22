@@ -1,29 +1,45 @@
-//! The output window: reacts to keys and finished slide images, and decides
-//! what to fade to.
+//! The output windows: one per assigned display, all showing the same
+//! slide. Reacts to keys and finished slide images, and decides what to
+//! fade to.
 //!
 //! Everything here runs on the window thread, which never draws text: slides
-//! are drawn ahead of time by `prerender`, and this thread only uploads
-//! finished images and starts crossfades. Frames are drawn only while a
-//! crossfade runs (render on demand).
+//! are drawn ahead of time by `prerender` (once per output size), and this
+//! thread only uploads finished images and starts crossfades. Frames are
+//! drawn only while a crossfade runs (render on demand).
+//!
+//! **In sync:** a new slide only starts fading in once its image is ready
+//! for every open window, and every window uses the same start time.
+//!
+//! **Hotplug:** once a second (and right away when a window is moved or
+//! resized by the OS, as macOS does when a display is unplugged) the
+//! connected displays and the config file are checked, and windows are
+//! opened or closed to match. See ADR-0004.
 
 use crate::cli::ShowOptions;
+use crate::config;
+use crate::displays::{self, ConnectedDisplay, Geometry};
 use crate::frame_stats::FrameStats;
-use crate::gpu::{FrameOutcome, Gpu};
+use crate::gpu::{FrameOutcome, Gpu, OutputSurface};
 use crate::prerender::{self, Prerenderer};
 use crate::show::{Screen, Show};
 use model::Slide;
 use slide_render::SlideRenderer;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, KeyEvent, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
 use winit::keyboard::{Key, NamedKey};
 use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowId};
 
-/// Font size of the debug overlay, in physical pixels.
+/// How often connected displays and the config file are checked.
+const CHECK_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Font size of the debug overlay, in logical pixels (scaled up on
+/// high-density displays such as Retina screens).
 const OVERLAY_FONT_SIZE: f32 = 22.0;
 
 /// Messages from other threads to the window thread.
@@ -50,7 +66,10 @@ impl Content {
     }
 }
 
-/// A running crossfade.
+/// A slide drawn at one size.
+type ImageKey = (usize, (u32, u32));
+
+/// A running crossfade, shared by every output.
 #[derive(Debug, Clone, Copy)]
 struct Transition {
     started: Instant,
@@ -68,13 +87,39 @@ impl Transition {
     }
 }
 
-/// Frame-time overlay state, present only with `--debug`.
-struct DebugOverlay {
-    stats: FrameStats,
-    label_renderer: SlideRenderer,
+/// Where the list of displays to use comes from.
+#[derive(Debug, Clone)]
+enum Assignments {
+    /// `--display` flags: fixed for this run.
+    CommandLine(Vec<String>),
+    /// `displays.toml`.
+    ConfigFile(PathBuf),
 }
 
-/// The application before and after its window exists.
+/// One output window on one display.
+struct Output {
+    label: String,
+    geometry: Geometry,
+    surface: OutputSurface,
+    /// What this window's "to" image shows at its current size. `None` for
+    /// a new or resized window still waiting for its image.
+    showing: Option<Content>,
+    /// True if the last frame drawn was part of a crossfade.
+    animating: bool,
+    /// True if a frame was skipped because the window wasn't visible, so it
+    /// must be drawn when the window becomes visible.
+    missed_frame: bool,
+    /// Frame-time statistics, only with `--debug`.
+    stats: Option<FrameStats>,
+}
+
+impl Output {
+    fn window(&self) -> &Arc<Window> {
+        self.surface.window()
+    }
+}
+
+/// The application before and after the event loop starts.
 pub struct App {
     options: ShowOptions,
     slides: Arc<[Slide]>,
@@ -85,26 +130,35 @@ pub struct App {
     pub error: Option<anyhow::Error>,
 }
 
-/// Everything that exists once the window is open.
+/// Everything that exists once the event loop runs. There may be no output
+/// windows at all (nothing assigned or connected).
 struct Running {
-    window: Arc<Window>,
-    gpu: Gpu,
+    /// Created with the first window, since there may be none at startup.
+    gpu: Option<Gpu>,
+    outputs: Vec<Output>,
+    assignments: Assignments,
+    /// Labels of the displays that should have an output, if connected.
+    wanted: Vec<String>,
+    /// Modification time of the config file when it was last read, to
+    /// notice edits. `None` if it didn't exist.
+    config_modified: Option<SystemTime>,
+    /// When displays and the config file are checked next.
+    next_check: Instant,
     prerenderer: Prerenderer,
     show: Show,
     fade: Duration,
-    /// Bumped whenever the output size changes; images from older
-    /// generations have the wrong size.
+    /// Bumped whenever the set of output sizes changes, so the drawing
+    /// thread can skip requests for sizes no longer needed.
     generation: u64,
-    /// Uploaded slide images for the current generation, by slide index.
-    textures: HashMap<usize, wgpu::TextureView>,
-    /// Slides requested from the drawing thread and not yet received.
-    pending: HashSet<usize>,
-    /// What the image being shown (or faded to) contains, and its generation.
-    shown: (Content, u64),
+    /// Uploaded slide images, by slide and size.
+    textures: HashMap<ImageKey, wgpu::TextureView>,
+    /// Images requested from the drawing thread and not yet received.
+    pending: HashSet<ImageKey>,
+    /// What every output shows, or is fading to.
+    shown: Content,
     transition: Option<Transition>,
-    /// True if the last frame drawn was part of a crossfade.
-    animating: bool,
-    debug: Option<DebugOverlay>,
+    /// Draws the `--debug` overlay labels.
+    label_renderer: Option<SlideRenderer>,
     launched: Instant,
     startup_logged: bool,
     /// Dropping this lets the keep-awake thread end.
@@ -112,7 +166,7 @@ struct Running {
 }
 
 impl App {
-    /// Prepares the app. The window opens once the event loop starts.
+    /// Prepares the app. Windows open once the event loop starts.
     pub fn new(
         options: ShowOptions,
         slides: Vec<Slide>,
@@ -130,46 +184,18 @@ impl App {
     }
 
     fn start(&mut self, event_loop: &ActiveEventLoop) -> anyhow::Result<Running> {
-        let monitors: Vec<MonitorHandle> = event_loop.available_monitors().collect();
-        let monitor = monitors
-            .get(self.options.display_index)
-            .cloned()
-            .ok_or_else(|| {
-                anyhow::anyhow!(
-                    "display {} not found: {} display(s) connected. Run with --list-displays to see them",
-                    self.options.display_index,
-                    monitors.len()
-                )
-            })?;
-        tracing::info!(
-            display = self.options.display_index,
-            name = monitor.name().as_deref().unwrap_or("unknown"),
-            "opening output"
-        );
-
-        let window = Arc::new(event_loop.create_window(output_window_attributes(&monitor))?);
-        #[cfg(target_os = "macos")]
-        crate::macos::cover_display(&window)?;
-        window.set_cursor_visible(false);
-
-        tracing::debug!(
-            elapsed_ms = self.launched.elapsed().as_millis(),
-            "window created"
-        );
-        let instance =
-            wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(
-                Box::new(event_loop.owned_display_handle()),
-            ));
-        tracing::debug!(
-            elapsed_ms = self.launched.elapsed().as_millis(),
-            "graphics instance created"
-        );
-        let gpu = Gpu::new(&instance, window.clone())?;
-        tracing::info!(
-            adapter = gpu.adapter_summary(),
-            elapsed_ms = self.launched.elapsed().as_millis(),
-            "graphics ready"
-        );
+        let connected = displays::connected(event_loop);
+        let assignments = if self.options.displays.is_empty() {
+            Assignments::ConfigFile(config::config_path()?)
+        } else {
+            let labels = self
+                .options
+                .displays
+                .iter()
+                .map(|spec| spec.resolve(&connected))
+                .collect::<Result<Vec<_>, _>>()?;
+            Assignments::CommandLine(labels)
+        };
 
         let proxy = self.proxy.clone();
         let prerenderer = Prerenderer::start(self.slides.clone(), move |finished| {
@@ -178,30 +204,38 @@ impl App {
             let _ = proxy.send_event(UserEvent::SlideFinished(finished));
         })?;
 
-        let debug = self.options.debug.then(|| DebugOverlay {
-            stats: FrameStats::new(Instant::now()),
-            label_renderer: SlideRenderer::new(),
-        });
-
         let mut running = Running {
-            window,
-            gpu,
+            gpu: None,
+            outputs: Vec::new(),
+            wanted: Vec::new(),
+            config_modified: None,
+            next_check: Instant::now() + CHECK_INTERVAL,
+            assignments,
             prerenderer,
             show: Show::new(self.slides.len()),
             fade: self.options.fade,
             generation: 0,
             textures: HashMap::new(),
             pending: HashSet::new(),
-            shown: (Content::Black, 0),
+            // Outputs start black, then fade to the first slide.
+            shown: Content::Black,
             transition: None,
-            animating: false,
-            debug,
+            label_renderer: self.options.debug.then(SlideRenderer::new),
             launched: self.launched,
             startup_logged: false,
             _keep_awake: keep_display_awake(),
         };
-        running.update(Instant::now());
-        running.window.request_redraw();
+        if let Assignments::ConfigFile(path) = &running.assignments {
+            running.config_modified = modified_time(path);
+        }
+        running.load_assignments();
+        running.refresh_outputs(event_loop, &connected);
+        if running.outputs.is_empty() {
+            tracing::info!(
+                "no assigned display is connected: nothing is shown. \
+                 Assign one with --assign <screen> <display> (see --list-displays)"
+            );
+        }
         Ok(running)
     }
 
@@ -222,6 +256,17 @@ impl ApplicationHandler<UserEvent> for App {
         }
     }
 
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(running) = &mut self.running else {
+            return;
+        };
+        if Instant::now() >= running.next_check {
+            running.check_for_changes(event_loop);
+            running.next_check = Instant::now() + CHECK_INTERVAL;
+        }
+        event_loop.set_control_flow(ControlFlow::WaitUntil(running.next_check));
+    }
+
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: UserEvent) {
         let Some(running) = &mut self.running else {
             return;
@@ -234,7 +279,7 @@ impl ApplicationHandler<UserEvent> for App {
     fn window_event(
         &mut self,
         event_loop: &ActiveEventLoop,
-        _window_id: WindowId,
+        window_id: WindowId,
         event: WindowEvent,
     ) {
         let Some(running) = &mut self.running else {
@@ -242,8 +287,15 @@ impl ApplicationHandler<UserEvent> for App {
         };
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(size) => running.resized(size.width, size.height),
-            WindowEvent::RedrawRequested => running.redraw(),
+            WindowEvent::Resized(size) => {
+                running.resized(window_id, size.width, size.height);
+                // The OS may have moved the window off a display that was
+                // just unplugged: check now instead of within a second.
+                running.next_check = Instant::now();
+            }
+            WindowEvent::Moved(_) => running.next_check = Instant::now(),
+            WindowEvent::Occluded(false) => running.window_visible(window_id),
+            WindowEvent::RedrawRequested => running.redraw(window_id),
             WindowEvent::KeyboardInput { event, .. }
                 if running.key_pressed(&event) == KeyResult::Quit =>
             {
@@ -288,7 +340,183 @@ fn action_for_key(key: Key<&str>) -> Option<KeyAction> {
     }
 }
 
+/// When a window needs its next frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NextRedraw {
+    /// Right away: a fade is running, or the surface was just rebuilt.
+    Now,
+    /// The frame was skipped because the window wasn't visible (for example
+    /// a projector still waking up). Draw as soon as it is.
+    WhenVisible,
+    /// Nothing more to draw until something changes.
+    Done,
+}
+
+/// Decides when a window needs its next frame, after trying to draw one.
+///
+/// A skipped frame always waits for the window to become visible, even
+/// mid-fade: retrying a hidden window at once would spin the CPU.
+fn next_redraw(outcome: FrameOutcome, animating: bool) -> NextRedraw {
+    match outcome {
+        FrameOutcome::Retry => NextRedraw::Now,
+        FrameOutcome::Skipped => NextRedraw::WhenVisible,
+        FrameOutcome::Presented { .. } if animating => NextRedraw::Now,
+        FrameOutcome::Presented { .. } => NextRedraw::Done,
+    }
+}
+
+/// Which outputs to close and which displays to open outputs on.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct OutputChanges {
+    /// Labels of open outputs to close.
+    close: Vec<String>,
+    /// Labels of displays that need a new output.
+    open: Vec<String>,
+}
+
+/// Works out the changes needed so that exactly the wanted, connected
+/// displays have an output. An output whose display moved or changed size
+/// is closed and opened again, which also re-requests fullscreen on Wayland.
+fn plan_output_changes(
+    wanted: &[String],
+    connected: &[(String, Geometry)],
+    open: &[(String, Geometry)],
+) -> OutputChanges {
+    let target: Vec<&(String, Geometry)> = connected
+        .iter()
+        .filter(|(label, _)| wanted.contains(label))
+        .collect();
+    let close: Vec<String> = open
+        .iter()
+        .filter(|output| !target.contains(output))
+        .map(|(label, _)| label.clone())
+        .collect();
+    let open_after_close: Vec<&String> = open
+        .iter()
+        .map(|(label, _)| label)
+        .filter(|label| !close.contains(label))
+        .collect();
+    let open = target
+        .iter()
+        .map(|(label, _)| label)
+        .filter(|label| !open_after_close.contains(label))
+        .cloned()
+        .collect();
+    OutputChanges { close, open }
+}
+
 impl Running {
+    /// Reads which displays should be used. A broken config file is
+    /// reported and treated as "nothing assigned", so nothing is shown by
+    /// mistake.
+    fn load_assignments(&mut self) {
+        self.wanted = match &self.assignments {
+            Assignments::CommandLine(labels) => labels.clone(),
+            Assignments::ConfigFile(path) => match config::load(path) {
+                Ok(assignments) => assignments.assigned_labels(),
+                Err(error) => {
+                    tracing::error!(%error, "can't use the display assignments; showing nothing");
+                    Vec::new()
+                }
+            },
+        };
+    }
+
+    /// Re-reads the config file if it changed, then matches the output
+    /// windows to the connected displays.
+    fn check_for_changes(&mut self, event_loop: &ActiveEventLoop) {
+        if let Assignments::ConfigFile(path) = &self.assignments {
+            let modified = modified_time(path);
+            if modified != self.config_modified {
+                tracing::info!("display assignments changed");
+                self.config_modified = modified;
+                self.load_assignments();
+            }
+        }
+        let connected = displays::connected(event_loop);
+        self.refresh_outputs(event_loop, &connected);
+    }
+
+    /// Opens and closes output windows so that exactly the wanted,
+    /// connected displays have one.
+    fn refresh_outputs(&mut self, event_loop: &ActiveEventLoop, connected: &[ConnectedDisplay]) {
+        let connected_geometry: Vec<(String, Geometry)> = connected
+            .iter()
+            .map(|display| (display.label.clone(), display.geometry()))
+            .collect();
+        let open_geometry: Vec<(String, Geometry)> = self
+            .outputs
+            .iter()
+            .map(|output| (output.label.clone(), output.geometry))
+            .collect();
+        let changes = plan_output_changes(&self.wanted, &connected_geometry, &open_geometry);
+        if changes == OutputChanges::default() {
+            return;
+        }
+
+        for label in &changes.close {
+            tracing::info!(display = %label, "closing output");
+        }
+        self.outputs
+            .retain(|output| !changes.close.contains(&output.label));
+        for label in &changes.open {
+            let Some(display) = connected.iter().find(|display| &display.label == label) else {
+                continue;
+            };
+            match self.open_output(event_loop, display) {
+                Ok(output) => self.outputs.push(output),
+                Err(error) => tracing::error!(display = %label, "could not open output: {error:#}"),
+            }
+        }
+        self.sizes_changed();
+        self.update(Instant::now());
+    }
+
+    fn open_output(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        target: &ConnectedDisplay,
+    ) -> anyhow::Result<Output> {
+        tracing::info!(display = %target.label, "opening output");
+        let window = Arc::new(event_loop.create_window(output_window_attributes(&target.monitor))?);
+        #[cfg(target_os = "macos")]
+        crate::macos::cover_display(&window, &target.monitor)?;
+        window.set_cursor_visible(false);
+        window.set_visible(true);
+
+        let surface = match &mut self.gpu {
+            Some(gpu) => gpu.create_surface(window.clone())?,
+            None => {
+                let instance = wgpu::Instance::new(
+                    wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(
+                        event_loop.owned_display_handle(),
+                    )),
+                );
+                let (gpu, surface) = Gpu::new(instance, window.clone())?;
+                tracing::info!(
+                    adapter = gpu.adapter_summary(),
+                    elapsed_ms = self.launched.elapsed().as_millis(),
+                    "graphics ready"
+                );
+                self.gpu = Some(gpu);
+                surface
+            }
+        };
+        window.request_redraw();
+        Ok(Output {
+            label: target.label.clone(),
+            geometry: target.geometry(),
+            surface,
+            showing: None,
+            animating: false,
+            missed_frame: false,
+            stats: self
+                .label_renderer
+                .is_some()
+                .then(|| FrameStats::new(Instant::now())),
+        })
+    }
+
     fn key_pressed(&mut self, event: &KeyEvent) -> KeyResult {
         // Ignore auto-repeat so holding a key can't race through a song.
         if event.state != ElementState::Pressed || event.repeat {
@@ -306,41 +534,56 @@ impl Running {
         KeyResult::Continue
     }
 
-    fn resized(&mut self, width: u32, height: u32) {
-        if width == 0 || height == 0 || (width, height) == self.gpu.size() {
+    fn resized(&mut self, window_id: WindowId, width: u32, height: u32) {
+        let Some(gpu) = &self.gpu else {
+            return;
+        };
+        let Some(output) = self
+            .outputs
+            .iter_mut()
+            .find(|output| output.window().id() == window_id)
+        else {
+            return;
+        };
+        if !output.surface.resize(gpu, width, height) {
             return;
         }
-        self.gpu.resize(width, height);
-        // Every image now has the wrong size: draw them again. Until they
-        // arrive, the old image stays up, stretched.
-        self.generation += 1;
-        self.textures.clear();
-        self.pending.clear();
-        tracing::debug!(width, height, "output resized");
+        // Its image now has the wrong size. Until the redrawn one arrives,
+        // the old image stays up, stretched.
+        output.showing = None;
+        output.window().request_redraw();
+        tracing::debug!(display = %output.label, width, height, "output resized");
+        self.sizes_changed();
         self.update(Instant::now());
-        self.window.request_redraw();
+    }
+
+    /// Called when outputs open, close or change size: queued drawings for
+    /// sizes no longer in use can be skipped, and missing ones requested.
+    fn sizes_changed(&mut self) {
+        self.generation += 1;
+        self.pending.clear();
     }
 
     fn slide_finished(&mut self, finished: prerender::Finished) {
         let request = finished.request;
-        if request.generation != self.generation {
-            return;
+        let key = (request.slide_index, (request.width, request.height));
+        if request.generation == self.generation {
+            self.pending.remove(&key);
         }
-        self.pending.remove(&request.slide_index);
         match finished.result {
             Ok(image) => {
                 tracing::debug!(
                     slide = request.slide_index,
+                    width = request.width,
+                    height = request.height,
                     elapsed_ms = finished.elapsed.as_millis(),
                     "slide drawn"
                 );
-                if self
-                    .show
-                    .slides_to_prepare()
-                    .any(|index| index == request.slide_index)
+                if let Some(gpu) = &self.gpu
+                    && self.wanted_images().contains(&key)
+                    && !self.textures.contains_key(&key)
                 {
-                    let view = self.gpu.upload(&image);
-                    self.textures.insert(request.slide_index, view);
+                    self.textures.insert(key, gpu.upload(&image));
                 }
             }
             Err(error) => {
@@ -350,56 +593,97 @@ impl Running {
         self.update(Instant::now());
     }
 
-    /// Starts a crossfade if what should be on screen changed and its image
-    /// is ready, then asks for nearby slides to be drawn.
+    /// The image of `content` at `size`, if it's ready.
+    fn image(&self, content: Content, size: (u32, u32)) -> Option<wgpu::TextureView> {
+        match content {
+            Content::Black => self.gpu.as_ref().map(Gpu::black),
+            Content::Slide(index) => self.textures.get(&(index, size)).cloned(),
+        }
+    }
+
+    /// Starts a crossfade on every output if what should be on screen
+    /// changed and its image is ready everywhere, brings new or resized
+    /// outputs up to date, then asks for nearby slides to be drawn.
     fn update(&mut self, now: Instant) {
         let target = Content::for_screen(self.show.screen());
-        let (shown_content, shown_generation) = self.shown;
-        let up_to_date = shown_content == target
-            && (target == Content::Black || shown_generation == self.generation);
 
-        if !up_to_date {
-            let image = match target {
-                Content::Black => Some(self.gpu.black()),
-                Content::Slide(index) => self.textures.get(&index).cloned(),
-            };
-            // If the image isn't drawn yet, the old one stays up and this
-            // runs again when it arrives.
-            if let Some(image) = image {
-                if shown_content == target {
-                    // Same slide, redrawn for a new size: swap, no fade.
-                    self.gpu.set_images(image.clone(), image);
-                    self.transition = None;
-                } else {
-                    let from = match self.transition {
-                        // Mid-fade: freeze the current mix so the new fade
-                        // starts exactly from what is on screen.
-                        Some(transition) if transition.amount(now) < 1.0 => {
-                            self.gpu.capture(transition.amount(now))
-                        }
-                        _ => self.gpu.to_image(),
-                    };
-                    self.gpu.set_images(from, image);
-                    self.transition = Some(Transition {
-                        started: now,
-                        duration: self.fade,
-                    });
-                }
-                self.shown = (target, self.generation);
-                self.window.request_redraw();
+        if target != self.shown
+            && self
+                .outputs
+                .iter()
+                .all(|output| self.image(target, output.surface.size()).is_some())
+        {
+            let fading_amount = self
+                .transition
+                .map(|transition| transition.amount(now))
+                .filter(|amount| *amount < 1.0);
+            for index in 0..self.outputs.len() {
+                let size = self.outputs[index].surface.size();
+                let (Some(image), Some(gpu)) = (self.image(target, size), &self.gpu) else {
+                    continue;
+                };
+                let output = &mut self.outputs[index];
+                let from = match fading_amount {
+                    // Mid-fade: freeze the current mix so the new fade
+                    // starts exactly from what is on screen.
+                    Some(amount) if output.showing.is_some() => output.surface.capture(gpu, amount),
+                    _ => output.surface.to_image(),
+                };
+                output.surface.set_images(gpu, from, image);
+                output.showing = Some(target);
+                output.window().request_redraw();
             }
+            self.shown = target;
+            self.transition = Some(Transition {
+                started: now,
+                duration: self.fade,
+            });
+        }
+
+        // New or resized outputs: cut straight to what the others show.
+        for index in 0..self.outputs.len() {
+            if self.outputs[index].showing == Some(self.shown) {
+                continue;
+            }
+            let size = self.outputs[index].surface.size();
+            let (Some(image), Some(gpu)) = (self.image(self.shown, size), &self.gpu) else {
+                continue;
+            };
+            let output = &mut self.outputs[index];
+            output.surface.set_images(gpu, image.clone(), image);
+            output.showing = Some(self.shown);
+            output.window().request_redraw();
         }
 
         self.prepare_nearby_slides();
     }
 
-    /// Keeps the current, next and previous slides drawn, and forgets others.
+    /// Every slide image worth having right now: the current, next and
+    /// previous slides at each output size, most urgent first.
+    fn wanted_images(&self) -> Vec<ImageKey> {
+        let mut sizes: Vec<(u32, u32)> = Vec::new();
+        for output in &self.outputs {
+            let size = output.surface.size();
+            if !sizes.contains(&size) {
+                sizes.push(size);
+            }
+        }
+        let mut wanted = Vec::new();
+        for slide_index in self.show.slides_to_prepare() {
+            for size in &sizes {
+                wanted.push((slide_index, *size));
+            }
+        }
+        wanted
+    }
+
+    /// Keeps the wanted images drawn, and forgets the others.
     fn prepare_nearby_slides(&mut self) {
-        let wanted: Vec<usize> = self.show.slides_to_prepare().collect();
-        self.textures.retain(|index, _| wanted.contains(index));
-        let (width, height) = self.gpu.size();
-        for slide_index in wanted {
-            if !self.textures.contains_key(&slide_index) && self.pending.insert(slide_index) {
+        let wanted = self.wanted_images();
+        self.textures.retain(|key, _| wanted.contains(key));
+        for key in wanted {
+            if !self.textures.contains_key(&key) && self.pending.insert(key) {
+                let (slide_index, (width, height)) = key;
                 self.prerenderer.request(prerender::Request {
                     slide_index,
                     width,
@@ -410,31 +694,43 @@ impl Running {
         }
     }
 
-    fn redraw(&mut self) {
+    fn redraw(&mut self, window_id: WindowId) {
         let now = Instant::now();
         let amount = self
             .transition
             .map_or(1.0, |transition| transition.amount(now));
+        let Some(gpu) = &self.gpu else {
+            return;
+        };
+        let label_renderer = &mut self.label_renderer;
+        let Some(output) = self
+            .outputs
+            .iter_mut()
+            .find(|output| output.window().id() == window_id)
+        else {
+            return;
+        };
 
-        if let Some(debug) = &mut self.debug
-            && let Some(label) = debug.stats.take_label(now)
+        if let (Some(stats), Some(renderer)) = (&mut output.stats, label_renderer)
+            && let Some(label) = stats.take_label(now)
         {
-            match debug.label_renderer.render_label(&label, OVERLAY_FONT_SIZE) {
-                Ok(image) => self.gpu.set_overlay(Some(&image)),
+            let font_size = OVERLAY_FONT_SIZE * output.window().scale_factor() as f32;
+            match renderer.render_label(&label, font_size) {
+                Ok(image) => output.surface.set_overlay(gpu, Some(&image)),
                 Err(error) => tracing::warn!(%error, "could not draw debug overlay"),
             }
         }
 
-        let outcome = self.gpu.draw(amount);
+        let outcome = output.surface.draw(gpu, amount);
         let finished = Instant::now();
         let animating = amount < 1.0;
 
         if let FrameOutcome::Presented { waited } = outcome {
-            if let Some(debug) = &mut self.debug {
+            if let Some(stats) = &mut output.stats {
                 let work = (finished - now).saturating_sub(waited);
-                debug.stats.record(finished, work, self.animating);
+                stats.record(finished, work, output.animating);
             }
-            if !self.startup_logged && matches!(self.shown.0, Content::Slide(_)) {
+            if !self.startup_logged && matches!(output.showing, Some(Content::Slide(_))) {
                 self.startup_logged = true;
                 tracing::info!(
                     elapsed_ms = self.launched.elapsed().as_millis(),
@@ -443,15 +739,38 @@ impl Running {
             }
         }
 
-        if animating || outcome == FrameOutcome::Retry {
-            self.window.request_redraw();
-        } else if self.transition.take().is_some() {
-            // Fade done: release the old image.
-            let image = self.gpu.to_image();
-            self.gpu.set_images(image.clone(), image);
+        output.missed_frame = false;
+        match next_redraw(outcome, animating) {
+            NextRedraw::Now => output.window().request_redraw(),
+            NextRedraw::WhenVisible => output.missed_frame = true,
+            NextRedraw::Done => {
+                // Fade done on this output: release the old image.
+                output.surface.settle(gpu);
+            }
         }
-        self.animating = animating;
+        output.animating = animating;
     }
+
+    /// The OS says a window became visible: draw the frame it missed.
+    fn window_visible(&mut self, window_id: WindowId) {
+        if let Some(output) = self
+            .outputs
+            .iter_mut()
+            .find(|output| output.window().id() == window_id)
+            && output.missed_frame
+        {
+            tracing::debug!(display = %output.label, "window visible again, drawing missed frame");
+            output.window().request_redraw();
+        }
+    }
+}
+
+/// When a file was last changed, or `None` if it doesn't exist (or the OS
+/// can't say).
+fn modified_time(path: &std::path::Path) -> Option<SystemTime> {
+    std::fs::metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .ok()
 }
 
 /// Window settings that make the output cover `monitor`.
@@ -464,13 +783,13 @@ impl Running {
 /// because the `macos` module only exists in macOS builds and the docs are
 /// also built on Linux.
 fn output_window_attributes(monitor: &MonitorHandle) -> winit::window::WindowAttributes {
-    let attributes = Window::default_attributes().with_title("OpenPresenter");
+    // Hidden until it is in place, so it never flashes up somewhere else.
+    let attributes = Window::default_attributes()
+        .with_title("OpenPresenter")
+        .with_visible(false);
     if cfg!(target_os = "macos") {
-        attributes
-            .with_decorations(false)
-            .with_resizable(false)
-            .with_position(monitor.position())
-            .with_inner_size(monitor.size())
+        // Placed and sized by `macos::cover_display`.
+        attributes.with_decorations(false).with_resizable(false)
     } else {
         attributes.with_fullscreen(Some(Fullscreen::Borderless(Some(monitor.clone()))))
     }
@@ -509,48 +828,22 @@ fn keep_display_awake() -> mpsc::Sender<()> {
     stop
 }
 
-/// One line describing a display, as printed by `--list-displays`.
-pub fn describe_monitor(index: usize, monitor: &MonitorHandle, is_primary: bool) -> String {
-    let name = monitor.name().unwrap_or_else(|| "Unknown display".into());
-    let size = monitor.size();
-    let position = monitor.position();
-    let refresh = monitor
-        .refresh_rate_millihertz()
-        .map(|millihertz| format!(", {} Hz", (millihertz + 500) / 1000))
-        .unwrap_or_default();
-    let primary = if is_primary { "  [primary]" } else { "" };
-    format!(
-        "{index}: {name}  {}x{} at ({}, {}){refresh}{primary}",
-        size.width, size.height, position.x, position.y
-    )
-}
-
-/// Event-loop handler for `--list-displays`: prints and exits.
-pub struct DisplayLister;
-
-impl ApplicationHandler for DisplayLister {
-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        let primary = event_loop.primary_monitor();
-        let mut count = 0;
-        for (index, monitor) in event_loop.available_monitors().enumerate() {
-            println!(
-                "{}",
-                describe_monitor(index, &monitor, primary.as_ref() == Some(&monitor))
-            );
-            count += 1;
-        }
-        if count == 0 {
-            println!("No displays found.");
-        }
-        event_loop.exit();
-    }
-
-    fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn geometry(x: i32, width: u32) -> Geometry {
+        Geometry {
+            x,
+            y: 0,
+            width,
+            height: 768,
+        }
+    }
+
+    fn labels(labels: &[&str]) -> Vec<String> {
+        labels.iter().map(|label| label.to_string()).collect()
+    }
 
     #[test]
     fn clear_and_black_both_show_black() {
@@ -598,5 +891,96 @@ mod tests {
             duration: Duration::ZERO,
         };
         assert_eq!(transition.amount(start), 1.0);
+    }
+
+    #[test]
+    fn a_skipped_frame_is_redrawn_once_the_window_is_visible() {
+        // Regression: a projector plugged back in stayed black until the
+        // next key press. Its window was still hidden when the slide was
+        // ready, the frame was skipped, and nothing asked for it again.
+        let presented = FrameOutcome::Presented {
+            waited: Duration::ZERO,
+        };
+        assert_eq!(
+            next_redraw(FrameOutcome::Skipped, false),
+            NextRedraw::WhenVisible
+        );
+        // Mid-fade too: retrying a hidden window at once would spin the CPU.
+        assert_eq!(
+            next_redraw(FrameOutcome::Skipped, true),
+            NextRedraw::WhenVisible
+        );
+        assert_eq!(next_redraw(FrameOutcome::Retry, false), NextRedraw::Now);
+        assert_eq!(next_redraw(presented, true), NextRedraw::Now);
+        assert_eq!(next_redraw(presented, false), NextRedraw::Done);
+    }
+
+    #[test]
+    fn nothing_wanted_means_no_outputs() {
+        let connected = vec![("PJ".to_string(), geometry(0, 1024))];
+        assert_eq!(
+            plan_output_changes(&[], &connected, &[]),
+            OutputChanges::default()
+        );
+    }
+
+    #[test]
+    fn opens_only_wanted_connected_displays() {
+        let connected = vec![
+            ("Built-in".to_string(), geometry(0, 3456)),
+            ("PJ".to_string(), geometry(-1024, 1024)),
+        ];
+        assert_eq!(
+            plan_output_changes(&labels(&["PJ", "Hall TV"]), &connected, &[]),
+            OutputChanges {
+                close: vec![],
+                open: labels(&["PJ"]),
+            }
+        );
+    }
+
+    #[test]
+    fn closes_outputs_of_unplugged_or_unassigned_displays() {
+        let connected = vec![("PJ".to_string(), geometry(0, 1024))];
+        let open = vec![
+            ("PJ".to_string(), geometry(0, 1024)),
+            ("TV".to_string(), geometry(1024, 1920)),
+        ];
+        assert_eq!(
+            plan_output_changes(&labels(&["PJ", "TV"]), &connected, &open),
+            OutputChanges {
+                close: labels(&["TV"]),
+                open: vec![],
+            }
+        );
+        assert_eq!(
+            plan_output_changes(&[], &connected, &open[..1]),
+            OutputChanges {
+                close: labels(&["PJ"]),
+                open: vec![],
+            }
+        );
+    }
+
+    #[test]
+    fn reopens_an_output_whose_display_moved_or_resized() {
+        let open = vec![("PJ".to_string(), geometry(0, 1024))];
+        let connected = vec![("PJ".to_string(), geometry(0, 1920))];
+        assert_eq!(
+            plan_output_changes(&labels(&["PJ"]), &connected, &open),
+            OutputChanges {
+                close: labels(&["PJ"]),
+                open: labels(&["PJ"]),
+            }
+        );
+    }
+
+    #[test]
+    fn unchanged_outputs_are_left_alone() {
+        let both = vec![("PJ".to_string(), geometry(0, 1024))];
+        assert_eq!(
+            plan_output_changes(&labels(&["PJ"]), &both, &both),
+            OutputChanges::default()
+        );
     }
 }

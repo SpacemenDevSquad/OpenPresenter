@@ -7,22 +7,54 @@
 //! a borderless window sized to the display and raised above the menu bar,
 //! the way presentation apps do it. See ADR-0003.
 //!
+//! It also reads displays' real names (winit only offers a model number).
+//!
 //! This is the only module in the output engine that uses `unsafe`.
 
 // Needed to turn winit's raw view pointer into an AppKit reference.
 #![allow(unsafe_code)]
 
 use anyhow::{Context, bail};
-use objc2_app_kit::{NSMainMenuWindowLevel, NSView, NSWindowCollectionBehavior};
+use objc2_app_kit::{NSMainMenuWindowLevel, NSScreen, NSView, NSWindowCollectionBehavior};
+use winit::monitor::MonitorHandle;
+use winit::platform::macos::MonitorHandleExtMacOS;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
 
-/// Raises `window` above the menu bar and Dock, keeps it on its display
-/// across Space switches, and sizes it to exactly cover the display it is on.
+/// The display's name as shown in System Settings, for example "Built-in
+/// Retina Display". `None` if macOS no longer lists the display.
 ///
-/// The window must be borderless and already placed on the target display.
-/// Must be called on the main thread (winit creates windows there).
-pub fn cover_display(window: &Window) -> anyhow::Result<()> {
+/// Must be called on the main thread.
+pub fn display_name(monitor: &MonitorHandle) -> Option<String> {
+    let screen = ns_screen(monitor)?;
+    // SAFETY: a plain getter, available since macOS 10.15 (we need 11). objc2
+    // marks it `unsafe` only because the binding hasn't been audited.
+    let name = unsafe { screen.localizedName() };
+    Some(name.to_string())
+}
+
+/// AppKit's screen object for `monitor`, or `None` if it's not connected.
+///
+/// The reference is only valid until the main thread next handles events,
+/// so it must not be stored. Must be called on the main thread.
+fn ns_screen(monitor: &MonitorHandle) -> Option<&NSScreen> {
+    let screen = monitor.ns_screen()?;
+    // SAFETY: winit found this NSScreen in AppKit's own screen list, which
+    // keeps it alive while the display is connected. Display changes are
+    // processed on the main thread, where we are, so it can't be released
+    // while the caller uses it, as long as it isn't kept past this event.
+    unsafe { screen.cast::<NSScreen>().as_ref() }
+}
+
+/// Raises `window` above the menu bar and Dock, keeps it on its display
+/// across Space switches, and sizes it to exactly cover `monitor`.
+///
+/// The frame comes straight from AppKit's screen for `monitor`, not from
+/// winit's display position: on macOS winit reports positions in points but
+/// treats them as pixels, which put windows for displays to the right of a
+/// Retina screen on the wrong display. The window must be borderless. Must
+/// be called on the main thread (winit creates windows there).
+pub fn cover_display(window: &Window, monitor: &MonitorHandle) -> anyhow::Result<()> {
     let RawWindowHandle::AppKit(handle) = window
         .window_handle()
         .context("could not get the window handle")?
@@ -52,9 +84,7 @@ pub fn cover_display(window: &Window) -> anyhow::Result<()> {
         );
     }
     // Cover the whole display, including the strip the menu bar uses.
-    let screen = ns_window
-        .screen()
-        .context("the output window is not on any display")?;
+    let screen = ns_screen(monitor).context("the display is no longer connected")?;
     ns_window.setFrame_display(screen.frame(), true);
     Ok(())
 }

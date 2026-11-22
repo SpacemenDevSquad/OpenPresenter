@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 2 — Many displays**
+## Current phase: **Phase 3 — Protocol & operator window**
 
 ---
 
@@ -124,9 +124,11 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Out of scope:** Different content per screen (all screens show the same thing for now), UI for assignment (config file + CLI is fine).
 
 **Done when**
-- [ ] Same slide shows on 3+ displays at once with in-sync transitions
-- [ ] Unplugging and replugging a display restores its output without restarting
-- [ ] Tagged `v0.2.0`
+- [x] Same slide shows on 3+ displays at once with in-sync transitions. *Tested on macOS (M1 Pro): built-in 120 Hz screen, 75 Hz projector and 60 Hz AirPlay TV, all showing the same blend mid-fade. Fades run at the slowest display's rate (see ADR-0004).*
+- [x] Unplugging and replugging a display restores its output without restarting. *Tested by the owner on macOS with a projector: the slide comes back on its own.*
+- [x] Tagged `v0.2.0` (pre-release, tagged by the owner when this phase is merged)
+
+*Pre-release testing was on macOS only. The Wayland fullscreen-on-output behaviour and the Windows and Linux display names are built but not yet run there; they are covered by public release testing (Phase 10).*
 
 ---
 

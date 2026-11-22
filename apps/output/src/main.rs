@@ -21,6 +21,9 @@
 
 mod app;
 mod cli;
+mod commands;
+mod config;
+mod displays;
 mod frame_stats;
 mod gpu;
 #[cfg(target_os = "macos")]
@@ -52,7 +55,11 @@ fn main() -> ExitCode {
             println!("openpresenter-output {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
-        cli::Action::ListDisplays => list_displays(),
+        cli::Action::ListDisplays => run_job(commands::Job::ListDisplays),
+        cli::Action::Assign { screen, display } => {
+            run_job(commands::Job::Assign { screen, display })
+        }
+        cli::Action::Unassign { display } => run_job(commands::Job::Unassign { display }),
         cli::Action::Show(options) => show(options, launched),
     };
 
@@ -65,10 +72,13 @@ fn main() -> ExitCode {
     }
 }
 
-fn list_displays() -> anyhow::Result<()> {
+/// Runs a command that does one job and exits (it needs an event loop to
+/// see the displays).
+fn run_job(job: commands::Job) -> anyhow::Result<()> {
     let event_loop = EventLoop::new().context("could not connect to the window system")?;
-    event_loop.run_app(&mut app::DisplayLister)?;
-    Ok(())
+    let mut handler = commands::RunJob::new(job);
+    event_loop.run_app(&mut handler)?;
+    handler.result
 }
 
 /// Logs to stderr. `--debug` raises our own crates to debug level; other

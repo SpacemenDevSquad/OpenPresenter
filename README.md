@@ -17,7 +17,7 @@
 
 OpenPresenter puts song lyrics, scripture, images and video on projectors and screens during worship services. It is built to replace ProPresenter: it launches fast, stays responsive, and runs well on old hardware.
 
-> **Status: pre-alpha.** The output engine can show slides from a text file (Phase 1). There is no operator window yet. See [`development_plan.md`](docs/development_plan.md) for where the project is and what comes next.
+> **Status: pre-alpha.** The output engine can show slides from a text file on any number of displays (Phases 1–2). There is no operator window yet. See [`development_plan.md`](docs/development_plan.md) for where the project is and what comes next.
 
 ---
 
@@ -116,11 +116,14 @@ docs/
 
 ```sh
 cargo build --release
-cargo run --release -p output -- --list-displays                  # see the displays
-cargo run --release -p output -- docs/samples/amazing-grace.txt  # show slides on display 0
+cargo run --release -p output -- --list-displays                   # see the displays
+cargo run --release -p output -- --assign Audience "SHARP DLP PJ"  # choose where to show
+cargo run --release -p output -- docs/samples/amazing-grace.txt   # show slides
 ```
 
-The output engine goes fullscreen on the chosen display:
+**Nothing is shown until you choose a display.** Displays are put on named *screens* (such as "Audience") with `--assign <screen> <display>`, using the display's number or name from `--list-displays`. Assignments are saved in `displays.toml` in your settings folder (`--list-displays` prints where), and you can also edit that file by hand. `--unassign <display>` removes one. For a one-off run without saving anything, use `--display <display>`, repeated for several displays.
+
+The output goes fullscreen on every assigned display, and all of them show the same slide with fades in sync. If an assigned display is unplugged, its output closes; when it is plugged back in, or newly assigned while running, the output comes back within a second.
 
 | Key | Action |
 |---|---|
@@ -132,7 +135,7 @@ The output engine goes fullscreen on the chosen display:
 
 Presentation clickers work too: most send Page Down / Page Up, and their "blank screen" button sends `.` or `B`.
 
-Options: `--display N` picks the display, `--fade-ms N` sets the crossfade length (0 = cut, default 500) and `--debug` shows frame times on screen. Run with `--help` for details.
+Other options: `--fade-ms N` sets the crossfade length (0 = cut, default 500) and `--debug` shows frame times on screen. Run with `--help` for details.
 
 A slide file is plain text, and a blank line starts a new slide. The operator app (`cargo run -p operator`) is still a placeholder until Phase 3. GStreamer will only be needed starting with the video phase; setup instructions will be added then.
 
