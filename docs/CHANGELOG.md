@@ -14,6 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Hotplug: once a second the engine checks the connected displays and `displays.toml`, and opens, closes or recreates output windows to match.
 - ADR-0004: display assignment, config file and hotplug.
 
+### Known limitations
+- With displays at different refresh rates, fades run at the slowest display's rate (for example 60 fps on a 120 Hz screen). Fades stay in sync.
+
 ### Changed
 - **Nothing is shown until a display is assigned.** Before, the output defaulted to display 0. Now, with no assignment and no `--display`, it shows nothing and waits.
 - The debug overlay scales with the display's pixel density.

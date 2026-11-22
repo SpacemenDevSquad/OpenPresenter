@@ -80,3 +80,4 @@ Displays are matched by **label**:
 - On Windows and Linux, moving a display to another connector changes its label, so it must be assigned again.
 - Two identical displays are told apart only by their order. If the OS reorders them, their assignments swap. That matters only if they belong to different screens.
 - Phase 3 can keep this file and edit it through the protocol.
+- **Fades run at the slowest display's refresh rate.** Every window is drawn from the one window thread with vsync, so each frame waits for each display in turn. With a 120 Hz, a 75 Hz and a 60 Hz display, all three fade at 60 fps. Fades stay in sync and meet the 60 fps budget, but a display faster than the slowest gets slightly uneven frame timing during fades. Measured on an M1 Pro: a 75 Hz projector's worst frame was ~21 ms instead of ~13 ms. The owner accepted this for Phase 2. Drawing each window on its own thread is listed under Future in `features.md`.

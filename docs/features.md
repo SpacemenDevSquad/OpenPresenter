@@ -32,6 +32,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Text styling: font, size, color, alignment, outline, shadow | P8 |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |
 | ⬜ | Per-screen looks (e.g. the stage screen shows text only) | Future |
+| ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) | Future |
 | ⬜ | Alpha-keyed output for livestream lower thirds | Future |
 | ⬜ | NDI output | Future |
 | ⬜ | Syphon (macOS) / Spout (Windows) output | Future |
