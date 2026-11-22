@@ -79,10 +79,10 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 **Out of scope:** Operator UI, multiple displays, styling, backgrounds, video, saving anything.
 
 **Done when**
-- [ ] Runs on macOS (Intel + Apple Silicon), Windows and Linux
-- [ ] Holds 60 fps through crossfades on potato hardware
-- [ ] Meets the launch and idle budgets above
-- [ ] Tested on the church iMac Pro with the real projector
+- [ ] Runs on macOS (Intel + Apple Silicon), Windows and Linux. *Progress: runs on macOS Apple Silicon (M1 Pro). Intel macOS builds; Windows and Linux pass clippy but haven't been run yet.*
+- [ ] Holds 60 fps through crossfades on potato hardware. *Progress: steady 75 fps on a 75 Hz projector from an M1 Pro, ~0.3 ms of work per frame. Potato hardware not tested yet.*
+- [ ] Meets the launch and idle budgets above. *Progress: on an M1 Pro, the first slide is on screen ~290 ms after launch and idle CPU is 0%. Not yet measured on reference hardware.*
+- [ ] Tested on the church iMac Pro with the real projector. *Progress: the owner tested on a MacBook Pro with a projector (2026-11-22): keys, clicker and keep-awake work.*
 - [ ] Tagged `v0.1.0`
 
 ---
