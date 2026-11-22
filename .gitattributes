@@ -9,3 +9,5 @@
 *.mp4 binary
 *.mov binary
 *.pro binary
+*.ttf binary
+*.otf binary
