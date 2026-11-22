@@ -22,7 +22,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Next / previous slide from the keyboard | P1 |
 | ✅ | Crossfade transition between slides (configurable length, can be set to cut) | P1 |
 | 🚧 | Steady 60 fps transitions on low-end hardware (smooth on Apple Silicon; reference hardware is checked before the first public release) | P1 |
-| ✅ | Clear text (keep background), clear all, and black screen (until backgrounds arrive in P8, all three show black) | P1 |
+| ✅ | Clear text (keep background), clear all, and black screen (until backgrounds arrive in P8, all three show black; buttons and keys removed in P3 at the owner's request, to return as macro commands) | P1 |
 | ✅ | Render on demand: near-zero CPU/GPU when nothing is changing | P1 |
 | ✅ | Keep the display awake during a show (no screensaver or sleep) | P1 |
 | ✅ | Output to **any number** of connected displays at the same time | P2 |
@@ -32,6 +32,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Text styling: font, size, color, alignment, outline, shadow | P8 |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |
 | ⬜ | Per-screen looks (e.g. the stage screen shows text only) | Future |
+| ⬜ | Macros: user-programmed actions in the Show sidebar, including clear and black | Future |
 | ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) | Future |
 | ⬜ | Alpha-keyed output for livestream lower thirds | Future |
 | ⬜ | NDI output | Future |

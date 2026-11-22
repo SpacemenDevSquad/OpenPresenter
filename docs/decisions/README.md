@@ -26,3 +26,4 @@ Write an ADR when you:
 | [0004](0004-display-assignment-and-hotplug.md) | Display assignment, config file and hotplug | Accepted |
 | [0005](0005-protocol-and-operator.md) | Protocol, local socket and the operator app | Accepted |
 | [0006](0006-opp-presentation-file-format.md) | The `.opp` presentation file format | Accepted |
+| [0007](0007-safe-display-adding.md) | Safe display adding: trial period, red ring and a ✕ | Accepted |

@@ -144,10 +144,11 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - `Esc` no longer quits the output engine. Closing the output is the operator's job, so a stray key press during a service can't take the projector down.
 - **Presentation files (`.opp`):** the app's own file type, one self-contained file per presentation (no central database). It holds a list of items (such as songs), each with its slides. The slide data is compressed as small as possible, and the container is designed so images and video can be stored in it later. File menu: New, Open, Save, Save As, and Import Text (a `.txt` file becomes a new item). The operator owns presentations and sends them to the output; the output never opens files.
 - Slint operator window with three tabs:
-  - **Show:** previews of every slide (scaled-down cached images), click or keys to go live, Clear / Black buttons, live indicator. Right sidebar: on top, a preview of what one display shows, with arrow buttons to switch displays; below it, a "Macros" area marked "coming soon" (macros come later).
+  - **Show:** previews of every slide (scaled-down cached images), click or keys to go live, live indicator. No Clear / Black buttons (the owner moved clear and black to macros, later). Right sidebar: on top, a preview of what one display shows, with arrow buttons to switch displays; below it, a "Macros" area marked "coming soon" (macros come later).
   - **Edit:** a placeholder, to be designed in Phase 4.
-  - **Settings:** categories in a right sidebar. The first category is **Displays**, which replaces the Phase 2 command-line display assignment.
-- Keyboard shortcuts for live control, in the operator and on the output windows (except `Esc`)
+  - **Settings:** categories in a **left** sidebar. The first category is **Displays**: a list of added displays with Remove buttons, and **Add display…**, which rings the pointed-at display in red and then asks for confirmation within 15 seconds (ADR-0007). It replaces the Phase 2 command-line display assignment.
+- **Display safety** (ADR-0007): a display added without confirmation is removed again by the output engine after 15 seconds, and moving the mouse over an output window shows a ✕ that removes that display. No combination of settings can lock the user out.
+- Keyboard shortcuts for live control (next and previous, including clicker Page Down / Page Up), in the operator and on the output windows. `Esc`, C, B and `.` do nothing
 - The output engine's command line shrinks to `--list-displays`, `--debug` and `--help`; everything else goes through the protocol
 
 **Out of scope:** Library, editing, playlist editing (reordering or removing items), macros, networking beyond the local machine.
