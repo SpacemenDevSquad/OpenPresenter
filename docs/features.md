@@ -27,7 +27,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Keep the display awake during a show (no screensaver or sleep) | P1 |
 | ✅ | Output to **any number** of connected displays at the same time | P2 |
 | ✅ | Logical *screens* (e.g. "Audience") assigned to one or more physical displays | P2 |
-| 🚧 | Hotplug: detect displays connecting/disconnecting and restore assignments (built; physical unplug test pending) | P2 |
+| ✅ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
 | ✅ | Remember display assignments between launches | P2 |
 | ⬜ | Text styling: font, size, color, alignment, outline, shadow | P8 |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |

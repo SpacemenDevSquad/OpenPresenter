@@ -6,7 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Added — Phase 2: Many displays (in progress)
+## [0.2.0] — 2026-11-22 — Phase 2: Many displays (pre-release)
+
+Tested by hand on macOS Apple Silicon (M1 Pro) with three displays: the built-in screen, a projector and an AirPlay TV. That includes unplugging and replugging the projector. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+### Added
 - Output on any number of displays at once: one window per display, sharing one GPU device. Fades start together on every display.
 - Displays go by their real names (on macOS, the names from System Settings). Identical names are numbered (`LG TV #2`).
 - Named screens (such as "Audience") saved in a hand-editable `displays.toml` in the OS settings folder: `--assign <screen> <display>`, `--unassign <display>`, and `--list-displays` shows the assignments.
