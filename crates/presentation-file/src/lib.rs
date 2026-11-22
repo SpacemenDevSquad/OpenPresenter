@@ -1,4 +1,4 @@
-//! # OpenPresenter presentation files (`.opp`)
+//! # OpenPresenter presentation files (`.opp`) and library files (`.oplib`)
 //!
 //! Reads and writes OpenPresenter's own file type: one self-contained file
 //! per presentation, as small as possible, so it is easy to send to other
@@ -12,6 +12,9 @@
 //! `postcard` and compressed with Brotli at its highest quality. Later
 //! versions add sections for images and video, stored as-is.
 //!
+//! Library files (`.oplib`, ADR-0008) use the same container with their own
+//! magic, `OPENPLIB`, and a [`model::Library`] as the data.
+//!
 //! Also imports plain-text slides (a blank line starts a new slide).
 //!
 //! ## Boundaries
@@ -20,7 +23,9 @@
 //! - Used by the operator only. The output engine never opens files
 //!   (ADR-0005).
 
-use model::{Item, Presentation};
+use model::{Item, Library, Presentation};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -30,8 +35,14 @@ pub const EXTENSION: &str = "opp";
 /// The format version this build reads and writes.
 pub const FORMAT_VERSION: u16 = 1;
 
+/// File extension of library files, without the dot.
+pub const LIBRARY_EXTENSION: &str = "oplib";
+
 /// First bytes of every `.opp` file.
 const MAGIC: &[u8; 8] = b"OPENPRES";
+
+/// First bytes of every `.oplib` file (ADR-0008).
+const LIBRARY_MAGIC: &[u8; 8] = b"OPENPLIB";
 
 /// Size of the fixed header before the section table.
 const HEADER_SIZE: usize = 12;
@@ -39,8 +50,8 @@ const HEADER_SIZE: usize = 12;
 /// Size of one section table entry.
 const SECTION_ENTRY_SIZE: usize = 24;
 
-/// Section kind: the presentation data.
-const KIND_PRESENTATION: u16 = 1;
+/// Section kind: the file's data (the presentation, or the library).
+const KIND_DATA: u16 = 1;
 
 /// Section encoding: stored as-is.
 const ENCODING_STORED: u16 = 0;
@@ -73,9 +84,12 @@ pub enum FileError {
     /// The file doesn't start like an `.opp` file.
     #[error("this is not an OpenPresenter presentation (.opp) file")]
     NotAPresentation,
+    /// The file doesn't start like an `.oplib` file.
+    #[error("this is not an OpenPresenter library (.oplib) file")]
+    NotALibrary,
     /// The file was saved by a newer OpenPresenter.
     #[error(
-        "this presentation was saved by a newer OpenPresenter (file format {found}); \
+        "this file was saved by a newer OpenPresenter (file format {found}); \
          this version reads format {FORMAT_VERSION}. Please update OpenPresenter"
     )]
     NewerVersion {
@@ -83,25 +97,66 @@ pub enum FileError {
         found: u16,
     },
     /// The file is damaged or incomplete.
-    #[error("the presentation file is damaged: {0}")]
+    #[error("the file is damaged: {0}")]
     Damaged(String),
-    /// The presentation couldn't be encoded.
-    #[error("could not encode the presentation: {0}")]
+    /// The data couldn't be encoded.
+    #[error("could not encode the file: {0}")]
     Encode(String),
 }
 
 /// Encodes a presentation as the bytes of a `.opp` file.
 pub fn encode(presentation: &Presentation) -> Result<Vec<u8>, FileError> {
-    let data =
-        postcard::to_stdvec(presentation).map_err(|error| FileError::Encode(error.to_string()))?;
+    encode_container(MAGIC, presentation)
+}
+
+/// Reads a presentation from the bytes of a `.opp` file.
+pub fn decode(bytes: &[u8]) -> Result<Presentation, FileError> {
+    decode_container(MAGIC, bytes, FileError::NotAPresentation)
+}
+
+/// Saves a presentation. Writes a temporary file next to `path` and renames
+/// it over the old one, so a crash never leaves half a file.
+pub fn save(path: &Path, presentation: &Presentation) -> Result<(), FileError> {
+    write_atomically(path, &encode(presentation)?)
+}
+
+/// Opens a presentation file.
+pub fn load(path: &Path) -> Result<Presentation, FileError> {
+    decode(&read_file(path)?)
+}
+
+/// Encodes a whole library as the bytes of a `.oplib` file (ADR-0008).
+pub fn encode_library(library: &Library) -> Result<Vec<u8>, FileError> {
+    encode_container(LIBRARY_MAGIC, library)
+}
+
+/// Reads a library from the bytes of a `.oplib` file.
+pub fn decode_library(bytes: &[u8]) -> Result<Library, FileError> {
+    decode_container(LIBRARY_MAGIC, bytes, FileError::NotALibrary)
+}
+
+/// Exports a library to a `.oplib` file, atomically like [`save`].
+pub fn save_library(path: &Path, library: &Library) -> Result<(), FileError> {
+    write_atomically(path, &encode_library(library)?)
+}
+
+/// Opens a `.oplib` library file.
+pub fn load_library(path: &Path) -> Result<Library, FileError> {
+    decode_library(&read_file(path)?)
+}
+
+/// Writes the container from ADR-0006: header, one data section (postcard,
+/// then Brotli).
+fn encode_container<T: Serialize>(magic: &[u8; 8], value: &T) -> Result<Vec<u8>, FileError> {
+    let data = postcard::to_stdvec(value).map_err(|error| FileError::Encode(error.to_string()))?;
     let compressed = compress(&data).map_err(|error| FileError::Encode(error.to_string()))?;
 
     let data_offset = (HEADER_SIZE + SECTION_ENTRY_SIZE) as u64;
     let mut bytes = Vec::with_capacity(data_offset as usize + compressed.len());
-    bytes.extend_from_slice(MAGIC);
+    bytes.extend_from_slice(magic);
     bytes.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
     bytes.extend_from_slice(&1u16.to_le_bytes());
-    bytes.extend_from_slice(&KIND_PRESENTATION.to_le_bytes());
+    bytes.extend_from_slice(&KIND_DATA.to_le_bytes());
     bytes.extend_from_slice(&ENCODING_BROTLI.to_le_bytes());
     bytes.extend_from_slice(&0u32.to_le_bytes());
     bytes.extend_from_slice(&data_offset.to_le_bytes());
@@ -110,10 +165,15 @@ pub fn encode(presentation: &Presentation) -> Result<Vec<u8>, FileError> {
     Ok(bytes)
 }
 
-/// Reads a presentation from the bytes of a `.opp` file.
-pub fn decode(bytes: &[u8]) -> Result<Presentation, FileError> {
-    if bytes.len() < HEADER_SIZE || &bytes[..8] != MAGIC {
-        return Err(FileError::NotAPresentation);
+/// Reads the container from ADR-0006. `wrong_file` is returned when the
+/// magic doesn't match (a different kind of file).
+fn decode_container<T: DeserializeOwned>(
+    magic: &[u8; 8],
+    bytes: &[u8],
+    wrong_file: FileError,
+) -> Result<T, FileError> {
+    if bytes.len() < HEADER_SIZE || &bytes[..8] != magic {
+        return Err(wrong_file);
     }
     let version = read_u16(bytes, 8);
     if version > FORMAT_VERSION {
@@ -128,7 +188,7 @@ pub fn decode(bytes: &[u8]) -> Result<Presentation, FileError> {
         return Err(FileError::Damaged("the section table is cut off".into()));
     }
 
-    let mut presentation = None;
+    let mut value = None;
     for index in 0..section_count {
         let entry = HEADER_SIZE + index * SECTION_ENTRY_SIZE;
         let kind = read_u16(bytes, entry);
@@ -147,7 +207,7 @@ pub fn decode(bytes: &[u8]) -> Result<Presentation, FileError> {
             .map(|end| &bytes[offset as usize..end as usize])
             .ok_or_else(|| FileError::Damaged(format!("section {index} is cut off")))?;
         match kind {
-            KIND_PRESENTATION if presentation.is_none() => {
+            KIND_DATA if value.is_none() => {
                 let data = match encoding {
                     ENCODING_BROTLI => decompress(section)?,
                     ENCODING_STORED => section.to_vec(),
@@ -157,26 +217,32 @@ pub fn decode(bytes: &[u8]) -> Result<Presentation, FileError> {
                         )));
                     }
                 };
-                let decoded: Presentation = postcard::from_bytes(&data).map_err(|error| {
-                    FileError::Damaged(format!("the presentation data can't be read ({error})"))
+                let decoded: T = postcard::from_bytes(&data).map_err(|error| {
+                    FileError::Damaged(format!("the data can't be read ({error})"))
                 })?;
-                presentation = Some(decoded);
+                value = Some(decoded);
             }
-            KIND_PRESENTATION => {
-                return Err(FileError::Damaged("two presentation sections".into()));
+            KIND_DATA => {
+                return Err(FileError::Damaged("two data sections".into()));
             }
             other => {
                 return Err(FileError::Damaged(format!("unknown section kind {other}")));
             }
         }
     }
-    presentation.ok_or_else(|| FileError::Damaged("no presentation section".into()))
+    value.ok_or_else(|| FileError::Damaged("no data section".into()))
 }
 
-/// Saves a presentation. Writes a temporary file next to `path` and renames
-/// it over the old one, so a crash never leaves half a file.
-pub fn save(path: &Path, presentation: &Presentation) -> Result<(), FileError> {
-    let bytes = encode(presentation)?;
+fn read_file(path: &Path) -> Result<Vec<u8>, FileError> {
+    std::fs::read(path).map_err(|source| FileError::Io {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+/// Writes a temporary file next to `path` and renames it over the old one,
+/// so a crash never leaves half a file.
+fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), FileError> {
     let io_error = |source| FileError::Io {
         path: path.to_path_buf(),
         source,
@@ -189,15 +255,6 @@ pub fn save(path: &Path, presentation: &Presentation) -> Result<(), FileError> {
         let _ = std::fs::remove_file(&temporary);
         io_error(source)
     })
-}
-
-/// Opens a presentation file.
-pub fn load(path: &Path) -> Result<Presentation, FileError> {
-    let bytes = std::fs::read(path).map_err(|source| FileError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    decode(&bytes)
 }
 
 /// Makes an item from plain text: a blank line starts a new slide.
@@ -303,7 +360,7 @@ mod tests {
         assert_eq!(&bytes[..8], b"OPENPRES");
         assert_eq!(read_u16(&bytes, 8), 1, "format version");
         assert_eq!(read_u16(&bytes, 10), 1, "one section");
-        assert_eq!(read_u16(&bytes, 12), KIND_PRESENTATION);
+        assert_eq!(read_u16(&bytes, 12), KIND_DATA);
         assert_eq!(read_u16(&bytes, 14), ENCODING_BROTLI);
         assert_eq!(read_u64(&bytes, 20), 36, "data starts after header + table");
         assert_eq!(read_u64(&bytes, 28) as usize, bytes.len() - 36);
@@ -392,6 +449,60 @@ mod tests {
         assert_eq!(item.title, "How Great Thou Art");
         assert_eq!(item.slides.len(), 2);
         let _ = std::fs::remove_dir_all(folder);
+    }
+
+    /// The library stored in `tests/fixtures/library-v1.oplib`.
+    fn sample_library() -> Library {
+        Library {
+            categories: vec!["Hymns".into(), "Empty".into()],
+            songs: vec![
+                model::LibrarySong {
+                    title: "Amazing Grace".into(),
+                    category: Some("Hymns".into()),
+                    slides: model::slides_from_text(AMAZING_GRACE),
+                },
+                model::LibrarySong {
+                    title: "Welcome".into(),
+                    category: None,
+                    slides: vec![Slide::new("Welcome!")],
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn libraries_round_trip() {
+        let library = sample_library();
+        let bytes = encode_library(&library).expect("encodes");
+        assert_eq!(&bytes[..8], b"OPENPLIB");
+        assert_eq!(decode_library(&bytes).expect("decodes"), library);
+    }
+
+    #[test]
+    fn presentations_and_libraries_are_not_confused() {
+        let presentation = encode(&sample()).expect("encodes");
+        let library = encode_library(&sample_library()).expect("encodes");
+        assert!(matches!(
+            decode_library(&presentation),
+            Err(FileError::NotALibrary)
+        ));
+        assert!(matches!(decode(&library), Err(FileError::NotAPresentation)));
+    }
+
+    /// Library files exported today must import in every later version.
+    #[test]
+    fn opens_the_version_1_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v1.oplib");
+        let bytes = std::fs::read(path).expect("fixture is committed");
+        assert_eq!(decode_library(&bytes).expect("decodes"), sample_library());
+    }
+
+    #[test]
+    #[ignore = "writes tests/fixtures; run by hand for a new format version"]
+    fn write_version_1_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v1.oplib");
+        assert!(!path.exists(), "fixtures must never be overwritten");
+        std::fs::write(path, encode_library(&sample_library()).expect("encodes")).expect("writes");
     }
 
     /// Writes the fixture. Run once by hand when a new format version is
