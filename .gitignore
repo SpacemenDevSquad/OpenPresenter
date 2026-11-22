@@ -1,0 +1,20 @@
+# Rust build output
+/target/
+**/*.rs.bk
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*~
+
+# OS clutter
+.DS_Store
+Thumbs.db
+
+# Snapshot-test leftovers (insta)
+*.snap.new
+*.pending-snap
+
+# Private sample files that must never be committed (e.g. copyrighted songs)
+/tests/fixtures/private/

@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an idea for OpenPresenter.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Please check `features.md` first; it may already be planned.
+        New ideas are added to the **Future** list and scheduled one phase at a time.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation (e.g. "During worship I need to…").
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you handle this today?
+      description: Workarounds, or how ProPresenter or other apps do it.

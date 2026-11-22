@@ -1,0 +1,15 @@
+[package]
+name = "slide-render"
+description = "Draws OpenPresenter slides into images, once, so they can be shown many times."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

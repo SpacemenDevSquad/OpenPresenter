@@ -1,0 +1,19 @@
+[package]
+name = "output"
+description = "OpenPresenter output engine: draws slides and media to every connected display."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "openpresenter-output"
+path = "src/main.rs"
+
+[dependencies]
+
+[lints]
+workspace = true

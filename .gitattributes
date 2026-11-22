@@ -1,0 +1,11 @@
+# Normalize line endings so Windows, macOS and Linux contributors produce identical files.
+* text=auto eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary
+*.mp4 binary
+*.mov binary
+*.pro binary

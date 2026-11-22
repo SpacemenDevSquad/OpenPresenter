@@ -1,0 +1,151 @@
+# OpenPresenter — Features
+
+This file lists every feature we want OpenPresenter to have, grouped by area. Each feature is tagged with the phase from [`development_plan.md`](development_plan.md) where it is planned.
+
+**Tags**
+- `P0`–`P11`: planned for that phase
+- `Future`: wanted, not yet scheduled
+- ✅ done · 🚧 in progress · ⬜ not started
+
+Keep this file current. Mark features ✅ when they ship, and add new ideas under **Future** rather than slipping them into the current phase.
+
+---
+
+## 1. Presentation output
+
+The core of the app: content on screens, smoothly.
+
+| Status | Feature | Phase |
+|---|---|---|
+| ⬜ | Show a text slide fullscreen on a chosen display | P1 |
+| ⬜ | Auto-fit text: shrink to fit the slide, with min/max sizes | P1 |
+| ⬜ | Next / previous slide from the keyboard | P1 |
+| ⬜ | Crossfade transition between slides (configurable length, can be set to cut) | P1 |
+| ⬜ | Steady 60 fps transitions on low-end hardware | P1 |
+| ⬜ | Clear text (keep background), clear all, and black screen | P1 |
+| ⬜ | Render on demand: near-zero CPU/GPU when nothing is changing | P1 |
+| ⬜ | Keep the display awake during a show (no screensaver or sleep) | P1 |
+| ⬜ | Output to **any number** of connected displays at the same time | P2 |
+| ⬜ | Logical *screens* (e.g. "Audience") assigned to one or more physical displays | P2 |
+| ⬜ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
+| ⬜ | Remember display assignments between launches | P2 |
+| ⬜ | Text styling: font, size, color, alignment, outline, shadow | P8 |
+| ⬜ | More transitions (slide, wipe, etc.) | Future |
+| ⬜ | Per-screen looks (e.g. the stage screen shows text only) | Future |
+| ⬜ | Alpha-keyed output for livestream lower thirds | Future |
+| ⬜ | NDI output | Future |
+| ⬜ | Syphon (macOS) / Spout (Windows) output | Future |
+
+## 2. Media
+
+| Status | Feature | Phase |
+|---|---|---|
+| ⬜ | Image backgrounds behind slides | P8 |
+| ⬜ | Solid color and gradient backgrounds | P8 |
+| ⬜ | Video playback (MP4/H.264, H.265, ProRes where the platform supports it) | P9 |
+| ⬜ | Hardware video decoding (VideoToolbox / D3D11 / VA-API) | P9 |
+| ⬜ | Looping video backgrounds behind lyrics | P9 |
+| ⬜ | Video as foreground content (announcement videos, countdowns) | P9 |
+| ⬜ | Video transport: play, pause, scrub, loop, end behavior | P9 |
+| ⬜ | Audio from videos to a chosen output device | P9 |
+| ⬜ | Media bin: browse imported images and videos with thumbnails | P9 |
+| ⬜ | Audio-only playback (walk-in music) | Future |
+| ⬜ | Live camera / capture card input | Future |
+
+## 3. Song library
+
+| Status | Feature | Phase |
+|---|---|---|
+| ⬜ | Songs stored as plain, human-readable files, one per song | P4 |
+| ⬜ | SQLite index for instant startup and search (rebuildable from files) | P4 |
+| ⬜ | Full-text search across titles and lyrics | P4 |
+| ⬜ | Song metadata: title, authors, copyright, CCLI number | P4 |
+| ⬜ | Sections (Verse 1, Chorus, Bridge…) and arrangements (the order sections are sung in) | P4 |
+| ⬜ | Library location chosen by the user (so it can sit in a folder they back up) | P4 |
+| ⬜ | Show CCLI license info on the first or last slide | Future |
+| ⬜ | Song usage log for CCLI reporting (local only, exportable) | Future |
+
+## 4. Editing
+
+| Status | Feature | Phase |
+|---|---|---|
+| ⬜ | Create a song by pasting lyrics; blank lines split them into slides | P4 |
+| ⬜ | Edit slide text inline | P4 |
+| ⬜ | Label sections and reorder arrangements | P4 |
+| ⬜ | Undo / redo | P4 |
+| ⬜ | Themes: reusable text style + background, applied per song or slide | P8 |
+| ⬜ | Free-form slide layouts (multiple text boxes, shapes, images) | Future |
+| ⬜ | Web interface for editing and downloading presentations | Future |
+
+## 5. Running a service
+
+| Status | Feature | Phase |
+|---|---|---|
+| ⬜ | Operator window: slide grid with live previews; click a slide to show it | P3 |
+| ⬜ | Preview vs. live indicator on the current slide | P3 |
+| ⬜ | Keyboard shortcuts for everything that matters live | P3 |
+| ⬜ | Playlists / service order: songs, media and blank slides in order | P5 |
+| ⬜ | Save and reopen playlists | P5 |
+| ⬜ | Move through a whole service with the keyboard alone | P5 |
+| ⬜ | Messages / announcements overlay | Future |
+| ⬜ | Countdown timers | Future |
+
+## 6. Import
+
+| Status | Feature | Phase |
+|---|---|---|
+| ⬜ | Import ProPresenter 7 `.pro` presentations (text, sections, arrangements, metadata) | P6 |
+| ⬜ | Import a whole ProPresenter library folder in one go | P6 |
+| ⬜ | Import ProPresenter playlists | Future |
+| ⬜ | Import SongSelect lyric files (plain text) | P7 |
+| ⬜ | Import SongSelect ChordPro files (chords stripped for display, kept in the file) | P7 |
+| ⬜ | Import SongSelect `.usr` files | P7 |
+| ⬜ | Drag and drop files into the library to import them | P7 |
+| ⬜ | Import from OpenLP / OpenSong / EasyWorship | Future |
+
+> **Note:** CCLI has closed its SongSelect API partner program, so OpenPresenter imports files the user downloads from SongSelect. It does not connect to SongSelect directly.
+
+## 7. Remote control & networking
+
+The architecture is built for this from Phase 3, but the features come later.
+
+| Status | Feature | Phase |
+|---|---|---|
+| ⬜ | Network remote: next/previous/clear from another device on the local network | Future |
+| ⬜ | Stage display (current/next slide, clock) in any browser | Future |
+| ⬜ | Bitfocus Companion / Stream Deck support | Future |
+| ⬜ | MIDI / OSC control input | Future |
+
+## 8. Show control & lighting
+
+| Status | Feature | Phase |
+|---|---|---|
+| ⬜ | Trigger lighting cues from slides (sACN / Art-Net) | Future |
+| ⬜ | Send MIDI / OSC messages when a slide goes live | Future |
+
+## 9. Scripture
+
+| Status | Feature | Phase |
+|---|---|---|
+| ⬜ | Bible verse lookup and display (public-domain translations first) | Future |
+
+## 10. Platform & distribution
+
+| Status | Feature | Phase |
+|---|---|---|
+| 🚧 | Builds for macOS (Apple Silicon + Intel), Windows and Linux in CI | P0 |
+| ⬜ | Signed and notarized macOS app; Windows installer; Linux package | P10 |
+| ⬜ | Crash logs written locally (never uploaded) | P10 |
+| ⬜ | Auto-update check (opt-in, no tracking) | Future |
+
+---
+
+## Non-goals
+
+OpenPresenter will **not** have these, even later:
+
+- **Cloud-synced libraries.** Libraries live on the user's disk.
+- **Required accounts or sign-in.**
+- **Telemetry or analytics.**
+- **A web-based or Electron UI for the main app.** The app is native. An optional web *companion* (remote, stage display, editor) is fine.
+- **Subscription-gated features.**

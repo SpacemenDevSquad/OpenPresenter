@@ -1,0 +1,23 @@
+# Architecture Decision Records
+
+An ADR is a short note that records one important decision: what we chose, why, and what we gave up. They let future contributors (and future AI assistants) understand *why* the code looks the way it does.
+
+## When to write one
+
+Write an ADR when you:
+- add a major dependency
+- design or change a file format or the protocol
+- change the architecture
+- add a platform-specific workaround
+
+## How
+
+1. Copy [`0000-template.md`](0000-template.md) to `NNNN-short-title.md` using the next number.
+2. Fill it in and add it to the index below in the same change.
+3. Never rewrite an accepted ADR. If a decision changes, write a new ADR and mark the old one **Superseded by NNNN**.
+
+## Index
+
+| # | Title | Status |
+|---|---|---|
+| [0001](0001-technology-stack-and-architecture.md) | Technology stack and two-process architecture | Accepted |

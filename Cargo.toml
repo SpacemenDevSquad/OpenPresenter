@@ -1,0 +1,53 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/*"]
+
+# ---------------------------------------------------------------------------
+# Shared package metadata. Every crate inherits these with `*.workspace = true`.
+# ---------------------------------------------------------------------------
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.85"
+license = "GPL-3.0-or-later"
+authors = ["OpenPresenter contributors"]
+repository = "https://github.com/SpacemenDevSquad/OpenPresenter"
+homepage = "https://github.com/SpacemenDevSquad/OpenPresenter"
+publish = false
+
+# ---------------------------------------------------------------------------
+# Shared dependency versions. Crates use them with `foo.workspace = true`.
+# Do not add a dependency without approval — see CLAUDE.md → Dependencies.
+# ---------------------------------------------------------------------------
+[workspace.dependencies]
+# Internal crates
+protocol = { path = "crates/protocol" }
+model = { path = "crates/model" }
+slide-render = { path = "crates/slide-render" }
+library = { path = "crates/library" }
+
+# ---------------------------------------------------------------------------
+# Lints applied to every crate (each crate opts in with `[lints] workspace = true`).
+# CI runs clippy with `-D warnings`, so every "warn" here is enforced.
+# ---------------------------------------------------------------------------
+[workspace.lints.rust]
+# `unsafe` must be rare, isolated and justified. Allow it locally with
+# `#[allow(unsafe_code)]` plus a `// SAFETY:` comment.
+unsafe_code = "deny"
+# Every public item needs rustdoc.
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+undocumented_unsafe_blocks = "warn"
+
+# ---------------------------------------------------------------------------
+# Build profiles. Speed is the top priority, so release builds are optimized hard.
+# ---------------------------------------------------------------------------
+[profile.release]
+lto = "thin"
+codegen-units = 1

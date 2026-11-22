@@ -1,0 +1,5 @@
+# Everyone builds with the latest stable Rust, plus the tools CI checks with.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

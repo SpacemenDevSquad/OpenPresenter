@@ -1,0 +1,262 @@
+# OpenPresenter — Development Plan
+
+This plan splits OpenPresenter into small phases. **Each phase is finished, tested and tagged before the next one starts.** Nothing from a later phase gets built early, even if it seems easy.
+
+Every phase has:
+- **Goal**: what the phase is for, in one sentence
+- **In scope**: what gets built
+- **Out of scope**: what does *not* get built yet, even if tempting
+- **Done when**: concrete exit criteria. All must be true to close the phase.
+
+When a phase is done: tick its criteria, tag the release, update `features.md`, and move the **Current phase** marker.
+
+---
+
+## Current phase: **Phase 0 — Foundation**
+
+---
+
+## Performance budgets
+
+These hold from Phase 1 onward. A change that breaks one is a bug.
+
+| Metric | Budget |
+|---|---|
+| Cold launch to usable window | < 1 s (excluding OS overhead) |
+| Keypress to transition start | ≤ 1 frame |
+| Transitions | Steady 60 fps on reference hardware |
+| CPU/GPU when idle (nothing animating) | Near zero: render on demand only |
+| Memory (operator + output, typical library) | Target < 300 MB |
+
+**Reference hardware**
+- *Potato (Windows):* ~2015 Intel laptop, integrated graphics (Intel HD 5xx class), 8 GB RAM, Windows 10
+- *Potato (macOS):* ~2015 Intel Mac, integrated graphics, macOS 11 Big Sur
+- *Church booth:* iMac Pro (Intel), macOS Sequoia. This is the first real deployment target.
+
+---
+
+## Phase 0 — Foundation
+
+**Goal:** A clean, well-organized repository that every later phase builds on.
+
+**In scope**
+- Git repo, GPL-3.0 `LICENSE`, `.gitignore`
+- Cargo workspace with empty crates: `protocol`, `model`, `slide-render`, `library`, and the binaries `apps/output`, `apps/operator` (each prints its name and exits)
+- `rust-toolchain.toml` selecting stable Rust; `rustfmt.toml`; workspace clippy lints
+- GitHub Actions CI on macOS, Windows and Linux: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`
+- `cargo-deny` configured to check licenses (GPL-compatible only) and advisories
+- `README.md`, `CLAUDE.md`, `features.md`, `development_plan.md`, `docs/decisions/` with ADR template and ADR-0001 (record the stack choices)
+
+**Out of scope:** Any real functionality.
+
+**Done when**
+- [x] Workspace builds, passes fmt/clippy/tests/rustdoc locally (verified on Linux)
+- [ ] `cargo build` and `cargo test` pass on all three OSes in CI *(runs once pushed to GitHub)*
+- [ ] CI fails on unformatted code or clippy warnings *(verify with a deliberately bad PR)*
+- [ ] `cargo deny check` passes in CI
+- [x] ADR-0001 records the stack and the two-process architecture
+- [ ] Tagged `v0.0.1`
+
+---
+
+## Phase 1 — Words on a screen
+
+**Goal:** Lyrics appear on a projector smoothly. This is the heart of the app, built and tested on its own.
+
+**In scope** (output engine only, `apps/output`)
+- `model`: minimal `Slide` type (text only)
+- `slide-render`: lay out text with cosmic-text and draw it with tiny-skia into an RGBA image; auto-fit text to the slide; white text on black
+- Output window: winit + wgpu, fullscreen on a display picked by command-line flag (`--display N`), `--list-displays` to print them
+- Load slides from a plain text file passed on the command line (blank line = new slide)
+- Keyboard: → / Space next, ← previous, `C` clear, `B` black, `Esc` quit
+- Crossfade between two cached textures; pre-render the next slide ahead of time
+- Render on demand (redraw only during transitions or changes)
+- Keep the display awake while running
+- On-screen debug overlay (frame time) behind a flag; startup time logged
+- Snapshot tests for `slide-render` (render to PNG, compare)
+
+**Out of scope:** Operator UI, multiple displays, styling, backgrounds, video, saving anything.
+
+**Done when**
+- [ ] Runs on macOS (Intel + Apple Silicon), Windows and Linux
+- [ ] Holds 60 fps through crossfades on potato hardware
+- [ ] Meets the launch and idle budgets above
+- [ ] Tested on the church iMac Pro with the real projector
+- [ ] Tagged `v0.1.0`
+
+---
+
+## Phase 2 — Many displays
+
+**Goal:** Output to any number of connected displays, reliably.
+
+**In scope**
+- One window + wgpu surface per display, sharing one GPU device
+- Logical *screens* (e.g. "Audience") mapped to one or more physical displays
+- Hotplug: detect connect/disconnect and restore assignments by display name
+- Persist display assignments in a small config file
+- Wayland: fullscreen-on-display requests, re-requested after hotplug
+
+**Out of scope:** Different content per screen (all screens show the same thing for now), UI for assignment (config file + CLI is fine).
+
+**Done when**
+- [ ] Same slide shows on 3+ displays at once with in-sync transitions
+- [ ] Unplugging and replugging a display restores its output without restarting
+- [ ] Tagged `v0.2.0`
+
+---
+
+## Phase 3 — Protocol & operator window
+
+**Goal:** A real UI that controls the output engine over the shared protocol.
+
+**In scope**
+- `protocol`: versioned `Command` and `Event` enums (serde), with a handshake carrying the protocol version
+- Local socket transport (`interprocess`) between `operator` and `output`
+- The operator launches the output engine and reconnects if it restarts
+- Slint operator window: open a text file of slides, grid of slide previews (scaled-down cached images), click to go live, Clear / Black buttons, live indicator
+- Basic display assignment UI (replacing the Phase 2 config editing)
+- Keyboard shortcuts for live control
+
+**Out of scope:** Library, editing, playlists, networking beyond the local machine.
+
+**Done when**
+- [ ] Killing the operator leaves the current slide on the projector
+- [ ] Restarting the operator reconnects and shows the current live state
+- [ ] Tagged `v0.3.0`
+
+---
+
+## Phase 4 — Library & editor
+
+**Goal:** Songs live on disk and can be created, found and edited.
+
+**In scope**
+- Song file format (human-readable, one file per song, versioned schema): metadata, sections, arrangements
+- `library`: read/write song files; SQLite index with FTS5; rebuild index from files; user-chosen library folder
+- Library panel with instant search
+- Editor: paste lyrics → slides, edit text, label sections, reorder arrangement, undo/redo
+- ADR for the song file format
+
+**Out of scope:** Themes/styling, playlists, import.
+
+**Done when**
+- [ ] A 1,000-song library launches within the launch budget
+- [ ] Search results update as you type with no visible lag
+- [ ] Deleting the SQLite index loses nothing (it rebuilds from files)
+- [ ] Tagged `v0.4.0`
+
+---
+
+## Phase 5 — Playlists (service order)
+
+**Goal:** Build and run a whole service from one list.
+
+**In scope**
+- Playlist file format; create, save, reopen
+- Add songs and blank/black items; reorder by drag and drop
+- Move through the entire service with the keyboard alone, crossing item boundaries
+
+**Out of scope:** Media items (come with video), ProPresenter playlist import.
+
+**Done when**
+- [ ] A full mock service can be run start to finish with only the keyboard
+- [ ] Tagged `v0.5.0`
+
+---
+
+## Phase 6 — ProPresenter import
+
+**Goal:** A church can bring its ProPresenter 7 library over.
+
+**In scope**
+- `import-propresenter` crate using `prost` and the MIT-licensed community `.proto` definitions (vendored, with attribution)
+- Extract slide text from embedded RTF (plain text + line breaks), sections, arrangements, metadata (title, CCLI number, copyright)
+- Import single files or a whole library folder; report what could not be imported
+- Snapshot tests using real sample `.pro` files (provided by the project owner at the start of this phase)
+
+**Out of scope:** Importing ProPresenter styling, media, playlists.
+
+**Done when**
+- [ ] The church's real library imports with every song's text intact
+- [ ] Unsupported content is reported clearly, never silently dropped
+- [ ] Tagged `v0.6.0`
+
+---
+
+## Phase 7 — SongSelect import
+
+**Goal:** Songs downloaded from SongSelect can be added in seconds.
+
+**In scope**
+- `import-songselect` crate: plain-text lyrics, ChordPro (strip chords for display), `.usr`
+- Drag-and-drop import into the library
+- Snapshot tests using real sample files (provided at the start of this phase)
+
+**Out of scope:** Connecting to SongSelect online (CCLI's API partner program is closed).
+
+**Done when**
+- [ ] All three formats import with sections and metadata intact
+- [ ] Tagged `v0.7.0`
+
+---
+
+## Phase 8 — Themes & backgrounds
+
+**Goal:** Slides look good, not just readable.
+
+**In scope**
+- Text styling: font, size limits, color, alignment, outline, shadow
+- Backgrounds: solid color, gradient, image
+- Themes: reusable style + background, applied per song (with per-slide override)
+- Compositor layers: background → slide content → overlays
+
+**Out of scope:** Video backgrounds, free-form layouts.
+
+**Done when**
+- [ ] Styled slides with image backgrounds still meet all performance budgets
+- [ ] Tagged `v0.8.0`
+
+---
+
+## Phase 9 — Video
+
+**Goal:** Play video as backgrounds and as content, smoothly, on weak hardware.
+
+**In scope**
+- GStreamer integration (`gstreamer-rs`) in the output engine; ADR for bundling and setup
+- Hardware decoding per platform (VideoToolbox / D3D11 / VA-API) with software fallback
+- Decoded frames uploaded to wgpu textures as a compositor layer
+- Looping video backgrounds behind lyrics; foreground video items in playlists
+- Transport: play, pause, scrub, loop, end behavior; audio routed to a chosen device
+- Media bin with thumbnails; low-frame-rate preview in the operator window
+- Developer setup docs for GStreamer
+
+**Out of scope:** Live camera input, NDI.
+
+**Done when**
+- [ ] 1080p H.264 loops behind lyrics at 60 fps output on potato hardware, with crossfades
+- [ ] Tagged `v0.9.0`
+
+---
+
+## Phase 10 — First real release
+
+**Goal:** A build the church can install and use on Sunday.
+
+**In scope**
+- Packaging: signed + notarized universal macOS app, Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled
+- Release pipeline in CI
+- Local crash logs; first-launch setup (library folder, displays)
+- User guide basics
+- A real Sunday service run on OpenPresenter
+
+**Done when**
+- [ ] A volunteer installs and runs a service with no developer help
+- [ ] Tagged `v1.0.0`
+
+---
+
+## After 1.0 (not scheduled)
+
+Picked one at a time, each becoming its own phase with the same structure: network remote, stage display, NDI output, messages and timers, scripture, lighting/MIDI/OSC triggers, web editing companion. See `features.md` → **Future**.
