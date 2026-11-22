@@ -41,7 +41,7 @@ pub enum IpcError {
     /// The other side sent something that isn't a valid message.
     #[error(transparent)]
     Protocol(#[from] protocol::ProtocolError),
-    /// The other side sent a line longer than [`MAX_LINE_BYTES`].
+    /// The other side sent a message longer than 64 MB.
     #[error("message too long")]
     TooLong,
     /// Another output engine is already running for this user.

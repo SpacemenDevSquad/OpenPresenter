@@ -26,6 +26,9 @@ allow = [
     "GPL-3.0-or-later",
     # Slint, used under its GPL-3.0-only option (ADR-0005).
     "GPL-3.0-only",
+    # BSD Zero Clause: public-domain-equivalent, no conditions. Used by two
+    # small dependencies of `interprocess` (approved by the owner, Phase 3).
+    "0BSD",
 ]
 
 [licenses.private]
