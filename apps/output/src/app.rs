@@ -9,6 +9,11 @@
 //!
 //! **In sync:** a new slide only starts fading in once its image is ready
 //! for every open window, and every window uses the same start time.
+//!
+//! **Hotplug:** once a second (and right away when a window is moved or
+//! resized by the OS, as macOS does when a display is unplugged) the
+//! connected displays and the config file are checked, and windows are
+//! opened or closed to match. See ADR-0004.
 
 use crate::cli::ShowOptions;
 use crate::config;
@@ -22,13 +27,16 @@ use slide_render::SlideRenderer;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, KeyEvent, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
 use winit::keyboard::{Key, NamedKey};
 use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowId};
+
+/// How often connected displays and the config file are checked.
+const CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Font size of the debug overlay, in logical pixels (scaled up on
 /// high-density displays such as Retina screens).
@@ -128,6 +136,11 @@ struct Running {
     assignments: Assignments,
     /// Labels of the displays that should have an output, if connected.
     wanted: Vec<String>,
+    /// Modification time of the config file when it was last read, to
+    /// notice edits. `None` if it didn't exist.
+    config_modified: Option<SystemTime>,
+    /// When displays and the config file are checked next.
+    next_check: Instant,
     prerenderer: Prerenderer,
     show: Show,
     fade: Duration,
@@ -192,6 +205,8 @@ impl App {
             gpu: None,
             outputs: Vec::new(),
             wanted: Vec::new(),
+            config_modified: None,
+            next_check: Instant::now() + CHECK_INTERVAL,
             assignments,
             prerenderer,
             show: Show::new(self.slides.len()),
@@ -207,6 +222,9 @@ impl App {
             startup_logged: false,
             _keep_awake: keep_display_awake(),
         };
+        if let Assignments::ConfigFile(path) = &running.assignments {
+            running.config_modified = modified_time(path);
+        }
         running.load_assignments();
         running.refresh_outputs(event_loop, &connected);
         if running.outputs.is_empty() {
@@ -235,6 +253,17 @@ impl ApplicationHandler<UserEvent> for App {
         }
     }
 
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(running) = &mut self.running else {
+            return;
+        };
+        if Instant::now() >= running.next_check {
+            running.check_for_changes(event_loop);
+            running.next_check = Instant::now() + CHECK_INTERVAL;
+        }
+        event_loop.set_control_flow(ControlFlow::WaitUntil(running.next_check));
+    }
+
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: UserEvent) {
         let Some(running) = &mut self.running else {
             return;
@@ -255,7 +284,13 @@ impl ApplicationHandler<UserEvent> for App {
         };
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(size) => running.resized(window_id, size.width, size.height),
+            WindowEvent::Resized(size) => {
+                running.resized(window_id, size.width, size.height);
+                // The OS may have moved the window off a display that was
+                // just unplugged: check now instead of within a second.
+                running.next_check = Instant::now();
+            }
+            WindowEvent::Moved(_) => running.next_check = Instant::now(),
             WindowEvent::RedrawRequested => running.redraw(window_id),
             WindowEvent::KeyboardInput { event, .. }
                 if running.key_pressed(&event) == KeyResult::Quit =>
@@ -356,6 +391,21 @@ impl Running {
                 }
             },
         };
+    }
+
+    /// Re-reads the config file if it changed, then matches the output
+    /// windows to the connected displays.
+    fn check_for_changes(&mut self, event_loop: &ActiveEventLoop) {
+        if let Assignments::ConfigFile(path) = &self.assignments {
+            let modified = modified_time(path);
+            if modified != self.config_modified {
+                tracing::info!("display assignments changed");
+                self.config_modified = modified;
+                self.load_assignments();
+            }
+        }
+        let connected = displays::connected(event_loop);
+        self.refresh_outputs(event_loop, &connected);
     }
 
     /// Opens and closes output windows so that exactly the wanted,
@@ -666,6 +716,14 @@ impl Running {
         }
         output.animating = animating;
     }
+}
+
+/// When a file was last changed, or `None` if it doesn't exist (or the OS
+/// can't say).
+fn modified_time(path: &std::path::Path) -> Option<SystemTime> {
+    std::fs::metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .ok()
 }
 
 /// Window settings that make the output cover `monitor`.
