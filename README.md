@@ -124,7 +124,8 @@ Build the whole workspace, not just the operator: the operator starts the output
 
 ### Using it
 
-- **Choose where to show.** Open **Settings → Displays** (⌘3 / Ctrl+3) and tick the projector or TV. **Nothing is shown until you choose a display.** The choice is saved and remembered. Displays that are unplugged and plugged back in get the output back within a second.
+- **Choose where to show.** Open **Settings → Displays** (⌘3 / Ctrl+3) and click **Add display…**. Point at a display in the list to see it ringed in red, choose it and click OK, then click **Keep** within 15 seconds. If you don't (for example because the output now covers your screen), the display is removed again by itself. **Nothing is shown until you add a display.** Added displays are remembered, and ones that are unplugged and plugged back in get the output back within a second.
+- **Failsafe.** Move the mouse over an output window and a **✕** appears in its top-right corner for a few seconds; click it to stop showing on that display.
 - **Get slides in.** **File → Import Text…** turns a plain text file into an item; a blank line starts a new slide. Try `docs/samples/amazing-grace.txt`.
 - **Save.** **File → Save** writes a presentation file (`.opp`): one small, compressed, self-contained file per presentation that you can copy or email. **File → Open…** opens one, or pass it on the command line: `openpresenter Sunday.opp`.
 - **Run the show** in the **Show** tab (⌘1): click a slide to put it live, or use the keys below. Opening a presentation puts nothing on screen until you choose a slide.
@@ -133,10 +134,8 @@ Build the whole workspace, not just the operator: the operator starts the output
 |---|---|
 | →, Space or Page Down | Next slide |
 | ← or Page Up | Previous slide |
-| `C` | Clear the text (press again to bring it back) |
-| `B` or `.` | Black screen (press again to bring it back) |
 
-Presentation clickers work too: most send Page Down / Page Up, and their "blank screen" button sends `.` or `B`. The keys also work when an output window has focus. `Esc` there does nothing on purpose: only the operator closes the output.
+Presentation clickers work too: most send Page Down / Page Up. The keys also work when an output window has focus. `Esc` there does nothing on purpose: only the operator (or the ✕) closes the output.
 
 **Quitting** the operator closes the output engine too. If the operator **crashes**, the projector keeps showing the current slide; start the operator again and it picks up where it was. If the output engine crashes, the operator restarts it on the same slide.
 
