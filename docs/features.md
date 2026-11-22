@@ -82,11 +82,11 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature | Phase |
 |---|---|---|
-| ⬜ | Operator window: slide grid with live previews; click a slide to show it | P3 |
-| ⬜ | Preview vs. live indicator on the current slide | P3 |
-| ⬜ | Keyboard shortcuts for everything that matters live | P3 |
+| ✅ | Operator window: slide grid with live previews; click a slide to show it | P3 |
+| ✅ | Preview vs. live indicator on the current slide | P3 |
+| ✅ | Keyboard shortcuts for everything that matters live | P3 |
 | ⬜ | Playlists / service order: songs, media and blank slides in order | P5 |
-| ⬜ | Save and reopen playlists | P5 |
+| ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) | P3 |
 | ⬜ | Move through a whole service with the keyboard alone | P5 |
 | ⬜ | Messages / announcements overlay | Future |
 | ⬜ | Countdown timers | Future |

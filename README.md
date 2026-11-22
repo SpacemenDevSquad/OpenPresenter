@@ -17,7 +17,7 @@
 
 OpenPresenter puts song lyrics, scripture, images and video on projectors and screens during worship services. It is built to replace ProPresenter: it launches fast, stays responsive, and runs well on old hardware.
 
-> **Status: pre-alpha.** The output engine can show slides from a text file on any number of displays (Phases 1–2). There is no operator window yet. See [`development_plan.md`](docs/development_plan.md) for where the project is and what comes next.
+> **Status: pre-alpha.** The operator window runs a show on any number of displays from OpenPresenter's own presentation files (Phases 1–3). There is no editor yet. See [`development_plan.md`](docs/development_plan.md) for where the project is and what comes next.
 
 ---
 
@@ -112,18 +112,22 @@ docs/
 ## Building
 
 1. Install Rust with [rustup](https://rustup.rs). The right toolchain is picked automatically from `rust-toolchain.toml`.
-2. Build and run:
+2. On **Linux**, also install the fontconfig development files, which the operator window needs (for example `sudo apt install libfontconfig1-dev`).
+3. Build everything and start the app:
 
 ```sh
 cargo build --release
-cargo run --release -p output -- --list-displays                   # see the displays
-cargo run --release -p output -- --assign Audience "SHARP DLP PJ"  # choose where to show
-cargo run --release -p output -- docs/samples/amazing-grace.txt   # show slides
+./target/release/openpresenter          # the operator window (Windows: target\release\openpresenter.exe)
 ```
 
-**Nothing is shown until you choose a display.** Displays are put on named *screens* (such as "Audience") with `--assign <screen> <display>`, using the display's number or name from `--list-displays`. Assignments are saved in `displays.toml` in your settings folder (`--list-displays` prints where), and you can also edit that file by hand. `--unassign <display>` removes one. For a one-off run without saving anything, use `--display <display>`, repeated for several displays.
+Build the whole workspace, not just the operator: the operator starts the output engine (`openpresenter-output`) from the same folder.
 
-The output goes fullscreen on every assigned display, and all of them show the same slide with fades in sync. If an assigned display is unplugged, its output closes; when it is plugged back in, or newly assigned while running, the output comes back within a second.
+### Using it
+
+- **Choose where to show.** Open **Settings → Displays** (⌘3 / Ctrl+3) and tick the projector or TV. **Nothing is shown until you choose a display.** The choice is saved and remembered. Displays that are unplugged and plugged back in get the output back within a second.
+- **Get slides in.** **File → Import Text…** turns a plain text file into an item; a blank line starts a new slide. Try `docs/samples/amazing-grace.txt`.
+- **Save.** **File → Save** writes a presentation file (`.opp`): one small, compressed, self-contained file per presentation that you can copy or email. **File → Open…** opens one, or pass it on the command line: `openpresenter Sunday.opp`.
+- **Run the show** in the **Show** tab (⌘1): click a slide to put it live, or use the keys below. Opening a presentation puts nothing on screen until you choose a slide.
 
 | Key | Action |
 |---|---|
@@ -131,13 +135,12 @@ The output goes fullscreen on every assigned display, and all of them show the s
 | ← or Page Up | Previous slide |
 | `C` | Clear the text (press again to bring it back) |
 | `B` or `.` | Black screen (press again to bring it back) |
-| `Esc` | Quit |
 
-Presentation clickers work too: most send Page Down / Page Up, and their "blank screen" button sends `.` or `B`.
+Presentation clickers work too: most send Page Down / Page Up, and their "blank screen" button sends `.` or `B`. The keys also work when an output window has focus. `Esc` there does nothing on purpose: only the operator closes the output.
 
-Other options: `--fade-ms N` sets the crossfade length (0 = cut, default 500) and `--debug` shows frame times on screen. Run with `--help` for details.
+**Quitting** the operator closes the output engine too. If the operator **crashes**, the projector keeps showing the current slide; start the operator again and it picks up where it was. If the output engine crashes, the operator restarts it on the same slide.
 
-A slide file is plain text, and a blank line starts a new slide. The operator app (`cargo run -p operator`) is still a placeholder until Phase 3. GStreamer will only be needed starting with the video phase; setup instructions will be added then.
+For troubleshooting, `./target/release/openpresenter-output --list-displays` prints the displays and their screens. Logs: run the operator from a terminal (`--debug` for detail); the output engine's log is `openpresenter-output.log` in the temporary folder. GStreamer will only be needed starting with the video phase; setup instructions will be added then.
 
 ### Checks (same as CI)
 
