@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [0.0.1] — Phase 0: Foundation *(not yet tagged)*
+## [0.0.1] — 2026-11-22 — Phase 0: Foundation
 
 ### Added
 - Cargo workspace with placeholder crates: `protocol`, `model`, `slide-render`, `library`, and the binaries `openpresenter` (operator) and `openpresenter-output`.
@@ -15,3 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Project docs: `README.md`, `CLAUDE.md`, `features.md`, `development_plan.md`, `CONTRIBUTING.md`.
 - Architecture Decision Records with ADR-0001 (technology stack and two-process architecture).
 - GPL-3.0 license, issue templates and pull request template.
+- Root `CLAUDE.md` that imports `docs/CLAUDE.md`, so AI assistants load the project rules automatically.
+
+### Fixed
+- README links to the docs in `docs/` (they pointed at the repository root).

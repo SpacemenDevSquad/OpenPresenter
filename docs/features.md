@@ -133,7 +133,7 @@ The architecture is built for this from Phase 3, but the features come later.
 
 | Status | Feature | Phase |
 |---|---|---|
-| 🚧 | Builds for macOS (Apple Silicon + Intel), Windows and Linux in CI | P0 |
+| ✅ | Builds for macOS (Apple Silicon + Intel), Windows and Linux in CI | P0 |
 | ⬜ | Signed and notarized macOS app; Windows installer; Linux package | P10 |
 | ⬜ | Crash logs written locally (never uploaded) | P10 |
 | ⬜ | Auto-update check (opt-in, no tracking) | Future |
