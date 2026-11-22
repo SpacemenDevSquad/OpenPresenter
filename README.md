@@ -124,11 +124,13 @@ The output engine goes fullscreen on the chosen display:
 
 | Key | Action |
 |---|---|
-| → or Space | Next slide |
-| ← | Previous slide |
+| →, Space or Page Down | Next slide |
+| ← or Page Up | Previous slide |
 | `C` | Clear the text (press again to bring it back) |
-| `B` | Black screen (press again to bring it back) |
+| `B` or `.` | Black screen (press again to bring it back) |
 | `Esc` | Quit |
+
+Presentation clickers work too: most send Page Down / Page Up, and their "blank screen" button sends `.` or `B`.
 
 Options: `--display N` picks the display, `--fade-ms N` sets the crossfade length (0 = cut, default 500) and `--debug` shows frame times on screen. Run with `--help` for details.
 

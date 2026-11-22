@@ -264,19 +264,47 @@ enum KeyResult {
     Quit,
 }
 
+/// What a key does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum KeyAction {
+    Next,
+    Previous,
+    ToggleClear,
+    ToggleBlack,
+    Quit,
+}
+
+/// Maps a key to its action. Includes the keys presentation clickers send:
+/// Page Down / Page Up to move, and `.` for their "blank screen" button
+/// (PowerPoint's convention).
+fn action_for_key(key: Key<&str>) -> Option<KeyAction> {
+    match key {
+        Key::Named(NamedKey::ArrowRight | NamedKey::Space | NamedKey::PageDown) => {
+            Some(KeyAction::Next)
+        }
+        Key::Named(NamedKey::ArrowLeft | NamedKey::PageUp) => Some(KeyAction::Previous),
+        Key::Named(NamedKey::Escape) => Some(KeyAction::Quit),
+        Key::Character(text) if text.eq_ignore_ascii_case("c") => Some(KeyAction::ToggleClear),
+        Key::Character(text) if text.eq_ignore_ascii_case("b") || text == "." => {
+            Some(KeyAction::ToggleBlack)
+        }
+        _ => None,
+    }
+}
+
 impl Running {
     fn key_pressed(&mut self, event: &KeyEvent) -> KeyResult {
         // Ignore auto-repeat so holding a key can't race through a song.
         if event.state != ElementState::Pressed || event.repeat {
             return KeyResult::Continue;
         }
-        match event.logical_key.as_ref() {
-            Key::Named(NamedKey::ArrowRight | NamedKey::Space) => self.show.next(),
-            Key::Named(NamedKey::ArrowLeft) => self.show.previous(),
-            Key::Named(NamedKey::Escape) => return KeyResult::Quit,
-            Key::Character(text) if text.eq_ignore_ascii_case("c") => self.show.toggle_clear(),
-            Key::Character(text) if text.eq_ignore_ascii_case("b") => self.show.toggle_black(),
-            _ => return KeyResult::Continue,
+        match action_for_key(event.logical_key.as_ref()) {
+            Some(KeyAction::Next) => self.show.next(),
+            Some(KeyAction::Previous) => self.show.previous(),
+            Some(KeyAction::ToggleClear) => self.show.toggle_clear(),
+            Some(KeyAction::ToggleBlack) => self.show.toggle_black(),
+            Some(KeyAction::Quit) => return KeyResult::Quit,
+            None => return KeyResult::Continue,
         }
         self.update(Instant::now());
         KeyResult::Continue
@@ -523,6 +551,25 @@ mod tests {
         assert_eq!(transition.amount(start), 0.0);
         assert!((transition.amount(start + Duration::from_millis(100)) - 0.25).abs() < 1e-6);
         assert_eq!(transition.amount(start + Duration::from_secs(1)), 1.0);
+    }
+
+    #[test]
+    fn keyboard_and_clicker_keys() {
+        let named = |key| action_for_key(Key::Named(key));
+        let character = |text| action_for_key(Key::Character(text));
+        assert_eq!(named(NamedKey::ArrowRight), Some(KeyAction::Next));
+        assert_eq!(named(NamedKey::Space), Some(KeyAction::Next));
+        assert_eq!(named(NamedKey::PageDown), Some(KeyAction::Next));
+        assert_eq!(named(NamedKey::ArrowLeft), Some(KeyAction::Previous));
+        assert_eq!(named(NamedKey::PageUp), Some(KeyAction::Previous));
+        assert_eq!(named(NamedKey::Escape), Some(KeyAction::Quit));
+        assert_eq!(character("c"), Some(KeyAction::ToggleClear));
+        assert_eq!(character("C"), Some(KeyAction::ToggleClear));
+        assert_eq!(character("b"), Some(KeyAction::ToggleBlack));
+        assert_eq!(character("B"), Some(KeyAction::ToggleBlack));
+        assert_eq!(character("."), Some(KeyAction::ToggleBlack));
+        assert_eq!(character("x"), None);
+        assert_eq!(named(NamedKey::Enter), None);
     }
 
     #[test]

@@ -39,6 +39,11 @@ KEYS:
     C                 Clear the text (press again to bring it back)
     B                 Black screen (press again to bring it back)
     Esc               Quit
+
+  Presentation clickers:
+    Page Down         Next slide
+    Page Up           Previous slide
+    .                 Black screen (the clicker's \"blank\" button)
 ";
 
 /// What the user asked the program to do.

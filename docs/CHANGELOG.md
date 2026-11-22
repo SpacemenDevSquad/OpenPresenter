@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `model`: text-only `Slide` and `slides_from_text` (a blank line starts a new slide).
 - `slide-render`: draws a slide into an RGBA image with `cosmic-text` and `tiny-skia`, as white centered text on black. It auto-fits the text and keeps typed line breaks when it can. Uses only the bundled Noto Sans font. PNG snapshot tests.
 - `openpresenter-output`: fullscreen output on a chosen display (`--display N`, `--list-displays`). Loads slides from a text file. Keys: → / Space next, ← previous, `C` clear, `B` black, `Esc` quit.
+- Presentation clicker support: Page Down / Page Up move between slides, and `.` (the "blank screen" button) toggles black.
 - Crossfades between cached GPU textures (`--fade-ms`, 0 for a cut). Slides are drawn ahead of time on a background thread. Frames are drawn only while something changes.
 - Keeps the display awake while running.
 - `--debug`: an on-screen frame-time overlay and detailed logs. Startup time is always logged.
