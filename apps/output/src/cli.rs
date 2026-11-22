@@ -19,8 +19,13 @@ const MAX_FADE_MS: u64 = 10_000;
 pub const USAGE: &str = "\
 OpenPresenter output engine
 
-Shows slides from a text file fullscreen on one display.
+Shows slides from a text file fullscreen on every assigned display.
 In the file, a blank line starts a new slide.
+
+Displays are assigned to screens with --assign (saved in displays.toml).
+Nothing is shown until at least one display is assigned or --display is
+given. Assigned displays that are plugged in later get the output within
+a second.
 
 USAGE:
     openpresenter-output [OPTIONS] <FILE>
@@ -29,8 +34,9 @@ USAGE:
     openpresenter-output --unassign <DISPLAY>
 
 OPTIONS:
-    --display <D>     Display to use: its number or name from --list-displays
-                      (default: 0)
+    --display <D>     Show on this display for this run only, ignoring
+                      displays.toml. A number or name from --list-displays.
+                      Repeat it for several displays.
     --fade-ms <MS>    Crossfade length in milliseconds, 0 for a cut (default: 500)
     --debug           Show frame times on screen and log more detail
     --list-displays   Print the connected displays and their screens, and exit
@@ -87,8 +93,9 @@ pub enum Action {
 pub struct ShowOptions {
     /// Text file to load slides from.
     pub file: PathBuf,
-    /// Display to show the slides on.
-    pub display: DisplaySpec,
+    /// Displays given with `--display`, for this run only. Empty means
+    /// "use the assignments in displays.toml".
+    pub displays: Vec<DisplaySpec>,
     /// Crossfade length. Zero means cut.
     pub fade: Duration,
     /// Show the frame-time overlay and log at debug level.
@@ -158,7 +165,7 @@ impl std::error::Error for CliError {}
 /// `--version` and `--list-displays` win over everything else.
 pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Action, CliError> {
     let mut file = None;
-    let mut display = DisplaySpec::Index(0);
+    let mut displays = Vec::new();
     let mut fade = DEFAULT_FADE;
     let mut debug = false;
     let mut list_displays = false;
@@ -228,7 +235,7 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Action, Cl
             }
             "--debug" => debug = true,
             "--display" => {
-                display = DisplaySpec::parse(&take_value("--display")?);
+                displays.push(DisplaySpec::parse(&take_value("--display")?));
             }
             "--fade-ms" => {
                 let value = take_value("--fade-ms")?;
@@ -261,7 +268,7 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Action, Cl
     }
     Ok(Action::Show(ShowOptions {
         file: file.ok_or(CliError::MissingFile)?,
-        display,
+        displays,
         fade,
         debug,
     }))
@@ -288,7 +295,7 @@ mod tests {
             show(&["songs.txt"]),
             ShowOptions {
                 file: PathBuf::from("songs.txt"),
-                display: DisplaySpec::Index(0),
+                displays: Vec::new(),
                 fade: DEFAULT_FADE,
                 debug: false,
             }
@@ -299,7 +306,7 @@ mod tests {
     fn all_options_in_both_spellings() {
         let expected = ShowOptions {
             file: PathBuf::from("songs.txt"),
-            display: DisplaySpec::Index(2),
+            displays: vec![DisplaySpec::Index(2)],
             fade: Duration::from_millis(250),
             debug: true,
         };
@@ -387,8 +394,8 @@ mod tests {
             Err(CliError::MissingValue("--display"))
         );
         assert_eq!(
-            show(&["--display", "EPSON PJ", "a.txt"]).display,
-            DisplaySpec::Label("EPSON PJ".into())
+            show(&["--display", "EPSON PJ", "--display=0", "a.txt"]).displays,
+            [DisplaySpec::Label("EPSON PJ".into()), DisplaySpec::Index(0)]
         );
         assert!(matches!(
             parse_strs(&["--fade-ms", "99999", "a.txt"]),
