@@ -59,12 +59,18 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature | Phase |
 |---|---|---|
-| ⬜ | Songs stored as plain, human-readable files, one per song | P4 |
-| ⬜ | SQLite index for instant startup and search (rebuildable from files) | P4 |
-| ⬜ | Full-text search across titles and lyrics | P4 |
+| ✅ | One library in the app's local database (SQLite), with all other local data (ADR-0008) | P4 |
+| ✅ | Full-text search across titles and lyrics, as you type | P4 |
+| ✅ | Categories (one per song), filtered in the sidebar and managed in Settings | P4 |
+| ✅ | Library sidebar on the Show tab that expands and collapses; click to add a song to the presentation | P4 |
+| ✅ | Open a library song to view it; change its category; delete it | P4 |
+| ✅ | Add songs from a presentation to the library (+ on each item) | P4 |
+| ✅ | Same title asks: Overwrite / Keep both / Skip | P4 |
+| ✅ | Clear the library; export and import whole libraries (`.oplib`) | P4 |
 | ⬜ | Song metadata: title, authors, copyright, CCLI number | P4 |
 | ⬜ | Sections (Verse 1, Chorus, Bridge…) and arrangements (the order sections are sung in) | P4 |
-| ⬜ | Library location chosen by the user (so it can sit in a folder they back up) | P4 |
+| ⬜ | Choose where the library database is stored (so it can sit in a folder that's backed up) | Future |
+| ⬜ | Automatic library backups | Future |
 | ⬜ | Show CCLI license info on the first or last slide | Future |
 | ⬜ | Song usage log for CCLI reporting (local only, exportable) | Future |
 

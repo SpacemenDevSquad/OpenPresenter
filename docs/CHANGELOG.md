@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added — Phase 4: Library & editor (in progress; part 1: library)
+- **One local SQLite database** (`openpresenter.db`) for the library, categories, the display setup and user settings, opened by both apps (ADR-0008).
+- **The library:** a collapsible sidebar on the Show tab with search as you type over titles and lyrics and a category filter. A click adds a song to the presentation; right-click opens (view only), recategorizes or deletes it.
+- **Adding songs:** File → Import Text to Library…, and a + on each presentation item. Adding asks for a category; a title already in the library asks Overwrite / Keep both / Skip (with "do this for all").
+- **Settings → Library:** categories (add, rename, delete), Clear library (after "Are you sure?"), and export/import of whole libraries as `.oplib` files.
+- Settings → Displays shows an added display that isn't plugged in in red, with **[DISCONNECTED]**.
+- ADR-0008.
+
+### Changed
+- `displays.toml` is replaced by the database; displays need adding once more in Settings.
+- File → Import Text… is now Import Text to Library… and adds to the library instead of the open presentation.
+- The `library` crate placeholder is replaced by `database`.
+
 ## [0.3.0] — 2026-11-22 — Phase 3: Protocol & operator window (pre-release)
 
 Tested by hand on macOS Apple Silicon (M1 Pro) with a projector. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.

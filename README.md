@@ -34,7 +34,7 @@ The open-source alternatives are much less developed. OpenPresenter aims to do t
 ## Principles
 
 1. **Speed over everything.** The app should launch in under a second and never stutter on screen. It has to run well on a ten-year-old laptop with integrated graphics.
-2. **Your library is yours.** Songs are plain files on your own disk. There is no cloud sync, no account and no telemetry.
+2. **Your library is yours.** Songs live in a database on your own computer, and you can export the whole library to a file at any time. There is no cloud sync, no account and no telemetry.
 3. **Reliability during a service.** The projector output runs in its own process. If the editor crashes, the slide on screen stays up.
 4. **Simple to operate.** A volunteer who has never used it should be able to run a service.
 5. **Built one step at a time.** Small, finished, tested milestones. No half-built features.
@@ -97,7 +97,9 @@ crates/
   protocol/             Command & Event types shared by every process
   model/                Songs, slides, arrangements, themes (pure data)
   slide-render/         Slide → image
-  library/              Song files on disk + SQLite index
+  ipc/                  The local socket between the two apps
+  presentation-file/    .opp presentation files and .oplib library files
+  database/             The local SQLite database: library, displays, settings
   import-propresenter/  ProPresenter 7 importer       (Phase 6)
   import-songselect/    SongSelect file importer       (Phase 7)
 apps/
@@ -126,7 +128,8 @@ Build the whole workspace, not just the operator: the operator starts the output
 
 - **Choose where to show.** Open **Settings → Displays** (⌘3 / Ctrl+3) and click **Add display…**. Point at a display in the list to see it ringed in red, choose it and click OK, then click **Keep** within 15 seconds. If you don't (for example because the output now covers your screen), the display is removed again by itself. **Nothing is shown until you add a display.** Added displays are remembered, and ones that are unplugged and plugged back in get the output back within a second.
 - **Failsafe.** Move the mouse over an output window and a **✕** appears in its top-right corner for a few seconds; click it to stop showing on that display.
-- **Get slides in.** **File → Import Text…** turns a plain text file into an item; a blank line starts a new slide. Try `docs/samples/amazing-grace.txt`.
+- **Build your library.** **File → Import Text to Library…** turns plain text files into library songs (a blank line starts a new slide; try `docs/samples/amazing-grace.txt`). You choose a category; if a song with the same title exists, you choose Overwrite, Keep both or Skip. The **+** next to an item in a presentation adds it to the library too. **Settings → Library** manages categories and can export, import or clear the whole library (`.oplib` files).
+- **Find and add songs.** The library sidebar on the left of the **Show** tab (⌘L to show or hide it) searches titles and lyrics as you type and filters by category. Click a song to add it to the presentation; right-click to open, recategorize or delete it.
 - **Save.** **File → Save** writes a presentation file (`.opp`): one small, compressed, self-contained file per presentation that you can copy or email. **File → Open…** opens one, or pass it on the command line: `openpresenter Sunday.opp`.
 - **Run the show** in the **Show** tab (⌘1): click a slide to put it live, or use the keys below. Opening a presentation puts nothing on screen until you choose a slide.
 
