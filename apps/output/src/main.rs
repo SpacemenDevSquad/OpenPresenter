@@ -98,7 +98,11 @@ fn init_logging(debug: bool) {
         .with_target("slide_render", own_level)
         .with_default(tracing::Level::WARN);
     tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer().with_target(false))
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_target(false)
+                .with_writer(std::io::stderr),
+        )
         .with(filter)
         .init();
 }
@@ -120,10 +124,16 @@ fn serve(debug: bool, launched: Instant) -> anyhow::Result<()> {
     let mut builder = EventLoop::<app::UserEvent>::with_user_event();
     #[cfg(target_os = "macos")]
     {
-        use winit::platform::macos::EventLoopBuilderExtMacOS;
+        use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
         // No app menu, so Cmd+Q can't close the output: closing it is the
         // operator's job (ADR-0005).
         builder.with_default_menu(false);
+        // A helper of the operator: no Dock icon of its own, and starting
+        // (or restarting after a crash) must not take keyboard focus away
+        // from the operator window.
+        builder
+            .with_activation_policy(ActivationPolicy::Accessory)
+            .with_activate_ignoring_other_apps(false);
     }
     let event_loop = builder
         .build()
