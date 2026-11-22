@@ -68,7 +68,8 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 - `slide-render`: lay out text with cosmic-text and draw it with tiny-skia into an RGBA image; auto-fit text to the slide; white text on black
 - Output window: winit + wgpu, fullscreen on a display picked by command-line flag (`--display N`), `--list-displays` to print them
 - Load slides from a plain text file passed on the command line (blank line = new slide)
-- Keyboard: → / Space next, ← previous, `C` clear, `B` black, `Esc` quit
+- Keyboard: → / Space next, ← previous, `C` clear, `B` black, `Esc` quit (temporary: Esc stops quitting in Phase 3, when the operator controls the output's lifetime)
+- Presentation clickers: Page Down / Page Up move between slides, `.` toggles black
 - Crossfade between two cached textures; pre-render the next slide ahead of time
 - Render on demand (redraw only during transitions or changes)
 - Keep the display awake while running
@@ -114,6 +115,8 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 - `protocol`: versioned `Command` and `Event` enums (serde), with a handshake carrying the protocol version
 - Local socket transport (`interprocess`) between `operator` and `output`
 - The operator launches the output engine and reconnects if it restarts
+- **The output's lifetime follows the operator.** Quitting the operator normally closes the output engine too. If the operator *crashes*, the output keeps showing the current slide until the operator restarts and reconnects.
+- `Esc` no longer quits the output engine. Closing the output is the operator's job, so a stray key press during a service can't take the projector down.
 - Slint operator window: open a text file of slides, grid of slide previews (scaled-down cached images), click to go live, Clear / Black buttons, live indicator
 - Basic display assignment UI (replacing the Phase 2 config editing)
 - Keyboard shortcuts for live control
@@ -122,6 +125,8 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 
 **Done when**
 - [ ] Killing the operator leaves the current slide on the projector
+- [ ] Quitting the operator normally closes the output engine
+- [ ] `Esc` on the output window does not quit it
 - [ ] Restarting the operator reconnects and shows the current live state
 - [ ] Tagged `v0.3.0`
 
