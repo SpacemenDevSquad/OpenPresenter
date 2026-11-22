@@ -17,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Process lifecycle**: the operator starts the output engine and closes it on quit. An operator crash leaves the projector showing, and the operator takes over again when restarted. An output crash is restarted on the same slide.
 - ADR-0005 (protocol, socket, operator) and ADR-0006 (`.opp` format).
 - **Display safety** (ADR-0007): adding a display starts a 15-second trial that the output engine reverts unless confirmed; the display being chosen is ringed in red; moving the mouse over an output window shows a ✕ that removes that display.
-- The owner's colour palette in the operator.
+- A dark operator theme whose highlights use the app icon's blue-to-violet gradient.
 
 ### Changed
 - The output engine is now controlled only by the operator. Its command line shrinks to `--list-displays`, `--debug` and `--help`; `--display`, `--assign`, `--unassign`, `--fade-ms` and opening text files directly are gone.
