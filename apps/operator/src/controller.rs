@@ -578,12 +578,12 @@ impl Controller {
         let row = |display: &DisplayInfo| DisplayData {
             label: display.label.clone().into(),
             details: describe(display).into(),
-            // "Not connected" is already in the details.
             status: if display.on_trial {
                 "Confirming…".into()
             } else {
                 Default::default()
             },
+            connected: display.connected,
         };
         let added: Vec<DisplayData> = self
             .displays
@@ -696,7 +696,7 @@ impl Controller {
 /// The details column in Settings → Displays.
 fn describe(display: &DisplayInfo) -> String {
     if !display.connected {
-        return "not connected".to_string();
+        return "The output returns when it's plugged back in".to_string();
     }
     let mut details = format!("{}×{}", display.width, display.height);
     if let Some(hz) = display.refresh_hz {
@@ -758,6 +758,9 @@ mod tests {
             connected: false,
             ..display("Hall TV")
         };
-        assert_eq!(describe(&gone), "not connected");
+        assert_eq!(
+            describe(&gone),
+            "The output returns when it's plugged back in"
+        );
     }
 }

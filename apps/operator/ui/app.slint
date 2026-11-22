@@ -29,8 +29,11 @@ export struct ItemData {
 export struct DisplayData {
     label: string,
     details: string,
-    // Shown next to the name, e.g. "Not connected" or "Confirming…".
+    // Shown after the details, e.g. "Confirming…".
     status: string,
+    // False for an added display that isn't plugged in: shown in red with
+    // a [DISCONNECTED] tag.
+    connected: bool,
 }
 
 export enum ConnectionState { connecting, connected, reconnecting, failed }
@@ -574,10 +577,21 @@ export component AppWindow inherits Window {
                             padding-bottom: 8px;
                             VerticalLayout {
                                 alignment: center;
-                                Text {
-                                    text: display.label;
-                                    color: Theme.text;
-                                    font-weight: 700;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    Text {
+                                        text: display.label;
+                                        color: display.connected ? Theme.text : Theme.live;
+                                        font-weight: 700;
+                                    }
+                                    if !display.connected: Text {
+                                        text: "[DISCONNECTED]";
+                                        color: Theme.live;
+                                        font-weight: 700;
+                                        font-size: 11px;
+                                        vertical-alignment: center;
+                                    }
                                 }
                                 Text {
                                     text: display.status == "" ? display.details : display.details + " · " + display.status;
