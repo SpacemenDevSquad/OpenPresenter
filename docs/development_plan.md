@@ -50,7 +50,7 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 **Out of scope:** Any real functionality.
 
 **Done when**
-- [x] Workspace builds, passes fmt/clippy/tests/rustdoc locally (verified on Linux)
+- [x] Workspace builds, passes fmt/clippy/tests/rustdoc locally (verified on Linux and macOS Apple Silicon)
 - [ ] `cargo build` and `cargo test` pass on all three OSes in CI *(runs once pushed to GitHub)*
 - [ ] CI fails on unformatted code or clippy warnings *(verify with a deliberately bad PR)*
 - [ ] `cargo deny check` passes in CI
