@@ -505,7 +505,10 @@ impl Running {
         match command {
             Command::Shutdown => return Outcome::Shutdown,
             Command::LoadPresentation { name, presentation } => {
-                self.load_presentation(name, presentation);
+                self.set_presentation(name, presentation, false);
+            }
+            Command::UpdatePresentation { name, presentation } => {
+                self.set_presentation(name, presentation, true);
             }
             Command::AssignDisplay { display, screen } => self.assign_display(&display, screen),
             live_command => {
@@ -518,10 +521,17 @@ impl Running {
         Outcome::Continue
     }
 
-    fn load_presentation(&mut self, name: String, presentation: Presentation) {
+    /// Loads a new presentation (nothing live), or with `keep_live` an
+    /// edited version of the same one (the live slide stays if it still
+    /// exists; its image is redrawn and swapped in with an invisible fade).
+    fn set_presentation(&mut self, name: String, presentation: Presentation, keep_live: bool) {
         let slides: Vec<Slide> = presentation.slides().cloned().collect();
-        tracing::info!(name = %name, slides = slides.len(), "presentation loaded");
-        self.show.load(slides.len());
+        tracing::info!(name = %name, slides = slides.len(), keep_live, "presentation loaded");
+        if keep_live {
+            self.show.update(slides.len());
+        } else {
+            self.show.load(slides.len());
+        }
         self.slides = Arc::from(slides);
         self.presentation_version += 1;
         // Images of the old presentation are useless now.

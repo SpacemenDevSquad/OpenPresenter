@@ -22,6 +22,15 @@ impl Show {
         self.live.slide = None;
     }
 
+    /// An edited version of the same presentation: the live slide stays if
+    /// it still exists; otherwise nothing is live.
+    pub fn update(&mut self, slide_count: usize) {
+        self.slide_count = slide_count;
+        if self.live.slide.is_some_and(|index| index >= slide_count) {
+            self.live.slide = None;
+        }
+    }
+
     /// What is live.
     pub fn live(&self) -> LiveState {
         self.live
@@ -54,6 +63,7 @@ impl Show {
             Command::SetClear { on } => self.live.clear = *on,
             Command::SetBlack { on } => self.live.black = *on,
             Command::LoadPresentation { .. }
+            | Command::UpdatePresentation { .. }
             | Command::AssignDisplay { .. }
             | Command::Shutdown => {}
         }
@@ -170,6 +180,24 @@ mod tests {
                 black: true
             }
         );
+    }
+
+    #[test]
+    fn updating_keeps_the_live_slide_if_it_still_exists() {
+        let mut show = loaded(3);
+        show.apply(&Command::GoToSlide { index: 2 });
+        show.apply(&Command::SetClear { on: true });
+        show.update(5);
+        assert_eq!(
+            show.live(),
+            LiveState {
+                slide: Some(2),
+                clear: true,
+                black: false
+            }
+        );
+        show.update(2);
+        assert_eq!(show.live().slide, None, "slide 2 no longer exists");
     }
 
     #[test]

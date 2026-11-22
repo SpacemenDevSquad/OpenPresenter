@@ -27,7 +27,8 @@
 //!
 //! - Depends on `model` for slide data.
 //! - No I/O, no transport code. The socket lives in `crates/ipc`.
-//! - **Every change to a message bumps [`PROTOCOL_VERSION`].**
+//! - **Every change to a message bumps [`PROTOCOL_VERSION`]** once a
+//!   version has been released. Version 1 is still being built in Phase 3.
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -59,6 +60,15 @@ pub enum Command {
         /// Name to show for it, such as the file name.
         name: String,
         /// The presentation.
+        presentation: Presentation,
+    },
+    /// Replace the presentation with an edited version of the same one (for
+    /// example after importing more slides). The live slide stays up if it
+    /// still exists, so the projector doesn't flicker.
+    UpdatePresentation {
+        /// Name to show for it, such as the file name.
+        name: String,
+        /// The edited presentation.
         presentation: Presentation,
     },
     /// Show a slide, counting across all items in running order. Also turns
@@ -235,6 +245,10 @@ mod tests {
         });
         for command in [
             Command::LoadPresentation {
+                name: "Sunday.opp".into(),
+                presentation: presentation.clone(),
+            },
+            Command::UpdatePresentation {
                 name: "Sunday.opp".into(),
                 presentation: presentation.clone(),
             },
