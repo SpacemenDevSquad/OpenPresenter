@@ -1,35 +1,43 @@
-//! The output windows: one per assigned display, all showing the same
-//! slide. Reacts to keys and finished slide images, and decides what to
-//! fade to.
+//! The output engine's window thread: output windows (one per assigned
+//! display, all showing the same slide), the live state, and the protocol
+//! clients.
 //!
-//! Everything here runs on the window thread, which never draws text: slides
-//! are drawn ahead of time by `prerender` (once per output size), and this
-//! thread only uploads finished images and starts crossfades. Frames are
-//! drawn only while a crossfade runs (render on demand).
+//! Everything here runs on the window thread, which never draws text and
+//! never waits on a socket: slides are drawn ahead of time by `prerender`
+//! (once per output size), and clients are served by `server` threads. This
+//! thread uploads finished images, starts crossfades and answers commands.
+//! Frames are drawn only while a crossfade runs (render on demand).
 //!
-//! **In sync:** a new slide only starts fading in once its image is ready
-//! for every open window, and every window uses the same start time.
-//!
-//! **Hotplug:** once a second (and right away when a window is moved or
-//! resized by the OS, as macOS does when a display is unplugged) the
-//! connected displays and the config file are checked, and windows are
-//! opened or closed to match. See ADR-0004.
+//! - **Single source of truth:** the live state lives here. Commands from
+//!   clients and keys on output windows change it, and every change is sent
+//!   to every client (ADR-0005).
+//! - **In sync:** a new slide only starts fading in once its image is ready
+//!   for every open window, and every window uses the same start time.
+//! - **Hotplug:** once a second (and right away when the OS moves or resizes
+//!   a window, or a display is assigned) the connected displays and
+//!   `displays.toml` are checked, and windows are opened or closed to match
+//!   (ADR-0004).
 
-use crate::cli::ShowOptions;
-use crate::config;
+use crate::config::{self, DisplayConfig};
 use crate::displays::{self, ConnectedDisplay, Geometry};
 use crate::frame_stats::FrameStats;
-use crate::gpu::{FrameOutcome, Gpu, OutputSurface};
+use crate::gpu::{Corner, FrameOutcome, Gpu, OutputSurface};
 use crate::prerender::{self, Prerenderer};
-use crate::show::{Screen, Show};
-use model::Slide;
+use crate::ring;
+use crate::server::{ClientEvent, ClientId};
+use crate::show::Show;
+use model::{Presentation, Slide};
+use protocol::{
+    Command, DISPLAY_TRIAL_SECONDS, DisplayInfo, Event, OutputState, PROTOCOL_VERSION,
+    ServerMessage,
+};
 use slide_render::SlideRenderer;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant, SystemTime};
 use winit::application::ApplicationHandler;
-use winit::event::{ElementState, KeyEvent, WindowEvent};
+use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
 use winit::keyboard::{Key, NamedKey};
 use winit::monitor::MonitorHandle;
@@ -37,6 +45,20 @@ use winit::window::{Fullscreen, Window, WindowId};
 
 /// How often connected displays and the config file are checked.
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Crossfade length.
+const FADE: Duration = Duration::from_millis(500);
+
+/// How long the mouse pointer and the ✕ stay visible on an output window
+/// after the mouse last moved over it.
+const CURSOR_IDLE: Duration = Duration::from_secs(3);
+
+/// Font size of the ✕ that removes a display, in logical pixels.
+const CLOSE_BUTTON_FONT_SIZE: f32 = 40.0;
+
+/// The screen added displays go on (ADR-0004). Named screens with their own
+/// content come later.
+const AUDIENCE_SCREEN: &str = "Audience";
 
 /// Font size of the debug overlay, in logical pixels (scaled up on
 /// high-density displays such as Retina screens).
@@ -47,27 +69,23 @@ const OVERLAY_FONT_SIZE: f32 = 22.0;
 pub enum UserEvent {
     /// A slide finished drawing in the background.
     SlideFinished(prerender::Finished),
+    /// A client connected, sent a command or left.
+    Client(ClientEvent),
 }
 
 /// What an on-screen image shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Content {
-    Slide(usize),
+    /// A slide of one presentation (the version tells presentations apart).
+    Slide {
+        presentation_version: u64,
+        index: usize,
+    },
     Black,
 }
 
-impl Content {
-    fn for_screen(screen: Screen) -> Self {
-        match screen {
-            Screen::Slide(index) => Self::Slide(index),
-            // No backgrounds yet, so "clear" and "black" both mean black.
-            Screen::Clear | Screen::Black => Self::Black,
-        }
-    }
-}
-
-/// A slide drawn at one size.
-type ImageKey = (usize, (u32, u32));
+/// A slide image: presentation version, slide index, size.
+type ImageKey = (u64, usize, (u32, u32));
 
 /// A running crossfade, shared by every output.
 #[derive(Debug, Clone, Copy)]
@@ -87,15 +105,6 @@ impl Transition {
     }
 }
 
-/// Where the list of displays to use comes from.
-#[derive(Debug, Clone)]
-enum Assignments {
-    /// `--display` flags: fixed for this run.
-    CommandLine(Vec<String>),
-    /// `displays.toml`.
-    ConfigFile(PathBuf),
-}
-
 /// One output window on one display.
 struct Output {
     label: String,
@@ -109,8 +118,19 @@ struct Output {
     /// True if a frame was skipped because the window wasn't visible, so it
     /// must be drawn when the window becomes visible.
     missed_frame: bool,
+    /// While set, the mouse pointer and the ✕ are shown (until then).
+    pointer_until: Option<Instant>,
+    /// Where the mouse pointer last was, in window pixels.
+    pointer_position: Option<(f32, f32)>,
     /// Frame-time statistics, only with `--debug`.
     stats: Option<FrameStats>,
+}
+
+/// The red ring along a display's edges (see `ring`).
+struct Ring {
+    label: String,
+    /// One surface per edge, each showing solid red.
+    strips: Vec<OutputSurface>,
 }
 
 impl Output {
@@ -121,8 +141,7 @@ impl Output {
 
 /// The application before and after the event loop starts.
 pub struct App {
-    options: ShowOptions,
-    slides: Arc<[Slide]>,
+    debug: bool,
     proxy: EventLoopProxy<UserEvent>,
     launched: Instant,
     running: Option<Running>,
@@ -136,29 +155,51 @@ struct Running {
     /// Created with the first window, since there may be none at startup.
     gpu: Option<Gpu>,
     outputs: Vec<Output>,
-    assignments: Assignments,
-    /// Labels of the displays that should have an output, if connected.
-    wanted: Vec<String>,
+    config_path: PathBuf,
+    /// The display assignments, as last read from `displays.toml`.
+    assignments: DisplayConfig,
     /// Modification time of the config file when it was last read, to
     /// notice edits. `None` if it didn't exist.
     config_modified: Option<SystemTime>,
     /// When displays and the config file are checked next.
     next_check: Instant,
-    prerenderer: Prerenderer,
+    /// Displays as last sent to clients, to send only changes.
+    displays: Vec<DisplayInfo>,
+    /// Displays added on trial and when the trial ends (ADR-0007).
+    trials: Vec<(String, Instant)>,
+    /// The display that should have the red ring, if any.
+    highlight: Option<String>,
+    /// The ring as drawn.
+    ring: Option<Ring>,
+
+    presentation_name: String,
+    presentation: Presentation,
+    /// The presentation's slides in running order, shared with the drawing
+    /// thread.
+    slides: Arc<[Slide]>,
+    /// Bumped on every new presentation.
+    presentation_version: u64,
     show: Show,
-    fade: Duration,
+
+    prerenderer: Prerenderer,
     /// Bumped whenever the set of output sizes changes, so the drawing
     /// thread can skip requests for sizes no longer needed.
     generation: u64,
-    /// Uploaded slide images, by slide and size.
+    /// Uploaded slide images.
     textures: HashMap<ImageKey, wgpu::TextureView>,
     /// Images requested from the drawing thread and not yet received.
     pending: HashSet<ImageKey>,
     /// What every output shows, or is fading to.
     shown: Content,
     transition: Option<Transition>,
+
+    /// Connected clients that completed the handshake, with their queues.
+    clients: HashMap<ClientId, mpsc::Sender<ServerMessage>>,
+
     /// Draws the `--debug` overlay labels.
     label_renderer: Option<SlideRenderer>,
+    /// Draws the ✕; created the first time it's needed.
+    badge_renderer: Option<SlideRenderer>,
     launched: Instant,
     startup_logged: bool,
     /// Dropping this lets the keep-awake thread end.
@@ -167,15 +208,9 @@ struct Running {
 
 impl App {
     /// Prepares the app. Windows open once the event loop starts.
-    pub fn new(
-        options: ShowOptions,
-        slides: Vec<Slide>,
-        proxy: EventLoopProxy<UserEvent>,
-        launched: Instant,
-    ) -> Self {
+    pub fn new(debug: bool, proxy: EventLoopProxy<UserEvent>, launched: Instant) -> Self {
         Self {
-            options,
-            slides: slides.into(),
+            debug,
             proxy,
             launched,
             running: None,
@@ -184,57 +219,48 @@ impl App {
     }
 
     fn start(&mut self, event_loop: &ActiveEventLoop) -> anyhow::Result<Running> {
-        let connected = displays::connected(event_loop);
-        let assignments = if self.options.displays.is_empty() {
-            Assignments::ConfigFile(config::config_path()?)
-        } else {
-            let labels = self
-                .options
-                .displays
-                .iter()
-                .map(|spec| spec.resolve(&connected))
-                .collect::<Result<Vec<_>, _>>()?;
-            Assignments::CommandLine(labels)
-        };
-
         let proxy = self.proxy.clone();
-        let prerenderer = Prerenderer::start(self.slides.clone(), move |finished| {
+        let prerenderer = Prerenderer::start(move |finished| {
             // Fails only if the event loop has already closed; then nobody
             // needs the slide.
             let _ = proxy.send_event(UserEvent::SlideFinished(finished));
         })?;
+        let config_path = config::config_path()?;
 
         let mut running = Running {
             gpu: None,
             outputs: Vec::new(),
-            wanted: Vec::new(),
-            config_modified: None,
+            config_modified: modified_time(&config_path),
+            assignments: DisplayConfig::default(),
+            config_path,
             next_check: Instant::now() + CHECK_INTERVAL,
-            assignments,
+            displays: Vec::new(),
+            trials: Vec::new(),
+            highlight: None,
+            ring: None,
+            presentation_name: String::new(),
+            presentation: Presentation::default(),
+            slides: Arc::from(Vec::new()),
+            presentation_version: 0,
+            show: Show::default(),
             prerenderer,
-            show: Show::new(self.slides.len()),
-            fade: self.options.fade,
             generation: 0,
             textures: HashMap::new(),
             pending: HashSet::new(),
-            // Outputs start black, then fade to the first slide.
             shown: Content::Black,
             transition: None,
-            label_renderer: self.options.debug.then(SlideRenderer::new),
+            clients: HashMap::new(),
+            label_renderer: self.debug.then(SlideRenderer::new),
+            badge_renderer: None,
             launched: self.launched,
             startup_logged: false,
             _keep_awake: keep_display_awake(),
         };
-        if let Assignments::ConfigFile(path) = &running.assignments {
-            running.config_modified = modified_time(path);
-        }
         running.load_assignments();
+        let connected = displays::connected(event_loop);
         running.refresh_outputs(event_loop, &connected);
         if running.outputs.is_empty() {
-            tracing::info!(
-                "no assigned display is connected: nothing is shown. \
-                 Assign one with --assign <screen> <display> (see --list-displays)"
-            );
+            tracing::info!("no assigned display is connected: nothing is shown");
         }
         Ok(running)
     }
@@ -260,25 +286,36 @@ impl ApplicationHandler<UserEvent> for App {
         let Some(running) = &mut self.running else {
             return;
         };
-        if Instant::now() >= running.next_check {
+        let now = Instant::now();
+        if running.trials.iter().any(|(_, ends)| *ends <= now) {
+            running.next_check = now;
+        }
+        if now >= running.next_check {
             running.check_for_changes(event_loop);
             running.next_check = Instant::now() + CHECK_INTERVAL;
         }
-        event_loop.set_control_flow(ControlFlow::WaitUntil(running.next_check));
+        running.hide_idle_pointers(now);
+        event_loop.set_control_flow(ControlFlow::WaitUntil(running.next_wake()));
     }
 
-    fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: UserEvent) {
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
         let Some(running) = &mut self.running else {
             return;
         };
         match event {
             UserEvent::SlideFinished(finished) => running.slide_finished(finished),
+            UserEvent::Client(event) => {
+                if running.client_event(event) == Outcome::Shutdown {
+                    tracing::info!("shutting down at the operator's request");
+                    event_loop.exit();
+                }
+            }
         }
     }
 
     fn window_event(
         &mut self,
-        event_loop: &ActiveEventLoop,
+        _event_loop: &ActiveEventLoop,
         window_id: WindowId,
         event: WindowEvent,
     ) {
@@ -286,7 +323,9 @@ impl ApplicationHandler<UserEvent> for App {
             return;
         };
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
+            // Closing the output is the operator's job (ADR-0005), so a
+            // window close request (or a stray key) is ignored.
+            WindowEvent::CloseRequested => {}
             WindowEvent::Resized(size) => {
                 running.resized(window_id, size.width, size.height);
                 // The OS may have moved the window off a display that was
@@ -296,48 +335,46 @@ impl ApplicationHandler<UserEvent> for App {
             WindowEvent::Moved(_) => running.next_check = Instant::now(),
             WindowEvent::Occluded(false) => running.window_visible(window_id),
             WindowEvent::RedrawRequested => running.redraw(window_id),
-            WindowEvent::KeyboardInput { event, .. }
-                if running.key_pressed(&event) == KeyResult::Quit =>
-            {
-                event_loop.exit();
+            WindowEvent::KeyboardInput { event, .. } => running.key_pressed(&event),
+            WindowEvent::CursorMoved { position, .. } => {
+                running.pointer_moved(window_id, (position.x as f32, position.y as f32));
             }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+                ..
+            } => running.clicked(window_id),
             _ => {}
         }
     }
 }
 
+/// Whether the app should keep running after a client event.
 #[derive(Debug, PartialEq, Eq)]
-enum KeyResult {
+enum Outcome {
     Continue,
-    Quit,
+    Shutdown,
 }
 
-/// What a key does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum KeyAction {
-    Next,
-    Previous,
-    ToggleClear,
-    ToggleBlack,
-    Quit,
-}
-
-/// Maps a key to its action. Includes the keys presentation clickers send:
-/// Page Down / Page Up to move, and `.` for their "blank screen" button
-/// (PowerPoint's convention).
-fn action_for_key(key: Key<&str>) -> Option<KeyAction> {
+/// What a key on an output window does, as a protocol command: next and
+/// previous, including the Page Down / Page Up that presentation clickers
+/// send. Clear and black have no keys (the owner decided they belong in
+/// macros, later). `Esc` does nothing: closing the output is the
+/// operator's job.
+fn command_for_key(key: Key<&str>) -> Option<Command> {
     match key {
         Key::Named(NamedKey::ArrowRight | NamedKey::Space | NamedKey::PageDown) => {
-            Some(KeyAction::Next)
+            Some(Command::Next)
         }
-        Key::Named(NamedKey::ArrowLeft | NamedKey::PageUp) => Some(KeyAction::Previous),
-        Key::Named(NamedKey::Escape) => Some(KeyAction::Quit),
-        Key::Character(text) if text.eq_ignore_ascii_case("c") => Some(KeyAction::ToggleClear),
-        Key::Character(text) if text.eq_ignore_ascii_case("b") || text == "." => {
-            Some(KeyAction::ToggleBlack)
-        }
+        Key::Named(NamedKey::ArrowLeft | NamedKey::PageUp) => Some(Command::Previous),
         _ => None,
     }
+}
+
+/// True if a point (window pixels) lies in a rectangle (left, top, right,
+/// bottom).
+fn hits(rect: [f32; 4], (x, y): (f32, f32)) -> bool {
+    x >= rect[0] && x <= rect[2] && y >= rect[1] && y <= rect[3]
 }
 
 /// When a window needs its next frame.
@@ -405,41 +442,329 @@ fn plan_output_changes(
     OutputChanges { close, open }
 }
 
+/// A connected display, reduced to what clients are told.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct DisplaySummary {
+    label: String,
+    width: u32,
+    height: u32,
+    refresh_hz: Option<u32>,
+    primary: bool,
+}
+
+/// The display list sent to clients: connected displays in the OS's order,
+/// then assigned displays that aren't connected.
+fn display_infos(
+    connected: &[DisplaySummary],
+    assignments: &DisplayConfig,
+    trials: &[&str],
+    with_output: &[&str],
+) -> Vec<DisplayInfo> {
+    let mut infos: Vec<DisplayInfo> = connected
+        .iter()
+        .map(|display| {
+            let on_trial = trials.contains(&display.label.as_str());
+            DisplayInfo {
+                label: display.label.clone(),
+                width: display.width,
+                height: display.height,
+                refresh_hz: display.refresh_hz,
+                primary: display.primary,
+                connected: true,
+                added: on_trial || assignments.screen_of(&display.label).is_some(),
+                on_trial,
+                has_output: with_output.contains(&display.label.as_str()),
+            }
+        })
+        .collect();
+    for label in assignments.assigned_labels() {
+        if !connected.iter().any(|display| display.label == label) {
+            infos.push(DisplayInfo {
+                label,
+                width: 0,
+                height: 0,
+                refresh_hz: None,
+                primary: false,
+                connected: false,
+                added: true,
+                on_trial: false,
+                has_output: false,
+            });
+        }
+    }
+    infos
+}
+
 impl Running {
+    // ---------------------------------------------------------------------
+    // Clients and commands
+    // ---------------------------------------------------------------------
+
+    fn client_event(&mut self, event: ClientEvent) -> Outcome {
+        match event {
+            ClientEvent::Hello {
+                id,
+                protocol_version,
+                client,
+                sender,
+            } => {
+                if protocol_version != PROTOCOL_VERSION {
+                    tracing::warn!(
+                        client = %client,
+                        their_version = protocol_version,
+                        our_version = PROTOCOL_VERSION,
+                        "refusing a client with a different protocol version"
+                    );
+                    let _ = sender.send(ServerMessage::Rejected {
+                        reason: format!(
+                            "the output engine speaks protocol version {PROTOCOL_VERSION}, \
+                             but this client speaks version {protocol_version}. \
+                             Use matching versions of OpenPresenter"
+                        ),
+                        server_version: PROTOCOL_VERSION,
+                    });
+                    return Outcome::Continue;
+                }
+                tracing::info!(client = %client, "client connected");
+                let welcome = ServerMessage::Welcome {
+                    protocol_version: PROTOCOL_VERSION,
+                    state: Box::new(OutputState {
+                        name: self.presentation_name.clone(),
+                        presentation: self.presentation.clone(),
+                        live: self.show.live(),
+                        displays: self.displays.clone(),
+                    }),
+                };
+                if sender.send(welcome).is_ok() {
+                    self.clients.insert(id, sender);
+                }
+                Outcome::Continue
+            }
+            ClientEvent::Command { id, command } => {
+                tracing::debug!(client = id, ?command, "command");
+                self.apply_command(command)
+            }
+            ClientEvent::Gone { id } => {
+                if self.clients.remove(&id).is_some() {
+                    // The output keeps showing: a crashed operator must not
+                    // take the projector down (ADR-0005).
+                    tracing::info!("client disconnected; output keeps running");
+                }
+                Outcome::Continue
+            }
+        }
+    }
+
+    /// Carries out a command from a client or an output-window key.
+    fn apply_command(&mut self, command: Command) -> Outcome {
+        match command {
+            Command::Shutdown => return Outcome::Shutdown,
+            Command::LoadPresentation { name, presentation } => {
+                self.set_presentation(name, presentation, false);
+            }
+            Command::UpdatePresentation { name, presentation } => {
+                self.set_presentation(name, presentation, true);
+            }
+            Command::AddDisplay { display } => self.add_display_on_trial(display),
+            Command::ConfirmDisplay { display } => self.confirm_display(&display),
+            Command::RemoveDisplay { display } => self.remove_display(&display),
+            Command::HighlightDisplay { display } => {
+                self.highlight = display;
+                // The ring is drawn by the next check, which has the event
+                // loop needed to open its windows.
+                self.next_check = Instant::now();
+            }
+            live_command => {
+                if self.show.apply(&live_command) {
+                    self.broadcast(Event::LiveChanged(self.show.live()));
+                    self.update(Instant::now());
+                }
+            }
+        }
+        Outcome::Continue
+    }
+
+    /// Loads a new presentation (nothing live), or with `keep_live` an
+    /// edited version of the same one (the live slide stays if it still
+    /// exists; its image is redrawn and swapped in with an invisible fade).
+    fn set_presentation(&mut self, name: String, presentation: Presentation, keep_live: bool) {
+        let slides: Vec<Slide> = presentation.slides().cloned().collect();
+        tracing::info!(name = %name, slides = slides.len(), keep_live, "presentation loaded");
+        if keep_live {
+            self.show.update(slides.len());
+        } else {
+            self.show.load(slides.len());
+        }
+        self.slides = Arc::from(slides);
+        self.presentation_version += 1;
+        // Images of the old presentation are useless now.
+        self.textures.clear();
+        self.pending.clear();
+        self.presentation_name = name.clone();
+        self.presentation = presentation.clone();
+        self.broadcast(Event::PresentationChanged { name, presentation });
+        self.broadcast(Event::LiveChanged(self.show.live()));
+        self.update(Instant::now());
+    }
+
+    /// Starts showing the output on a display for a trial period. Unless
+    /// it's confirmed in time, `check_for_changes` removes it again, so a
+    /// display that hides the operator's screen can't lock anyone out
+    /// (ADR-0007).
+    fn add_display_on_trial(&mut self, label: String) {
+        if self.assignments.screen_of(&label).is_some()
+            || self.trials.iter().any(|(trial, _)| *trial == label)
+        {
+            return;
+        }
+        tracing::info!(display = %label, seconds = DISPLAY_TRIAL_SECONDS, "display added on trial");
+        let ends = Instant::now() + Duration::from_secs(DISPLAY_TRIAL_SECONDS);
+        self.trials.push((label, ends));
+        self.next_check = Instant::now();
+    }
+
+    /// Keeps a display that was added on trial, and saves it.
+    fn confirm_display(&mut self, label: &str) {
+        let before = self.trials.len();
+        self.trials.retain(|(trial, _)| trial != label);
+        if self.trials.len() == before {
+            tracing::warn!(display = %label, "can't confirm a display that isn't on trial");
+            return;
+        }
+        self.change_assignments(|assignments| assignments.assign(AUDIENCE_SCREEN, label));
+        tracing::info!(display = %label, "display confirmed");
+    }
+
+    /// Stops showing the output on a display, and saves that.
+    fn remove_display(&mut self, label: &str) {
+        self.trials.retain(|(trial, _)| trial != label);
+        self.change_assignments(|assignments| {
+            assignments.unassign(label);
+        });
+        tracing::info!(display = %label, "display removed");
+    }
+
+    /// Edits `displays.toml` and applies the change right away.
+    fn change_assignments(&mut self, change: impl FnOnce(&mut DisplayConfig)) {
+        let result = config::load(&self.config_path).and_then(|mut assignments| {
+            change(&mut assignments);
+            config::save(&self.config_path, &assignments)?;
+            Ok(assignments)
+        });
+        match result {
+            Ok(assignments) => {
+                self.assignments = assignments;
+                self.config_modified = modified_time(&self.config_path);
+            }
+            Err(error) => tracing::error!(%error, "could not save the display assignments"),
+        }
+        self.next_check = Instant::now();
+    }
+
+    /// Sends an event to every client. Clients whose connection broke are
+    /// forgotten.
+    fn broadcast(&mut self, event: Event) {
+        let message = ServerMessage::Event(event);
+        self.clients
+            .retain(|_, sender| sender.send(message.clone()).is_ok());
+    }
+
+    fn key_pressed(&mut self, event: &KeyEvent) {
+        // Ignore auto-repeat so holding a key can't race through a song.
+        if event.state != ElementState::Pressed || event.repeat {
+            return;
+        }
+        if let Some(command) = command_for_key(event.logical_key.as_ref()) {
+            self.apply_command(command);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Displays and output windows
+    // ---------------------------------------------------------------------
+
     /// Reads which displays should be used. A broken config file is
     /// reported and treated as "nothing assigned", so nothing is shown by
     /// mistake.
     fn load_assignments(&mut self) {
-        self.wanted = match &self.assignments {
-            Assignments::CommandLine(labels) => labels.clone(),
-            Assignments::ConfigFile(path) => match config::load(path) {
-                Ok(assignments) => assignments.assigned_labels(),
-                Err(error) => {
-                    tracing::error!(%error, "can't use the display assignments; showing nothing");
-                    Vec::new()
-                }
-            },
-        };
+        self.assignments = config::load(&self.config_path).unwrap_or_else(|error| {
+            tracing::error!(%error, "can't use the display assignments; showing nothing");
+            DisplayConfig::default()
+        });
     }
 
     /// Re-reads the config file if it changed, then matches the output
-    /// windows to the connected displays.
+    /// windows to the connected displays and tells clients about changes.
     fn check_for_changes(&mut self, event_loop: &ActiveEventLoop) {
-        if let Assignments::ConfigFile(path) = &self.assignments {
-            let modified = modified_time(path);
-            if modified != self.config_modified {
-                tracing::info!("display assignments changed");
-                self.config_modified = modified;
-                self.load_assignments();
-            }
+        let modified = modified_time(&self.config_path);
+        if modified != self.config_modified {
+            tracing::info!("display assignments changed");
+            self.config_modified = modified;
+            self.load_assignments();
         }
+        let now = Instant::now();
+        self.trials.retain(|(label, ends)| {
+            let keep = *ends > now;
+            if !keep {
+                tracing::warn!(display = %label, "display wasn't confirmed in time; removed");
+            }
+            keep
+        });
         let connected = displays::connected(event_loop);
         self.refresh_outputs(event_loop, &connected);
+        self.refresh_ring(event_loop, &connected);
+    }
+
+    /// Draws the red ring on the highlighted display, or removes it.
+    fn refresh_ring(&mut self, event_loop: &ActiveEventLoop, connected: &[ConnectedDisplay]) {
+        if self.ring.as_ref().map(|ring| &ring.label) == self.highlight.as_ref() {
+            return;
+        }
+        self.ring = None;
+        let Some(label) = self.highlight.clone() else {
+            return;
+        };
+        let Some(display) = connected.iter().find(|display| display.label == label) else {
+            return;
+        };
+        if !ring::supported(event_loop) {
+            tracing::debug!("this platform can't place the highlight ring");
+            return;
+        }
+        let mut strips = Vec::new();
+        for edge in ring::EDGES {
+            let result = event_loop
+                .create_window(ring::window_attributes(&display.monitor, edge))
+                .map_err(anyhow::Error::from)
+                .and_then(|window| {
+                    let window = Arc::new(window);
+                    ring::place(&window, &display.monitor, edge)?;
+                    let mut surface = self.surface_for(event_loop, window.clone())?;
+                    if let Some(gpu) = &self.gpu {
+                        let red = gpu.solid(ring::COLOR);
+                        surface.set_images(gpu, red.clone(), red);
+                    }
+                    window.request_redraw();
+                    Ok(surface)
+                });
+            match result {
+                Ok(surface) => strips.push(surface),
+                Err(error) => tracing::warn!("could not draw the highlight ring: {error:#}"),
+            }
+        }
+        self.ring = Some(Ring { label, strips });
     }
 
     /// Opens and closes output windows so that exactly the wanted,
-    /// connected displays have one.
+    /// connected displays have one, then sends clients the display list if
+    /// it changed.
     fn refresh_outputs(&mut self, event_loop: &ActiveEventLoop, connected: &[ConnectedDisplay]) {
+        let mut wanted = self.assignments.assigned_labels();
+        for (label, _) in &self.trials {
+            if !wanted.contains(label) {
+                wanted.push(label.clone());
+            }
+        }
         let connected_geometry: Vec<(String, Geometry)> = connected
             .iter()
             .map(|display| (display.label.clone(), display.geometry()))
@@ -449,27 +774,59 @@ impl Running {
             .iter()
             .map(|output| (output.label.clone(), output.geometry))
             .collect();
-        let changes = plan_output_changes(&self.wanted, &connected_geometry, &open_geometry);
-        if changes == OutputChanges::default() {
-            return;
+        let changes = plan_output_changes(&wanted, &connected_geometry, &open_geometry);
+        if changes != OutputChanges::default() {
+            for label in &changes.close {
+                tracing::info!(display = %label, "closing output");
+            }
+            self.outputs
+                .retain(|output| !changes.close.contains(&output.label));
+            for label in &changes.open {
+                let Some(display) = connected.iter().find(|display| &display.label == label) else {
+                    continue;
+                };
+                match self.open_output(event_loop, display) {
+                    Ok(output) => self.outputs.push(output),
+                    Err(error) => {
+                        tracing::error!(display = %label, "could not open output: {error:#}")
+                    }
+                }
+            }
+            self.sizes_changed();
+            self.update(Instant::now());
         }
 
-        for label in &changes.close {
-            tracing::info!(display = %label, "closing output");
+        let summaries: Vec<DisplaySummary> = connected
+            .iter()
+            .map(|display| {
+                let geometry = display.geometry();
+                DisplaySummary {
+                    label: display.label.clone(),
+                    width: geometry.width,
+                    height: geometry.height,
+                    refresh_hz: display
+                        .monitor
+                        .refresh_rate_millihertz()
+                        .map(|millihertz| (millihertz + 500) / 1000),
+                    primary: display.primary,
+                }
+            })
+            .collect();
+        let with_output: Vec<&str> = self
+            .outputs
+            .iter()
+            .map(|output| output.label.as_str())
+            .collect();
+        let trials: Vec<&str> = self
+            .trials
+            .iter()
+            .map(|(label, _)| label.as_str())
+            .collect();
+        let infos = display_infos(&summaries, &self.assignments, &trials, &with_output);
+        if infos != self.displays {
+            self.displays = infos.clone();
+            self.broadcast(Event::DisplaysChanged { displays: infos });
         }
-        self.outputs
-            .retain(|output| !changes.close.contains(&output.label));
-        for label in &changes.open {
-            let Some(display) = connected.iter().find(|display| &display.label == label) else {
-                continue;
-            };
-            match self.open_output(event_loop, display) {
-                Ok(output) => self.outputs.push(output),
-                Err(error) => tracing::error!(display = %label, "could not open output: {error:#}"),
-            }
-        }
-        self.sizes_changed();
-        self.update(Instant::now());
     }
 
     fn open_output(
@@ -484,24 +841,7 @@ impl Running {
         window.set_cursor_visible(false);
         window.set_visible(true);
 
-        let surface = match &mut self.gpu {
-            Some(gpu) => gpu.create_surface(window.clone())?,
-            None => {
-                let instance = wgpu::Instance::new(
-                    wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(
-                        event_loop.owned_display_handle(),
-                    )),
-                );
-                let (gpu, surface) = Gpu::new(instance, window.clone())?;
-                tracing::info!(
-                    adapter = gpu.adapter_summary(),
-                    elapsed_ms = self.launched.elapsed().as_millis(),
-                    "graphics ready"
-                );
-                self.gpu = Some(gpu);
-                surface
-            }
-        };
+        let surface = self.surface_for(event_loop, window.clone())?;
         window.request_redraw();
         Ok(Output {
             label: target.label.clone(),
@@ -510,6 +850,8 @@ impl Running {
             showing: None,
             animating: false,
             missed_frame: false,
+            pointer_until: None,
+            pointer_position: None,
             stats: self
                 .label_renderer
                 .is_some()
@@ -517,21 +859,114 @@ impl Running {
         })
     }
 
-    fn key_pressed(&mut self, event: &KeyEvent) -> KeyResult {
-        // Ignore auto-repeat so holding a key can't race through a song.
-        if event.state != ElementState::Pressed || event.repeat {
-            return KeyResult::Continue;
+    /// A drawing surface for `window`, opening the GPU device first if this
+    /// is the first window.
+    fn surface_for(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        window: Arc<Window>,
+    ) -> anyhow::Result<OutputSurface> {
+        if let Some(gpu) = &mut self.gpu {
+            return gpu.create_surface(window);
         }
-        match action_for_key(event.logical_key.as_ref()) {
-            Some(KeyAction::Next) => self.show.next(),
-            Some(KeyAction::Previous) => self.show.previous(),
-            Some(KeyAction::ToggleClear) => self.show.toggle_clear(),
-            Some(KeyAction::ToggleBlack) => self.show.toggle_black(),
-            Some(KeyAction::Quit) => return KeyResult::Quit,
-            None => return KeyResult::Continue,
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(
+                Box::new(event_loop.owned_display_handle()),
+            ));
+        let (gpu, surface) = Gpu::new(instance, window)?;
+        tracing::info!(
+            adapter = gpu.adapter_summary(),
+            elapsed_ms = self.launched.elapsed().as_millis(),
+            "graphics ready"
+        );
+        self.gpu = Some(gpu);
+        Ok(surface)
+    }
+
+    // ---------------------------------------------------------------------
+    // The ✕ failsafe (ADR-0007)
+    // ---------------------------------------------------------------------
+
+    /// The mouse moved over an output window: show the pointer and the ✕
+    /// for a few seconds.
+    fn pointer_moved(&mut self, window_id: WindowId, position: (f32, f32)) {
+        let Some(index) = self
+            .outputs
+            .iter()
+            .position(|output| output.window().id() == window_id)
+        else {
+            return;
+        };
+        let was_shown = self.outputs[index].pointer_until.is_some();
+        self.outputs[index].pointer_until = Some(Instant::now() + CURSOR_IDLE);
+        self.outputs[index].pointer_position = Some(position);
+        if was_shown {
+            return;
         }
-        self.update(Instant::now());
-        KeyResult::Continue
+        let scale = self.outputs[index].window().scale_factor() as f32;
+        let image = self
+            .badge_renderer
+            .get_or_insert_with(SlideRenderer::new)
+            .render_label("  ×  ", CLOSE_BUTTON_FONT_SIZE * scale);
+        let output = &mut self.outputs[index];
+        output.window().set_cursor_visible(true);
+        if let (Ok(image), Some(gpu)) = (image, &self.gpu) {
+            output
+                .surface
+                .set_badge(gpu, Corner::TopRight, Some(&image));
+            output.window().request_redraw();
+        }
+    }
+
+    /// Hides the pointer and the ✕ on windows where the mouse has been
+    /// still for a while.
+    fn hide_idle_pointers(&mut self, now: Instant) {
+        let Some(gpu) = &self.gpu else {
+            return;
+        };
+        for output in &mut self.outputs {
+            if output.pointer_until.is_some_and(|until| until <= now) {
+                output.pointer_until = None;
+                output.window().set_cursor_visible(false);
+                output.surface.set_badge(gpu, Corner::TopRight, None);
+                output.window().request_redraw();
+            }
+        }
+    }
+
+    /// A click on an output window: on the ✕, that display is removed.
+    fn clicked(&mut self, window_id: WindowId) {
+        let Some(output) = self
+            .outputs
+            .iter()
+            .find(|output| output.window().id() == window_id)
+        else {
+            return;
+        };
+        let on_close_button = output
+            .surface
+            .badge_rect(Corner::TopRight)
+            .zip(output.pointer_position)
+            .is_some_and(|(rect, position)| hits(rect, position));
+        if on_close_button {
+            let label = output.label.clone();
+            tracing::info!(display = %label, "✕ clicked on the output window");
+            self.remove_display(&label);
+        }
+    }
+
+    /// When the window thread next needs to wake up: the next display
+    /// check, the end of a trial, or hiding an idle pointer.
+    fn next_wake(&self) -> Instant {
+        self.trials
+            .iter()
+            .map(|(_, ends)| *ends)
+            .chain(
+                self.outputs
+                    .iter()
+                    .filter_map(|output| output.pointer_until),
+            )
+            .fold(self.next_check, Instant::min)
     }
 
     fn resized(&mut self, window_id: WindowId, width: u32, height: u32) {
@@ -564,9 +999,29 @@ impl Running {
         self.pending.clear();
     }
 
+    // ---------------------------------------------------------------------
+    // Slide images and crossfades
+    // ---------------------------------------------------------------------
+
+    /// What should be on screen now.
+    fn target_content(&self) -> Content {
+        match self.show.live().visible_slide() {
+            Some(index) => Content::Slide {
+                presentation_version: self.presentation_version,
+                index,
+            },
+            // No backgrounds yet, so "clear" and "black" both mean black.
+            None => Content::Black,
+        }
+    }
+
     fn slide_finished(&mut self, finished: prerender::Finished) {
         let request = finished.request;
-        let key = (request.slide_index, (request.width, request.height));
+        let key = (
+            request.presentation_version,
+            request.slide_index,
+            (request.width, request.height),
+        );
         if request.generation == self.generation {
             self.pending.remove(&key);
         }
@@ -597,7 +1052,13 @@ impl Running {
     fn image(&self, content: Content, size: (u32, u32)) -> Option<wgpu::TextureView> {
         match content {
             Content::Black => self.gpu.as_ref().map(Gpu::black),
-            Content::Slide(index) => self.textures.get(&(index, size)).cloned(),
+            Content::Slide {
+                presentation_version,
+                index,
+            } => self
+                .textures
+                .get(&(presentation_version, index, size))
+                .cloned(),
         }
     }
 
@@ -605,7 +1066,7 @@ impl Running {
     /// changed and its image is ready everywhere, brings new or resized
     /// outputs up to date, then asks for nearby slides to be drawn.
     fn update(&mut self, now: Instant) {
-        let target = Content::for_screen(self.show.screen());
+        let target = self.target_content();
 
         if target != self.shown
             && self
@@ -636,7 +1097,7 @@ impl Running {
             self.shown = target;
             self.transition = Some(Transition {
                 started: now,
-                duration: self.fade,
+                duration: FADE,
             });
         }
 
@@ -658,8 +1119,8 @@ impl Running {
         self.prepare_nearby_slides();
     }
 
-    /// Every slide image worth having right now: the current, next and
-    /// previous slides at each output size, most urgent first.
+    /// Every slide image worth having right now: the live, next and previous
+    /// slides at each output size, most urgent first.
     fn wanted_images(&self) -> Vec<ImageKey> {
         let mut sizes: Vec<(u32, u32)> = Vec::new();
         for output in &self.outputs {
@@ -671,7 +1132,7 @@ impl Running {
         let mut wanted = Vec::new();
         for slide_index in self.show.slides_to_prepare() {
             for size in &sizes {
-                wanted.push((slide_index, *size));
+                wanted.push((self.presentation_version, slide_index, *size));
             }
         }
         wanted
@@ -683,8 +1144,10 @@ impl Running {
         self.textures.retain(|key, _| wanted.contains(key));
         for key in wanted {
             if !self.textures.contains_key(&key) && self.pending.insert(key) {
-                let (slide_index, (width, height)) = key;
+                let (presentation_version, slide_index, (width, height)) = key;
                 self.prerenderer.request(prerender::Request {
+                    slides: self.slides.clone(),
+                    presentation_version,
                     slide_index,
                     width,
                     height,
@@ -703,6 +1166,18 @@ impl Running {
             return;
         };
         let label_renderer = &mut self.label_renderer;
+        if let Some(ring) = &mut self.ring
+            && let Some(strip) = ring
+                .strips
+                .iter_mut()
+                .find(|strip| strip.window().id() == window_id)
+        {
+            // Solid red: one frame is enough.
+            let size = strip.window().inner_size();
+            strip.resize(gpu, size.width, size.height);
+            let _ = strip.draw(gpu, 1.0);
+            return;
+        }
         let Some(output) = self
             .outputs
             .iter_mut()
@@ -716,7 +1191,7 @@ impl Running {
         {
             let font_size = OVERLAY_FONT_SIZE * output.window().scale_factor() as f32;
             match renderer.render_label(&label, font_size) {
-                Ok(image) => output.surface.set_overlay(gpu, Some(&image)),
+                Ok(image) => output.surface.set_badge(gpu, Corner::TopLeft, Some(&image)),
                 Err(error) => tracing::warn!(%error, "could not draw debug overlay"),
             }
         }
@@ -730,7 +1205,7 @@ impl Running {
                 let work = (finished - now).saturating_sub(waited);
                 stats.record(finished, work, output.animating);
             }
-            if !self.startup_logged && matches!(output.showing, Some(Content::Slide(_))) {
+            if !self.startup_logged && matches!(output.showing, Some(Content::Slide { .. })) {
                 self.startup_logged = true;
                 tracing::info!(
                     elapsed_ms = self.launched.elapsed().as_millis(),
@@ -753,6 +1228,17 @@ impl Running {
 
     /// The OS says a window became visible: draw the frame it missed.
     fn window_visible(&mut self, window_id: WindowId) {
+        // Ring strips are drawn once and skipped while hidden (macOS reports
+        // new windows as hidden at first), so draw them when they show up.
+        if let Some(strip) = self
+            .ring
+            .iter()
+            .flat_map(|ring| &ring.strips)
+            .find(|strip| strip.window().id() == window_id)
+        {
+            strip.window().request_redraw();
+            return;
+        }
         if let Some(output) = self
             .outputs
             .iter_mut()
@@ -778,10 +1264,10 @@ fn modified_time(path: &std::path::Path) -> Option<SystemTime> {
 /// On Windows and Linux this is winit's borderless fullscreen (on Wayland, a
 /// fullscreen-on-output request). On macOS that would be the system's own
 /// fullscreen mode, which can show the menu bar on the projector, so the
-/// window is instead a borderless window placed on the display and then
-/// raised by `macos::cover_display`. That is plain text, not a doc link,
-/// because the `macos` module only exists in macOS builds and the docs are
-/// also built on Linux.
+/// window is instead a borderless window placed and raised by
+/// `macos::cover_display`. That is plain text, not a doc link, because the
+/// `macos` module only exists in macOS builds and the docs are also built
+/// on Linux.
 fn output_window_attributes(monitor: &MonitorHandle) -> winit::window::WindowAttributes {
     // Hidden until it is in place, so it never flashes up somewhere else.
     let attributes = Window::default_attributes()
@@ -846,13 +1332,6 @@ mod tests {
     }
 
     #[test]
-    fn clear_and_black_both_show_black() {
-        assert_eq!(Content::for_screen(Screen::Clear), Content::Black);
-        assert_eq!(Content::for_screen(Screen::Black), Content::Black);
-        assert_eq!(Content::for_screen(Screen::Slide(3)), Content::Slide(3));
-    }
-
-    #[test]
     fn transition_progress() {
         let start = Instant::now();
         let transition = Transition {
@@ -865,32 +1344,36 @@ mod tests {
     }
 
     #[test]
-    fn keyboard_and_clicker_keys() {
-        let named = |key| action_for_key(Key::Named(key));
-        let character = |text| action_for_key(Key::Character(text));
-        assert_eq!(named(NamedKey::ArrowRight), Some(KeyAction::Next));
-        assert_eq!(named(NamedKey::Space), Some(KeyAction::Next));
-        assert_eq!(named(NamedKey::PageDown), Some(KeyAction::Next));
-        assert_eq!(named(NamedKey::ArrowLeft), Some(KeyAction::Previous));
-        assert_eq!(named(NamedKey::PageUp), Some(KeyAction::Previous));
-        assert_eq!(named(NamedKey::Escape), Some(KeyAction::Quit));
-        assert_eq!(character("c"), Some(KeyAction::ToggleClear));
-        assert_eq!(character("C"), Some(KeyAction::ToggleClear));
-        assert_eq!(character("b"), Some(KeyAction::ToggleBlack));
-        assert_eq!(character("B"), Some(KeyAction::ToggleBlack));
-        assert_eq!(character("."), Some(KeyAction::ToggleBlack));
-        assert_eq!(character("x"), None);
-        assert_eq!(named(NamedKey::Enter), None);
+    fn keys_on_an_output_window_become_commands() {
+        let named = |key| command_for_key(Key::Named(key));
+        assert_eq!(named(NamedKey::ArrowRight), Some(Command::Next));
+        assert_eq!(named(NamedKey::Space), Some(Command::Next));
+        assert_eq!(named(NamedKey::PageDown), Some(Command::Next));
+        assert_eq!(named(NamedKey::ArrowLeft), Some(Command::Previous));
+        assert_eq!(named(NamedKey::PageUp), Some(Command::Previous));
     }
 
     #[test]
-    fn zero_length_transition_is_a_cut() {
-        let start = Instant::now();
-        let transition = Transition {
-            started: start,
-            duration: Duration::ZERO,
-        };
-        assert_eq!(transition.amount(start), 1.0);
+    fn escape_does_not_quit_the_output() {
+        // Closing the output is the operator's job (Phase 3 exit criterion).
+        assert_eq!(command_for_key(Key::Named(NamedKey::Escape)), None);
+    }
+
+    #[test]
+    fn clear_and_black_have_no_keys() {
+        // The owner decided clear and black belong in macros (later).
+        for text in ["c", "C", "b", "B", "."] {
+            assert_eq!(command_for_key(Key::Character(text)), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn the_close_button_hit_test() {
+        let rect = [900.0, 12.0, 988.0, 60.0];
+        assert!(hits(rect, (950.0, 30.0)));
+        assert!(hits(rect, (900.0, 12.0)), "edges count");
+        assert!(!hits(rect, (899.0, 30.0)));
+        assert!(!hits(rect, (950.0, 61.0)));
     }
 
     #[test]
@@ -982,5 +1465,41 @@ mod tests {
             plan_output_changes(&labels(&["PJ"]), &both, &both),
             OutputChanges::default()
         );
+    }
+
+    #[test]
+    fn display_list_marks_added_trial_outputs_and_missing_displays() {
+        let mut assignments = DisplayConfig::default();
+        assignments.assign("Audience", "PJ");
+        assignments.assign("Audience", "Hall TV");
+        let connected = vec![
+            DisplaySummary {
+                label: "Built-in".into(),
+                width: 3456,
+                height: 2234,
+                refresh_hz: Some(120),
+                primary: true,
+            },
+            DisplaySummary {
+                label: "PJ".into(),
+                width: 1024,
+                height: 768,
+                refresh_hz: Some(75),
+                primary: false,
+            },
+        ];
+        let infos = display_infos(&connected, &assignments, &["Built-in"], &["PJ"]);
+        assert_eq!(infos.len(), 3);
+        assert_eq!(infos[0].label, "Built-in");
+        assert!(
+            infos[0].added && infos[0].on_trial,
+            "on trial counts as added"
+        );
+        assert!(!infos[0].has_output);
+        assert!(infos[1].added && !infos[1].on_trial);
+        assert!(infos[1].has_output && infos[1].connected);
+        assert_eq!(infos[2].label, "Hall TV");
+        assert!(!infos[2].connected);
+        assert!(infos[2].added);
     }
 }

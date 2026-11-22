@@ -6,6 +6,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-11-22 — Phase 3: Protocol & operator window (pre-release)
+
+Tested by hand on macOS Apple Silicon (M1 Pro) with a projector. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+### Added
+- **Operator window** (Slint) with Show, Edit (placeholder) and Settings tabs:
+  - slide previews per item, click or keys to go live, Clear/Black, LIVE marker
+  - an output preview sidebar with display switching, and "Macros: coming soon"
+  - Settings → Displays to choose where the output shows
+- **Presentation files (`.opp`)**: self-contained and compressed (Brotli), with File → New / Open / Save / Save As / Import Text and an unsaved-changes prompt (ADR-0006).
+- **Protocol** (version 1): a handshake with a version check; commands to load or update a presentation, move between slides, set clear/black, assign displays and shut down; events for the presentation, the live state and the displays, sent to every client (ADR-0005).
+- **Local socket** shared by both apps (`crates/ipc`), one per user.
+- **Process lifecycle**: the operator starts the output engine and closes it on quit. An operator crash leaves the projector showing, and the operator takes over again when restarted. An output crash is restarted on the same slide.
+- ADR-0005 (protocol, socket, operator) and ADR-0006 (`.opp` format).
+- **Display safety** (ADR-0007): adding a display starts a 15-second trial that the output engine reverts unless confirmed; the display being chosen is ringed in red; moving the mouse over an output window shows a ✕ that removes that display.
+- A dark operator theme whose highlights use the app icon's blue-to-violet gradient.
+
+### Changed
+- The output engine is now controlled only by the operator. Its command line shrinks to `--list-displays`, `--debug` and `--help`; `--display`, `--assign`, `--unassign`, `--fade-ms` and opening text files directly are gone.
+- `Esc`, window close and Cmd+Q no longer close the output engine; only the operator does.
+- Opening a presentation puts nothing on screen until a slide is chosen.
+- Clear and black have no buttons or keys any more (C, B and `.` do nothing); they will return as macro commands. Settings → Displays is a list of added displays with Add and Remove instead of checkboxes, and its category sidebar is on the left.
+- On macOS the output engine runs as a helper without its own Dock icon, and never takes keyboard focus from the operator.
+- Minimum Rust version raised to 1.95 (Slint 1.19).
+
 ## [0.2.0] — 2026-11-22 — Phase 2: Many displays (pre-release)
 
 Tested by hand on macOS Apple Silicon (M1 Pro) with three displays: the built-in screen, a projector and an AirPlay TV. That includes unplugging and replugging the projector. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.

@@ -23,4 +23,7 @@ Write an ADR when you:
 | [0001](0001-technology-stack-and-architecture.md) | Technology stack and two-process architecture | Accepted |
 | [0002](0002-phase-1-text-rendering-and-output.md) | Phase 1 text rendering and output engine | Accepted |
 | [0003](0003-macos-output-window-above-menu-bar.md) | macOS: output window above the menu bar instead of system fullscreen | Accepted |
-| [0004](0004-display-assignment-and-hotplug.md) | Display assignment, config file and hotplug | Accepted |
+| [0004](0004-display-assignment-and-hotplug.md) | Display assignment, config file and hotplug | Accepted; parts changed by 0007 |
+| [0005](0005-protocol-and-operator.md) | Protocol, local socket and the operator app | Accepted; parts changed by 0007 |
+| [0006](0006-opp-presentation-file-format.md) | The `.opp` presentation file format | Accepted |
+| [0007](0007-safe-display-adding.md) | Safe display adding: trial period, red ring and a ✕ | Accepted |

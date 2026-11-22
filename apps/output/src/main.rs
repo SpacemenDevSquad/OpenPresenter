@@ -1,22 +1,26 @@
 //! # OpenPresenter output engine
 //!
-//! The process that puts content on screens: a fullscreen window on a
-//! chosen display.
+//! The process that puts content on screens: a fullscreen window on every
+//! assigned display.
 //!
 //! It runs separately from the operator app so that the projector keeps
-//! showing the current slide even if the operator UI crashes. From Phase 3
-//! it takes instructions only through the `protocol` crate.
+//! showing the current slide even if the operator crashes. It takes
+//! instructions only through the `protocol` crate, over the local socket
+//! from `ipc` (ADR-0005). The operator starts it, and it closes when the
+//! operator quits normally.
 //!
 //! ## Status
 //!
-//! Phase 1: loads slides from a text file and is controlled from its own
-//! keyboard. Run with `--help` for usage.
+//! Phase 3: serves the protocol to the operator; shows slides on every
+//! assigned display, in sync, following hotplug. Run with `--help` for the
+//! troubleshooting options.
 //!
 //! ## Threads
 //!
-//! - **Window thread** (main): events, keys, GPU uploads and drawing frames.
-//!   Never lays out text.
+//! - **Window thread** (main): events, keys, GPU uploads, drawing frames
+//!   and all state. Never lays out text and never waits on a socket.
 //! - **slide-render**: draws slides into images ahead of time.
+//! - **accept-clients**, plus a reader and a writer per client: the socket.
 //! - **keep-awake**: holds the "don't sleep the display" request.
 
 mod app;
@@ -29,6 +33,8 @@ mod gpu;
 #[cfg(target_os = "macos")]
 mod macos;
 mod prerender;
+mod ring;
+mod server;
 mod show;
 
 use anyhow::Context;
@@ -55,12 +61,8 @@ fn main() -> ExitCode {
             println!("openpresenter-output {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
-        cli::Action::ListDisplays => run_job(commands::Job::ListDisplays),
-        cli::Action::Assign { screen, display } => {
-            run_job(commands::Job::Assign { screen, display })
-        }
-        cli::Action::Unassign { display } => run_job(commands::Job::Unassign { display }),
-        cli::Action::Show(options) => show(options, launched),
+        cli::Action::ListDisplays => list_displays(),
+        cli::Action::Serve { debug } => serve(debug, launched),
     };
 
     match result {
@@ -72,11 +74,10 @@ fn main() -> ExitCode {
     }
 }
 
-/// Runs a command that does one job and exits (it needs an event loop to
-/// see the displays).
-fn run_job(job: commands::Job) -> anyhow::Result<()> {
+/// `--list-displays`: needs an event loop to see the displays.
+fn list_displays() -> anyhow::Result<()> {
     let event_loop = EventLoop::new().context("could not connect to the window system")?;
-    let mut handler = commands::RunJob::new(job);
+    let mut handler = commands::ListDisplays::new();
     event_loop.run_app(&mut handler)?;
     handler.result
 }
@@ -98,31 +99,56 @@ fn init_logging(debug: bool) {
         .with_target("slide_render", own_level)
         .with_default(tracing::Level::WARN);
     tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer().with_target(false))
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_target(false)
+                .with_writer(std::io::stderr),
+        )
         .with(filter)
         .init();
 }
 
-fn show(options: cli::ShowOptions, launched: Instant) -> anyhow::Result<()> {
-    init_logging(options.debug);
+/// The normal mode: serve the operator until it says to shut down.
+fn serve(debug: bool, launched: Instant) -> anyhow::Result<()> {
+    init_logging(debug);
 
-    let text = std::fs::read_to_string(&options.file)
-        .with_context(|| format!("could not read {}", options.file.display()))?;
-    let slides = model::slides_from_text(&text);
-    if slides.is_empty() {
-        anyhow::bail!("{} has no slides (it is empty)", options.file.display());
+    let server = match ipc::Server::listen(&ipc::SocketName::for_current_user()) {
+        Ok(server) => server,
+        Err(ipc::IpcError::AlreadyRunning) => {
+            // Not an error: the operator connects to the one already running.
+            tracing::info!("an output engine is already running; exiting");
+            return Ok(());
+        }
+        Err(error) => return Err(error).context("could not open the control socket"),
+    };
+
+    let mut builder = EventLoop::<app::UserEvent>::with_user_event();
+    #[cfg(target_os = "macos")]
+    {
+        use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
+        // No app menu, so Cmd+Q can't close the output: closing it is the
+        // operator's job (ADR-0005).
+        builder.with_default_menu(false);
+        // A helper of the operator: no Dock icon of its own, and starting
+        // (or restarting after a crash) must not take keyboard focus away
+        // from the operator window.
+        builder
+            .with_activation_policy(ActivationPolicy::Accessory)
+            .with_activate_ignoring_other_apps(false);
     }
-    tracing::info!(
-        file = %options.file.display(),
-        slides = slides.len(),
-        "loaded slides"
-    );
-
-    let event_loop = EventLoop::<app::UserEvent>::with_user_event()
+    let event_loop = builder
         .build()
         .context("could not connect to the window system")?;
     let proxy = event_loop.create_proxy();
-    let mut app = app::App::new(options, slides, proxy, launched);
+
+    let client_proxy = proxy.clone();
+    server::start(server, move |event| {
+        // Fails only if the event loop has closed; the client no longer
+        // matters then.
+        let _ = client_proxy.send_event(app::UserEvent::Client(event));
+    })?;
+
+    let mut app = app::App::new(debug, proxy, launched);
     event_loop.run_app(&mut app)?;
     match app.error {
         Some(error) => Err(error),

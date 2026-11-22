@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 3 — Protocol & operator window**
+## Current phase: **Phase 4 — Library & editor** (to be re-planned first)
 
 ---
 
@@ -142,22 +142,31 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - The operator launches the output engine and reconnects if it restarts
 - **The output's lifetime follows the operator.** Quitting the operator normally closes the output engine too. If the operator *crashes*, the output keeps showing the current slide until the operator restarts and reconnects.
 - `Esc` no longer quits the output engine. Closing the output is the operator's job, so a stray key press during a service can't take the projector down.
-- Slint operator window: open a text file of slides, grid of slide previews (scaled-down cached images), click to go live, Clear / Black buttons, live indicator
-- Basic display assignment UI (replacing the Phase 2 config editing)
-- Keyboard shortcuts for live control
+- **Presentation files (`.opp`):** the app's own file type, one self-contained file per presentation (no central database). It holds a list of items (such as songs), each with its slides. The slide data is compressed as small as possible, and the container is designed so images and video can be stored in it later. File menu: New, Open, Save, Save As, and Import Text (a `.txt` file becomes a new item). The operator owns presentations and sends them to the output; the output never opens files.
+- Slint operator window with three tabs:
+  - **Show:** previews of every slide (scaled-down cached images), click or keys to go live, live indicator. No Clear / Black buttons (the owner moved clear and black to macros, later). Right sidebar: on top, a preview of what one display shows, with arrow buttons to switch displays; below it, a "Macros" area marked "coming soon" (macros come later).
+  - **Edit:** a placeholder, to be designed in Phase 4.
+  - **Settings:** categories in a **left** sidebar. The first category is **Displays**: a list of added displays with Remove buttons, and **Add display…**, which rings the pointed-at display in red and then asks for confirmation within 15 seconds (ADR-0007). It replaces the Phase 2 command-line display assignment.
+- **Display safety** (ADR-0007): a display added without confirmation is removed again by the output engine after 15 seconds, and moving the mouse over an output window shows a ✕ that removes that display. No combination of settings can lock the user out.
+- Keyboard shortcuts for live control (next and previous, including clicker Page Down / Page Up), in the operator and on the output windows. `Esc`, C, B and `.` do nothing
+- The output engine's command line shrinks to `--list-displays`, `--debug` and `--help`; everything else goes through the protocol
 
-**Out of scope:** Library, editing, playlists, networking beyond the local machine.
+**Out of scope:** Library, editing, playlist editing (reordering or removing items), macros, networking beyond the local machine.
 
 **Done when**
-- [ ] Killing the operator leaves the current slide on the projector
-- [ ] Quitting the operator normally closes the output engine
-- [ ] `Esc` on the output window does not quit it
-- [ ] Restarting the operator reconnects and shows the current live state
-- [ ] Tagged `v0.3.0`
+- [x] Killing the operator leaves the current slide on the projector. *Tested on macOS (M1 Pro) with a projector.*
+- [x] Quitting the operator normally closes the output engine. *Tested on macOS with ⌘Q.*
+- [x] `Esc` on the output window does not quit it. *The output ignores `Esc`, window close and ⌘Q by design (ADR-0005); covered by a unit test.*
+- [x] Restarting the operator reconnects and shows the current live state. *Tested on macOS: the restarted operator took over the open presentation and the live slide.*
+- [x] Tagged `v0.3.0` (pre-release, tagged by the owner when this phase is merged)
+
+*Also tested on macOS: the output engine is restarted on the same slide after a crash; an unconfirmed display is removed after 15 seconds (ADR-0007). The owner checked the new operator design by hand. Pre-release testing was on macOS only (see Releases and testing).*
 
 ---
 
 ## Phase 4 — Library & editor
+
+> **To be re-planned at the start of Phase 4.** In Phase 3 the owner decided that presentations are self-contained `.opp` files, and that a song library may not be wanted (or may come later). This phase will be rewritten before work starts. The editor (the Edit tab) stays in this phase.
 
 **Goal:** Songs live on disk and can be created, found and edited.
 
@@ -183,7 +192,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Goal:** Build and run a whole service from one list.
 
 **In scope**
-- Playlist file format; create, save, reopen
+- Builds on the `.opp` presentation file from Phase 3 (create, save and reopen already work there)
 - Add songs and blank/black items; reorder by drag and drop
 - Move through the entire service with the keyboard alone, crossing item boundaries
 

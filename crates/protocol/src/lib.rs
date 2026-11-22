@@ -3,18 +3,391 @@
 //! The one shared language spoken between OpenPresenter processes.
 //!
 //! The operator app and the output engine run as **separate processes** and
-//! talk only through the types defined here: `Command`s go to the output
-//! engine ("go to slide 4", "clear", "black"), and `Event`s come back ("slide
-//! changed", "display connected"). A future network remote will speak this
-//! same protocol, so every command must make sense coming from another device.
+//! talk only through the types defined here: [`Command`]s go to the output
+//! engine ("go to slide 4", "black"), and [`Event`]s come back ("the live
+//! slide changed", "a display was connected"). A future network remote will
+//! speak this same protocol, so every command must make sense coming from
+//! another device. See ADR-0005.
+//!
+//! ## On the wire
+//!
+//! One JSON message per line ([`encode_line`], [`decode_line`]).
+//!
+//! 1. The client sends [`ClientMessage::Hello`] with its [`PROTOCOL_VERSION`].
+//! 2. The output answers [`ServerMessage::Welcome`] with the full current
+//!    state, or [`ServerMessage::Rejected`] if the versions differ.
+//! 3. The client sends [`ClientMessage::Command`]s. Every client receives
+//!    every [`ServerMessage::Event`].
+//!
+//! Commands set state rather than toggle it (`SetBlack { on: true }`, not
+//! "toggle black"), so a remote that repeats a message can't flip things
+//! back by accident.
 //!
 //! ## Boundaries
 //!
-//! - Depends on nothing internal except, eventually, `model`.
-//! - No I/O, no transport code. Sockets live in the apps that use them.
-//! - Every change to a message is versioned (see `CLAUDE.md` → Rule 3).
-//!
-//! ## Status
-//!
-//! Placeholder (Phase 0). The `Command` and `Event` types arrive in
-//! **Phase 3** of `development_plan.md`.
+//! - Depends on `model` for slide data.
+//! - No I/O, no transport code. The socket lives in `crates/ipc`.
+//! - **Every change to a message bumps [`PROTOCOL_VERSION`]** once a
+//!   version has been released. Version 1 is still being built in Phase 3.
+
+use model::Presentation;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+/// How long a display added with [`Command::AddDisplay`] stays without
+/// being confirmed before the output engine removes it again.
+pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
+
+/// Version of this protocol. Both sides must match exactly. Bump it on any
+/// change to a message type (including `model` types sent inside them).
+pub const PROTOCOL_VERSION: u32 = 1;
+
+/// Messages from a client (the operator, later a remote) to the output.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ClientMessage {
+    /// Must be the first message on a connection.
+    Hello {
+        /// The client's [`PROTOCOL_VERSION`].
+        protocol_version: u32,
+        /// Who is connecting, for logs (for example "operator").
+        client: String,
+    },
+    /// Something to do. Only valid after a [`ServerMessage::Welcome`].
+    Command(Command),
+}
+
+/// Things a client can ask the output engine to do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Command {
+    /// Replace the presentation. Nothing goes live until a slide is chosen.
+    LoadPresentation {
+        /// Name to show for it, such as the file name.
+        name: String,
+        /// The presentation.
+        presentation: Presentation,
+    },
+    /// Replace the presentation with an edited version of the same one (for
+    /// example after importing more slides). The live slide stays up if it
+    /// still exists, so the projector doesn't flicker.
+    UpdatePresentation {
+        /// Name to show for it, such as the file name.
+        name: String,
+        /// The edited presentation.
+        presentation: Presentation,
+    },
+    /// Show a slide, counting across all items in running order. Also turns
+    /// clear and black off. Out-of-range indexes are ignored.
+    GoToSlide {
+        /// Slide number, starting at 0.
+        index: usize,
+    },
+    /// Show the next slide (the first one if none is live yet). Also turns
+    /// clear and black off.
+    Next,
+    /// Show the previous slide. Also turns clear and black off.
+    Previous,
+    /// Hide (or bring back) the slide text.
+    SetClear {
+        /// True to clear.
+        on: bool,
+    },
+    /// Black out (or bring back) every output.
+    SetBlack {
+        /// True for black.
+        on: bool,
+    },
+    /// Start showing the output on a display, **on trial**: unless
+    /// [`Command::ConfirmDisplay`] arrives within [`DISPLAY_TRIAL_SECONDS`],
+    /// the output engine removes it again by itself. This way a display
+    /// that covers the operator's own screen can't lock anyone out
+    /// (ADR-0007). Not saved until confirmed.
+    AddDisplay {
+        /// Display label, as in [`DisplayInfo::label`].
+        display: String,
+    },
+    /// Keep a display added with [`Command::AddDisplay`]. Saved in the
+    /// output's `displays.toml`.
+    ConfirmDisplay {
+        /// Display label.
+        display: String,
+    },
+    /// Stop showing the output on a display (confirmed or on trial). Saved.
+    RemoveDisplay {
+        /// Display label.
+        display: String,
+    },
+    /// Draw a red ring along the edges of a display, so the user can see
+    /// which one they're choosing, or remove the ring with `None`.
+    HighlightDisplay {
+        /// Display label, or `None` for no ring.
+        display: Option<String>,
+    },
+    /// Close the output engine. Sent when the operator quits normally.
+    Shutdown,
+}
+
+/// Messages from the output engine to clients.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ServerMessage {
+    /// Reply to [`ClientMessage::Hello`]: versions match, here's the state.
+    Welcome {
+        /// The output's [`PROTOCOL_VERSION`].
+        protocol_version: u32,
+        /// Everything the client needs to show the current state.
+        state: Box<OutputState>,
+    },
+    /// Reply to [`ClientMessage::Hello`]: versions differ. The connection
+    /// closes after this.
+    Rejected {
+        /// Why, for showing to the user.
+        reason: String,
+        /// The output's [`PROTOCOL_VERSION`].
+        server_version: u32,
+    },
+    /// Something changed. Sent to every client.
+    Event(Event),
+}
+
+/// Changes reported by the output engine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Event {
+    /// A presentation was loaded.
+    PresentationChanged {
+        /// Its name.
+        name: String,
+        /// The presentation.
+        presentation: Presentation,
+    },
+    /// The live slide, clear or black changed.
+    LiveChanged(LiveState),
+    /// Displays were connected, disconnected or (un)assigned.
+    DisplaysChanged {
+        /// Every connected display, then assigned ones that aren't connected.
+        displays: Vec<DisplayInfo>,
+    },
+}
+
+/// Everything the output engine knows, sent in [`ServerMessage::Welcome`].
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct OutputState {
+    /// Name of the loaded presentation (empty if none).
+    pub name: String,
+    /// The loaded presentation (empty if none).
+    pub presentation: Presentation,
+    /// What is live.
+    pub live: LiveState,
+    /// The displays.
+    pub displays: Vec<DisplayInfo>,
+}
+
+/// What is on screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct LiveState {
+    /// The live slide (across all items), or `None` if none chosen yet.
+    pub slide: Option<usize>,
+    /// The slide text is hidden.
+    pub clear: bool,
+    /// Every output is black.
+    pub black: bool,
+}
+
+impl LiveState {
+    /// The slide the audience actually sees, if any.
+    pub fn visible_slide(&self) -> Option<usize> {
+        if self.clear || self.black {
+            None
+        } else {
+            self.slide
+        }
+    }
+}
+
+/// One display, as the output engine sees it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DisplayInfo {
+    /// Unique name, used to assign it (see ADR-0004).
+    pub label: String,
+    /// Width in pixels (0 if not connected).
+    pub width: u32,
+    /// Height in pixels (0 if not connected).
+    pub height: u32,
+    /// Refresh rate in Hz, if known.
+    pub refresh_hz: Option<u32>,
+    /// The OS's main display.
+    pub primary: bool,
+    /// Connected right now.
+    pub connected: bool,
+    /// Added: the output shows on it whenever it's connected.
+    pub added: bool,
+    /// Added on trial and not confirmed yet (see [`Command::AddDisplay`]).
+    pub on_trial: bool,
+    /// An output window is open on it right now.
+    pub has_output: bool,
+}
+
+/// A message that couldn't be encoded or decoded.
+#[derive(Debug, thiserror::Error)]
+#[error("invalid protocol message: {0}")]
+pub struct ProtocolError(#[from] serde_json::Error);
+
+/// Encodes a message as one line of JSON, ending in `\n`. JSON escapes line
+/// breaks inside strings, so a message never spans two lines.
+pub fn encode_line<T: Serialize>(message: &T) -> Result<String, ProtocolError> {
+    let mut line = serde_json::to_string(message)?;
+    line.push('\n');
+    Ok(line)
+}
+
+/// Decodes one line of JSON (with or without its line break).
+pub fn decode_line<T: DeserializeOwned>(line: &str) -> Result<T, ProtocolError> {
+    Ok(serde_json::from_str(line.trim_end_matches(['\r', '\n']))?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use model::{Item, Slide};
+
+    fn round_trip<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(message: T) {
+        let line = encode_line(&message).expect("encodes");
+        assert!(line.ends_with('\n'));
+        assert_eq!(line.matches('\n').count(), 1, "exactly one line: {line:?}");
+        assert_eq!(decode_line::<T>(&line).expect("decodes"), message);
+    }
+
+    #[test]
+    fn every_message_round_trips_on_one_line() {
+        let presentation = Presentation {
+            items: vec![Item {
+                title: "Song".into(),
+                slides: vec![Slide::new("Line one\nLine two")],
+            }],
+        };
+        round_trip(ClientMessage::Hello {
+            protocol_version: PROTOCOL_VERSION,
+            client: "operator".into(),
+        });
+        for command in [
+            Command::LoadPresentation {
+                name: "Sunday.opp".into(),
+                presentation: presentation.clone(),
+            },
+            Command::UpdatePresentation {
+                name: "Sunday.opp".into(),
+                presentation: presentation.clone(),
+            },
+            Command::GoToSlide { index: 3 },
+            Command::Next,
+            Command::Previous,
+            Command::SetClear { on: true },
+            Command::SetBlack { on: false },
+            Command::AddDisplay {
+                display: "SHARP DLP PJ".into(),
+            },
+            Command::ConfirmDisplay {
+                display: "SHARP DLP PJ".into(),
+            },
+            Command::RemoveDisplay {
+                display: "SHARP DLP PJ".into(),
+            },
+            Command::HighlightDisplay {
+                display: Some("SHARP DLP PJ".into()),
+            },
+            Command::HighlightDisplay { display: None },
+            Command::Shutdown,
+        ] {
+            round_trip(ClientMessage::Command(command));
+        }
+        round_trip(ServerMessage::Welcome {
+            protocol_version: PROTOCOL_VERSION,
+            state: Box::new(OutputState {
+                name: "Sunday.opp".into(),
+                presentation: presentation.clone(),
+                live: LiveState {
+                    slide: Some(0),
+                    clear: false,
+                    black: true,
+                },
+                displays: vec![DisplayInfo {
+                    label: "SHARP DLP PJ".into(),
+                    width: 1024,
+                    height: 768,
+                    refresh_hz: Some(75),
+                    primary: false,
+                    connected: true,
+                    added: true,
+                    on_trial: false,
+                    has_output: true,
+                }],
+            }),
+        });
+        round_trip(ServerMessage::Rejected {
+            reason: "version".into(),
+            server_version: 2,
+        });
+        round_trip(ServerMessage::Event(Event::LiveChanged(
+            LiveState::default(),
+        )));
+        round_trip(ServerMessage::Event(Event::PresentationChanged {
+            name: String::new(),
+            presentation,
+        }));
+    }
+
+    /// The JSON shape is what a future web remote will see, so changes to it
+    /// should be deliberate (and bump the protocol version).
+    #[test]
+    fn json_shape_is_stable() {
+        assert_eq!(
+            encode_line(&ClientMessage::Command(Command::Next)).expect("encodes"),
+            "{\"Command\":\"Next\"}\n"
+        );
+        assert_eq!(
+            encode_line(&ClientMessage::Command(Command::SetBlack { on: true })).expect("encodes"),
+            "{\"Command\":{\"SetBlack\":{\"on\":true}}}\n"
+        );
+        assert_eq!(
+            encode_line(&ServerMessage::Event(Event::LiveChanged(LiveState {
+                slide: Some(2),
+                clear: false,
+                black: false,
+            })))
+            .expect("encodes"),
+            "{\"Event\":{\"LiveChanged\":{\"slide\":2,\"clear\":false,\"black\":false}}}\n"
+        );
+    }
+
+    #[test]
+    fn visible_slide_respects_clear_and_black() {
+        let live = LiveState {
+            slide: Some(1),
+            clear: false,
+            black: false,
+        };
+        assert_eq!(live.visible_slide(), Some(1));
+        assert_eq!(
+            LiveState {
+                clear: true,
+                ..live
+            }
+            .visible_slide(),
+            None
+        );
+        assert_eq!(
+            LiveState {
+                black: true,
+                ..live
+            }
+            .visible_slide(),
+            None
+        );
+        assert_eq!(LiveState::default().visible_slide(), None);
+    }
+
+    #[test]
+    fn garbage_is_an_error_not_a_panic() {
+        assert!(decode_line::<ClientMessage>("not json").is_err());
+        assert!(decode_line::<ClientMessage>("{\"Command\":\"Explode\"}").is_err());
+        assert!(decode_line::<ClientMessage>("").is_err());
+    }
+}

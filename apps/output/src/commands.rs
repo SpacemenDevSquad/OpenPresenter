@@ -1,11 +1,11 @@
-//! Commands that do a job and exit instead of showing slides:
-//! `--list-displays`, `--assign` and `--unassign`.
+//! `--list-displays`: prints the displays and exits, for troubleshooting.
+//! Display assignment itself happens in the operator (ADR-0005).
 //!
 //! They still run inside a winit event loop, because displays can only be
 //! listed from one.
 
 use crate::config;
-use crate::displays::{self, ConnectedDisplay, DisplaySpec};
+use crate::displays::{self, ConnectedDisplay};
 use std::path::Path;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
@@ -27,79 +27,25 @@ pub fn describe(display: &ConnectedDisplay) -> String {
     )
 }
 
-/// A command that does its job and exits.
-#[derive(Debug, Clone)]
-pub enum Job {
-    /// `--list-displays`
-    ListDisplays,
-    /// `--assign <screen> <display>`
-    Assign {
-        /// Screen name.
-        screen: String,
-        /// Display to add.
-        display: DisplaySpec,
-    },
-    /// `--unassign <display>`
-    Unassign {
-        /// Display to remove.
-        display: DisplaySpec,
-    },
-}
-
-/// Event-loop handler that runs one [`Job`] and exits.
-pub struct RunJob {
-    job: Job,
+/// Event-loop handler for `--list-displays`: prints and exits.
+pub struct ListDisplays {
     /// What happened, once the event loop has run.
     pub result: anyhow::Result<()>,
 }
 
-impl RunJob {
-    /// Prepares `job`. It runs once the event loop starts.
-    pub fn new(job: Job) -> Self {
-        Self {
-            job,
-            result: Ok(()),
-        }
-    }
-
-    fn run(&self, event_loop: &ActiveEventLoop) -> anyhow::Result<()> {
-        let connected = displays::connected(event_loop);
-        let path = config::config_path()?;
-        match &self.job {
-            Job::ListDisplays => list_displays(&connected, &path),
-            Job::Assign { screen, display } => {
-                let label = display.resolve(&connected)?;
-                let mut assignments = config::load(&path)?;
-                assignments.assign(screen, &label);
-                config::save(&path, &assignments)?;
-                println!("Display \"{label}\" is now on screen \"{screen}\".");
-                if !connected.iter().any(|display| display.label == label) {
-                    println!("It isn't connected right now; it will be used when it is.");
-                }
-                println!("Saved to {}", path.display());
-                Ok(())
-            }
-            Job::Unassign { display } => {
-                let label = display.resolve(&connected)?;
-                let mut assignments = config::load(&path)?;
-                let screen = assignments.screen_of(&label).map(str::to_string);
-                if assignments.unassign(&label) {
-                    config::save(&path, &assignments)?;
-                    let screen = screen.unwrap_or_default();
-                    println!("Display \"{label}\" removed from screen \"{screen}\".");
-                    println!("Saved to {}", path.display());
-                } else {
-                    println!("Display \"{label}\" wasn't on any screen. Nothing changed.");
-                }
-                Ok(())
-            }
-        }
+impl ListDisplays {
+    /// Prepares the listing. It runs once the event loop starts.
+    pub fn new() -> Self {
+        Self { result: Ok(()) }
     }
 }
 
-impl ApplicationHandler for RunJob {
+impl ApplicationHandler for ListDisplays {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        self.result = self.run(event_loop);
+        let connected = displays::connected(event_loop);
+        self.result = config::config_path()
+            .map_err(Into::into)
+            .and_then(|path| list_displays(&connected, &path));
         event_loop.exit();
     }
 

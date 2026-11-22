@@ -22,16 +22,18 @@ The core of the app: content on screens, smoothly.
 | ✅ | Next / previous slide from the keyboard | P1 |
 | ✅ | Crossfade transition between slides (configurable length, can be set to cut) | P1 |
 | 🚧 | Steady 60 fps transitions on low-end hardware (smooth on Apple Silicon; reference hardware is checked before the first public release) | P1 |
-| ✅ | Clear text (keep background), clear all, and black screen (until backgrounds arrive in P8, all three show black) | P1 |
+| ✅ | Clear text (keep background), clear all, and black screen (until backgrounds arrive in P8, all three show black; buttons and keys removed in P3 at the owner's request, to return as macro commands) | P1 |
 | ✅ | Render on demand: near-zero CPU/GPU when nothing is changing | P1 |
 | ✅ | Keep the display awake during a show (no screensaver or sleep) | P1 |
 | ✅ | Output to **any number** of connected displays at the same time | P2 |
 | ✅ | Logical *screens* (e.g. "Audience") assigned to one or more physical displays | P2 |
 | ✅ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
 | ✅ | Remember display assignments between launches | P2 |
+| ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0007) | P3 |
 | ⬜ | Text styling: font, size, color, alignment, outline, shadow | P8 |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |
 | ⬜ | Per-screen looks (e.g. the stage screen shows text only) | Future |
+| ⬜ | Macros: user-programmed actions in the Show sidebar, including clear and black | Future |
 | ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) | Future |
 | ⬜ | Alpha-keyed output for livestream lower thirds | Future |
 | ⬜ | NDI output | Future |
@@ -82,11 +84,11 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature | Phase |
 |---|---|---|
-| ⬜ | Operator window: slide grid with live previews; click a slide to show it | P3 |
-| ⬜ | Preview vs. live indicator on the current slide | P3 |
-| ⬜ | Keyboard shortcuts for everything that matters live | P3 |
+| ✅ | Operator window: slide grid with live previews; click a slide to show it | P3 |
+| ✅ | Preview vs. live indicator on the current slide | P3 |
+| ✅ | Keyboard shortcuts for everything that matters live | P3 |
 | ⬜ | Playlists / service order: songs, media and blank slides in order | P5 |
-| ⬜ | Save and reopen playlists | P5 |
+| ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) | P3 |
 | ⬜ | Move through a whole service with the keyboard alone | P5 |
 | ⬜ | Messages / announcements overlay | Future |
 | ⬜ | Countdown timers | Future |

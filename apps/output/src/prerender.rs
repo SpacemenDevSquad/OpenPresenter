@@ -13,8 +13,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 /// A request to draw one slide at one size.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Request {
+    /// The presentation's slides, shared (cheap to clone).
+    pub slides: Arc<[Slide]>,
+    /// Changes whenever a new presentation is loaded, so images of an old
+    /// presentation can be recognized and thrown away.
+    pub presentation_version: u64,
     /// Which slide.
     pub slide_index: usize,
     /// Image width in pixels.
@@ -50,10 +55,7 @@ pub struct Prerenderer {
 impl Prerenderer {
     /// Starts the drawing thread. `deliver` is called on that thread with
     /// each finished slide; it should hand the result to the window thread.
-    pub fn start(
-        slides: Arc<[Slide]>,
-        deliver: impl Fn(Finished) + Send + 'static,
-    ) -> std::io::Result<Self> {
+    pub fn start(deliver: impl Fn(Finished) + Send + 'static) -> std::io::Result<Self> {
         let (requests, receiver) = mpsc::channel::<Request>();
         let current_generation = Arc::new(AtomicU64::new(0));
         let thread_generation = current_generation.clone();
@@ -65,7 +67,7 @@ impl Prerenderer {
                     if request.generation < thread_generation.load(Ordering::Relaxed) {
                         continue;
                     }
-                    let Some(slide) = slides.get(request.slide_index) else {
+                    let Some(slide) = request.slides.get(request.slide_index) else {
                         continue;
                     };
                     let started = Instant::now();
@@ -104,13 +106,15 @@ mod tests {
     fn draws_requested_slides_in_order() {
         let slides: Arc<[Slide]> = vec![Slide::new("One"), Slide::new("Two")].into();
         let (sender, receiver) = mpsc::channel();
-        let prerenderer = Prerenderer::start(slides, move |finished| {
+        let prerenderer = Prerenderer::start(move |finished| {
             sender.send(finished).expect("test receiver alive");
         })
         .expect("thread starts");
 
         for slide_index in [1, 0] {
             prerenderer.request(Request {
+                slides: slides.clone(),
+                presentation_version: 0,
                 slide_index,
                 width: 64,
                 height: 36,
@@ -130,13 +134,15 @@ mod tests {
     fn requests_from_older_generations_are_skipped() {
         let slides: Arc<[Slide]> = vec![Slide::new("A"), Slide::new("B"), Slide::new("C")].into();
         let (sender, receiver) = mpsc::channel();
-        let prerenderer = Prerenderer::start(slides, move |finished| {
+        let prerenderer = Prerenderer::start(move |finished| {
             sender.send(finished).expect("test receiver alive");
         })
         .expect("thread starts");
 
         for (slide_index, generation) in [(0, 1), (1, 0), (2, 1)] {
             prerenderer.request(Request {
+                slides: slides.clone(),
+                presentation_version: 0,
                 slide_index,
                 width: 16,
                 height: 16,
@@ -153,13 +159,15 @@ mod tests {
     fn out_of_range_requests_are_skipped() {
         let slides: Arc<[Slide]> = vec![Slide::new("Only")].into();
         let (sender, receiver) = mpsc::channel();
-        let prerenderer = Prerenderer::start(slides, move |finished| {
+        let prerenderer = Prerenderer::start(move |finished| {
             sender.send(finished).expect("test receiver alive");
         })
         .expect("thread starts");
 
         for slide_index in [5, 0] {
             prerenderer.request(Request {
+                slides: slides.clone(),
+                presentation_version: 0,
                 slide_index,
                 width: 16,
                 height: 16,
