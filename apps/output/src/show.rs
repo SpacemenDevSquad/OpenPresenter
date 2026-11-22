@@ -64,7 +64,10 @@ impl Show {
             Command::SetBlack { on } => self.live.black = *on,
             Command::LoadPresentation { .. }
             | Command::UpdatePresentation { .. }
-            | Command::AssignDisplay { .. }
+            | Command::AddDisplay { .. }
+            | Command::ConfirmDisplay { .. }
+            | Command::RemoveDisplay { .. }
+            | Command::HighlightDisplay { .. }
             | Command::Shutdown => {}
         }
         self.live != before

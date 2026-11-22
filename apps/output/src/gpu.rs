@@ -1,5 +1,6 @@
 //! Everything that talks to the GPU: one shared device, one surface per
-//! output window, slide textures, the crossfade and the debug overlay.
+//! output window, slide textures, the crossfade and corner badges (the
+//! debug overlay and the ✕ that removes a display).
 //!
 //! Slides arrive here already drawn (see `prerender`). The GPU only blends
 //! two textures per window, which even old integrated graphics do easily at
@@ -241,7 +242,16 @@ impl Gpu {
             })
         };
         let crossfade_params = make_params("crossfade params");
-        let overlay_params = make_params("overlay params");
+        let badges = [
+            Badge {
+                params: make_params("top-left badge params"),
+                shown: None,
+            },
+            Badge {
+                params: make_params("top-right badge params"),
+                shown: None,
+            },
+        ];
         let bind_group =
             self.crossfade_bind_group(&crossfade_params, &self.black_view, &self.black_view);
 
@@ -250,12 +260,11 @@ impl Gpu {
             surface,
             config,
             crossfade_params,
-            overlay_params,
             bind_group,
             from_view: self.black_view.clone(),
             to_view: self.black_view.clone(),
             blending: false,
-            overlay: None,
+            badges,
         })
     }
 
@@ -334,6 +343,15 @@ impl Gpu {
         self.black_view.clone()
     }
 
+    /// A plain image of one colour (premultiplied RGBA).
+    pub fn solid(&self, rgba: [u8; 4]) -> wgpu::TextureView {
+        self.upload(&RenderedSlide {
+            width: 1,
+            height: 1,
+            rgba: rgba.to_vec(),
+        })
+    }
+
     /// Copies a drawn slide to the GPU.
     pub fn upload(&self, image: &RenderedSlide) -> wgpu::TextureView {
         upload_texture(&self.device, &self.queue, self.slide_format, image)
@@ -370,21 +388,40 @@ impl Gpu {
     }
 }
 
+/// A corner of an output window where a small image (a "badge") can be
+/// drawn over the slide.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Corner {
+    /// The `--debug` frame times.
+    TopLeft,
+    /// The ✕ that removes a display (ADR-0007).
+    TopRight,
+}
+
+/// Space between a badge and the window's edges, in pixels.
+const BADGE_MARGIN: f32 = 12.0;
+
+/// A badge's uniform buffer, and its image while shown.
+struct Badge {
+    params: wgpu::Buffer,
+    /// Bind group and pixel size of the image, if shown.
+    shown: Option<(wgpu::BindGroup, u32, u32)>,
+}
+
 /// One output window's surface and what it is blending.
 pub struct OutputSurface {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     crossfade_params: wgpu::Buffer,
-    overlay_params: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
     /// The two images currently being blended.
     from_view: wgpu::TextureView,
     to_view: wgpu::TextureView,
     /// True while `from_view` may differ from `to_view`.
     blending: bool,
-    /// Bind group and pixel size of the current overlay label, if shown.
-    overlay: Option<(wgpu::BindGroup, u32, u32)>,
+    /// Indexed by [`Corner`].
+    badges: [Badge; 2],
 }
 
 impl OutputSurface {
@@ -462,9 +499,10 @@ impl OutputSurface {
         view
     }
 
-    /// Shows `label` in the top-left corner, or hides the overlay with `None`.
-    pub fn set_overlay(&mut self, gpu: &Gpu, label: Option<&RenderedSlide>) {
-        self.overlay = label.map(|label| {
+    /// Shows `label` in a corner, or hides that corner's badge with `None`.
+    pub fn set_badge(&mut self, gpu: &Gpu, corner: Corner, label: Option<&RenderedSlide>) {
+        let params = &self.badges[corner as usize].params;
+        self.badges[corner as usize].shown = label.map(|label| {
             let view = gpu.upload(label);
             let bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("overlay"),
@@ -480,7 +518,7 @@ impl OutputSurface {
                     },
                     wgpu::BindGroupEntry {
                         binding: 2,
-                        resource: self.overlay_params.as_entire_binding(),
+                        resource: params.as_entire_binding(),
                     },
                 ],
             });
@@ -534,20 +572,33 @@ impl OutputSurface {
         );
     }
 
-    /// Records the crossfade (and optionally the overlay) into `target`.
+    /// Where a corner's badge is, in window pixels (left, top, right,
+    /// bottom), if it's shown. Used to tell whether a click hit it.
+    pub fn badge_rect(&self, corner: Corner) -> Option<[f32; 4]> {
+        self.badges[corner as usize]
+            .shown
+            .as_ref()
+            .map(|(_, width, height)| badge_pixels(corner, *width, *height, self.size()))
+    }
+
+    /// Records the crossfade (and optionally the badges) into `target`.
     fn encode(
         &self,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         target: &wgpu::TextureView,
-        with_overlay: bool,
+        with_badges: bool,
     ) {
-        if with_overlay && let Some((_, width, height)) = &self.overlay {
-            gpu.queue.write_buffer(
-                &self.overlay_params,
-                0,
-                bytemuck::bytes_of(&overlay_rect(*width, *height, self.size())),
-            );
+        if with_badges {
+            for corner in [Corner::TopLeft, Corner::TopRight] {
+                if let Some(rect) = self.badge_rect(corner) {
+                    gpu.queue.write_buffer(
+                        &self.badges[corner as usize].params,
+                        0,
+                        bytemuck::bytes_of(&to_clip(rect, self.size())),
+                    );
+                }
+            }
         }
         let pipelines = gpu.pipelines(self.config.format);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -573,10 +624,14 @@ impl OutputSurface {
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.draw(0..3, 0..1);
 
-        if with_overlay && let Some((bind_group, _, _)) = &self.overlay {
-            pass.set_pipeline(&pipelines.overlay);
-            pass.set_bind_group(0, bind_group, &[]);
-            pass.draw(0..6, 0..1);
+        if with_badges {
+            for badge in &self.badges {
+                if let Some((bind_group, _, _)) = &badge.shown {
+                    pass.set_pipeline(&pipelines.overlay);
+                    pass.set_bind_group(0, bind_group, &[]);
+                    pass.draw(0..6, 0..1);
+                }
+            }
         }
     }
 }
@@ -599,17 +654,26 @@ fn choose_format(
         .ok_or_else(|| anyhow!("the window surface supports no formats"))
 }
 
-/// Clip-space rectangle (left, top, right, bottom) that puts a `width` x
-/// `height` pixel label near the top-left corner of the screen.
-fn overlay_rect(width: u32, height: u32, screen: (u32, u32)) -> [f32; 4] {
-    const MARGIN: f32 = 12.0;
+/// Pixel rectangle (left, top, right, bottom) of a `width` x `height`
+/// badge in `corner` of a window of size `screen`.
+fn badge_pixels(corner: Corner, width: u32, height: u32, screen: (u32, u32)) -> [f32; 4] {
+    let (width, height) = (width as f32, height as f32);
+    let left = match corner {
+        Corner::TopLeft => BADGE_MARGIN,
+        Corner::TopRight => screen.0 as f32 - BADGE_MARGIN - width,
+    };
+    [left, BADGE_MARGIN, left + width, BADGE_MARGIN + height]
+}
+
+/// Converts a pixel rectangle to clip space (-1..1, y up).
+fn to_clip(rect: [f32; 4], screen: (u32, u32)) -> [f32; 4] {
     let to_clip_x = |pixels: f32| pixels / screen.0 as f32 * 2.0 - 1.0;
     let to_clip_y = |pixels: f32| 1.0 - pixels / screen.1 as f32 * 2.0;
     [
-        to_clip_x(MARGIN),
-        to_clip_y(MARGIN),
-        to_clip_x(MARGIN + width as f32),
-        to_clip_y(MARGIN + height as f32),
+        to_clip_x(rect[0]),
+        to_clip_y(rect[1]),
+        to_clip_x(rect[2]),
+        to_clip_y(rect[3]),
     ]
 }
 
@@ -657,8 +721,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn overlay_rect_is_in_the_top_left_corner() {
-        let [left, top, right, bottom] = overlay_rect(100, 20, (1000, 500));
+    fn badges_sit_in_their_corners() {
+        assert_eq!(
+            badge_pixels(Corner::TopRight, 40, 30, (1000, 500)),
+            [948.0, 12.0, 988.0, 42.0]
+        );
+        let [left, top, right, bottom] = to_clip(
+            badge_pixels(Corner::TopLeft, 100, 20, (1000, 500)),
+            (1000, 500),
+        );
         assert!(left > -1.0 && left < -0.95);
         assert!(top < 1.0 && top > 0.9);
         assert!(

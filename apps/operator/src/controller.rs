@@ -21,10 +21,6 @@ const THUMBNAIL_SIZE: (u32, u32) = (320, 180);
 /// Width of the sidebar's output preview image.
 const PREVIEW_WIDTH: u32 = 512;
 
-/// The screen that display checkboxes put displays on (ADR-0004). Named
-/// screens beyond this one come with per-screen content, later.
-const AUDIENCE_SCREEN: &str = "Audience";
-
 /// Name sent for a presentation that hasn't been saved yet.
 const UNTITLED: &str = "Untitled";
 
@@ -191,10 +187,16 @@ impl Controller {
 
     /// A display checkbox in Settings.
     pub fn assign_display(&self, label: &str, assigned: bool) {
-        self.link.send(Command::AssignDisplay {
-            display: label.to_string(),
-            screen: assigned.then(|| AUDIENCE_SCREEN.to_string()),
-        });
+        // Interim, until the Settings redesign: add and confirm at once.
+        let display = label.to_string();
+        if assigned {
+            self.link.send(Command::AddDisplay {
+                display: display.clone(),
+            });
+            self.link.send(Command::ConfirmDisplay { display });
+        } else {
+            self.link.send(Command::RemoveDisplay { display });
+        }
     }
 
     /// The sidebar's ◀ (-1) and ▶ (+1) buttons.
@@ -537,7 +539,7 @@ impl Controller {
             .map(|display| DisplayData {
                 label: display.label.clone().into(),
                 details: describe(display).into(),
-                assigned: display.screen.is_some(),
+                assigned: display.added,
                 connected: display.connected,
             })
             .collect();
@@ -661,7 +663,8 @@ mod tests {
             refresh_hz: Some(60),
             primary: false,
             connected: true,
-            screen: None,
+            added: false,
+            on_trial: false,
             has_output: false,
         }
     }

@@ -21,13 +21,15 @@
 use crate::config::{self, DisplayConfig};
 use crate::displays::{self, ConnectedDisplay, Geometry};
 use crate::frame_stats::FrameStats;
-use crate::gpu::{FrameOutcome, Gpu, OutputSurface};
+use crate::gpu::{Corner, FrameOutcome, Gpu, OutputSurface};
 use crate::prerender::{self, Prerenderer};
+use crate::ring;
 use crate::server::{ClientEvent, ClientId};
 use crate::show::Show;
 use model::{Presentation, Slide};
 use protocol::{
-    Command, DisplayInfo, Event, LiveState, OutputState, PROTOCOL_VERSION, ServerMessage,
+    Command, DISPLAY_TRIAL_SECONDS, DisplayInfo, Event, OutputState, PROTOCOL_VERSION,
+    ServerMessage,
 };
 use slide_render::SlideRenderer;
 use std::collections::{HashMap, HashSet};
@@ -35,7 +37,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant, SystemTime};
 use winit::application::ApplicationHandler;
-use winit::event::{ElementState, KeyEvent, WindowEvent};
+use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
 use winit::keyboard::{Key, NamedKey};
 use winit::monitor::MonitorHandle;
@@ -46,6 +48,17 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Crossfade length.
 const FADE: Duration = Duration::from_millis(500);
+
+/// How long the mouse pointer and the ✕ stay visible on an output window
+/// after the mouse last moved over it.
+const CURSOR_IDLE: Duration = Duration::from_secs(3);
+
+/// Font size of the ✕ that removes a display, in logical pixels.
+const CLOSE_BUTTON_FONT_SIZE: f32 = 40.0;
+
+/// The screen added displays go on (ADR-0004). Named screens with their own
+/// content come later.
+const AUDIENCE_SCREEN: &str = "Audience";
 
 /// Font size of the debug overlay, in logical pixels (scaled up on
 /// high-density displays such as Retina screens).
@@ -105,8 +118,19 @@ struct Output {
     /// True if a frame was skipped because the window wasn't visible, so it
     /// must be drawn when the window becomes visible.
     missed_frame: bool,
+    /// While set, the mouse pointer and the ✕ are shown (until then).
+    pointer_until: Option<Instant>,
+    /// Where the mouse pointer last was, in window pixels.
+    pointer_position: Option<(f32, f32)>,
     /// Frame-time statistics, only with `--debug`.
     stats: Option<FrameStats>,
+}
+
+/// The red ring along a display's edges (see `ring`).
+struct Ring {
+    label: String,
+    /// One surface per edge, each showing solid red.
+    strips: Vec<OutputSurface>,
 }
 
 impl Output {
@@ -141,6 +165,12 @@ struct Running {
     next_check: Instant,
     /// Displays as last sent to clients, to send only changes.
     displays: Vec<DisplayInfo>,
+    /// Displays added on trial and when the trial ends (ADR-0007).
+    trials: Vec<(String, Instant)>,
+    /// The display that should have the red ring, if any.
+    highlight: Option<String>,
+    /// The ring as drawn.
+    ring: Option<Ring>,
 
     presentation_name: String,
     presentation: Presentation,
@@ -168,6 +198,8 @@ struct Running {
 
     /// Draws the `--debug` overlay labels.
     label_renderer: Option<SlideRenderer>,
+    /// Draws the ✕; created the first time it's needed.
+    badge_renderer: Option<SlideRenderer>,
     launched: Instant,
     startup_logged: bool,
     /// Dropping this lets the keep-awake thread end.
@@ -203,6 +235,9 @@ impl App {
             config_path,
             next_check: Instant::now() + CHECK_INTERVAL,
             displays: Vec::new(),
+            trials: Vec::new(),
+            highlight: None,
+            ring: None,
             presentation_name: String::new(),
             presentation: Presentation::default(),
             slides: Arc::from(Vec::new()),
@@ -216,6 +251,7 @@ impl App {
             transition: None,
             clients: HashMap::new(),
             label_renderer: self.debug.then(SlideRenderer::new),
+            badge_renderer: None,
             launched: self.launched,
             startup_logged: false,
             _keep_awake: keep_display_awake(),
@@ -250,11 +286,16 @@ impl ApplicationHandler<UserEvent> for App {
         let Some(running) = &mut self.running else {
             return;
         };
-        if Instant::now() >= running.next_check {
+        let now = Instant::now();
+        if running.trials.iter().any(|(_, ends)| *ends <= now) {
+            running.next_check = now;
+        }
+        if now >= running.next_check {
             running.check_for_changes(event_loop);
             running.next_check = Instant::now() + CHECK_INTERVAL;
         }
-        event_loop.set_control_flow(ControlFlow::WaitUntil(running.next_check));
+        running.hide_idle_pointers(now);
+        event_loop.set_control_flow(ControlFlow::WaitUntil(running.next_wake()));
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
@@ -295,6 +336,14 @@ impl ApplicationHandler<UserEvent> for App {
             WindowEvent::Occluded(false) => running.window_visible(window_id),
             WindowEvent::RedrawRequested => running.redraw(window_id),
             WindowEvent::KeyboardInput { event, .. } => running.key_pressed(&event),
+            WindowEvent::CursorMoved { position, .. } => {
+                running.pointer_moved(window_id, (position.x as f32, position.y as f32));
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+                ..
+            } => running.clicked(window_id),
             _ => {}
         }
     }
@@ -307,25 +356,25 @@ enum Outcome {
     Shutdown,
 }
 
-/// What a key on an output window does, as a protocol command. Clear and
-/// black toggle, so they depend on the current state. Includes the keys
-/// presentation clickers send: Page Down / Page Up to move, and `.` for
-/// their "blank screen" button (PowerPoint's convention). `Esc` does
-/// nothing: closing the output is the operator's job.
-fn command_for_key(key: Key<&str>, live: LiveState) -> Option<Command> {
+/// What a key on an output window does, as a protocol command: next and
+/// previous, including the Page Down / Page Up that presentation clickers
+/// send. Clear and black have no keys (the owner decided they belong in
+/// macros, later). `Esc` does nothing: closing the output is the
+/// operator's job.
+fn command_for_key(key: Key<&str>) -> Option<Command> {
     match key {
         Key::Named(NamedKey::ArrowRight | NamedKey::Space | NamedKey::PageDown) => {
             Some(Command::Next)
         }
         Key::Named(NamedKey::ArrowLeft | NamedKey::PageUp) => Some(Command::Previous),
-        Key::Character(text) if text.eq_ignore_ascii_case("c") => {
-            Some(Command::SetClear { on: !live.clear })
-        }
-        Key::Character(text) if text.eq_ignore_ascii_case("b") || text == "." => {
-            Some(Command::SetBlack { on: !live.black })
-        }
         _ => None,
     }
+}
+
+/// True if a point (window pixels) lies in a rectangle (left, top, right,
+/// bottom).
+fn hits(rect: [f32; 4], (x, y): (f32, f32)) -> bool {
+    x >= rect[0] && x <= rect[2] && y >= rect[1] && y <= rect[3]
 }
 
 /// When a window needs its next frame.
@@ -408,31 +457,37 @@ struct DisplaySummary {
 fn display_infos(
     connected: &[DisplaySummary],
     assignments: &DisplayConfig,
+    trials: &[&str],
     with_output: &[&str],
 ) -> Vec<DisplayInfo> {
     let mut infos: Vec<DisplayInfo> = connected
         .iter()
-        .map(|display| DisplayInfo {
-            label: display.label.clone(),
-            width: display.width,
-            height: display.height,
-            refresh_hz: display.refresh_hz,
-            primary: display.primary,
-            connected: true,
-            screen: assignments.screen_of(&display.label).map(str::to_string),
-            has_output: with_output.contains(&display.label.as_str()),
+        .map(|display| {
+            let on_trial = trials.contains(&display.label.as_str());
+            DisplayInfo {
+                label: display.label.clone(),
+                width: display.width,
+                height: display.height,
+                refresh_hz: display.refresh_hz,
+                primary: display.primary,
+                connected: true,
+                added: on_trial || assignments.screen_of(&display.label).is_some(),
+                on_trial,
+                has_output: with_output.contains(&display.label.as_str()),
+            }
         })
         .collect();
     for label in assignments.assigned_labels() {
         if !connected.iter().any(|display| display.label == label) {
             infos.push(DisplayInfo {
-                screen: assignments.screen_of(&label).map(str::to_string),
                 label,
                 width: 0,
                 height: 0,
                 refresh_hz: None,
                 primary: false,
                 connected: false,
+                added: true,
+                on_trial: false,
                 has_output: false,
             });
         }
@@ -510,7 +565,15 @@ impl Running {
             Command::UpdatePresentation { name, presentation } => {
                 self.set_presentation(name, presentation, true);
             }
-            Command::AssignDisplay { display, screen } => self.assign_display(&display, screen),
+            Command::AddDisplay { display } => self.add_display_on_trial(display),
+            Command::ConfirmDisplay { display } => self.confirm_display(&display),
+            Command::RemoveDisplay { display } => self.remove_display(&display),
+            Command::HighlightDisplay { display } => {
+                self.highlight = display;
+                // The ring is drawn by the next check, which has the event
+                // loop needed to open its windows.
+                self.next_check = Instant::now();
+            }
             live_command => {
                 if self.show.apply(&live_command) {
                     self.broadcast(Event::LiveChanged(self.show.live()));
@@ -544,23 +607,57 @@ impl Running {
         self.update(Instant::now());
     }
 
-    fn assign_display(&mut self, label: &str, screen: Option<String>) {
+    /// Starts showing the output on a display for a trial period. Unless
+    /// it's confirmed in time, `check_for_changes` removes it again, so a
+    /// display that hides the operator's screen can't lock anyone out
+    /// (ADR-0007).
+    fn add_display_on_trial(&mut self, label: String) {
+        if self.assignments.screen_of(&label).is_some()
+            || self.trials.iter().any(|(trial, _)| *trial == label)
+        {
+            return;
+        }
+        tracing::info!(display = %label, seconds = DISPLAY_TRIAL_SECONDS, "display added on trial");
+        let ends = Instant::now() + Duration::from_secs(DISPLAY_TRIAL_SECONDS);
+        self.trials.push((label, ends));
+        self.next_check = Instant::now();
+    }
+
+    /// Keeps a display that was added on trial, and saves it.
+    fn confirm_display(&mut self, label: &str) {
+        let before = self.trials.len();
+        self.trials.retain(|(trial, _)| trial != label);
+        if self.trials.len() == before {
+            tracing::warn!(display = %label, "can't confirm a display that isn't on trial");
+            return;
+        }
+        self.change_assignments(|assignments| assignments.assign(AUDIENCE_SCREEN, label));
+        tracing::info!(display = %label, "display confirmed");
+    }
+
+    /// Stops showing the output on a display, and saves that.
+    fn remove_display(&mut self, label: &str) {
+        self.trials.retain(|(trial, _)| trial != label);
+        self.change_assignments(|assignments| {
+            assignments.unassign(label);
+        });
+        tracing::info!(display = %label, "display removed");
+    }
+
+    /// Edits `displays.toml` and applies the change right away.
+    fn change_assignments(&mut self, change: impl FnOnce(&mut DisplayConfig)) {
         let result = config::load(&self.config_path).and_then(|mut assignments| {
-            match &screen {
-                Some(screen) => assignments.assign(screen, label),
-                None => {
-                    assignments.unassign(label);
-                }
-            }
-            config::save(&self.config_path, &assignments)
+            change(&mut assignments);
+            config::save(&self.config_path, &assignments)?;
+            Ok(assignments)
         });
         match result {
-            Ok(()) => {
-                tracing::info!(display = %label, screen = ?screen, "display assignment changed")
+            Ok(assignments) => {
+                self.assignments = assignments;
+                self.config_modified = modified_time(&self.config_path);
             }
-            Err(error) => tracing::error!(%error, "could not change the display assignment"),
+            Err(error) => tracing::error!(%error, "could not save the display assignments"),
         }
-        // Apply it (and tell clients) right away rather than within a second.
         self.next_check = Instant::now();
     }
 
@@ -577,7 +674,7 @@ impl Running {
         if event.state != ElementState::Pressed || event.repeat {
             return;
         }
-        if let Some(command) = command_for_key(event.logical_key.as_ref(), self.show.live()) {
+        if let Some(command) = command_for_key(event.logical_key.as_ref()) {
             self.apply_command(command);
         }
     }
@@ -605,15 +702,69 @@ impl Running {
             self.config_modified = modified;
             self.load_assignments();
         }
+        let now = Instant::now();
+        self.trials.retain(|(label, ends)| {
+            let keep = *ends > now;
+            if !keep {
+                tracing::warn!(display = %label, "display wasn't confirmed in time; removed");
+            }
+            keep
+        });
         let connected = displays::connected(event_loop);
         self.refresh_outputs(event_loop, &connected);
+        self.refresh_ring(event_loop, &connected);
+    }
+
+    /// Draws the red ring on the highlighted display, or removes it.
+    fn refresh_ring(&mut self, event_loop: &ActiveEventLoop, connected: &[ConnectedDisplay]) {
+        if self.ring.as_ref().map(|ring| &ring.label) == self.highlight.as_ref() {
+            return;
+        }
+        self.ring = None;
+        let Some(label) = self.highlight.clone() else {
+            return;
+        };
+        let Some(display) = connected.iter().find(|display| display.label == label) else {
+            return;
+        };
+        if !ring::supported(event_loop) {
+            tracing::debug!("this platform can't place the highlight ring");
+            return;
+        }
+        let mut strips = Vec::new();
+        for edge in ring::EDGES {
+            let result = event_loop
+                .create_window(ring::window_attributes(&display.monitor, edge))
+                .map_err(anyhow::Error::from)
+                .and_then(|window| {
+                    let window = Arc::new(window);
+                    ring::place(&window, &display.monitor, edge)?;
+                    let mut surface = self.surface_for(event_loop, window.clone())?;
+                    if let Some(gpu) = &self.gpu {
+                        let red = gpu.solid(ring::COLOR);
+                        surface.set_images(gpu, red.clone(), red);
+                    }
+                    window.request_redraw();
+                    Ok(surface)
+                });
+            match result {
+                Ok(surface) => strips.push(surface),
+                Err(error) => tracing::warn!("could not draw the highlight ring: {error:#}"),
+            }
+        }
+        self.ring = Some(Ring { label, strips });
     }
 
     /// Opens and closes output windows so that exactly the wanted,
     /// connected displays have one, then sends clients the display list if
     /// it changed.
     fn refresh_outputs(&mut self, event_loop: &ActiveEventLoop, connected: &[ConnectedDisplay]) {
-        let wanted = self.assignments.assigned_labels();
+        let mut wanted = self.assignments.assigned_labels();
+        for (label, _) in &self.trials {
+            if !wanted.contains(label) {
+                wanted.push(label.clone());
+            }
+        }
         let connected_geometry: Vec<(String, Geometry)> = connected
             .iter()
             .map(|display| (display.label.clone(), display.geometry()))
@@ -666,7 +817,12 @@ impl Running {
             .iter()
             .map(|output| output.label.as_str())
             .collect();
-        let infos = display_infos(&summaries, &self.assignments, &with_output);
+        let trials: Vec<&str> = self
+            .trials
+            .iter()
+            .map(|(label, _)| label.as_str())
+            .collect();
+        let infos = display_infos(&summaries, &self.assignments, &trials, &with_output);
         if infos != self.displays {
             self.displays = infos.clone();
             self.broadcast(Event::DisplaysChanged { displays: infos });
@@ -685,24 +841,7 @@ impl Running {
         window.set_cursor_visible(false);
         window.set_visible(true);
 
-        let surface = match &mut self.gpu {
-            Some(gpu) => gpu.create_surface(window.clone())?,
-            None => {
-                let instance = wgpu::Instance::new(
-                    wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(
-                        event_loop.owned_display_handle(),
-                    )),
-                );
-                let (gpu, surface) = Gpu::new(instance, window.clone())?;
-                tracing::info!(
-                    adapter = gpu.adapter_summary(),
-                    elapsed_ms = self.launched.elapsed().as_millis(),
-                    "graphics ready"
-                );
-                self.gpu = Some(gpu);
-                surface
-            }
-        };
+        let surface = self.surface_for(event_loop, window.clone())?;
         window.request_redraw();
         Ok(Output {
             label: target.label.clone(),
@@ -711,11 +850,123 @@ impl Running {
             showing: None,
             animating: false,
             missed_frame: false,
+            pointer_until: None,
+            pointer_position: None,
             stats: self
                 .label_renderer
                 .is_some()
                 .then(|| FrameStats::new(Instant::now())),
         })
+    }
+
+    /// A drawing surface for `window`, opening the GPU device first if this
+    /// is the first window.
+    fn surface_for(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        window: Arc<Window>,
+    ) -> anyhow::Result<OutputSurface> {
+        if let Some(gpu) = &mut self.gpu {
+            return gpu.create_surface(window);
+        }
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(
+                Box::new(event_loop.owned_display_handle()),
+            ));
+        let (gpu, surface) = Gpu::new(instance, window)?;
+        tracing::info!(
+            adapter = gpu.adapter_summary(),
+            elapsed_ms = self.launched.elapsed().as_millis(),
+            "graphics ready"
+        );
+        self.gpu = Some(gpu);
+        Ok(surface)
+    }
+
+    // ---------------------------------------------------------------------
+    // The ✕ failsafe (ADR-0007)
+    // ---------------------------------------------------------------------
+
+    /// The mouse moved over an output window: show the pointer and the ✕
+    /// for a few seconds.
+    fn pointer_moved(&mut self, window_id: WindowId, position: (f32, f32)) {
+        let Some(index) = self
+            .outputs
+            .iter()
+            .position(|output| output.window().id() == window_id)
+        else {
+            return;
+        };
+        let was_shown = self.outputs[index].pointer_until.is_some();
+        self.outputs[index].pointer_until = Some(Instant::now() + CURSOR_IDLE);
+        self.outputs[index].pointer_position = Some(position);
+        if was_shown {
+            return;
+        }
+        let scale = self.outputs[index].window().scale_factor() as f32;
+        let image = self
+            .badge_renderer
+            .get_or_insert_with(SlideRenderer::new)
+            .render_label("  ×  ", CLOSE_BUTTON_FONT_SIZE * scale);
+        let output = &mut self.outputs[index];
+        output.window().set_cursor_visible(true);
+        if let (Ok(image), Some(gpu)) = (image, &self.gpu) {
+            output
+                .surface
+                .set_badge(gpu, Corner::TopRight, Some(&image));
+            output.window().request_redraw();
+        }
+    }
+
+    /// Hides the pointer and the ✕ on windows where the mouse has been
+    /// still for a while.
+    fn hide_idle_pointers(&mut self, now: Instant) {
+        let Some(gpu) = &self.gpu else {
+            return;
+        };
+        for output in &mut self.outputs {
+            if output.pointer_until.is_some_and(|until| until <= now) {
+                output.pointer_until = None;
+                output.window().set_cursor_visible(false);
+                output.surface.set_badge(gpu, Corner::TopRight, None);
+                output.window().request_redraw();
+            }
+        }
+    }
+
+    /// A click on an output window: on the ✕, that display is removed.
+    fn clicked(&mut self, window_id: WindowId) {
+        let Some(output) = self
+            .outputs
+            .iter()
+            .find(|output| output.window().id() == window_id)
+        else {
+            return;
+        };
+        let on_close_button = output
+            .surface
+            .badge_rect(Corner::TopRight)
+            .zip(output.pointer_position)
+            .is_some_and(|(rect, position)| hits(rect, position));
+        if on_close_button {
+            let label = output.label.clone();
+            tracing::info!(display = %label, "✕ clicked on the output window");
+            self.remove_display(&label);
+        }
+    }
+
+    /// When the window thread next needs to wake up: the next display
+    /// check, the end of a trial, or hiding an idle pointer.
+    fn next_wake(&self) -> Instant {
+        self.trials
+            .iter()
+            .map(|(_, ends)| *ends)
+            .chain(
+                self.outputs
+                    .iter()
+                    .filter_map(|output| output.pointer_until),
+            )
+            .fold(self.next_check, Instant::min)
     }
 
     fn resized(&mut self, window_id: WindowId, width: u32, height: u32) {
@@ -915,6 +1166,18 @@ impl Running {
             return;
         };
         let label_renderer = &mut self.label_renderer;
+        if let Some(ring) = &mut self.ring
+            && let Some(strip) = ring
+                .strips
+                .iter_mut()
+                .find(|strip| strip.window().id() == window_id)
+        {
+            // Solid red: one frame is enough.
+            let size = strip.window().inner_size();
+            strip.resize(gpu, size.width, size.height);
+            let _ = strip.draw(gpu, 1.0);
+            return;
+        }
         let Some(output) = self
             .outputs
             .iter_mut()
@@ -928,7 +1191,7 @@ impl Running {
         {
             let font_size = OVERLAY_FONT_SIZE * output.window().scale_factor() as f32;
             match renderer.render_label(&label, font_size) {
-                Ok(image) => output.surface.set_overlay(gpu, Some(&image)),
+                Ok(image) => output.surface.set_badge(gpu, Corner::TopLeft, Some(&image)),
                 Err(error) => tracing::warn!(%error, "could not draw debug overlay"),
             }
         }
@@ -965,6 +1228,17 @@ impl Running {
 
     /// The OS says a window became visible: draw the frame it missed.
     fn window_visible(&mut self, window_id: WindowId) {
+        // Ring strips are drawn once and skipped while hidden (macOS reports
+        // new windows as hidden at first), so draw them when they show up.
+        if let Some(strip) = self
+            .ring
+            .iter()
+            .flat_map(|ring| &ring.strips)
+            .find(|strip| strip.window().id() == window_id)
+        {
+            strip.window().request_redraw();
+            return;
+        }
         if let Some(output) = self
             .outputs
             .iter_mut()
@@ -1071,44 +1345,35 @@ mod tests {
 
     #[test]
     fn keys_on_an_output_window_become_commands() {
-        let live = LiveState::default();
-        let named = |key| command_for_key(Key::Named(key), live);
-        let character = |text| command_for_key(Key::Character(text), live);
+        let named = |key| command_for_key(Key::Named(key));
         assert_eq!(named(NamedKey::ArrowRight), Some(Command::Next));
         assert_eq!(named(NamedKey::Space), Some(Command::Next));
         assert_eq!(named(NamedKey::PageDown), Some(Command::Next));
         assert_eq!(named(NamedKey::ArrowLeft), Some(Command::Previous));
         assert_eq!(named(NamedKey::PageUp), Some(Command::Previous));
-        assert_eq!(character("c"), Some(Command::SetClear { on: true }));
-        assert_eq!(character("B"), Some(Command::SetBlack { on: true }));
-        assert_eq!(character("."), Some(Command::SetBlack { on: true }));
-        assert_eq!(character("x"), None);
     }
 
     #[test]
     fn escape_does_not_quit_the_output() {
         // Closing the output is the operator's job (Phase 3 exit criterion).
-        assert_eq!(
-            command_for_key(Key::Named(NamedKey::Escape), LiveState::default()),
-            None
-        );
+        assert_eq!(command_for_key(Key::Named(NamedKey::Escape)), None);
     }
 
     #[test]
-    fn clear_and_black_keys_toggle() {
-        let on = LiveState {
-            slide: Some(0),
-            clear: true,
-            black: true,
-        };
-        assert_eq!(
-            command_for_key(Key::Character("c"), on),
-            Some(Command::SetClear { on: false })
-        );
-        assert_eq!(
-            command_for_key(Key::Character("b"), on),
-            Some(Command::SetBlack { on: false })
-        );
+    fn clear_and_black_have_no_keys() {
+        // The owner decided clear and black belong in macros (later).
+        for text in ["c", "C", "b", "B", "."] {
+            assert_eq!(command_for_key(Key::Character(text)), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn the_close_button_hit_test() {
+        let rect = [900.0, 12.0, 988.0, 60.0];
+        assert!(hits(rect, (950.0, 30.0)));
+        assert!(hits(rect, (900.0, 12.0)), "edges count");
+        assert!(!hits(rect, (899.0, 30.0)));
+        assert!(!hits(rect, (950.0, 61.0)));
     }
 
     #[test]
@@ -1203,7 +1468,7 @@ mod tests {
     }
 
     #[test]
-    fn display_list_marks_screens_outputs_and_missing_displays() {
+    fn display_list_marks_added_trial_outputs_and_missing_displays() {
         let mut assignments = DisplayConfig::default();
         assignments.assign("Audience", "PJ");
         assignments.assign("Audience", "Hall TV");
@@ -1223,15 +1488,18 @@ mod tests {
                 primary: false,
             },
         ];
-        let infos = display_infos(&connected, &assignments, &["PJ"]);
+        let infos = display_infos(&connected, &assignments, &["Built-in"], &["PJ"]);
         assert_eq!(infos.len(), 3);
         assert_eq!(infos[0].label, "Built-in");
-        assert_eq!(infos[0].screen, None);
+        assert!(
+            infos[0].added && infos[0].on_trial,
+            "on trial counts as added"
+        );
         assert!(!infos[0].has_output);
-        assert_eq!(infos[1].screen.as_deref(), Some("Audience"));
+        assert!(infos[1].added && !infos[1].on_trial);
         assert!(infos[1].has_output && infos[1].connected);
         assert_eq!(infos[2].label, "Hall TV");
         assert!(!infos[2].connected);
-        assert_eq!(infos[2].screen.as_deref(), Some("Audience"));
+        assert!(infos[2].added);
     }
 }

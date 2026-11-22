@@ -55,6 +55,26 @@ fn ns_screen(monitor: &MonitorHandle) -> Option<&NSScreen> {
 /// Retina screen on the wrong display. The window must be borderless. Must
 /// be called on the main thread (winit creates windows there).
 pub fn cover_display(window: &Window, monitor: &MonitorHandle) -> anyhow::Result<()> {
+    cover(window, monitor, None)
+}
+
+/// Like [`cover_display`], but covers only a strip `thickness` points wide
+/// along one edge of the display. Used for the red ring that shows which
+/// display is being chosen (ADR-0007).
+pub fn cover_display_edge(
+    window: &Window,
+    monitor: &MonitorHandle,
+    edge: crate::ring::Edge,
+    thickness: f64,
+) -> anyhow::Result<()> {
+    cover(window, monitor, Some((edge, thickness)))
+}
+
+fn cover(
+    window: &Window,
+    monitor: &MonitorHandle,
+    strip: Option<(crate::ring::Edge, f64)>,
+) -> anyhow::Result<()> {
     let RawWindowHandle::AppKit(handle) = window
         .window_handle()
         .context("could not get the window handle")?
@@ -83,8 +103,25 @@ pub fn cover_display(window: &Window, monitor: &MonitorHandle) -> anyhow::Result
                 | NSWindowCollectionBehavior::FullScreenNone,
         );
     }
-    // Cover the whole display, including the strip the menu bar uses.
+    // Cover the whole display (including the strip the menu bar uses), or
+    // one edge of it. AppKit's origin is the bottom-left corner.
     let screen = ns_screen(monitor).context("the display is no longer connected")?;
-    ns_window.setFrame_display(screen.frame(), true);
+    let mut frame = screen.frame();
+    if let Some((edge, thickness)) = strip {
+        use crate::ring::Edge;
+        match edge {
+            Edge::Top => {
+                frame.origin.y += frame.size.height - thickness;
+                frame.size.height = thickness;
+            }
+            Edge::Bottom => frame.size.height = thickness,
+            Edge::Left => frame.size.width = thickness,
+            Edge::Right => {
+                frame.origin.x += frame.size.width - thickness;
+                frame.size.width = thickness;
+            }
+        }
+    }
+    ns_window.setFrame_display(frame, true);
     Ok(())
 }

@@ -33,6 +33,7 @@ mod gpu;
 #[cfg(target_os = "macos")]
 mod macos;
 mod prerender;
+mod ring;
 mod server;
 mod show;
 

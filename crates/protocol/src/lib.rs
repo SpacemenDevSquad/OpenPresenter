@@ -34,6 +34,10 @@ use model::Presentation;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+/// How long a display added with [`Command::AddDisplay`] stays without
+/// being confirmed before the output engine removes it again.
+pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
+
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
 pub const PROTOCOL_VERSION: u32 = 1;
@@ -92,13 +96,31 @@ pub enum Command {
         /// True for black.
         on: bool,
     },
-    /// Put a display on a screen, or take it off with `screen: None`. Saved
-    /// in the output's `displays.toml`.
-    AssignDisplay {
+    /// Start showing the output on a display, **on trial**: unless
+    /// [`Command::ConfirmDisplay`] arrives within [`DISPLAY_TRIAL_SECONDS`],
+    /// the output engine removes it again by itself. This way a display
+    /// that covers the operator's own screen can't lock anyone out
+    /// (ADR-0007). Not saved until confirmed.
+    AddDisplay {
         /// Display label, as in [`DisplayInfo::label`].
         display: String,
-        /// Screen name, such as "Audience".
-        screen: Option<String>,
+    },
+    /// Keep a display added with [`Command::AddDisplay`]. Saved in the
+    /// output's `displays.toml`.
+    ConfirmDisplay {
+        /// Display label.
+        display: String,
+    },
+    /// Stop showing the output on a display (confirmed or on trial). Saved.
+    RemoveDisplay {
+        /// Display label.
+        display: String,
+    },
+    /// Draw a red ring along the edges of a display, so the user can see
+    /// which one they're choosing, or remove the ring with `None`.
+    HighlightDisplay {
+        /// Display label, or `None` for no ring.
+        display: Option<String>,
     },
     /// Close the output engine. Sent when the operator quits normally.
     Shutdown,
@@ -195,8 +217,10 @@ pub struct DisplayInfo {
     pub primary: bool,
     /// Connected right now.
     pub connected: bool,
-    /// The screen it is assigned to, if any.
-    pub screen: Option<String>,
+    /// Added: the output shows on it whenever it's connected.
+    pub added: bool,
+    /// Added on trial and not confirmed yet (see [`Command::AddDisplay`]).
+    pub on_trial: bool,
     /// An output window is open on it right now.
     pub has_output: bool,
 }
@@ -257,10 +281,19 @@ mod tests {
             Command::Previous,
             Command::SetClear { on: true },
             Command::SetBlack { on: false },
-            Command::AssignDisplay {
+            Command::AddDisplay {
                 display: "SHARP DLP PJ".into(),
-                screen: Some("Audience".into()),
             },
+            Command::ConfirmDisplay {
+                display: "SHARP DLP PJ".into(),
+            },
+            Command::RemoveDisplay {
+                display: "SHARP DLP PJ".into(),
+            },
+            Command::HighlightDisplay {
+                display: Some("SHARP DLP PJ".into()),
+            },
+            Command::HighlightDisplay { display: None },
             Command::Shutdown,
         ] {
             round_trip(ClientMessage::Command(command));
@@ -282,7 +315,8 @@ mod tests {
                     refresh_hz: Some(75),
                     primary: false,
                     connected: true,
-                    screen: Some("Audience".into()),
+                    added: true,
+                    on_trial: false,
                     has_output: true,
                 }],
             }),
