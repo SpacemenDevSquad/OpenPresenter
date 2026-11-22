@@ -8,7 +8,7 @@ members = ["crates/*", "apps/*"]
 [workspace.package]
 version = "0.0.1"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.95"
 license = "GPL-3.0-or-later"
 authors = ["OpenPresenter contributors"]
 repository = "https://github.com/SpacemenDevSquad/OpenPresenter"
@@ -24,6 +24,8 @@ protocol = { path = "crates/protocol" }
 model = { path = "crates/model" }
 slide-render = { path = "crates/slide-render" }
 library = { path = "crates/library" }
+ipc = { path = "crates/ipc" }
+presentation-file = { path = "crates/presentation-file" }
 
 # Text layout and drawing (slide-render). No fontconfig: we only use our
 # bundled font, so there is no system font scan at startup. See ADR-0002.
@@ -44,6 +46,20 @@ objc2-app-kit = { version = "0.2", default-features = false, features = ["std", 
 # Display assignment config file (apps/output). See ADR-0004.
 serde = { version = "1", features = ["derive"] }
 toml = "1"
+
+# Protocol and local socket (ADR-0005)
+interprocess = "2"
+serde_json = "1"
+
+# Operator UI (apps/operator only). Slint under its GPL-3.0-only option;
+# rfd shows the OS's native open/save dialogs. See ADR-0005.
+slint = "1.19"
+slint-build = "1.19"
+rfd = "0.18"
+
+# .opp presentation files (ADR-0006)
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+brotli = "9"
 
 # Errors and logging
 thiserror = "2"

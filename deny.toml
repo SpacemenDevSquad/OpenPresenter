@@ -24,6 +24,8 @@ allow = [
     "MPL-2.0",
     "LGPL-2.1-or-later",
     "GPL-3.0-or-later",
+    # Slint, used under its GPL-3.0-only option (ADR-0005).
+    "GPL-3.0-only",
 ]
 
 [licenses.private]

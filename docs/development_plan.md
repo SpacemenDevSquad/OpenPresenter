@@ -142,11 +142,15 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - The operator launches the output engine and reconnects if it restarts
 - **The output's lifetime follows the operator.** Quitting the operator normally closes the output engine too. If the operator *crashes*, the output keeps showing the current slide until the operator restarts and reconnects.
 - `Esc` no longer quits the output engine. Closing the output is the operator's job, so a stray key press during a service can't take the projector down.
-- Slint operator window: open a text file of slides, grid of slide previews (scaled-down cached images), click to go live, Clear / Black buttons, live indicator
-- Basic display assignment UI (replacing the Phase 2 config editing)
-- Keyboard shortcuts for live control
+- **Presentation files (`.opp`):** the app's own file type, one self-contained file per presentation (no central database). It holds a list of items (such as songs), each with its slides. The slide data is compressed as small as possible, and the container is designed so images and video can be stored in it later. File menu: New, Open, Save, Save As, and Import Text (a `.txt` file becomes a new item). The operator owns presentations and sends them to the output; the output never opens files.
+- Slint operator window with three tabs:
+  - **Show:** previews of every slide (scaled-down cached images), click or keys to go live, Clear / Black buttons, live indicator. Right sidebar: on top, a preview of what one display shows, with arrow buttons to switch displays; below it, a "Macros" area marked "coming soon" (macros come later).
+  - **Edit:** a placeholder, to be designed in Phase 4.
+  - **Settings:** categories in a right sidebar. The first category is **Displays**, which replaces the Phase 2 command-line display assignment.
+- Keyboard shortcuts for live control, in the operator and on the output windows (except `Esc`)
+- The output engine's command line shrinks to `--list-displays`, `--debug` and `--help`; everything else goes through the protocol
 
-**Out of scope:** Library, editing, playlists, networking beyond the local machine.
+**Out of scope:** Library, editing, playlist editing (reordering or removing items), macros, networking beyond the local machine.
 
 **Done when**
 - [ ] Killing the operator leaves the current slide on the projector
@@ -158,6 +162,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 ---
 
 ## Phase 4 — Library & editor
+
+> **To be re-planned at the start of Phase 4.** In Phase 3 the owner decided that presentations are self-contained `.opp` files, and that a song library may not be wanted (or may come later). This phase will be rewritten before work starts. The editor (the Edit tab) stays in this phase.
 
 **Goal:** Songs live on disk and can be created, found and edited.
 
@@ -183,7 +189,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Goal:** Build and run a whole service from one list.
 
 **In scope**
-- Playlist file format; create, save, reopen
+- Builds on the `.opp` presentation file from Phase 3 (create, save and reopen already work there)
 - Add songs and blank/black items; reorder by drag and drop
 - Move through the entire service with the keyboard alone, crossing item boundaries
 
