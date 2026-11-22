@@ -5,7 +5,7 @@
 //! `slide-render` code as the projector, so they look exactly like it, and
 //! each is drawn once (ADR-0005). Drawing never happens on the UI thread.
 
-use model::Slide;
+use model::{Slide, SlideSize};
 use slide_render::{RenderedSlide, SlideRenderer};
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -37,6 +37,8 @@ pub struct Job {
     pub purpose: Purpose,
     /// The slide to draw.
     pub slide: Slide,
+    /// The size the slide is designed at.
+    pub slide_size: SlideSize,
     /// Image width in pixels.
     pub width: u32,
     /// Image height in pixels.
@@ -95,7 +97,7 @@ impl Previews {
                     {
                         continue;
                     }
-                    match renderer.render(&job.slide, job.width, job.height) {
+                    match renderer.render(&job.slide, job.slide_size, job.width, job.height) {
                         Ok(image) => deliver(Drawn {
                             purpose: job.purpose,
                             image,
@@ -136,7 +138,8 @@ mod tests {
     fn thumbnail(version: u64, index: usize) -> Job {
         Job {
             purpose: Purpose::Thumbnail { version, index },
-            slide: Slide::new("Hello"),
+            slide: Slide::from_text("Hello", SlideSize::default()),
+            slide_size: SlideSize::default(),
             width: 32,
             height: 18,
         }
@@ -179,7 +182,8 @@ mod tests {
             queue(
                 Job {
                     purpose: Purpose::OutputPreview { serial },
-                    slide: Slide::new("x"),
+                    slide: Slide::from_text("x", SlideSize::default()),
+                    slide_size: SlideSize::default(),
                     width: 1,
                     height: 1,
                 },

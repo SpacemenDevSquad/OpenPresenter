@@ -28,7 +28,14 @@
 //! - Depends on `model` for slide data.
 //! - No I/O, no transport code. The socket lives in `crates/ipc`.
 //! - **Every change to a message bumps [`PROTOCOL_VERSION`]** once a
-//!   version has been released. Version 1 is still being built in Phase 3.
+//!   version has been released.
+//!
+//! ## Versions
+//!
+//! - 1: Phase 3 (v0.3.0).
+//! - 2: Phase 4. Slides are made of styled text boxes, and a presentation
+//!   has a slide size (ADR-0009). The display commands save to the local
+//!   database instead of `displays.toml` (ADR-0008).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -40,7 +47,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,7 +113,7 @@ pub enum Command {
         display: String,
     },
     /// Keep a display added with [`Command::AddDisplay`]. Saved in the
-    /// output's `displays.toml`.
+    /// output engine's local database (ADR-0008).
     ConfirmDisplay {
         /// Display label.
         display: String,
@@ -258,9 +265,13 @@ mod tests {
     #[test]
     fn every_message_round_trips_on_one_line() {
         let presentation = Presentation {
+            slide_size: model::SlideSize::STANDARD,
             items: vec![Item {
                 title: "Song".into(),
-                slides: vec![Slide::new("Line one\nLine two")],
+                slides: vec![Slide::from_text(
+                    "Line one\nLine two",
+                    model::SlideSize::STANDARD,
+                )],
             }],
         };
         round_trip(ClientMessage::Hello {

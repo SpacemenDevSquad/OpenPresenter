@@ -6,7 +6,8 @@
 //! times.** Each slide is laid out and drawn a single time on the CPU. The
 //! output engine uploads the result to the GPU and simply displays (or
 //! crossfades) the cached texture after that. The operator window shows
-//! scaled-down copies of the same images as previews.
+//! scaled-down copies of the same images as previews, and the slide editor
+//! shows a larger one.
 //!
 //! ## Boundaries
 //!
@@ -14,42 +15,38 @@
 //! - No windowing, no GPU, no UI. This keeps it fast to test with snapshot
 //!   tests (render to PNG, compare against a known-good copy).
 //!
-//! ## How it works (Phase 1)
+//! ## How it works
 //!
-//! - Text is laid out with `cosmic-text` and drawn into a `tiny-skia` pixmap:
-//!   white text, centered, on black.
-//! - **Auto-fit:** the largest font size (between a minimum and maximum that
-//!   scale with the image height) at which the text fits inside the margins,
-//!   keeping the typed line breaks. Lines are only wrapped when that would
-//!   need a size below the minimum.
-//! - Fonts: a set of OFL fonts is compiled in ([`BUNDLED_FAMILIES`],
-//!   ADR-0009). Nothing is loaded from the system, so creating a
-//!   [`SlideRenderer`] is fast and output is identical on every machine.
+//! - A slide is designed at its [`SlideSize`]. It is scaled to fit the
+//!   image, and if the shapes differ, the rest is black bars (ADR-0009).
+//! - Each [`TextBox`] is laid out with `cosmic-text` in its own style and
+//!   drawn into a `tiny-skia` pixmap, centred top to bottom in its box, and
+//!   clipped to the slide.
+//! - **Shrink to fit:** the largest whole size, up to the box's font size,
+//!   at which the typed lines fit the box without wrapping. If that would go
+//!   below a quarter of the font size, lines wrap at word boundaries; if even
+//!   that doesn't fit, the text overflows evenly above and below.
+//! - **Fonts:** a set of OFL fonts is compiled in ([`BUNDLED_FAMILIES`]).
+//!   System fonts are loaded only when a slide asks for a family that isn't
+//!   bundled, once per renderer. A family that can't be found is drawn in
+//!   [`DEFAULT_FAMILY`]. Slides that only use bundled fonts look identical
+//!   on every machine.
 
 use cosmic_text::{
-    Align, Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, SwashCache, Wrap, fontdb,
+    Align, Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, Style, SwashCache,
+    UnderlineStyle, Weight, Wrap, fontdb,
 };
-use model::Slide;
+use model::{Slide, SlideSize, TextAlignment, TextBox, TextStyle};
 use std::sync::Arc;
 
 mod fonts;
 
 pub use fonts::{BUNDLED_FAMILIES, DEFAULT_FAMILY, is_bundled};
 
-/// Family name of the font slides are drawn in.
-const FONT_FAMILY: &str = DEFAULT_FAMILY;
-
-/// Empty space kept around the text, as a fraction of the image width
-/// (left and right) and height (top and bottom).
-const MARGIN_FRACTION: f32 = 0.05;
-
-/// Largest font size, as a fraction of the image height. Short slides use
-/// this size, so a one-word slide doesn't turn into a giant headline.
-const MAX_FONT_FRACTION: f32 = 0.10;
-
-/// Smallest font size, as a fraction of the image height. Below this, text
-/// is unreadable from the back of a room, so long text overflows instead.
-const MIN_FONT_FRACTION: f32 = 0.025;
+/// With shrink to fit, text is never drawn smaller than this fraction of
+/// the box's font size. Smaller is unreadable from the back of a room, so
+/// longer text overflows instead.
+const MIN_SHRINK_FRACTION: f32 = 0.25;
 
 /// Line height as a multiple of the font size.
 const LINE_HEIGHT_SCALE: f32 = 1.2;
@@ -93,13 +90,51 @@ impl std::fmt::Debug for RenderedSlide {
     }
 }
 
+/// Where a slide lands in an image: scaled to fit, centred.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Placement {
+    /// Image pixels per slide pixel.
+    pub scale: f32,
+    /// Left edge of the slide in the image, in pixels.
+    pub left: f32,
+    /// Top edge of the slide in the image, in pixels.
+    pub top: f32,
+}
+
+impl Placement {
+    /// Fits a slide of `slide_size` into a `width` x `height` image, keeping
+    /// its shape. The rest of the image is black bars.
+    pub fn fit(slide_size: SlideSize, width: u32, height: u32) -> Self {
+        let slide_width = slide_size.width.max(1) as f32;
+        let slide_height = slide_size.height.max(1) as f32;
+        let scale = (width as f32 / slide_width).min(height as f32 / slide_height);
+        Self {
+            scale,
+            left: (width as f32 - slide_width * scale) / 2.0,
+            top: (height as f32 - slide_height * scale) / 2.0,
+        }
+    }
+}
+
+/// A rectangle of pixels, `left..right` by `top..bottom`.
+#[derive(Debug, Clone, Copy)]
+struct Clip {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
 /// Draws slides into images.
 ///
-/// Holds the loaded font, so create one and reuse it. It is cheap to create
+/// Holds the loaded fonts, so create one and reuse it. Creating one is cheap
 /// (no system font scan) but not free. Not shared between threads: give each
 /// thread that draws its own renderer.
 pub struct SlideRenderer {
     font_system: FontSystem,
+    /// True once system fonts have been loaded (they are loaded at most
+    /// once, the first time a slide needs one).
+    system_fonts_loaded: bool,
 }
 
 impl Default for SlideRenderer {
@@ -109,55 +144,98 @@ impl Default for SlideRenderer {
 }
 
 impl SlideRenderer {
-    /// Creates a renderer that uses only the bundled fonts.
+    /// Creates a renderer with the bundled fonts. System fonts are loaded
+    /// later, only if a slide needs one.
     pub fn new() -> Self {
         let mut database = fontdb::Database::new();
         for font in fonts::BUNDLED_FONTS {
             database.load_font_source(fontdb::Source::Binary(Arc::new(*font)));
         }
-        database.set_sans_serif_family(FONT_FAMILY);
+        database.set_sans_serif_family(DEFAULT_FAMILY);
         // A fixed locale keeps line breaking identical on every machine.
         let font_system = FontSystem::new_with_locale_and_db("en-US".to_string(), database);
-        Self { font_system }
+        Self {
+            font_system,
+            system_fonts_loaded: false,
+        }
     }
 
-    /// Draws `slide` as white, centered text on black, auto-fitted to a
-    /// `width` x `height` pixel image.
-    ///
-    /// Text is shrunk until every line fits inside the margins as typed. If
-    /// that needs a size below the minimum, long lines wrap at word
-    /// boundaries instead. If it still doesn't fit at the minimum size, words
-    /// may break and the text overflows the top and bottom edges evenly.
+    /// Draws `slide`, designed at `slide_size`, into a `width` x `height`
+    /// image: scaled to fit, with black bars if the shapes differ.
     pub fn render(
         &mut self,
         slide: &Slide,
+        slide_size: SlideSize,
         width: u32,
         height: u32,
+    ) -> Result<RenderedSlide, RenderError> {
+        self.render_except(slide, slide_size, width, height, None)
+    }
+
+    /// Like [`render`](Self::render), but leaves out the text box at index
+    /// `hidden` (the slide editor draws that one itself while it is being
+    /// typed into).
+    pub fn render_except(
+        &mut self,
+        slide: &Slide,
+        slide_size: SlideSize,
+        width: u32,
+        height: u32,
+        hidden: Option<usize>,
     ) -> Result<RenderedSlide, RenderError> {
         let mut pixmap = tiny_skia::Pixmap::new(width, height)
             .ok_or(RenderError::InvalidSize { width, height })?;
         pixmap.fill(tiny_skia::Color::BLACK);
 
-        let box_width = width as f32 * (1.0 - 2.0 * MARGIN_FRACTION);
-        let box_height = height as f32 * (1.0 - 2.0 * MARGIN_FRACTION);
-        let font_size = self.fit_font_size(&slide.text, box_width, box_height, height as f32);
-
-        let mut buffer = self.layout(&slide.text, font_size, box_width, Wrap::Word);
-        if !fits(&buffer, box_width, box_height) {
-            // Even the minimum size is too big: allow breaking inside words.
-            buffer = self.layout(&slide.text, font_size, box_width, Wrap::WordOrGlyph);
+        let placement = Placement::fit(slide_size, width, height);
+        let slide_clip = Clip {
+            left: placement.left.round() as i32,
+            top: placement.top.round() as i32,
+            right: (placement.left + slide_size.width as f32 * placement.scale).round() as i32,
+            bottom: (placement.top + slide_size.height as f32 * placement.scale).round() as i32,
+        };
+        for (index, text_box) in slide.text_boxes.iter().enumerate() {
+            if Some(index) == hidden || text_box.text.is_empty() {
+                continue;
+            }
+            self.draw_text_box(text_box, placement, slide_clip, &mut pixmap);
         }
-
-        let text_height = laid_out_height(&buffer);
-        let left = (width as f32 * MARGIN_FRACTION).round() as i32;
-        let top = ((height as f32 - text_height) / 2.0).round() as i32;
-        self.draw(&mut buffer, &mut pixmap, left, top);
 
         Ok(RenderedSlide {
             width,
             height,
             rgba: pixmap.take(),
         })
+    }
+
+    /// The font size each text box of `slide` is drawn at, in slide pixels.
+    /// It differs from the box's own size only when shrink to fit made the
+    /// text smaller. The slide editor types at this size.
+    pub fn fitted_font_sizes(&mut self, slide: &Slide) -> Vec<u32> {
+        slide
+            .text_boxes
+            .iter()
+            .map(|text_box| {
+                if !text_box.style.shrink_to_fit {
+                    return text_box.style.font_size;
+                }
+                let family = self.resolve_family(&text_box.style.font_family);
+                let (size, _) = self.fit(
+                    text_box,
+                    &family,
+                    text_box.width as f32,
+                    text_box.height as f32,
+                    text_box.style.font_size as f32,
+                );
+                size as u32
+            })
+            .collect()
+    }
+
+    /// True if `family` is bundled or installed on this computer. May load
+    /// the system fonts (once), which can take a moment.
+    pub fn has_family(&mut self, family: &str) -> bool {
+        self.resolve_family(family) == family || family.eq_ignore_ascii_case(DEFAULT_FAMILY)
     }
 
     /// Draws one line of white text at `font_size` pixels on a transparent
@@ -176,14 +254,32 @@ impl SlideRenderer {
         );
         buffer.set_wrap(Wrap::None);
         buffer.set_size(None, None);
-        buffer.set_text(text, &text_attrs(), Shaping::Advanced, None);
+        buffer.set_text(
+            text,
+            &Attrs::new().family(Family::Name(DEFAULT_FAMILY)),
+            Shaping::Advanced,
+            None,
+        );
         buffer.shape_until_scroll(&mut self.font_system, false);
 
         let width = max_line_width(&buffer).ceil() as u32;
         let height = laid_out_height(&buffer).ceil() as u32;
         let mut pixmap = tiny_skia::Pixmap::new(width, height)
             .ok_or(RenderError::InvalidSize { width, height })?;
-        self.draw(&mut buffer, &mut pixmap, 0, 0);
+        let clip = Clip {
+            left: 0,
+            top: 0,
+            right: width as i32,
+            bottom: height as i32,
+        };
+        draw_buffer(
+            &mut self.font_system,
+            &mut buffer,
+            &mut pixmap,
+            (0, 0),
+            clip,
+            Color::rgb(0xFF, 0xFF, 0xFF),
+        );
 
         Ok(RenderedSlide {
             width,
@@ -192,39 +288,87 @@ impl SlideRenderer {
         })
     }
 
-    /// Picks the font size for `text`, clamped to the min/max for `image_height`.
+    /// Lays out and draws one text box.
+    fn draw_text_box(
+        &mut self,
+        text_box: &TextBox,
+        placement: Placement,
+        slide_clip: Clip,
+        pixmap: &mut tiny_skia::Pixmap,
+    ) {
+        let scale = placement.scale;
+        let box_width = text_box.width as f32 * scale;
+        let box_height = text_box.height as f32 * scale;
+        let family = self.resolve_family(&text_box.style.font_family);
+        let font_size = text_box.style.font_size as f32 * scale;
+
+        let mut buffer = if text_box.style.shrink_to_fit {
+            self.fit(text_box, &family, box_width, box_height, font_size)
+                .1
+        } else {
+            self.layout(text_box, &family, font_size, box_width, Wrap::Word)
+        };
+        if text_box.style.shrink_to_fit && !fits(&buffer, box_width, box_height) {
+            // Even the smallest size is too big: allow breaking inside words.
+            let size = buffer.metrics().font_size;
+            buffer = self.layout(text_box, &family, size, box_width, Wrap::WordOrGlyph);
+        }
+
+        let left = placement.left + text_box.x as f32 * scale;
+        let top = placement.top
+            + text_box.y as f32 * scale
+            + (box_height - laid_out_height(&buffer)) / 2.0;
+        let color = text_box.style.color;
+        draw_buffer(
+            &mut self.font_system,
+            &mut buffer,
+            pixmap,
+            (left.round() as i32, top.round() as i32),
+            slide_clip,
+            Color::rgb(color.red, color.green, color.blue),
+        );
+    }
+
+    /// Shrink to fit: the size to draw `text_box` at in a box of
+    /// `box_width` x `box_height` pixels, at most `max_size`, and the text
+    /// laid out at that size.
     ///
     /// Lyrics are written with deliberate line breaks, so the first choice is
     /// the largest size at which **every line fits on one line**. Only if that
     /// would go below the minimum are long lines wrapped (at word boundaries).
-    /// If even that fails, the minimum is used.
-    ///
-    /// Whole pixels keep output stable and limit how many glyph sizes get
-    /// rasterized.
-    fn fit_font_size(
+    /// If even that fails, the minimum is used. Whole pixels keep output
+    /// stable and limit how many glyph sizes get rasterized.
+    fn fit(
         &mut self,
-        text: &str,
+        text_box: &TextBox,
+        family: &str,
         box_width: f32,
         box_height: f32,
-        image_height: f32,
-    ) -> f32 {
-        let min_size = (image_height * MIN_FONT_FRACTION).floor().max(1.0) as u32;
-        let max_size = (image_height * MAX_FONT_FRACTION).floor().max(1.0) as u32;
-
+        max_size: f32,
+    ) -> (f32, Buffer) {
+        let max_size = max_size.floor().max(1.0) as u32;
+        let min_size = ((max_size as f32 * MIN_SHRINK_FRACTION).floor() as u32).max(1);
         let size = self
-            .largest_fitting_size(text, box_width, box_height, min_size, max_size, false)
+            .largest_fitting_size(
+                text_box, family, box_width, box_height, min_size, max_size, false,
+            )
             .or_else(|| {
-                self.largest_fitting_size(text, box_width, box_height, min_size, max_size, true)
+                self.largest_fitting_size(
+                    text_box, family, box_width, box_height, min_size, max_size, true,
+                )
             })
-            .unwrap_or(min_size);
-        size as f32
+            .unwrap_or(min_size) as f32;
+        let buffer = self.layout(text_box, family, size, box_width, Wrap::Word);
+        (size, buffer)
     }
 
     /// Binary search for the largest size in `min_size..=max_size` at which
-    /// `text` fits the box. `None` if it doesn't fit even at `min_size`.
+    /// the text fits the box. `None` if it doesn't fit even at `min_size`.
+    #[allow(clippy::too_many_arguments)] // All are needed; a struct would only rename them.
     fn largest_fitting_size(
         &mut self,
-        text: &str,
+        text_box: &TextBox,
+        family: &str,
         box_width: f32,
         box_height: f32,
         min_size: u32,
@@ -232,7 +376,7 @@ impl SlideRenderer {
         allow_wrapping: bool,
     ) -> Option<u32> {
         let fits_at = |renderer: &mut Self, size: u32| {
-            let buffer = renderer.layout(text, size as f32, box_width, Wrap::Word);
+            let buffer = renderer.layout(text_box, family, size as f32, box_width, Wrap::Word);
             fits(&buffer, box_width, box_height) && (allow_wrapping || !has_wrapped_lines(&buffer))
         };
         if !fits_at(self, min_size) {
@@ -251,66 +395,166 @@ impl SlideRenderer {
         Some(low)
     }
 
-    /// Lays out `text` centered in lines no wider than `box_width`.
-    fn layout(&mut self, text: &str, font_size: f32, box_width: f32, wrap: Wrap) -> Buffer {
+    /// Lays out a text box's text in its style, in lines no wider than
+    /// `box_width`.
+    fn layout(
+        &mut self,
+        text_box: &TextBox,
+        family: &str,
+        font_size: f32,
+        box_width: f32,
+        wrap: Wrap,
+    ) -> Buffer {
         let mut buffer = Buffer::new(
             &mut self.font_system,
             Metrics::relative(font_size, LINE_HEIGHT_SCALE),
         );
         buffer.set_wrap(wrap);
         buffer.set_size(Some(box_width), None);
-        buffer.set_text(text, &text_attrs(), Shaping::Advanced, Some(Align::Center));
+        let align = match text_box.style.alignment {
+            TextAlignment::Left => Align::Left,
+            TextAlignment::Center => Align::Center,
+            TextAlignment::Right => Align::Right,
+        };
+        buffer.set_text(
+            &text_box.text,
+            &text_attrs(&text_box.style, family),
+            Shaping::Advanced,
+            Some(align),
+        );
         buffer.shape_until_scroll(&mut self.font_system, false);
         buffer
     }
 
-    /// Blends the laid-out text into `pixmap` with its top-left corner at
-    /// (`left`, `top`). Pixels outside the pixmap are skipped.
-    fn draw(&mut self, buffer: &mut Buffer, pixmap: &mut tiny_skia::Pixmap, left: i32, top: i32) {
-        let width = pixmap.width() as i32;
-        let height = pixmap.height() as i32;
-        let data = pixmap.data_mut();
-        // A fresh glyph cache per drawing: glyphs repeat within a slide, but
-        // font sizes differ between slides, so a long-lived cache would only
-        // grow.
-        let mut glyph_cache = SwashCache::new();
-        let white = Color::rgb(0xFF, 0xFF, 0xFF);
-
-        buffer.draw(
-            &mut self.font_system,
-            &mut glyph_cache,
-            white,
-            |x, y, rect_width, rect_height, color| {
-                let alpha = u32::from(color.a());
-                if alpha == 0 {
-                    return;
-                }
-                let source = [color.r(), color.g(), color.b()].map(|channel| {
-                    // Premultiply.
-                    (u32::from(channel) * alpha + 127) / 255
-                });
-                for pixel_y in (top + y).max(0)..(top + y + rect_height as i32).min(height) {
-                    for pixel_x in (left + x).max(0)..(left + x + rect_width as i32).min(width) {
-                        let index = ((pixel_y * width + pixel_x) * 4) as usize;
-                        let pixel = &mut data[index..index + 4];
-                        // Source-over blending, premultiplied.
-                        for (channel, source_channel) in pixel.iter_mut().zip(source) {
-                            *channel = (source_channel
-                                + (u32::from(*channel) * (255 - alpha) + 127) / 255)
-                                as u8;
-                        }
-                        pixel[3] =
-                            (alpha + (u32::from(pixel[3]) * (255 - alpha) + 127) / 255) as u8;
-                    }
-                }
-            },
-        );
+    /// The family name to draw `family` with: itself if it's bundled or
+    /// installed, otherwise [`DEFAULT_FAMILY`]. Loads the system fonts the
+    /// first time a family isn't bundled.
+    fn resolve_family(&mut self, family: &str) -> String {
+        if let Some(found) = find_family(self.font_system.db(), family) {
+            return found;
+        }
+        if !self.system_fonts_loaded {
+            self.system_fonts_loaded = true;
+            let started = std::time::Instant::now();
+            // `db_mut` also forgets cosmic-text's cached font matches.
+            self.font_system.db_mut().load_system_fonts();
+            tracing::debug!(
+                elapsed_ms = started.elapsed().as_millis() as u64,
+                faces = self.font_system.db().len(),
+                "loaded system fonts"
+            );
+            if let Some(found) = find_family(self.font_system.db(), family) {
+                return found;
+            }
+        }
+        DEFAULT_FAMILY.to_string()
     }
 }
 
-/// Text attributes for all slide text: the bundled font, default weight.
-fn text_attrs() -> Attrs<'static> {
-    Attrs::new().family(Family::Name(FONT_FAMILY))
+/// Every font family installed on this computer, sorted, without the
+/// bundled ones. Scans the system fonts, which can take a moment: call it
+/// off the UI thread.
+pub fn system_font_families() -> Vec<String> {
+    let mut database = fontdb::Database::new();
+    database.load_system_fonts();
+    let mut families: Vec<String> = database
+        .faces()
+        .filter_map(|face| face.families.first().map(|(name, _)| name.clone()))
+        // Names starting with "." are hidden system fonts on macOS.
+        .filter(|name| !name.starts_with('.') && !is_bundled(name))
+        .collect();
+    families.sort_by_key(|name| name.to_lowercase());
+    families.dedup();
+    families
+}
+
+/// The exact family name in `database` that matches `family`, ignoring
+/// capitals.
+fn find_family(database: &fontdb::Database, family: &str) -> Option<String> {
+    database.faces().find_map(|face| {
+        face.families
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(family))
+            .map(|(name, _)| name.clone())
+    })
+}
+
+/// Text attributes for a style, using `family` (already resolved).
+fn text_attrs<'a>(style: &TextStyle, family: &'a str) -> Attrs<'a> {
+    let color = style.color;
+    let mut attrs = Attrs::new()
+        .family(Family::Name(family))
+        .weight(Weight(style.weight.clamp(1, 1000)))
+        .style(if style.italic {
+            Style::Italic
+        } else {
+            Style::Normal
+        })
+        .color(Color::rgb(color.red, color.green, color.blue));
+    if style.underline {
+        attrs = attrs.underline(UnderlineStyle::Single);
+    }
+    if style.strikethrough {
+        attrs = attrs.strikethrough();
+    }
+    attrs
+}
+
+/// Blends the laid-out text into `pixmap` with its top-left corner at
+/// `origin`. Only pixels inside `clip` (and the pixmap) are drawn.
+fn draw_buffer(
+    font_system: &mut FontSystem,
+    buffer: &mut Buffer,
+    pixmap: &mut tiny_skia::Pixmap,
+    origin: (i32, i32),
+    clip: Clip,
+    color: Color,
+) {
+    let (left, top) = origin;
+    let width = pixmap.width() as i32;
+    let clip = Clip {
+        left: clip.left.max(0),
+        top: clip.top.max(0),
+        right: clip.right.min(width),
+        bottom: clip.bottom.min(pixmap.height() as i32),
+    };
+    let data = pixmap.data_mut();
+    // A fresh glyph cache per drawing: glyphs repeat within a slide, but
+    // font sizes differ between slides, so a long-lived cache would only
+    // grow.
+    let mut glyph_cache = SwashCache::new();
+
+    buffer.draw(
+        font_system,
+        &mut glyph_cache,
+        color,
+        |x, y, rect_width, rect_height, color| {
+            let alpha = u32::from(color.a());
+            if alpha == 0 {
+                return;
+            }
+            let source = [color.r(), color.g(), color.b()].map(|channel| {
+                // Premultiply.
+                (u32::from(channel) * alpha + 127) / 255
+            });
+            for pixel_y in (top + y).max(clip.top)..(top + y + rect_height as i32).min(clip.bottom)
+            {
+                for pixel_x in
+                    (left + x).max(clip.left)..(left + x + rect_width as i32).min(clip.right)
+                {
+                    let index = ((pixel_y * width + pixel_x) * 4) as usize;
+                    let pixel = &mut data[index..index + 4];
+                    // Source-over blending, premultiplied.
+                    for (channel, source_channel) in pixel.iter_mut().zip(source) {
+                        *channel = (source_channel
+                            + (u32::from(*channel) * (255 - alpha) + 127) / 255)
+                            as u8;
+                    }
+                    pixel[3] = (alpha + (u32::from(pixel[3]) * (255 - alpha) + 127) / 255) as u8;
+                }
+            }
+        },
+    );
 }
 
 /// True if no line is wider than the box and all lines fit its height.
@@ -344,15 +588,28 @@ fn laid_out_height(buffer: &Buffer) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use model::Rgb;
 
     /// Small size keeps snapshot files tiny while still exercising layout.
     const WIDTH: u32 = 480;
     const HEIGHT: u32 = 270;
+    const SIZE: SlideSize = SlideSize::WIDESCREEN;
 
     fn render(text: &str) -> RenderedSlide {
+        render_slide(&Slide::from_text(text, SIZE))
+    }
+
+    fn render_slide(slide: &Slide) -> RenderedSlide {
         SlideRenderer::new()
-            .render(&Slide::new(text), WIDTH, HEIGHT)
+            .render(slide, SIZE, WIDTH, HEIGHT)
             .expect("valid size")
+    }
+
+    /// A slide with one text box in `style`, filling the slide.
+    fn styled(text: &str, change: impl FnOnce(&mut TextStyle)) -> Slide {
+        let mut slide = Slide::from_text(text, SIZE);
+        change(&mut slide.text_boxes[0].style);
+        slide
     }
 
     fn encode_png(image: &RenderedSlide) -> Vec<u8> {
@@ -366,25 +623,44 @@ mod tests {
         bytes
     }
 
-    fn fitted_size(text: &str) -> f32 {
-        let box_width = WIDTH as f32 * (1.0 - 2.0 * MARGIN_FRACTION);
-        let box_height = HEIGHT as f32 * (1.0 - 2.0 * MARGIN_FRACTION);
-        SlideRenderer::new().fit_font_size(text, box_width, box_height, HEIGHT as f32)
+    fn pixel(image: &RenderedSlide, x: u32, y: u32) -> [u8; 4] {
+        let index = ((y * image.width + x) * 4) as usize;
+        image.rgba[index..index + 4].try_into().expect("four bytes")
     }
 
-    /// True if any pixel outside the margin box is not pure black.
+    /// Pixels that aren't black.
+    fn lit(image: &RenderedSlide) -> impl Iterator<Item = (u32, u32)> + '_ {
+        (0..image.height).flat_map(move |y| {
+            (0..image.width)
+                .filter(move |&x| pixel(image, x, y)[..3] != [0, 0, 0])
+                .map(move |x| (x, y))
+        })
+    }
+
+    /// Sum of brightness over the image: more ink, bigger number.
+    fn ink(image: &RenderedSlide) -> u64 {
+        image
+            .rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|pixel| u64::from(pixel[0]) + u64::from(pixel[1]) + u64::from(pixel[2]))
+            .sum()
+    }
+
+    fn fitted_size(text: &str) -> u32 {
+        SlideRenderer::new().fitted_font_sizes(&Slide::from_text(text, SIZE))[0]
+    }
+
+    /// True if any pixel outside the 5% margin is not pure black.
     fn draws_outside_margins(image: &RenderedSlide) -> bool {
-        let margin_x = (image.width as f32 * MARGIN_FRACTION) as u32;
-        let margin_y = (image.height as f32 * MARGIN_FRACTION) as u32;
-        (0..image.height).any(|y| {
-            (0..image.width).any(|x| {
-                let inside = x >= margin_x
-                    && x < image.width - margin_x
-                    && y >= margin_y
-                    && y < image.height - margin_y;
-                let index = ((y * image.width + x) * 4) as usize;
-                !inside && image.rgba[index..index + 3] != [0, 0, 0]
-            })
+        let margin_x = (image.width as f32 * 0.05) as u32;
+        let margin_y = (image.height as f32 * 0.05) as u32;
+        lit(image).any(|(x, y)| {
+            x < margin_x
+                || x >= image.width - margin_x
+                || y < margin_y
+                || y >= image.height - margin_y
         })
     }
 
@@ -407,6 +683,7 @@ mod tests {
         }
         assert!(is_bundled("noto sans"));
         assert!(!is_bundled("Comic Sans MS"));
+        assert_eq!(DEFAULT_FAMILY, model::DEFAULT_FONT_FAMILY);
     }
 
     #[test]
@@ -426,7 +703,7 @@ mod tests {
 
     #[test]
     fn zero_size_is_an_error() {
-        let result = SlideRenderer::new().render(&Slide::new("Hi"), 0, 100);
+        let result = SlideRenderer::new().render(&Slide::from_text("Hi", SIZE), SIZE, 0, 100);
         assert_eq!(
             result,
             Err(RenderError::InvalidSize {
@@ -438,23 +715,14 @@ mod tests {
 
     #[test]
     fn empty_slide_is_all_black() {
-        let image = render("");
-        assert!(
-            image
-                .rgba
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .all(|pixel| *pixel == [0, 0, 0, 255])
-        );
+        for image in [render(""), render_slide(&Slide::default())] {
+            assert_eq!(lit(&image).count(), 0);
+        }
     }
 
     #[test]
-    fn short_text_uses_the_maximum_size() {
-        assert_eq!(
-            fitted_size("Hi"),
-            (HEIGHT as f32 * MAX_FONT_FRACTION).floor()
-        );
+    fn short_text_uses_the_box_font_size() {
+        assert_eq!(fitted_size("Hi"), 108);
     }
 
     #[test]
@@ -470,22 +738,14 @@ mod tests {
     }
 
     #[test]
-    fn typed_lines_are_not_wrapped_when_shrinking_avoids_it() {
-        let text = "Amazing grace, how sweet the sound\nThat saved a wretch like me";
-        let box_width = WIDTH as f32 * (1.0 - 2.0 * MARGIN_FRACTION);
-        let mut renderer = SlideRenderer::new();
-        let size = fitted_size(text);
-        let buffer = renderer.layout(text, size, box_width, Wrap::Word);
-        assert!(!has_wrapped_lines(&buffer), "wrapped at {size}px");
+    fn without_shrink_to_fit_the_size_stays() {
+        let slide = styled(&"word ".repeat(200), |style| style.shrink_to_fit = false);
+        assert_eq!(SlideRenderer::new().fitted_font_sizes(&slide), [108]);
     }
 
     #[test]
-    fn huge_text_stops_at_the_minimum_size() {
-        let text = "word ".repeat(2_000);
-        assert_eq!(
-            fitted_size(&text),
-            (HEIGHT as f32 * MIN_FONT_FRACTION).floor()
-        );
+    fn huge_text_stops_at_a_quarter_of_the_size() {
+        assert_eq!(fitted_size(&"word ".repeat(2_000)), 27);
     }
 
     #[test]
@@ -497,6 +757,129 @@ mod tests {
         ] {
             assert!(!draws_outside_margins(&render(text)), "{text:?}");
         }
+    }
+
+    #[test]
+    fn a_narrower_slide_gets_black_bars() {
+        let slide = Slide::from_text("Wide words across", SlideSize::STANDARD);
+        let image = SlideRenderer::new()
+            .render(&slide, SlideSize::STANDARD, WIDTH, HEIGHT)
+            .expect("valid size");
+        // A 4:3 slide 270 high is 360 wide: 60-pixel bars on each side.
+        assert!(lit(&image).all(|(x, _)| (60..420).contains(&x)));
+        assert!(lit(&image).count() > 0);
+    }
+
+    #[test]
+    fn text_is_clipped_to_the_slide() {
+        let mut slide = styled("Overflowing", |style| style.shrink_to_fit = false);
+        slide.text_boxes[0].x = -2000;
+        slide.text_boxes[0].width = 6000;
+        let image = SlideRenderer::new()
+            .render(&slide, SlideSize::STANDARD, WIDTH, HEIGHT)
+            .expect("valid size");
+        assert!(lit(&image).all(|(x, _)| (60..420).contains(&x)));
+    }
+
+    #[test]
+    fn text_has_its_colour() {
+        let slide = styled("Red", |style| style.color = Rgb::new(255, 0, 0));
+        let image = render_slide(&slide);
+        assert!(lit(&image).count() > 0);
+        assert!(lit(&image).all(|(x, y)| {
+            let [red, green, blue, _] = pixel(&image, x, y);
+            red > 0 && green == 0 && blue == 0
+        }));
+    }
+
+    #[test]
+    fn bold_uses_more_ink_than_thin() {
+        let thin = render_slide(&styled("Weight", |style| style.weight = 100));
+        let regular = render_slide(&styled("Weight", |style| style.weight = 400));
+        let bold = render_slide(&styled("Weight", |style| style.weight = 900));
+        assert!(ink(&thin) < ink(&regular), "thin vs regular");
+        assert!(ink(&regular) < ink(&bold), "regular vs bold");
+    }
+
+    #[test]
+    fn italic_underline_and_strikethrough_change_the_drawing() {
+        let plain = render_slide(&styled("Style", |_| {}));
+        let italic = render_slide(&styled("Style", |style| style.italic = true));
+        let underline = render_slide(&styled("Style", |style| style.underline = true));
+        let strike = render_slide(&styled("Style", |style| style.strikethrough = true));
+        assert_ne!(plain, italic);
+        assert!(ink(&underline) > ink(&plain));
+        assert!(ink(&strike) > ink(&plain));
+        assert_ne!(underline, strike);
+    }
+
+    #[test]
+    fn alignment_moves_the_text() {
+        let leftmost = |alignment| {
+            let image = render_slide(&styled("Hi", |style| style.alignment = alignment));
+            lit(&image).map(|(x, _)| x).min().expect("text drawn")
+        };
+        let left = leftmost(TextAlignment::Left);
+        let center = leftmost(TextAlignment::Center);
+        let right = leftmost(TextAlignment::Right);
+        assert!(left < center && center < right, "{left} {center} {right}");
+        // The box starts at 5% of 480 = 24 pixels.
+        assert!((24..32).contains(&left), "{left}");
+    }
+
+    #[test]
+    fn every_bundled_family_draws_differently() {
+        let images: Vec<RenderedSlide> = BUNDLED_FAMILIES
+            .iter()
+            .map(|family| {
+                render_slide(&styled("Grace", |style| {
+                    style.font_family = (*family).into()
+                }))
+            })
+            .collect();
+        for (index, image) in images.iter().enumerate() {
+            for other in &images[index + 1..] {
+                assert_ne!(image, other);
+            }
+        }
+    }
+
+    #[test]
+    fn a_missing_family_falls_back_to_the_default() {
+        let mut renderer = SlideRenderer::new();
+        assert!(!renderer.has_family("No Such Font Family 123"));
+        assert!(renderer.has_family("Montserrat"));
+        let missing = render_slide(&styled("Grace", |style| {
+            style.font_family = "No Such Font Family 123".into()
+        }));
+        assert_eq!(missing, render("Grace"));
+    }
+
+    #[test]
+    fn a_hidden_box_is_left_out() {
+        let mut slide = Slide::from_text("Shown", SIZE);
+        slide.text_boxes.push(TextBox {
+            y: 0,
+            height: 200,
+            ..TextBox::filling(SIZE, "Hidden")
+        });
+        let mut renderer = SlideRenderer::new();
+        let all = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("drawn");
+        let without = renderer
+            .render_except(&slide, SIZE, WIDTH, HEIGHT, Some(1))
+            .expect("drawn");
+        assert_eq!(without, render("Shown"));
+        assert_ne!(all, without);
+    }
+
+    #[test]
+    fn placement_centres_the_slide() {
+        let placement = Placement::fit(SlideSize::STANDARD, 1920, 1080);
+        assert_eq!(placement.scale, 1.0);
+        assert_eq!((placement.left, placement.top), (240.0, 0.0));
+        let placement = Placement::fit(SlideSize::WIDESCREEN, 1440, 1080);
+        assert_eq!(placement.scale, 0.75);
+        assert_eq!((placement.left, placement.top), (0.0, 135.0));
     }
 
     #[test]
@@ -554,5 +937,42 @@ mod tests {
     #[test]
     fn snapshot_overflow_at_minimum_size() {
         insta::assert_binary_snapshot!(".png", encode_png(&render(&"overflow ".repeat(300))));
+    }
+
+    #[test]
+    fn snapshot_styled_boxes_on_a_4_3_slide() {
+        let size = SlideSize::STANDARD;
+        let mut slide = Slide::default();
+        let mut title = TextBox {
+            x: 80,
+            y: 60,
+            width: 1280,
+            height: 300,
+            ..TextBox::filling(size, "Montserrat Black")
+        };
+        title.style.font_family = "Montserrat".into();
+        title.style.weight = 900;
+        title.style.color = Rgb::new(0x8B, 0x5C, 0xF6);
+        title.style.alignment = TextAlignment::Left;
+        slide.text_boxes.push(title);
+        let mut body = TextBox {
+            x: 80,
+            y: 420,
+            width: 1280,
+            height: 600,
+            ..TextBox::filling(size, "Lora italic, underlined\nand struck through")
+        };
+        body.style.font_family = "Lora".into();
+        body.style.italic = true;
+        body.style.underline = true;
+        body.style.strikethrough = true;
+        body.style.shrink_to_fit = false;
+        body.style.font_size = 80;
+        body.style.alignment = TextAlignment::Right;
+        slide.text_boxes.push(body);
+        let image = SlideRenderer::new()
+            .render(&slide, size, WIDTH, HEIGHT)
+            .expect("drawn");
+        insta::assert_binary_snapshot!(".png", encode_png(&image));
     }
 }

@@ -8,9 +8,13 @@
 //! "OPENPRES" | format version u16 | section count u16 | section table | section bytes
 //! ```
 //!
-//! Version 1 has one section: the [`model::Presentation`], encoded with
+//! There is one section: the [`model::Presentation`], encoded with
 //! `postcard` and compressed with Brotli at its highest quality. Later
 //! versions add sections for images and video, stored as-is.
+//!
+//! Format 2 (ADR-0009) has slides made of styled text boxes and a slide
+//! size. Until OpenPresenter 1.0, files of an older format are not
+//! converted: they give [`FileError::OlderVersion`].
 //!
 //! Library files (`.oplib`, ADR-0008) use the same container with their own
 //! magic, `OPENPLIB`, and a [`model::Library`] as the data.
@@ -23,7 +27,7 @@
 //! - Used by the operator only. The output engine never opens files
 //!   (ADR-0005).
 
-use model::{Item, Library, Presentation};
+use model::{Item, Library, Presentation, SlideSize};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::io::{Read, Write};
@@ -32,8 +36,9 @@ use std::path::{Path, PathBuf};
 /// File extension, without the dot.
 pub const EXTENSION: &str = "opp";
 
-/// The format version this build reads and writes.
-pub const FORMAT_VERSION: u16 = 1;
+/// The format version this build reads and writes, for both `.opp` and
+/// `.oplib` files.
+pub const FORMAT_VERSION: u16 = 2;
 
 /// File extension of library files, without the dot.
 pub const LIBRARY_EXTENSION: &str = "oplib";
@@ -93,6 +98,16 @@ pub enum FileError {
          this version reads format {FORMAT_VERSION}. Please update OpenPresenter"
     )]
     NewerVersion {
+        /// The file's format version.
+        found: u16,
+    },
+    /// The file was saved by an older OpenPresenter whose format this
+    /// version no longer reads (before 1.0, old formats aren't converted).
+    #[error(
+        "this file was saved by an older test version of OpenPresenter \
+         (file format {found}); this version reads format {FORMAT_VERSION} only"
+    )]
+    OlderVersion {
         /// The file's format version.
         found: u16,
     },
@@ -182,6 +197,9 @@ fn decode_container<T: DeserializeOwned>(
     if version == 0 {
         return Err(FileError::Damaged("format version 0".into()));
     }
+    if version < FORMAT_VERSION {
+        return Err(FileError::OlderVersion { found: version });
+    }
     let section_count = usize::from(read_u16(bytes, 10));
     let table_end = HEADER_SIZE + section_count * SECTION_ENTRY_SIZE;
     if bytes.len() < table_end {
@@ -257,16 +275,18 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), FileError> {
     })
 }
 
-/// Makes an item from plain text: a blank line starts a new slide.
-pub fn item_from_text(title: impl Into<String>, text: &str) -> Item {
+/// Makes an item from plain text, with slides of `size`: a blank line
+/// starts a new slide.
+pub fn item_from_text(title: impl Into<String>, text: &str, size: SlideSize) -> Item {
     Item {
         title: title.into(),
-        slides: model::slides_from_text(text),
+        slides: model::slides_from_text(text, size),
     }
 }
 
-/// Reads a plain-text file as a new item, titled after the file name.
-pub fn import_text(path: &Path) -> Result<Item, FileError> {
+/// Reads a plain-text file as a new item with slides of `size`, titled after
+/// the file name.
+pub fn import_text(path: &Path, size: SlideSize) -> Result<Item, FileError> {
     let text = std::fs::read_to_string(path).map_err(|source| FileError::Io {
         path: path.to_path_buf(),
         source,
@@ -275,7 +295,7 @@ pub fn import_text(path: &Path) -> Result<Item, FileError> {
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_else(|| "Imported slides".to_string());
-    Ok(item_from_text(title, &text))
+    Ok(item_from_text(title, &text, size))
 }
 
 fn compress(data: &[u8]) -> std::io::Result<Vec<u8>> {
@@ -326,19 +346,45 @@ fn read_u64(bytes: &[u8], at: usize) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use model::Slide;
+    use model::{Rgb, Slide, TextAlignment, TextBox};
 
     const AMAZING_GRACE: &str = include_str!("../../../docs/samples/amazing-grace.txt");
 
-    /// The presentation stored in `tests/fixtures/amazing-grace-v1.opp`.
+    /// A slide using every text box setting.
+    fn styled_slide(size: SlideSize) -> Slide {
+        let mut slide = Slide::from_text("Welcome!\nPlease find a seat", size);
+        slide.text_boxes.push(TextBox {
+            x: -10,
+            y: 900,
+            width: 600,
+            height: 120,
+            text: "Church name".into(),
+            style: model::TextStyle {
+                font_family: "Montserrat".into(),
+                font_size: 48,
+                shrink_to_fit: false,
+                weight: 800,
+                italic: true,
+                underline: true,
+                strikethrough: true,
+                color: Rgb::new(0x8B, 0x5C, 0xF6),
+                alignment: TextAlignment::Left,
+            },
+        });
+        slide
+    }
+
+    /// The presentation stored in `tests/fixtures/amazing-grace-v2.opp`.
     fn sample() -> Presentation {
+        let size = SlideSize::STANDARD;
         Presentation {
+            slide_size: size,
             items: vec![
                 Item {
                     title: "Welcome".into(),
-                    slides: vec![Slide::new("Welcome!\nPlease find a seat")],
+                    slides: vec![styled_slide(size)],
                 },
-                item_from_text("amazing-grace", AMAZING_GRACE),
+                item_from_text("amazing-grace", AMAZING_GRACE, size),
             ],
         }
     }
@@ -358,7 +404,7 @@ mod tests {
     fn header_matches_adr_0006() {
         let bytes = encode(&sample()).expect("encodes");
         assert_eq!(&bytes[..8], b"OPENPRES");
-        assert_eq!(read_u16(&bytes, 8), 1, "format version");
+        assert_eq!(read_u16(&bytes, 8), 2, "format version");
         assert_eq!(read_u16(&bytes, 10), 1, "one section");
         assert_eq!(read_u16(&bytes, 12), KIND_DATA);
         assert_eq!(read_u16(&bytes, 14), ENCODING_BROTLI);
@@ -369,19 +415,24 @@ mod tests {
     #[test]
     fn compression_makes_text_much_smaller() {
         let presentation = Presentation {
-            items: vec![item_from_text("x", &AMAZING_GRACE.repeat(20))],
+            slide_size: SlideSize::default(),
+            items: vec![item_from_text(
+                "x",
+                &AMAZING_GRACE.repeat(20),
+                SlideSize::default(),
+            )],
         };
         let raw = postcard::to_stdvec(&presentation).expect("encodes").len();
         let file = encode(&presentation).expect("encodes").len();
         assert!(file * 10 < raw, "file {file} bytes vs raw {raw} bytes");
     }
 
-    /// Files saved today must open in every later version. The fixture was
-    /// written by format version 1 and is never regenerated.
+    /// Files saved today must open in later versions (once 1.0 is out).
+    /// The fixture was written by format version 2 and is never regenerated.
     #[test]
-    fn opens_the_version_1_fixture() {
+    fn opens_the_version_2_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v1.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v2.opp");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(decode(&bytes).expect("decodes"), sample());
     }
@@ -398,10 +449,26 @@ mod tests {
     #[test]
     fn rejects_newer_versions() {
         let mut bytes = encode(&sample()).expect("encodes");
-        bytes[8..10].copy_from_slice(&2u16.to_le_bytes());
+        bytes[8..10].copy_from_slice(&3u16.to_le_bytes());
         assert!(matches!(
             decode(&bytes),
-            Err(FileError::NewerVersion { found: 2 })
+            Err(FileError::NewerVersion { found: 3 })
+        ));
+    }
+
+    #[test]
+    fn rejects_older_versions() {
+        let mut bytes = encode(&sample()).expect("encodes");
+        bytes[8..10].copy_from_slice(&1u16.to_le_bytes());
+        assert!(matches!(
+            decode(&bytes),
+            Err(FileError::OlderVersion { found: 1 })
+        ));
+        let mut library = encode_library(&sample_library()).expect("encodes");
+        library[8..10].copy_from_slice(&1u16.to_le_bytes());
+        assert!(matches!(
+            decode_library(&library),
+            Err(FileError::OlderVersion { found: 1 })
         ));
     }
 
@@ -445,13 +512,15 @@ mod tests {
         std::fs::create_dir_all(&folder).expect("temp folder");
         let path = folder.join("How Great Thou Art.txt");
         std::fs::write(&path, "O Lord my God\n\nThen sings my soul").expect("writes");
-        let item = import_text(&path).expect("imports");
+        let item = import_text(&path, SlideSize::STANDARD).expect("imports");
         assert_eq!(item.title, "How Great Thou Art");
         assert_eq!(item.slides.len(), 2);
+        assert_eq!(item.slides[1].text(), "Then sings my soul");
+        assert_eq!(item.slides[1].text_boxes[0].width, 1296);
         let _ = std::fs::remove_dir_all(folder);
     }
 
-    /// The library stored in `tests/fixtures/library-v1.oplib`.
+    /// The library stored in `tests/fixtures/library-v2.oplib`.
     fn sample_library() -> Library {
         Library {
             categories: vec!["Hymns".into(), "Empty".into()],
@@ -459,12 +528,14 @@ mod tests {
                 model::LibrarySong {
                     title: "Amazing Grace".into(),
                     category: Some("Hymns".into()),
-                    slides: model::slides_from_text(AMAZING_GRACE),
+                    slide_size: SlideSize::WIDESCREEN,
+                    slides: model::slides_from_text(AMAZING_GRACE, SlideSize::WIDESCREEN),
                 },
                 model::LibrarySong {
                     title: "Welcome".into(),
                     category: None,
-                    slides: vec![Slide::new("Welcome!")],
+                    slide_size: SlideSize::WIDE,
+                    slides: vec![styled_slide(SlideSize::WIDE)],
                 },
             ],
         }
@@ -489,18 +560,19 @@ mod tests {
         assert!(matches!(decode(&library), Err(FileError::NotAPresentation)));
     }
 
-    /// Library files exported today must import in every later version.
+    /// Library files exported today must import in later versions (once
+    /// 1.0 is out).
     #[test]
-    fn opens_the_version_1_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v1.oplib");
+    fn opens_the_version_2_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v2.oplib");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(decode_library(&bytes).expect("decodes"), sample_library());
     }
 
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_1_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v1.oplib");
+    fn write_version_2_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v2.oplib");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(path, encode_library(&sample_library()).expect("encodes")).expect("writes");
     }
@@ -509,9 +581,9 @@ mod tests {
     /// introduced (with a new file name); never overwrite an old fixture.
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_1_fixture() {
+    fn write_version_2_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v1.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v2.opp");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(path, encode(&sample()).expect("encodes")).expect("writes");
     }

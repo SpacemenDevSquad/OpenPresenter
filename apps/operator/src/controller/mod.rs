@@ -14,7 +14,7 @@ mod library;
 use crate::connection::{Link, LinkEvent};
 use crate::previews::{self, Drawn, Previews, Purpose};
 use crate::{AppWindow, ConnectionState, DisplayData, ItemData, SlideData};
-use model::{Item, LibrarySong, Presentation, Slide};
+use model::{Item, LibrarySong, Presentation, Slide, SlideSize};
 use protocol::{Command, DisplayInfo, Event, LiveState, OutputState};
 use slint::{ComponentHandle, Model, ModelRc, SharedPixelBuffer, VecModel};
 use std::path::{Path, PathBuf};
@@ -535,7 +535,7 @@ impl Controller {
             return;
         };
         self.shown_items = match &self.viewing {
-            Some((_, song)) => vec![song.to_item()],
+            Some((_, song)) => vec![song.to_item(song.slide_size)],
             None => self.presentation.items.clone(),
         };
         ui.set_viewing_song(
@@ -545,6 +545,7 @@ impl Controller {
                 .unwrap_or_default()
                 .into(),
         );
+        let slide_size = self.shown_slide_size();
         self.slide_models.clear();
         let mut items = Vec::new();
         let mut index = 0;
@@ -555,7 +556,7 @@ impl Controller {
                 .map(|slide| {
                     let data = SlideData {
                         index: index as i32,
-                        text: slide.text.clone().into(),
+                        text: slide.text().into(),
                         thumbnail: slint::Image::default(),
                         has_thumbnail: false,
                     };
@@ -565,6 +566,7 @@ impl Controller {
                             index,
                         },
                         slide: slide.clone(),
+                        slide_size,
                         width: THUMBNAIL_SIZE.0,
                         height: THUMBNAIL_SIZE.1,
                     });
@@ -580,6 +582,14 @@ impl Controller {
             });
         }
         ui.set_items(ModelRc::new(VecModel::from(items)));
+    }
+
+    /// The slide size of what the grid shows.
+    fn shown_slide_size(&self) -> SlideSize {
+        match &self.viewing {
+            Some((_, song)) => song.slide_size,
+            None => self.presentation.slide_size,
+        }
     }
 
     fn show_title(&self) {
@@ -709,6 +719,7 @@ impl Controller {
                         serial: self.preview_serial,
                     },
                     slide: Slide::clone(slide),
+                    slide_size: self.presentation.slide_size,
                     width: PREVIEW_WIDTH,
                     height: preview_height as u32,
                 });

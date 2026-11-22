@@ -17,11 +17,16 @@
 //!
 //! ## Schema
 //!
-//! Version 1, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 2, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
+//!
+//! - 1: the first library (ADR-0008).
+//! - 2: songs have a slide size, and slides are styled text boxes
+//!   (ADR-0009). Upgrading from 1 **empties the songs table**: before 1.0
+//!   old song data isn't converted. Displays, settings and categories stay.
 
-use model::{LibrarySong, Slide, title_key};
+use model::{LibrarySong, Slide, SlideSize, title_key};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -30,7 +35,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -229,10 +234,17 @@ impl Database {
         if version > SCHEMA_VERSION {
             return Err(DbError::NewerSchema(version));
         }
-        if version == SCHEMA_VERSION {
-            return Ok(());
+        if version == 0 {
+            self.create_version_1()?;
         }
-        // Version 0 means a brand-new database.
+        if version < 2 {
+            self.upgrade_to_version_2()?;
+        }
+        Ok(())
+    }
+
+    /// The first schema, for a brand-new database (version 0).
+    fn create_version_1(&self) -> Result<(), DbError> {
         self.connection.execute_batch(
             "BEGIN;
              CREATE TABLE settings (
@@ -277,6 +289,29 @@ impl Database {
                  VALUES (new.id, new.title, new.lyrics);
              END;
              PRAGMA user_version = 1;
+             COMMIT;",
+        )?;
+        Ok(())
+    }
+
+    /// Version 2: a slide size per song. Old songs are removed rather than
+    /// converted (no old data is kept before 1.0, ADR-0009).
+    fn upgrade_to_version_2(&self) -> Result<(), DbError> {
+        let removed = self
+            .connection
+            .query_row("SELECT COUNT(*) FROM songs", [], |row| row.get::<_, i64>(0))?;
+        if removed > 0 {
+            tracing::warn!(
+                removed,
+                "library songs from an older test version were removed"
+            );
+        }
+        self.connection.execute_batch(
+            "BEGIN;
+             DELETE FROM songs;
+             ALTER TABLE songs ADD COLUMN slide_width INTEGER NOT NULL DEFAULT 1920;
+             ALTER TABLE songs ADD COLUMN slide_height INTEGER NOT NULL DEFAULT 1080;
+             PRAGMA user_version = 2;
              COMMIT;",
         )?;
         Ok(())
@@ -456,9 +491,19 @@ impl Database {
                 OnSameTitle::Overwrite => {
                     self.connection.execute(
                         "UPDATE songs SET title = ?1, category_id = ?2, slides = ?3,
-                                lyrics = ?4, modified = ?5
-                         WHERE id = ?6",
-                        params![title, category_id, slides, lyrics, now, existing],
+                                lyrics = ?4, modified = ?5, slide_width = ?6,
+                                slide_height = ?7
+                         WHERE id = ?8",
+                        params![
+                            title,
+                            category_id,
+                            slides,
+                            lyrics,
+                            now,
+                            song.slide_size.width,
+                            song.slide_size.height,
+                            existing
+                        ],
                     )?;
                     return Ok(Added::Overwrote(existing));
                 }
@@ -466,9 +511,19 @@ impl Database {
             }
         }
         self.connection.execute(
-            "INSERT INTO songs(title, title_key, category_id, slides, lyrics, modified)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![title, title_key(&title), category_id, slides, lyrics, now],
+            "INSERT INTO songs(title, title_key, category_id, slides, lyrics, modified,
+                               slide_width, slide_height)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                title,
+                title_key(&title),
+                category_id,
+                slides,
+                lyrics,
+                now,
+                song.slide_size.width,
+                song.slide_size.height
+            ],
         )?;
         Ok(Added::New(self.connection.last_insert_rowid()))
     }
@@ -489,7 +544,8 @@ impl Database {
         let row = self
             .connection
             .query_row(
-                "SELECT songs.title, categories.name, songs.slides
+                "SELECT songs.title, categories.name, songs.slides,
+                        songs.slide_width, songs.slide_height
                  FROM songs LEFT JOIN categories ON categories.id = songs.category_id
                  WHERE songs.id = ?1",
                 [id],
@@ -498,18 +554,47 @@ impl Database {
                         row.get::<_, String>(0)?,
                         row.get::<_, Option<String>>(1)?,
                         row.get::<_, String>(2)?,
+                        SlideSize {
+                            width: row.get(3)?,
+                            height: row.get(4)?,
+                        },
                     ))
                 },
             )
             .optional()?;
-        let Some((title, category, slides)) = row else {
+        let Some((title, category, slides, slide_size)) = row else {
             return Ok(None);
         };
         Ok(Some(LibrarySong {
             title,
             category,
+            slide_size,
             slides: serde_json::from_str::<Vec<Slide>>(&slides)?,
         }))
+    }
+
+    /// Saves edited slides (and their slide size) of a song (the slide
+    /// editor saves library songs directly, ADR-0009).
+    pub fn save_song_slides(
+        &self,
+        id: SongId,
+        slide_size: SlideSize,
+        slides: &[Slide],
+    ) -> Result<(), DbError> {
+        self.connection.execute(
+            "UPDATE songs SET slides = ?1, lyrics = ?2, slide_width = ?3, slide_height = ?4,
+                              modified = ?5
+             WHERE id = ?6",
+            params![
+                serde_json::to_string(slides)?,
+                lyrics_of(slides),
+                slide_size.width,
+                slide_size.height,
+                unix_time(),
+                id
+            ],
+        )?;
+        Ok(())
     }
 
     /// Moves a song to a category, or to no category with `None`.
@@ -628,7 +713,7 @@ impl Database {
 fn lyrics_of(slides: &[Slide]) -> String {
     slides
         .iter()
-        .map(|slide| slide.text.as_str())
+        .map(Slide::text)
         .collect::<Vec<_>>()
         .join("\n\n")
 }
@@ -659,7 +744,11 @@ mod tests {
         LibrarySong {
             title: title.into(),
             category: category.map(str::to_string),
-            slides: lyrics.iter().map(|text| Slide::new(*text)).collect(),
+            slide_size: SlideSize::default(),
+            slides: lyrics
+                .iter()
+                .map(|text| Slide::from_text(*text, SlideSize::default()))
+                .collect(),
         }
     }
 
@@ -743,7 +832,10 @@ mod tests {
             Added::Overwrote(id)
         );
         let stored = database.song(id).expect("reads").expect("exists");
-        assert_eq!(stored.slides, vec![Slide::new("new")]);
+        assert_eq!(
+            stored.slides,
+            vec![Slide::from_text("new", SlideSize::default())]
+        );
         assert_eq!(stored.category.as_deref(), Some("New"));
         assert_eq!(database.song_count().expect("counts"), 1);
     }
@@ -990,7 +1082,7 @@ mod tests {
                     let title = format!("{} {} {number}", word(0), word(1));
                     let slides = (0..6)
                         .map(|slide| {
-                            Slide::new(
+                            Slide::from_text(
                                 (0..4)
                                     .map(|line| {
                                         format!(
@@ -1003,6 +1095,7 @@ mod tests {
                                     })
                                     .collect::<Vec<_>>()
                                     .join("\n"),
+                                SlideSize::default(),
                             )
                         })
                         .collect();
@@ -1010,6 +1103,7 @@ mod tests {
                         &LibrarySong {
                             title,
                             category: Some(categories[number % categories.len()].to_string()),
+                            slide_size: SlideSize::default(),
                             slides,
                         },
                         OnSameTitle::KeepBoth,
@@ -1062,6 +1156,75 @@ mod tests {
             Database::open(&path),
             Err(DbError::NewerSchema(99))
         ));
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn edited_slides_are_saved_and_searchable() {
+        let database = database();
+        let Added::New(id) = database
+            .add_song(&song("Song", None, &["old words"]), OnSameTitle::Skip)
+            .expect("adds")
+        else {
+            panic!("should be new");
+        };
+        let mut slide = Slide::from_text("brand new words", SlideSize::STANDARD);
+        slide.text_boxes[0].style.weight = 700;
+        database
+            .save_song_slides(id, SlideSize::STANDARD, std::slice::from_ref(&slide))
+            .expect("saves");
+        let stored = database.song(id).expect("reads").expect("exists");
+        assert_eq!(stored.slide_size, SlideSize::STANDARD);
+        assert_eq!(stored.slides, vec![slide]);
+        assert_eq!(
+            titles(
+                &database
+                    .search("brand", CategoryFilter::All)
+                    .expect("searches")
+            ),
+            ["Song"]
+        );
+        assert!(
+            database
+                .search("old", CategoryFilter::All)
+                .expect("searches")
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn upgrading_from_version_1_empties_the_songs_only() {
+        let folder = std::env::temp_dir().join(format!("opdb-upgrade-test-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("temp folder");
+        let path = folder.join(FILE_NAME);
+        {
+            let database = Database::open(&path).expect("opens");
+            database.add_display("PJ", "Audience").expect("writes");
+            database.set_setting("key", "value").expect("writes");
+            database.category_named("Hymns").expect("writes");
+            database
+                .add_song(&song("Song", Some("Hymns"), &["words"]), OnSameTitle::Skip)
+                .expect("adds");
+        }
+        // Make it look like a version 1 database again.
+        let raw = Connection::open(&path).expect("opens raw");
+        raw.execute_batch(
+            "ALTER TABLE songs DROP COLUMN slide_width;
+             ALTER TABLE songs DROP COLUMN slide_height;
+             PRAGMA user_version = 1;",
+        )
+        .expect("downgrades");
+        drop(raw);
+
+        let database = Database::open(&path).expect("upgrades");
+        assert_eq!(database.song_count().expect("counts"), 0);
+        assert_eq!(database.display_setup().expect("reads").labels(), ["PJ"]);
+        assert_eq!(
+            database.setting("key").expect("reads").as_deref(),
+            Some("value")
+        );
+        assert_eq!(database.categories().expect("reads")[0].name, "Hymns");
+        drop(database);
         let _ = std::fs::remove_dir_all(folder);
     }
 }

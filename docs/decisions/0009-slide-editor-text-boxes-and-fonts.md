@@ -41,8 +41,8 @@ Until now a slide was a single string, drawn white, centred and auto-fitted in N
 
 ### Versions
 
-- The protocol goes to **version 2**. `.opp` goes to **format 2**, and format 1 files get the existing "made by an older version" error.
-- `.oplib` stays at format 1, since it was never released; its test fixture is regenerated.
+- The protocol goes to **version 2**.
+- `.opp` and `.oplib` share one container version, which goes to **format 2**. Format 1 files get a new "saved by an older test version" error. The test fixtures are replaced by version 2 ones.
 - The database goes to **schema 2**. A schema-1 database (only ever on the owner's test machine) has its songs table emptied; displays, settings and categories stay.
 
 ### Rendering (`slide-render`)

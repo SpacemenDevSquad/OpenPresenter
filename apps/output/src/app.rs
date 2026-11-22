@@ -26,7 +26,7 @@ use crate::ring;
 use crate::server::{ClientEvent, ClientId};
 use crate::show::Show;
 use database::{Database, DisplaySetup};
-use model::{Presentation, Slide};
+use model::{Presentation, Slide, SlideSize};
 use protocol::{
     Command, DISPLAY_TRIAL_SECONDS, DisplayInfo, Event, OutputState, PROTOCOL_VERSION,
     ServerMessage,
@@ -178,6 +178,8 @@ struct Running {
     /// The presentation's slides in running order, shared with the drawing
     /// thread.
     slides: Arc<[Slide]>,
+    /// The size the slides are designed at.
+    slide_size: SlideSize,
     /// Bumped on every new presentation.
     presentation_version: u64,
     show: Show,
@@ -240,6 +242,7 @@ impl App {
             presentation_name: String::new(),
             presentation: Presentation::default(),
             slides: Arc::from(Vec::new()),
+            slide_size: SlideSize::default(),
             presentation_version: 0,
             show: Show::default(),
             prerenderer,
@@ -595,6 +598,7 @@ impl Running {
             self.show.load(slides.len());
         }
         self.slides = Arc::from(slides);
+        self.slide_size = presentation.slide_size;
         self.presentation_version += 1;
         // Images of the old presentation are useless now.
         self.textures.clear();
@@ -1163,6 +1167,7 @@ impl Running {
                 let (presentation_version, slide_index, (width, height)) = key;
                 self.prerenderer.request(prerender::Request {
                     slides: self.slides.clone(),
+                    slide_size: self.slide_size,
                     presentation_version,
                     slide_index,
                     width,

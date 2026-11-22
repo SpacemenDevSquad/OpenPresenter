@@ -302,9 +302,10 @@ mod tests {
         let server = Server::listen(&name).expect("listens");
         let text = "A line of lyrics that repeats\n".repeat(20_000);
         let presentation = model::Presentation {
+            slide_size: model::SlideSize::default(),
             items: vec![model::Item {
                 title: "Big".into(),
-                slides: vec![model::Slide::new(text)],
+                slides: vec![model::Slide::from_text(text, model::SlideSize::default())],
             }],
         };
         let expected = presentation.clone();

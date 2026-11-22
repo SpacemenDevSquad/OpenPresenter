@@ -8,7 +8,7 @@
 use super::{Controller, show_error};
 use crate::{CategoryRow, LibraryRow};
 use database::{Added, CategoryFilter, CategoryId, Database, OnSameTitle, SongId};
-use model::LibrarySong;
+use model::{LibrarySong, SlideSize};
 use slint::{ModelRc, VecModel};
 use std::collections::VecDeque;
 
@@ -126,7 +126,9 @@ impl Controller {
 
     fn append_to_presentation(&mut self, song: LibrarySong) {
         tracing::info!(title = %song.title, "added a library song to the presentation");
-        self.presentation.items.push(song.to_item());
+        self.presentation
+            .items
+            .push(song.to_item(self.presentation.slide_size));
         self.unsaved = true;
         self.send_presentation(true);
         self.presentation_changed();
@@ -191,7 +193,7 @@ impl Controller {
     // ---------------------------------------------------------------------
 
     /// File → Import Text to Library…: each text file becomes a library
-    /// song, after choosing a category.
+    /// song (16:9, the default slide size), after choosing a category.
     pub fn file_import_text(&mut self) {
         let Some(paths) = rfd::FileDialog::new()
             .set_title("Import text files to the library")
@@ -202,7 +204,7 @@ impl Controller {
         };
         let mut songs = Vec::new();
         for path in paths {
-            match presentation_file::import_text(&path) {
+            match presentation_file::import_text(&path, SlideSize::default()) {
                 Ok(item) if item.slides.is_empty() => show_error(
                     "Nothing to import",
                     &format!("{} has no slides (it is empty).", path.display()),
@@ -210,6 +212,7 @@ impl Controller {
                 Ok(item) => songs.push(LibrarySong {
                     title: item.title,
                     category: None,
+                    slide_size: SlideSize::default(),
                     slides: item.slides,
                 }),
                 Err(error) => show_error("Couldn't import the file", &error.to_string()),
@@ -226,6 +229,7 @@ impl Controller {
         let song = LibrarySong {
             title: item.title.clone(),
             category: None,
+            slide_size: self.presentation.slide_size,
             slides: item.slides.clone(),
         };
         self.ask_category_and_add(vec![song]);
