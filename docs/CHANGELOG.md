@@ -9,7 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 - Development plan: manual testing on every platform and on the reference hardware is now only required for public releases (v1.0.0 onward). Phase pre-releases need CI on all three OSes plus hand testing on one platform. Phase 1's platform and hardware checks are deferred to Phase 10.
 
-### Added — Phase 1: Words on a screen (in progress)
+## [0.1.0] — 2026-11-22 — Phase 1: Words on a screen (pre-release)
+
+Tested by hand on macOS Apple Silicon (M1 Pro) with a projector. CI builds and tests on macOS, Windows and Linux. Other platforms and the reference hardware are tested before the first public release.
+
+### Added
 - `model`: text-only `Slide` and `slides_from_text` (a blank line starts a new slide).
 - `slide-render`: draws a slide into an RGBA image with `cosmic-text` and `tiny-skia`, as white centered text on black. It auto-fits the text and keeps typed line breaks when it can. Uses only the bundled Noto Sans font. PNG snapshot tests.
 - `openpresenter-output`: fullscreen output on a chosen display (`--display N`, `--list-displays`). Loads slides from a text file. Keys: → / Space next, ← previous, `C` clear, `B` black, `Esc` quit.

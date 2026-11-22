@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 1 — Words on a screen**
+## Current phase: **Phase 2 — Many displays**
 
 ---
 
@@ -100,11 +100,13 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Out of scope:** Operator UI, multiple displays, styling, backgrounds, video, saving anything.
 
 **Done when**
-- [ ] Runs on macOS (Intel + Apple Silicon), Windows and Linux. *Progress: runs on macOS Apple Silicon (M1 Pro). Intel macOS builds; Windows and Linux pass clippy but haven't been run yet.*
-- [ ] Holds 60 fps through crossfades on potato hardware. *Progress: steady 75 fps on a 75 Hz projector from an M1 Pro, ~0.3 ms of work per frame. Potato hardware not tested yet.*
-- [ ] Meets the launch and idle budgets above. *Progress: on an M1 Pro, the first slide is on screen ~290 ms after launch and idle CPU is 0%. Not yet measured on reference hardware.*
-- [ ] Tested on the church iMac Pro with the real projector. *Progress: the owner tested on a MacBook Pro with a projector (2026-11-22): keys, clicker and keep-awake work.*
-- [ ] Tagged `v0.1.0`
+- [x] CI passes on macOS (Apple Silicon and Intel build), Windows and Linux
+- [x] Tested by hand on macOS Apple Silicon (M1 Pro MacBook Pro) with a real projector: keys, presentation clicker and keep-awake work
+- [x] Smooth crossfades on that machine: steady 75 fps on a 75 Hz projector, ~0.3 ms of work per frame
+- [x] Meets the launch and idle budgets on that machine: first slide on screen ~290 ms after launch, 0% CPU when idle
+- [x] Tagged `v0.1.0` (pre-release)
+
+*Deferred to public release testing (Phase 10): running on Windows, Linux and Intel macOS, 60 fps on the reference hardware, and the church iMac Pro with its real projector. These were the original Phase 1 criteria before the "Releases and testing" policy.*
 
 ---
 
