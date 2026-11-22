@@ -36,13 +36,16 @@ OpenPresenter must run well on ten-year-old hardware with integrated graphics. T
 crates/protocol      Command & Event types. The only API between processes.
 crates/model         Pure data types. No I/O, no rendering, no UI.
 crates/slide-render  Slide → RGBA image. No windowing, no GPU.
-crates/library       Song files + SQLite index.
+crates/ipc           The local socket both apps use to speak the protocol.
+crates/presentation-file  .opp presentation files and .oplib library files.
+crates/database      The local SQLite database: library, displays, settings.
 crates/import-*      One crate per import format. Output = model types.
 apps/output          Output engine: winit + wgpu windows, compositor, video.
 apps/operator        Operator UI: Slint.
 ```
 
 - **Two processes.** The operator UI and the output engine are separate processes that talk **only** through `crates/protocol`. The output must keep running if the operator crashes. Never add a side channel.
+- **The shared database is storage, not a channel** (ADR-0008). Each table has exactly one app that writes it: the output engine writes `displays`; the operator writes the library and `settings`. One app never changes the other's tables to make it do something; that goes through the protocol.
 - Every control action (next slide, clear, etc.) is a `Command`. Future network remotes reuse the same protocol, so design commands as if a remote device could send them.
 - **Protocol changes are versioned.** Changing a `Command`/`Event` means bumping the protocol version and updating its docs.
 - Dependencies flow downward: apps → feature crates → `model`/`protocol`. `model` depends on nothing internal.

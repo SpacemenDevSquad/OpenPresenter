@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 4 — Library & editor** (to be re-planned first)
+## Current phase: **Phase 4 — Library & editor**
 
 ---
 
@@ -166,23 +166,30 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 ## Phase 4 — Library & editor
 
-> **To be re-planned at the start of Phase 4.** In Phase 3 the owner decided that presentations are self-contained `.opp` files, and that a song library may not be wanted (or may come later). This phase will be rewritten before work starts. The editor (the Edit tab) stays in this phase.
+**Goal:** Songs live in one library where they can be found, organized and edited, and every setting lives in one local database.
 
-**Goal:** Songs live on disk and can be created, found and edited.
+*Re-planned with the owner at the start of the phase. Presentations stay self-contained `.opp` files (Phase 3); the library is one database inside the app, not a folder of song files.*
 
 **In scope**
-- Song file format (human-readable, one file per song, versioned schema): metadata, sections, arrangements
-- `library`: read/write song files; SQLite index with FTS5; rebuild index from files; user-chosen library folder
-- Library panel with instant search
-- Editor: paste lyrics → slides, edit text, label sections, reorder arrangement, undo/redo
-- ADR for the song file format
 
-**Out of scope:** Themes/styling, playlists, import.
+*Part 1: database and library*
+- **One local SQLite database** (`openpresenter.db` in the OS settings folder) for all local data: the library, categories, display setup and user settings. Both apps open it; `displays.toml` is retired (ADR-0008).
+- **One library** of songs. Each song is in one category (or none); categories are created, renamed and deleted in Settings.
+- **Library sidebar** on the left of the Show tab, which expands and collapses: search as you type over titles and lyrics, a category filter, a click adds the song to the open presentation, and right-click offers Open (view the song from the library, with a "Back to presentation" bar), Change category and Delete.
+- **Adding songs:** File → Import Text puts songs into the library (not the presentation). Each item in an open presentation has a + to add it to the library. Adding asks for a category. A song whose title already exists (ignoring capitals and extra spaces) asks: Overwrite / Keep both / Skip, with "do this for all" for many.
+- **Settings → Library:** categories, **Clear library** (after an "Are you sure?"), and **Export / Import** of whole libraries as `.oplib` files (the `.opp` container design).
+- Settings → Displays shows an added but unplugged display in red with **[DISCONNECTED]**.
+
+*Part 2: the slide editor* (to be designed with the owner once Part 1 is done)
+- The Edit tab: editing songs, both in presentations and in the library ("changes to a library song are saved to the database directly").
+
+**Out of scope:** SongSelect and PowerPoint import (later phases; they will also add to the library), themes/styling, playlist reordering.
 
 **Done when**
-- [ ] A 1,000-song library launches within the launch budget
+- [ ] A 1,000-song library opens within the launch budget
 - [ ] Search results update as you type with no visible lag
-- [ ] Deleting the SQLite index loses nothing (it rebuilds from files)
+- [ ] A library survives export, Clear and import with nothing lost
+- [ ] The slide editor is done (criteria agreed in Part 2)
 - [ ] Tagged `v0.4.0`
 
 ---
