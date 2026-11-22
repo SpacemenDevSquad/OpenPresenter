@@ -1,0 +1,22 @@
+[package]
+name = "ipc"
+description = "The local socket between OpenPresenter's operator and output engine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+protocol.workspace = true
+interprocess.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+model.workspace = true
+
+[lints]
+workspace = true
