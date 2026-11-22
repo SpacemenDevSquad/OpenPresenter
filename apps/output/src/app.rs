@@ -460,7 +460,9 @@ impl Running {
 /// fullscreen-on-output request). On macOS that would be the system's own
 /// fullscreen mode, which can show the menu bar on the projector, so the
 /// window is instead a borderless window placed on the display and then
-/// raised by [`crate::macos::cover_display`].
+/// raised by `macos::cover_display`. That is plain text, not a doc link,
+/// because the `macos` module only exists in macOS builds and the docs are
+/// also built on Linux.
 fn output_window_attributes(monitor: &MonitorHandle) -> winit::window::WindowAttributes {
     let attributes = Window::default_attributes().with_title("OpenPresenter");
     if cfg!(target_os = "macos") {
