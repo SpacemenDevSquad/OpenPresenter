@@ -41,6 +41,10 @@ keepawake = "0.6"
 # version winit 0.30 already uses, so nothing new is compiled.
 objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow", "NSScreen"] }
 
+# Display assignment config file (apps/output). See ADR-0004.
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+
 # Errors and logging
 thiserror = "2"
 anyhow = "1"
