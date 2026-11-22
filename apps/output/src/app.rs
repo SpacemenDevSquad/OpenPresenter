@@ -106,6 +106,9 @@ struct Output {
     showing: Option<Content>,
     /// True if the last frame drawn was part of a crossfade.
     animating: bool,
+    /// True if a frame was skipped because the window wasn't visible, so it
+    /// must be drawn when the window becomes visible.
+    missed_frame: bool,
     /// Frame-time statistics, only with `--debug`.
     stats: Option<FrameStats>,
 }
@@ -291,6 +294,7 @@ impl ApplicationHandler<UserEvent> for App {
                 running.next_check = Instant::now();
             }
             WindowEvent::Moved(_) => running.next_check = Instant::now(),
+            WindowEvent::Occluded(false) => running.window_visible(window_id),
             WindowEvent::RedrawRequested => running.redraw(window_id),
             WindowEvent::KeyboardInput { event, .. }
                 if running.key_pressed(&event) == KeyResult::Quit =>
@@ -333,6 +337,31 @@ fn action_for_key(key: Key<&str>) -> Option<KeyAction> {
             Some(KeyAction::ToggleBlack)
         }
         _ => None,
+    }
+}
+
+/// When a window needs its next frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NextRedraw {
+    /// Right away: a fade is running, or the surface was just rebuilt.
+    Now,
+    /// The frame was skipped because the window wasn't visible (for example
+    /// a projector still waking up). Draw as soon as it is.
+    WhenVisible,
+    /// Nothing more to draw until something changes.
+    Done,
+}
+
+/// Decides when a window needs its next frame, after trying to draw one.
+///
+/// A skipped frame always waits for the window to become visible, even
+/// mid-fade: retrying a hidden window at once would spin the CPU.
+fn next_redraw(outcome: FrameOutcome, animating: bool) -> NextRedraw {
+    match outcome {
+        FrameOutcome::Retry => NextRedraw::Now,
+        FrameOutcome::Skipped => NextRedraw::WhenVisible,
+        FrameOutcome::Presented { .. } if animating => NextRedraw::Now,
+        FrameOutcome::Presented { .. } => NextRedraw::Done,
     }
 }
 
@@ -451,8 +480,9 @@ impl Running {
         tracing::info!(display = %target.label, "opening output");
         let window = Arc::new(event_loop.create_window(output_window_attributes(&target.monitor))?);
         #[cfg(target_os = "macos")]
-        crate::macos::cover_display(&window)?;
+        crate::macos::cover_display(&window, &target.monitor)?;
         window.set_cursor_visible(false);
+        window.set_visible(true);
 
         let surface = match &mut self.gpu {
             Some(gpu) => gpu.create_surface(window.clone())?,
@@ -479,6 +509,7 @@ impl Running {
             surface,
             showing: None,
             animating: false,
+            missed_frame: false,
             stats: self
                 .label_renderer
                 .is_some()
@@ -708,13 +739,29 @@ impl Running {
             }
         }
 
-        if animating || outcome == FrameOutcome::Retry {
-            output.window().request_redraw();
-        } else {
-            // Fade done on this output: release the old image.
-            output.surface.settle(gpu);
+        output.missed_frame = false;
+        match next_redraw(outcome, animating) {
+            NextRedraw::Now => output.window().request_redraw(),
+            NextRedraw::WhenVisible => output.missed_frame = true,
+            NextRedraw::Done => {
+                // Fade done on this output: release the old image.
+                output.surface.settle(gpu);
+            }
         }
         output.animating = animating;
+    }
+
+    /// The OS says a window became visible: draw the frame it missed.
+    fn window_visible(&mut self, window_id: WindowId) {
+        if let Some(output) = self
+            .outputs
+            .iter_mut()
+            .find(|output| output.window().id() == window_id)
+            && output.missed_frame
+        {
+            tracing::debug!(display = %output.label, "window visible again, drawing missed frame");
+            output.window().request_redraw();
+        }
     }
 }
 
@@ -736,13 +783,13 @@ fn modified_time(path: &std::path::Path) -> Option<SystemTime> {
 /// because the `macos` module only exists in macOS builds and the docs are
 /// also built on Linux.
 fn output_window_attributes(monitor: &MonitorHandle) -> winit::window::WindowAttributes {
-    let attributes = Window::default_attributes().with_title("OpenPresenter");
+    // Hidden until it is in place, so it never flashes up somewhere else.
+    let attributes = Window::default_attributes()
+        .with_title("OpenPresenter")
+        .with_visible(false);
     if cfg!(target_os = "macos") {
-        attributes
-            .with_decorations(false)
-            .with_resizable(false)
-            .with_position(monitor.position())
-            .with_inner_size(monitor.size())
+        // Placed and sized by `macos::cover_display`.
+        attributes.with_decorations(false).with_resizable(false)
     } else {
         attributes.with_fullscreen(Some(Fullscreen::Borderless(Some(monitor.clone()))))
     }
@@ -844,6 +891,28 @@ mod tests {
             duration: Duration::ZERO,
         };
         assert_eq!(transition.amount(start), 1.0);
+    }
+
+    #[test]
+    fn a_skipped_frame_is_redrawn_once_the_window_is_visible() {
+        // Regression: a projector plugged back in stayed black until the
+        // next key press. Its window was still hidden when the slide was
+        // ready, the frame was skipped, and nothing asked for it again.
+        let presented = FrameOutcome::Presented {
+            waited: Duration::ZERO,
+        };
+        assert_eq!(
+            next_redraw(FrameOutcome::Skipped, false),
+            NextRedraw::WhenVisible
+        );
+        // Mid-fade too: retrying a hidden window at once would spin the CPU.
+        assert_eq!(
+            next_redraw(FrameOutcome::Skipped, true),
+            NextRedraw::WhenVisible
+        );
+        assert_eq!(next_redraw(FrameOutcome::Retry, false), NextRedraw::Now);
+        assert_eq!(next_redraw(presented, true), NextRedraw::Now);
+        assert_eq!(next_redraw(presented, false), NextRedraw::Done);
     }
 
     #[test]
