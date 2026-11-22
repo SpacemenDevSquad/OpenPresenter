@@ -14,6 +14,16 @@ name = "openpresenter-output"
 path = "src/main.rs"
 
 [dependencies]
+model.workspace = true
+slide-render.workspace = true
+winit.workspace = true
+wgpu.workspace = true
+pollster.workspace = true
+bytemuck.workspace = true
+keepawake.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
 
 [lints]
 workspace = true
