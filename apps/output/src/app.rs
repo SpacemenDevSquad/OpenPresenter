@@ -7,6 +7,7 @@
 //! crossfade runs (render on demand).
 
 use crate::cli::ShowOptions;
+use crate::displays;
 use crate::frame_stats::FrameStats;
 use crate::gpu::{FrameOutcome, Gpu};
 use crate::prerender::{self, Prerenderer};
@@ -130,24 +131,16 @@ impl App {
     }
 
     fn start(&mut self, event_loop: &ActiveEventLoop) -> anyhow::Result<Running> {
-        let monitors: Vec<MonitorHandle> = event_loop.available_monitors().collect();
-        let monitor = monitors
-            .get(self.options.display_index)
-            .cloned()
-            .ok_or_else(|| {
-                anyhow::anyhow!(
-                    "display {} not found: {} display(s) connected. Run with --list-displays to see them",
-                    self.options.display_index,
-                    monitors.len()
-                )
-            })?;
-        tracing::info!(
-            display = self.options.display_index,
-            name = monitor.name().as_deref().unwrap_or("unknown"),
-            "opening output"
-        );
+        let connected = displays::connected(event_loop);
+        let label = self.options.display.resolve(&connected)?;
+        let chosen = connected
+            .iter()
+            .find(|display| display.label == label)
+            .ok_or_else(|| anyhow::anyhow!("display \"{label}\" is not connected"))?;
+        tracing::info!(label = %chosen.label, "opening output");
+        let monitor = &chosen.monitor;
 
-        let window = Arc::new(event_loop.create_window(output_window_attributes(&monitor))?);
+        let window = Arc::new(event_loop.create_window(output_window_attributes(monitor))?);
         #[cfg(target_os = "macos")]
         crate::macos::cover_display(&window)?;
         window.set_cursor_visible(false);
@@ -507,45 +500,6 @@ fn keep_display_awake() -> mpsc::Sender<()> {
         tracing::warn!(%error, "could not start keep-awake thread; the display may sleep");
     }
     stop
-}
-
-/// One line describing a display, as printed by `--list-displays`.
-pub fn describe_monitor(index: usize, monitor: &MonitorHandle, is_primary: bool) -> String {
-    let name = monitor.name().unwrap_or_else(|| "Unknown display".into());
-    let size = monitor.size();
-    let position = monitor.position();
-    let refresh = monitor
-        .refresh_rate_millihertz()
-        .map(|millihertz| format!(", {} Hz", (millihertz + 500) / 1000))
-        .unwrap_or_default();
-    let primary = if is_primary { "  [primary]" } else { "" };
-    format!(
-        "{index}: {name}  {}x{} at ({}, {}){refresh}{primary}",
-        size.width, size.height, position.x, position.y
-    )
-}
-
-/// Event-loop handler for `--list-displays`: prints and exits.
-pub struct DisplayLister;
-
-impl ApplicationHandler for DisplayLister {
-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        let primary = event_loop.primary_monitor();
-        let mut count = 0;
-        for (index, monitor) in event_loop.available_monitors().enumerate() {
-            println!(
-                "{}",
-                describe_monitor(index, &monitor, primary.as_ref() == Some(&monitor))
-            );
-            count += 1;
-        }
-        if count == 0 {
-            println!("No displays found.");
-        }
-        event_loop.exit();
-    }
-
-    fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
 }
 
 #[cfg(test)]

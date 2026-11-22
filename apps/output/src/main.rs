@@ -21,6 +21,8 @@
 
 mod app;
 mod cli;
+mod commands;
+mod displays;
 mod frame_stats;
 mod gpu;
 #[cfg(target_os = "macos")]
@@ -67,7 +69,7 @@ fn main() -> ExitCode {
 
 fn list_displays() -> anyhow::Result<()> {
     let event_loop = EventLoop::new().context("could not connect to the window system")?;
-    event_loop.run_app(&mut app::DisplayLister)?;
+    event_loop.run_app(&mut commands::ListDisplays)?;
     Ok(())
 }
 

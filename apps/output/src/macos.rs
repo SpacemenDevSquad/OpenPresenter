@@ -7,15 +7,36 @@
 //! a borderless window sized to the display and raised above the menu bar,
 //! the way presentation apps do it. See ADR-0003.
 //!
+//! It also reads displays' real names (winit only offers a model number).
+//!
 //! This is the only module in the output engine that uses `unsafe`.
 
 // Needed to turn winit's raw view pointer into an AppKit reference.
 #![allow(unsafe_code)]
 
 use anyhow::{Context, bail};
-use objc2_app_kit::{NSMainMenuWindowLevel, NSView, NSWindowCollectionBehavior};
+use objc2_app_kit::{NSMainMenuWindowLevel, NSScreen, NSView, NSWindowCollectionBehavior};
+use winit::monitor::MonitorHandle;
+use winit::platform::macos::MonitorHandleExtMacOS;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
+
+/// The display's name as shown in System Settings, for example "Built-in
+/// Retina Display". `None` if macOS no longer lists the display.
+///
+/// Must be called on the main thread.
+pub fn display_name(monitor: &MonitorHandle) -> Option<String> {
+    let screen = monitor.ns_screen()?;
+    // SAFETY: winit found this NSScreen in AppKit's own screen list, which
+    // keeps it alive while the display is connected. Display changes are
+    // processed on the main thread, where we are, so it can't be released
+    // before we finish reading it on the next line.
+    let screen: &NSScreen = unsafe { screen.cast::<NSScreen>().as_ref()? };
+    // SAFETY: a plain getter, available since macOS 10.15 (we need 11). objc2
+    // marks it `unsafe` only because the binding hasn't been audited.
+    let name = unsafe { screen.localizedName() };
+    Some(name.to_string())
+}
 
 /// Raises `window` above the menu bar and Dock, keeps it on its display
 /// across Space switches, and sizes it to exactly cover the display it is on.

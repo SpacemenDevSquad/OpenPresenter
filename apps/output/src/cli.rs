@@ -3,6 +3,7 @@
 //! Parsed by hand: there are only a few flags, and a parser crate would add
 //! compile time for no real gain (see ADR-0002).
 
+use crate::displays::DisplaySpec;
 use std::ffi::OsString;
 use std::fmt;
 use std::path::PathBuf;
@@ -26,7 +27,8 @@ USAGE:
     openpresenter-output --list-displays
 
 OPTIONS:
-    --display <N>     Display to use, numbered as in --list-displays (default: 0)
+    --display <D>     Display to use: its number or name from --list-displays
+                      (default: 0)
     --fade-ms <MS>    Crossfade length in milliseconds, 0 for a cut (default: 500)
     --debug           Show frame times on screen and log more detail
     --list-displays   Print the connected displays and exit
@@ -64,8 +66,8 @@ pub enum Action {
 pub struct ShowOptions {
     /// Text file to load slides from.
     pub file: PathBuf,
-    /// Index of the display to go fullscreen on (as in `--list-displays`).
-    pub display_index: usize,
+    /// Display to show the slides on.
+    pub display: DisplaySpec,
     /// Crossfade length. Zero means cut.
     pub fade: Duration,
     /// Show the frame-time overlay and log at debug level.
@@ -128,7 +130,7 @@ impl std::error::Error for CliError {}
 /// `--version` and `--list-displays` win over everything else.
 pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Action, CliError> {
     let mut file = None;
-    let mut display_index = 0;
+    let mut display = DisplaySpec::Index(0);
     let mut fade = DEFAULT_FADE;
     let mut debug = false;
     let mut list_displays = false;
@@ -174,12 +176,7 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Action, Cl
             "--list-displays" => list_displays = true,
             "--debug" => debug = true,
             "--display" => {
-                let value = take_value("--display")?;
-                display_index = value.parse().map_err(|_| CliError::InvalidValue {
-                    option: "--display",
-                    value,
-                    expected: "a display number such as 0 or 1",
-                })?;
+                display = DisplaySpec::parse(&take_value("--display")?);
             }
             "--fade-ms" => {
                 let value = take_value("--fade-ms")?;
@@ -203,7 +200,7 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Action, Cl
     }
     Ok(Action::Show(ShowOptions {
         file: file.ok_or(CliError::MissingFile)?,
-        display_index,
+        display,
         fade,
         debug,
     }))
@@ -230,7 +227,7 @@ mod tests {
             show(&["songs.txt"]),
             ShowOptions {
                 file: PathBuf::from("songs.txt"),
-                display_index: 0,
+                display: DisplaySpec::Index(0),
                 fade: DEFAULT_FADE,
                 debug: false,
             }
@@ -241,7 +238,7 @@ mod tests {
     fn all_options_in_both_spellings() {
         let expected = ShowOptions {
             file: PathBuf::from("songs.txt"),
-            display_index: 2,
+            display: DisplaySpec::Index(2),
             fade: Duration::from_millis(250),
             debug: true,
         };
@@ -284,10 +281,10 @@ mod tests {
             parse_strs(&["a.txt", "--display"]),
             Err(CliError::MissingValue("--display"))
         );
-        assert!(matches!(
-            parse_strs(&["--display", "two", "a.txt"]),
-            Err(CliError::InvalidValue { .. })
-        ));
+        assert_eq!(
+            show(&["--display", "EPSON PJ", "a.txt"]).display,
+            DisplaySpec::Label("EPSON PJ".into())
+        );
         assert!(matches!(
             parse_strs(&["--fade-ms", "99999", "a.txt"]),
             Err(CliError::InvalidValue { .. })
