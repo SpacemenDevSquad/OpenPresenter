@@ -3,9 +3,8 @@
 //! A display's **label** is its name, made unique: if several connected
 //! displays share a name, the first keeps it and the others become
 //! `Name #2`, `Name #3`, in the order the OS lists them. Labels are what the
-//! config file and the command line use (see ADR-0004).
+//! config file and the protocol use (see ADR-0004).
 
-use std::fmt;
 use winit::event_loop::ActiveEventLoop;
 use winit::monitor::MonitorHandle;
 
@@ -99,75 +98,6 @@ pub fn make_labels(names: &[String]) -> Vec<String> {
     labels
 }
 
-/// How the user picked a display: by its number in `--list-displays`, or by
-/// its label.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum DisplaySpec {
-    /// Number from `--list-displays`. Only meaningful while connected.
-    Index(usize),
-    /// Display label.
-    Label(String),
-}
-
-impl DisplaySpec {
-    /// A value made only of digits is a number; anything else is a label.
-    pub fn parse(text: &str) -> Self {
-        match text.parse() {
-            Ok(index) if text.chars().all(|character| character.is_ascii_digit()) => {
-                Self::Index(index)
-            }
-            _ => Self::Label(text.to_string()),
-        }
-    }
-
-    /// Turns this into a label, using the connected displays to look up
-    /// numbers. A label is accepted even if that display isn't connected
-    /// now, so it can be set up ahead of time.
-    pub fn resolve(&self, connected: &[ConnectedDisplay]) -> Result<String, DisplayNotFound> {
-        match self {
-            Self::Index(index) => connected
-                .iter()
-                .find(|display| display.index == *index)
-                .map(|display| display.label.clone())
-                .ok_or(DisplayNotFound {
-                    index: *index,
-                    connected: connected.len(),
-                }),
-            Self::Label(label) => Ok(label.clone()),
-        }
-    }
-}
-
-impl fmt::Display for DisplaySpec {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Index(index) => write!(formatter, "{index}"),
-            Self::Label(label) => write!(formatter, "{label}"),
-        }
-    }
-}
-
-/// A display number that doesn't match any connected display.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DisplayNotFound {
-    /// The number asked for.
-    pub index: usize,
-    /// How many displays are connected.
-    pub connected: usize,
-}
-
-impl fmt::Display for DisplayNotFound {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "display {} not found: {} display(s) connected. Run with --list-displays to see them",
-            self.index, self.connected
-        )
-    }
-}
-
-impl std::error::Error for DisplayNotFound {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,37 +119,6 @@ mod tests {
         assert_eq!(
             make_labels(&names(&["LG TV", "EPSON PJ", "LG TV", "LG TV"])),
             ["LG TV", "EPSON PJ", "LG TV #2", "LG TV #3"]
-        );
-    }
-
-    #[test]
-    fn digits_are_numbers_and_anything_else_is_a_label() {
-        assert_eq!(DisplaySpec::parse("1"), DisplaySpec::Index(1));
-        assert_eq!(DisplaySpec::parse("12"), DisplaySpec::Index(12));
-        assert_eq!(
-            DisplaySpec::parse("EPSON PJ"),
-            DisplaySpec::Label("EPSON PJ".into())
-        );
-        assert_eq!(DisplaySpec::parse("+1"), DisplaySpec::Label("+1".into()));
-        assert_eq!(DisplaySpec::parse(""), DisplaySpec::Label(String::new()));
-    }
-
-    #[test]
-    fn labels_resolve_even_when_not_connected() {
-        assert_eq!(
-            DisplaySpec::Label("Hall TV".into()).resolve(&[]),
-            Ok("Hall TV".to_string())
-        );
-    }
-
-    #[test]
-    fn unknown_numbers_are_an_error() {
-        assert_eq!(
-            DisplaySpec::Index(3).resolve(&[]),
-            Err(DisplayNotFound {
-                index: 3,
-                connected: 0
-            })
         );
     }
 }

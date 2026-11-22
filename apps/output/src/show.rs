@@ -1,87 +1,86 @@
-//! What should be on screen: the current slide, and whether it is cleared
+//! What should be on screen: which slide is live, and whether it is cleared
 //! or blacked out.
 //!
-//! Pure state with no windowing or GPU code, so every key's behavior is
-//! easy to test.
+//! Pure state with no windowing, GPU or socket code, so every command's
+//! behavior is easy to test. Commands come from the protocol (the operator,
+//! later remotes) and from keys on the output windows.
 
-/// What the audience should see.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Screen {
-    /// The slide at this index.
-    Slide(usize),
-    /// Text cleared. In Phase 1 there is no background, so this looks the
-    /// same as [`Screen::Black`].
-    Clear,
-    /// Everything off.
-    Black,
-}
+use protocol::{Command, LiveState};
 
-/// Position in the slide list plus what is on screen.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The live state for a presentation with a known number of slides.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Show {
     slide_count: usize,
-    current: usize,
-    screen: Screen,
+    live: LiveState,
 }
 
 impl Show {
-    /// Starts on the first slide, showing it. `slide_count` must be at least 1.
-    pub fn new(slide_count: usize) -> Self {
-        debug_assert!(slide_count > 0, "a show needs at least one slide");
-        Self {
-            slide_count,
-            current: 0,
-            screen: Screen::Slide(0),
+    /// A new presentation: nothing is live until a slide is chosen. Clear
+    /// and black stay as they were, so a blacked-out screen stays black.
+    pub fn load(&mut self, slide_count: usize) {
+        self.slide_count = slide_count;
+        self.live.slide = None;
+    }
+
+    /// What is live.
+    pub fn live(&self) -> LiveState {
+        self.live
+    }
+
+    /// Applies a live-control command. Returns true if the live state
+    /// changed. Commands that aren't about live control are ignored.
+    pub fn apply(&mut self, command: &Command) -> bool {
+        let before = self.live;
+        match command {
+            Command::GoToSlide { index } => {
+                if *index < self.slide_count {
+                    self.show_slide(*index);
+                }
+            }
+            Command::Next => {
+                let next = match self.live.slide {
+                    None => 0,
+                    Some(current) => (current + 1).min(self.slide_count.saturating_sub(1)),
+                };
+                if self.slide_count > 0 {
+                    self.show_slide(next);
+                }
+            }
+            Command::Previous => {
+                if let Some(current) = self.live.slide {
+                    self.show_slide(current.saturating_sub(1));
+                }
+            }
+            Command::SetClear { on } => self.live.clear = *on,
+            Command::SetBlack { on } => self.live.black = *on,
+            Command::LoadPresentation { .. }
+            | Command::AssignDisplay { .. }
+            | Command::Shutdown => {}
         }
+        self.live != before
     }
 
-    /// What should be on screen now.
-    pub fn screen(&self) -> Screen {
-        self.screen
-    }
-
-    /// Moves to the next slide and shows it. From clear or black this also
-    /// moves forward, like turning a page. Does nothing on the last slide.
-    pub fn next(&mut self) {
-        if self.current + 1 < self.slide_count {
-            self.current += 1;
-            self.screen = Screen::Slide(self.current);
-        }
-    }
-
-    /// Moves to the previous slide and shows it. Does nothing on the first
-    /// slide.
-    pub fn previous(&mut self) {
-        if self.current > 0 {
-            self.current -= 1;
-            self.screen = Screen::Slide(self.current);
-        }
-    }
-
-    /// Clears the text, or brings the current slide back if already cleared.
-    pub fn toggle_clear(&mut self) {
-        self.screen = match self.screen {
-            Screen::Clear => Screen::Slide(self.current),
-            _ => Screen::Clear,
+    fn show_slide(&mut self, index: usize) {
+        self.live = LiveState {
+            slide: Some(index),
+            clear: false,
+            black: false,
         };
     }
 
-    /// Blacks out the screen, or brings the current slide back if already
-    /// black.
-    pub fn toggle_black(&mut self) {
-        self.screen = match self.screen {
-            Screen::Black => Screen::Slide(self.current),
-            _ => Screen::Black,
-        };
-    }
-
-    /// Slides worth having drawn ahead of time, most urgent first: the
-    /// current one, then the next, then the previous.
+    /// Slides worth having drawn ahead of time, most urgent first: the live
+    /// one, then the next, then the previous. Before anything is live, the
+    /// first slide (where "next" goes).
     pub fn slides_to_prepare(&self) -> impl Iterator<Item = usize> + use<> {
-        let current = self.current;
-        let next = (current + 1 < self.slide_count).then_some(current + 1);
-        let previous = current.checked_sub(1);
-        std::iter::once(current).chain(next).chain(previous)
+        let count = self.slide_count;
+        let current = self.live.slide;
+        let first = current.unwrap_or(0);
+        let next = current.map_or(1, |index| index + 1);
+        let previous = current.and_then(|index| index.checked_sub(1));
+        [Some(first), Some(next), previous]
+            .into_iter()
+            .flatten()
+            .filter(move |index| *index < count)
     }
 }
 
@@ -89,72 +88,105 @@ impl Show {
 mod tests {
     use super::*;
 
-    #[test]
-    fn starts_on_first_slide() {
-        let show = Show::new(3);
-        assert_eq!(show.screen(), Screen::Slide(0));
+    fn loaded(count: usize) -> Show {
+        let mut show = Show::default();
+        show.load(count);
+        show
     }
 
     #[test]
-    fn next_and_previous_stop_at_the_ends() {
-        let mut show = Show::new(2);
-        show.previous();
-        assert_eq!(show.screen(), Screen::Slide(0));
-        show.next();
-        assert_eq!(show.screen(), Screen::Slide(1));
-        show.next();
-        assert_eq!(show.screen(), Screen::Slide(1));
-        show.previous();
-        assert_eq!(show.screen(), Screen::Slide(0));
+    fn nothing_is_live_after_loading() {
+        let show = loaded(3);
+        assert_eq!(show.live(), LiveState::default());
+        assert_eq!(show.live().visible_slide(), None);
     }
 
     #[test]
-    fn clear_and_black_toggle_back_to_the_same_slide() {
-        let mut show = Show::new(3);
-        show.next();
-        show.toggle_clear();
-        assert_eq!(show.screen(), Screen::Clear);
-        show.toggle_clear();
-        assert_eq!(show.screen(), Screen::Slide(1));
-        show.toggle_black();
-        assert_eq!(show.screen(), Screen::Black);
-        show.toggle_black();
-        assert_eq!(show.screen(), Screen::Slide(1));
+    fn next_starts_at_the_first_slide_and_stops_at_the_last() {
+        let mut show = loaded(2);
+        assert!(show.apply(&Command::Next));
+        assert_eq!(show.live().slide, Some(0));
+        show.apply(&Command::Next);
+        assert_eq!(show.live().slide, Some(1));
+        assert!(!show.apply(&Command::Next), "already on the last slide");
+        assert_eq!(show.live().slide, Some(1));
     }
 
     #[test]
-    fn black_while_cleared_goes_black_and_back_to_the_slide() {
-        let mut show = Show::new(3);
-        show.toggle_clear();
-        show.toggle_black();
-        assert_eq!(show.screen(), Screen::Black);
-        show.toggle_black();
-        assert_eq!(show.screen(), Screen::Slide(0));
+    fn previous_stops_at_the_first_slide_and_needs_a_live_slide() {
+        let mut show = loaded(3);
+        assert!(!show.apply(&Command::Previous));
+        show.apply(&Command::GoToSlide { index: 1 });
+        show.apply(&Command::Previous);
+        assert_eq!(show.live().slide, Some(0));
+        assert!(!show.apply(&Command::Previous));
     }
 
     #[test]
-    fn next_from_clear_moves_forward_and_shows() {
-        let mut show = Show::new(3);
-        show.toggle_clear();
-        show.next();
-        assert_eq!(show.screen(), Screen::Slide(1));
+    fn go_to_ignores_slides_that_dont_exist() {
+        let mut show = loaded(2);
+        assert!(!show.apply(&Command::GoToSlide { index: 5 }));
+        assert!(show.apply(&Command::GoToSlide { index: 1 }));
+        assert_eq!(show.live().visible_slide(), Some(1));
     }
 
     #[test]
-    fn next_on_last_slide_while_black_stays_black() {
-        let mut show = Show::new(1);
-        show.toggle_black();
-        show.next();
-        assert_eq!(show.screen(), Screen::Black);
+    fn choosing_a_slide_turns_clear_and_black_off() {
+        let mut show = loaded(3);
+        show.apply(&Command::GoToSlide { index: 0 });
+        show.apply(&Command::SetBlack { on: true });
+        show.apply(&Command::SetClear { on: true });
+        assert_eq!(show.live().visible_slide(), None);
+        show.apply(&Command::Next);
+        assert_eq!(
+            show.live(),
+            LiveState {
+                slide: Some(1),
+                clear: false,
+                black: false
+            }
+        );
     }
 
     #[test]
-    fn prepares_current_then_neighbours() {
-        let mut show = Show::new(3);
+    fn set_commands_are_safe_to_repeat() {
+        let mut show = loaded(1);
+        assert!(show.apply(&Command::SetBlack { on: true }));
+        assert!(!show.apply(&Command::SetBlack { on: true }));
+        assert!(show.apply(&Command::SetBlack { on: false }));
+    }
+
+    #[test]
+    fn black_survives_loading_a_new_presentation() {
+        let mut show = loaded(3);
+        show.apply(&Command::GoToSlide { index: 2 });
+        show.apply(&Command::SetBlack { on: true });
+        show.load(5);
+        assert_eq!(
+            show.live(),
+            LiveState {
+                slide: None,
+                clear: false,
+                black: true
+            }
+        );
+    }
+
+    #[test]
+    fn an_empty_presentation_ignores_navigation() {
+        let mut show = loaded(0);
+        assert!(!show.apply(&Command::Next));
+        assert!(!show.apply(&Command::GoToSlide { index: 0 }));
+        assert_eq!(show.slides_to_prepare().count(), 0);
+    }
+
+    #[test]
+    fn prepares_the_first_slides_before_anything_is_live() {
+        let mut show = loaded(3);
         assert_eq!(show.slides_to_prepare().collect::<Vec<_>>(), [0, 1]);
-        show.next();
+        show.apply(&Command::GoToSlide { index: 1 });
         assert_eq!(show.slides_to_prepare().collect::<Vec<_>>(), [1, 2, 0]);
-        show.next();
+        show.apply(&Command::Next);
         assert_eq!(show.slides_to_prepare().collect::<Vec<_>>(), [2, 1]);
     }
 }

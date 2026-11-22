@@ -1798,10 +1798,12 @@ version = "0.0.1"
 dependencies = [
  "anyhow",
  "bytemuck",
+ "ipc",
  "keepawake",
  "model",
  "objc2-app-kit",
  "pollster",
+ "protocol",
  "serde",
  "slide-render",
  "toml",
