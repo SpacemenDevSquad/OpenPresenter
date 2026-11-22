@@ -14,11 +14,14 @@
 //!   plain text into slides.
 //! - Phase 3: a [`Presentation`] is a list of [`Item`]s (such as songs), each
 //!   with its slides.
+//! - Phase 4: the library: a [`LibrarySong`] has a title, a category and
+//!   slides; a whole [`Library`] is what `.oplib` files hold (ADR-0008).
 //!
 //! ## Changing these types changes the file format
 //!
-//! [`Presentation`], [`Item`] and [`Slide`] are saved in `.opp` files with
-//! `postcard`, which stores no field names (ADR-0006). Adding, removing or
+//! [`Presentation`], [`Item`] and [`Slide`] are saved in `.opp` files, and
+//! [`Library`] and [`LibrarySong`] in `.oplib` files, with `postcard`, which
+//! stores no field names (ADR-0006, ADR-0008). Adding, removing or
 //! reordering a field changes the format: bump the `.opp` format version and
 //! add code that converts older files. They are also sent over the protocol
 //! (ADR-0005), so the protocol version must be bumped too.
@@ -73,6 +76,48 @@ impl Presentation {
     pub fn slide_count(&self) -> usize {
         self.items.iter().map(|item| item.slides.len()).sum()
     }
+}
+
+/// A song in the library (ADR-0008).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct LibrarySong {
+    /// Song title. Two songs whose [`title_key`]s match count as the same
+    /// song.
+    pub title: String,
+    /// Category name, or `None` for no category.
+    pub category: Option<String>,
+    /// The song's slides, in order.
+    pub slides: Vec<Slide>,
+}
+
+impl LibrarySong {
+    /// The song as a presentation item (its category isn't part of it).
+    pub fn to_item(&self) -> Item {
+        Item {
+            title: self.title.clone(),
+            slides: self.slides.clone(),
+        }
+    }
+}
+
+/// A whole library, as exported to and imported from `.oplib` files.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Library {
+    /// Every category, including empty ones.
+    pub categories: Vec<String>,
+    /// Every song.
+    pub songs: Vec<LibrarySong>,
+}
+
+/// The form of a title used to decide whether two songs are the same:
+/// lowercase, with runs of spaces collapsed and the ends trimmed. "Amazing
+/// Grace" and " amazing   grace" give the same key.
+pub fn title_key(title: &str) -> String {
+    title
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
 }
 
 /// Splits plain text into slides. One or more blank lines start a new slide.
@@ -172,6 +217,29 @@ mod tests {
             .collect();
         assert_eq!(texts, ["Hello", "Verse 1", "Verse 2"]);
         assert_eq!(Presentation::default().slide_count(), 0);
+    }
+
+    #[test]
+    fn title_keys_ignore_case_and_extra_spaces() {
+        assert_eq!(title_key("Amazing Grace"), "amazing grace");
+        assert_eq!(title_key("  amazing\t  GRACE "), "amazing grace");
+        assert_ne!(title_key("Amazing Grace"), title_key("Amazing Grace (2)"));
+    }
+
+    #[test]
+    fn a_library_song_becomes_an_item_without_its_category() {
+        let song = LibrarySong {
+            title: "Song".into(),
+            category: Some("Hymns".into()),
+            slides: vec![Slide::new("Line")],
+        };
+        assert_eq!(
+            song.to_item(),
+            Item {
+                title: "Song".into(),
+                slides: vec![Slide::new("Line")],
+            }
+        );
     }
 
     #[test]
