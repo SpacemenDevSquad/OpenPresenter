@@ -8,7 +8,7 @@ members = ["crates/*", "apps/*"]
 [workspace.package]
 version = "0.0.1"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.89"
 license = "GPL-3.0-or-later"
 authors = ["OpenPresenter contributors"]
 repository = "https://github.com/SpacemenDevSquad/OpenPresenter"
@@ -24,6 +24,32 @@ protocol = { path = "crates/protocol" }
 model = { path = "crates/model" }
 slide-render = { path = "crates/slide-render" }
 library = { path = "crates/library" }
+
+# Text layout and drawing (slide-render). No fontconfig: we only use our
+# bundled font, so there is no system font scan at startup. See ADR-0002.
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+
+# Output windows and GPU (apps/output only). winit stays on 0.30 until 0.31
+# leaves beta. Wayland window decorations are off: output windows are fullscreen.
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "dx12", "metal", "gles", "vulkan", "wgsl"] }
+pollster = "1"
+bytemuck = { version = "1", features = ["derive"] }
+keepawake = "0.6"
+# macOS only: raise the output window above the menu bar (ADR-0003). Same
+# version winit 0.30 already uses, so nothing new is compiled.
+objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow", "NSScreen"] }
+
+# Errors and logging
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "ansi", "std"] }
+
+# Tests only
+insta = "1"
+png = "0.18"
 
 # ---------------------------------------------------------------------------
 # Lints applied to every crate (each crate opts in with `[lints] workspace = true`).

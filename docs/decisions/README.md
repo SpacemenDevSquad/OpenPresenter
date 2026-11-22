@@ -21,3 +21,5 @@ Write an ADR when you:
 | # | Title | Status |
 |---|---|---|
 | [0001](0001-technology-stack-and-architecture.md) | Technology stack and two-process architecture | Accepted |
+| [0002](0002-phase-1-text-rendering-and-output.md) | Phase 1 text rendering and output engine | Accepted |
+| [0003](0003-macos-output-window-above-menu-bar.md) | macOS: output window above the menu bar instead of system fullscreen | Accepted |

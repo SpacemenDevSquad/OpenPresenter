@@ -1,0 +1,175 @@
+//! Draws slides on a background thread, ahead of time.
+//!
+//! Laying out and drawing text takes milliseconds. Doing it on the window
+//! thread would stall transitions, so a single worker thread owns a
+//! [`SlideRenderer`] and sends finished images back through the event loop.
+
+use model::Slide;
+use slide_render::{RenderedSlide, SlideRenderer};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+/// A request to draw one slide at one size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Request {
+    /// Which slide.
+    pub slide_index: usize,
+    /// Image width in pixels.
+    pub width: u32,
+    /// Image height in pixels.
+    pub height: u32,
+    /// Changes whenever the output size changes, so results drawn for an
+    /// old size can be recognized and thrown away.
+    pub generation: u64,
+}
+
+/// A finished drawing, or why it failed.
+#[derive(Debug)]
+pub struct Finished {
+    /// The request this answers.
+    pub request: Request,
+    /// The image, or the error message.
+    pub result: Result<RenderedSlide, slide_render::RenderError>,
+    /// How long drawing took (for logging).
+    pub elapsed: Duration,
+}
+
+/// Handle to the drawing thread. Dropping it stops the thread once it has
+/// finished its current slide.
+pub struct Prerenderer {
+    requests: mpsc::Sender<Request>,
+    /// The newest generation. Queued requests from older generations are
+    /// skipped instead of drawn (window resizes come in bursts, e.g. while
+    /// macOS animates into fullscreen).
+    current_generation: Arc<AtomicU64>,
+}
+
+impl Prerenderer {
+    /// Starts the drawing thread. `deliver` is called on that thread with
+    /// each finished slide; it should hand the result to the window thread.
+    pub fn start(
+        slides: Arc<[Slide]>,
+        deliver: impl Fn(Finished) + Send + 'static,
+    ) -> std::io::Result<Self> {
+        let (requests, receiver) = mpsc::channel::<Request>();
+        let current_generation = Arc::new(AtomicU64::new(0));
+        let thread_generation = current_generation.clone();
+        thread::Builder::new()
+            .name("slide-render".into())
+            .spawn(move || {
+                let mut renderer = SlideRenderer::new();
+                for request in receiver {
+                    if request.generation < thread_generation.load(Ordering::Relaxed) {
+                        continue;
+                    }
+                    let Some(slide) = slides.get(request.slide_index) else {
+                        continue;
+                    };
+                    let started = Instant::now();
+                    let result = renderer.render(slide, request.width, request.height);
+                    deliver(Finished {
+                        request,
+                        result,
+                        elapsed: started.elapsed(),
+                    });
+                }
+            })?;
+        Ok(Self {
+            requests,
+            current_generation,
+        })
+    }
+
+    /// Queues a slide to be drawn. Requests are handled in order, except
+    /// that requests older than the newest generation seen are skipped.
+    pub fn request(&self, request: Request) {
+        self.current_generation
+            .fetch_max(request.generation, Ordering::Relaxed);
+        // Sending only fails if the thread has stopped, which only happens
+        // when it panicked. There is nothing useful to do then but log it.
+        if self.requests.send(request).is_err() {
+            tracing::error!("slide drawing thread has stopped");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn draws_requested_slides_in_order() {
+        let slides: Arc<[Slide]> = vec![Slide::new("One"), Slide::new("Two")].into();
+        let (sender, receiver) = mpsc::channel();
+        let prerenderer = Prerenderer::start(slides, move |finished| {
+            sender.send(finished).expect("test receiver alive");
+        })
+        .expect("thread starts");
+
+        for slide_index in [1, 0] {
+            prerenderer.request(Request {
+                slide_index,
+                width: 64,
+                height: 36,
+                generation: 7,
+            });
+        }
+        let first = receiver.recv().expect("first result");
+        let second = receiver.recv().expect("second result");
+        assert_eq!(first.request.slide_index, 1);
+        assert_eq!(second.request.slide_index, 0);
+        let image = first.result.expect("drawn");
+        assert_eq!((image.width, image.height), (64, 36));
+        assert_eq!(first.request.generation, 7);
+    }
+
+    #[test]
+    fn requests_from_older_generations_are_skipped() {
+        let slides: Arc<[Slide]> = vec![Slide::new("A"), Slide::new("B"), Slide::new("C")].into();
+        let (sender, receiver) = mpsc::channel();
+        let prerenderer = Prerenderer::start(slides, move |finished| {
+            sender.send(finished).expect("test receiver alive");
+        })
+        .expect("thread starts");
+
+        for (slide_index, generation) in [(0, 1), (1, 0), (2, 1)] {
+            prerenderer.request(Request {
+                slide_index,
+                width: 16,
+                height: 16,
+                generation,
+            });
+        }
+        let drawn: Vec<usize> = (0..2)
+            .map(|_| receiver.recv().expect("result").request.slide_index)
+            .collect();
+        assert_eq!(drawn, [0, 2], "slide 1 was requested for an old size");
+    }
+
+    #[test]
+    fn out_of_range_requests_are_skipped() {
+        let slides: Arc<[Slide]> = vec![Slide::new("Only")].into();
+        let (sender, receiver) = mpsc::channel();
+        let prerenderer = Prerenderer::start(slides, move |finished| {
+            sender.send(finished).expect("test receiver alive");
+        })
+        .expect("thread starts");
+
+        for slide_index in [5, 0] {
+            prerenderer.request(Request {
+                slide_index,
+                width: 16,
+                height: 16,
+                generation: 0,
+            });
+        }
+        assert_eq!(
+            receiver.recv().expect("result").request.slide_index,
+            0,
+            "the invalid request should produce nothing"
+        );
+    }
+}

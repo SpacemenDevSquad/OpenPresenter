@@ -1,0 +1,80 @@
+// OpenPresenter output shaders.
+//
+// `crossfade`: draws a full-screen blend of two slide textures.
+// `overlay`: draws one premultiplied-alpha texture in a rectangle (debug overlay).
+
+struct VertexOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+}
+
+// ---------------------------------------------------------------------------
+// Crossfade
+// ---------------------------------------------------------------------------
+
+struct CrossfadeParams {
+    // x: how far from `from_texture` (0.0) to `to_texture` (1.0). y, z, w unused.
+    amount: vec4<f32>,
+}
+
+@group(0) @binding(0) var from_texture: texture_2d<f32>;
+@group(0) @binding(1) var to_texture: texture_2d<f32>;
+@group(0) @binding(2) var slide_sampler: sampler;
+@group(0) @binding(3) var<uniform> crossfade: CrossfadeParams;
+
+// One triangle that covers the whole screen; no vertex buffer needed.
+@vertex
+fn crossfade_vertex(@builtin(vertex_index) index: u32) -> VertexOutput {
+    let uv = vec2<f32>(f32((index << 1u) & 2u), f32(index & 2u));
+    var output: VertexOutput;
+    output.position = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0);
+    output.uv = uv;
+    return output;
+}
+
+@fragment
+fn crossfade_fragment(input: VertexOutput) -> @location(0) vec4<f32> {
+    let from_color = textureSample(from_texture, slide_sampler, input.uv);
+    let to_color = textureSample(to_texture, slide_sampler, input.uv);
+    return mix(from_color, to_color, crossfade.amount.x);
+}
+
+// ---------------------------------------------------------------------------
+// Overlay
+// ---------------------------------------------------------------------------
+
+struct OverlayParams {
+    // Left, top, right, bottom in clip space (-1..1, y up).
+    rect: vec4<f32>,
+}
+
+@group(0) @binding(0) var overlay_texture: texture_2d<f32>;
+@group(0) @binding(1) var overlay_sampler: sampler;
+@group(0) @binding(2) var<uniform> overlay: OverlayParams;
+
+// Two triangles (six vertices) covering `overlay.rect`.
+@vertex
+fn overlay_vertex(@builtin(vertex_index) index: u32) -> VertexOutput {
+    var corners = array<vec2<f32>, 6>(
+        vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
+        vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0),
+    );
+    let uv = corners[index];
+    var output: VertexOutput;
+    output.position = vec4<f32>(
+        mix(overlay.rect.x, overlay.rect.z, uv.x),
+        mix(overlay.rect.y, overlay.rect.w, uv.y),
+        0.0,
+        1.0,
+    );
+    output.uv = uv;
+    return output;
+}
+
+@fragment
+fn overlay_fragment(input: VertexOutput) -> @location(0) vec4<f32> {
+    let text = textureSample(overlay_texture, overlay_sampler, input.uv);
+    // Text over a translucent dark box, so it stays readable on any slide.
+    let box_color = vec4<f32>(0.0, 0.0, 0.0, 0.6);
+    return text + box_color * (1.0 - text.a);
+}

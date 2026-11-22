@@ -17,14 +17,14 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature | Phase |
 |---|---|---|
-| ⬜ | Show a text slide fullscreen on a chosen display | P1 |
-| ⬜ | Auto-fit text: shrink to fit the slide, with min/max sizes | P1 |
-| ⬜ | Next / previous slide from the keyboard | P1 |
-| ⬜ | Crossfade transition between slides (configurable length, can be set to cut) | P1 |
-| ⬜ | Steady 60 fps transitions on low-end hardware | P1 |
-| ⬜ | Clear text (keep background), clear all, and black screen | P1 |
-| ⬜ | Render on demand: near-zero CPU/GPU when nothing is changing | P1 |
-| ⬜ | Keep the display awake during a show (no screensaver or sleep) | P1 |
+| ✅ | Show a text slide fullscreen on a chosen display | P1 |
+| ✅ | Auto-fit text: shrink to fit the slide, with min/max sizes | P1 |
+| ✅ | Next / previous slide from the keyboard | P1 |
+| ✅ | Crossfade transition between slides (configurable length, can be set to cut) | P1 |
+| 🚧 | Steady 60 fps transitions on low-end hardware (not yet measured on reference hardware) | P1 |
+| ✅ | Clear text (keep background), clear all, and black screen (until backgrounds arrive in P8, all three show black) | P1 |
+| ✅ | Render on demand: near-zero CPU/GPU when nothing is changing | P1 |
+| ✅ | Keep the display awake during a show (no screensaver or sleep) | P1 |
 | ⬜ | Output to **any number** of connected displays at the same time | P2 |
 | ⬜ | Logical *screens* (e.g. "Audience") assigned to one or more physical displays | P2 |
 | ⬜ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
