@@ -46,6 +46,10 @@ pub struct Controller {
     file_to_open: Option<PathBuf>,
     /// One model per item, so thumbnails can be filled in as they arrive.
     slide_models: Vec<Rc<VecModel<SlideData>>>,
+    /// The display on trial and when this window first saw it (ADR-0007).
+    trial: Option<(String, std::time::Instant)>,
+    /// Updates the trial countdown while a display is on trial.
+    trial_timer: slint::Timer,
 }
 
 impl Controller {
@@ -72,6 +76,8 @@ impl Controller {
             connected_before: false,
             file_to_open,
             slide_models: Vec::new(),
+            trial: None,
+            trial_timer: slint::Timer::default(),
         }
     }
 
@@ -171,31 +177,69 @@ impl Controller {
         self.link.send(Command::Previous);
     }
 
-    /// Clear button or key.
-    pub fn toggle_clear(&self) {
-        self.link.send(Command::SetClear {
-            on: !self.live.clear,
+    /// The "Add display" dialog points at a display (or at none, with an
+    /// empty label): ring it in red on the output side (ADR-0007).
+    pub fn highlight_display(&self, label: &str) {
+        self.link.send(Command::HighlightDisplay {
+            display: (!label.is_empty()).then(|| label.to_string()),
         });
     }
 
-    /// Black button or key.
-    pub fn toggle_black(&self) {
-        self.link.send(Command::SetBlack {
-            on: !self.live.black,
-        });
-    }
-
-    /// A display checkbox in Settings.
-    pub fn assign_display(&self, label: &str, assigned: bool) {
-        // Interim, until the Settings redesign: add and confirm at once.
-        let display = label.to_string();
-        if assigned {
+    /// "Add display" → OK: starts the 15-second trial. The confirmation
+    /// dialog opens when the output reports the display on trial.
+    pub fn add_display(&self, label: &str) {
+        if !label.is_empty() {
             self.link.send(Command::AddDisplay {
-                display: display.clone(),
+                display: label.to_string(),
             });
-            self.link.send(Command::ConfirmDisplay { display });
-        } else {
-            self.link.send(Command::RemoveDisplay { display });
+        }
+    }
+
+    /// A display's Remove button.
+    pub fn remove_display(&self, label: &str) {
+        self.link.send(Command::RemoveDisplay {
+            display: label.to_string(),
+        });
+    }
+
+    /// The confirmation dialog's Keep button.
+    pub fn keep_trial_display(&mut self) {
+        if let Some((label, _)) = self.trial.take() {
+            self.link.send(Command::ConfirmDisplay { display: label });
+        }
+        self.show_trial();
+    }
+
+    /// The confirmation dialog's Revert button.
+    pub fn revert_trial_display(&mut self) {
+        if let Some((label, _)) = self.trial.take() {
+            self.link.send(Command::RemoveDisplay { display: label });
+        }
+        self.show_trial();
+    }
+
+    /// Called a few times a second while a display is on trial, to update
+    /// the countdown. The output engine itself removes the display when the
+    /// time is up, even if this window is hidden.
+    pub fn tick_trial(&mut self) {
+        self.show_trial();
+    }
+
+    fn show_trial(&mut self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        match &self.trial {
+            Some((label, started)) => {
+                let left =
+                    protocol::DISPLAY_TRIAL_SECONDS.saturating_sub(started.elapsed().as_secs());
+                ui.set_trial_display(label.clone().into());
+                ui.set_trial_seconds_left(left as i32);
+            }
+            None => {
+                ui.set_trial_display(String::new().into());
+                self.trial_timer.stop();
+            }
         }
     }
 
@@ -524,8 +568,6 @@ impl Controller {
             return;
         };
         ui.set_live_slide(self.live.slide.map_or(-1, |index| index as i32));
-        ui.set_clear_on(self.live.clear);
-        ui.set_black_on(self.live.black);
         self.show_preview();
     }
 
@@ -533,17 +575,51 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        let rows: Vec<DisplayData> = self
+        let row = |display: &DisplayInfo| DisplayData {
+            label: display.label.clone().into(),
+            details: describe(display).into(),
+            // "Not connected" is already in the details.
+            status: if display.on_trial {
+                "Confirming…".into()
+            } else {
+                Default::default()
+            },
+        };
+        let added: Vec<DisplayData> = self
             .displays
             .iter()
-            .map(|display| DisplayData {
-                label: display.label.clone().into(),
-                details: describe(display).into(),
-                assigned: display.added,
-                connected: display.connected,
-            })
+            .filter(|display| display.added)
+            .map(row)
             .collect();
-        ui.set_displays(ModelRc::new(VecModel::from(rows)));
+        let available: Vec<DisplayData> = self
+            .displays
+            .iter()
+            .filter(|display| !display.added && display.connected)
+            .map(row)
+            .collect();
+        ui.set_added_displays(ModelRc::new(VecModel::from(added)));
+        ui.set_available_displays(ModelRc::new(VecModel::from(available)));
+
+        // A display on trial opens the confirmation dialog; when the trial
+        // ends (kept, reverted or timed out), the dialog closes.
+        let on_trial = self
+            .displays
+            .iter()
+            .find(|display| display.on_trial)
+            .map(|display| display.label.clone());
+        match on_trial {
+            Some(label) if self.trial.as_ref().map(|(trial, _)| trial) != Some(&label) => {
+                self.trial = Some((label, std::time::Instant::now()));
+                self.trial_timer.start(
+                    slint::TimerMode::Repeated,
+                    std::time::Duration::from_millis(250),
+                    || crate::with_controller(|controller| controller.tick_trial()),
+                );
+            }
+            Some(_) => {}
+            None => self.trial = None,
+        }
+        self.show_trial();
         self.show_preview();
     }
 

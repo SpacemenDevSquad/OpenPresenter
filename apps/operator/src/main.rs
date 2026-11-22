@@ -66,7 +66,7 @@ thread_local! {
 }
 
 /// Runs `action` with the controller, if it exists.
-fn with_controller(action: impl FnOnce(&mut Controller)) {
+pub(crate) fn with_controller(action: impl FnOnce(&mut Controller)) {
     CONTROLLER.with(|cell| {
         if let Some(controller) = cell.borrow_mut().as_mut() {
             action(controller);
@@ -158,11 +158,13 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     });
     ui.on_next(|| with_controller(|c| c.next()));
     ui.on_previous(|| with_controller(|c| c.previous()));
-    ui.on_toggle_clear(|| with_controller(|c| c.toggle_clear()));
-    ui.on_toggle_black(|| with_controller(|c| c.toggle_black()));
     ui.on_preview_previous(|| with_controller(|c| c.cycle_preview(-1)));
     ui.on_preview_next(|| with_controller(|c| c.cycle_preview(1)));
-    ui.on_assign_display(|label, assigned| with_controller(|c| c.assign_display(&label, assigned)));
+    ui.on_highlight_display(|label| with_controller(|c| c.highlight_display(&label)));
+    ui.on_add_display(|label| with_controller(|c| c.add_display(&label)));
+    ui.on_remove_display(|label| with_controller(|c| c.remove_display(&label)));
+    ui.on_keep_trial_display(|| with_controller(|c| c.keep_trial_display()));
+    ui.on_revert_trial_display(|| with_controller(|c| c.revert_trial_display()));
     ui.on_file_new(|| with_controller(|c| c.file_new()));
     ui.on_file_open(|| with_controller(|c| c.file_open()));
     ui.on_file_save(|| {
