@@ -37,6 +37,9 @@ wgpu = { version = "30", default-features = false, features = ["std", "parking_l
 pollster = "1"
 bytemuck = { version = "1", features = ["derive"] }
 keepawake = "0.6"
+# macOS only: raise the output window above the menu bar (ADR-0003). Same
+# version winit 0.30 already uses, so nothing new is compiled.
+objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow", "NSScreen"] }
 
 # Errors and logging
 thiserror = "2"

@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Presentation clicker support: Page Down / Page Up move between slides, and `.` (the "blank screen" button) toggles black.
 - Crossfades between cached GPU textures (`--fade-ms`, 0 for a cut). Slides are drawn ahead of time on a background thread. Frames are drawn only while something changes.
 - Keeps the display awake while running.
+- macOS: the output window sits above the menu bar instead of using system fullscreen, so the menu bar and title bar never appear on the projector (ADR-0003).
 - `--debug`: an on-screen frame-time overlay and detailed logs. Startup time is always logged.
 - Sample slide file: `docs/samples/amazing-grace.txt` (public domain).
 - ADR-0002: Phase 1 text rendering and output engine.

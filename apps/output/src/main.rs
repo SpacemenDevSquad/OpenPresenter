@@ -23,6 +23,8 @@ mod app;
 mod cli;
 mod frame_stats;
 mod gpu;
+#[cfg(target_os = "macos")]
+mod macos;
 mod prerender;
 mod show;
 

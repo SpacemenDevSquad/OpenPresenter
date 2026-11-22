@@ -147,13 +147,9 @@ impl App {
             "opening output"
         );
 
-        let window = Arc::new(
-            event_loop.create_window(
-                Window::default_attributes()
-                    .with_title("OpenPresenter")
-                    .with_fullscreen(Some(Fullscreen::Borderless(Some(monitor)))),
-            )?,
-        );
+        let window = Arc::new(event_loop.create_window(output_window_attributes(&monitor))?);
+        #[cfg(target_os = "macos")]
+        crate::macos::cover_display(&window)?;
         window.set_cursor_visible(false);
 
         tracing::debug!(
@@ -455,6 +451,26 @@ impl Running {
             self.gpu.set_images(image.clone(), image);
         }
         self.animating = animating;
+    }
+}
+
+/// Window settings that make the output cover `monitor`.
+///
+/// On Windows and Linux this is winit's borderless fullscreen (on Wayland, a
+/// fullscreen-on-output request). On macOS that would be the system's own
+/// fullscreen mode, which can show the menu bar on the projector, so the
+/// window is instead a borderless window placed on the display and then
+/// raised by [`crate::macos::cover_display`].
+fn output_window_attributes(monitor: &MonitorHandle) -> winit::window::WindowAttributes {
+    let attributes = Window::default_attributes().with_title("OpenPresenter");
+    if cfg!(target_os = "macos") {
+        attributes
+            .with_decorations(false)
+            .with_resizable(false)
+            .with_position(monitor.position())
+            .with_inner_size(monitor.size())
+    } else {
+        attributes.with_fullscreen(Some(Fullscreen::Borderless(Some(monitor.clone()))))
     }
 }
 

@@ -1704,6 +1704,7 @@ dependencies = [
  "bytemuck",
  "keepawake",
  "model",
+ "objc2-app-kit",
  "pollster",
  "slide-render",
  "tracing",
