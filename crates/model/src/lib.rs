@@ -10,14 +10,26 @@
 //!
 //! ## Status
 //!
-//! Phase 1: a text-only [`Slide`] and [`slides_from_text`], which splits plain
-//! text into slides.
+//! - Phase 1: a text-only [`Slide`] and [`slides_from_text`], which splits
+//!   plain text into slides.
+//! - Phase 3: a [`Presentation`] is a list of [`Item`]s (such as songs), each
+//!   with its slides.
+//!
+//! ## Changing these types changes the file format
+//!
+//! [`Presentation`], [`Item`] and [`Slide`] are saved in `.opp` files with
+//! `postcard`, which stores no field names (ADR-0006). Adding, removing or
+//! reordering a field changes the format: bump the `.opp` format version and
+//! add code that converts older files. They are also sent over the protocol
+//! (ADR-0005), so the protocol version must be bumped too.
+
+use serde::{Deserialize, Serialize};
 
 /// One slide: the text shown on screen at a time.
 ///
 /// In Phase 1 a slide is only text. Lines are separated by `\n`. Styling,
 /// backgrounds and sections come in later phases.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Slide {
     /// The text on the slide. May contain `\n` line breaks. Never starts or
     /// ends with a blank line when built by [`slides_from_text`].
@@ -28,6 +40,38 @@ impl Slide {
     /// Creates a slide with the given text.
     pub fn new(text: impl Into<String>) -> Self {
         Self { text: text.into() }
+    }
+}
+
+/// A named group of slides in a presentation, such as one song.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Item {
+    /// Name shown above the item's slides, such as the song title.
+    pub title: String,
+    /// The item's slides, in order.
+    pub slides: Vec<Slide>,
+}
+
+/// A whole presentation, such as a Sunday service: items in order.
+///
+/// Self-contained by design: everything needed to show it is inside, so a
+/// saved `.opp` file can be copied to another computer.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Presentation {
+    /// Items in running order.
+    pub items: Vec<Item>,
+}
+
+impl Presentation {
+    /// Every slide of every item, in running order. Live control (next,
+    /// previous, go to slide N) counts slides in this order.
+    pub fn slides(&self) -> impl Iterator<Item = &Slide> {
+        self.items.iter().flat_map(|item| &item.slides)
+    }
+
+    /// Total number of slides across all items.
+    pub fn slide_count(&self) -> usize {
+        self.items.iter().map(|item| item.slides.len()).sum()
     }
 }
 
@@ -105,6 +149,29 @@ mod tests {
     #[test]
     fn trailing_whitespace_is_trimmed_but_indentation_kept() {
         assert_eq!(texts("  indented   \nnext  "), ["  indented\nnext"]);
+    }
+
+    #[test]
+    fn presentation_counts_slides_across_items_in_order() {
+        let presentation = Presentation {
+            items: vec![
+                Item {
+                    title: "Welcome".into(),
+                    slides: vec![Slide::new("Hello")],
+                },
+                Item {
+                    title: "Amazing Grace".into(),
+                    slides: slides_from_text("Verse 1\n\nVerse 2"),
+                },
+            ],
+        };
+        assert_eq!(presentation.slide_count(), 3);
+        let texts: Vec<&str> = presentation
+            .slides()
+            .map(|slide| slide.text.as_str())
+            .collect();
+        assert_eq!(texts, ["Hello", "Verse 1", "Verse 2"]);
+        assert_eq!(Presentation::default().slide_count(), 0);
     }
 
     #[test]
