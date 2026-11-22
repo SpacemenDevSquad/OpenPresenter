@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 3 — Protocol & operator window**
+## Current phase: **Phase 4 — Library & editor** (to be re-planned first)
 
 ---
 
@@ -154,11 +154,13 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Out of scope:** Library, editing, playlist editing (reordering or removing items), macros, networking beyond the local machine.
 
 **Done when**
-- [ ] Killing the operator leaves the current slide on the projector
-- [ ] Quitting the operator normally closes the output engine
-- [ ] `Esc` on the output window does not quit it
-- [ ] Restarting the operator reconnects and shows the current live state
-- [ ] Tagged `v0.3.0`
+- [x] Killing the operator leaves the current slide on the projector. *Tested on macOS (M1 Pro) with a projector.*
+- [x] Quitting the operator normally closes the output engine. *Tested on macOS with ⌘Q.*
+- [x] `Esc` on the output window does not quit it. *The output ignores `Esc`, window close and ⌘Q by design (ADR-0005); covered by a unit test.*
+- [x] Restarting the operator reconnects and shows the current live state. *Tested on macOS: the restarted operator took over the open presentation and the live slide.*
+- [x] Tagged `v0.3.0` (pre-release, tagged by the owner when this phase is merged)
+
+*Also tested on macOS: the output engine is restarted on the same slide after a crash; an unconfirmed display is removed after 15 seconds (ADR-0007). The owner checked the new operator design by hand. Pre-release testing was on macOS only (see Releases and testing).*
 
 ---
 

@@ -236,8 +236,8 @@ pub fn save(path: &Path, config: &DisplayConfig) -> Result<(), ConfigError> {
         std::fs::create_dir_all(folder).map_err(write_error)?;
     }
     let text = format!(
-        "# OpenPresenter display assignments. Edit by hand or use\n\
-         # `openpresenter-output --assign <screen> <display>`.\n\n{}",
+        "# OpenPresenter display assignments. Change them in OpenPresenter\n\
+         # (Settings → Displays) or edit by hand.\n\n{}",
         toml::to_string(config).map_err(|error| write_error(std::io::Error::other(error)))?
     );
     let temporary = path.with_extension("toml.tmp");

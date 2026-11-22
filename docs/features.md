@@ -29,6 +29,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Logical *screens* (e.g. "Audience") assigned to one or more physical displays | P2 |
 | ✅ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
 | ✅ | Remember display assignments between launches | P2 |
+| ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0007) | P3 |
 | ⬜ | Text styling: font, size, color, alignment, outline, shadow | P8 |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |
 | ⬜ | Per-screen looks (e.g. the stage screen shows text only) | Future |

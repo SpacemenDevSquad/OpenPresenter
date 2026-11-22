@@ -29,8 +29,10 @@ OPTIONS:
 KEYS (on an output window; they act like the operator's):
     Right, Space, Page Down   Next slide
     Left, Page Up             Previous slide
-    C                         Clear the text (press again to bring it back)
-    B, .                      Black screen (press again to bring it back)
+
+MOUSE:
+    Move the mouse over an output window to show a ✕ in its top-right
+    corner; click it to stop showing on that display.
 ";
 
 /// What the user asked the program to do.

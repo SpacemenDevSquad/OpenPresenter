@@ -6,7 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Added — Phase 3: Protocol & operator window (in progress)
+## [0.3.0] — 2026-11-22 — Phase 3: Protocol & operator window (pre-release)
+
+Tested by hand on macOS Apple Silicon (M1 Pro) with a projector. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+### Added
 - **Operator window** (Slint) with Show, Edit (placeholder) and Settings tabs:
   - slide previews per item, click or keys to go live, Clear/Black, LIVE marker
   - an output preview sidebar with display switching, and "Macros: coming soon"

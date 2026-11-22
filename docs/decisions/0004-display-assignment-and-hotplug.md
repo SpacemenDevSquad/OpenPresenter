@@ -1,6 +1,6 @@
 # 0004 — Display assignment, config file and hotplug
 
-- **Status:** Accepted
+- **Status:** Accepted; parts changed by [ADR-0007](0007-safe-display-adding.md) (how displays are added and removed)
 - **Date:** 2026-11-22
 - **Phase:** 2
 
