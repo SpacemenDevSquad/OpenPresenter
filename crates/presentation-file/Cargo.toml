@@ -1,0 +1,19 @@
+[package]
+name = "presentation-file"
+description = "Reads and writes OpenPresenter's self-contained .opp presentation files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+model.workspace = true
+postcard.workspace = true
+brotli.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
