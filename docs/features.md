@@ -21,7 +21,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Auto-fit text: shrink to fit the slide, with min/max sizes | P1 |
 | ✅ | Next / previous slide from the keyboard | P1 |
 | ✅ | Crossfade transition between slides (configurable length, can be set to cut) | P1 |
-| 🚧 | Steady 60 fps transitions on low-end hardware (not yet measured on reference hardware) | P1 |
+| 🚧 | Steady 60 fps transitions on low-end hardware (smooth on Apple Silicon; reference hardware is checked before the first public release) | P1 |
 | ✅ | Clear text (keep background), clear all, and black screen (until backgrounds arrive in P8, all three show black) | P1 |
 | ✅ | Render on demand: near-zero CPU/GPU when nothing is changing | P1 |
 | ✅ | Keep the display awake during a show (no screensaver or sleep) | P1 |

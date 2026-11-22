@@ -10,15 +10,19 @@ Every phase has:
 
 When a phase is done: tick its criteria, tag the release, update `features.md`, and move the **Current phase** marker.
 
+How much manual testing a release needs depends on whether it is public. See **Releases and testing** below.
+
 ---
 
-## Current phase: **Phase 1 — Words on a screen**
+## Current phase: **Phase 2 — Many displays**
 
 ---
 
 ## Performance budgets
 
 These hold from Phase 1 onward. A change that breaks one is a bug.
+
+During development, measure them on whatever hardware the developer has and note the numbers. Before a **public release** they must also be confirmed on the reference hardware (see **Releases and testing**).
 
 | Metric | Budget |
 |---|---|
@@ -32,6 +36,23 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 - *Potato (Windows):* ~2015 Intel laptop, integrated graphics (Intel HD 5xx class), 8 GB RAM, Windows 10
 - *Potato (macOS):* ~2015 Intel Mac, integrated graphics, macOS 11 Big Sur
 - *Church booth:* iMac Pro (Intel), macOS Sequoia. This is the first real deployment target.
+
+---
+
+## Releases and testing
+
+Testing every platform by hand for every phase isn't practical for a one-developer project, so manual testing depends on the kind of release.
+
+**Pre-releases**: the `v0.N.0` tag at the end of each phase before 1.0.
+- CI passes on macOS, Windows and Linux: build, tests, clippy, rustdoc, `cargo deny`, and the macOS Intel build.
+- The phase's features are tested by hand on at least one platform the developer has, and that platform is named in the PR and the changelog.
+- Performance budgets are measured on that machine, and the numbers are recorded.
+
+**Public releases**: `v1.0.0` and every release after it that users are told to install.
+- Everything required for a pre-release, plus:
+- Tested by hand on **every supported platform**: macOS (Intel and Apple Silicon), Windows and Linux (X11 and Wayland).
+- All performance budgets confirmed on the **reference hardware** above, including the church iMac Pro with its real projector.
+- Anything a phase deferred to "public release testing" is checked.
 
 ---
 
@@ -79,11 +100,13 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 **Out of scope:** Operator UI, multiple displays, styling, backgrounds, video, saving anything.
 
 **Done when**
-- [ ] Runs on macOS (Intel + Apple Silicon), Windows and Linux. *Progress: runs on macOS Apple Silicon (M1 Pro). Intel macOS builds; Windows and Linux pass clippy but haven't been run yet.*
-- [ ] Holds 60 fps through crossfades on potato hardware. *Progress: steady 75 fps on a 75 Hz projector from an M1 Pro, ~0.3 ms of work per frame. Potato hardware not tested yet.*
-- [ ] Meets the launch and idle budgets above. *Progress: on an M1 Pro, the first slide is on screen ~290 ms after launch and idle CPU is 0%. Not yet measured on reference hardware.*
-- [ ] Tested on the church iMac Pro with the real projector. *Progress: the owner tested on a MacBook Pro with a projector (2026-11-22): keys, clicker and keep-awake work.*
-- [ ] Tagged `v0.1.0`
+- [x] CI passes on macOS (Apple Silicon and Intel build), Windows and Linux
+- [x] Tested by hand on macOS Apple Silicon (M1 Pro MacBook Pro) with a real projector: keys, presentation clicker and keep-awake work
+- [x] Smooth crossfades on that machine: steady 75 fps on a 75 Hz projector, ~0.3 ms of work per frame
+- [x] Meets the launch and idle budgets on that machine: first slide on screen ~290 ms after launch, 0% CPU when idle
+- [x] Tagged `v0.1.0` (pre-release)
+
+*Deferred to public release testing (Phase 10): running on Windows, Linux and Intel macOS, 60 fps on the reference hardware, and the church iMac Pro with its real projector. These were the original Phase 1 criteria before the "Releases and testing" policy.*
 
 ---
 
@@ -240,7 +263,7 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 **Out of scope:** Live camera input, NDI.
 
 **Done when**
-- [ ] 1080p H.264 loops behind lyrics at 60 fps output on potato hardware, with crossfades
+- [ ] 1080p H.264 loops behind lyrics at 60 fps output, with crossfades, on the developer's hardware (reference hardware is confirmed for the public release)
 - [ ] Tagged `v0.9.0`
 
 ---
@@ -257,6 +280,7 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 - A real Sunday service run on OpenPresenter
 
 **Done when**
+- [ ] Public release testing done (see **Releases and testing**): every supported platform by hand, all budgets met on the reference hardware, and the church iMac Pro with its real projector
 - [ ] A volunteer installs and runs a service with no developer help
 - [ ] Tagged `v1.0.0`
 
