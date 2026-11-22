@@ -3498,6 +3498,7 @@ name = "operator"
 version = "0.0.1"
 dependencies = [
  "anyhow",
+ "database",
  "ipc",
  "model",
  "presentation-file",

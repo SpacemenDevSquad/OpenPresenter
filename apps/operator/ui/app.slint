@@ -1,17 +1,21 @@
-// OpenPresenter operator window (Phase 3, ADR-0005 and ADR-0007).
+// OpenPresenter operator window (ADR-0005, ADR-0007, ADR-0008).
 //
 // Three tabs:
-//   Show      slide previews (click or keys to go live) and a right sidebar
-//             with an output preview and a Macros area.
-//   Edit      placeholder until Phase 4.
-//   Settings  categories in a left sidebar; "Displays" lists the added
-//             displays, with "Add display…" (red ring on hover, then a 15 s
-//             confirmation) and Remove.
+//   Show      the library sidebar (left, collapsible), slide previews (click
+//             or keys to go live), and a right sidebar with an output
+//             preview and a Macros area.
+//   Edit      placeholder until the slide editor (Phase 4, part 2).
+//   Settings  categories in a left sidebar: Displays (added displays, with
+//             "Add display…", a red ring on hover and a 15 s confirmation)
+//             and Library (categories, clear, export and import).
 //
-// Colours: mostly black, highlights in the logo gradient (the Theme global). All state lives
-// in Rust; this file only lays it out and reports clicks.
+// All state lives in Rust; these files only lay it out and report clicks.
 
-import { ScrollView, Palette } from "std-widgets.slint";
+import { ScrollView, Palette, LineEdit, CheckBox } from "std-widgets.slint";
+import { Theme, ThemeButton, IconButton, TabButton, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
+import { LibrarySidebar, LibraryRow } from "library.slint";
+
+export { LibraryRow }
 
 export struct SlideData {
     // Slide number across the whole presentation (0-based).
@@ -36,70 +40,14 @@ export struct DisplayData {
     connected: bool,
 }
 
+export struct CategoryRow {
+    id: int,
+    name: string,
+    // For example "12 songs".
+    details: string,
+}
+
 export enum ConnectionState { connecting, connected, reconnecting, failed }
-
-// Mostly black, with highlights in the app icon's gradient (logo.svg:
-// #3B6BFF blue to #8B5CF6 violet). Red is kept for "live".
-global Theme {
-    out property <color> background: #0B0B10;
-    out property <color> surface: #14141C;
-    out property <color> surface-raised: #1D1D28;
-    out property <color> text: #F2F2F7;
-    out property <color> muted-text: #9A9AB2;
-    out property <color> line: #FFFFFF14;
-    out property <color> accent-blue: #3B6BFF;
-    out property <color> accent-violet: #8B5CF6;
-    // The logo gradient, for selected and primary things.
-    out property <brush> accent: @linear-gradient(135deg, #3B6BFF 0%, #8B5CF6 100%);
-    out property <brush> accent-hover: @linear-gradient(135deg, #5480FF 0%, #9D74F8 100%);
-    out property <brush> accent-pressed: @linear-gradient(135deg, #2F59DB 0%, #7647E0 100%);
-    // A faint version of the gradient, for a selected row.
-    out property <brush> accent-soft: @linear-gradient(135deg, #3B6BFF40 0%, #8B5CF640 100%);
-    out property <color> live: #E5484D;
-}
-
-component ThemeButton inherits Rectangle {
-    in property <string> text;
-    in property <bool> primary;
-    in property <bool> enabled: true;
-    callback clicked();
-    height: 32px;
-    min-width: label.preferred-width + 28px;
-    border-radius: 6px;
-    background: !root.enabled ? Theme.surface.with-alpha(0.5)
-        : root.primary ? (touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent)
-        : (touch.has-hover ? Theme.surface-raised : Theme.surface);
-    border-width: root.primary ? 0px : 1px;
-    border-color: Theme.line;
-    label := Text {
-        text: root.text;
-        color: root.enabled ? Theme.text : Theme.muted-text.with-alpha(0.5);
-        font-weight: root.primary ? 700 : 400;
-        vertical-alignment: center;
-        horizontal-alignment: center;
-    }
-    touch := TouchArea {
-        enabled: root.enabled;
-        clicked => { root.clicked(); }
-    }
-}
-
-component TabButton inherits Rectangle {
-    in property <string> text;
-    in property <bool> active;
-    callback clicked();
-    height: 34px;
-    width: label.preferred-width + 36px;
-    border-radius: 6px;
-    background: root.active ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
-    label := Text {
-        text: root.text;
-        font-weight: root.active ? 700 : 400;
-        color: Theme.text;
-        vertical-alignment: center;
-    }
-    touch := TouchArea { clicked => { root.clicked(); } }
-}
 
 component SlideCard inherits Rectangle {
     in property <SlideData> slide;
@@ -151,40 +99,31 @@ component SlideCard inherits Rectangle {
     touch := TouchArea { clicked => { root.clicked(); } }
 }
 
-component SectionTitle inherits Text {
-    font-size: 11px;
-    font-weight: 700;
-    color: Theme.muted-text;
-}
-
-// A dimmed backdrop that swallows clicks, with a centred dialog card.
-component Dialog inherits Rectangle {
-    in property <length> card-width: 440px;
-    background: #000000a0;
-    TouchArea {}
-    card := Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        width: root.card-width;
-        height: content.preferred-height;
-        background: Theme.surface;
-        border-radius: 10px;
-        border-width: 1px;
-        border-color: Theme.line;
-        content := VerticalLayout {
-            padding: 20px;
-            spacing: 14px;
-            @children
-        }
+// A selectable row in a dialog list.
+component ChoiceRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> chosen;
+    callback clicked();
+    height: 34px;
+    border-radius: 6px;
+    background: root.chosen ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    border-width: root.chosen ? 1px : 0px;
+    border-color: Theme.accent-violet;
+    Text {
+        x: 12px;
+        text: root.text;
+        color: Theme.text;
+        vertical-alignment: center;
     }
+    touch := TouchArea { clicked => { root.clicked(); } }
 }
 
 export component AppWindow inherits Window {
     title: root.window-title;
-    preferred-width: 1100px;
-    preferred-height: 720px;
-    min-width: 720px;
-    min-height: 480px;
+    preferred-width: 1200px;
+    preferred-height: 760px;
+    min-width: 820px;
+    min-height: 520px;
     background: Theme.background;
     forward-focus: keys;
     init => { Palette.color-scheme = ColorScheme.dark; }
@@ -209,8 +148,45 @@ export component AppWindow inherits Window {
     in property <string> trial-display;
     in property <int> trial-seconds-left;
     in-out property <int> current-tab: 0;
+    in-out property <int> settings-page: 0;
     in-out property <bool> add-dialog-open: false;
     in-out property <string> add-dialog-choice;
+
+    // Library (ADR-0008).
+    in property <bool> library-open: true;
+    in property <[LibraryRow]> library-songs;
+    in property <[string]> library-filters: ["All songs", "No category"];
+    in-out property <int> library-filter-index: 0;
+    in-out property <string> library-search;
+    in property <string> library-summary;
+    in property <[CategoryRow]> categories;
+    in property <string> library-details;
+    // A library song opened for viewing (empty: the presentation is shown).
+    in property <string> viewing-song;
+
+    // Dialogs, opened from Rust. Only one is open at a time.
+    // Choose a category: for adding songs, or moving one.
+    in property <bool> category-dialog-open;
+    in property <string> category-dialog-title;
+    in property <string> category-dialog-message;
+    in property <string> category-dialog-ok;
+    in property <[string]> category-names;
+    in-out property <string> category-choice;
+    in-out property <string> new-category-name;
+    // A song with the same title exists.
+    in property <bool> conflict-dialog-open;
+    in property <string> conflict-title;
+    in property <int> conflict-remaining;
+    in-out property <bool> conflict-for-all;
+    // "Are you sure?"
+    in property <bool> confirm-dialog-open;
+    in property <string> confirm-title;
+    in property <string> confirm-message;
+    in property <string> confirm-button;
+    // Type a name (renaming a category).
+    in property <bool> name-dialog-open;
+    in property <string> name-dialog-title;
+    in-out property <string> name-dialog-value;
 
     // ----- actions reported to Rust -----
     callback file-new();
@@ -230,6 +206,28 @@ export component AppWindow inherits Window {
     callback remove-display(string);
     callback keep-trial-display();
     callback revert-trial-display();
+
+    callback library-toggle();
+    callback library-searched(string);
+    callback library-filter-changed(int);
+    callback library-add-song(int);
+    callback library-open-song(int);
+    callback library-change-category(int);
+    callback library-delete-song(int);
+    callback close-song-view();
+    callback add-viewed-song();
+    callback add-item-to-library(int);
+    callback library-import();
+    callback library-export();
+    callback library-clear();
+    callback category-create(string);
+    callback category-rename(int);
+    callback category-delete(int);
+    callback category-dialog-answer(bool);
+    // 0 Overwrite, 1 Keep both, 2 Skip.
+    callback conflict-answer(int);
+    callback confirm-answer(bool);
+    callback name-dialog-answer(bool);
 
     MenuBar {
         Menu {
@@ -257,7 +255,7 @@ export component AppWindow inherits Window {
             }
             MenuSeparator {}
             MenuItem {
-                title: "Import Text…";
+                title: "Import Text to Library…";
                 shortcut: @keys(Control + I);
                 activated => { root.file-import-text(); }
             }
@@ -285,13 +283,21 @@ export component AppWindow inherits Window {
                 shortcut: @keys(Control + "3");
                 activated => { root.current-tab = 2; }
             }
+            MenuSeparator {}
+            MenuItem {
+                title: "Show or Hide Library";
+                shortcut: @keys(Control + L);
+                activated => { root.library-toggle(); }
+            }
         }
     }
 
-    // Live-control keys, active while the Show tab is open.
+    // Live-control keys, active while the Show tab is open and no dialog is.
     keys := FocusScope {
         key-pressed(event) => {
-            if (root.current-tab != 0 || root.add-dialog-open || root.trial-display != "") {
+            if (root.current-tab != 0 || root.add-dialog-open || root.trial-display != ""
+                || root.category-dialog-open || root.conflict-dialog-open
+                || root.confirm-dialog-open || root.name-dialog-open) {
                 return reject;
             }
             if (event.text == Key.RightArrow || event.text == Key.PageDown || event.text == " ") {
@@ -360,10 +366,29 @@ export component AppWindow inherits Window {
 
             // ----- Show -----
             if root.current-tab == 0: HorizontalLayout {
+                LibrarySidebar {
+                    open: root.library-open;
+                    songs: root.library-songs;
+                    filters: root.library-filters;
+                    filter-index <=> root.library-filter-index;
+                    search-text <=> root.library-search;
+                    summary: root.library-summary;
+                    toggle => { root.library-toggle(); }
+                    search(text) => { root.library-searched(text); }
+                    filter-changed(index) => { root.library-filter-changed(index); }
+                    add(id) => { root.library-add-song(id); }
+                    open-song(id) => { root.library-open-song(id); }
+                    change-category(id) => { root.library-change-category(id); }
+                    delete-song(id) => { root.library-delete-song(id); }
+                }
+                Rectangle { width: 1px; background: Theme.line; }
+
                 VerticalLayout {
+                    // Presentation summary, or the bar of an opened library song.
                     Rectangle {
-                        height: 40px;
-                        Text {
+                        height: 44px;
+                        background: root.viewing-song != "" ? Theme.accent-soft : transparent;
+                        if root.viewing-song == "": Text {
                             x: 14px;
                             text: root.presentation-summary;
                             vertical-alignment: center;
@@ -371,11 +396,34 @@ export component AppWindow inherits Window {
                             overflow: elide;
                             width: parent.width - 28px;
                         }
+                        if root.viewing-song != "": HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 10px;
+                            spacing: 8px;
+                            Text {
+                                text: "Library song: " + root.viewing-song + " (view only)";
+                                color: Theme.text;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            ThemeButton {
+                                y: 6px;
+                                text: "+ Add to presentation";
+                                clicked => { root.add-viewed-song(); }
+                            }
+                            ThemeButton {
+                                y: 6px;
+                                text: "Back to presentation";
+                                primary: true;
+                                clicked => { root.close-song-view(); keys.focus(); }
+                            }
+                        }
                     }
                     Rectangle { height: 1px; background: Theme.line; }
                     Rectangle {
                         if root.items.length == 0: Text {
-                            text: "No slides yet.\nUse File → Import Text… to add a text file of slides,\nor File → Open… to open a presentation (.opp).";
+                            text: "No slides yet.\nClick a song in the library to add it,\nor use File → Open… to open a presentation (.opp).";
                             horizontal-alignment: center;
                             vertical-alignment: center;
                             color: Theme.muted-text;
@@ -390,13 +438,22 @@ export component AppWindow inherits Window {
                                 padding: 14px;
                                 spacing: 16px;
                                 alignment: start;
-                                for item in root.items: VerticalLayout {
+                                for item[item-index] in root.items: VerticalLayout {
                                     spacing: 8px;
-                                    Text {
-                                        text: item.title;
-                                        font-size: 14px;
-                                        font-weight: 700;
-                                        color: Theme.text;
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        alignment: start;
+                                        Text {
+                                            text: item.title;
+                                            font-size: 14px;
+                                            font-weight: 700;
+                                            color: Theme.text;
+                                            vertical-alignment: center;
+                                        }
+                                        if root.viewing-song == "": IconButton {
+                                            icon: "+";
+                                            clicked => { root.add-item-to-library(item-index); }
+                                        }
                                     }
                                     Rectangle {
                                         height: Math.ceil(item.slides.length / grid.columns) * (grid.card-height + grid.gap);
@@ -406,7 +463,7 @@ export component AppWindow inherits Window {
                                             width: grid.card-width;
                                             height: grid.card-height;
                                             slide: slide;
-                                            live: slide.index == root.live-slide;
+                                            live: root.viewing-song == "" && slide.index == root.live-slide;
                                             clicked => {
                                                 root.slide-clicked(slide.index);
                                                 keys.focus();
@@ -505,7 +562,7 @@ export component AppWindow inherits Window {
                         horizontal-alignment: center;
                     }
                     Text {
-                        text: "Editing slide text and layout is coming in a later phase.";
+                        text: "The slide editor is coming next in this phase.";
                         horizontal-alignment: center;
                         color: Theme.muted-text;
                     }
@@ -520,22 +577,23 @@ export component AppWindow inherits Window {
                     background: Theme.surface;
                     VerticalLayout {
                         padding: 10px;
+                        spacing: 4px;
                         alignment: start;
-                        Rectangle {
-                            height: 32px;
-                            border-radius: 6px;
-                            background: Theme.accent;
-                            Text {
-                                x: 10px;
-                                text: "Displays";
-                                color: Theme.text;
-                                font-weight: 700;
-                                vertical-alignment: center;
-                            }
+                        SidebarEntry {
+                            text: "Displays";
+                            active: root.settings-page == 0;
+                            clicked => { root.settings-page = 0; }
+                        }
+                        SidebarEntry {
+                            text: "Library";
+                            active: root.settings-page == 1;
+                            clicked => { root.settings-page = 1; }
                         }
                     }
                 }
-                VerticalLayout {
+
+                // Displays
+                if root.settings-page == 0: VerticalLayout {
                     padding: 22px;
                     spacing: 8px;
                     alignment: start;
@@ -608,25 +666,117 @@ export component AppWindow inherits Window {
                         Rectangle { height: 1px; background: Theme.line; }
                     }
                 }
+
+                // Library
+                if root.settings-page == 1: ScrollView {
+                    VerticalLayout {
+                        padding: 22px;
+                        spacing: 8px;
+                        alignment: start;
+                        Text {
+                            text: "Library";
+                            font-size: 18px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                        Text {
+                            text: root.library-details;
+                            color: Theme.muted-text;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            ThemeButton {
+                                text: "Import library…";
+                                clicked => { root.library-import(); }
+                            }
+                            ThemeButton {
+                                text: "Export library…";
+                                clicked => { root.library-export(); }
+                            }
+                            ThemeButton {
+                                text: "Clear library…";
+                                danger: true;
+                                clicked => { root.library-clear(); }
+                            }
+                        }
+                        Rectangle { height: 14px; }
+                        Text {
+                            text: "Categories";
+                            font-size: 15px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                        Text {
+                            text: "Each song can be in one category. Deleting a category keeps its songs, with no category.";
+                            color: Theme.muted-text;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            new-name := LineEdit {
+                                placeholder-text: "New category name";
+                                accepted(text) => {
+                                    root.category-create(text);
+                                    self.text = "";
+                                }
+                            }
+                            ThemeButton {
+                                text: "Add category";
+                                primary: true;
+                                enabled: new-name.text != "";
+                                clicked => {
+                                    root.category-create(new-name.text);
+                                    new-name.text = "";
+                                }
+                            }
+                        }
+                        if root.categories.length == 0: Text {
+                            text: "No categories yet.";
+                            color: Theme.muted-text;
+                        }
+                        for category in root.categories: VerticalLayout {
+                            HorizontalLayout {
+                                spacing: 10px;
+                                padding-top: 6px;
+                                padding-bottom: 6px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Text {
+                                        text: category.name;
+                                        color: Theme.text;
+                                        font-weight: 700;
+                                    }
+                                    Text {
+                                        text: category.details;
+                                        color: Theme.muted-text;
+                                        font-size: 12px;
+                                    }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                ThemeButton {
+                                    text: "Rename…";
+                                    clicked => { root.category-rename(category.id); }
+                                }
+                                ThemeButton {
+                                    text: "Delete…";
+                                    clicked => { root.category-delete(category.id); }
+                                }
+                            }
+                            Rectangle { height: 1px; background: Theme.line; }
+                        }
+                    }
+                }
             }
         }
 
         // ----- "Add display" dialog -----
         if root.add-dialog-open: Dialog {
-            Text {
-                text: "Add a display";
-                font-size: 16px;
-                font-weight: 700;
-                color: Theme.text;
-            }
-            Text {
-                text: "Point at a display to see it ringed in red. Choose one, then OK.";
-                wrap: word-wrap;
-                color: Theme.muted-text;
-            }
-            if root.available-displays.length == 0: Text {
+            DialogTitle { text: "Add a display"; }
+            DialogText { text: "Point at a display to see it ringed in red. Choose one, then OK."; }
+            if root.available-displays.length == 0: DialogText {
                 text: "Every connected display is already added.";
-                color: Theme.muted-text;
             }
             for display in root.available-displays: Rectangle {
                 height: 48px;
@@ -671,19 +821,11 @@ export component AppWindow inherits Window {
             }
         }
 
-        // ----- 15-second confirmation -----
+        // ----- 15-second display confirmation -----
         if root.trial-display != "": Dialog {
-            Text {
-                text: "Keep showing on " + root.trial-display + "?";
-                font-size: 16px;
-                font-weight: 700;
-                color: Theme.text;
-                wrap: word-wrap;
-            }
-            Text {
+            DialogTitle { text: "Keep showing on " + root.trial-display + "?"; }
+            DialogText {
                 text: "If you can't see this screen properly, do nothing: the display is removed again in " + root.trial-seconds-left + " seconds.";
-                wrap: word-wrap;
-                color: Theme.muted-text;
             }
             HorizontalLayout {
                 spacing: 10px;
@@ -696,6 +838,122 @@ export component AppWindow inherits Window {
                     text: "Keep";
                     primary: true;
                     clicked => { root.keep-trial-display(); }
+                }
+            }
+        }
+
+        // ----- choose a category -----
+        if root.category-dialog-open: Dialog {
+            DialogTitle { text: root.category-dialog-title; }
+            DialogText { text: root.category-dialog-message; }
+            ScrollView {
+                height: Math.min(240px, (root.category-names.length + 1) * 38px);
+                VerticalLayout {
+                    spacing: 4px;
+                    ChoiceRow {
+                        text: "No category";
+                        chosen: root.category-choice == "" && root.new-category-name == "";
+                        clicked => {
+                            root.category-choice = "";
+                            root.new-category-name = "";
+                        }
+                    }
+                    for name in root.category-names: ChoiceRow {
+                        text: name;
+                        chosen: root.category-choice == name && root.new-category-name == "";
+                        clicked => {
+                            root.category-choice = name;
+                            root.new-category-name = "";
+                        }
+                    }
+                }
+            }
+            LineEdit {
+                placeholder-text: "Or type a new category";
+                text <=> root.new-category-name;
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                ThemeButton {
+                    text: "Cancel";
+                    clicked => { root.category-dialog-answer(false); }
+                }
+                ThemeButton {
+                    text: root.category-dialog-ok;
+                    primary: true;
+                    clicked => { root.category-dialog-answer(true); }
+                }
+            }
+        }
+
+        // ----- same title -----
+        if root.conflict-dialog-open: Dialog {
+            DialogTitle { text: "“" + root.conflict-title + "” is already in the library"; }
+            DialogText {
+                text: "Overwrite replaces the song in the library. Keep both adds this one with a number after its title. Skip leaves the library as it is.";
+            }
+            if root.conflict-remaining > 0: CheckBox {
+                text: "Do this for the other " + root.conflict-remaining + " songs with the same title as one in the library";
+                checked <=> root.conflict-for-all;
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                ThemeButton {
+                    text: "Skip";
+                    clicked => { root.conflict-answer(2); }
+                }
+                ThemeButton {
+                    text: "Keep both";
+                    clicked => { root.conflict-answer(1); }
+                }
+                ThemeButton {
+                    text: "Overwrite";
+                    primary: true;
+                    clicked => { root.conflict-answer(0); }
+                }
+            }
+        }
+
+        // ----- are you sure? -----
+        if root.confirm-dialog-open: Dialog {
+            DialogTitle { text: root.confirm-title; }
+            DialogText { text: root.confirm-message; }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                ThemeButton {
+                    text: "Cancel";
+                    clicked => { root.confirm-answer(false); }
+                }
+                ThemeButton {
+                    text: root.confirm-button;
+                    danger: true;
+                    clicked => { root.confirm-answer(true); }
+                }
+            }
+        }
+
+        // ----- type a name -----
+        if root.name-dialog-open: Dialog {
+            DialogTitle { text: root.name-dialog-title; }
+            LineEdit {
+                text <=> root.name-dialog-value;
+                accepted => { root.name-dialog-answer(true); }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                ThemeButton {
+                    text: "Cancel";
+                    clicked => { root.name-dialog-answer(false); }
+                }
+                ThemeButton {
+                    text: "Save";
+                    primary: true;
+                    enabled: root.name-dialog-value != "";
+                    clicked => { root.name-dialog-answer(true); }
                 }
             }
         }

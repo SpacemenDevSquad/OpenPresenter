@@ -1,15 +1,20 @@
 //! The operator's state and behavior: what's open, what's live, and what
 //! every button and menu item does. Runs on the UI thread only.
 //!
+//! The library sidebar, its dialogs and Settings → Library are in the
+//! `library` submodule.
+//!
 //! The output engine is the single source of truth for what is live
 //! (ADR-0005): buttons and keys send commands, and the UI changes when the
 //! output's events come back. The operator owns the presentation and its
 //! file.
 
+mod library;
+
 use crate::connection::{Link, LinkEvent};
 use crate::previews::{self, Drawn, Previews, Purpose};
 use crate::{AppWindow, ConnectionState, DisplayData, ItemData, SlideData};
-use model::{Presentation, Slide};
+use model::{Item, LibrarySong, Presentation, Slide};
 use protocol::{Command, DisplayInfo, Event, LiveState, OutputState};
 use slint::{ComponentHandle, Model, ModelRc, SharedPixelBuffer, VecModel};
 use std::path::{Path, PathBuf};
@@ -50,6 +55,26 @@ pub struct Controller {
     trial: Option<(String, std::time::Instant)>,
     /// Updates the trial countdown while a display is on trial.
     trial_timer: slint::Timer,
+
+    /// The items the slide grid shows: the presentation's, or an opened
+    /// library song's.
+    shown_items: Vec<Item>,
+    /// The local database (ADR-0008), or why it couldn't be opened.
+    database: Result<database::Database, String>,
+    /// Whether the library sidebar is open.
+    library_open: bool,
+    /// What's typed in the library search box.
+    library_query: String,
+    /// The library's category filter.
+    library_filter: database::CategoryFilter,
+    /// Categories, as last read.
+    categories: Vec<database::Category>,
+    /// A library song opened for viewing, instead of the presentation.
+    viewing: Option<(database::SongId, LibrarySong)>,
+    /// What the open library dialog is for.
+    dialog: Option<library::Pending>,
+    /// Songs waiting to be added to the library.
+    adding: Option<library::AddQueue>,
 }
 
 impl Controller {
@@ -78,6 +103,20 @@ impl Controller {
             slide_models: Vec::new(),
             trial: None,
             trial_timer: slint::Timer::default(),
+            shown_items: Vec::new(),
+            database: database::default_path()
+                .and_then(|path| database::Database::open(&path))
+                .map_err(|error| {
+                    tracing::error!(%error, "could not open the library database");
+                    error.to_string()
+                }),
+            library_open: true,
+            library_query: String::new(),
+            library_filter: database::CategoryFilter::All,
+            categories: Vec::new(),
+            viewing: None,
+            dialog: None,
+            adding: None,
         }
     }
 
@@ -162,9 +201,11 @@ impl Controller {
     // From the UI
     // ---------------------------------------------------------------------
 
-    /// A slide was clicked.
+    /// A slide was clicked. An opened library song is view only.
     pub fn go_to(&self, index: usize) {
-        self.link.send(Command::GoToSlide { index });
+        if self.viewing.is_none() {
+            self.link.send(Command::GoToSlide { index });
+        }
     }
 
     /// Next slide.
@@ -362,37 +403,6 @@ impl Controller {
         }
     }
 
-    /// File → Import Text…: each text file becomes a new item.
-    pub fn file_import_text(&mut self) {
-        let Some(paths) = rfd::FileDialog::new()
-            .set_title("Import text files")
-            .add_filter("Text", &["txt"])
-            .pick_files()
-        else {
-            return;
-        };
-        let mut imported = 0;
-        for path in paths {
-            match presentation_file::import_text(&path) {
-                Ok(item) if item.slides.is_empty() => show_error(
-                    "Nothing to import",
-                    &format!("{} has no slides (it is empty).", path.display()),
-                ),
-                Ok(item) => {
-                    self.presentation.items.push(item);
-                    imported += 1;
-                }
-                Err(error) => show_error("Couldn't import the file", &error.to_string()),
-            }
-        }
-        if imported > 0 {
-            self.unsaved = true;
-            // Keeps the live slide up: new items go at the end.
-            self.send_presentation(true);
-            self.presentation_changed();
-        }
-    }
-
     /// Quit (menu, Cmd+Q, window close). Returns false if the user chose
     /// to keep working.
     pub fn quit(&mut self) -> bool {
@@ -462,9 +472,9 @@ impl Controller {
         }
     }
 
-    /// The item model and row that hold slide `index`.
+    /// The item model and row that hold slide `index` of the grid.
     fn locate(&self, mut index: usize) -> Option<(&Rc<VecModel<SlideData>>, usize)> {
-        for (item, model) in self.presentation.items.iter().zip(&self.slide_models) {
+        for (item, model) in self.shown_items.iter().zip(&self.slide_models) {
             if index < item.slides.len() {
                 return Some((model, index));
             }
@@ -494,16 +504,51 @@ impl Controller {
         });
     }
 
-    /// Rebuilds the slide grid and asks for thumbnails.
+    /// The presentation changed: rebuilds the grid (unless a library song
+    /// is open), the title and the preview.
     fn presentation_changed(&mut self) {
+        if self.viewing.is_none() {
+            self.show_grid();
+        }
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let count = self.presentation.slide_count();
+        let item_count = self.presentation.items.len();
+        ui.set_presentation_summary(
+            match (item_count, count) {
+                (0, _) => String::new(),
+                (1, _) => format!("{} · {count} slides", self.presentation.items[0].title),
+                _ => format!("{item_count} items · {count} slides"),
+            }
+            .into(),
+        );
+        self.show_title();
+        self.show_preview();
+    }
+
+    /// Fills the slide grid with the presentation, or with the opened
+    /// library song, and asks for thumbnails.
+    fn show_grid(&mut self) {
         self.version += 1;
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
+        self.shown_items = match &self.viewing {
+            Some((_, song)) => vec![song.to_item()],
+            None => self.presentation.items.clone(),
+        };
+        ui.set_viewing_song(
+            self.viewing
+                .as_ref()
+                .map(|(_, song)| song.title.clone())
+                .unwrap_or_default()
+                .into(),
+        );
         self.slide_models.clear();
         let mut items = Vec::new();
         let mut index = 0;
-        for item in &self.presentation.items {
+        for item in &self.shown_items {
             let slides: Vec<SlideData> = item
                 .slides
                 .iter()
@@ -535,18 +580,6 @@ impl Controller {
             });
         }
         ui.set_items(ModelRc::new(VecModel::from(items)));
-        let count = self.presentation.slide_count();
-        let item_count = self.presentation.items.len();
-        ui.set_presentation_summary(
-            match (item_count, count) {
-                (0, _) => String::new(),
-                (1, _) => format!("{} · {count} slides", self.presentation.items[0].title),
-                _ => format!("{item_count} items · {count} slides"),
-            }
-            .into(),
-        );
-        self.show_title();
-        self.show_preview();
     }
 
     fn show_title(&self) {

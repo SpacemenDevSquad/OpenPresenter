@@ -37,7 +37,7 @@ mod ui {
     )]
     slint::include_modules!();
 }
-use ui::{AppWindow, ConnectionState, DisplayData, ItemData, SlideData};
+use ui::{AppWindow, CategoryRow, ConnectionState, DisplayData, ItemData, LibraryRow, SlideData};
 
 use anyhow::Context;
 use controller::Controller;
@@ -178,6 +178,31 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
         })
     });
     ui.on_file_import_text(|| with_controller(|c| c.file_import_text()));
+    ui.on_library_toggle(|| with_controller(|c| c.toggle_library()));
+    ui.on_library_searched(|query| with_controller(|c| c.library_searched(&query)));
+    ui.on_library_filter_changed(|index| {
+        with_controller(|c| c.library_filter_changed(usize::try_from(index).unwrap_or_default()))
+    });
+    ui.on_library_add_song(|id| with_controller(|c| c.add_library_song(i64::from(id))));
+    ui.on_library_open_song(|id| with_controller(|c| c.open_library_song(i64::from(id))));
+    ui.on_library_change_category(|id| with_controller(|c| c.change_song_category(i64::from(id))));
+    ui.on_library_delete_song(|id| with_controller(|c| c.delete_library_song(i64::from(id))));
+    ui.on_close_song_view(|| with_controller(|c| c.close_song_view()));
+    ui.on_add_viewed_song(|| with_controller(|c| c.add_viewed_song()));
+    ui.on_add_item_to_library(|index| {
+        with_controller(|c| c.add_item_to_library(usize::try_from(index).unwrap_or_default()))
+    });
+    ui.on_library_import(|| with_controller(|c| c.import_library()));
+    ui.on_library_export(|| with_controller(|c| c.export_library()));
+    ui.on_library_clear(|| with_controller(|c| c.clear_library()));
+    ui.on_category_create(|name| with_controller(|c| c.create_category(&name)));
+    ui.on_category_rename(|id| with_controller(|c| c.rename_category(i64::from(id))));
+    ui.on_category_delete(|id| with_controller(|c| c.delete_category(i64::from(id))));
+    ui.on_category_dialog_answer(|ok| with_controller(|c| c.category_dialog_answer(ok)));
+    ui.on_conflict_answer(|choice| with_controller(|c| c.conflict_answer(choice)));
+    ui.on_confirm_answer(|confirmed| with_controller(|c| c.confirm_answer(confirmed)));
+    ui.on_name_dialog_answer(|ok| with_controller(|c| c.name_dialog_answer(ok)));
+    with_controller(|c| c.start_library());
     ui.on_quit_requested(|| {
         let mut quit = false;
         with_controller(|c| quit = c.quit());

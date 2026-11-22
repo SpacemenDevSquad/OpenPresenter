@@ -1,0 +1,135 @@
+// The library sidebar on the left of the Show tab (ADR-0008): search,
+// category filter and the song list. It expands and collapses.
+//
+// A click on a song adds it to the open presentation. Right-click offers
+// Open (view it from the library), Change category and Delete.
+
+import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
+import { Theme, IconButton, SectionTitle } from "theme.slint";
+
+export struct LibraryRow {
+    id: int,
+    title: string,
+    category: string,
+}
+
+export component LibrarySidebar inherits Rectangle {
+    in property <bool> open;
+    in property <[LibraryRow]> songs;
+    // "All songs", "No category", then each category.
+    in property <[string]> filters;
+    in-out property <int> filter-index;
+    in-out property <string> search-text;
+    // For example "128 songs", or why the library isn't available.
+    in property <string> summary;
+    callback toggle();
+    callback search(string);
+    callback filter-changed(int);
+    callback add(int);
+    callback open-song(int);
+    callback change-category(int);
+    callback delete-song(int);
+
+    width: root.open ? 280px : 36px;
+    background: Theme.surface;
+
+    if !root.open: VerticalLayout {
+        padding-top: 10px;
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            IconButton {
+                icon: "›";
+                clicked => { root.toggle(); }
+            }
+        }
+    }
+
+    if root.open: VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+        HorizontalLayout {
+            SectionTitle {
+                text: "LIBRARY";
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            IconButton {
+                icon: "‹";
+                clicked => { root.toggle(); }
+            }
+        }
+        LineEdit {
+            placeholder-text: "Search titles and lyrics";
+            text <=> root.search-text;
+            edited(text) => { root.search(text); }
+        }
+        ComboBox {
+            model: root.filters;
+            current-index <=> root.filter-index;
+            selected => { root.filter-changed(self.current-index); }
+        }
+        Text {
+            text: root.summary;
+            color: Theme.muted-text;
+            font-size: 11px;
+        }
+        ListView {
+            vertical-stretch: 1;
+            for song in root.songs: ContextMenuArea {
+                // The menu area has no size of its own; the list needs one.
+                height: 44px;
+                Menu {
+                    MenuItem {
+                        title: "Open";
+                        activated => { root.open-song(song.id); }
+                    }
+                    MenuItem {
+                        title: "Change category…";
+                        activated => { root.change-category(song.id); }
+                    }
+                    MenuSeparator {}
+                    MenuItem {
+                        title: "Delete…";
+                        activated => { root.delete-song(song.id); }
+                    }
+                }
+                row := Rectangle {
+                    y: 1px;
+                    height: 42px;
+                    border-radius: 6px;
+                    background: touch.has-hover ? Theme.surface-raised : transparent;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 6px;
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: song.title;
+                                color: Theme.text;
+                                overflow: elide;
+                            }
+                            if song.category != "": Text {
+                                text: song.category;
+                                color: Theme.muted-text;
+                                font-size: 11px;
+                                overflow: elide;
+                            }
+                        }
+                        // Shows on hover that a click adds the song.
+                        Text {
+                            text: touch.has-hover ? "+" : "";
+                            color: Theme.accent-violet;
+                            font-size: 16px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                            horizontal-stretch: 0;
+                        }
+                    }
+                    touch := TouchArea { clicked => { root.add(song.id); } }
+                }
+            }
+        }
+    }
+}

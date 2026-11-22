@@ -1,0 +1,144 @@
+// Colours and small shared controls for the operator window.
+//
+// Mostly black, with highlights in the app icon's gradient (logo.svg:
+// #3B6BFF blue to #8B5CF6 violet). Red is kept for "live" and for warnings.
+
+export global Theme {
+    out property <color> background: #0B0B10;
+    out property <color> surface: #14141C;
+    out property <color> surface-raised: #1D1D28;
+    out property <color> text: #F2F2F7;
+    out property <color> muted-text: #9A9AB2;
+    out property <color> line: #FFFFFF14;
+    out property <color> accent-blue: #3B6BFF;
+    out property <color> accent-violet: #8B5CF6;
+    // The logo gradient, for selected and primary things.
+    out property <brush> accent: @linear-gradient(135deg, #3B6BFF 0%, #8B5CF6 100%);
+    out property <brush> accent-hover: @linear-gradient(135deg, #5480FF 0%, #9D74F8 100%);
+    out property <brush> accent-pressed: @linear-gradient(135deg, #2F59DB 0%, #7647E0 100%);
+    // A faint version of the gradient, for a selected row.
+    out property <brush> accent-soft: @linear-gradient(135deg, #3B6BFF40 0%, #8B5CF640 100%);
+    out property <color> live: #E5484D;
+}
+
+// A button. `primary` fills it with the logo gradient; `danger` makes it
+// red, for things that delete.
+export component ThemeButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> danger;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 32px;
+    min-width: label.preferred-width + 28px;
+    border-radius: 6px;
+    background: !root.enabled ? Theme.surface.with-alpha(0.5)
+        : root.danger ? (touch.has-hover ? Theme.live.brighter(0.15) : Theme.live)
+        : root.primary ? (touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent)
+        : (touch.has-hover ? Theme.surface-raised : Theme.surface);
+    border-width: root.primary || root.danger ? 0px : 1px;
+    border-color: Theme.line;
+    label := Text {
+        text: root.text;
+        color: root.enabled ? Theme.text : Theme.muted-text.with-alpha(0.5);
+        font-weight: root.primary || root.danger ? 700 : 400;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+// A small square button with one symbol, such as + or ‹.
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    callback clicked();
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.surface-raised : transparent;
+    Text {
+        text: root.icon;
+        color: touch.has-hover ? Theme.text : Theme.muted-text;
+        font-size: 15px;
+        font-weight: 700;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component TabButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked();
+    height: 34px;
+    width: label.preferred-width + 36px;
+    border-radius: 6px;
+    background: root.active ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
+    label := Text {
+        text: root.text;
+        font-weight: root.active ? 700 : 400;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// An entry in a sidebar list of categories (Settings).
+export component SidebarEntry inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked();
+    height: 32px;
+    border-radius: 6px;
+    background: root.active ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
+    Text {
+        x: 10px;
+        text: root.text;
+        color: Theme.text;
+        font-weight: root.active ? 700 : 400;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component SectionTitle inherits Text {
+    font-size: 11px;
+    font-weight: 700;
+    color: Theme.muted-text;
+}
+
+// A dimmed backdrop that swallows clicks, with a centred dialog card.
+export component Dialog inherits Rectangle {
+    in property <length> card-width: 440px;
+    background: #000000a0;
+    TouchArea {}
+    card := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.card-width;
+        height: content.preferred-height;
+        background: Theme.surface;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.line;
+        content := VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            @children
+        }
+    }
+}
+
+export component DialogTitle inherits Text {
+    font-size: 16px;
+    font-weight: 700;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+export component DialogText inherits Text {
+    color: Theme.muted-text;
+    wrap: word-wrap;
+}
