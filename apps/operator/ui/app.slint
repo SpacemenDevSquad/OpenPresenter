@@ -1,0 +1,520 @@
+// OpenPresenter operator window (Phase 3, ADR-0005).
+//
+// Three tabs:
+//   Show      slide previews (click or keys to go live), Clear/Black, and a
+//             right sidebar with an output preview and a Macros area.
+//   Edit      placeholder until Phase 4.
+//   Settings  categories in a right sidebar; "Displays" assigns displays.
+//
+// All state lives in Rust; this file only lays it out and reports clicks.
+
+import { Button, CheckBox, ScrollView, Palette } from "std-widgets.slint";
+
+export struct SlideData {
+    // Slide number across the whole presentation (0-based).
+    index: int,
+    text: string,
+    thumbnail: image,
+    has-thumbnail: bool,
+}
+
+export struct ItemData {
+    title: string,
+    slides: [SlideData],
+}
+
+export struct DisplayData {
+    label: string,
+    details: string,
+    assigned: bool,
+    connected: bool,
+}
+
+export enum ConnectionState { connecting, connected, reconnecting, failed }
+
+component TabButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked();
+    height: 34px;
+    width: label.preferred-width + 36px;
+    border-radius: 6px;
+    background: root.active ? Palette.control-background : transparent;
+    border-width: root.active ? 1px : 0px;
+    border-color: Palette.border;
+    label := Text {
+        text: root.text;
+        font-weight: root.active ? 700 : 400;
+        color: root.active ? Palette.foreground : Palette.foreground.with-alpha(0.65);
+        vertical-alignment: center;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component SlideCard inherits Rectangle {
+    in property <SlideData> slide;
+    in property <bool> live;
+    callback clicked();
+    background: black;
+    border-radius: 5px;
+    border-width: root.live ? 3px : 1px;
+    border-color: root.live ? #d93636 : Palette.border;
+    clip: true;
+    if root.slide.has-thumbnail: Image {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        source: root.slide.thumbnail;
+        image-fit: contain;
+    }
+    if !root.slide.has-thumbnail: Text {
+        text: root.slide.text;
+        color: white;
+        font-size: 9px;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        width: parent.width - 12px;
+    }
+    Text {
+        x: 6px;
+        y: parent.height - self.height - 3px;
+        text: root.slide.index + 1;
+        color: #aaaaaa;
+        font-size: 10px;
+    }
+    if root.live: Rectangle {
+        x: parent.width - self.width - 6px;
+        y: 5px;
+        width: live-text.preferred-width + 10px;
+        height: live-text.preferred-height + 2px;
+        background: #d93636;
+        border-radius: 3px;
+        live-text := Text {
+            text: "LIVE";
+            color: white;
+            font-size: 9px;
+            font-weight: 700;
+        }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component SectionTitle inherits Text {
+    font-size: 11px;
+    font-weight: 700;
+    color: Palette.foreground.with-alpha(0.6);
+}
+
+export component AppWindow inherits Window {
+    title: root.window-title;
+    preferred-width: 1100px;
+    preferred-height: 720px;
+    min-width: 720px;
+    min-height: 480px;
+    background: Palette.background;
+    forward-focus: keys;
+
+    // ----- state set from Rust -----
+    in property <string> window-title: "OpenPresenter";
+    in property <string> presentation-summary;
+    in property <[ItemData]> items;
+    in property <int> live-slide: -1;
+    in property <bool> clear-on;
+    in property <bool> black-on;
+    in property <ConnectionState> connection;
+    in property <string> connection-detail;
+    in property <image> preview-image;
+    // True when preview-image shows a slide; false shows a black box with
+    // preview-message (empty when the output is simply black).
+    in property <bool> has-preview: false;
+    in property <string> preview-message;
+    in property <string> preview-label;
+    in property <float> preview-aspect: 16 / 9;
+    in property <[DisplayData]> displays;
+    in-out property <int> current-tab: 0;
+
+    // ----- actions reported to Rust -----
+    callback file-new();
+    callback file-open();
+    callback file-save();
+    callback file-save-as();
+    callback file-import-text();
+    callback quit-requested();
+    callback slide-clicked(int);
+    callback next();
+    callback previous();
+    callback toggle-clear();
+    callback toggle-black();
+    callback preview-previous();
+    callback preview-next();
+    callback assign-display(string, bool);
+
+    MenuBar {
+        Menu {
+            title: "File";
+            MenuItem {
+                title: "New";
+                shortcut: @keys(Control + N);
+                activated => { root.file-new(); }
+            }
+            MenuItem {
+                title: "Open…";
+                shortcut: @keys(Control + O);
+                activated => { root.file-open(); }
+            }
+            MenuSeparator {}
+            MenuItem {
+                title: "Save";
+                shortcut: @keys(Control + S);
+                activated => { root.file-save(); }
+            }
+            MenuItem {
+                title: "Save As…";
+                shortcut: @keys(Control + Shift + S);
+                activated => { root.file-save-as(); }
+            }
+            MenuSeparator {}
+            MenuItem {
+                title: "Import Text…";
+                shortcut: @keys(Control + I);
+                activated => { root.file-import-text(); }
+            }
+            MenuSeparator {}
+            MenuItem {
+                title: "Quit OpenPresenter";
+                role: quit;
+                activated => { root.quit-requested(); }
+            }
+        }
+        Menu {
+            title: "View";
+            MenuItem {
+                title: "Show";
+                shortcut: @keys(Control + "1");
+                activated => { root.current-tab = 0; keys.focus(); }
+            }
+            MenuItem {
+                title: "Edit";
+                shortcut: @keys(Control + "2");
+                activated => { root.current-tab = 1; }
+            }
+            MenuItem {
+                title: "Settings";
+                shortcut: @keys(Control + "3");
+                activated => { root.current-tab = 2; }
+            }
+        }
+    }
+
+    // Live-control keys, active while the Show tab is open.
+    keys := FocusScope {
+    key-pressed(event) => {
+        if (root.current-tab != 0) {
+            return reject;
+        }
+        if (event.text == Key.RightArrow || event.text == Key.PageDown || event.text == " ") {
+            root.next();
+            return accept;
+        }
+        if (event.text == Key.LeftArrow || event.text == Key.PageUp) {
+            root.previous();
+            return accept;
+        }
+        if (event.text == "c" || event.text == "C") {
+            root.toggle-clear();
+            return accept;
+        }
+        if (event.text == "b" || event.text == "B" || event.text == ".") {
+            root.toggle-black();
+            return accept;
+        }
+        return reject;
+    }
+
+    VerticalLayout {
+        // ----- tab bar -----
+        Rectangle {
+            height: 46px;
+            background: Palette.alternate-background;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 14px;
+                spacing: 4px;
+                alignment: start;
+                TabButton {
+                    y: 6px;
+                    text: "Show";
+                    active: root.current-tab == 0;
+                    clicked => { root.current-tab = 0; keys.focus(); }
+                }
+                TabButton {
+                    y: 6px;
+                    text: "Edit";
+                    active: root.current-tab == 1;
+                    clicked => { root.current-tab = 1; }
+                }
+                TabButton {
+                    y: 6px;
+                    text: "Settings";
+                    active: root.current-tab == 2;
+                    clicked => { root.current-tab = 2; }
+                }
+            }
+            HorizontalLayout {
+                x: parent.width - self.width - 16px;
+                spacing: 6px;
+                alignment: end;
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 9px;
+                    height: 9px;
+                    border-radius: 4.5px;
+                    background: root.connection == ConnectionState.connected ? #24a148
+                        : root.connection == ConnectionState.failed ? #d93636 : #e0a100;
+                }
+                Text {
+                    vertical-alignment: center;
+                    font-size: 12px;
+                    color: Palette.foreground.with-alpha(0.7);
+                    text: root.connection == ConnectionState.connected ? "Output connected"
+                        : root.connection == ConnectionState.connecting ? "Starting output…"
+                        : root.connection == ConnectionState.reconnecting ? "Reconnecting to output…"
+                        : "Output problem: " + root.connection-detail;
+                }
+            }
+        }
+        Rectangle { height: 1px; background: Palette.border; }
+
+        // ----- Show -----
+        if root.current-tab == 0: HorizontalLayout {
+            VerticalLayout {
+                // toolbar
+                Rectangle {
+                    height: 48px;
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 8px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.presentation-summary;
+                            vertical-alignment: center;
+                            color: Palette.foreground.with-alpha(0.65);
+                            overflow: elide;
+                        }
+                        Button {
+                            horizontal-stretch: 0;
+                            width: 90px;
+                            text: "Clear";
+                            primary: root.clear-on;
+                            clicked => { root.toggle-clear(); keys.focus(); }
+                        }
+                        Button {
+                            horizontal-stretch: 0;
+                            width: 90px;
+                            text: "Black";
+                            primary: root.black-on;
+                            clicked => { root.toggle-black(); keys.focus(); }
+                        }
+                    }
+                }
+                Rectangle { height: 1px; background: Palette.border; }
+
+                Rectangle {
+                    if root.items.length == 0: Text {
+                        text: "No slides yet.\nUse File → Import Text… to add a text file of slides,\nor File → Open… to open a presentation (.opp).";
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        color: Palette.foreground.with-alpha(0.55);
+                    }
+
+                    ScrollView {
+                        visible: root.items.length > 0;
+                        grid := VerticalLayout {
+                            property <length> card-width: 180px;
+                            property <length> card-height: self.card-width * 9 / 16;
+                            property <length> gap: 12px;
+                            property <int> columns: Math.max(1, Math.floor((self.width - 28px + self.gap) / (self.card-width + self.gap)));
+                            padding: 14px;
+                            spacing: 16px;
+                            alignment: start;
+                            for item in root.items: VerticalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: item.title;
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                }
+                                Rectangle {
+                                    height: Math.ceil(item.slides.length / grid.columns) * (grid.card-height + grid.gap);
+                                    for slide[position] in item.slides: SlideCard {
+                                        x: Math.mod(position, grid.columns) * (grid.card-width + grid.gap);
+                                        y: Math.floor(position / grid.columns) * (grid.card-height + grid.gap);
+                                        width: grid.card-width;
+                                        height: grid.card-height;
+                                        slide: slide;
+                                        live: slide.index == root.live-slide;
+                                        clicked => {
+                                            root.slide-clicked(slide.index);
+                                            keys.focus();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { width: 1px; background: Palette.border; }
+
+            // right sidebar
+            VerticalLayout {
+                width: 280px;
+                VerticalLayout {
+                    vertical-stretch: 0;
+                    padding: 14px;
+                    spacing: 10px;
+                    SectionTitle { text: "OUTPUT PREVIEW"; }
+                    Rectangle {
+                        height: (280px - 28px) / root.preview-aspect;
+                        background: black;
+                        border-radius: 5px;
+                        clip: true;
+                        if root.has-preview: Image {
+                            width: parent.width;
+                            height: parent.height;
+                            source: root.preview-image;
+                            image-fit: contain;
+                        }
+                        if !root.has-preview: Text {
+                            text: root.preview-message;
+                            color: #888888;
+                            font-size: 11px;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        height: 32px;
+                        Button {
+                            text: "◀";
+                            width: 36px;
+                            clicked => { root.preview-previous(); keys.focus(); }
+                        }
+                        Text {
+                            text: root.preview-label;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            font-size: 12px;
+                            overflow: elide;
+                        }
+                        Button {
+                            text: "▶";
+                            width: 36px;
+                            clicked => { root.preview-next(); keys.focus(); }
+                        }
+                    }
+                }
+                Rectangle { height: 1px; background: Palette.border; }
+                VerticalLayout {
+                    vertical-stretch: 1;
+                    padding: 14px;
+                    spacing: 10px;
+                    SectionTitle { text: "MACROS"; }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        border-width: 1px;
+                        border-color: Palette.border;
+                        border-radius: 8px;
+                        Text {
+                            text: "Coming soon";
+                            color: Palette.foreground.with-alpha(0.5);
+                        }
+                    }
+                }
+            }
+        }
+
+        // ----- Edit -----
+        if root.current-tab == 1: Rectangle {
+            VerticalLayout {
+                alignment: center;
+                spacing: 6px;
+                Text {
+                    text: "Edit";
+                    font-size: 18px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "Editing slide text and layout is coming in a later phase.";
+                    horizontal-alignment: center;
+                    color: Palette.foreground.with-alpha(0.6);
+                }
+            }
+        }
+
+        // ----- Settings -----
+        if root.current-tab == 2: HorizontalLayout {
+            VerticalLayout {
+                padding: 22px;
+                spacing: 6px;
+                alignment: start;
+                Text {
+                    text: "Displays";
+                    font-size: 18px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: "Tick a display to show the output on it (the \"Audience\" screen). Changes apply within a second.";
+                    wrap: word-wrap;
+                    color: Palette.foreground.with-alpha(0.65);
+                }
+                Rectangle { height: 8px; }
+                if root.displays.length == 0: Text {
+                    text: root.connection == ConnectionState.connected ? "No displays found." : "Waiting for the output engine…";
+                    color: Palette.foreground.with-alpha(0.55);
+                }
+                for display in root.displays: VerticalLayout {
+                    HorizontalLayout {
+                        spacing: 12px;
+                        padding-top: 6px;
+                        padding-bottom: 6px;
+                        CheckBox {
+                            text: display.label;
+                            checked: display.assigned;
+                            toggled => { root.assign-display(display.label, self.checked); }
+                        }
+                        Text {
+                            text: display.details;
+                            vertical-alignment: center;
+                            horizontal-alignment: right;
+                            color: Palette.foreground.with-alpha(0.6);
+                        }
+                    }
+                    Rectangle { height: 1px; background: Palette.border; }
+                }
+            }
+            Rectangle { width: 1px; background: Palette.border; }
+            VerticalLayout {
+                width: 200px;
+                padding: 10px;
+                alignment: start;
+                Rectangle {
+                    height: 32px;
+                    border-radius: 6px;
+                    background: Palette.accent-background;
+                    Text {
+                        x: 10px;
+                        text: "Displays";
+                        color: Palette.accent-foreground;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+    }
+}

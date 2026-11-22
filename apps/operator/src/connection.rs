@@ -1,0 +1,250 @@
+//! The operator's link to the output engine (ADR-0005).
+//!
+//! A background thread keeps the link up, so the UI never waits on the
+//! socket:
+//! - it connects to the output engine, **starting it** if nothing answers;
+//! - it says hello, and reports the output's state ([`LinkEvent::Welcome`])
+//!   and every later event;
+//! - if the link drops (the output crashed), it reports `Reconnecting`,
+//!   starts the output again and reconnects;
+//! - [`Link::shutdown`] sends `Shutdown` so the output closes with the
+//!   operator.
+//!
+//! The output engine is started in its own process group, so it is not
+//! killed along with the operator (for example by Ctrl+C in a terminal or a
+//! crash): the projector must keep showing.
+
+use protocol::{ClientMessage, Command, Event, OutputState, PROTOCOL_VERSION, ServerMessage};
+use std::path::PathBuf;
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+/// How long to wait between connection attempts.
+const RETRY_INTERVAL: Duration = Duration::from_millis(250);
+
+/// Don't start the output engine again sooner than this after the last try,
+/// so a starting engine gets time to open its socket.
+const RESTART_INTERVAL: Duration = Duration::from_secs(3);
+
+/// What the link reports to the UI.
+#[derive(Debug)]
+pub enum LinkEvent {
+    /// Trying to reach the output engine for the first time.
+    Connecting,
+    /// Connected: the output's full current state.
+    Welcome(Box<OutputState>),
+    /// Something changed in the output.
+    Event(Event),
+    /// The link dropped; trying to restart and reconnect.
+    Reconnecting,
+    /// The output engine can't be used (wrong version, or it can't be
+    /// started). The message is for the user.
+    Failed(String),
+}
+
+/// Messages from the UI thread to the link thread.
+enum Outgoing {
+    Command(Command),
+    Shutdown(mpsc::Sender<()>),
+}
+
+/// Handle to the link thread.
+pub struct Link {
+    outgoing: mpsc::Sender<Outgoing>,
+}
+
+impl Link {
+    /// Starts the link thread. `report` is called on that thread with every
+    /// [`LinkEvent`]; it should hand them to the UI thread.
+    pub fn start(
+        output_arguments: Vec<String>,
+        report: impl Fn(LinkEvent) + Send + Clone + 'static,
+    ) -> std::io::Result<Self> {
+        let (outgoing, incoming) = mpsc::channel();
+        thread::Builder::new()
+            .name("output-link".into())
+            .spawn(move || run(&output_arguments, &incoming, &report))?;
+        Ok(Self { outgoing })
+    }
+
+    /// Sends a command. Commands sent while disconnected are dropped: the
+    /// UI resends what matters after reconnecting.
+    pub fn send(&self, command: Command) {
+        let _ = self.outgoing.send(Outgoing::Command(command));
+    }
+
+    /// Closes the output engine and waits (briefly) until the message is
+    /// on its way.
+    pub fn shutdown(&self) {
+        let (done, finished) = mpsc::channel();
+        if self.outgoing.send(Outgoing::Shutdown(done)).is_ok() {
+            let _ = finished.recv_timeout(Duration::from_secs(2));
+        }
+    }
+}
+
+/// Where the output engine binary is: next to the operator's own.
+fn output_engine_path() -> std::io::Result<PathBuf> {
+    let operator = std::env::current_exe()?;
+    let folder = operator
+        .parent()
+        .ok_or_else(|| std::io::Error::other("the operator's folder is unknown"))?;
+    Ok(folder.join(format!(
+        "openpresenter-output{}",
+        std::env::consts::EXE_SUFFIX
+    )))
+}
+
+/// Starts the output engine in its own process group, with its log going
+/// to a file in the temporary folder.
+fn start_output_engine(arguments: &[String]) -> std::io::Result<()> {
+    let path = output_engine_path()?;
+    let log_path = std::env::temp_dir().join("openpresenter-output.log");
+    let log = std::fs::File::create(&log_path)?;
+    let mut command = std::process::Command::new(&path);
+    command
+        .args(arguments)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(log);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // Own process group: a Ctrl+C or crash of the operator doesn't
+        // reach the output.
+        command.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NEW_PROCESS_GROUP: same reason as above.
+        command.creation_flags(0x0000_0200);
+    }
+    command.spawn().map_err(|error| {
+        std::io::Error::new(
+            error.kind(),
+            format!("could not start {}: {error}", path.display()),
+        )
+    })?;
+    tracing::info!(log = %log_path.display(), "started the output engine");
+    Ok(())
+}
+
+fn run(
+    output_arguments: &[String],
+    incoming: &mpsc::Receiver<Outgoing>,
+    report: &(impl Fn(LinkEvent) + Clone + Send + 'static),
+) {
+    let socket = ipc::SocketName::for_current_user();
+    let mut last_start: Option<Instant> = None;
+    report(LinkEvent::Connecting);
+
+    loop {
+        // ----- connect, starting the output engine if needed -----
+        let (mut reader, mut writer) = match ipc::connect(&socket) {
+            Ok(pair) => pair,
+            Err(_) => {
+                if last_start.is_none_or(|started| started.elapsed() >= RESTART_INTERVAL) {
+                    last_start = Some(Instant::now());
+                    if let Err(error) = start_output_engine(output_arguments) {
+                        tracing::error!(%error, "could not start the output engine");
+                        report(LinkEvent::Failed(error.to_string()));
+                    }
+                }
+                // Meanwhile, still honour a shutdown request.
+                match incoming.recv_timeout(RETRY_INTERVAL) {
+                    Ok(Outgoing::Shutdown(done)) => {
+                        let _ = done.send(());
+                        return;
+                    }
+                    Ok(Outgoing::Command(_)) | Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                }
+                continue;
+            }
+        };
+
+        // ----- handshake -----
+        let hello = ClientMessage::Hello {
+            protocol_version: PROTOCOL_VERSION,
+            client: "operator".into(),
+        };
+        if writer.write(&hello).is_err() {
+            continue;
+        }
+        match reader.read::<ServerMessage>() {
+            Ok(Some(ServerMessage::Welcome { state, .. })) => {
+                tracing::info!("connected to the output engine");
+                report(LinkEvent::Welcome(state));
+            }
+            Ok(Some(ServerMessage::Rejected { reason, .. })) => {
+                tracing::error!(%reason, "the output engine refused the connection");
+                report(LinkEvent::Failed(reason));
+                // Retrying won't help until the user installs matching
+                // versions; wait for shutdown.
+                wait_for_shutdown(incoming);
+                return;
+            }
+            _ => continue,
+        }
+
+        // ----- connected: one thread reads events, this one sends -----
+        let (lost, lost_signal) = mpsc::channel::<()>();
+        let events_report = report.clone();
+        let reader_thread = thread::Builder::new()
+            .name("output-link-reader".into())
+            .spawn(move || {
+                loop {
+                    match reader.read::<ServerMessage>() {
+                        Ok(Some(ServerMessage::Event(event))) => {
+                            events_report(LinkEvent::Event(event))
+                        }
+                        Ok(Some(_)) => {}
+                        Ok(None) | Err(_) => break,
+                    }
+                }
+                let _ = lost.send(());
+            });
+        if reader_thread.is_err() {
+            continue;
+        }
+
+        loop {
+            if lost_signal.try_recv().is_ok() {
+                break;
+            }
+            match incoming.recv_timeout(RETRY_INTERVAL) {
+                Ok(Outgoing::Command(command)) => {
+                    if writer.write(&ClientMessage::Command(command)).is_err() {
+                        break;
+                    }
+                }
+                Ok(Outgoing::Shutdown(done)) => {
+                    let _ = writer.write(&ClientMessage::Command(Command::Shutdown));
+                    let _ = done.send(());
+                    return;
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                // The UI is gone without asking for a shutdown (a crash):
+                // leave the output running.
+                Err(mpsc::RecvTimeoutError::Disconnected) => return,
+            }
+        }
+
+        // ----- lost the output engine: restart it -----
+        tracing::warn!("lost the output engine; restarting it");
+        report(LinkEvent::Reconnecting);
+        // Allow an immediate restart: it's been running fine until now.
+        last_start = None;
+    }
+}
+
+fn wait_for_shutdown(incoming: &mpsc::Receiver<Outgoing>) {
+    while let Ok(message) = incoming.recv() {
+        if let Outgoing::Shutdown(done) = message {
+            let _ = done.send(());
+            return;
+        }
+    }
+}

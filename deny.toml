@@ -29,6 +29,12 @@ allow = [
     # BSD Zero Clause: public-domain-equivalent, no conditions. Used by two
     # small dependencies of `interprocess` (approved by the owner, Phase 3).
     "0BSD",
+    # Boost Software License: permissive. Used by clipboard-win and
+    # error-code, Windows clipboard support in Slint (approved, Phase 3).
+    "BSL-1.0",
+    # Public-domain dedication. Used by ksni, Linux tray support in Slint
+    # (approved, Phase 3).
+    "Unlicense",
 ]
 
 [licenses.private]

@@ -1,0 +1,684 @@
+//! The operator's state and behavior: what's open, what's live, and what
+//! every button and menu item does. Runs on the UI thread only.
+//!
+//! The output engine is the single source of truth for what is live
+//! (ADR-0005): buttons and keys send commands, and the UI changes when the
+//! output's events come back. The operator owns the presentation and its
+//! file.
+
+use crate::connection::{Link, LinkEvent};
+use crate::previews::{self, Drawn, Previews, Purpose};
+use crate::{AppWindow, ConnectionState, DisplayData, ItemData, SlideData};
+use model::{Presentation, Slide};
+use protocol::{Command, DisplayInfo, Event, LiveState, OutputState};
+use slint::{ComponentHandle, Model, ModelRc, SharedPixelBuffer, VecModel};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+/// Size of the grid images (16:9).
+const THUMBNAIL_SIZE: (u32, u32) = (320, 180);
+
+/// Width of the sidebar's output preview image.
+const PREVIEW_WIDTH: u32 = 512;
+
+/// The screen that display checkboxes put displays on (ADR-0004). Named
+/// screens beyond this one come with per-screen content, later.
+const AUDIENCE_SCREEN: &str = "Audience";
+
+/// Name sent for a presentation that hasn't been saved yet.
+const UNTITLED: &str = "Untitled";
+
+/// Everything the operator knows.
+pub struct Controller {
+    ui: slint::Weak<AppWindow>,
+    link: Link,
+    previews: Previews,
+
+    file: Option<PathBuf>,
+    presentation: Presentation,
+    /// Bumped whenever the presentation changes, for thumbnails.
+    version: u64,
+    unsaved: bool,
+    live: LiveState,
+    displays: Vec<DisplayInfo>,
+    /// The display shown in the sidebar preview.
+    preview_display: Option<String>,
+    preview_serial: u64,
+    /// True after the first connection to the output engine.
+    connected_before: bool,
+    /// A file from the command line, opened once connected.
+    file_to_open: Option<PathBuf>,
+    /// One model per item, so thumbnails can be filled in as they arrive.
+    slide_models: Vec<Rc<VecModel<SlideData>>>,
+}
+
+impl Controller {
+    /// Creates the controller. `file_to_open` is opened once the output
+    /// engine is connected.
+    pub fn new(
+        ui: &AppWindow,
+        link: Link,
+        previews: Previews,
+        file_to_open: Option<PathBuf>,
+    ) -> Self {
+        Self {
+            ui: ui.as_weak(),
+            link,
+            previews,
+            file: None,
+            presentation: Presentation::default(),
+            version: 0,
+            unsaved: false,
+            live: LiveState::default(),
+            displays: Vec::new(),
+            preview_display: None,
+            preview_serial: 0,
+            connected_before: false,
+            file_to_open,
+            slide_models: Vec::new(),
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // From the output engine
+    // ---------------------------------------------------------------------
+
+    /// Handles a message from the link thread.
+    pub fn link_event(&mut self, event: LinkEvent) {
+        match event {
+            LinkEvent::Connecting => self.set_connection(ConnectionState::Connecting, ""),
+            LinkEvent::Reconnecting => self.set_connection(ConnectionState::Reconnecting, ""),
+            LinkEvent::Failed(message) => self.set_connection(ConnectionState::Failed, &message),
+            LinkEvent::Welcome(state) => self.welcome(*state),
+            LinkEvent::Event(Event::PresentationChanged { name, presentation }) => {
+                // Usually our own presentation coming back; another client
+                // (later, a remote) may also have loaded one.
+                if presentation != self.presentation {
+                    self.adopt(&name, presentation);
+                }
+            }
+            LinkEvent::Event(Event::LiveChanged(live)) => {
+                self.live = live;
+                self.show_live();
+            }
+            LinkEvent::Event(Event::DisplaysChanged { displays }) => {
+                self.displays = displays;
+                self.show_displays();
+            }
+        }
+    }
+
+    fn welcome(&mut self, state: OutputState) {
+        self.set_connection(ConnectionState::Connected, "");
+        self.displays = state.displays;
+        self.show_displays();
+
+        let first_connection = !self.connected_before;
+        self.connected_before = true;
+        if let Some(path) = self.file_to_open.take() {
+            self.open_path(&path);
+        } else if first_connection && !state.presentation.items.is_empty() {
+            // The operator restarted while the output kept showing: take
+            // over what's on screen (Phase 3 exit criterion).
+            self.adopt(&state.name, state.presentation);
+            self.live = state.live;
+            self.show_live();
+        } else if !self.presentation.items.is_empty() {
+            // The output engine restarted (it crashed): give it the
+            // presentation and the live slide back.
+            self.link.send(Command::LoadPresentation {
+                name: self.presentation_name(),
+                presentation: self.presentation.clone(),
+            });
+            if let Some(index) = self.live.slide {
+                self.link.send(Command::GoToSlide { index });
+                self.link.send(Command::SetClear {
+                    on: self.live.clear,
+                });
+            }
+            self.link.send(Command::SetBlack {
+                on: self.live.black,
+            });
+        } else {
+            self.live = state.live;
+            self.show_live();
+        }
+    }
+
+    /// Takes over a presentation that the output engine already has.
+    fn adopt(&mut self, name: &str, presentation: Presentation) {
+        let path = Path::new(name);
+        self.file = (path.extension().is_some_and(|extension| extension == "opp")
+            && path.is_file())
+        .then(|| path.to_path_buf());
+        self.presentation = presentation;
+        self.unsaved = false;
+        self.presentation_changed();
+    }
+
+    // ---------------------------------------------------------------------
+    // From the UI
+    // ---------------------------------------------------------------------
+
+    /// A slide was clicked.
+    pub fn go_to(&self, index: usize) {
+        self.link.send(Command::GoToSlide { index });
+    }
+
+    /// Next slide.
+    pub fn next(&self) {
+        self.link.send(Command::Next);
+    }
+
+    /// Previous slide.
+    pub fn previous(&self) {
+        self.link.send(Command::Previous);
+    }
+
+    /// Clear button or key.
+    pub fn toggle_clear(&self) {
+        self.link.send(Command::SetClear {
+            on: !self.live.clear,
+        });
+    }
+
+    /// Black button or key.
+    pub fn toggle_black(&self) {
+        self.link.send(Command::SetBlack {
+            on: !self.live.black,
+        });
+    }
+
+    /// A display checkbox in Settings.
+    pub fn assign_display(&self, label: &str, assigned: bool) {
+        self.link.send(Command::AssignDisplay {
+            display: label.to_string(),
+            screen: assigned.then(|| AUDIENCE_SCREEN.to_string()),
+        });
+    }
+
+    /// The sidebar's ◀ (-1) and ▶ (+1) buttons.
+    pub fn cycle_preview(&mut self, step: isize) {
+        let with_output: Vec<&DisplayInfo> = self
+            .displays
+            .iter()
+            .filter(|display| display.has_output)
+            .collect();
+        if with_output.is_empty() {
+            return;
+        }
+        let current = with_output
+            .iter()
+            .position(|display| Some(&display.label) == self.preview_display.as_ref())
+            .unwrap_or(0) as isize;
+        let next = (current + step).rem_euclid(with_output.len() as isize) as usize;
+        self.preview_display = Some(with_output[next].label.clone());
+        self.show_preview();
+    }
+
+    /// File → New.
+    pub fn file_new(&mut self) {
+        if !self.confirm_discard() {
+            return;
+        }
+        self.file = None;
+        self.presentation = Presentation::default();
+        self.unsaved = false;
+        self.send_presentation(false);
+        self.presentation_changed();
+    }
+
+    /// File → Open….
+    pub fn file_open(&mut self) {
+        if !self.confirm_discard() {
+            return;
+        }
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Open presentation")
+            .add_filter(
+                "OpenPresenter presentation",
+                &[presentation_file::EXTENSION],
+            )
+            .pick_file()
+        else {
+            return;
+        };
+        self.open_path(&path);
+    }
+
+    fn open_path(&mut self, path: &Path) {
+        match presentation_file::load(path) {
+            Ok(presentation) => {
+                tracing::info!(file = %path.display(), "opened presentation");
+                self.file = Some(path.to_path_buf());
+                self.presentation = presentation;
+                self.unsaved = false;
+                self.send_presentation(false);
+                self.presentation_changed();
+            }
+            Err(error) => show_error("Couldn't open the presentation", &error.to_string()),
+        }
+    }
+
+    /// File → Save. Returns false if nothing was saved.
+    pub fn file_save(&mut self) -> bool {
+        match self.file.clone() {
+            Some(path) => self.save_to(&path),
+            None => self.file_save_as(),
+        }
+    }
+
+    /// File → Save As…. Returns false if nothing was saved.
+    pub fn file_save_as(&mut self) -> bool {
+        let default_name = self
+            .file
+            .as_ref()
+            .and_then(|path| path.file_name())
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| format!("Presentation.{}", presentation_file::EXTENSION));
+        let Some(mut path) = rfd::FileDialog::new()
+            .set_title("Save presentation")
+            .add_filter(
+                "OpenPresenter presentation",
+                &[presentation_file::EXTENSION],
+            )
+            .set_file_name(default_name)
+            .save_file()
+        else {
+            return false;
+        };
+        if path
+            .extension()
+            .is_none_or(|extension| extension != presentation_file::EXTENSION)
+        {
+            path.set_extension(presentation_file::EXTENSION);
+        }
+        self.save_to(&path)
+    }
+
+    fn save_to(&mut self, path: &Path) -> bool {
+        match presentation_file::save(path, &self.presentation) {
+            Ok(()) => {
+                tracing::info!(file = %path.display(), "saved presentation");
+                let renamed = self.file.as_deref() != Some(path);
+                self.file = Some(path.to_path_buf());
+                self.unsaved = false;
+                if renamed {
+                    self.send_presentation(true);
+                }
+                self.show_title();
+                true
+            }
+            Err(error) => {
+                show_error("Couldn't save the presentation", &error.to_string());
+                false
+            }
+        }
+    }
+
+    /// File → Import Text…: each text file becomes a new item.
+    pub fn file_import_text(&mut self) {
+        let Some(paths) = rfd::FileDialog::new()
+            .set_title("Import text files")
+            .add_filter("Text", &["txt"])
+            .pick_files()
+        else {
+            return;
+        };
+        let mut imported = 0;
+        for path in paths {
+            match presentation_file::import_text(&path) {
+                Ok(item) if item.slides.is_empty() => show_error(
+                    "Nothing to import",
+                    &format!("{} has no slides (it is empty).", path.display()),
+                ),
+                Ok(item) => {
+                    self.presentation.items.push(item);
+                    imported += 1;
+                }
+                Err(error) => show_error("Couldn't import the file", &error.to_string()),
+            }
+        }
+        if imported > 0 {
+            self.unsaved = true;
+            // Keeps the live slide up: new items go at the end.
+            self.send_presentation(true);
+            self.presentation_changed();
+        }
+    }
+
+    /// Quit (menu, Cmd+Q, window close). Returns false if the user chose
+    /// to keep working.
+    pub fn quit(&mut self) -> bool {
+        if !self.confirm_discard() {
+            return false;
+        }
+        // A normal quit closes the output engine too (ADR-0005).
+        self.link.shutdown();
+        true
+    }
+
+    /// Asks what to do with unsaved changes. Returns true if it's fine to
+    /// continue (saved, or the user chose to discard them).
+    fn confirm_discard(&mut self) -> bool {
+        if !self.unsaved {
+            return true;
+        }
+        let answer = rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Warning)
+            .set_title("Unsaved changes")
+            .set_description("Save the changes to this presentation first?")
+            .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
+                "Save".into(),
+                "Don't Save".into(),
+                "Cancel".into(),
+            ))
+            .show();
+        match answer {
+            rfd::MessageDialogResult::Custom(choice) if choice == "Save" => self.file_save(),
+            rfd::MessageDialogResult::Custom(choice) if choice == "Don't Save" => true,
+            rfd::MessageDialogResult::Yes => self.file_save(),
+            rfd::MessageDialogResult::No => true,
+            _ => false,
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Drawing finished
+    // ---------------------------------------------------------------------
+
+    /// A preview image was drawn.
+    pub fn drawn(&mut self, drawn: Drawn) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let image = to_slint_image(&drawn.image);
+        match drawn.purpose {
+            Purpose::Thumbnail { version, index } => {
+                if version != self.version {
+                    return;
+                }
+                let Some((model, row)) = self.locate(index) else {
+                    return;
+                };
+                if let Some(mut data) = model.row_data(row) {
+                    data.thumbnail = image;
+                    data.has_thumbnail = true;
+                    model.set_row_data(row, data);
+                }
+            }
+            Purpose::OutputPreview { serial } => {
+                if serial == self.preview_serial {
+                    ui.set_preview_image(image);
+                    ui.set_has_preview(true);
+                }
+            }
+        }
+    }
+
+    /// The item model and row that hold slide `index`.
+    fn locate(&self, mut index: usize) -> Option<(&Rc<VecModel<SlideData>>, usize)> {
+        for (item, model) in self.presentation.items.iter().zip(&self.slide_models) {
+            if index < item.slides.len() {
+                return Some((model, index));
+            }
+            index -= item.slides.len();
+        }
+        None
+    }
+
+    // ---------------------------------------------------------------------
+    // Showing state in the UI
+    // ---------------------------------------------------------------------
+
+    fn presentation_name(&self) -> String {
+        self.file
+            .as_ref()
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| UNTITLED.to_string())
+    }
+
+    fn send_presentation(&self, keep_live: bool) {
+        let name = self.presentation_name();
+        let presentation = self.presentation.clone();
+        self.link.send(if keep_live {
+            Command::UpdatePresentation { name, presentation }
+        } else {
+            Command::LoadPresentation { name, presentation }
+        });
+    }
+
+    /// Rebuilds the slide grid and asks for thumbnails.
+    fn presentation_changed(&mut self) {
+        self.version += 1;
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        self.slide_models.clear();
+        let mut items = Vec::new();
+        let mut index = 0;
+        for item in &self.presentation.items {
+            let slides: Vec<SlideData> = item
+                .slides
+                .iter()
+                .map(|slide| {
+                    let data = SlideData {
+                        index: index as i32,
+                        text: slide.text.clone().into(),
+                        thumbnail: slint::Image::default(),
+                        has_thumbnail: false,
+                    };
+                    self.previews.request(previews::Job {
+                        purpose: Purpose::Thumbnail {
+                            version: self.version,
+                            index,
+                        },
+                        slide: slide.clone(),
+                        width: THUMBNAIL_SIZE.0,
+                        height: THUMBNAIL_SIZE.1,
+                    });
+                    index += 1;
+                    data
+                })
+                .collect();
+            let model = Rc::new(VecModel::from(slides));
+            self.slide_models.push(model.clone());
+            items.push(ItemData {
+                title: item.title.clone().into(),
+                slides: ModelRc::from(model),
+            });
+        }
+        ui.set_items(ModelRc::new(VecModel::from(items)));
+        let count = self.presentation.slide_count();
+        let item_count = self.presentation.items.len();
+        ui.set_presentation_summary(
+            match (item_count, count) {
+                (0, _) => String::new(),
+                (1, _) => format!("{} · {count} slides", self.presentation.items[0].title),
+                _ => format!("{item_count} items · {count} slides"),
+            }
+            .into(),
+        );
+        self.show_title();
+        self.show_preview();
+    }
+
+    fn show_title(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let name = self
+            .file
+            .as_ref()
+            .and_then(|path| path.file_name())
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| UNTITLED.to_string());
+        let marker = if self.unsaved { " •" } else { "" };
+        ui.set_window_title(format!("{name}{marker} — OpenPresenter").into());
+    }
+
+    fn show_live(&mut self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        ui.set_live_slide(self.live.slide.map_or(-1, |index| index as i32));
+        ui.set_clear_on(self.live.clear);
+        ui.set_black_on(self.live.black);
+        self.show_preview();
+    }
+
+    fn show_displays(&mut self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let rows: Vec<DisplayData> = self
+            .displays
+            .iter()
+            .map(|display| DisplayData {
+                label: display.label.clone().into(),
+                details: describe(display).into(),
+                assigned: display.screen.is_some(),
+                connected: display.connected,
+            })
+            .collect();
+        ui.set_displays(ModelRc::new(VecModel::from(rows)));
+        self.show_preview();
+    }
+
+    /// Updates the sidebar preview: which display, and its image.
+    fn show_preview(&mut self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let with_output: Vec<&DisplayInfo> = self
+            .displays
+            .iter()
+            .filter(|display| display.has_output)
+            .collect();
+        if !with_output
+            .iter()
+            .any(|display| Some(&display.label) == self.preview_display.as_ref())
+        {
+            self.preview_display = with_output.first().map(|display| display.label.clone());
+        }
+        let Some(display) = with_output
+            .iter()
+            .position(|display| Some(&display.label) == self.preview_display.as_ref())
+            .map(|position| (position, with_output[position]))
+        else {
+            ui.set_has_preview(false);
+            ui.set_preview_message("Not showing on any display".into());
+            ui.set_preview_label("No output".into());
+            return;
+        };
+        let (position, display) = display;
+        ui.set_preview_label(
+            format!(
+                "{} ({} of {})",
+                display.label,
+                position + 1,
+                with_output.len()
+            )
+            .into(),
+        );
+        ui.set_preview_message(String::new().into());
+        let (width, height) = (display.width.max(1), display.height.max(1));
+        ui.set_preview_aspect(width as f32 / height as f32);
+
+        self.preview_serial += 1;
+        match self
+            .live
+            .visible_slide()
+            .and_then(|index| self.presentation.slides().nth(index))
+        {
+            Some(slide) => {
+                let preview_height = (PREVIEW_WIDTH as u64 * height as u64 / width as u64).max(1);
+                self.previews.request(previews::Job {
+                    purpose: Purpose::OutputPreview {
+                        serial: self.preview_serial,
+                    },
+                    slide: Slide::clone(slide),
+                    width: PREVIEW_WIDTH,
+                    height: preview_height as u32,
+                });
+            }
+            // Black, cleared or nothing live: the box is simply black.
+            None => ui.set_has_preview(false),
+        }
+    }
+
+    fn set_connection(&self, state: ConnectionState, detail: &str) {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_connection(state);
+            ui.set_connection_detail(detail.into());
+        }
+    }
+}
+
+/// The details column in Settings → Displays.
+fn describe(display: &DisplayInfo) -> String {
+    if !display.connected {
+        return "not connected".to_string();
+    }
+    let mut details = format!("{}×{}", display.width, display.height);
+    if let Some(hz) = display.refresh_hz {
+        details.push_str(&format!(", {hz} Hz"));
+    }
+    if display.primary {
+        details.push_str(", main display");
+    }
+    details
+}
+
+fn to_slint_image(image: &slide_render::RenderedSlide) -> slint::Image {
+    let buffer = SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+        &image.rgba,
+        image.width,
+        image.height,
+    );
+    slint::Image::from_rgba8_premultiplied(buffer)
+}
+
+fn show_error(title: &str, message: &str) {
+    tracing::error!(%message, "{title}");
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title(title)
+        .set_description(message)
+        .set_buttons(rfd::MessageButtons::Ok)
+        .show();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn display(label: &str) -> DisplayInfo {
+        DisplayInfo {
+            label: label.into(),
+            width: 1920,
+            height: 1080,
+            refresh_hz: Some(60),
+            primary: false,
+            connected: true,
+            screen: None,
+            has_output: false,
+        }
+    }
+
+    #[test]
+    fn display_details() {
+        assert_eq!(describe(&display("TV")), "1920×1080, 60 Hz");
+        let main = DisplayInfo {
+            primary: true,
+            refresh_hz: None,
+            ..display("Built-in")
+        };
+        assert_eq!(describe(&main), "1920×1080, main display");
+        let gone = DisplayInfo {
+            connected: false,
+            ..display("Hall TV")
+        };
+        assert_eq!(describe(&gone), "not connected");
+    }
+}
