@@ -10,6 +10,8 @@ Every phase has:
 
 When a phase is done: tick its criteria, tag the release, update `features.md`, and move the **Current phase** marker.
 
+How much manual testing a release needs depends on whether it is public. See **Releases and testing** below.
+
 ---
 
 ## Current phase: **Phase 1 — Words on a screen**
@@ -19,6 +21,8 @@ When a phase is done: tick its criteria, tag the release, update `features.md`, 
 ## Performance budgets
 
 These hold from Phase 1 onward. A change that breaks one is a bug.
+
+During development, measure them on whatever hardware the developer has and note the numbers. Before a **public release** they must also be confirmed on the reference hardware (see **Releases and testing**).
 
 | Metric | Budget |
 |---|---|
@@ -32,6 +36,23 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 - *Potato (Windows):* ~2015 Intel laptop, integrated graphics (Intel HD 5xx class), 8 GB RAM, Windows 10
 - *Potato (macOS):* ~2015 Intel Mac, integrated graphics, macOS 11 Big Sur
 - *Church booth:* iMac Pro (Intel), macOS Sequoia. This is the first real deployment target.
+
+---
+
+## Releases and testing
+
+Testing every platform by hand for every phase isn't practical for a one-developer project, so manual testing depends on the kind of release.
+
+**Pre-releases**: the `v0.N.0` tag at the end of each phase before 1.0.
+- CI passes on macOS, Windows and Linux: build, tests, clippy, rustdoc, `cargo deny`, and the macOS Intel build.
+- The phase's features are tested by hand on at least one platform the developer has, and that platform is named in the PR and the changelog.
+- Performance budgets are measured on that machine, and the numbers are recorded.
+
+**Public releases**: `v1.0.0` and every release after it that users are told to install.
+- Everything required for a pre-release, plus:
+- Tested by hand on **every supported platform**: macOS (Intel and Apple Silicon), Windows and Linux (X11 and Wayland).
+- All performance budgets confirmed on the **reference hardware** above, including the church iMac Pro with its real projector.
+- Anything a phase deferred to "public release testing" is checked.
 
 ---
 
@@ -240,7 +261,7 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 **Out of scope:** Live camera input, NDI.
 
 **Done when**
-- [ ] 1080p H.264 loops behind lyrics at 60 fps output on potato hardware, with crossfades
+- [ ] 1080p H.264 loops behind lyrics at 60 fps output, with crossfades, on the developer's hardware (reference hardware is confirmed for the public release)
 - [ ] Tagged `v0.9.0`
 
 ---
@@ -257,6 +278,7 @@ These hold from Phase 1 onward. A change that breaks one is a bug.
 - A real Sunday service run on OpenPresenter
 
 **Done when**
+- [ ] Public release testing done (see **Releases and testing**): every supported platform by hand, all budgets met on the reference hardware, and the church iMac Pro with its real projector
 - [ ] A volunteer installs and runs a service with no developer help
 - [ ] Tagged `v1.0.0`
 

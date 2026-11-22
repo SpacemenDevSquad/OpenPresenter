@@ -73,6 +73,7 @@ apps/operator        Operator UI: Slint.
 - **Importers** are tested against real sample files in `tests/fixtures/`. Never commit a song file unless it is public domain or the owner has confirmed it may be included.
 - Bugs get a regression test before the fix.
 - `cargo test --workspace` must pass on all three OSes in CI.
+- **Manual testing** follows `development_plan.md` → *Releases and testing*. Phase pre-releases need hand testing on at least one platform. Public releases need every platform and the reference hardware. Always say which platform you tested on.
 
 ## Documentation
 
