@@ -282,6 +282,15 @@ impl Database {
         Ok(())
     }
 
+    /// How long to wait for the other app to finish a write before giving
+    /// up (2 seconds by default). The output engine uses a short one so a
+    /// write can never stall its window thread for long; reads never wait in
+    /// write-ahead-log mode.
+    pub fn set_busy_timeout(&self, timeout: Duration) -> Result<(), DbError> {
+        self.connection.busy_timeout(timeout)?;
+        Ok(())
+    }
+
     /// A number that changes whenever **another** connection (the other
     /// app) commits a change. Cheap to call; used to notice edits without
     /// reading everything again.
