@@ -6,7 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added — Phase 2: Many displays (in progress)
+- Output on any number of displays at once: one window per display, sharing one GPU device. Fades start together on every display.
+- Displays go by their real names (on macOS, the names from System Settings). Identical names are numbered (`LG TV #2`).
+- Named screens (such as "Audience") saved in a hand-editable `displays.toml` in the OS settings folder: `--assign <screen> <display>`, `--unassign <display>`, and `--list-displays` shows the assignments.
+- `--display` can be repeated and is now a one-off override of `displays.toml`.
+- Hotplug: once a second the engine checks the connected displays and `displays.toml`, and opens, closes or recreates output windows to match.
+- ADR-0004: display assignment, config file and hotplug.
+
 ### Changed
+- **Nothing is shown until a display is assigned.** Before, the output defaulted to display 0. Now, with no assignment and no `--display`, it shows nothing and waits.
+- The debug overlay scales with the display's pixel density.
 - Development plan: manual testing on every platform and on the reference hardware is now only required for public releases (v1.0.0 onward). Phase pre-releases need CI on all three OSes plus hand testing on one platform. Phase 1's platform and hardware checks are deferred to Phase 10.
 
 ## [0.1.0] — 2026-11-22 — Phase 1: Words on a screen (pre-release)

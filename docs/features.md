@@ -25,10 +25,10 @@ The core of the app: content on screens, smoothly.
 | ✅ | Clear text (keep background), clear all, and black screen (until backgrounds arrive in P8, all three show black) | P1 |
 | ✅ | Render on demand: near-zero CPU/GPU when nothing is changing | P1 |
 | ✅ | Keep the display awake during a show (no screensaver or sleep) | P1 |
-| ⬜ | Output to **any number** of connected displays at the same time | P2 |
-| ⬜ | Logical *screens* (e.g. "Audience") assigned to one or more physical displays | P2 |
-| ⬜ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
-| ⬜ | Remember display assignments between launches | P2 |
+| ✅ | Output to **any number** of connected displays at the same time | P2 |
+| ✅ | Logical *screens* (e.g. "Audience") assigned to one or more physical displays | P2 |
+| 🚧 | Hotplug: detect displays connecting/disconnecting and restore assignments (built; physical unplug test pending) | P2 |
+| ✅ | Remember display assignments between launches | P2 |
 | ⬜ | Text styling: font, size, color, alignment, outline, shadow | P8 |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |
 | ⬜ | Per-screen looks (e.g. the stage screen shows text only) | Future |
