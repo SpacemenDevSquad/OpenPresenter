@@ -55,10 +55,12 @@ impl Controller {
         self.show_deck_defaults();
     }
 
-    /// Settings → Deck: the default fade time changed (seconds).
-    pub fn set_default_deck_fade(&mut self, seconds: f32) {
-        let fade_ms = seconds_to_ms(seconds);
-        self.save_setting(FADE_SETTING, &fade_ms.to_string());
+    /// Settings → Deck: seconds were typed into the default fade time.
+    /// Anything that isn't a number puts the field back.
+    pub fn set_default_deck_fade(&mut self, text: &str) {
+        if let Some(fade_ms) = parse_seconds(text) {
+            self.save_setting(FADE_SETTING, &fade_ms.to_string());
+        }
         self.show_deck_defaults();
     }
 
@@ -69,7 +71,7 @@ impl Controller {
         };
         let defaults = self.deck_defaults();
         ui.set_deck_default_size_index(preset_index(defaults.slide_size));
-        ui.set_deck_default_fade(defaults.fade_ms as f32 / 1000.0);
+        ui.set_deck_default_fade(format_seconds(defaults.fade_ms).into());
     }
 
     fn save_setting(&self, key: &str, value: &str) {
@@ -99,14 +101,30 @@ pub(super) fn preset_index(size: SlideSize) -> i32 {
         .map_or(-1, |index| index as i32)
 }
 
-/// A fade time from the UI (seconds, any number) as whole milliseconds,
-/// rounded to tenths of a second and kept between 0 and the maximum.
-pub(super) fn seconds_to_ms(seconds: f32) -> u32 {
-    if !seconds.is_finite() || seconds <= 0.0 {
-        return 0;
+/// A fade time typed in seconds ("1.5", "1,5", "1.5 s") as whole
+/// milliseconds, rounded to tenths of a second and kept between 0 and the
+/// maximum. `None` if it isn't a number.
+pub(super) fn parse_seconds(text: &str) -> Option<u32> {
+    let text = text.trim().trim_end_matches('s').trim().replace(',', ".");
+    let seconds: f32 = text.parse().ok()?;
+    if !seconds.is_finite() {
+        return None;
+    }
+    if seconds <= 0.0 {
+        return Some(0);
     }
     let tenths = (seconds * 10.0).round() as u32;
-    (tenths * 100).min(MAX_FADE_MS)
+    Some((tenths * 100).min(MAX_FADE_MS))
+}
+
+/// Milliseconds as seconds for a text field: "0.5", "2", "1.5".
+pub(super) fn format_seconds(milliseconds: u32) -> String {
+    let tenths = (milliseconds + 50) / 100;
+    if tenths.is_multiple_of(10) {
+        format!("{}", tenths / 10)
+    } else {
+        format!("{}.{}", tenths / 10, tenths % 10)
+    }
 }
 
 #[cfg(test)]
@@ -130,11 +148,23 @@ mod tests {
     }
 
     #[test]
-    fn fade_times_are_tenths_of_a_second_within_limits() {
-        assert_eq!(seconds_to_ms(0.5), 500);
-        assert_eq!(seconds_to_ms(0.34), 300);
-        assert_eq!(seconds_to_ms(-1.0), 0);
-        assert_eq!(seconds_to_ms(f32::NAN), 0);
-        assert_eq!(seconds_to_ms(99.0), MAX_FADE_MS);
+    fn typed_fade_times_are_tenths_of_a_second_within_limits() {
+        assert_eq!(parse_seconds("0.5"), Some(500));
+        assert_eq!(parse_seconds(" 1,5 "), Some(1500));
+        assert_eq!(parse_seconds("2 s"), Some(2000));
+        assert_eq!(parse_seconds("0.34"), Some(300));
+        assert_eq!(parse_seconds("-1"), Some(0));
+        assert_eq!(parse_seconds("99"), Some(MAX_FADE_MS));
+        assert_eq!(parse_seconds("fast"), None);
+        assert_eq!(parse_seconds(""), None);
+        assert_eq!(parse_seconds("NaN"), None);
+    }
+
+    #[test]
+    fn fade_times_are_shown_in_seconds() {
+        assert_eq!(format_seconds(500), "0.5");
+        assert_eq!(format_seconds(2000), "2");
+        assert_eq!(format_seconds(0), "0");
+        assert_eq!(format_seconds(1500), "1.5");
     }
 }

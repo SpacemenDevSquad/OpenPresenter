@@ -551,17 +551,20 @@ impl Controller {
         }
     }
 
-    /// The Deck tab's fade time changed (seconds).
-    pub fn editor_set_deck_fade(&mut self, seconds: f32) {
-        let fade_ms = super::deck_defaults::seconds_to_ms(seconds);
+    /// Seconds were typed into the Deck tab's fade time. Anything that
+    /// isn't a number puts the field back.
+    pub fn editor_set_deck_fade(&mut self, text: &str) {
+        let Some(fade_ms) = super::deck_defaults::parse_seconds(text) else {
+            self.show_editor_deck();
+            return;
+        };
         let Some((_, _, fade)) = self.editor_deck_mut() else {
             return;
         };
-        if *fade == Some(fade_ms) {
-            return;
+        if *fade != Some(fade_ms) {
+            *fade = Some(fade_ms);
+            self.save_edits();
         }
-        *fade = Some(fade_ms);
-        self.save_edits();
         self.show_editor_deck();
     }
 
@@ -910,7 +913,7 @@ impl Controller {
         let fade = fade
             .unwrap_or(model::DEFAULT_FADE_MS)
             .min(model::MAX_FADE_MS);
-        editor.set_deck_fade(fade as f32 / 1000.0);
+        editor.set_deck_fade(super::deck_defaults::format_seconds(fade).into());
     }
 
     /// Shows the selected elements' settings in the toolbar. Settings that

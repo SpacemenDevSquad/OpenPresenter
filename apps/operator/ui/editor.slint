@@ -13,7 +13,7 @@
 // global. Positions are in slide pixels; `canvas.scale` turns them into
 // window pixels (ADR-0009, ADR-0010).
 
-import { ScrollView, LineEdit, ComboBox, CheckBox, SpinBox, ListView, Slider } from "std-widgets.slint";
+import { ScrollView, LineEdit, ComboBox, CheckBox, SpinBox, ListView } from "std-widgets.slint";
 import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, TabButton, TabLine } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
@@ -87,8 +87,8 @@ export global Editor {
     in-out property <int> toolbar-tab: 1;
     // The edited deck (the Deck tab).
     in property <string> deck-title;
-    // Its fade time in seconds.
-    in-out property <float> deck-fade: 0.5;
+    // Its fade time in seconds, as text.
+    in-out property <string> deck-fade: "0.5";
     // The text box being typed into, or -1.
     in property <int> typing: -1;
 
@@ -179,8 +179,8 @@ export global Editor {
     callback set-corner-radius(int);
     callback set-slide-size(int);
     callback set-all-caps(bool);
-    // The Deck tab's fade time, in seconds.
-    callback set-deck-fade(float);
+    // Seconds typed into the Deck tab's fade time.
+    callback set-deck-fade(string);
 }
 
 // A resize handle on the selected element. Reports how far it was dragged,
@@ -676,17 +676,24 @@ export component SlideEditor inherits Rectangle {
                             selected => { Editor.set-slide-size(self.current-index); }
                         }
                     }
-                    FieldLabel { text: "Fade time: " + Math.round(Editor.deck-fade * 10) / 10 + " s"; }
-                    Slider {
-                        minimum: 0;
-                        maximum: 10;
-                        step: 0.1;
-                        enabled: Editor.current-slide >= 0;
-                        value <=> Editor.deck-fade;
-                        released(value) => { Editor.set-deck-fade(value); }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        FieldLabel { text: "Fade time (s)"; }
+                        fade-field := LineEdit {
+                            input-type: decimal;
+                            enabled: Editor.current-slide >= 0;
+                            text <=> Editor.deck-fade;
+                            // Applied on Enter or when the field is left.
+                            accepted(text) => { Editor.set-deck-fade(text); }
+                            changed has-focus => {
+                                if (!self.has-focus) {
+                                    Editor.set-deck-fade(self.text);
+                                }
+                            }
+                        }
                     }
                     Text {
-                        text: "How long the fade into each of this deck's slides takes (0 is a cut). New decks start with the defaults from Settings → Deck.";
+                        text: "How long the fade into each of this deck's slides takes (0 is a cut, up to 10). New decks start with the defaults from Settings → Deck.";
                         color: Theme.muted-text;
                         font-size: 11px;
                         wrap: word-wrap;

@@ -11,7 +11,7 @@
 //
 // All state lives in Rust; these files only lay it out and report clicks.
 
-import { ScrollView, Palette, LineEdit, CheckBox, ComboBox, Slider } from "std-widgets.slint";
+import { ScrollView, Palette, LineEdit, CheckBox, ComboBox } from "std-widgets.slint";
 import { Theme, ThemeButton, IconButton, TabButton, TabLine, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow } from "library.slint";
 import { ColorField } from "color.slint";
@@ -101,7 +101,8 @@ export component AppWindow inherits Window {
     in property <int> playlist-selected: -1;
     // Settings → Deck: what new decks start with.
     in-out property <int> deck-default-size-index: 0;
-    in-out property <float> deck-default-fade: 0.5;
+    // In seconds, as text.
+    in-out property <string> deck-default-fade: "0.5";
     // The sidebar's tab: 0 Library, 1 Playlist, 2 Reflow.
     in-out property <int> sidebar-tab: 0;
     // The Playlist entry being renamed in place, or -1.
@@ -204,8 +205,8 @@ export component AppWindow inherits Window {
     callback slide-action(int, int);
     callback playlist-clicked(int);
     callback set-default-deck-size(int);
-    // Seconds.
-    callback set-default-deck-fade(float);
+    // Seconds typed into the default fade time.
+    callback set-default-deck-fade(string);
     callback playlist-rename(int, string);
     callback playlist-move(int, int);
     callback new-deck();
@@ -847,16 +848,20 @@ export component AppWindow inherits Window {
                             vertical-alignment: center;
                             width: 120px;
                         }
-                        Slider {
-                            width: 220px;
-                            minimum: 0;
-                            maximum: 10;
-                            step: 0.1;
-                            value <=> root.deck-default-fade;
-                            released(value) => { root.set-default-deck-fade(value); }
+                        LineEdit {
+                            width: 100px;
+                            input-type: decimal;
+                            text <=> root.deck-default-fade;
+                            // Applied on Enter or when the field is left.
+                            accepted(text) => { root.set-default-deck-fade(text); }
+                            changed has-focus => {
+                                if (!self.has-focus) {
+                                    root.set-default-deck-fade(self.text);
+                                }
+                            }
                         }
                         Text {
-                            text: Math.round(root.deck-default-fade * 10) / 10 + " s";
+                            text: "seconds (0 is a cut, up to 10)";
                             color: Theme.muted-text;
                             vertical-alignment: center;
                         }
