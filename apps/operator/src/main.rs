@@ -18,6 +18,8 @@
 
 mod connection;
 mod controller;
+#[cfg(target_os = "macos")]
+mod macos;
 mod previews;
 
 /// The UI generated from `ui/app.slint` at build time.
@@ -136,6 +138,10 @@ fn init_logging(debug: bool) {
 }
 
 fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
+    // Before AppKit starts: "Enter Full Screen" lives in our Window menu,
+    // not in View, and there are no window-tab items.
+    #[cfg(target_os = "macos")]
+    macos::tidy_automatic_menu_items();
     let ui = AppWindow::new().context("could not create the window")?;
 
     let ui_handle = ui.as_weak();
@@ -161,6 +167,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
             c.slide_clicked(usize::try_from(index).unwrap_or_default(), shift, toggle)
         })
     });
+    ui.on_show_cut(|| with_controller(|c| c.show_cut()));
     ui.on_show_copy(|| with_controller(|c| c.show_copy()));
     ui.on_show_paste(|| with_controller(|c| c.show_paste()));
     ui.on_show_duplicate(|| with_controller(|c| c.show_duplicate()));
@@ -214,6 +221,17 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     });
     wire_editor(&ui);
     ui.on_undo(|| with_controller(|c| c.undo()));
+    let ui_handle = ui.as_weak();
+    ui.on_edit_command(move |command| {
+        let tab = ui_handle.upgrade().map_or(-1, |ui| ui.get_current_tab());
+        with_controller(|c| c.edit_command(tab, command));
+    });
+    let ui_handle = ui.as_weak();
+    ui.on_window_command(move |command| {
+        if let Some(ui) = ui_handle.upgrade() {
+            window_command(&ui, command);
+        }
+    });
     ui.on_redo(|| with_controller(|c| c.redo()));
     ui.on_slide_action(|action, slide| {
         if let Some(action) = controller::SlideAction::from_index(action) {
@@ -240,12 +258,27 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
         })
     });
     ui.on_new_divider(|| with_controller(|c| c.new_divider()));
+    ui.on_move_slides(|dragged, item, slot| {
+        with_controller(|c| {
+            c.move_slides(
+                usize::try_from(dragged).unwrap_or_default(),
+                usize::try_from(item).unwrap_or_default(),
+                usize::try_from(slot).unwrap_or_default(),
+                true,
+            )
+        })
+    });
     ui.on_change_divider_color(|index| {
         with_controller(|c| c.change_divider_color(usize::try_from(index).unwrap_or_default()))
     });
     ui.on_divider_color_picked(|color| with_controller(|c| c.divider_color_picked(color)));
     ui.on_divider_hex_typed(|hex| with_controller(|c| c.divider_hex_typed(&hex)));
     ui.on_divider_dialog_answer(|ok| with_controller(|c| c.divider_dialog_answer(ok)));
+    ui.on_label_dialog_color_picked(|color| {
+        with_controller(|c| c.label_dialog_color_picked(color))
+    });
+    ui.on_label_dialog_hex_typed(|hex| with_controller(|c| c.label_dialog_hex_typed(&hex)));
+    ui.on_label_dialog_answer(|ok| with_controller(|c| c.label_dialog_answer(ok)));
     ui.on_library_import(|| with_controller(|c| c.import_library()));
     ui.on_library_export(|| with_controller(|c| c.export_library()));
     ui.on_library_clear(|| with_controller(|c| c.clear_library()));
@@ -283,6 +316,10 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.window()
         .set_position(slint::LogicalPosition::new(60.0, 60.0));
 
+    // The menu bar exists once the event loop runs: then make its Window
+    // menu the macOS Window menu.
+    #[cfg(target_os = "macos")]
+    register_window_menu_soon(0);
     ui.run().context("the window closed unexpectedly")?;
     CONTROLLER.with(|cell| *cell.borrow_mut() = None);
     Ok(())
@@ -298,6 +335,7 @@ fn wire_editor(ui: &AppWindow) {
     let editor = ui.global::<Editor>();
     editor.on_opened(|| with_controller(|c| c.editor_opened()));
     editor.on_select_slide(|slide| with_controller(|c| c.editor_select_slide(index(slide))));
+    editor.on_cut(|| with_controller(|c| c.editor_cut()));
     editor.on_copy(|| with_controller(|c| c.editor_copy()));
     editor.on_paste(|| with_controller(|c| c.editor_paste()));
     editor.on_duplicate(|| with_controller(|c| c.editor_duplicate()));
@@ -309,6 +347,16 @@ fn wire_editor(ui: &AppWindow) {
             with_controller(|c| c.editor_slide_action(action, slide));
         }
     });
+    editor.on_move_slide(|dragged, item, slot| {
+        with_controller(|c| {
+            c.move_slides(
+                usize::try_from(dragged).unwrap_or_default(),
+                usize::try_from(item).unwrap_or_default(),
+                usize::try_from(slot).unwrap_or_default(),
+                false,
+            )
+        })
+    });
     editor.on_canvas_resized(|width, height| {
         with_controller(|c| c.editor_canvas_resized(width, height))
     });
@@ -319,6 +367,9 @@ fn wire_editor(ui: &AppWindow) {
         with_controller(|c| c.editor_select_in_rect(x1, y1, x2, y2, add))
     });
     editor.on_set_all_caps(|on| with_controller(|c| c.editor_set_all_caps(on)));
+    editor.on_set_slide_label(|text| with_controller(|c| c.editor_set_label_name(&text)));
+    editor.on_set_slide_label_color(|color| with_controller(|c| c.editor_set_label_color(color)));
+    editor.on_set_slide_label_hex(|hex| with_controller(|c| c.editor_set_label_hex(&hex)));
     editor.on_set_deck_fade(|text| with_controller(|c| c.editor_set_deck_fade(&text)));
     editor.on_move_element(|element, x, y| {
         with_controller(|c| c.editor_move_element(index(element), x, y))
@@ -362,4 +413,35 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_set_stroke_style(|style| with_controller(|c| c.editor_set_stroke_style(style)));
     editor.on_set_corner_radius(|radius| with_controller(|c| c.editor_set_corner_radius(radius)));
     editor.on_set_slide_size(|preset| with_controller(|c| c.editor_set_slide_size(index(preset))));
+}
+
+/// The Window menu: 0 minimize, 1 zoom (maximize or restore), 2 full
+/// screen on or off.
+fn window_command(ui: &AppWindow, command: i32) {
+    let window = ui.window();
+    match command {
+        0 => window.set_minimized(true),
+        1 => window.set_maximized(!window.is_maximized()),
+        2 => {
+            let full_screen = !window.is_fullscreen();
+            window.set_fullscreen(full_screen);
+            ui.set_window_full_screen(full_screen);
+            // The item's title changed, so Slint may have rebuilt the menu.
+            #[cfg(target_os = "macos")]
+            register_window_menu_soon(0);
+        }
+        _ => {}
+    }
+}
+
+/// Registers the Window menu with macOS once Slint has built the menu bar,
+/// trying a few times while the window opens.
+#[cfg(target_os = "macos")]
+fn register_window_menu_soon(attempt: u32) {
+    const ATTEMPTS: u32 = 10;
+    slint::Timer::single_shot(std::time::Duration::from_millis(100), move || {
+        if !macos::register_window_menu() && attempt + 1 < ATTEMPTS {
+            register_window_menu_soon(attempt + 1);
+        }
+    });
 }

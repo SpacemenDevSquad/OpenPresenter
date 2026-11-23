@@ -38,7 +38,7 @@ This ADR changes parts of ADR-0004 (assigning displays) and ADR-0005 (the `Assig
 
 - Settings: the category sidebar is on the **left**. Displays shows the added displays, each with **Remove**, and an **Add display…** button. Its dialog lists the displays not yet added; pointing at one sends `HighlightDisplay`. OK sends `AddDisplay`, which opens the confirmation dialog ("Keep showing on …?", Keep / Revert, countdown).
 - The Clear and Black buttons and their keys (C, B and `.`) are removed, at the owner's request. Clear and black will come back as macro commands; `SetClear` and `SetBlack` stay in the protocol for that.
-- Colours come from the owner's palette.
+- Colors come from the owner's palette.
 
 ## Alternatives considered
 

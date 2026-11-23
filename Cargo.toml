@@ -39,9 +39,12 @@ wgpu = { version = "30", default-features = false, features = ["std", "parking_l
 pollster = "1"
 bytemuck = { version = "1", features = ["derive"] }
 keepawake = "0.6"
-# macOS only: raise the output window above the menu bar (ADR-0003). Same
-# version winit 0.30 already uses, so nothing new is compiled.
-objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow", "NSScreen"] }
+# macOS only: raise the output window above the menu bar (ADR-0003), and
+# register the operator's Window menu (ADR-0014). Same versions winit 0.30
+# already uses, so nothing new is compiled.
+objc2 = { version = "0.5", default-features = false, features = ["std"] }
+objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow", "NSScreen", "NSApplication", "NSMenu", "NSMenuItem"] }
+objc2-foundation = { version = "0.2", default-features = false, features = ["std", "NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSThread"] }
 
 # Serialization for the protocol, files and the database.
 serde = { version = "1", features = ["derive"] }

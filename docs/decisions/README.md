@@ -29,7 +29,9 @@ Write an ADR when you:
 | [0007](0007-safe-display-adding.md) | Safe display adding: trial period, red ring and a ✕ | Accepted |
 | [0008](0008-local-database-and-library.md) | One local database for the library, displays and settings | Accepted |
 | [0009](0009-slide-editor-text-boxes-and-fonts.md) | Slide editor: text boxes, slide sizes and fonts | Accepted; parts changed by 0010 |
-| [0010](0010-slide-elements-rectangles-and-colours.md) | Slide elements, rectangles, Autosize and colours | Accepted |
+| [0010](0010-slide-elements-rectangles-and-colors.md) | Slide elements, rectangles, Autosize and colors | Accepted |
 | [0011](0011-dividers-undo-and-clipboard.md) | Playlist dividers, undo/redo and copy/paste | Accepted |
 | [0012](0012-songs-are-decks.md) | Songs are called decks | Accepted |
 | [0013](0013-deck-settings-and-multiple-selection.md) | Deck settings, deck defaults and selecting several elements | Accepted |
+| [0014](0014-menu-bar-and-macos-window-menu.md) | The menu bar and the macOS Window menu | Accepted |
+| [0015](0015-slide-labels.md) | Slide labels and colors (sections) | Accepted |

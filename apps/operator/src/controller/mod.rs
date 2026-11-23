@@ -13,6 +13,7 @@ mod deck_defaults;
 mod editor;
 mod history;
 mod items;
+mod labels;
 
 pub use editor::{ColorTarget, Reorder};
 pub use playlist::SlideAction;
@@ -95,7 +96,11 @@ pub struct Controller {
     /// The item selected in the Playlist tab: new decks and dividers go
     /// after it.
     playlist_selected: Option<usize>,
-    /// The divider whose colour is being changed, and the colour chosen so
+    /// Next or Previous was pressed: when the new live slide arrives, the
+    /// grid scrolls to it, so the operator doesn't have to follow along by
+    /// hand. A click doesn't scroll (the slide is already in view).
+    follow_live: bool,
+    /// The divider whose color is being changed, and the color chosen so
     /// far.
     divider_edit: Option<(usize, model::Color)>,
     /// Slides selected in the Show grid (numbers across what it shows),
@@ -106,6 +111,9 @@ pub struct Controller {
     /// What the selection belongs to: `None` for the playlist, or the
     /// opened library deck. A different one clears the selection.
     selection_source: Option<database::DeckId>,
+    /// The slides the Set Label dialog is for, and the color chosen so
+    /// far.
+    label_edit: Option<(Vec<usize>, model::Color)>,
 }
 
 impl Controller {
@@ -153,10 +161,12 @@ impl Controller {
             deck_history: history::History::default(),
             clipboard: None,
             playlist_selected: None,
+            follow_live: false,
             divider_edit: None,
             slide_selection: Vec::new(),
             selection_anchor: None,
             selection_source: None,
+            label_edit: None,
         };
         controller.attach_editor();
         controller
@@ -183,6 +193,9 @@ impl Controller {
             LinkEvent::Event(Event::LiveChanged(live)) => {
                 self.live = live;
                 self.show_live();
+                if std::mem::take(&mut self.follow_live) {
+                    self.scroll_to_live();
+                }
             }
             LinkEvent::Event(Event::DisplaysChanged { displays }) => {
                 self.displays = displays;
@@ -254,20 +267,40 @@ impl Controller {
     // ---------------------------------------------------------------------
 
     /// A slide was clicked. An opened library deck is view only.
-    pub fn go_to(&self, index: usize) {
+    pub fn go_to(&mut self, index: usize) {
+        // An arrow key at the last slide changes nothing, so no live slide
+        // comes back to clear this; a click mustn't scroll.
+        self.follow_live = false;
         if self.viewing.is_none() {
             self.link.send(Command::GoToSlide { index });
         }
     }
 
     /// Next slide.
-    pub fn next(&self) {
+    pub fn next(&mut self) {
+        self.follow_live = true;
         self.link.send(Command::Next);
     }
 
     /// Previous slide.
-    pub fn previous(&self) {
+    pub fn previous(&mut self) {
+        self.follow_live = true;
         self.link.send(Command::Previous);
+    }
+
+    /// Scrolls the Show grid to the live slide: its deck at the top, and
+    /// further down if the slide's row would be out of view.
+    fn scroll_to_live(&self) {
+        if self.viewing.is_some() {
+            return;
+        }
+        let Some(index) = self.live.slide else {
+            return;
+        };
+        if let Some((item_index, position)) = slides::locate_slide(&self.presentation.items, index)
+        {
+            self.scroll_grid_to(item_index, Some(position));
+        }
     }
 
     /// The "Add display" dialog points at a display (or at none, with an
@@ -606,16 +639,29 @@ impl Controller {
         let mut index = 0;
         for item in &self.shown_items {
             let slide_size = item.slide_size;
+            // Only a section's first slide shows its label (ADR-0015).
+            let starts = model::section_starts(&item.slides);
             let slides: Vec<SlideData> = item
                 .slides
                 .iter()
-                .map(|slide| {
+                .zip(starts)
+                .map(|(slide, starts_section)| {
+                    let label = slide.label.as_ref();
                     let data = SlideData {
                         index: index as i32,
                         text: slide.text().into(),
                         thumbnail: slint::Image::default(),
                         has_thumbnail: false,
                         selected: false,
+                        has_label: label.is_some(),
+                        label_color: label
+                            .map(|label| editor::to_slint_color(label.color))
+                            .unwrap_or_default(),
+                        label: label
+                            .filter(|_| starts_section)
+                            .map(|label| label.name.clone())
+                            .unwrap_or_default()
+                            .into(),
                     };
                     self.previews.request(previews::Job {
                         purpose: Purpose::Thumbnail {

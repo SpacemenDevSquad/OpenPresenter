@@ -112,6 +112,33 @@ impl Controller {
         self.duplicate_slides(&selection);
     }
 
+    /// ⌘X in the Show tab: copies the selected slides, then deletes them.
+    pub fn show_cut(&mut self) {
+        self.show_copy();
+        self.show_delete();
+    }
+
+    /// The Edit menu: 0 undo, 1 redo, 2 cut, 3 copy, 4 paste, 5 duplicate,
+    /// 6 delete, on the open tab (`tab`: 0 Show, 1 Edit; Settings has
+    /// nothing to cut or paste).
+    pub fn edit_command(&mut self, tab: i32, command: i32) {
+        match (command, tab) {
+            (0, _) => self.undo(),
+            (1, _) => self.redo(),
+            (2, 0) => self.show_cut(),
+            (3, 0) => self.show_copy(),
+            (4, 0) => self.show_paste(),
+            (5, 0) => self.show_duplicate(),
+            (6, 0) => self.show_delete(),
+            (2, 1) => self.editor_cut(),
+            (3, 1) => self.editor_copy(),
+            (4, 1) => self.editor_paste(),
+            (5, 1) => self.editor_duplicate(),
+            (6, 1) => self.editor_delete(),
+            _ => {}
+        }
+    }
+
     /// Delete in the Show tab: deletes the selected slides.
     pub fn show_delete(&mut self) {
         let selection = self.slide_selection.clone();
@@ -132,6 +159,8 @@ impl Controller {
             SlideAction::Duplicate => self.duplicate_slides(&targets),
             SlideAction::Copy => self.copy_slides(&targets),
             SlideAction::Delete => self.delete_slides(&targets),
+            SlideAction::SetLabel => self.open_label_dialog(targets),
+            SlideAction::RemoveLabel => self.set_slide_labels(&targets, None),
         }
     }
 
@@ -253,6 +282,82 @@ impl Controller {
         self.slides_changed(live, Some(first));
     }
 
+    /// Slides were dragged and dropped into deck `target` (of what the grid
+    /// shows) before its slide `slot` (counted before the move; its slide
+    /// count = at the end). In the Show grid (`with_selection`), dragging a
+    /// selected slide moves every selected slide, in order; otherwise just
+    /// the dragged one. Slides moved to a deck of another size are scaled
+    /// to it, as when pasting. The live slide keeps showing.
+    pub fn move_slides(
+        &mut self,
+        dragged: usize,
+        target: usize,
+        slot: usize,
+        with_selection: bool,
+    ) {
+        let moving = if with_selection && self.slide_selection.contains(&dragged) {
+            self.slide_selection.clone()
+        } else {
+            vec![dragged]
+        };
+        let lengths: Vec<usize> = match &self.viewing {
+            Some((_, deck)) => vec![deck.slides.len()],
+            None => {
+                if self
+                    .presentation
+                    .items
+                    .get(target)
+                    .is_none_or(|item| item.is_divider())
+                {
+                    return;
+                }
+                self.presentation
+                    .items
+                    .iter()
+                    .map(|item| item.slides.len())
+                    .collect()
+            }
+        };
+        let Some(plan) = plan_slide_move(&lengths, &moving, target, slot) else {
+            return;
+        };
+        self.editor_end_typing();
+        // Every slide by its old number, with the size it was made for.
+        let old = self.slides_at(&(0..lengths.iter().sum()).collect::<Vec<_>>());
+        match &mut self.viewing {
+            Some((_, deck)) => {
+                deck.slides = plan[0]
+                    .iter()
+                    .map(|&number| old[number].0.clone())
+                    .collect();
+            }
+            None => {
+                for (item, order) in self.presentation.items.iter_mut().zip(&plan) {
+                    let size = item.slide_size;
+                    item.slides = order
+                        .iter()
+                        .map(|&number| old[number].0.scaled(old[number].1, size))
+                        .collect();
+                }
+            }
+        }
+        let new_order: Vec<usize> = plan.concat();
+        let new_number = |old: usize| new_order.iter().position(|number| *number == old);
+        let live = match self.live.slide.and_then(new_number) {
+            Some(live) if Some(live) != self.live.slide => LiveAfterRemoval::Moved(live),
+            _ => LiveAfterRemoval::Unchanged,
+        };
+        let mut moved: Vec<usize> = moving.iter().filter_map(|&old| new_number(old)).collect();
+        moved.sort_unstable();
+        let dragged = new_number(dragged);
+        tracing::info!(count = moved.len(), "moved slides");
+        if with_selection {
+            self.slide_selection = moved;
+            self.selection_anchor = dragged;
+        }
+        self.slides_changed(live, dragged);
+    }
+
     /// Slides were added or removed: saves, tells the output (keeping the
     /// live slide on the same slide), rebuilds the grid and selects
     /// `select` in the editor.
@@ -298,6 +403,13 @@ impl Controller {
     // ---------------------------------------------------------------------
     // Keyboard and Edit menu in the editor
     // ---------------------------------------------------------------------
+
+    /// ⌘X in the editor: copies the selected elements (or slide), then
+    /// deletes them.
+    pub fn editor_cut(&mut self) {
+        self.editor_copy();
+        self.editor_delete();
+    }
 
     /// ⌘C in the editor: the selected element, or the selected slide when
     /// the slide list was clicked last.
@@ -455,6 +567,50 @@ pub(super) fn locate_slide(items: &[model::Item], mut index: usize) -> Option<(u
     None
 }
 
+/// Where every slide ends up when the slides `moving` (numbered across all
+/// decks, whose slide counts are `lengths`) are dropped into deck `target`
+/// before its slide `slot` (counted before the move). Returns each deck's
+/// slides as their old numbers, in the new order, or `None` when the drop
+/// is outside the decks or changes nothing.
+pub(super) fn plan_slide_move(
+    lengths: &[usize],
+    moving: &[usize],
+    target: usize,
+    slot: usize,
+) -> Option<Vec<Vec<usize>>> {
+    let total: usize = lengths.iter().sum();
+    let mut moving = moving.to_vec();
+    moving.sort_unstable();
+    moving.dedup();
+    if target >= lengths.len()
+        || slot > lengths[target]
+        || moving.is_empty()
+        || moving.iter().any(|number| *number >= total)
+    {
+        return None;
+    }
+    let mut decks = Vec::with_capacity(lengths.len());
+    let mut next = 0;
+    for length in lengths {
+        decks.push((next..next + length).collect::<Vec<_>>());
+        next += length;
+    }
+    let target_start: usize = lengths[..target].iter().sum();
+    // Moved slides that were before the slot no longer push it along.
+    let before_slot = moving
+        .iter()
+        .filter(|number| (target_start..target_start + slot).contains(*number))
+        .count();
+    for deck in &mut decks {
+        deck.retain(|number| !moving.contains(number));
+    }
+    let at = slot - before_slot;
+    decks[target].splice(at..at, moving);
+    let unchanged = decks.iter().flatten().copied().eq(0..total)
+        && decks.iter().map(Vec::len).eq(lengths.iter().copied());
+    (!unchanged).then_some(decks)
+}
+
 /// What happens to the live slide when the slides at `deleted` (sorted)
 /// are deleted.
 fn live_after_deleting(live: Option<usize>, deleted: &[usize]) -> LiveAfterRemoval {
@@ -531,6 +687,55 @@ mod tests {
             live_after_inserting(Some(1), 2, 3),
             LiveAfterRemoval::Unchanged
         );
+    }
+
+    #[test]
+    fn dragged_slides_move_within_a_deck() {
+        // One deck of five: move slide 1 to the end, and slide 3 to the start.
+        assert_eq!(
+            plan_slide_move(&[5], &[1], 0, 5),
+            Some(vec![vec![0, 2, 3, 4, 1]])
+        );
+        assert_eq!(
+            plan_slide_move(&[5], &[3], 0, 0),
+            Some(vec![vec![3, 0, 1, 2, 4]])
+        );
+        // Several selected slides keep their order and land together.
+        assert_eq!(
+            plan_slide_move(&[5], &[4, 0], 0, 2),
+            Some(vec![vec![1, 0, 4, 2, 3]])
+        );
+    }
+
+    #[test]
+    fn dragged_slides_move_across_decks_and_past_dividers() {
+        // Decks of 2 and 3 with a divider (no slides) between them.
+        assert_eq!(
+            plan_slide_move(&[2, 0, 3], &[0], 2, 1),
+            Some(vec![vec![1], vec![], vec![2, 0, 3, 4]])
+        );
+        assert_eq!(
+            plan_slide_move(&[2, 0, 3], &[3, 4], 0, 0),
+            Some(vec![vec![3, 4, 0, 1], vec![], vec![2]])
+        );
+        // The last slide of a deck to the start of the next: the order
+        // across the playlist is the same, but the decks changed.
+        assert_eq!(
+            plan_slide_move(&[2, 3], &[1], 1, 0),
+            Some(vec![vec![0], vec![1, 2, 3, 4]])
+        );
+    }
+
+    #[test]
+    fn a_drop_that_changes_nothing_or_misses_is_ignored() {
+        // Dropped just before or after itself.
+        assert_eq!(plan_slide_move(&[5], &[2], 0, 2), None);
+        assert_eq!(plan_slide_move(&[5], &[2], 0, 3), None);
+        // Outside the decks, or slides that don't exist.
+        assert_eq!(plan_slide_move(&[5], &[2], 1, 0), None);
+        assert_eq!(plan_slide_move(&[5], &[2], 0, 6), None);
+        assert_eq!(plan_slide_move(&[5], &[9], 0, 0), None);
+        assert_eq!(plan_slide_move(&[5], &[], 0, 0), None);
     }
 
     #[test]

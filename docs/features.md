@@ -30,7 +30,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
 | ✅ | Remember display assignments between launches | P2 |
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0007) | P3 |
-| ✅ | Text styling per text box: font, size or Autosize (fill the box), colour with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0009, ADR-0010, ADR-0013) | P4 |
+| ✅ | Text styling per text box: font, size or Autosize (fill the box), color with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0009, ADR-0010, ADR-0013) | P4 |
 | ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans | P4 |
 | ✅ | An aspect ratio (16:9, 16:10, 4:3) and fade time per deck; other screen shapes get black bars (ADR-0013) | P4 |
 | ✅ | Settings → Deck: the aspect ratio and fade time new decks start with | P4 |
@@ -73,7 +73,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Same title asks: Overwrite / Keep both / Skip | P4 |
 | ✅ | Clear the library; export and import whole libraries (`.oplib`) | P4 |
 | ⬜ | Song metadata: title, authors, copyright, CCLI number | Future |
-| ⬜ | Arrangements: the order sections are sung in (labelled sections themselves come in P5) | Future |
+| ⬜ | Arrangements: the order sections are sung in (labeled sections came in P5) | Future |
 | ⬜ | Choose where the library database is stored (so it can sit in a folder that's backed up) | Future |
 | ⬜ | Automatic library backups | Future |
 | ⬜ | Show CCLI license info on the first or last slide | Future |
@@ -85,25 +85,26 @@ The core of the app: content on screens, smoothly.
 |---|---|---|
 | ⬜ | Create a deck by pasting lyrics; blank lines split them into slides | Future |
 | ✅ | Slide editor (Edit tab): add elements (text boxes, rectangles), type on the slide, move, resize, restyle, reorder layers and delete them | P4 |
-| ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline colour, corner radius | P4 |
+| ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline color, corner radius | P4 |
 | ✅ | Select several elements (⌘-click or drag a box) to move them together and change their common settings | P4 |
-| ✅ | Colour wheel with brightness and opacity, and hex codes (`#RRGGBB` / `#RRGGBBAA`) | P4 |
+| ✅ | Color wheel with brightness and opacity, and hex codes (`#RRGGBB` / `#RRGGBBAA`) | P4 |
 | ✅ | Editing a library deck saves it to the library | P4 |
 | ✅ | ⋯ menu on presentation items: Rename, Add to library, Remove | P4 |
 | ✅ | Sidebar tabs: Library, Playlist (decks and dividers in order; click to scroll there; + adds a deck or a divider; right-click to rename or delete; Enter renames in place; drag to reorder), Reflow (coming later) | P4 |
 | ✅ | Select several slides in the Show grid (Shift-click, ⌘-click) and copy, paste, duplicate or delete them | P4 |
-| ✅ | Dividers: full-width bars with large text and a colour, to split a playlist into sections | P4 |
+| ✅ | Dividers: full-width bars with large text and a color, to split a playlist into sections | P4 |
 | ⬜ | Label sections and reorder arrangements | Future |
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides | P4 |
 | ⬜ | Themes: reusable text style + background, applied per deck or slide | P8 |
 | ⬜ | More shapes (ellipse, line) and images on slides | Future |
-| ⬜ | Reorder slides by dragging | P5 |
+| ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together | P5 |
 | ⬜ | Reflow editor (sidebar tab): edit a whole deck's text in one place | P10 |
-| ⬜ | Slide labels and colours: label a section of slides (Verse 1, Chorus…) with a colour; the label shows on its first slide; kept in library decks; operator window only | P5 |
-| ⬜ | A useful, tidy OS menu bar | P5 |
-| ⬜ | Tooltips on settings and buttons | P5 |
-| ⬜ | A redesigned, friendlier editor toolbar | P5 |
+| ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; kept in library decks; operator window only (ADR-0015) | P5 |
+| ✅ | A useful, tidy OS menu bar: Import to Library submenu, Edit (with Cut) in every tab, a Window menu like Finder's (ADR-0014) | P5 |
+| ✅ | Tooltips on settings and buttons | P5 |
+| ✅ | A redesigned editor toolbar: Layer, Font, Layout, Background and Outline sections; a searchable font dropdown; weights a font lacks are grayed out | P5 |
+| ⬜ | The app's name (OpenPresenter) and logo in the menu bar, Dock, window and taskbar | P12 |
 | ⬜ | Web interface for editing and downloading presentations | Future |
 
 ## 5. Running a service
@@ -113,9 +114,9 @@ The core of the app: content on screens, smoothly.
 | ✅ | Operator window: slide grid with live previews; click a slide to show it | P3 |
 | ✅ | Preview vs. live indicator on the current slide | P3 |
 | ✅ | Keyboard shortcuts for everything that matters live | P3 |
-| ⬜ | Playlists / service order: decks, media and blank slides in order | P5 |
+| ✅ | Playlists / service order: decks and dividers in order (media items come with video) | P5 |
 | ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) | P3 |
-| ⬜ | Move through a whole service with the keyboard alone | P5 |
+| ✅ | Move through a whole service with the keyboard alone; the Show grid follows the live slide | P5 |
 | ⬜ | Messages / announcements overlay | Future |
 | ⬜ | Countdown timers | Future |
 

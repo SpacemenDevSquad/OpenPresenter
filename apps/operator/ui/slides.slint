@@ -10,18 +10,25 @@ export struct SlideData {
     has-thumbnail: bool,
     // Selected in the Show grid (for copy, paste, duplicate and delete).
     selected: bool,
+    // In a labeled section: a strip of the section's color along the
+    // bottom; the first slide of the section also shows the label.
+    has-label: bool,
+    label-color: color,
+    // The label's text on a section's first slide, otherwise "".
+    label: string,
 }
 
 export struct ItemData {
     title: string,
     slides: [SlideData],
-    // A divider: a coloured bar with large text and no slides.
+    // A divider: a colored bar with large text and no slides.
     divider: bool,
     color: color,
 }
 
 // What a slide's right-click menu (and the editor's shortcuts) can do.
-// 0 add a blank slide after, 1 duplicate, 2 copy, 3 paste after, 4 delete.
+// 0 add a blank slide after, 1 duplicate, 2 copy, 3 paste after, 4 delete,
+// 5 set label, 6 remove label.
 export component SlideMenu inherits ContextMenuArea {
     // The slide's number across the playlist.
     in property <int> index;
@@ -46,6 +53,15 @@ export component SlideMenu inherits ContextMenuArea {
         }
         MenuSeparator {}
         MenuItem {
+            title: "Set Label…";
+            activated => { root.action(5, root.index); }
+        }
+        MenuItem {
+            title: "Remove Label";
+            activated => { root.action(6, root.index); }
+        }
+        MenuSeparator {}
+        MenuItem {
             title: "Delete Slide";
             activated => { root.action(4, root.index); }
         }
@@ -53,7 +69,7 @@ export component SlideMenu inherits ContextMenuArea {
     @children
 }
 
-// A divider in a slide list: a coloured bar with the divider's text.
+// A divider in a slide list: a colored bar with the divider's text.
 export component DividerBar inherits Rectangle {
     in property <string> text;
     in property <length> text-size: 22px;
@@ -78,6 +94,16 @@ export component SlideCard inherits Rectangle {
     in property <bool> selected;
     // A left click: whether Shift and ⌘ (Ctrl elsewhere) were held.
     callback clicked(bool, bool);
+    // Dragging to reorder. Once the mouse has moved a few pixels with the
+    // button down, a press becomes a drag (and is no longer a click):
+    // `drag-started`, then `drag-moved` with the pointer in window
+    // coordinates, then `drag-ended` (true on release, false if cancelled).
+    callback drag-started();
+    callback drag-moved(length, length);
+    callback drag-ended(bool);
+    // Drawn faded while it is being dragged.
+    in property <bool> dragged;
+    opacity: root.dragged ? 0.45 : 1;
     background: black;
     border-radius: 5px;
     border-width: root.live || root.selected ? 3px : touch.has-hover ? 2px : 1px;
@@ -101,9 +127,28 @@ export component SlideCard inherits Rectangle {
         vertical-alignment: center;
         width: parent.width - 12px;
     }
+    // The section strip (operator window only, ADR-0015).
+    property <length> strip-height: root.slide.has-label ? 16px : 0px;
+    if root.slide.has-label: Rectangle {
+        x: 0;
+        y: parent.height - self.height;
+        width: parent.width;
+        height: root.strip-height;
+        background: root.slide.label-color;
+        Text {
+            x: 6px;
+            width: parent.width - 12px;
+            text: root.slide.label;
+            color: white;
+            font-size: 10px;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
     Text {
-        x: 6px;
-        y: parent.height - self.height - 3px;
+        x: root.slide.label == "" ? 6px : parent.width - self.width - 6px;
+        y: parent.height - root.strip-height - self.height - 3px;
         text: root.slide.index + 1;
         color: Theme.muted-text;
         font-size: 10px;
@@ -134,9 +179,32 @@ export component SlideCard inherits Rectangle {
         }
     }
     touch := TouchArea {
+        property <bool> dragging;
         pointer-event(event) => {
-            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left && self.has-hover) {
+            if (event.kind == PointerEventKind.cancel && self.dragging) {
+                self.dragging = false;
+                root.drag-ended(false);
+            }
+            if (event.kind != PointerEventKind.up || event.button != PointerEventButton.left) {
+                return;
+            }
+            if (self.dragging) {
+                self.dragging = false;
+                root.drag-ended(true);
+            } else if (self.has-hover) {
                 root.clicked(event.modifiers.shift, event.modifiers.control);
+            }
+        }
+        moved => {
+            if (!self.pressed) {
+                return;
+            }
+            if (!self.dragging && (Math.abs(self.mouse-x - self.pressed-x) > 6px || Math.abs(self.mouse-y - self.pressed-y) > 6px)) {
+                self.dragging = true;
+                root.drag-started();
+            }
+            if (self.dragging) {
+                root.drag-moved(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
         }
     }

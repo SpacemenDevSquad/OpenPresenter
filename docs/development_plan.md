@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 5 — Polishing and UX Design**
+## Current phase: **Phase 6 — ProPresenter import**
 
 ---
 
@@ -128,7 +128,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - [x] Unplugging and replugging a display restores its output without restarting. *Tested by the owner on macOS with a projector: the slide comes back on its own.*
 - [x] Tagged `v0.2.0` (pre-release, tagged by the owner when this phase is merged)
 
-*Pre-release testing was on macOS only. The Wayland fullscreen-on-output behaviour and the Windows and Linux display names are built but not yet run there; they are covered by public release testing (Phase 12).*
+*Pre-release testing was on macOS only. The Wayland fullscreen-on-output behavior and the Windows and Linux display names are built but not yet run there; they are covered by public release testing (Phase 12).*
 
 ---
 
@@ -181,14 +181,14 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - Settings → Displays shows an added but unplugged display in red with **[DISCONNECTED]**.
 
 *Part 2: the slide editor* (designed with the owner, ADR-0009)
-- **Slides are made of elements** (ADR-0010): text boxes and, as a first shape, rectangles, in layer order. Each text box has its own style: font, size or **Autosize**, colour (with opacity), weight, italic, underline, strikethrough and alignment (including justify). A rectangle has a fill, an outline (width, solid/dashed/dotted, colour) and a corner radius. Colours come from a hex box or a colour wheel. Each presentation (and library song) has a **slide size** (16:9, 16:10, 4:3); screens of another shape show black bars.
+- **Slides are made of elements** (ADR-0010): text boxes and, as a first shape, rectangles, in layer order. Each text box has its own style: font, size or **Autosize**, color (with opacity), weight, italic, underline, strikethrough and alignment (including justify). A rectangle has a fill, an outline (width, solid/dashed/dotted, color) and a corner radius. Colors come from a hex box or a color wheel. Each presentation (and library song) has a **slide size** (16:9, 16:10, 4:3); screens of another shape show black bars.
 - **Fonts:** a bundled set of OFL fonts plus the user's system fonts, loaded only when needed. A missing font falls back to Noto Sans, and the editor says so.
-- **The Edit tab:** a left sidebar scrolling through every slide of the open presentation (or the viewed library deck) to choose one; the slide in the centre, where elements are added (**Add Element**), selected, moved, resized, reordered, deleted and (text) typed into directly; a right toolbar for the slide size, layer order and the selected element's settings. Changes to a library deck are saved to the database directly.
+- **The Edit tab:** a left sidebar scrolling through every slide of the open presentation (or the viewed library deck) to choose one; the slide in the center, where elements are added (**Add Element**), selected, moved, resized, reordered, deleted and (text) typed into directly; a right toolbar for the slide size, layer order and the selected element's settings. Changes to a library deck are saved to the database directly.
 - **Item menu (⋯)** next to each item's title on the Show tab, replacing the +: Rename, Add to library, Remove from presentation.
 - `.opp` format 2, protocol version 2 and database schema 2; older files are not converted before 1.0.
 
 - *Renamed by the owner during Part 2* (ADR-0012): songs are called **decks** (any group of slides: a song, sermon notes, later videos), in the UI, docs and code.
-- *Added by the owner during Part 2* (ADR-0011): **undo/redo** of every change to the playlist or opened library deck; **copy, paste and duplicate** of elements and slides (⌘C/⌘V/⌘D); **add and delete slides** (Edit tab and right-click in the Show grid); the Show sidebar gets tabs: **Library**, **Playlist** (decks and dividers in order; a click scrolls to the deck; + adds a deck or a **divider** with a name and colour) and **Reflow** (coming later).
+- *Added by the owner during Part 2* (ADR-0011): **undo/redo** of every change to the playlist or opened library deck; **copy, paste and duplicate** of elements and slides (⌘C/⌘V/⌘D); **add and delete slides** (Edit tab and right-click in the Show grid); the Show sidebar gets tabs: **Library**, **Playlist** (decks and dividers in order; a click scrolls to the deck; + adds a deck or a **divider** with a name and color) and **Reflow** (coming later).
 
 - *Added by the owner during Part 2:* selecting several slides in the Show grid (Shift-click a range, ⌘-click single slides; a plain click still goes live) with ⌘C/⌘V/⌘D/Delete there; in the Playlist tab, right-click to rename or delete, Enter to rename in place, and **drag to reorder** decks and dividers (moved here from Phase 5); tabs restyled to sit on a line, the selected tab joined to it.
 
@@ -226,28 +226,33 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 **In scope**
 - Builds on the `.opp` presentation file from Phase 3 (create, save and reopen already work there)
-- Add blank/black items; reorder slides by drag and drop (reordering decks and dividers moved to Phase 4)
-- Move through the entire service with the keyboard alone, crossing item boundaries
-- **Slide labels and colours (sections):** label a run of slides in a deck (for example Verse 1, Verse 2, Chorus) and give it a colour (Verse 1 green, Verse 2 orange, Chorus red, …). The label shows only on the first slide of the section; the slides after it share its colour. Decided with the owner:
+- Reorder slides by drag and drop (reordering decks and dividers moved to Phase 4). Built: in the Show grid and the editor's slide list, within a deck or into another deck (scaled to its aspect ratio, as when pasting); dragging a selected slide in the Show grid moves the whole selection; a drag never puts a slide live.
+- *Removed by the owner at the end of the phase:* blank/black items.
+- Move through the entire service with the keyboard alone, crossing item boundaries. *Added by the owner:* the Show grid follows the live slide (its deck scrolls to the top; a long deck keeps scrolling so the live slide stays in view).
+- **Slide labels and colors (sections):** label a run of slides in a deck (for example Verse 1, Verse 2, Chorus) and give it a color (Verse 1 green, Verse 2 orange, Chorus red, …). The label shows only on the first slide of the section; the slides after it share its color. Decided with the owner:
   - Sections are part of the deck, so they're **saved in library decks too** and come along when a deck is added to a playlist.
   - They show **only in the operator window** (the Show grid and the editor's slide list), never on the projector.
   - They're set **in a field in the editor**, and also by **selecting several slides and right-clicking** them.
-  - **No presets** for now: the user types the label and picks the colour.
-- **A friendlier, better-looking editor toolbar:** the Edit tab's right-hand toolbar redesigned (layout, grouping, spacing, controls), from a mockup the owner approves first.
+  - **No presets** for now: the user types the label and picks the color.
+  - Built (ADR-0015): the editor field (at the top of the Slide tab) changes only the slide being edited; right-click offers Set Label… and Remove Label; a section shows as a colored strip under each card, with the label on the first.
+- **A friendlier, better-looking editor toolbar:** the Edit tab's right-hand toolbar redesigned (layout, grouping, spacing, controls). The owner's design: sections Layer, Font, Layout, Background and Outline with dividers; every control the same width; more spacing; a searchable font dropdown; color fields are a swatch (click it for the wheel) and the hex code.
 - **Tooltips:** hovering over settings and buttons (the editor toolbar, icon buttons, the sidebar, Settings) explains what they do.
-- **The OS menu bar:** reworked so it is useful and tidy (it is clunky and not very functional today). What goes in it is designed with the owner at the start of the phase.
+- **The OS menu bar:** reworked so it is useful and tidy (it is clunky and not very functional today). Designed with the owner (ADR-0014): File → Import to Library ▸ Text File / SongSelect / PowerPoint (the last two grayed out as "coming soon"); Edit with Cut, and every Edit item working in the Show tab too; a Window menu like Finder's, with full screen in it.
 - **Fix:** justify alignment doesn't work correctly (found in Phase 4 testing). A regression test comes before the fix.
 
 **Out of scope:** Media items (come with video), ProPresenter playlist import, arrangements (the order sections are sung in), the Reflow editor (Phase 10), macros (Phase 11).
 
 **Done when**
-- [ ] A full mock service can be run start to finish with only the keyboard
-- [ ] Slides can be grouped into labelled, coloured sections (from the editor, or by right-clicking selected slides); only the first slide of a section shows its label; sections are kept in library decks and never shown on the projector
-- [ ] The owner approves the reworked menu bar
-- [ ] The owner approves the redesigned editor toolbar
-- [ ] Settings and buttons explain themselves with tooltips
-- [ ] Justified text fills each wrapped line to both edges (covered by a test)
-- [ ] Tagged `v0.5.0`
+- [x] A full mock service can be run start to finish with only the keyboard. *Run by the owner on macOS.*
+- [x] Slides can be grouped into labeled, colored sections (from the editor, or by right-clicking selected slides); only the first slide of a section shows its label; sections are kept in library decks and never shown on the projector
+- [x] The owner approves the reworked menu bar
+- [x] The owner approves the redesigned editor toolbar
+- [x] Settings and buttons explain themselves with tooltips. *The owner confirmed they are everywhere wanted.*
+- [x] Justified text fills each wrapped line to both edges (covered by a test)
+- [x] Slides can be reordered by dragging. *Automated: the move's order and no-op cases; tried by the owner.*
+- [x] Tagged `v0.5.0` (pre-release, tagged by the owner when this phase is merged)
+
+*The owner tried the Phase 5 features by hand on macOS (M1 Pro) as they were built. Pre-release testing was on macOS only (see Releases and testing).*
 
 ---
 
@@ -358,6 +363,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 **In scope**
 - Packaging: signed + notarized universal macOS app, Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled
+- The app's name and logo everywhere: the macOS menu bar says "OpenPresenter" (not the program's file name) and the Dock, the window and the Windows/Linux taskbar show `logo.svg` (deferred here from Phase 5 by the owner: it comes with the app bundle)
 - Release pipeline in CI
 - Local crash logs; first-launch setup (library folder, displays)
 - User guide basics

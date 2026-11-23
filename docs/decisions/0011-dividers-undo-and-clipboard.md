@@ -17,7 +17,7 @@ The Playlist tab lists the playlist's songs; a click scrolls the grid to a song 
 The owner chose:
 - **Undo** covers every change to the open playlist (or opened library song): editor edits, slides added or deleted, songs and dividers added, removed or renamed. History is cleared when another playlist is opened. Going live isn't undoable.
 - **Slide tools** are in the Edit tab's slide list (shortcuts and a + button) and on right-click in the Show grid; a left click there still goes live.
-- **A divider** has a name and a colour.
+- **A divider** has a name and a color.
 - **New songs and dividers** go after the selected Playlist entry, or at the end if none is selected.
 
 ## Decision

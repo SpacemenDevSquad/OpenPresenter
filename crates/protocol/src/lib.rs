@@ -36,6 +36,7 @@
 //! - 2: Phase 4. Slides are made of styled text boxes, and a presentation
 //!   has a slide size (ADR-0009). The display commands save to the local
 //!   database instead of `displays.toml` (ADR-0008).
+//! - 3: Phase 5. Slides carry an optional section label (ADR-0015).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -47,7 +48,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -2,7 +2,7 @@
 //! in order. A click scrolls the grid to it without touching the live
 //! slide; + adds a new deck or divider after the selected entry.
 //!
-//! Also the divider colour dialog, and the slide right-click menu actions.
+//! Also the divider color dialog, and the slide right-click menu actions.
 
 use super::Controller;
 use crate::PlaylistRow;
@@ -15,7 +15,7 @@ const NEW_DECK_TITLE: &str = "Untitled";
 /// Text of a new divider (the rename dialog opens right away).
 const NEW_DIVIDER_TITLE: &str = "Divider";
 
-/// Colour of a new divider: the logo violet.
+/// Color of a new divider: the logo violet.
 const NEW_DIVIDER_COLOR: Color = Color::rgb(0x8B, 0x5C, 0xF6);
 
 /// A slide right-click menu action (see `SlideMenu` in `ui/slides.slint`).
@@ -31,6 +31,10 @@ pub enum SlideAction {
     PasteAfter,
     /// Delete it.
     Delete,
+    /// Set Label…: open the label dialog for it.
+    SetLabel,
+    /// Remove Label.
+    RemoveLabel,
 }
 
 impl SlideAction {
@@ -42,6 +46,8 @@ impl SlideAction {
             2 => Some(Self::Copy),
             3 => Some(Self::PasteAfter),
             4 => Some(Self::Delete),
+            5 => Some(Self::SetLabel),
+            6 => Some(Self::RemoveLabel),
             _ => None,
         }
     }
@@ -64,6 +70,8 @@ impl Controller {
             (SlideAction::Duplicate, Some(index)) => self.duplicate_slides(&[index]),
             (SlideAction::Copy, Some(index)) => self.copy_slides(&[index]),
             (SlideAction::Delete, Some(index)) => self.delete_slides(&[index]),
+            (SlideAction::SetLabel, Some(index)) => self.open_label_dialog(vec![index]),
+            (SlideAction::RemoveLabel, Some(index)) => self.set_slide_labels(&[index], None),
             _ => {}
         }
     }
@@ -81,7 +89,7 @@ impl Controller {
             self.show_grid();
         }
         self.show_playlist();
-        self.scroll_to_item(item_index);
+        self.scroll_grid_to(item_index, None);
     }
 
     /// The + menu → New Deck: "Untitled" with one blank slide, after the selected
@@ -130,7 +138,7 @@ impl Controller {
         };
         self.send_with_live(live);
         self.presentation_changed();
-        self.scroll_to_item(at);
+        self.scroll_grid_to(at, None);
         at
     }
 
@@ -189,7 +197,7 @@ impl Controller {
         self.presentation_changed();
     }
 
-    /// ⋯ → Change Colour… on a divider.
+    /// ⋯ → Change Color… on a divider.
     pub fn change_divider_color(&mut self, item_index: usize) {
         let Some(ItemKind::Divider { color }) = self
             .presentation
@@ -203,7 +211,7 @@ impl Controller {
         self.show_divider_dialog(true);
     }
 
-    /// A colour was picked on the divider dialog's wheel.
+    /// A color was picked on the divider dialog's wheel.
     pub fn divider_color_picked(&mut self, color: slint::Color) {
         if let Some((_, chosen)) = &mut self.divider_edit {
             *chosen = Color::rgba(color.red(), color.green(), color.blue(), color.alpha());
@@ -212,7 +220,7 @@ impl Controller {
     }
 
     /// The divider dialog's hex box changed: applied once it's a whole
-    /// colour.
+    /// color.
     pub fn divider_hex_typed(&mut self, hex: &str) {
         if let (Some((_, chosen)), Some(color)) = (&mut self.divider_edit, Color::from_hex(hex)) {
             *chosen = color;
@@ -281,13 +289,17 @@ impl Controller {
         ui.set_playlist_selected(self.playlist_selected.map_or(-1, |index| index as i32));
     }
 
-    /// Scrolls the grid so item `item_index` is at the top. Done a moment
-    /// later, so a grid that was just rebuilt has laid itself out.
-    fn scroll_to_item(&self, item_index: usize) {
+    /// Scrolls the grid so item `item_index` is at the top. With
+    /// `slide_position` (a slide of that item, counted from 0), it scrolls
+    /// further if needed so that slide's row is in view too: a long deck
+    /// scrolls along as its slides go live. Done a moment later, so a grid
+    /// that was just rebuilt has laid itself out.
+    pub(super) fn scroll_grid_to(&self, item_index: usize, slide_position: Option<usize>) {
         let ui = self.ui.clone();
         slint::Timer::single_shot(std::time::Duration::from_millis(30), move || {
             if let Some(ui) = ui.upgrade() {
                 ui.set_scroll_item(item_index as i32);
+                ui.set_scroll_position(slide_position.map_or(-1, |position| position as i32));
                 ui.set_scroll_serial(ui.get_scroll_serial().wrapping_add(1));
             }
         });
@@ -325,6 +337,8 @@ mod tests {
     fn slide_actions_match_the_menu() {
         assert_eq!(SlideAction::from_index(0), Some(SlideAction::AddAfter));
         assert_eq!(SlideAction::from_index(4), Some(SlideAction::Delete));
-        assert_eq!(SlideAction::from_index(5), None);
+        assert_eq!(SlideAction::from_index(5), Some(SlideAction::SetLabel));
+        assert_eq!(SlideAction::from_index(6), Some(SlideAction::RemoveLabel));
+        assert_eq!(SlideAction::from_index(7), None);
     }
 }

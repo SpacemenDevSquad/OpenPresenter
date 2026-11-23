@@ -1,4 +1,4 @@
-// Colours and small shared controls for the operator window.
+// Colors and small shared controls for the operator window.
 //
 // Mostly black, with highlights in the app icon's gradient (logo.svg:
 // #3B6BFF blue to #8B5CF6 violet). Red is kept for "live" and for warnings.
@@ -54,6 +54,8 @@ export component ThemeButton inherits Rectangle {
 // A small square button with one symbol, such as + or ‹.
 export component IconButton inherits Rectangle {
     in property <string> icon;
+    // Shown when the pointer rests on the button ("" for none).
+    in property <string> tooltip;
     callback clicked();
     width: 26px;
     height: 26px;
@@ -66,12 +68,15 @@ export component IconButton inherits Rectangle {
         font-weight: 700;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
 }
 
 // A small button that stays highlighted while its option is on, such as
 // Italic or an alignment.
 export component ToggleButton inherits Rectangle {
     in property <string> text;
+    // Shown when the pointer rests on the button ("" for none).
+    in property <string> tooltip;
     in property <bool> active;
     in property <bool> italic;
     in property <bool> underline;
@@ -98,6 +103,7 @@ export component ToggleButton inherits Rectangle {
         background: label.color;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
 }
 
 // Tabs sit on a line in the logo gradient (TabLine). Each tab has rounded
@@ -169,7 +175,7 @@ export component SectionTitle inherits Text {
     color: Theme.muted-text;
 }
 
-// A dimmed backdrop that swallows clicks, with a centred dialog card.
+// A dimmed backdrop that swallows clicks, with a centered dialog card.
 export component Dialog inherits Rectangle {
     in property <length> card-width: 440px;
     background: #000000a0;
