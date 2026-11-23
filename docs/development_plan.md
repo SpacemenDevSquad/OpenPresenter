@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 5 — Polishing and UX Design**
+## Current phase: **Phase 6 — ProPresenter import**
 
 ---
 
@@ -226,8 +226,9 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 **In scope**
 - Builds on the `.opp` presentation file from Phase 3 (create, save and reopen already work there)
-- Add blank/black items; reorder slides by drag and drop (reordering decks and dividers moved to Phase 4)
-- Move through the entire service with the keyboard alone, crossing item boundaries
+- Reorder slides by drag and drop (reordering decks and dividers moved to Phase 4). Built: in the Show grid and the editor's slide list, within a deck or into another deck (scaled to its aspect ratio, as when pasting); dragging a selected slide in the Show grid moves the whole selection; a drag never puts a slide live.
+- *Removed by the owner at the end of the phase:* blank/black items.
+- Move through the entire service with the keyboard alone, crossing item boundaries. *Added by the owner:* the Show grid follows the live slide (its deck scrolls to the top; a long deck keeps scrolling so the live slide stays in view).
 - **Slide labels and colors (sections):** label a run of slides in a deck (for example Verse 1, Verse 2, Chorus) and give it a color (Verse 1 green, Verse 2 orange, Chorus red, …). The label shows only on the first slide of the section; the slides after it share its color. Decided with the owner:
   - Sections are part of the deck, so they're **saved in library decks too** and come along when a deck is added to a playlist.
   - They show **only in the operator window** (the Show grid and the editor's slide list), never on the projector.
@@ -242,13 +243,16 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Out of scope:** Media items (come with video), ProPresenter playlist import, arrangements (the order sections are sung in), the Reflow editor (Phase 10), macros (Phase 11).
 
 **Done when**
-- [ ] A full mock service can be run start to finish with only the keyboard
-- [ ] Slides can be grouped into labelled, colored sections (from the editor, or by right-clicking selected slides); only the first slide of a section shows its label; sections are kept in library decks and never shown on the projector
-- [ ] The owner approves the reworked menu bar
-- [ ] The owner approves the redesigned editor toolbar
-- [ ] Settings and buttons explain themselves with tooltips
-- [ ] Justified text fills each wrapped line to both edges (covered by a test)
-- [ ] Tagged `v0.5.0`
+- [x] A full mock service can be run start to finish with only the keyboard. *Run by the owner on macOS.*
+- [x] Slides can be grouped into labeled, colored sections (from the editor, or by right-clicking selected slides); only the first slide of a section shows its label; sections are kept in library decks and never shown on the projector
+- [x] The owner approves the reworked menu bar
+- [x] The owner approves the redesigned editor toolbar
+- [x] Settings and buttons explain themselves with tooltips. *The owner confirmed they are everywhere wanted.*
+- [x] Justified text fills each wrapped line to both edges (covered by a test)
+- [x] Slides can be reordered by dragging. *Automated: the move's order and no-op cases; tried by the owner.*
+- [x] Tagged `v0.5.0` (pre-release, tagged by the owner when this phase is merged)
+
+*The owner tried the Phase 5 features by hand on macOS (M1 Pro) as they were built. Pre-release testing was on macOS only (see Releases and testing).*
 
 ---
 

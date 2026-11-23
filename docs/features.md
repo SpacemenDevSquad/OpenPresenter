@@ -73,7 +73,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Same title asks: Overwrite / Keep both / Skip | P4 |
 | ✅ | Clear the library; export and import whole libraries (`.oplib`) | P4 |
 | ⬜ | Song metadata: title, authors, copyright, CCLI number | Future |
-| ⬜ | Arrangements: the order sections are sung in (labelled sections themselves come in P5) | Future |
+| ⬜ | Arrangements: the order sections are sung in (labeled sections came in P5) | Future |
 | ⬜ | Choose where the library database is stored (so it can sit in a folder that's backed up) | Future |
 | ⬜ | Automatic library backups | Future |
 | ⬜ | Show CCLI license info on the first or last slide | Future |
@@ -98,11 +98,11 @@ The core of the app: content on screens, smoothly.
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides | P4 |
 | ⬜ | Themes: reusable text style + background, applied per deck or slide | P8 |
 | ⬜ | More shapes (ellipse, line) and images on slides | Future |
-| ⬜ | Reorder slides by dragging | P5 |
+| ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together | P5 |
 | ⬜ | Reflow editor (sidebar tab): edit a whole deck's text in one place | P10 |
 | ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; kept in library decks; operator window only (ADR-0015) | P5 |
 | ✅ | A useful, tidy OS menu bar: Import to Library submenu, Edit (with Cut) in every tab, a Window menu like Finder's (ADR-0014) | P5 |
-| 🚧 | Tooltips on settings and buttons (done: the editor's symbol-only buttons) | P5 |
+| ✅ | Tooltips on settings and buttons | P5 |
 | ✅ | A redesigned editor toolbar: Layer, Font, Layout, Background and Outline sections; a searchable font dropdown; weights a font lacks are grayed out | P5 |
 | ⬜ | The app's name (OpenPresenter) and logo in the menu bar, Dock, window and taskbar | P12 |
 | ⬜ | Web interface for editing and downloading presentations | Future |
@@ -114,9 +114,9 @@ The core of the app: content on screens, smoothly.
 | ✅ | Operator window: slide grid with live previews; click a slide to show it | P3 |
 | ✅ | Preview vs. live indicator on the current slide | P3 |
 | ✅ | Keyboard shortcuts for everything that matters live | P3 |
-| ⬜ | Playlists / service order: decks, media and blank slides in order | P5 |
+| ✅ | Playlists / service order: decks and dividers in order (media items come with video) | P5 |
 | ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) | P3 |
-| ⬜ | Move through a whole service with the keyboard alone | P5 |
+| ✅ | Move through a whole service with the keyboard alone; the Show grid follows the live slide | P5 |
 | ⬜ | Messages / announcements overlay | Future |
 | ⬜ | Countdown timers | Future |
 

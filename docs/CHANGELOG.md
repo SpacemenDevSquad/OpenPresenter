@@ -6,7 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Added — Phase 5: Polishing and UX Design (in progress)
+## [0.5.0] — 2026-11-23 — Phase 5: Polishing and UX Design (pre-release)
+
+Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built, including a keyboard-only run-through of a service. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+### Added
+- **Reorder slides by dragging,** in the Show grid and the editor's slide list: within a deck, or into another deck (scaled to its aspect ratio, as when pasting). In the Show grid, dragging a selected slide moves the whole selection. A bar shows where they will land, the list scrolls near its edges, a drag never puts a slide live, and the live slide keeps showing. Undo puts them back.
 - **Menu bar:** File → Import to Library ▸ Text File… (SongSelect… and PowerPoint… shown as coming soon); Edit → Cut, and every Edit item works in the Show tab too; a **Window** menu with Minimize, Zoom and Enter Full Screen, which on macOS also has Fill, Center, Move & Resize, Full Screen Tile and moving to another display (ADR-0014).
 - **Cut** (⌘X) for slides and elements.
 - **The Show grid follows the live slide:** stepping with the arrow keys (or Space, Page Up/Down) scrolls the live deck to the top, and in a deck taller than the window, keeps scrolling so the live slide stays in view. Clicking a slide doesn't scroll.
