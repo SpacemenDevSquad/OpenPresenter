@@ -13,6 +13,8 @@ publish.workspace = true
 model.workspace = true
 prost.workspace = true
 zip.workspace = true
+# Only chooses zip's inflate backend; not used directly.
+flate2.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 

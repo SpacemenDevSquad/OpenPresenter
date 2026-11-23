@@ -68,7 +68,11 @@ brotli = "9"
 # .proplaylist is a zip archive. Only reading is needed; no protoc at build
 # time (the few messages we read are written out by hand).
 prost = { version = "0.14", default-features = false, features = ["std", "derive"] }
-zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+# zip's inflate backend: miniz_oxide, which Slint already brings in. (zip's
+# zlib-rs backend would switch flate2's backend for the whole workspace and
+# change the bytes of PNGs that other crates write.)
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 # The local database (ADR-0008). `bundled` compiles SQLite (with full-text
 # search) into the app, so every OS gets the same version.
