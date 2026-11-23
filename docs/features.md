@@ -100,7 +100,8 @@ The core of the app: content on screens, smoothly.
 | ⬜ | More shapes (ellipse, line) and images on slides | Future |
 | ⬜ | Reorder slides by dragging | P5 |
 | ⬜ | Reflow editor (sidebar tab): edit a whole deck's text in one place | P10 |
-| ⬜ | Slide labels and colours: label a section of slides (Verse 1, Chorus…) with a colour; the label shows on its first slide | P5 |
+| ⬜ | Slide labels and colours: label a section of slides (Verse 1, Chorus…) with a colour; the label shows on its first slide; kept in library decks; operator window only | P5 |
+| ⬜ | A useful, tidy OS menu bar | P5 |
 | ⬜ | Tooltips on settings and buttons | P5 |
 | ⬜ | A redesigned, friendlier editor toolbar | P5 |
 | ⬜ | Web interface for editing and downloading presentations | Future |

@@ -226,16 +226,22 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - Builds on the `.opp` presentation file from Phase 3 (create, save and reopen already work there)
 - Add blank/black items; reorder slides by drag and drop (reordering decks and dividers moved to Phase 4)
 - Move through the entire service with the keyboard alone, crossing item boundaries
-- **Slide labels and colours (sections):** label a run of slides in a deck (for example Verse 1, Verse 2, Chorus) and give it a colour (Verse 1 green, Verse 2 orange, Chorus red, …). The label shows only on the first slide of the section; the slides after it share its colour, in the Show grid and the editor's slide list. To design: how a section is set (right-click, the editor, presets with default colours), and whether labels and colours are saved in the library deck too.
+- **Slide labels and colours (sections):** label a run of slides in a deck (for example Verse 1, Verse 2, Chorus) and give it a colour (Verse 1 green, Verse 2 orange, Chorus red, …). The label shows only on the first slide of the section; the slides after it share its colour. Decided with the owner:
+  - Sections are part of the deck, so they're **saved in library decks too** and come along when a deck is added to a playlist.
+  - They show **only in the operator window** (the Show grid and the editor's slide list), never on the projector.
+  - They're set **in a field in the editor**, and also by **selecting several slides and right-clicking** them.
+  - **No presets** for now: the user types the label and picks the colour.
 - **A friendlier, better-looking editor toolbar:** the Edit tab's right-hand toolbar redesigned (layout, grouping, spacing, controls), from a mockup the owner approves first.
 - **Tooltips:** hovering over settings and buttons (the editor toolbar, icon buttons, the sidebar, Settings) explains what they do.
+- **The OS menu bar:** reworked so it is useful and tidy (it is clunky and not very functional today). What goes in it is designed with the owner at the start of the phase.
 - **Fix:** justify alignment doesn't work correctly (found in Phase 4 testing). A regression test comes before the fix.
 
 **Out of scope:** Media items (come with video), ProPresenter playlist import, arrangements (the order sections are sung in), the Reflow editor (Phase 10), macros (Phase 11).
 
 **Done when**
 - [ ] A full mock service can be run start to finish with only the keyboard
-- [ ] Slides can be grouped into labelled, coloured sections; only the first slide of a section shows its label
+- [ ] Slides can be grouped into labelled, coloured sections (from the editor, or by right-clicking selected slides); only the first slide of a section shows its label; sections are kept in library decks and never shown on the projector
+- [ ] The owner approves the reworked menu bar
 - [ ] The owner approves the redesigned editor toolbar
 - [ ] Settings and buttons explain themselves with tooltips
 - [ ] Justified text fills each wrapped line to both edges (covered by a test)
