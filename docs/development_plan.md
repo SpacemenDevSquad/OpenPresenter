@@ -106,7 +106,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - [x] Meets the launch and idle budgets on that machine: first slide on screen ~290 ms after launch, 0% CPU when idle
 - [x] Tagged `v0.1.0` (pre-release)
 
-*Deferred to public release testing (Phase 10): running on Windows, Linux and Intel macOS, 60 fps on the reference hardware, and the church iMac Pro with its real projector. These were the original Phase 1 criteria before the "Releases and testing" policy.*
+*Deferred to public release testing (Phase 12): running on Windows, Linux and Intel macOS, 60 fps on the reference hardware, and the church iMac Pro with its real projector. These were the original Phase 1 criteria before the "Releases and testing" policy.*
 
 ---
 
@@ -128,7 +128,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - [x] Unplugging and replugging a display restores its output without restarting. *Tested by the owner on macOS with a projector: the slide comes back on its own.*
 - [x] Tagged `v0.2.0` (pre-release, tagged by the owner when this phase is merged)
 
-*Pre-release testing was on macOS only. The Wayland fullscreen-on-output behaviour and the Windows and Linux display names are built but not yet run there; they are covered by public release testing (Phase 10).*
+*Pre-release testing was on macOS only. The Wayland fullscreen-on-output behaviour and the Windows and Linux display names are built but not yet run there; they are covered by public release testing (Phase 12).*
 
 ---
 
@@ -218,17 +218,27 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 ## Phase 5 — Playlists (service order)
 
-**Goal:** Build and run a whole service from one list.
+**Goal:** Build and run a whole service from one list, and find your way around a deck at a glance.
+
+*Planned with the owner after Phase 4. The details of each item below are designed with the owner at the start of the phase, before any code.*
 
 **In scope**
 - Builds on the `.opp` presentation file from Phase 3 (create, save and reopen already work there)
 - Add blank/black items; reorder slides by drag and drop (reordering decks and dividers moved to Phase 4)
 - Move through the entire service with the keyboard alone, crossing item boundaries
+- **Slide labels and colours (sections):** label a run of slides in a deck (for example Verse 1, Verse 2, Chorus) and give it a colour (Verse 1 green, Verse 2 orange, Chorus red, …). The label shows only on the first slide of the section; the slides after it share its colour, in the Show grid and the editor's slide list. To design: how a section is set (right-click, the editor, presets with default colours), and whether labels and colours are saved in the library deck too.
+- **A friendlier, better-looking editor toolbar:** the Edit tab's right-hand toolbar redesigned (layout, grouping, spacing, controls), from a mockup the owner approves first.
+- **Tooltips:** hovering over settings and buttons (the editor toolbar, icon buttons, the sidebar, Settings) explains what they do.
+- **Fix:** justify alignment doesn't work correctly (found in Phase 4 testing). A regression test comes before the fix.
 
-**Out of scope:** Media items (come with video), ProPresenter playlist import.
+**Out of scope:** Media items (come with video), ProPresenter playlist import, arrangements (the order sections are sung in), the Reflow editor (Phase 10), macros (Phase 11).
 
 **Done when**
 - [ ] A full mock service can be run start to finish with only the keyboard
+- [ ] Slides can be grouped into labelled, coloured sections; only the first slide of a section shows its label
+- [ ] The owner approves the redesigned editor toolbar
+- [ ] Settings and buttons explain themselves with tooltips
+- [ ] Justified text fills each wrapped line to both edges (covered by a test)
 - [ ] Tagged `v0.5.0`
 
 ---
@@ -308,7 +318,33 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 ---
 
-## Phase 10 — First real release
+## Phase 10 — Reflow editor
+
+**Goal:** Edit a whole deck's text in one place (the sidebar's **Reflow** tab, a placeholder since Phase 4).
+
+*To be designed with the owner at the start of the phase: how it looks, how text maps to slides and text boxes, and how it relates to slide labels and sections (Phase 5).*
+
+**Done when**
+- [ ] Criteria agreed with the owner at the start of the phase
+- [ ] Tagged `v0.10.0`
+
+---
+
+## Phase 11 — Macros
+
+**Goal:** Macros and commands the operator can trigger (the **Macros** area of the Show sidebar, a placeholder since Phase 3), including clear and black, which were taken out in Phase 3 to come back as macros.
+
+*To be designed with the owner at the start of the phase: what a macro can do, how one is made and triggered (buttons, keys, from slides), and how macros go through the protocol so future remotes can trigger them too.*
+
+**Done when**
+- [ ] Criteria agreed with the owner at the start of the phase
+- [ ] Tagged `v0.11.0`
+
+---
+
+## Phase 12 — First real release
+
+*Numbered Phase 10 until the Phase 5 planning added the Reflow editor and macros; older ADRs still call it Phase 10.*
 
 **Goal:** A build the church can install and use on Sunday.
 

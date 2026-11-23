@@ -3,7 +3,7 @@
 This file lists every feature we want OpenPresenter to have, grouped by area. Each feature is tagged with the phase from [`development_plan.md`](development_plan.md) where it is planned.
 
 **Tags**
-- `P0`–`P11`: planned for that phase
+- `P0`–`P12`: planned for that phase
 - `Future`: wanted, not yet scheduled
 - ✅ done · 🚧 in progress · ⬜ not started
 
@@ -38,7 +38,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Embed system fonts in `.opp` files, so a presentation looks the same on another computer | Future |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |
 | ⬜ | Per-screen looks (e.g. the stage screen shows text only) | Future |
-| ⬜ | Macros: user-programmed actions in the Show sidebar, including clear and black | Future |
+| ⬜ | Macros: user-programmed actions in the Show sidebar, including clear and black | P11 |
 | ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) | Future |
 | ⬜ | Alpha-keyed output for livestream lower thirds | Future |
 | ⬜ | NDI output | Future |
@@ -73,7 +73,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Same title asks: Overwrite / Keep both / Skip | P4 |
 | ✅ | Clear the library; export and import whole libraries (`.oplib`) | P4 |
 | ⬜ | Song metadata: title, authors, copyright, CCLI number | Future |
-| ⬜ | Sections (Verse 1, Chorus, Bridge…) and arrangements (the order sections are sung in) | Future |
+| ⬜ | Arrangements: the order sections are sung in (labelled sections themselves come in P5) | Future |
 | ⬜ | Choose where the library database is stored (so it can sit in a folder that's backed up) | Future |
 | ⬜ | Automatic library backups | Future |
 | ⬜ | Show CCLI license info on the first or last slide | Future |
@@ -99,7 +99,10 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Themes: reusable text style + background, applied per deck or slide | P8 |
 | ⬜ | More shapes (ellipse, line) and images on slides | Future |
 | ⬜ | Reorder slides by dragging | P5 |
-| ⬜ | Reflow (sidebar tab) | Future |
+| ⬜ | Reflow editor (sidebar tab): edit a whole deck's text in one place | P10 |
+| ⬜ | Slide labels and colours: label a section of slides (Verse 1, Chorus…) with a colour; the label shows on its first slide | P5 |
+| ⬜ | Tooltips on settings and buttons | P5 |
+| ⬜ | A redesigned, friendlier editor toolbar | P5 |
 | ⬜ | Web interface for editing and downloading presentations | Future |
 
 ## 5. Running a service
@@ -159,8 +162,8 @@ The architecture is built for this from Phase 3, but the features come later.
 | Status | Feature | Phase |
 |---|---|---|
 | ✅ | Builds for macOS (Apple Silicon + Intel), Windows and Linux in CI | P0 |
-| ⬜ | Signed and notarized macOS app; Windows installer; Linux package | P10 |
-| ⬜ | Crash logs written locally (never uploaded) | P10 |
+| ⬜ | Signed and notarized macOS app; Windows installer; Linux package | P12 |
+| ⬜ | Crash logs written locally (never uploaded) | P12 |
 | ⬜ | Auto-update check (opt-in, no tracking) | Future |
 
 ---
