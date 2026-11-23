@@ -96,6 +96,10 @@ pub struct Controller {
     /// The item selected in the Playlist tab: new decks and dividers go
     /// after it.
     playlist_selected: Option<usize>,
+    /// Next or Previous was pressed: when the new live slide arrives, the
+    /// grid scrolls to it, so the operator doesn't have to follow along by
+    /// hand. A click doesn't scroll (the slide is already in view).
+    follow_live: bool,
     /// The divider whose color is being changed, and the color chosen so
     /// far.
     divider_edit: Option<(usize, model::Color)>,
@@ -157,6 +161,7 @@ impl Controller {
             deck_history: history::History::default(),
             clipboard: None,
             playlist_selected: None,
+            follow_live: false,
             divider_edit: None,
             slide_selection: Vec::new(),
             selection_anchor: None,
@@ -188,6 +193,9 @@ impl Controller {
             LinkEvent::Event(Event::LiveChanged(live)) => {
                 self.live = live;
                 self.show_live();
+                if std::mem::take(&mut self.follow_live) {
+                    self.scroll_to_live();
+                }
             }
             LinkEvent::Event(Event::DisplaysChanged { displays }) => {
                 self.displays = displays;
@@ -259,20 +267,40 @@ impl Controller {
     // ---------------------------------------------------------------------
 
     /// A slide was clicked. An opened library deck is view only.
-    pub fn go_to(&self, index: usize) {
+    pub fn go_to(&mut self, index: usize) {
+        // An arrow key at the last slide changes nothing, so no live slide
+        // comes back to clear this; a click mustn't scroll.
+        self.follow_live = false;
         if self.viewing.is_none() {
             self.link.send(Command::GoToSlide { index });
         }
     }
 
     /// Next slide.
-    pub fn next(&self) {
+    pub fn next(&mut self) {
+        self.follow_live = true;
         self.link.send(Command::Next);
     }
 
     /// Previous slide.
-    pub fn previous(&self) {
+    pub fn previous(&mut self) {
+        self.follow_live = true;
         self.link.send(Command::Previous);
+    }
+
+    /// Scrolls the Show grid to the live slide: its deck at the top, and
+    /// further down if the slide's row would be out of view.
+    fn scroll_to_live(&self) {
+        if self.viewing.is_some() {
+            return;
+        }
+        let Some(index) = self.live.slide else {
+            return;
+        };
+        if let Some((item_index, position)) = slides::locate_slide(&self.presentation.items, index)
+        {
+            self.scroll_grid_to(item_index, Some(position));
+        }
     }
 
     /// The "Add display" dialog points at a display (or at none, with an

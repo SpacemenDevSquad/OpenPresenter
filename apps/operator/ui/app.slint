@@ -109,8 +109,10 @@ export component AppWindow inherits Window {
     // The Playlist entry being renamed in place, or -1.
     in-out property <int> playlist-renaming: -1;
     // Scrolls the grid to item `scroll-item` whenever `scroll-serial`
-    // changes.
+    // changes; with `scroll-position` (a slide of that item, or -1), far
+    // enough that the slide's row is in view as well.
     in property <int> scroll-item: -1;
+    in property <int> scroll-position: -1;
     in property <int> scroll-serial;
     // The Set Label dialog (right-click → Set Label…).
     in property <bool> label-dialog-open;
@@ -573,12 +575,24 @@ export component AppWindow inherits Window {
                                 alignment: start;
                                 for item[item-index] in root.items: VerticalLayout {
                                     spacing: 8px;
-                                    // The Playlist tab asks to scroll here.
+                                    // The Playlist tab, or a slide going live
+                                    // from the keyboard, asks to scroll here.
                                     property <int> scroll-serial: root.scroll-serial;
+                                    // Where the view's top goes: the deck's
+                                    // title just under it, unless the
+                                    // asked-for slide's row would then be
+                                    // below the view; then that row sits at
+                                    // the view's bottom.
+                                    property <length> row-step: grid.card-height + grid.gap;
+                                    property <int> rows-after: Math.ceil(item.slides.length / grid.columns) - Math.floor(root.scroll-position / grid.columns) - 1;
+                                    property <length> row-bottom: self.y + self.height - self.rows-after * self.row-step - grid.gap + 10px;
+                                    property <length> view-top: root.scroll-position < 0
+                                        ? self.y - 6px
+                                        : Math.max(self.y - 6px, self.row-bottom - grid-scroll.visible-height);
                                     changed scroll-serial => {
                                         if (root.scroll-item == item-index) {
                                             grid-scroll.content-y = Math.max(
-                                                -(self.y - 6px),
+                                                -self.view-top,
                                                 Math.min(0px, grid-scroll.visible-height - grid-scroll.content-height));
                                         }
                                     }

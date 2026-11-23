@@ -89,7 +89,7 @@ impl Controller {
             self.show_grid();
         }
         self.show_playlist();
-        self.scroll_to_item(item_index);
+        self.scroll_grid_to(item_index, None);
     }
 
     /// The + menu → New Deck: "Untitled" with one blank slide, after the selected
@@ -138,7 +138,7 @@ impl Controller {
         };
         self.send_with_live(live);
         self.presentation_changed();
-        self.scroll_to_item(at);
+        self.scroll_grid_to(at, None);
         at
     }
 
@@ -289,13 +289,17 @@ impl Controller {
         ui.set_playlist_selected(self.playlist_selected.map_or(-1, |index| index as i32));
     }
 
-    /// Scrolls the grid so item `item_index` is at the top. Done a moment
-    /// later, so a grid that was just rebuilt has laid itself out.
-    fn scroll_to_item(&self, item_index: usize) {
+    /// Scrolls the grid so item `item_index` is at the top. With
+    /// `slide_position` (a slide of that item, counted from 0), it scrolls
+    /// further if needed so that slide's row is in view too: a long deck
+    /// scrolls along as its slides go live. Done a moment later, so a grid
+    /// that was just rebuilt has laid itself out.
+    pub(super) fn scroll_grid_to(&self, item_index: usize, slide_position: Option<usize>) {
         let ui = self.ui.clone();
         slint::Timer::single_shot(std::time::Duration::from_millis(30), move || {
             if let Some(ui) = ui.upgrade() {
                 ui.set_scroll_item(item_index as i32);
+                ui.set_scroll_position(slide_position.map_or(-1, |position| position as i32));
                 ui.set_scroll_serial(ui.get_scroll_serial().wrapping_add(1));
             }
         });

@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added — Phase 5: Polishing and UX Design (in progress)
 - **Menu bar:** File → Import to Library ▸ Text File… (SongSelect… and PowerPoint… shown as coming soon); Edit → Cut, and every Edit item works in the Show tab too; a **Window** menu with Minimize, Zoom and Enter Full Screen, which on macOS also has Fill, Center, Move & Resize, Full Screen Tile and moving to another display (ADR-0014).
 - **Cut** (⌘X) for slides and elements.
+- **The Show grid follows the live slide:** stepping with the arrow keys (or Space, Page Up/Down) scrolls the live deck to the top, and in a deck taller than the window, keeps scrolling so the live slide stays in view. Clicking a slide doesn't scroll.
 - **Tooltips** on the editor's symbol-only buttons: Italic, Underline, Strikethrough, the four alignments, the color swatches (Pick a Color), Add Slide and the layer buttons.
 - **Slide labels and colors (sections):** right-click slides → Set Label… / Remove Label, or the Slide Label field at the top of the editor's Slide tab. A section's slides get a colored strip; the first shows the label. Operator window only; kept in library decks (ADR-0015).
 
