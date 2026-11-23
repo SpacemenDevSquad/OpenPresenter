@@ -101,9 +101,10 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Reorder slides by dragging | P5 |
 | ⬜ | Reflow editor (sidebar tab): edit a whole deck's text in one place | P10 |
 | ⬜ | Slide labels and colours: label a section of slides (Verse 1, Chorus…) with a colour; the label shows on its first slide; kept in library decks; operator window only | P5 |
-| ⬜ | A useful, tidy OS menu bar | P5 |
+| ✅ | A useful, tidy OS menu bar: Import to Library submenu, Edit (with Cut) in every tab, a Window menu like Finder's (ADR-0014) | P5 |
 | ⬜ | Tooltips on settings and buttons | P5 |
-| ⬜ | A redesigned, friendlier editor toolbar | P5 |
+| ✅ | A redesigned editor toolbar: Layer, Font, Layout, Background and Outline sections; a searchable font dropdown | P5 |
+| ⬜ | The app's name (OpenPresenter) and logo in the menu bar, Dock, window and taskbar | P12 |
 | ⬜ | Web interface for editing and downloading presentations | Future |
 
 ## 5. Running a service

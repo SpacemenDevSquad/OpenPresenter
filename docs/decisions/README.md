@@ -33,3 +33,4 @@ Write an ADR when you:
 | [0011](0011-dividers-undo-and-clipboard.md) | Playlist dividers, undo/redo and copy/paste | Accepted |
 | [0012](0012-songs-are-decks.md) | Songs are called decks | Accepted |
 | [0013](0013-deck-settings-and-multiple-selection.md) | Deck settings, deck defaults and selecting several elements | Accepted |
+| [0014](0014-menu-bar-and-macos-window-menu.md) | The menu bar and the macOS Window menu | Accepted |

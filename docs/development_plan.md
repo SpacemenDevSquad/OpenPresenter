@@ -233,9 +233,9 @@ Testing every platform by hand for every phase isn't practical for a one-develop
   - They show **only in the operator window** (the Show grid and the editor's slide list), never on the projector.
   - They're set **in a field in the editor**, and also by **selecting several slides and right-clicking** them.
   - **No presets** for now: the user types the label and picks the colour.
-- **A friendlier, better-looking editor toolbar:** the Edit tab's right-hand toolbar redesigned (layout, grouping, spacing, controls), from a mockup the owner approves first.
+- **A friendlier, better-looking editor toolbar:** the Edit tab's right-hand toolbar redesigned (layout, grouping, spacing, controls). The owner's design: sections Layer, Font, Layout, Background and Outline with dividers; every control the same width; more spacing; a searchable font dropdown; colour fields are a swatch (click it for the wheel) and the hex code.
 - **Tooltips:** hovering over settings and buttons (the editor toolbar, icon buttons, the sidebar, Settings) explains what they do.
-- **The OS menu bar:** reworked so it is useful and tidy (it is clunky and not very functional today). What goes in it is designed with the owner at the start of the phase.
+- **The OS menu bar:** reworked so it is useful and tidy (it is clunky and not very functional today). Designed with the owner (ADR-0014): File → Import to Library ▸ Text File / SongSelect / PowerPoint (the last two greyed out as "coming soon"); Edit with Cut, and every Edit item working in the Show tab too; a Window menu like Finder's, with full screen in it.
 - **Fix:** justify alignment doesn't work correctly (found in Phase 4 testing). A regression test comes before the fix.
 
 **Out of scope:** Media items (come with video), ProPresenter playlist import, arrangements (the order sections are sung in), the Reflow editor (Phase 10), macros (Phase 11).
@@ -358,6 +358,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 **In scope**
 - Packaging: signed + notarized universal macOS app, Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled
+- The app's name and logo everywhere: the macOS menu bar says "OpenPresenter" (not the program's file name) and the Dock, the window and the Windows/Linux taskbar show `logo.svg` (deferred here from Phase 5 by the owner: it comes with the app bundle)
 - Release pipeline in CI
 - Local crash logs; first-launch setup (library folder, displays)
 - User guide basics

@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added — Phase 5: Polishing and UX Design (in progress)
+- **Menu bar:** File → Import to Library ▸ Text File… (SongSelect… and PowerPoint… shown as coming soon); Edit → Cut, and every Edit item works in the Show tab too; a **Window** menu with Minimize, Zoom and Enter Full Screen, which on macOS also has Fill, Center, Move & Resize, Full Screen Tile and moving to another display (ADR-0014).
+- **Cut** (⌘X) for slides and elements.
+
+### Changed
+- The editor's Slide toolbar is organised into Layer, Font, Layout, Background and Outline sections with dividers, evenly sized controls and more room; the font is a searchable dropdown; colour fields open the colour wheel from their swatch.
+- File → Import Text to Library… is now File → Import to Library → Text File…
+
+### Fixed
+- **Justify** now stretches lyric lines (lines typed with Enter), not only lines that wrap; underlines and strikethroughs stretch with them.
+
 ## [0.4.0] — 2026-11-23 — Phase 4: Library & editor (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
