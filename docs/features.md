@@ -88,10 +88,15 @@ The core of the app: content on screens, smoothly.
 | ✅ | Colour wheel with brightness and opacity, and hex codes (`#RRGGBB` / `#RRGGBBAA`) | P4 |
 | ✅ | Editing a library song saves it to the library | P4 |
 | ✅ | ⋯ menu on presentation items: Rename, Add to library, Remove | P4 |
+| ✅ | Sidebar tabs: Library, Playlist (songs and dividers in order; click to scroll there; + adds a song or a divider), Reflow (coming later) | P4 |
+| ✅ | Dividers: full-width bars with large text and a colour, to split a playlist into sections | P4 |
 | ⬜ | Label sections and reorder arrangements | P4 |
-| ⬜ | Undo / redo | Future |
+| ✅ | Undo / redo of every change to the playlist or opened song (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
+| ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides | P4 |
 | ⬜ | Themes: reusable text style + background, applied per song or slide | P8 |
-| ⬜ | More shapes (ellipse, line) and images on slides; add, delete and reorder slides in the editor | Future |
+| ⬜ | More shapes (ellipse, line) and images on slides | Future |
+| ⬜ | Reorder slides by dragging | P5 |
+| ⬜ | Reflow (sidebar tab) | Future |
 | ⬜ | Web interface for editing and downloading presentations | Future |
 
 ## 5. Running a service

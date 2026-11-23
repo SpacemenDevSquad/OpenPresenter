@@ -16,7 +16,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Fonts:** 11 bundled OFL families (Noto Sans, Noto Serif, Montserrat, Open Sans, Source Sans 3, Raleway, Oswald, Bebas Neue, Playfair Display, Lora, Bitter) plus the computer's own fonts, loaded only when needed. A missing font shows in Noto Sans, and the editor says so.
 - **Slide sizes:** 16:9, 16:10 or 4:3 per presentation; other screen shapes show black bars.
 - **⋯ menu** on each presentation item: Rename, Add to Library, Remove from Presentation (replaces the +).
-- ADR-0009, ADR-0010.
+- **Undo and redo** (⌘Z / ⌘⇧Z) of every change to the playlist or the opened library song.
+- **Copy, paste, duplicate and delete** elements and slides (⌘C / ⌘V / ⌘D / Delete in the Edit tab; right-click a slide in the Show grid), and **add blank slides**.
+- **Sidebar tabs:** Library, **Playlist** (every song and divider in order; a click scrolls to it without changing the live slide; + adds a new song or divider after the selected one) and Reflow (coming soon).
+- **Dividers:** coloured full-width bars with large text that split a playlist into sections; rename them or change their colour from their ⋯ menu.
+- An **Edit** menu (Undo, Redo, Copy, Paste, Duplicate, Delete).
+- ADR-0009, ADR-0010, ADR-0011.
 
 *Part 1: the library*
 - **One local SQLite database** (`openpresenter.db`) for the library, categories, the display setup and user settings, opened by both apps (ADR-0008).
