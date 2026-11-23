@@ -99,6 +99,10 @@ export component AppWindow inherits Window {
     // one (-1 for none).
     in property <[PlaylistRow]> playlist;
     in property <int> playlist-selected: -1;
+    // The sidebar's tab: 0 Library, 1 Playlist, 2 Reflow.
+    in-out property <int> sidebar-tab: 0;
+    // The Playlist entry being renamed in place, or -1.
+    in-out property <int> playlist-renaming: -1;
     // Scrolls the grid to item `scroll-item` whenever `scroll-serial`
     // changes.
     in property <int> scroll-item: -1;
@@ -194,6 +198,8 @@ export component AppWindow inherits Window {
     // A slide's right-click menu in the grid (see SlideMenu).
     callback slide-action(int, int);
     callback playlist-clicked(int);
+    callback playlist-rename(int, string);
+    callback playlist-move(int, int);
     callback new-deck();
     callback new-divider();
     callback change-divider-color(int);
@@ -316,6 +322,12 @@ export component AppWindow inherits Window {
                 root.redo();
                 return accept;
             }
+            // Enter renames the selected Playlist entry in place.
+            if (event.text == Key.Return && root.sidebar-tab == 1 && root.library-open
+                    && root.playlist-selected >= 0 && root.playlist-renaming < 0) {
+                root.playlist-renaming = root.playlist-selected;
+                return accept;
+            }
             if (event.modifiers.control && (event.text == "c" || event.text == "C")) {
                 root.show-copy();
                 return accept;
@@ -416,6 +428,13 @@ export component AppWindow inherits Window {
                     playlist: root.playlist;
                     playlist-selected: root.playlist-selected;
                     playlist-clicked(index) => { root.playlist-clicked(index); keys.focus(); }
+                    tab <=> root.sidebar-tab;
+                    playlist-renaming <=> root.playlist-renaming;
+                    playlist-rename(index, text) => { root.playlist-rename(index, text); keys.focus(); }
+                    playlist-move(from, slot) => { root.playlist-move(from, slot); keys.focus(); }
+                    playlist-delete(index) => { root.remove-item(index); }
+                    playlist-change-color(index) => { root.change-divider-color(index); }
+                    playlist-add-to-library(index) => { root.add-item-to-library(index); }
                     new-deck => { root.new-deck(); }
                     new-divider => { root.new-divider(); }
                 }

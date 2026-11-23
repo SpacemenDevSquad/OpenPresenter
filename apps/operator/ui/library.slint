@@ -68,6 +68,16 @@ export component LibrarySidebar inherits Rectangle {
     callback playlist-clicked(int);
     callback new-deck();
     callback new-divider();
+    // The entry being renamed in place (Enter, or right-click → Rename),
+    // or -1.
+    in-out property <int> playlist-renaming: -1;
+    callback playlist-rename(int, string);
+    // Dragged entry, and the slot it was dropped in (0 = before the first,
+    // the entry count = after the last).
+    callback playlist-move(int, int);
+    callback playlist-delete(int);
+    callback playlist-change-color(int);
+    callback playlist-add-to-library(int);
 
     // 0 Library, 1 Playlist, 2 Reflow.
     in-out property <int> tab: 0;
@@ -220,18 +230,44 @@ export component LibrarySidebar inherits Rectangle {
                 font-size: 12px;
                 wrap: word-wrap;
             }
-            ListView {
+            playlist-list := ListView {
                 vertical-stretch: 1;
-                for entry[index] in root.playlist: Rectangle {
-                    height: entry.divider ? 36px : 40px;
+                // Every entry is this tall, so a drop slot can be worked
+                // out from the mouse position.
+                property <length> row-height: 40px;
+                // While dragging: the entry and the slot it would go to.
+                property <int> dragging: -1;
+                property <int> drop-slot: -1;
+                for entry[index] in root.playlist: ContextMenuArea {
+                    height: playlist-list.row-height;
+                    Menu {
+                        MenuItem {
+                            title: "Rename";
+                            activated => { root.playlist-renaming = index; }
+                        }
+                        if entry.divider: MenuItem {
+                            title: "Change Colour…";
+                            activated => { root.playlist-change-color(index); }
+                        }
+                        if !entry.divider: MenuItem {
+                            title: "Add to Library…";
+                            activated => { root.playlist-add-to-library(index); }
+                        }
+                        MenuSeparator {}
+                        MenuItem {
+                            title: "Delete";
+                            activated => { root.playlist-delete(index); }
+                        }
+                    }
                     if entry.divider: Rectangle {
-                        y: 3px;
-                        height: parent.height - 6px;
+                        y: 4px;
+                        height: parent.height - 8px;
                         border-radius: 6px;
                         background: entry.color;
                         border-width: index == root.playlist-selected ? 2px : 0px;
                         border-color: white;
-                        Text {
+                        opacity: playlist-list.dragging == index ? 0.5 : 1;
+                        if root.playlist-renaming != index: Text {
                             x: 10px;
                             width: parent.width - 20px;
                             text: entry.title;
@@ -249,7 +285,8 @@ export component LibrarySidebar inherits Rectangle {
                             : entry-touch.has-hover ? Theme.surface-raised : transparent;
                         border-width: index == root.playlist-selected ? 1px : 0px;
                         border-color: Theme.accent-violet;
-                        VerticalLayout {
+                        opacity: playlist-list.dragging == index ? 0.5 : 1;
+                        if root.playlist-renaming != index: VerticalLayout {
                             padding-left: 8px;
                             padding-right: 8px;
                             alignment: center;
@@ -265,7 +302,77 @@ export component LibrarySidebar inherits Rectangle {
                             }
                         }
                     }
-                    entry-touch := TouchArea { clicked => { root.playlist-clicked(index); } }
+                    // Where a dragged entry would land.
+                    if playlist-list.dragging >= 0 && (playlist-list.drop-slot == index
+                            || (playlist-list.drop-slot == root.playlist.length && index == root.playlist.length - 1)): Rectangle {
+                        y: playlist-list.drop-slot == index ? -1px : parent.height - 1px;
+                        height: 2px;
+                        background: Theme.accent-violet;
+                    }
+                    entry-touch := TouchArea {
+                        enabled: root.playlist-renaming != index;
+                        pointer-event(event) => {
+                            if (event.button != PointerEventButton.left) {
+                                return;
+                            }
+                            if (event.kind == PointerEventKind.up) {
+                                if (playlist-list.dragging >= 0) {
+                                    if (playlist-list.drop-slot >= 0) {
+                                        root.playlist-move(playlist-list.dragging, playlist-list.drop-slot);
+                                    }
+                                    playlist-list.dragging = -1;
+                                    playlist-list.drop-slot = -1;
+                                } else if (self.has-hover) {
+                                    root.playlist-clicked(index);
+                                }
+                            }
+                        }
+                        // A drag starts once the mouse has moved a little.
+                        moved => {
+                            if (!self.pressed) {
+                                return;
+                            }
+                            if (playlist-list.dragging < 0 && Math.abs(self.mouse-y - self.pressed-y) > 6px) {
+                                playlist-list.dragging = index;
+                            }
+                            if (playlist-list.dragging >= 0) {
+                                playlist-list.drop-slot = Math.max(0, Math.min(root.playlist.length,
+                                    Math.round((index * playlist-list.row-height + self.mouse-y) / playlist-list.row-height)));
+                            }
+                        }
+                    }
+                    // Renaming in place: Enter saves, Esc cancels, clicking
+                    // elsewhere saves.
+                    if root.playlist-renaming == index: FocusScope {
+                        x: 4px;
+                        width: parent.width - 8px;
+                        key-pressed(event) => {
+                            if (event.text == Key.Escape) {
+                                root.playlist-renaming = -1;
+                                return accept;
+                            }
+                            return reject;
+                        }
+                        rename-field := LineEdit {
+                            y: (parent.height - self.height) / 2;
+                            width: parent.width;
+                            text: entry.title;
+                            init => {
+                                self.focus();
+                                self.select-all();
+                            }
+                            accepted(text) => {
+                                root.playlist-renaming = -1;
+                                root.playlist-rename(index, text);
+                            }
+                            changed has-focus => {
+                                if (!self.has-focus && root.playlist-renaming == index) {
+                                    root.playlist-renaming = -1;
+                                    root.playlist-rename(index, self.text);
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

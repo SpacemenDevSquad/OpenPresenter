@@ -127,6 +127,43 @@ impl Controller {
         at
     }
 
+    /// An entry of the Playlist tab was dragged and dropped into `slot`
+    /// (0 = before the first entry, the entry count = after the last). The
+    /// live slide keeps showing the same slide.
+    pub fn move_playlist_item(&mut self, from: usize, slot: usize) {
+        let count = self.presentation.items.len();
+        if from >= count || slot > count {
+            return;
+        }
+        let to = if slot > from { slot - 1 } else { slot };
+        if to == from {
+            return;
+        }
+        // Where the live slide is: its deck and its place in that deck.
+        let live = self
+            .live
+            .slide
+            .and_then(|live| super::slides::locate_slide(&self.presentation.items, live));
+        let item = self.presentation.items.remove(from);
+        tracing::info!(title = %item.title, from, to, "moved in the playlist");
+        self.presentation.items.insert(to, item);
+        let live = match live {
+            Some((item, offset)) => {
+                let item = moved_index(item, from, to);
+                let before: usize = self.presentation.items[..item]
+                    .iter()
+                    .map(|item| item.slides.len())
+                    .sum();
+                super::items::LiveAfterRemoval::Moved(before + offset)
+            }
+            None => super::items::LiveAfterRemoval::Unchanged,
+        };
+        self.playlist_selected = Some(to);
+        self.mark_presentation_edited();
+        self.send_with_live(live);
+        self.presentation_changed();
+    }
+
     /// ⋯ → Change Colour… on a divider.
     pub fn change_divider_color(&mut self, item_index: usize) {
         let Some(ItemKind::Divider { color }) = self
@@ -232,9 +269,32 @@ impl Controller {
     }
 }
 
+/// Where entry `index` ends up when the entry at `from` moves to `to`.
+fn moved_index(index: usize, from: usize, to: usize) -> usize {
+    if index == from {
+        to
+    } else if from < to && index > from && index <= to {
+        index - 1
+    } else if to < from && index >= to && index < from {
+        index + 1
+    } else {
+        index
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moving_an_entry_shifts_the_ones_between() {
+        // 0 1 2 3 4, moving 1 to 3: 0 2 3 1 4.
+        let order: Vec<usize> = (0..5).map(|index| moved_index(index, 1, 3)).collect();
+        assert_eq!(order, [0, 3, 1, 2, 4]);
+        // Moving 3 to 0: 3 0 1 2 4.
+        let order: Vec<usize> = (0..5).map(|index| moved_index(index, 3, 0)).collect();
+        assert_eq!(order, [1, 2, 3, 0, 4]);
+    }
 
     #[test]
     fn slide_actions_match_the_menu() {

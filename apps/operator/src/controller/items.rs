@@ -19,6 +19,11 @@ impl Controller {
         }
     }
 
+    /// Renamed in place in the Playlist tab.
+    pub fn rename_item_to(&mut self, item_index: usize, title: &str) {
+        self.apply_item_rename(item_index, title);
+    }
+
     /// The rename dialog was answered with `title`.
     pub(super) fn apply_item_rename(&mut self, item_index: usize, title: &str) {
         let title = title.trim();

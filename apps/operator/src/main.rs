@@ -220,6 +220,17 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
         with_controller(|c| c.playlist_clicked(usize::try_from(index).unwrap_or_default()))
     });
     ui.on_new_deck(|| with_controller(|c| c.new_deck()));
+    ui.on_playlist_rename(|index, title| {
+        with_controller(|c| c.rename_item_to(usize::try_from(index).unwrap_or_default(), &title))
+    });
+    ui.on_playlist_move(|from, slot| {
+        with_controller(|c| {
+            c.move_playlist_item(
+                usize::try_from(from).unwrap_or_default(),
+                usize::try_from(slot).unwrap_or_default(),
+            )
+        })
+    });
     ui.on_new_divider(|| with_controller(|c| c.new_divider()));
     ui.on_change_divider_color(|index| {
         with_controller(|c| c.change_divider_color(usize::try_from(index).unwrap_or_default()))
