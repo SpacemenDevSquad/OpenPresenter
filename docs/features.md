@@ -30,7 +30,11 @@ The core of the app: content on screens, smoothly.
 | ✅ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
 | ✅ | Remember display assignments between launches | P2 |
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0007) | P3 |
-| ⬜ | Text styling: font, size, color, alignment, outline, shadow | P8 |
+| ✅ | Text styling per text box: font, size with shrink to fit, colour, weight, italic, underline, strikethrough, alignment (ADR-0009) | P4 |
+| ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans | P4 |
+| ✅ | A slide size per presentation (16:9, 16:10, 4:3); other screen shapes get black bars | P4 |
+| ⬜ | Text outline and shadow | P8 |
+| ⬜ | Embed system fonts in `.opp` files, so a presentation looks the same on another computer | Future |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |
 | ⬜ | Per-screen looks (e.g. the stage screen shows text only) | Future |
 | ⬜ | Macros: user-programmed actions in the Show sidebar, including clear and black | Future |
@@ -64,7 +68,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Categories (one per song), filtered in the sidebar and managed in Settings | P4 |
 | ✅ | Library sidebar on the Show tab that expands and collapses; click to add a song to the presentation | P4 |
 | ✅ | Open a library song to view it; change its category; delete it | P4 |
-| ✅ | Add songs from a presentation to the library (+ on each item) | P4 |
+| ✅ | Add songs from a presentation to the library (⋯ → Add to Library on each item) | P4 |
 | ✅ | Same title asks: Overwrite / Keep both / Skip | P4 |
 | ✅ | Clear the library; export and import whole libraries (`.oplib`) | P4 |
 | ⬜ | Song metadata: title, authors, copyright, CCLI number | P4 |
@@ -79,11 +83,13 @@ The core of the app: content on screens, smoothly.
 | Status | Feature | Phase |
 |---|---|---|
 | ⬜ | Create a song by pasting lyrics; blank lines split them into slides | P4 |
-| ⬜ | Edit slide text inline | P4 |
+| ✅ | Slide editor (Edit tab): insert text boxes, type on the slide, move, resize, restyle and delete them | P4 |
+| ✅ | Editing a library song saves it to the library | P4 |
+| ✅ | ⋯ menu on presentation items: Rename, Add to library, Remove | P4 |
 | ⬜ | Label sections and reorder arrangements | P4 |
-| ⬜ | Undo / redo | P4 |
+| ⬜ | Undo / redo | Future |
 | ⬜ | Themes: reusable text style + background, applied per song or slide | P8 |
-| ⬜ | Free-form slide layouts (multiple text boxes, shapes, images) | Future |
+| ⬜ | Shapes and images on slides; add, delete and reorder slides in the editor | Future |
 | ⬜ | Web interface for editing and downloading presentations | Future |
 
 ## 5. Running a service

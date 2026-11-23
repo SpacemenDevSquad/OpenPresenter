@@ -6,7 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Added — Phase 4: Library & editor (in progress; part 1: library)
+### Added — Phase 4: Library & editor (in progress)
+
+*Part 2: the slide editor*
+- **The Edit tab:** the slides of the presentation (or of an opened library song) on the left, the slide in the centre and a toolbar on the right. Text boxes can be inserted, typed into on the slide, moved, resized, restyled and deleted; changes to a library song are saved to the library (ADR-0009).
+- **Slides are styled text boxes:** font, size with Shrink to fit, colour, weight, italic, underline, strikethrough and alignment per box.
+- **Fonts:** 11 bundled OFL families (Noto Sans, Noto Serif, Montserrat, Open Sans, Source Sans 3, Raleway, Oswald, Bebas Neue, Playfair Display, Lora, Bitter) plus the computer's own fonts, loaded only when needed. A missing font shows in Noto Sans, and the editor says so.
+- **Slide sizes:** 16:9, 16:10 or 4:3 per presentation; other screen shapes show black bars.
+- **⋯ menu** on each presentation item: Rename, Add to Library, Remove from Presentation (replaces the +).
+- ADR-0009.
+
+*Part 1: the library*
 - **One local SQLite database** (`openpresenter.db`) for the library, categories, the display setup and user settings, opened by both apps (ADR-0008).
 - **The library:** a collapsible sidebar on the Show tab with search as you type over titles and lyrics and a category filter. A click adds a song to the presentation; right-click opens (view only), recategorizes or deletes it.
 - **Adding songs:** File → Import Text to Library…, and a + on each presentation item. Adding asks for a category; a title already in the library asks Overwrite / Keep both / Skip (with "do this for all").
@@ -15,6 +25,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - ADR-0008.
 
 ### Changed
+- **Protocol version 2, `.opp`/`.oplib` format 2, database schema 2.** Files from v0.3.0 and earlier test builds aren't converted (before 1.0 old files aren't kept); opening the new version empties the library's songs from earlier test builds.
+- The release binaries are bigger because of the fonts: about 40 MB for the operator (which holds the fonts twice, ADR-0009) and 19 MB for the output engine, measured on macOS Apple Silicon.
 - `displays.toml` is replaced by the database; displays need adding once more in Settings.
 - File → Import Text… is now Import Text to Library… and adds to the library instead of the open presentation.
 - The `library` crate placeholder is replaced by `database`.
