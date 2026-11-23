@@ -14,6 +14,8 @@
 //!
 //! Format 2 (ADR-0009, v0.4.0) has slides made of styled text boxes and a
 //! slide size per deck. Format 3 (ADR-0015) adds section labels to slides.
+//! Format 4 (ADR-0016) adds song details to decks: author, copyright and
+//! CCLI number.
 //! Until OpenPresenter 1.0, files of an older format are not converted:
 //! they give [`FileError::OlderVersion`].
 //!
@@ -39,7 +41,7 @@ pub const EXTENSION: &str = "opp";
 
 /// The format version this build reads and writes, for both `.opp` and
 /// `.oplib` files.
-pub const FORMAT_VERSION: u16 = 3;
+pub const FORMAT_VERSION: u16 = 4;
 
 /// File extension of library files, without the dot.
 pub const LIBRARY_EXTENSION: &str = "oplib";
@@ -402,16 +404,23 @@ mod tests {
         slide
     }
 
-    /// The presentation stored in `tests/fixtures/amazing-grace-v3.opp`.
+    /// The presentation stored in `tests/fixtures/amazing-grace-v4.opp`.
     fn sample() -> Presentation {
         let size = SlideSize::STANDARD;
         let mut welcome = Item::deck("Welcome", size, vec![styled_slide(size)]);
         welcome.fade_ms = Some(1500);
+        let mut amazing_grace =
+            item_from_text("amazing-grace", AMAZING_GRACE, SlideSize::WIDESCREEN);
+        amazing_grace.info = model::DeckInfo {
+            author: "John Newton".into(),
+            copyright: "Public Domain".into(),
+            ccli_number: Some(22025),
+        };
         Presentation {
             items: vec![
                 welcome,
                 Item::divider("Sermon", Color::rgba(0x8B, 0x5C, 0xF6, 0xC0)),
-                item_from_text("amazing-grace", AMAZING_GRACE, SlideSize::WIDESCREEN),
+                amazing_grace,
             ],
         }
     }
@@ -431,7 +440,7 @@ mod tests {
     fn header_matches_adr_0006() {
         let bytes = encode(&sample()).expect("encodes");
         assert_eq!(&bytes[..8], b"OPENPRES");
-        assert_eq!(read_u16(&bytes, 8), 3, "format version");
+        assert_eq!(read_u16(&bytes, 8), 4, "format version");
         assert_eq!(read_u16(&bytes, 10), 1, "one section");
         assert_eq!(read_u16(&bytes, 12), KIND_DATA);
         assert_eq!(read_u16(&bytes, 14), ENCODING_BROTLI);
@@ -454,11 +463,11 @@ mod tests {
     }
 
     /// Files saved today must open in later versions (once 1.0 is out).
-    /// The fixture was written by format version 2 and is never regenerated.
+    /// The fixture was written by format version 4 and is never regenerated.
     #[test]
-    fn opens_the_version_3_fixture() {
+    fn opens_the_version_4_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v3.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v4.opp");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(decode(&bytes).expect("decodes"), sample());
     }
@@ -475,10 +484,10 @@ mod tests {
     #[test]
     fn rejects_newer_versions() {
         let mut bytes = encode(&sample()).expect("encodes");
-        bytes[8..10].copy_from_slice(&4u16.to_le_bytes());
+        bytes[8..10].copy_from_slice(&5u16.to_le_bytes());
         assert!(matches!(
             decode(&bytes),
-            Err(FileError::NewerVersion { found: 4 })
+            Err(FileError::NewerVersion { found: 5 })
         ));
     }
 
@@ -546,7 +555,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(folder);
     }
 
-    /// The library stored in `tests/fixtures/library-v3.oplib`.
+    /// The library stored in `tests/fixtures/library-v4.oplib`.
     fn sample_library() -> Library {
         Library {
             categories: vec!["Hymns".into(), "Empty".into()],
@@ -557,6 +566,11 @@ mod tests {
                     slide_size: SlideSize::WIDESCREEN,
                     slides: model::slides_from_text(AMAZING_GRACE, SlideSize::WIDESCREEN),
                     fade_ms: None,
+                    info: model::DeckInfo {
+                        author: "John Newton".into(),
+                        copyright: String::new(),
+                        ccli_number: None,
+                    },
                 },
                 model::LibraryDeck {
                     title: "Welcome".into(),
@@ -564,6 +578,7 @@ mod tests {
                     slide_size: SlideSize::WIDE,
                     slides: vec![styled_slide(SlideSize::WIDE)],
                     fade_ms: Some(0),
+                    info: model::DeckInfo::default(),
                 },
             ],
         }
@@ -591,16 +606,16 @@ mod tests {
     /// Library files exported today must import in later versions (once
     /// 1.0 is out).
     #[test]
-    fn opens_the_version_3_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v3.oplib");
+    fn opens_the_version_4_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v4.oplib");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(decode_library(&bytes).expect("decodes"), sample_library());
     }
 
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_3_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v3.oplib");
+    fn write_version_4_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v4.oplib");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(path, encode_library(&sample_library()).expect("encodes")).expect("writes");
     }
@@ -609,9 +624,9 @@ mod tests {
     /// introduced (with a new file name); never overwrite an old fixture.
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_3_fixture() {
+    fn write_version_4_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v3.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v4.opp");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(path, encode(&sample()).expect("encodes")).expect("writes");
     }

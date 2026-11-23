@@ -37,6 +37,8 @@
 //!   has a slide size (ADR-0009). The display commands save to the local
 //!   database instead of `displays.toml` (ADR-0008).
 //! - 3: Phase 5. Slides carry an optional section label (ADR-0015).
+//! - 4: Phase 6. Decks carry song details: author, copyright and CCLI
+//!   number (ADR-0016).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -48,7 +50,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 3;
+pub const PROTOCOL_VERSION: u32 = 4;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -265,6 +265,7 @@ impl Controller {
                     slide_size: defaults.slide_size,
                     slides: item.slides,
                     fade_ms: Some(defaults.fade_ms),
+                    info: Default::default(),
                 }),
                 Err(error) => show_error("Couldn't import the file", &error.to_string()),
             }

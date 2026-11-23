@@ -589,6 +589,29 @@ pub struct Item {
     /// How long the fade into one of this deck's slides takes, in
     /// milliseconds; `None` for [`DEFAULT_FADE_MS`].
     pub fade_ms: Option<u32>,
+    /// The song's author, copyright and CCLI number (empty for most decks
+    /// that aren't songs).
+    pub info: DeckInfo,
+}
+
+/// Song details kept with a deck (ADR-0016): who wrote it, its copyright
+/// line and its CCLI song number. Never shown on the projector yet; CCLI
+/// reporting and lyric footers can use them later.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct DeckInfo {
+    /// Author(s), as one line, e.g. "John Newton".
+    pub author: String,
+    /// The copyright line, e.g. "Public Domain" or "2004 worshiptogether.com songs".
+    pub copyright: String,
+    /// The CCLI song number, or `None`.
+    pub ccli_number: Option<u32>,
+}
+
+impl DeckInfo {
+    /// True when nothing is filled in.
+    pub fn is_empty(&self) -> bool {
+        self.author.is_empty() && self.copyright.is_empty() && self.ccli_number.is_none()
+    }
 }
 
 /// What an [`Item`] is.
@@ -615,6 +638,7 @@ impl Item {
             kind: ItemKind::Deck,
             slide_size,
             fade_ms: None,
+            info: DeckInfo::default(),
         }
     }
 
@@ -626,6 +650,7 @@ impl Item {
             kind: ItemKind::Divider { color },
             slide_size: SlideSize::default(),
             fade_ms: None,
+            info: DeckInfo::default(),
         }
     }
 
@@ -686,6 +711,8 @@ pub struct LibraryDeck {
     pub slides: Vec<Slide>,
     /// The deck's fade time in milliseconds, or `None` for the default.
     pub fade_ms: Option<u32>,
+    /// Author, copyright and CCLI number.
+    pub info: DeckInfo,
 }
 
 impl LibraryDeck {
@@ -698,6 +725,7 @@ impl LibraryDeck {
             slides: self.slides.clone(),
             slide_size: self.slide_size,
             fade_ms: self.fade_ms,
+            info: self.info.clone(),
         }
     }
 
@@ -710,6 +738,7 @@ impl LibraryDeck {
             slide_size: item.slide_size,
             slides: item.slides.clone(),
             fade_ms: item.fade_ms,
+            info: item.info.clone(),
         })
     }
 }
@@ -929,6 +958,11 @@ mod tests {
             slide_size: size,
             slides: vec![Slide::from_text("Line", size)],
             fade_ms: Some(1200),
+            info: DeckInfo {
+                author: "Author".into(),
+                copyright: String::new(),
+                ccli_number: Some(1),
+            },
         };
         let item = deck.to_item();
         assert_eq!(item.slide_size, size);
@@ -938,6 +972,7 @@ mod tests {
         assert_eq!(back.category, None);
         assert_eq!(back.slides, deck.slides);
         assert_eq!(back.fade_ms, Some(1200));
+        assert_eq!(back.info, deck.info);
         assert!(LibraryDeck::from_item(&Item::divider("x", Color::WHITE)).is_none());
     }
 
