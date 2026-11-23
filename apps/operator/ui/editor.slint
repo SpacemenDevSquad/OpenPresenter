@@ -254,11 +254,11 @@ component FieldLabel inherits Text {
 // row's control starts at the same place and is the same width.
 component FieldRow inherits HorizontalLayout {
     in property <string> label;
-    spacing: 12px;
+    spacing: 10px;
     min-height: 32px;
     FieldLabel {
         text: root.label;
-        width: 78px;
+        width: 64px;
     }
     @children
 }
@@ -832,6 +832,8 @@ export component SlideEditor inherits Rectangle {
                 // ----- Slide tab: adding and changing elements -----
                 if Editor.toolbar-tab == 1: ScrollView {
                     vertical-stretch: 1;
+                    // Never wider than the toolbar: no sideways scrolling.
+                    viewport-width: self.visible-width;
                     VerticalLayout {
                         padding-left: 16px;
                         padding-right: 16px;
@@ -1017,7 +1019,7 @@ export component SlideEditor inherits Rectangle {
                                 FieldRow {
                                     label: "";
                                     CheckBox {
-                                        text: "Autosize (fill the box)";
+                                        text: "Autosize";
                                         checked <=> Editor.autosize;
                                         toggled => { Editor.set-autosize(self.checked); }
                                     }

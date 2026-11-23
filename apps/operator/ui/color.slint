@@ -177,6 +177,9 @@ export component ColorField inherits HorizontalLayout {
         }
     }
     LineEdit {
+        // Narrow enough to fit beside the swatch in the editor's toolbar.
+        min-width: 40px;
+        horizontal-stretch: 1;
         placeholder-text: "#RRGGBB";
         text <=> root.hex;
         edited(text) => { root.hex-typed(text); }
