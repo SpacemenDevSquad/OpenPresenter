@@ -103,7 +103,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; kept in library decks; operator window only (ADR-0015) | P5 |
 | ✅ | A useful, tidy OS menu bar: Import to Library submenu, Edit (with Cut) in every tab, a Window menu like Finder's (ADR-0014) | P5 |
 | ⬜ | Tooltips on settings and buttons | P5 |
-| ✅ | A redesigned editor toolbar: Layer, Font, Layout, Background and Outline sections; a searchable font dropdown; weights a font lacks are greyed out | P5 |
+| ✅ | A redesigned editor toolbar: Layer, Font, Layout, Background and Outline sections; a searchable font dropdown; weights a font lacks are grayed out | P5 |
 | ⬜ | The app's name (OpenPresenter) and logo in the menu bar, Dock, window and taskbar | P12 |
 | ⬜ | Web interface for editing and downloading presentations | Future |
 

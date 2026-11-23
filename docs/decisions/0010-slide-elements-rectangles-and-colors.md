@@ -53,7 +53,7 @@ After trying the first slide editor (ADR-0009), the project owner asked for thes
 
 ### Editor
 
-- The **color field** is a swatch (with a checkerboard behind see-through colors), a hex box and a wheel button. The wheel is our own, built in Slint: a hue ring drawn with a conic gradient, a white centre, and brightness and opacity sliders. Slint's `color.to-hsv()` and `Colors.hsv()` do the conversion. It looks the same on every OS and needs no native code.
+- The **color field** is a swatch (with a checkerboard behind see-through colors), a hex box and a wheel button. The wheel is our own, built in Slint: a hue ring drawn with a conic gradient, a white center, and brightness and opacity sliders. Slint's `color.to-hsv()` and `Colors.hsv()` do the conversion. It looks the same on every OS and needs no native code.
 - The **size field** shows the size Autosize chose (disabled). Turning Autosize off keeps that size, so the text doesn't jump.
 - **Add Element** opens a menu (Slint's `ContextMenuArea.show()`). A new text box starts empty and ready to type into; a new rectangle starts in the middle, filled with the logo blue.
 

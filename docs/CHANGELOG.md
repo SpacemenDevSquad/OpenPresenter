@@ -12,13 +12,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Slide labels and colors (sections):** right-click slides → Set Label… / Remove Label, or the Slide Label field at the top of the editor's Slide tab. A section's slides get a colored strip; the first shows the label. Operator window only; kept in library decks (ADR-0015).
 
 ### Changed
-- The editor's Slide toolbar is organised into Layer, Font, Layout, Background and Outline sections with dividers, evenly sized controls and more room; the font is a searchable dropdown; color fields open the color wheel from their swatch.
+- The editor's Slide toolbar is organized into Layer, Font, Layout, Background and Outline sections with dividers, evenly sized controls and more room; the font is a searchable dropdown; color fields open the color wheel from their swatch.
 - File → Import Text to Library… is now File → Import to Library → Text File…
 - **`.opp`/`.oplib` format 3 and protocol version 3** (for slide labels). Playlists saved by v0.4.0 aren't converted before 1.0; the library is kept.
 
 ### Fixed
 - **Justify** now stretches every line to both edges, the last one and lyric lines (typed with Enter) too, not only lines that wrap; underlines and strikethroughs stretch with them.
-- Choosing a **weight a font doesn't have** (such as Semibold in Comic Sans) no longer makes the text fall back to the default font: those weights are greyed out, and changing the font moves the text to the nearest weight it has.
+- Choosing a **weight a font doesn't have** (such as Semibold in Comic Sans) no longer makes the text fall back to the default font: those weights are grayed out, and changing the font moves the text to the nearest weight it has.
 - The editor's toolbar no longer scrolls sideways; every control lines up.
 
 ## [0.4.0] — 2026-11-23 — Phase 4: Library & editor (pre-release)
@@ -28,8 +28,8 @@ Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built. C
 ### Added
 
 *Part 2: the slide editor*
-- **The Edit tab:** the slides of the presentation (or of an opened library deck) on the left, the slide in the centre and a toolbar on the right. **Add Element** adds text boxes and rectangles, which can be typed into (text), moved, resized, restyled, put in front of or behind each other, and deleted; changes to a library deck are saved to the library (ADR-0009, ADR-0010).
-- **Text boxes:** font, size or **Autosize** (fill the box), color, weight, italic, underline, strikethrough and alignment (left, centre, right, justify), with word-processor alignment icons.
+- **The Edit tab:** the slides of the presentation (or of an opened library deck) on the left, the slide in the center and a toolbar on the right. **Add Element** adds text boxes and rectangles, which can be typed into (text), moved, resized, restyled, put in front of or behind each other, and deleted; changes to a library deck are saved to the library (ADR-0009, ADR-0010).
+- **Text boxes:** font, size or **Autosize** (fill the box), color, weight, italic, underline, strikethrough and alignment (left, center, right, justify), with word-processor alignment icons.
 - **Rectangles:** fill, outline width, solid/dashed/dotted outline, outline color and corner radius.
 - **Colors** with opacity: a hex box (`#RRGGBB` or `#RRGGBBAA`, applied as you type) and a color wheel with brightness and opacity sliders.
 - **Fonts:** 11 bundled OFL families (Noto Sans, Noto Serif, Montserrat, Open Sans, Source Sans 3, Raleway, Oswald, Bebas Neue, Playfair Display, Lora, Bitter) plus the computer's own fonts, loaded only when needed. A missing font shows in Noto Sans, and the editor says so.

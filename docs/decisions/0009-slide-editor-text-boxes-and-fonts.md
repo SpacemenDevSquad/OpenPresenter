@@ -10,19 +10,19 @@ Phase 4 Part 2 adds the slide editor. The project owner decided:
 
 - **Layout of the Edit tab:**
   - a left sidebar that scrolls through every slide of the open presentation, or of the library song being viewed;
-  - the slide itself in the centre, edited in place;
+  - the slide itself in the center, edited in place;
   - a right toolbar for changing the selected element.
 - **Text boxes:** insert, move (drag), resize (handles), delete, and type text **directly on the slide**.
 - **Styling is per text box** (not per character):
   - color, font, weight, italic, underline, strikethrough;
-  - left / centre / right alignment;
+  - left / center / right alignment;
   - a font size with a **Shrink to fit** option.
 - **Fonts:** a set of bundled OFL fonts plus the user's own system fonts. A slide whose font isn't installed falls back to Noto Sans, and the editor says the font is missing.
 - **Slide size per presentation** (16:9, 4:3, …). A screen of a different shape shows the whole slide with black bars.
 - **No old files.** Until 1.0 nobody depends on this app, so older `.opp` files and database contents are not converted.
 - The bundled fonts are **embedded a second time** in the operator for Slint, instead of using Slint's unstable runtime font API.
 
-Until now a slide was a single string, drawn white, centred and auto-fitted in Noto Sans Regular (ADR-0002).
+Until now a slide was a single string, drawn white, centered and auto-fitted in Noto Sans Regular (ADR-0002).
 
 ## Decision
 
@@ -33,11 +33,11 @@ Until now a slide was a single string, drawn white, centred and auto-fitted in N
   - its text;
   - a `TextStyle`.
 - `TextStyle` holds the font family name, font size (slide pixels), shrink to fit, weight (100–900), italic, underline, strikethrough, color (RGB) and alignment.
-- Text is always centred vertically in its box.
+- Text is always centered vertically in its box.
 - `SlideSize { width, height }` lives on `Presentation` and on `LibrarySong`. The editor offers 16:9 (1920×1080), 16:10 (1920×1200) and 4:3 (1440×1080).
 - Changing a slide size, or adding a library song to a presentation of another size, scales the boxes to match.
 - Whole numbers keep `Slide` comparable and hashable, and keep files small.
-- Plain text (the text import) becomes one text box per slide in the default style: Noto Sans 400, white, centred, shrink to fit, filling the slide inside a 5% margin. This matches what Phase 1 drew.
+- Plain text (the text import) becomes one text box per slide in the default style: Noto Sans 400, white, centered, shrink to fit, filling the slide inside a 5% margin. This matches what Phase 1 drew.
 
 ### Versions
 
@@ -73,11 +73,11 @@ Bundled (all SIL Open Font License 1.1, about 9.6 MB in total), in `crates/slide
 
 **The operator embeds the fonts a second time** with `import "….ttf";` in its `.slint` files, so the text box being typed in uses the same font. The release binaries grow by the bundle size twice in the operator and once in the output engine.
 
-### Editor behaviour
+### Editor behavior
 
 - The editor edits the presentation, or the library song being viewed. Edits to a library song are saved to the database right away.
 - Edits to the presentation mark it unsaved and are sent to the output engine with `UpdatePresentation`, so a live slide updates. This happens when an edit *finishes* (mouse released, typing ended, a toolbar change), not on every mouse move or key press.
-- Each edit redraws the centre with `slide-render` on the preview thread; only the newest request is drawn. While a box's text is being typed, that box is left out of the drawing, and a Slint text field with the same font, size, weight, color and alignment sits on top. Underline and strikethrough show once typing ends, because Slint's text field can't draw them.
+- Each edit redraws the center with `slide-render` on the preview thread; only the newest request is drawn. While a box's text is being typed, that box is left out of the drawing, and a Slint text field with the same font, size, weight, color and alignment sits on top. Underline and strikethrough show once typing ends, because Slint's text field can't draw them.
 
 ## Alternatives considered
 

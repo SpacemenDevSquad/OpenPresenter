@@ -8,7 +8,7 @@
 
 At the start of Phase 5 ("Polishing and UX Design") the owner asked for a more useful, tidier menu bar:
 
-- **File:** an **Import to Library** submenu (Text File…, SongSelect…, PowerPoint…). SongSelect and PowerPoint are placeholders for now and are shown greyed out as "coming soon".
+- **File:** an **Import to Library** submenu (Text File…, SongSelect…, PowerPoint…). SongSelect and PowerPoint are placeholders for now and are shown grayed out as "coming soon".
 - **Edit:** Cut, Copy, Paste, Duplicate and Delete must work in the **Show** tab too, not only the editor, and **Cut** must exist across the app.
 - **Window:** a Window menu like Finder's, with full screen in it instead of in View. Finder's Window menu has Minimize, Zoom, Fill, Center, Move & Resize, Full Screen Tile, "Move to" another display, Bring All to Front and Cycle Through Windows.
 - The menu bar showing "OpenPresenter" and the logo was **left for Phase 12**: an unbundled program is named after its file, and its Dock icon comes from an app bundle.
@@ -42,7 +42,7 @@ Slint builds a native menu bar on macOS (through `muda`), but it doesn't tell ma
 
 | Option | Why not |
 |---|---|
-| Only our own Window items (no macOS registration) | No Fill, Center, Move & Resize, Tile or moving to another display; the owner chose the macOS behaviour. |
+| Only our own Window items (no macOS registration) | No Fill, Center, Move & Resize, Tile or moving to another display; the owner chose the macOS behavior. |
 | Shortcuts on the Edit menu items | They would break ⌘C/⌘V/⌘X/⌘Z in text fields (ADR-0011). |
 | Set the app name and Dock icon at startup | The owner chose to do it properly with the app bundle in Phase 12. |
 

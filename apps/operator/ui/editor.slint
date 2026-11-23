@@ -2,7 +2,7 @@
 //
 //   left    every slide of what is being edited (the presentation, or the
 //           library deck opened from the library); click one to edit it
-//   centre  the slide, drawn by slide-render exactly as the projector shows
+//   center  the slide, drawn by slide-render exactly as the projector shows
 //           it. Elements (text boxes, rectangles) are outlined on top: click
 //           to select, drag to move, drag a handle to resize, double-click a
 //           text box to type
@@ -60,7 +60,7 @@ export struct EditorElement {
     weight: int,
     italic: bool,
     color: color,
-    // 0 left, 1 centre, 2 right, 3 justify.
+    // 0 left, 1 center, 2 right, 3 justify.
     alignment: int,
     // Part of the selection.
     selected: bool,
@@ -108,7 +108,7 @@ export global Editor {
     // 0 = 100 (thin) … 8 = 900 (black).
     in-out property <int> weight-index;
     // Which of the nine weights the selected font(s) have; the others are
-    // greyed out.
+    // grayed out.
     in property <[bool]> weights-available: [true, true, true, true, true, true, true, true, true];
     in property <bool> italic;
     in property <bool> underline;
@@ -227,9 +227,9 @@ component Handle inherits Rectangle {
 }
 
 // An alignment button with the usual word-processor icon: four lines
-// lined up left, centred, right, or stretched to both sides (justify).
+// lined up left, centered, right, or stretched to both sides (justify).
 component AlignButton inherits Rectangle {
-    // 0 left, 1 centre, 2 right, 3 justify.
+    // 0 left, 1 center, 2 right, 3 justify.
     in property <int> kind;
     in property <bool> active;
     callback clicked();
@@ -291,7 +291,7 @@ component Divider inherits Rectangle {
 }
 
 // The weight: a dropdown of the nine weights, with those the font doesn't
-// have greyed out (picking one would make the text fall back to another
+// have grayed out (picking one would make the text fall back to another
 // font).
 component WeightPicker inherits Rectangle {
     property <[string]> names: ["Thin", "Extra Light", "Light", "Regular", "Medium", "Semibold", "Bold", "Extra Bold", "Black"];
@@ -545,7 +545,7 @@ export component SlideEditor inherits Rectangle {
         }
         Rectangle { width: 1px; background: Theme.line; }
 
-        // ----- the slide (centre) -----
+        // ----- the slide (center) -----
         keys := FocusScope {
             horizontal-stretch: 1;
             key-pressed(event) => {

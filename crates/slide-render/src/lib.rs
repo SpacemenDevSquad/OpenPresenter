@@ -21,7 +21,7 @@
 //!   image, and if the shapes differ, the rest is black bars (ADR-0009).
 //! - Elements are drawn back to front into a `tiny-skia` pixmap and clipped
 //!   to the slide. A [`TextBox`] is laid out with `cosmic-text` in its own
-//!   style, centred top to bottom in its box; at a fixed size long lines wrap
+//!   style, centered top to bottom in its box; at a fixed size long lines wrap
 //!   and too much text overflows evenly above and below. A
 //!   [`Rectangle`](model::Rectangle) is filled, then outlined inside its
 //!   frame (solid, dashed or dotted, with rounded corners).
@@ -97,7 +97,7 @@ impl std::fmt::Debug for RenderedSlide {
     }
 }
 
-/// Where a slide lands in an image: scaled to fit, centred.
+/// Where a slide lands in an image: scaled to fit, centered.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placement {
     /// Image pixels per slide pixel.
@@ -786,7 +786,7 @@ fn draw_outline(
     if stroke_width <= 0.0 || outline.stroke_color.alpha == 0 {
         return;
     }
-    // The outline's centre line runs half its width inside the frame, so
+    // The outline's center line runs half its width inside the frame, so
     // the whole outline stays inside.
     let half = stroke_width / 2.0;
     let Some(path) = rounded_rectangle(

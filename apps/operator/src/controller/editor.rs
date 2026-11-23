@@ -1,7 +1,7 @@
 //! The slide editor: the Edit tab (ADR-0009, ADR-0010).
 //!
 //! It edits what the Show grid shows: the presentation, or the library deck
-//! opened from the library. The slide in the centre is drawn by
+//! opened from the library. The slide in the center is drawn by
 //! `slide-render` on the preview thread, so it looks exactly like the
 //! projector; the UI draws element outlines, handles and, while typing, a
 //! text field on top.
@@ -469,7 +469,7 @@ impl Controller {
         self.change_text_style(|style| style.all_caps = on);
     }
 
-    /// Left (0), centre (1), right (2) or justify (3).
+    /// Left (0), center (1), right (2) or justify (3).
     pub fn editor_set_alignment(&mut self, alignment: i32) {
         let alignment = match alignment {
             0 => TextAlignment::Left,
@@ -995,7 +995,7 @@ impl Controller {
             editor.set_weight_index(
                 weight.map_or(-1, |weight| (i32::from(weight) / 100 - 1).clamp(0, 8)),
             );
-            // Weights every selected box's font has; the others are greyed
+            // Weights every selected box's font has; the others are grayed
             // out. Until the fonts are listed, all of them.
             let available: Vec<bool> = (1..=9u16)
                 .map(|step| {

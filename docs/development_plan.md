@@ -128,7 +128,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - [x] Unplugging and replugging a display restores its output without restarting. *Tested by the owner on macOS with a projector: the slide comes back on its own.*
 - [x] Tagged `v0.2.0` (pre-release, tagged by the owner when this phase is merged)
 
-*Pre-release testing was on macOS only. The Wayland fullscreen-on-output behaviour and the Windows and Linux display names are built but not yet run there; they are covered by public release testing (Phase 12).*
+*Pre-release testing was on macOS only. The Wayland fullscreen-on-output behavior and the Windows and Linux display names are built but not yet run there; they are covered by public release testing (Phase 12).*
 
 ---
 
@@ -183,7 +183,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 *Part 2: the slide editor* (designed with the owner, ADR-0009)
 - **Slides are made of elements** (ADR-0010): text boxes and, as a first shape, rectangles, in layer order. Each text box has its own style: font, size or **Autosize**, color (with opacity), weight, italic, underline, strikethrough and alignment (including justify). A rectangle has a fill, an outline (width, solid/dashed/dotted, color) and a corner radius. Colors come from a hex box or a color wheel. Each presentation (and library song) has a **slide size** (16:9, 16:10, 4:3); screens of another shape show black bars.
 - **Fonts:** a bundled set of OFL fonts plus the user's system fonts, loaded only when needed. A missing font falls back to Noto Sans, and the editor says so.
-- **The Edit tab:** a left sidebar scrolling through every slide of the open presentation (or the viewed library deck) to choose one; the slide in the centre, where elements are added (**Add Element**), selected, moved, resized, reordered, deleted and (text) typed into directly; a right toolbar for the slide size, layer order and the selected element's settings. Changes to a library deck are saved to the database directly.
+- **The Edit tab:** a left sidebar scrolling through every slide of the open presentation (or the viewed library deck) to choose one; the slide in the center, where elements are added (**Add Element**), selected, moved, resized, reordered, deleted and (text) typed into directly; a right toolbar for the slide size, layer order and the selected element's settings. Changes to a library deck are saved to the database directly.
 - **Item menu (⋯)** next to each item's title on the Show tab, replacing the +: Rename, Add to library, Remove from presentation.
 - `.opp` format 2, protocol version 2 and database schema 2; older files are not converted before 1.0.
 
@@ -236,7 +236,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
   - Built (ADR-0015): the editor field (at the top of the Slide tab) changes only the slide being edited; right-click offers Set Label… and Remove Label; a section shows as a colored strip under each card, with the label on the first.
 - **A friendlier, better-looking editor toolbar:** the Edit tab's right-hand toolbar redesigned (layout, grouping, spacing, controls). The owner's design: sections Layer, Font, Layout, Background and Outline with dividers; every control the same width; more spacing; a searchable font dropdown; color fields are a swatch (click it for the wheel) and the hex code.
 - **Tooltips:** hovering over settings and buttons (the editor toolbar, icon buttons, the sidebar, Settings) explains what they do.
-- **The OS menu bar:** reworked so it is useful and tidy (it is clunky and not very functional today). Designed with the owner (ADR-0014): File → Import to Library ▸ Text File / SongSelect / PowerPoint (the last two greyed out as "coming soon"); Edit with Cut, and every Edit item working in the Show tab too; a Window menu like Finder's, with full screen in it.
+- **The OS menu bar:** reworked so it is useful and tidy (it is clunky and not very functional today). Designed with the owner (ADR-0014): File → Import to Library ▸ Text File / SongSelect / PowerPoint (the last two grayed out as "coming soon"); Edit with Cut, and every Edit item working in the Show tab too; a Window menu like Finder's, with full screen in it.
 - **Fix:** justify alignment doesn't work correctly (found in Phase 4 testing). A regression test comes before the fix.
 
 **Out of scope:** Media items (come with video), ProPresenter playlist import, arrangements (the order sections are sung in), the Reflow editor (Phase 10), macros (Phase 11).

@@ -175,7 +175,7 @@ pub struct Frame {
 }
 
 impl Frame {
-    /// A frame of `width` x `height` centred on a slide of `size`.
+    /// A frame of `width` x `height` centered on a slide of `size`.
     pub fn centered(size: SlideSize, width: u32, height: u32) -> Self {
         Self {
             x: (i64::from(size.width) - i64::from(width)) as i32 / 2,
@@ -201,7 +201,7 @@ impl Frame {
 pub enum TextAlignment {
     /// Lines start at the left edge.
     Left,
-    /// Lines are centred.
+    /// Lines are centered.
     #[default]
     Center,
     /// Lines end at the right edge.
@@ -233,7 +233,7 @@ pub struct TextStyle {
     pub strikethrough: bool,
     /// Text color.
     pub color: Color,
-    /// Line alignment. Text is always centred top to bottom.
+    /// Line alignment. Text is always centered top to bottom.
     pub alignment: TextAlignment,
     /// Show the text in capitals (what's typed is kept as typed).
     #[serde(default)]
@@ -242,7 +242,7 @@ pub struct TextStyle {
 
 impl TextStyle {
     /// The style of new text boxes on slides of `size`: Noto Sans, regular,
-    /// solid white, centred, 10% of the slide height, Autosize off.
+    /// solid white, centered, 10% of the slide height, Autosize off.
     pub fn default_for(size: SlideSize) -> Self {
         Self {
             font_family: DEFAULT_FONT_FAMILY.to_string(),
