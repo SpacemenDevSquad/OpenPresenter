@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 5 — Playlists (service order)**
+## Current phase: **Phase 5 — Polishing and UX Design**
 
 ---
 
@@ -216,9 +216,11 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 ---
 
-## Phase 5 — Playlists (service order)
+## Phase 5 — Polishing and UX Design
 
-**Goal:** Build and run a whole service from one list, and find your way around a deck at a glance.
+**Goal:** Make the interface as clean and easy to use as possible for what the app does today, and run a whole service smoothly from one playlist.
+
+*Renamed by the owner from "Playlists (service order)"; the playlist items below stay in this phase.*
 
 *Planned with the owner after Phase 4. The details of each item below are designed with the owner at the start of the phase, before any code.*
 
