@@ -15,7 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - File → Import Text to Library… is now File → Import to Library → Text File…
 
 ### Fixed
-- **Justify** now stretches lyric lines (lines typed with Enter), not only lines that wrap; underlines and strikethroughs stretch with them.
+- **Justify** now stretches every line to both edges, the last one and lyric lines (typed with Enter) too, not only lines that wrap; underlines and strikethroughs stretch with them.
+- Choosing a **weight a font doesn't have** (such as Semibold in Comic Sans) no longer makes the text fall back to the default font: those weights are greyed out, and changing the font moves the text to the nearest weight it has.
+- The editor's toolbar no longer scrolls sideways; every control lines up.
 
 ## [0.4.0] — 2026-11-23 — Phase 4: Library & editor (pre-release)
 
