@@ -11,7 +11,7 @@
 //   Reflow    coming later.
 
 import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
-import { Theme, IconButton, SectionTitle } from "theme.slint";
+import { Theme, IconButton, SectionTitle, TabButton, TabLine } from "theme.slint";
 
 export struct LibraryRow {
     id: int,
@@ -26,22 +26,6 @@ export struct PlaylistRow {
     details: string,
     divider: bool,
     color: color,
-}
-
-component SidebarTab inherits Rectangle {
-    in property <string> text;
-    in property <bool> active;
-    callback clicked();
-    height: 28px;
-    border-radius: 6px;
-    background: root.active ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
-    Text {
-        text: root.text;
-        font-size: 12px;
-        font-weight: root.active ? 700 : 400;
-        color: root.active ? Theme.text : Theme.muted-text;
-    }
-    touch := TouchArea { clicked => { root.clicked(); } }
 }
 
 export component LibrarySidebar inherits Rectangle {
@@ -101,24 +85,44 @@ export component LibrarySidebar inherits Rectangle {
         padding: 12px;
         spacing: 10px;
         HorizontalLayout {
-            spacing: 2px;
-            SidebarTab {
-                text: "Library";
-                active: root.tab == 0;
-                clicked => { root.tab = 0; }
-            }
-            SidebarTab {
-                text: "Playlist";
-                active: root.tab == 1;
-                clicked => { root.tab = 1; }
-            }
-            SidebarTab {
-                text: "Reflow";
-                active: root.tab == 2;
-                clicked => { root.tab = 2; }
+            spacing: 6px;
+            // Three tabs sharing the width, on their line.
+            Rectangle {
+                height: 28px + 3px;
+                horizontal-stretch: 1;
+                TabLine {
+                    y: parent.height - self.height;
+                }
+                HorizontalLayout {
+                    spacing: 3px;
+                    TabButton {
+                        horizontal-stretch: 1;
+                        tab-height: 28px;
+                        font-size: 12px;
+                        text: "Library";
+                        active: root.tab == 0;
+                        clicked => { root.tab = 0; }
+                    }
+                    TabButton {
+                        horizontal-stretch: 1;
+                        tab-height: 28px;
+                        font-size: 12px;
+                        text: "Playlist";
+                        active: root.tab == 1;
+                        clicked => { root.tab = 1; }
+                    }
+                    TabButton {
+                        horizontal-stretch: 1;
+                        tab-height: 28px;
+                        font-size: 12px;
+                        text: "Reflow";
+                        active: root.tab == 2;
+                        clicked => { root.tab = 2; }
+                    }
+                }
             }
             IconButton {
-                y: 1px;
+                y: 2px;
                 icon: "‹";
                 clicked => { root.toggle(); }
             }

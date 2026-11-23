@@ -12,7 +12,7 @@
 // All state lives in Rust; these files only lay it out and report clicks.
 
 import { ScrollView, Palette, LineEdit, CheckBox } from "std-widgets.slint";
-import { Theme, ThemeButton, IconButton, TabButton, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
+import { Theme, ThemeButton, IconButton, TabButton, TabLine, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow } from "library.slint";
 import { ColorField } from "color.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
@@ -360,25 +360,29 @@ export component AppWindow inherits Window {
             Rectangle {
                 height: 48px;
                 background: Theme.surface;
+                TabLine {
+                    y: parent.height - self.height;
+                }
                 HorizontalLayout {
-                    padding-left: 12px;
-                    padding-right: 14px;
+                    x: 12px;
+                    y: parent.height - self.height;
+                    height: 34px + 3px;
                     spacing: 4px;
                     alignment: start;
                     TabButton {
-                        y: 7px;
+                        width: 104px;
                         text: "Show";
                         active: root.current-tab == 0;
                         clicked => { root.current-tab = 0; keys.focus(); }
                     }
                     TabButton {
-                        y: 7px;
+                        width: 104px;
                         text: "Edit";
                         active: root.current-tab == 1;
                         clicked => { root.current-tab = 1; }
                     }
                     TabButton {
-                        y: 7px;
+                        width: 104px;
                         text: "Settings";
                         active: root.current-tab == 2;
                         clicked => { root.current-tab = 2; }

@@ -100,21 +100,49 @@ export component ToggleButton inherits Rectangle {
     touch := TouchArea { clicked => { root.clicked(); } }
 }
 
+// Tabs sit on a line in the logo gradient (TabLine). Each tab has rounded
+// top corners; the selected one is filled with the gradient and reaches
+// down into the line, so it looks joined to it.
+export global TabMetrics {
+    // Thickness of the line under the tabs.
+    out property <length> line: 3px;
+}
+
+export component TabLine inherits Rectangle {
+    height: TabMetrics.line;
+    background: Theme.accent;
+}
+
+// One tab. It is `tab-height` tall plus the line's thickness: place its
+// bottom on the bottom of the line.
 export component TabButton inherits Rectangle {
     in property <string> text;
     in property <bool> active;
+    in property <length> tab-height: 34px;
+    in property <length> font-size: 13px;
     callback clicked();
-    height: 34px;
-    width: label.preferred-width + 36px;
-    border-radius: 6px;
-    background: root.active ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
-    label := Text {
-        text: root.text;
-        font-weight: root.active ? 700 : 400;
-        color: Theme.text;
-        vertical-alignment: center;
+    height: root.tab-height + TabMetrics.line;
+    min-width: label.preferred-width + 32px;
+    shape := Rectangle {
+        y: 0;
+        height: root.tab-height + (root.active ? TabMetrics.line : 0px);
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+        background: root.active ? Theme.accent
+            : touch.has-hover ? Theme.surface-raised.brighter(0.25) : Theme.surface-raised;
+        label := Text {
+            y: (root.tab-height - self.height) / 2;
+            text: root.text;
+            font-size: root.font-size;
+            font-weight: root.active ? 700 : 400;
+            color: root.active ? Theme.text : Theme.muted-text;
+        }
     }
-    touch := TouchArea { clicked => { root.clicked(); } }
+    touch := TouchArea {
+        height: root.tab-height;
+        y: 0;
+        clicked => { root.clicked(); }
+    }
 }
 
 // An entry in a sidebar list of categories (Settings).
