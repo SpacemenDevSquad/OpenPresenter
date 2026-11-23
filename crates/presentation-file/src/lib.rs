@@ -278,7 +278,7 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), FileError> {
 /// Makes an item from plain text, with slides of `size`: a blank line
 /// starts a new slide.
 pub fn item_from_text(title: impl Into<String>, text: &str, size: SlideSize) -> Item {
-    Item::song(title, model::slides_from_text(text, size))
+    Item::deck(title, model::slides_from_text(text, size))
 }
 
 /// Reads a plain-text file as a new item with slides of `size`, titled after
@@ -397,7 +397,7 @@ mod tests {
         Presentation {
             slide_size: size,
             items: vec![
-                Item::song("Welcome", vec![styled_slide(size)]),
+                Item::deck("Welcome", vec![styled_slide(size)]),
                 Item::divider("Sermon", Color::rgba(0x8B, 0x5C, 0xF6, 0xC0)),
                 item_from_text("amazing-grace", AMAZING_GRACE, size),
             ],
@@ -539,14 +539,14 @@ mod tests {
     fn sample_library() -> Library {
         Library {
             categories: vec!["Hymns".into(), "Empty".into()],
-            songs: vec![
-                model::LibrarySong {
+            decks: vec![
+                model::LibraryDeck {
                     title: "Amazing Grace".into(),
                     category: Some("Hymns".into()),
                     slide_size: SlideSize::WIDESCREEN,
                     slides: model::slides_from_text(AMAZING_GRACE, SlideSize::WIDESCREEN),
                 },
-                model::LibrarySong {
+                model::LibraryDeck {
                     title: "Welcome".into(),
                     category: None,
                     slide_size: SlideSize::WIDE,

@@ -1,6 +1,6 @@
 //! The slide editor: the Edit tab (ADR-0009, ADR-0010).
 //!
-//! It edits what the Show grid shows: the presentation, or the library song
+//! It edits what the Show grid shows: the presentation, or the library deck
 //! opened from the library. The slide in the centre is drawn by
 //! `slide-render` on the preview thread, so it looks exactly like the
 //! projector; the UI draws element outlines, handles and, while typing, a
@@ -8,7 +8,7 @@
 //!
 //! Dragging and typing change the slide at once and redraw it, but the
 //! change is only *committed* when the drag or the typing ends: then a
-//! library song is saved to the database, or the presentation is marked
+//! library deck is saved to the database, or the presentation is marked
 //! unsaved and sent to the output engine (so a live slide updates).
 
 use super::{Controller, THUMBNAIL_SIZE, to_slint_image};
@@ -87,9 +87,9 @@ impl Reorder {
 pub(super) struct EditorState {
     /// The slide being edited: its number across what is being edited.
     slide: Option<usize>,
-    /// The library song being edited (`None`: the presentation). When this
+    /// The library deck being edited (`None`: the presentation). When this
     /// changes, editing starts again at the first slide.
-    source: Option<database::SongId>,
+    source: Option<database::DeckId>,
     /// The selected element.
     selected: Option<usize>,
     /// The text box being typed into.
@@ -471,9 +471,9 @@ impl Controller {
                 .collect();
         };
         match &mut self.viewing {
-            Some((_, song)) => {
-                scale(&mut song.slides);
-                song.slide_size = size;
+            Some((_, deck)) => {
+                scale(&mut deck.slides);
+                deck.slide_size = size;
             }
             None => {
                 for item in &mut self.presentation.items {
@@ -542,9 +542,9 @@ impl Controller {
 
         let size = self.shown_slide_size();
         let title = match &self.viewing {
-            Some((_, song)) => format!(
-                "Library song: {}. Changes are saved to the library.",
-                song.title
+            Some((_, deck)) => format!(
+                "Library deck: {}. Changes are saved to the library.",
+                deck.title
             ),
             None => format!("Presentation: {}", self.file_display_name()),
         };
@@ -583,11 +583,11 @@ impl Controller {
     }
 
     /// Saves what is being edited (and records it for undo): a library
-    /// song to the database; the presentation is marked unsaved and sent to
+    /// deck to the database; the presentation is marked unsaved and sent to
     /// the output engine.
     fn save_edits(&mut self) {
         match &self.viewing {
-            Some(_) => self.save_viewed_song(),
+            Some(_) => self.save_viewed_deck(),
             None => {
                 self.mark_presentation_edited();
                 self.send_presentation(true);
@@ -897,7 +897,7 @@ impl Controller {
     fn editor_slide(&self) -> Option<&Slide> {
         let index = self.editor.slide?;
         match &self.viewing {
-            Some((_, song)) => song.slides.get(index),
+            Some((_, deck)) => deck.slides.get(index),
             None => self.presentation.slides().nth(index),
         }
     }
@@ -905,7 +905,7 @@ impl Controller {
     fn editor_slide_mut(&mut self) -> Option<&mut Slide> {
         let index = self.editor.slide?;
         match &mut self.viewing {
-            Some((_, song)) => song.slides.get_mut(index),
+            Some((_, deck)) => deck.slides.get_mut(index),
             None => self
                 .presentation
                 .items

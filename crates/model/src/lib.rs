@@ -1,6 +1,6 @@
 //! # OpenPresenter model
 //!
-//! The plain data types everything else is built on: songs, slides,
+//! The plain data types everything else is built on: decks, slides,
 //! sections, arrangements and (later) themes.
 //!
 //! ## Boundaries
@@ -11,18 +11,18 @@
 //! ## Status
 //!
 //! - Phase 1: [`slides_from_text`], which splits plain text into slides.
-//! - Phase 3: a [`Presentation`] is a list of [`Item`]s (such as songs), each
+//! - Phase 3: a [`Presentation`] is a list of [`Item`]s (such as decks), each
 //!   with its slides.
-//! - Phase 4: the library: a [`LibrarySong`] has a title, a category and
+//! - Phase 4: the library: a [`LibraryDeck`] has a title, a category and
 //!   slides; a whole [`Library`] is what `.oplib` files hold (ADR-0008).
 //!   Slides are made of [`Element`]s (styled [`TextBox`]es and
 //!   [`Rectangle`]s), laid out on a [`SlideSize`] chosen per presentation
-//!   and per library song (ADR-0009, ADR-0010).
+//!   and per library deck (ADR-0009, ADR-0010).
 //!
 //! ## Changing these types changes the file format
 //!
 //! [`Presentation`], [`Item`] and [`Slide`] are saved in `.opp` files, and
-//! [`Library`] and [`LibrarySong`] in `.oplib` files, with `postcard`, which
+//! [`Library`] and [`LibraryDeck`] in `.oplib` files, with `postcard`, which
 //! stores no field names (ADR-0006, ADR-0008). Adding, removing or
 //! reordering a field changes the format: bump the `.opp` format version and
 //! add code that converts older files. They are also sent over the protocol
@@ -44,7 +44,7 @@ const DEFAULT_FONT_FRACTION: f64 = 0.10;
 
 /// The size slides are designed at, in slide pixels (ADR-0009).
 ///
-/// Each presentation and library song has one. Text box positions and font
+/// Each presentation and library deck has one. Text box positions and font
 /// sizes are in these pixels; a screen of another size scales the slide,
 /// and a screen of another shape shows black bars.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -425,23 +425,23 @@ impl Slide {
     }
 }
 
-/// One entry of a presentation (playlist): a song, or a divider.
+/// One entry of a presentation (playlist): a deck, or a divider.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Item {
-    /// The song's title, or the divider's text.
+    /// The deck's title, or the divider's text.
     pub title: String,
     /// The item's slides, in order. A divider has none.
     pub slides: Vec<Slide>,
-    /// Song or divider.
+    /// Deck or divider.
     pub kind: ItemKind,
 }
 
 /// What an [`Item`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum ItemKind {
-    /// A song (or any group of slides).
+    /// A deck (or any group of slides).
     #[default]
-    Song,
+    Deck,
     /// A divider: a coloured bar with large text that splits the playlist
     /// into sections. It has no slides and never goes live.
     Divider {
@@ -451,12 +451,12 @@ pub enum ItemKind {
 }
 
 impl Item {
-    /// A song with these slides.
-    pub fn song(title: impl Into<String>, slides: Vec<Slide>) -> Self {
+    /// A deck with these slides.
+    pub fn deck(title: impl Into<String>, slides: Vec<Slide>) -> Self {
         Self {
             title: title.into(),
             slides,
-            kind: ItemKind::Song,
+            kind: ItemKind::Deck,
         }
     }
 
@@ -502,27 +502,27 @@ impl Presentation {
     }
 }
 
-/// A song in the library (ADR-0008).
+/// A deck in the library (ADR-0008).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct LibrarySong {
-    /// Song title. Two songs whose [`title_key`]s match count as the same
-    /// song.
+pub struct LibraryDeck {
+    /// Deck title. Two decks whose [`title_key`]s match count as the same
+    /// deck.
     pub title: String,
     /// Category name, or `None` for no category.
     pub category: Option<String>,
-    /// The size the song's slides are designed at.
+    /// The size the deck's slides are designed at.
     pub slide_size: SlideSize,
-    /// The song's slides, in order.
+    /// The deck's slides, in order.
     pub slides: Vec<Slide>,
 }
 
-impl LibrarySong {
-    /// The song as an item of a presentation whose slides are `slide_size`
+impl LibraryDeck {
+    /// The deck as an item of a presentation whose slides are `slide_size`
     /// (its category isn't part of it). Slides are scaled to that size.
     pub fn to_item(&self, slide_size: SlideSize) -> Item {
         Item {
             title: self.title.clone(),
-            kind: ItemKind::Song,
+            kind: ItemKind::Deck,
             slides: self
                 .slides
                 .iter()
@@ -537,11 +537,11 @@ impl LibrarySong {
 pub struct Library {
     /// Every category, including empty ones.
     pub categories: Vec<String>,
-    /// Every song.
-    pub songs: Vec<LibrarySong>,
+    /// Every deck.
+    pub decks: Vec<LibraryDeck>,
 }
 
-/// The form of a title used to decide whether two songs are the same:
+/// The form of a title used to decide whether two decks are the same:
 /// lowercase, with runs of spaces collapsed and the ends trimmed. "Amazing
 /// Grace" and " amazing   grace" give the same key.
 pub fn title_key(title: &str) -> String {
@@ -636,9 +636,9 @@ mod tests {
         let presentation = Presentation {
             slide_size: size,
             items: vec![
-                Item::song("Welcome", vec![Slide::from_text("Hello", size)]),
+                Item::deck("Welcome", vec![Slide::from_text("Hello", size)]),
                 Item::divider("Sermon", Color::rgb(0x3B, 0x6B, 0xFF)),
-                Item::song(
+                Item::deck(
                     "Amazing Grace",
                     slides_from_text("Verse 1\n\nVerse 2", size),
                 ),
@@ -658,29 +658,29 @@ mod tests {
     }
 
     #[test]
-    fn a_library_song_becomes_an_item_without_its_category() {
+    fn a_library_deck_becomes_an_item_without_its_category() {
         let size = SlideSize::default();
-        let song = LibrarySong {
-            title: "Song".into(),
+        let deck = LibraryDeck {
+            title: "Deck".into(),
             category: Some("Hymns".into()),
             slide_size: size,
             slides: vec![Slide::from_text("Line", size)],
         };
         assert_eq!(
-            song.to_item(size),
-            Item::song("Song", vec![Slide::from_text("Line", size)])
+            deck.to_item(size),
+            Item::deck("Deck", vec![Slide::from_text("Line", size)])
         );
     }
 
     #[test]
-    fn a_library_song_is_scaled_to_the_presentation() {
-        let song = LibrarySong {
-            title: "Song".into(),
+    fn a_library_deck_is_scaled_to_the_presentation() {
+        let deck = LibraryDeck {
+            title: "Deck".into(),
             category: None,
             slide_size: SlideSize::WIDESCREEN,
             slides: vec![Slide::from_text("Line", SlideSize::WIDESCREEN)],
         };
-        let item = song.to_item(SlideSize::STANDARD);
+        let item = deck.to_item(SlideSize::STANDARD);
         let frame = item.slides[0].elements[0].frame();
         assert_eq!((frame.width, frame.height), (1296, 972));
     }

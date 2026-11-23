@@ -31,3 +31,4 @@ Write an ADR when you:
 | [0009](0009-slide-editor-text-boxes-and-fonts.md) | Slide editor: text boxes, slide sizes and fonts | Accepted; parts changed by 0010 |
 | [0010](0010-slide-elements-rectangles-and-colours.md) | Slide elements, rectangles, Autosize and colours | Accepted |
 | [0011](0011-dividers-undo-and-clipboard.md) | Playlist dividers, undo/redo and copy/paste | Accepted |
+| [0012](0012-songs-are-decks.md) | Songs are called decks | Accepted |

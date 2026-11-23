@@ -22,7 +22,7 @@ mod slides;
 use crate::connection::{Link, LinkEvent};
 use crate::previews::{self, Drawn, Previews, Purpose};
 use crate::{AppWindow, ConnectionState, DisplayData, ItemData, SlideData};
-use model::{Item, LibrarySong, Presentation, Slide, SlideSize};
+use model::{Item, LibraryDeck, Presentation, Slide, SlideSize};
 use protocol::{Command, DisplayInfo, Event, LiveState, OutputState};
 use slint::{ComponentHandle, Model, ModelRc, SharedPixelBuffer, VecModel};
 use std::path::{Path, PathBuf};
@@ -65,7 +65,7 @@ pub struct Controller {
     trial_timer: slint::Timer,
 
     /// The items the slide grid shows: the presentation's, or an opened
-    /// library song's.
+    /// library deck's.
     shown_items: Vec<Item>,
     /// The local database (ADR-0008), or why it couldn't be opened.
     database: Result<database::Database, String>,
@@ -77,21 +77,21 @@ pub struct Controller {
     library_filter: database::CategoryFilter,
     /// Categories, as last read.
     categories: Vec<database::Category>,
-    /// A library song opened for viewing, instead of the presentation.
-    viewing: Option<(database::SongId, LibrarySong)>,
+    /// A library deck opened for viewing, instead of the presentation.
+    viewing: Option<(database::DeckId, LibraryDeck)>,
     /// What the open library dialog is for.
     dialog: Option<library::Pending>,
-    /// Songs waiting to be added to the library.
+    /// Decks waiting to be added to the library.
     adding: Option<library::AddQueue>,
     /// The slide editor (Edit tab).
     editor: editor::EditorState,
     /// Undo history of the playlist.
     presentation_history: history::History<Presentation>,
-    /// Undo history of the opened library song.
-    song_history: history::History<LibrarySong>,
+    /// Undo history of the opened library deck.
+    deck_history: history::History<LibraryDeck>,
     /// What was last copied (a slide or an element).
     clipboard: Option<slides::Clipboard>,
-    /// The item selected in the Playlist tab: new songs and dividers go
+    /// The item selected in the Playlist tab: new decks and dividers go
     /// after it.
     playlist_selected: Option<usize>,
     /// The divider whose colour is being changed, and the colour chosen so
@@ -141,7 +141,7 @@ impl Controller {
             adding: None,
             editor: editor::EditorState::default(),
             presentation_history: history::History::default(),
-            song_history: history::History::default(),
+            deck_history: history::History::default(),
             clipboard: None,
             playlist_selected: None,
             divider_edit: None,
@@ -239,7 +239,7 @@ impl Controller {
     // From the UI
     // ---------------------------------------------------------------------
 
-    /// A slide was clicked. An opened library song is view only.
+    /// A slide was clicked. An opened library deck is view only.
     pub fn go_to(&self, index: usize) {
         if self.viewing.is_none() {
             self.link.send(Command::GoToSlide { index });
@@ -545,7 +545,7 @@ impl Controller {
         });
     }
 
-    /// The presentation changed: rebuilds the grid (unless a library song
+    /// The presentation changed: rebuilds the grid (unless a library deck
     /// is open), the title and the preview.
     fn presentation_changed(&mut self) {
         if self.viewing.is_none() {
@@ -570,20 +570,20 @@ impl Controller {
     }
 
     /// Fills the slide grid with the presentation, or with the opened
-    /// library song, and asks for thumbnails.
+    /// library deck, and asks for thumbnails.
     fn show_grid(&mut self) {
         self.version += 1;
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
         self.shown_items = match &self.viewing {
-            Some((_, song)) => vec![song.to_item(song.slide_size)],
+            Some((_, deck)) => vec![deck.to_item(deck.slide_size)],
             None => self.presentation.items.clone(),
         };
-        ui.set_viewing_song(
+        ui.set_viewing_deck(
             self.viewing
                 .as_ref()
-                .map(|(_, song)| song.title.clone())
+                .map(|(_, deck)| deck.title.clone())
                 .unwrap_or_default()
                 .into(),
         );
@@ -621,7 +621,7 @@ impl Controller {
             self.slide_models.push(model.clone());
             let (divider, color) = match item.kind {
                 model::ItemKind::Divider { color } => (true, editor::to_slint_color(color)),
-                model::ItemKind::Song => (false, slint::Color::default()),
+                model::ItemKind::Deck => (false, slint::Color::default()),
             };
             items.push(ItemData {
                 title: item.title.clone().into(),
@@ -637,7 +637,7 @@ impl Controller {
     /// The slide size of what the grid shows.
     fn shown_slide_size(&self) -> SlideSize {
         match &self.viewing {
-            Some((_, song)) => song.slide_size,
+            Some((_, deck)) => deck.slide_size,
             None => self.presentation.slide_size,
         }
     }

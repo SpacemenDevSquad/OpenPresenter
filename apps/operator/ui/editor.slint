@@ -1,7 +1,7 @@
 // The slide editor: the Edit tab (ADR-0009).
 //
 //   left    every slide of what is being edited (the presentation, or the
-//           library song opened from the library); click one to edit it
+//           library deck opened from the library); click one to edit it
 //   centre  the slide, drawn by slide-render exactly as the projector shows
 //           it. Elements (text boxes, rectangles) are outlined on top: click
 //           to select, drag to move, drag a handle to resize, double-click a
@@ -387,7 +387,7 @@ export component SlideEditor inherits Rectangle {
                 }
 
                 if Editor.current-slide < 0: Text {
-                    text: "Nothing to edit yet.\nOpen a presentation, add a song from the library,\nor click a library song to open it.";
+                    text: "Nothing to edit yet.\nOpen a presentation, add a deck from the library,\nor click a library deck to open it.";
                     horizontal-alignment: center;
                     vertical-alignment: center;
                     color: Theme.muted-text;

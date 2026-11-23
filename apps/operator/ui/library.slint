@@ -1,13 +1,13 @@
 // The sidebar on the left of the Show tab. It expands and collapses, and
 // has three tabs:
 //
-//   Library   search, category filter and the song list (ADR-0008). A click
-//             on a song opens it (in the Show grid, and for editing in the
+//   Library   search, category filter and the deck list (ADR-0008). A click
+//             on a deck opens it (in the Show grid, and for editing in the
 //             Edit tab). Right-click offers Add to Presentation, Rename,
 //             Change Category and Delete.
-//   Playlist  every song and divider of the open playlist, in order. A
+//   Playlist  every deck and divider of the open playlist, in order. A
 //             click scrolls the grid to it (the live slide doesn't change);
-//             + adds a song or a divider after the selected one.
+//             + adds a deck or a divider after the selected one.
 //   Reflow    coming later.
 
 import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
@@ -46,27 +46,27 @@ component SidebarTab inherits Rectangle {
 
 export component LibrarySidebar inherits Rectangle {
     in property <bool> open;
-    in property <[LibraryRow]> songs;
-    // "All", then each category. Songs with no category show under All.
+    in property <[LibraryRow]> decks;
+    // "All", then each category. Decks with no category show under All.
     in property <[string]> filters;
     in-out property <int> filter-index;
     in-out property <string> search-text;
-    // For example "128 songs", or why the library isn't available.
+    // For example "128 decks", or why the library isn't available.
     in property <string> summary;
     callback toggle();
     callback search(string);
     callback filter-changed(int);
     callback add(int);
-    callback open-song(int);
-    callback rename-song(int);
+    callback open-deck(int);
+    callback rename-deck(int);
     callback change-category(int);
-    callback delete-song(int);
+    callback delete-deck(int);
 
     in property <[PlaylistRow]> playlist;
     // The selected entry of the Playlist tab, or -1.
     in property <int> playlist-selected: -1;
     callback playlist-clicked(int);
-    callback new-song();
+    callback new-deck();
     callback new-divider();
 
     // 0 Library, 1 Playlist, 2 Reflow.
@@ -133,27 +133,27 @@ export component LibrarySidebar inherits Rectangle {
         }
         ListView {
             vertical-stretch: 1;
-            for song in root.songs: ContextMenuArea {
+            for deck in root.decks: ContextMenuArea {
                 // The menu area has no size of its own; the list needs one.
                 height: 44px;
                 Menu {
                     MenuItem {
                         title: "Add to Presentation";
-                        activated => { root.add(song.id); }
+                        activated => { root.add(deck.id); }
                     }
                     MenuSeparator {}
                     MenuItem {
                         title: "Rename…";
-                        activated => { root.rename-song(song.id); }
+                        activated => { root.rename-deck(deck.id); }
                     }
                     MenuItem {
                         title: "Change Category…";
-                        activated => { root.change-category(song.id); }
+                        activated => { root.change-category(deck.id); }
                     }
                     MenuSeparator {}
                     MenuItem {
                         title: "Delete…";
-                        activated => { root.delete-song(song.id); }
+                        activated => { root.delete-deck(deck.id); }
                     }
                 }
                 row := Rectangle {
@@ -168,19 +168,19 @@ export component LibrarySidebar inherits Rectangle {
                         VerticalLayout {
                             alignment: center;
                             Text {
-                                text: song.title;
+                                text: deck.title;
                                 color: Theme.text;
                                 overflow: elide;
                             }
-                            if song.category != "": Text {
-                                text: song.category;
+                            if deck.category != "": Text {
+                                text: deck.category;
                                 color: Theme.muted-text;
                                 font-size: 11px;
                                 overflow: elide;
                             }
                         }
                     }
-                    touch := TouchArea { clicked => { root.open-song(song.id); } }
+                    touch := TouchArea { clicked => { root.open-deck(deck.id); } }
                 }
             }
         }
@@ -194,14 +194,14 @@ export component LibrarySidebar inherits Rectangle {
                     vertical-alignment: center;
                 }
                 Rectangle { horizontal-stretch: 1; }
-                // New song or divider, after the selected entry.
+                // New deck or divider, after the selected entry.
                 add-menu := ContextMenuArea {
                     width: 26px;
                     height: 26px;
                     Menu {
                         MenuItem {
-                            title: "New Song";
-                            activated => { root.new-song(); }
+                            title: "New Deck";
+                            activated => { root.new-deck(); }
                         }
                         MenuItem {
                             title: "New Divider";
@@ -215,7 +215,7 @@ export component LibrarySidebar inherits Rectangle {
                 }
             }
             if root.playlist.length == 0: Text {
-                text: "The playlist is empty. Use + to add a song or a divider, or add songs from the Library tab.";
+                text: "The playlist is empty. Use + to add a deck or a divider, or add decks from the Library tab.";
                 color: Theme.muted-text;
                 font-size: 12px;
                 wrap: word-wrap;

@@ -187,6 +187,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - **Item menu (⋯)** next to each item's title on the Show tab, replacing the +: Rename, Add to library, Remove from presentation.
 - `.opp` format 2, protocol version 2 and database schema 2; older files are not converted before 1.0.
 
+- *Renamed by the owner during Part 2* (ADR-0012): songs are called **decks** (any group of slides: a song, sermon notes, later videos), in the UI, docs and code.
 - *Added by the owner during Part 2* (ADR-0011): **undo/redo** of every change to the playlist or opened library song; **copy, paste and duplicate** of elements and slides (⌘C/⌘V/⌘D); **add and delete slides** (Edit tab and right-click in the Show grid); the Show sidebar gets tabs: **Library**, **Playlist** (songs and dividers in order; a click scrolls to the song; + adds a song or a **divider** with a name and colour) and **Reflow** (coming later).
 
 **Out of scope:** SongSelect and PowerPoint import (later phases; they will also add to the library), reordering slides and playlist items (Phase 5), Reflow, per-character styling, images and video on slides.

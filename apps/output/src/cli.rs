@@ -116,8 +116,8 @@ mod tests {
     fn old_phase_2_options_are_refused() {
         // Slides and displays now come from the operator (ADR-0005).
         assert_eq!(
-            parse_strs(&["songs.txt"]),
-            Err(CliError::Unknown("songs.txt".into()))
+            parse_strs(&["decks.txt"]),
+            Err(CliError::Unknown("decks.txt".into()))
         );
         assert_eq!(
             parse_strs(&["--assign"]),

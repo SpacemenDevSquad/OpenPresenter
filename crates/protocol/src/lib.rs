@@ -267,8 +267,8 @@ mod tests {
         let presentation = Presentation {
             slide_size: model::SlideSize::STANDARD,
             items: vec![
-                Item::song(
-                    "Song",
+                Item::deck(
+                    "Deck",
                     vec![Slide::from_text(
                         "Line one\nLine two",
                         model::SlideSize::STANDARD,

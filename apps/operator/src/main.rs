@@ -186,13 +186,13 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_library_filter_changed(|index| {
         with_controller(|c| c.library_filter_changed(usize::try_from(index).unwrap_or_default()))
     });
-    ui.on_library_add_song(|id| with_controller(|c| c.add_library_song(i64::from(id))));
-    ui.on_library_open_song(|id| with_controller(|c| c.open_library_song(i64::from(id))));
-    ui.on_library_rename_song(|id| with_controller(|c| c.rename_library_song(i64::from(id))));
-    ui.on_library_change_category(|id| with_controller(|c| c.change_song_category(i64::from(id))));
-    ui.on_library_delete_song(|id| with_controller(|c| c.delete_library_song(i64::from(id))));
-    ui.on_close_song_view(|| with_controller(|c| c.close_song_view()));
-    ui.on_add_viewed_song(|| with_controller(|c| c.add_viewed_song()));
+    ui.on_library_add_deck(|id| with_controller(|c| c.add_library_deck(i64::from(id))));
+    ui.on_library_open_deck(|id| with_controller(|c| c.open_library_deck(i64::from(id))));
+    ui.on_library_rename_deck(|id| with_controller(|c| c.rename_library_deck(i64::from(id))));
+    ui.on_library_change_category(|id| with_controller(|c| c.change_deck_category(i64::from(id))));
+    ui.on_library_delete_deck(|id| with_controller(|c| c.delete_library_deck(i64::from(id))));
+    ui.on_close_deck_view(|| with_controller(|c| c.close_deck_view()));
+    ui.on_add_viewed_deck(|| with_controller(|c| c.add_viewed_deck()));
     ui.on_add_item_to_library(|index| {
         with_controller(|c| c.add_item_to_library(usize::try_from(index).unwrap_or_default()))
     });
@@ -213,7 +213,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_playlist_clicked(|index| {
         with_controller(|c| c.playlist_clicked(usize::try_from(index).unwrap_or_default()))
     });
-    ui.on_new_song(|| with_controller(|c| c.new_song()));
+    ui.on_new_deck(|| with_controller(|c| c.new_deck()));
     ui.on_new_divider(|| with_controller(|c| c.new_divider()));
     ui.on_change_divider_color(|index| {
         with_controller(|c| c.change_divider_color(usize::try_from(index).unwrap_or_default()))

@@ -59,16 +59,16 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Audio-only playback (walk-in music) | Future |
 | ⬜ | Live camera / capture card input | Future |
 
-## 3. Song library
+## 3. Deck library
 
 | Status | Feature | Phase |
 |---|---|---|
 | ✅ | One library in the app's local database (SQLite), with all other local data (ADR-0008) | P4 |
 | ✅ | Full-text search across titles and lyrics, as you type | P4 |
-| ✅ | Categories (one per song), filtered in the sidebar and managed in Settings | P4 |
-| ✅ | Library sidebar on the Show tab that expands and collapses; click to add a song to the presentation | P4 |
-| ✅ | Open a library song to view it; change its category; delete it | P4 |
-| ✅ | Add songs from a presentation to the library (⋯ → Add to Library on each item) | P4 |
+| ✅ | Categories (one per deck), filtered in the sidebar and managed in Settings | P4 |
+| ✅ | Library sidebar on the Show tab that expands and collapses; click to open a deck; right-click to add it to the presentation | P4 |
+| ✅ | Open a library deck to view and edit it; rename it; change its category; delete it | P4 |
+| ✅ | Add decks from a presentation to the library (⋯ → Add to Library on each item) | P4 |
 | ✅ | Same title asks: Overwrite / Keep both / Skip | P4 |
 | ✅ | Clear the library; export and import whole libraries (`.oplib`) | P4 |
 | ⬜ | Song metadata: title, authors, copyright, CCLI number | P4 |
@@ -82,18 +82,18 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature | Phase |
 |---|---|---|
-| ⬜ | Create a song by pasting lyrics; blank lines split them into slides | P4 |
+| ⬜ | Create a deck by pasting lyrics; blank lines split them into slides | P4 |
 | ✅ | Slide editor (Edit tab): add elements (text boxes, rectangles), type on the slide, move, resize, restyle, reorder layers and delete them | P4 |
 | ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline colour, corner radius | P4 |
 | ✅ | Colour wheel with brightness and opacity, and hex codes (`#RRGGBB` / `#RRGGBBAA`) | P4 |
-| ✅ | Editing a library song saves it to the library | P4 |
+| ✅ | Editing a library deck saves it to the library | P4 |
 | ✅ | ⋯ menu on presentation items: Rename, Add to library, Remove | P4 |
-| ✅ | Sidebar tabs: Library, Playlist (songs and dividers in order; click to scroll there; + adds a song or a divider), Reflow (coming later) | P4 |
+| ✅ | Sidebar tabs: Library, Playlist (decks and dividers in order; click to scroll there; + adds a deck or a divider), Reflow (coming later) | P4 |
 | ✅ | Dividers: full-width bars with large text and a colour, to split a playlist into sections | P4 |
 | ⬜ | Label sections and reorder arrangements | P4 |
-| ✅ | Undo / redo of every change to the playlist or opened song (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
+| ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides | P4 |
-| ⬜ | Themes: reusable text style + background, applied per song or slide | P8 |
+| ⬜ | Themes: reusable text style + background, applied per deck or slide | P8 |
 | ⬜ | More shapes (ellipse, line) and images on slides | Future |
 | ⬜ | Reorder slides by dragging | P5 |
 | ⬜ | Reflow (sidebar tab) | Future |
@@ -106,7 +106,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Operator window: slide grid with live previews; click a slide to show it | P3 |
 | ✅ | Preview vs. live indicator on the current slide | P3 |
 | ✅ | Keyboard shortcuts for everything that matters live | P3 |
-| ⬜ | Playlists / service order: songs, media and blank slides in order | P5 |
+| ⬜ | Playlists / service order: decks, media and blank slides in order | P5 |
 | ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) | P3 |
 | ⬜ | Move through a whole service with the keyboard alone | P5 |
 | ⬜ | Messages / announcements overlay | Future |

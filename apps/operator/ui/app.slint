@@ -33,7 +33,7 @@ export struct DisplayData {
 export struct CategoryRow {
     id: int,
     name: string,
-    // For example "12 songs".
+    // For example "12 decks".
     details: string,
 }
 
@@ -94,8 +94,8 @@ export component AppWindow inherits Window {
 
     // Library (ADR-0008).
     in property <bool> library-open: true;
-    in property <[LibraryRow]> library-songs;
-    // The Playlist tab: the playlist's songs and dividers, and the selected
+    in property <[LibraryRow]> library-decks;
+    // The Playlist tab: the playlist's decks and dividers, and the selected
     // one (-1 for none).
     in property <[PlaylistRow]> playlist;
     in property <int> playlist-selected: -1;
@@ -113,11 +113,11 @@ export component AppWindow inherits Window {
     in property <string> library-summary;
     in property <[CategoryRow]> categories;
     in property <string> library-details;
-    // A library song opened for viewing (empty: the presentation is shown).
-    in property <string> viewing-song;
+    // A library deck opened for viewing (empty: the presentation is shown).
+    in property <string> viewing-deck;
 
     // Dialogs, opened from Rust. Only one is open at a time.
-    // Choose a category: for adding songs, or moving one.
+    // Choose a category: for adding decks, or moving one.
     in property <bool> category-dialog-open;
     in property <string> category-dialog-title;
     in property <string> category-dialog-message;
@@ -125,7 +125,7 @@ export component AppWindow inherits Window {
     in property <[string]> category-names;
     in-out property <string> category-choice;
     in-out property <string> new-category-name;
-    // A song with the same title exists.
+    // A deck with the same title exists.
     in property <bool> conflict-dialog-open;
     in property <string> conflict-title;
     in property <int> conflict-remaining;
@@ -162,13 +162,13 @@ export component AppWindow inherits Window {
     callback library-toggle();
     callback library-searched(string);
     callback library-filter-changed(int);
-    callback library-add-song(int);
-    callback library-open-song(int);
-    callback library-rename-song(int);
+    callback library-add-deck(int);
+    callback library-open-deck(int);
+    callback library-rename-deck(int);
     callback library-change-category(int);
-    callback library-delete-song(int);
-    callback close-song-view();
-    callback add-viewed-song();
+    callback library-delete-deck(int);
+    callback close-deck-view();
+    callback add-viewed-deck();
     callback add-item-to-library(int);
     callback rename-item(int);
     callback remove-item(int);
@@ -188,7 +188,7 @@ export component AppWindow inherits Window {
     // A slide's right-click menu in the grid (see SlideMenu).
     callback slide-action(int, int);
     callback playlist-clicked(int);
-    callback new-song();
+    callback new-deck();
     callback new-divider();
     callback change-divider-color(int);
     callback divider-color-picked(color);
@@ -378,7 +378,7 @@ export component AppWindow inherits Window {
             if root.current-tab == 0: HorizontalLayout {
                 LibrarySidebar {
                     open: root.library-open;
-                    songs: root.library-songs;
+                    decks: root.library-decks;
                     filters: root.library-filters;
                     filter-index <=> root.library-filter-index;
                     search-text <=> root.library-search;
@@ -386,25 +386,25 @@ export component AppWindow inherits Window {
                     toggle => { root.library-toggle(); }
                     search(text) => { root.library-searched(text); }
                     filter-changed(index) => { root.library-filter-changed(index); }
-                    add(id) => { root.library-add-song(id); }
-                    open-song(id) => { root.library-open-song(id); }
-                    rename-song(id) => { root.library-rename-song(id); }
+                    add(id) => { root.library-add-deck(id); }
+                    open-deck(id) => { root.library-open-deck(id); }
+                    rename-deck(id) => { root.library-rename-deck(id); }
                     change-category(id) => { root.library-change-category(id); }
-                    delete-song(id) => { root.library-delete-song(id); }
+                    delete-deck(id) => { root.library-delete-deck(id); }
                     playlist: root.playlist;
                     playlist-selected: root.playlist-selected;
                     playlist-clicked(index) => { root.playlist-clicked(index); keys.focus(); }
-                    new-song => { root.new-song(); }
+                    new-deck => { root.new-deck(); }
                     new-divider => { root.new-divider(); }
                 }
                 Rectangle { width: 1px; background: Theme.line; }
 
                 VerticalLayout {
-                    // Presentation summary, or the bar of an opened library song.
+                    // Presentation summary, or the bar of an opened library deck.
                     Rectangle {
                         height: 44px;
-                        background: root.viewing-song != "" ? Theme.accent-soft : transparent;
-                        if root.viewing-song == "": Text {
+                        background: root.viewing-deck != "" ? Theme.accent-soft : transparent;
+                        if root.viewing-deck == "": Text {
                             x: 14px;
                             text: root.presentation-summary;
                             vertical-alignment: center;
@@ -412,12 +412,12 @@ export component AppWindow inherits Window {
                             overflow: elide;
                             width: parent.width - 28px;
                         }
-                        if root.viewing-song != "": HorizontalLayout {
+                        if root.viewing-deck != "": HorizontalLayout {
                             padding-left: 14px;
                             padding-right: 10px;
                             spacing: 8px;
                             Text {
-                                text: "Library song: " + root.viewing-song + " (not live; edit it in the Edit tab)";
+                                text: "Library deck: " + root.viewing-deck + " (not live; edit it in the Edit tab)";
                                 color: Theme.text;
                                 vertical-alignment: center;
                                 overflow: elide;
@@ -426,20 +426,20 @@ export component AppWindow inherits Window {
                             ThemeButton {
                                 y: 6px;
                                 text: "+ Add to presentation";
-                                clicked => { root.add-viewed-song(); }
+                                clicked => { root.add-viewed-deck(); }
                             }
                             ThemeButton {
                                 y: 6px;
                                 text: "Back to presentation";
                                 primary: true;
-                                clicked => { root.close-song-view(); keys.focus(); }
+                                clicked => { root.close-deck-view(); keys.focus(); }
                             }
                         }
                     }
                     Rectangle { height: 1px; background: Theme.line; }
                     Rectangle {
                         if root.items.length == 0: Text {
-                            text: "No slides yet.\nClick a song in the library to add it,\nor use File → Open… to open a presentation (.opp).";
+                            text: "No slides yet.\nClick a deck in the library to add it,\nor use File → Open… to open a presentation (.opp).";
                             horizontal-alignment: center;
                             vertical-alignment: center;
                             color: Theme.muted-text;
@@ -511,7 +511,7 @@ export component AppWindow inherits Window {
                                             vertical-alignment: center;
                                         }
                                         // The item's menu: click ⋯ (or right-click it).
-                                        if root.viewing-song == "": item-menu := ContextMenuArea {
+                                        if root.viewing-deck == "": item-menu := ContextMenuArea {
                                             width: 26px;
                                             height: 26px;
                                             Menu {
@@ -553,7 +553,7 @@ export component AppWindow inherits Window {
                                                 width: parent.width;
                                                 height: parent.height;
                                                 slide: slide;
-                                                live: root.viewing-song == "" && slide.index == root.live-slide;
+                                                live: root.viewing-deck == "" && slide.index == root.live-slide;
                                                 clicked => {
                                                     root.slide-clicked(slide.index);
                                                     keys.focus();
@@ -785,7 +785,7 @@ export component AppWindow inherits Window {
                             color: Theme.text;
                         }
                         Text {
-                            text: "Each song can be in one category. Deleting a category keeps its songs, with no category.";
+                            text: "Each deck can be in one category. Deleting a category keeps its decks, with no category.";
                             color: Theme.muted-text;
                             wrap: word-wrap;
                         }
@@ -961,10 +961,10 @@ export component AppWindow inherits Window {
         if root.conflict-dialog-open: Dialog {
             DialogTitle { text: "“" + root.conflict-title + "” is already in the library"; }
             DialogText {
-                text: "Overwrite replaces the song in the library. Keep both adds this one with a number after its title. Skip leaves the library as it is.";
+                text: "Overwrite replaces the deck in the library. Keep both adds this one with a number after its title. Skip leaves the library as it is.";
             }
             if root.conflict-remaining > 0: CheckBox {
-                text: "Do this for the other " + root.conflict-remaining + " songs with the same title as one in the library";
+                text: "Do this for the other " + root.conflict-remaining + " decks with the same title as one in the library";
                 checked <=> root.conflict-for-all;
             }
             HorizontalLayout {

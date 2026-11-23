@@ -668,7 +668,7 @@ impl Running {
     }
 
     fn key_pressed(&mut self, event: &KeyEvent) {
-        // Ignore auto-repeat so holding a key can't race through a song.
+        // Ignore auto-repeat so holding a key can't race through a deck.
         if event.state != ElementState::Pressed || event.repeat {
             return;
         }

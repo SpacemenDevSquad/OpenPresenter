@@ -1,7 +1,7 @@
 //! Undo and redo.
 //!
 //! Every finished change to the open playlist (or to the opened library
-//! song) is *committed*: the state before it goes onto the undo stack.
+//! deck) is *committed*: the state before it goes onto the undo stack.
 //! Changes in progress, such as a drag, aren't committed until they end, so
 //! one drag is one undo step. Whole copies are kept: a playlist is
 //! kilobytes of text, and copying it is simpler and safer than recording

@@ -1,7 +1,7 @@
 //! # OpenPresenter database
 //!
 //! The app's one local SQLite database, `openpresenter.db` (ADR-0008). It
-//! holds the song library, its categories, the display setup and user
+//! holds the deck library, its categories, the display setup and user
 //! settings.
 //!
 //! ## Boundaries
@@ -12,24 +12,26 @@
 //!   settings. The database is storage, never a way for one app to tell the
 //!   other what to do (that's the protocol's job).
 //! - No UI and no rendering. Queries are fast (milliseconds for thousands of
-//!   songs), but callers in the output engine must never run them on a path
+//!   decks), but callers in the output engine must never run them on a path
 //!   that draws frames.
 //!
 //! ## Schema
 //!
-//! Version 3, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 4, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
-//! - 1: the first library (ADR-0008).
+//! - 1: the first library of songs (ADR-0008).
 //! - 2: songs have a slide size, and slides are styled text boxes
 //!   (ADR-0009).
 //! - 3: slides are lists of elements: text boxes and rectangles (ADR-0010).
+//! - 4: songs are called decks: the `songs` tables become `decks` tables,
+//!   keeping every row.
 //!
-//! Upgrading from an older version **empties the songs table**: before 1.0
-//! old song data isn't converted. Displays, settings and categories stay.
+//! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
+//! slide data isn't converted. Displays, settings and categories stay.
 
-use model::{LibrarySong, Slide, SlideSize, title_key};
+use model::{LibraryDeck, Slide, SlideSize, title_key};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -38,7 +40,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -67,14 +69,14 @@ pub enum DbError {
          understands version {SCHEMA_VERSION}. Please update OpenPresenter"
     )]
     NewerSchema(u32),
-    /// A stored song's slides couldn't be read.
-    #[error("a song's slides are damaged: {0}")]
+    /// A stored deck's slides couldn't be read.
+    #[error("a deck's slides are damaged: {0}")]
     Slides(#[from] serde_json::Error),
-    /// A category name or song title was empty.
+    /// A category name or deck title was empty.
     #[error("the name can't be empty")]
     EmptyName,
-    /// Another song already has this title.
-    #[error("there is already a song called “{0}” in the library")]
+    /// Another deck already has this title.
+    #[error("there is already a deck called “{0}” in the library")]
     TitleTaken(String),
 }
 
@@ -111,62 +113,62 @@ fn settings_folder() -> Option<PathBuf> {
     Some(base.join("openpresenter"))
 }
 
-/// A song's row id.
-pub type SongId = i64;
+/// A deck's row id.
+pub type DeckId = i64;
 
 /// A category's row id.
 pub type CategoryId = i64;
 
-/// A category, with how many songs it holds.
+/// A category, with how many decks it holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Category {
     /// Row id.
     pub id: CategoryId,
     /// Name.
     pub name: String,
-    /// Number of songs in it.
-    pub song_count: u32,
+    /// Number of decks in it.
+    pub deck_count: u32,
 }
 
-/// One row of a song list or search result.
+/// One row of a deck list or search result.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SongSummary {
+pub struct DeckSummary {
     /// Row id.
-    pub id: SongId,
+    pub id: DeckId,
     /// Title.
     pub title: String,
     /// Category name, if any.
     pub category: Option<String>,
 }
 
-/// Which songs to list.
+/// Which decks to list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CategoryFilter {
-    /// Every song, including those with no category.
+    /// Every deck, including those with no category.
     All,
-    /// Songs in one category.
+    /// Decks in one category.
     Category(CategoryId),
 }
 
-/// What to do when a song with the same title (see [`title_key`]) already
+/// What to do when a deck with the same title (see [`title_key`]) already
 /// exists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OnSameTitle {
-    /// Replace the existing song, keeping its place.
+    /// Replace the existing deck, keeping its place.
     Overwrite,
-    /// Save the new song as "Title (2)" (or the next free number).
+    /// Save the new deck as "Title (2)" (or the next free number).
     KeepBoth,
-    /// Leave the existing song and don't add the new one.
+    /// Leave the existing deck and don't add the new one.
     Skip,
 }
 
-/// What [`Database::add_song`] did.
+/// What [`Database::add_deck`] did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Added {
-    /// Saved as a new song (possibly under a numbered title).
-    New(SongId),
-    /// Replaced the existing song.
-    Overwrote(SongId),
+    /// Saved as a new deck (possibly under a numbered title).
+    New(DeckId),
+    /// Replaced the existing deck.
+    Overwrote(DeckId),
     /// Nothing changed (same title, [`OnSameTitle::Skip`]).
     Skipped,
 }
@@ -247,6 +249,60 @@ impl Database {
         if version < 3 {
             self.upgrade_to_version_3()?;
         }
+        if version < 4 {
+            self.upgrade_to_version_4()?;
+        }
+        Ok(())
+    }
+
+    /// Version 4: songs are called decks. The rows are copied into new
+    /// `decks` tables (the search index is rebuilt) and the `songs` tables
+    /// are dropped. Nothing is lost.
+    fn upgrade_to_version_4(&self) -> Result<(), DbError> {
+        self.connection.execute_batch(
+            "BEGIN;
+             CREATE TABLE decks (
+                 id           INTEGER PRIMARY KEY,
+                 title        TEXT NOT NULL,
+                 title_key    TEXT NOT NULL UNIQUE,
+                 category_id  INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+                 slides       TEXT NOT NULL,
+                 lyrics       TEXT NOT NULL,
+                 modified     INTEGER NOT NULL,
+                 slide_width  INTEGER NOT NULL DEFAULT 1920,
+                 slide_height INTEGER NOT NULL DEFAULT 1080
+             );
+             INSERT INTO decks(id, title, title_key, category_id, slides, lyrics, modified,
+                               slide_width, slide_height)
+                 SELECT id, title, title_key, category_id, slides, lyrics, modified,
+                        slide_width, slide_height
+                 FROM songs;
+             DROP TABLE songs_search;
+             DROP TABLE songs;
+             CREATE INDEX decks_by_category ON decks(category_id);
+             CREATE VIRTUAL TABLE decks_search USING fts5(
+                 title, lyrics,
+                 content = 'decks', content_rowid = 'id',
+                 tokenize = 'unicode61 remove_diacritics 2'
+             );
+             INSERT INTO decks_search(decks_search) VALUES ('rebuild');
+             CREATE TRIGGER decks_added AFTER INSERT ON decks BEGIN
+                 INSERT INTO decks_search(rowid, title, lyrics)
+                 VALUES (new.id, new.title, new.lyrics);
+             END;
+             CREATE TRIGGER decks_removed AFTER DELETE ON decks BEGIN
+                 INSERT INTO decks_search(decks_search, rowid, title, lyrics)
+                 VALUES ('delete', old.id, old.title, old.lyrics);
+             END;
+             CREATE TRIGGER decks_changed AFTER UPDATE ON decks BEGIN
+                 INSERT INTO decks_search(decks_search, rowid, title, lyrics)
+                 VALUES ('delete', old.id, old.title, old.lyrics);
+                 INSERT INTO decks_search(rowid, title, lyrics)
+                 VALUES (new.id, new.title, new.lyrics);
+             END;
+             PRAGMA user_version = 4;
+             COMMIT;",
+        )?;
         Ok(())
     }
 
@@ -304,14 +360,14 @@ impl Database {
     /// Version 3: slides are lists of elements. Songs saved in the version 2
     /// slide format are removed rather than converted (before 1.0).
     fn upgrade_to_version_3(&self) -> Result<(), DbError> {
-        self.remove_old_songs()?;
+        self.remove_old_decks()?;
         self.connection
             .execute_batch("BEGIN; DELETE FROM songs; PRAGMA user_version = 3; COMMIT;")?;
         Ok(())
     }
 
     /// Logs how many songs an upgrade is about to remove.
-    fn remove_old_songs(&self) -> Result<(), DbError> {
+    fn remove_old_decks(&self) -> Result<(), DbError> {
         let removed = self
             .connection
             .query_row("SELECT COUNT(*) FROM songs", [], |row| row.get::<_, i64>(0))?;
@@ -327,7 +383,7 @@ impl Database {
     /// Version 2: a slide size per song. Old songs are removed rather than
     /// converted (no old data is kept before 1.0, ADR-0009).
     fn upgrade_to_version_2(&self) -> Result<(), DbError> {
-        self.remove_old_songs()?;
+        self.remove_old_decks()?;
         self.connection.execute_batch(
             "BEGIN;
              DELETE FROM songs;
@@ -418,11 +474,11 @@ impl Database {
     // Categories (written by the operator)
     // ---------------------------------------------------------------------
 
-    /// Every category, by name, with its song count.
+    /// Every category, by name, with its deck count.
     pub fn categories(&self) -> Result<Vec<Category>, DbError> {
         let mut statement = self.connection.prepare(
-            "SELECT categories.id, categories.name, COUNT(songs.id)
-             FROM categories LEFT JOIN songs ON songs.category_id = categories.id
+            "SELECT categories.id, categories.name, COUNT(decks.id)
+             FROM categories LEFT JOIN decks ON decks.category_id = categories.id
              GROUP BY categories.id
              ORDER BY categories.name COLLATE NOCASE",
         )?;
@@ -431,7 +487,7 @@ impl Database {
                 Ok(Category {
                     id: row.get(0)?,
                     name: row.get(1)?,
-                    song_count: row.get(2)?,
+                    deck_count: row.get(2)?,
                 })
             })?
             .collect::<Result<Vec<_>, _>>()?;
@@ -468,7 +524,7 @@ impl Database {
         Ok(())
     }
 
-    /// Deletes a category. Its songs stay, with no category.
+    /// Deletes a category. Its decks stay, with no category.
     pub fn delete_category(&self, id: CategoryId) -> Result<(), DbError> {
         self.connection
             .execute("DELETE FROM categories WHERE id = ?1", [id])?;
@@ -476,43 +532,43 @@ impl Database {
     }
 
     // ---------------------------------------------------------------------
-    // Songs (written by the operator)
+    // Decks (written by the operator)
     // ---------------------------------------------------------------------
 
-    /// The song whose title counts as the same as `title`, if any.
-    pub fn song_with_title(&self, title: &str) -> Result<Option<SongId>, DbError> {
+    /// The deck whose title counts as the same as `title`, if any.
+    pub fn deck_with_title(&self, title: &str) -> Result<Option<DeckId>, DbError> {
         Ok(self
             .connection
             .query_row(
-                "SELECT id FROM songs WHERE title_key = ?1",
+                "SELECT id FROM decks WHERE title_key = ?1",
                 [title_key(title)],
                 |row| row.get(0),
             )
             .optional()?)
     }
 
-    /// Adds a song (creating its category if needed). `on_same_title` says
-    /// what to do if a song with the same title already exists.
-    pub fn add_song(
+    /// Adds a deck (creating its category if needed). `on_same_title` says
+    /// what to do if a deck with the same title already exists.
+    pub fn add_deck(
         &self,
-        song: &LibrarySong,
+        deck: &LibraryDeck,
         on_same_title: OnSameTitle,
     ) -> Result<Added, DbError> {
-        let category_id = match &song.category {
+        let category_id = match &deck.category {
             Some(name) if !name.trim().is_empty() => Some(self.category_named(name)?),
             _ => None,
         };
-        let slides = serde_json::to_string(&song.slides)?;
-        let lyrics = lyrics_of(&song.slides);
+        let slides = serde_json::to_string(&deck.slides)?;
+        let lyrics = lyrics_of(&deck.slides);
         let now = unix_time();
 
-        let mut title = song.title.trim().to_string();
-        if let Some(existing) = self.song_with_title(&title)? {
+        let mut title = deck.title.trim().to_string();
+        if let Some(existing) = self.deck_with_title(&title)? {
             match on_same_title {
                 OnSameTitle::Skip => return Ok(Added::Skipped),
                 OnSameTitle::Overwrite => {
                     self.connection.execute(
-                        "UPDATE songs SET title = ?1, category_id = ?2, slides = ?3,
+                        "UPDATE decks SET title = ?1, category_id = ?2, slides = ?3,
                                 lyrics = ?4, modified = ?5, slide_width = ?6,
                                 slide_height = ?7
                          WHERE id = ?8",
@@ -522,8 +578,8 @@ impl Database {
                             slides,
                             lyrics,
                             now,
-                            song.slide_size.width,
-                            song.slide_size.height,
+                            deck.slide_size.width,
+                            deck.slide_size.height,
                             existing
                         ],
                     )?;
@@ -533,7 +589,7 @@ impl Database {
             }
         }
         self.connection.execute(
-            "INSERT INTO songs(title, title_key, category_id, slides, lyrics, modified,
+            "INSERT INTO decks(title, title_key, category_id, slides, lyrics, modified,
                                slide_width, slide_height)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
@@ -543,8 +599,8 @@ impl Database {
                 slides,
                 lyrics,
                 now,
-                song.slide_size.width,
-                song.slide_size.height
+                deck.slide_size.width,
+                deck.slide_size.height
             ],
         )?;
         Ok(Added::New(self.connection.last_insert_rowid()))
@@ -554,22 +610,22 @@ impl Database {
     fn free_numbered_title(&self, title: &str) -> Result<String, DbError> {
         for number in 2.. {
             let candidate = format!("{title} ({number})");
-            if self.song_with_title(&candidate)?.is_none() {
+            if self.deck_with_title(&candidate)?.is_none() {
                 return Ok(candidate);
             }
         }
         unreachable!("an unbounded range always finds a free number")
     }
 
-    /// One song, if it exists.
-    pub fn song(&self, id: SongId) -> Result<Option<LibrarySong>, DbError> {
+    /// One deck, if it exists.
+    pub fn deck(&self, id: DeckId) -> Result<Option<LibraryDeck>, DbError> {
         let row = self
             .connection
             .query_row(
-                "SELECT songs.title, categories.name, songs.slides,
-                        songs.slide_width, songs.slide_height
-                 FROM songs LEFT JOIN categories ON categories.id = songs.category_id
-                 WHERE songs.id = ?1",
+                "SELECT decks.title, categories.name, decks.slides,
+                        decks.slide_width, decks.slide_height
+                 FROM decks LEFT JOIN categories ON categories.id = decks.category_id
+                 WHERE decks.id = ?1",
                 [id],
                 |row| {
                     Ok((
@@ -587,7 +643,7 @@ impl Database {
         let Some((title, category, slides, slide_size)) = row else {
             return Ok(None);
         };
-        Ok(Some(LibrarySong {
+        Ok(Some(LibraryDeck {
             title,
             category,
             slide_size,
@@ -595,16 +651,16 @@ impl Database {
         }))
     }
 
-    /// Saves edited slides (and their slide size) of a song (the slide
-    /// editor saves library songs directly, ADR-0009).
-    pub fn save_song_slides(
+    /// Saves edited slides (and their slide size) of a deck (the slide
+    /// editor saves library decks directly, ADR-0009).
+    pub fn save_deck_slides(
         &self,
-        id: SongId,
+        id: DeckId,
         slide_size: SlideSize,
         slides: &[Slide],
     ) -> Result<(), DbError> {
         self.connection.execute(
-            "UPDATE songs SET slides = ?1, lyrics = ?2, slide_width = ?3, slide_height = ?4,
+            "UPDATE decks SET slides = ?1, lyrics = ?2, slide_width = ?3, slide_height = ?4,
                               modified = ?5
              WHERE id = ?6",
             params![
@@ -619,90 +675,90 @@ impl Database {
         Ok(())
     }
 
-    /// Renames a song. Fails with [`DbError::TitleTaken`] if another song
+    /// Renames a deck. Fails with [`DbError::TitleTaken`] if another deck
     /// already has a title that counts as the same (ignoring capitals and
     /// extra spaces), and with [`DbError::EmptyName`] for an empty title.
-    pub fn rename_song(&self, id: SongId, title: &str) -> Result<(), DbError> {
+    pub fn rename_deck(&self, id: DeckId, title: &str) -> Result<(), DbError> {
         let title = title.trim();
         if title.is_empty() {
             return Err(DbError::EmptyName);
         }
         if self
-            .song_with_title(title)?
+            .deck_with_title(title)?
             .is_some_and(|existing| existing != id)
         {
             return Err(DbError::TitleTaken(title.to_string()));
         }
         self.connection.execute(
-            "UPDATE songs SET title = ?1, title_key = ?2, modified = ?3 WHERE id = ?4",
+            "UPDATE decks SET title = ?1, title_key = ?2, modified = ?3 WHERE id = ?4",
             params![title, title_key(title), unix_time(), id],
         )?;
         Ok(())
     }
 
-    /// Moves a song to a category, or to no category with `None`.
-    pub fn set_song_category(
+    /// Moves a deck to a category, or to no category with `None`.
+    pub fn set_deck_category(
         &self,
-        id: SongId,
+        id: DeckId,
         category: Option<CategoryId>,
     ) -> Result<(), DbError> {
         self.connection.execute(
-            "UPDATE songs SET category_id = ?1, modified = ?2 WHERE id = ?3",
+            "UPDATE decks SET category_id = ?1, modified = ?2 WHERE id = ?3",
             params![category, unix_time(), id],
         )?;
         Ok(())
     }
 
-    /// Deletes a song from the library.
-    pub fn delete_song(&self, id: SongId) -> Result<(), DbError> {
+    /// Deletes a deck from the library.
+    pub fn delete_deck(&self, id: DeckId) -> Result<(), DbError> {
         self.connection
-            .execute("DELETE FROM songs WHERE id = ?1", [id])?;
+            .execute("DELETE FROM decks WHERE id = ?1", [id])?;
         Ok(())
     }
 
-    /// Deletes every song. Categories stay, empty.
+    /// Deletes every deck. Categories stay, empty.
     pub fn clear_library(&self) -> Result<(), DbError> {
-        self.connection.execute("DELETE FROM songs", [])?;
+        self.connection.execute("DELETE FROM decks", [])?;
         Ok(())
     }
 
-    /// Number of songs in the library.
-    pub fn song_count(&self) -> Result<u32, DbError> {
+    /// Number of decks in the library.
+    pub fn deck_count(&self) -> Result<u32, DbError> {
         Ok(self
             .connection
-            .query_row("SELECT COUNT(*) FROM songs", [], |row| row.get(0))?)
+            .query_row("SELECT COUNT(*) FROM decks", [], |row| row.get(0))?)
     }
 
-    /// Songs matching `query` in `filter`. Each word typed is matched as the
+    /// Decks matching `query` in `filter`. Each word typed is matched as the
     /// start of a word in the title or lyrics ("amaz gra" finds "Amazing
-    /// Grace"), with title matches first. An empty query lists every song
+    /// Grace"), with title matches first. An empty query lists every deck
     /// in `filter` by title.
-    pub fn search(&self, query: &str, filter: CategoryFilter) -> Result<Vec<SongSummary>, DbError> {
+    pub fn search(&self, query: &str, filter: CategoryFilter) -> Result<Vec<DeckSummary>, DbError> {
         let (filter_sql, filter_id) = match filter {
             CategoryFilter::All => ("1", None),
-            CategoryFilter::Category(id) => ("songs.category_id = ?2", Some(id)),
+            CategoryFilter::Category(id) => ("decks.category_id = ?2", Some(id)),
         };
         let words = search_terms(query);
         let sql = if words.is_empty() {
             format!(
-                "SELECT songs.id, songs.title, categories.name
-                 FROM songs LEFT JOIN categories ON categories.id = songs.category_id
+                "SELECT decks.id, decks.title, categories.name
+                 FROM decks LEFT JOIN categories ON categories.id = decks.category_id
                  WHERE ?1 = ?1 AND {filter_sql}
-                 ORDER BY songs.title COLLATE NOCASE"
+                 ORDER BY decks.title COLLATE NOCASE"
             )
         } else {
             format!(
-                "SELECT songs.id, songs.title, categories.name
-                 FROM songs_search
-                 JOIN songs ON songs.id = songs_search.rowid
-                 LEFT JOIN categories ON categories.id = songs.category_id
-                 WHERE songs_search MATCH ?1 AND {filter_sql}
-                 ORDER BY bm25(songs_search, 10.0, 1.0), songs.title COLLATE NOCASE"
+                "SELECT decks.id, decks.title, categories.name
+                 FROM decks_search
+                 JOIN decks ON decks.id = decks_search.rowid
+                 LEFT JOIN categories ON categories.id = decks.category_id
+                 WHERE decks_search MATCH ?1 AND {filter_sql}
+                 ORDER BY bm25(decks_search, 10.0, 1.0), decks.title COLLATE NOCASE"
             )
         };
         let mut statement = self.connection.prepare(&sql)?;
         let map = |row: &rusqlite::Row<'_>| {
-            Ok(SongSummary {
+            Ok(DeckSummary {
                 id: row.get(0)?,
                 title: row.get(1)?,
                 category: row.get(2)?,
@@ -722,17 +778,17 @@ impl Database {
             .into_iter()
             .map(|category| category.name)
             .collect();
-        let mut songs = Vec::new();
+        let mut decks = Vec::new();
         for summary in self.search("", CategoryFilter::All)? {
-            if let Some(song) = self.song(summary.id)? {
-                songs.push(song);
+            if let Some(deck) = self.deck(summary.id)? {
+                decks.push(deck);
             }
         }
-        Ok(model::Library { categories, songs })
+        Ok(model::Library { categories, decks })
     }
 
     /// Runs `work` in one transaction: all of it is saved, or none of it.
-    /// Used for imports, which add many songs.
+    /// Used for imports, which add many decks.
     pub fn in_transaction<T>(
         &self,
         work: impl FnOnce(&Self) -> Result<T, DbError>,
@@ -782,8 +838,8 @@ fn unix_time() -> i64 {
 mod tests {
     use super::*;
 
-    fn song(title: &str, category: Option<&str>, lyrics: &[&str]) -> LibrarySong {
-        LibrarySong {
+    fn deck(title: &str, category: Option<&str>, lyrics: &[&str]) -> LibraryDeck {
+        LibraryDeck {
             title: title.into(),
             category: category.map(str::to_string),
             slide_size: SlideSize::default(),
@@ -794,8 +850,8 @@ mod tests {
         }
     }
 
-    fn titles(results: &[SongSummary]) -> Vec<&str> {
-        results.iter().map(|song| song.title.as_str()).collect()
+    fn titles(results: &[DeckSummary]) -> Vec<&str> {
+        results.iter().map(|deck| deck.title.as_str()).collect()
     }
 
     fn database() -> Database {
@@ -821,38 +877,38 @@ mod tests {
     }
 
     #[test]
-    fn songs_round_trip_with_their_category() {
+    fn decks_round_trip_with_their_category() {
         let database = database();
-        let original = song(
+        let original = deck(
             "Amazing Grace",
             Some("Hymns"),
             &["Amazing grace", "Was blind"],
         );
         let Added::New(id) = database
-            .add_song(&original, OnSameTitle::Skip)
+            .add_deck(&original, OnSameTitle::Skip)
             .expect("adds")
         else {
             panic!("should be new");
         };
-        assert_eq!(database.song(id).expect("reads"), Some(original));
-        assert_eq!(database.song_count().expect("counts"), 1);
+        assert_eq!(database.deck(id).expect("reads"), Some(original));
+        assert_eq!(database.deck_count().expect("counts"), 1);
     }
 
     #[test]
     fn same_titles_ignore_case_and_spaces() {
         let database = database();
         database
-            .add_song(&song("Amazing Grace", None, &["v1"]), OnSameTitle::Skip)
+            .add_deck(&deck("Amazing Grace", None, &["v1"]), OnSameTitle::Skip)
             .expect("adds");
         assert!(
             database
-                .song_with_title("  amazing   GRACE ")
+                .deck_with_title("  amazing   GRACE ")
                 .expect("looks up")
                 .is_some()
         );
         assert_eq!(
             database
-                .add_song(&song("amazing grace", None, &["v2"]), OnSameTitle::Skip)
+                .add_deck(&deck("amazing grace", None, &["v2"]), OnSameTitle::Skip)
                 .expect("adds"),
             Added::Skipped
         );
@@ -862,36 +918,36 @@ mod tests {
     fn overwrite_replaces_in_place() {
         let database = database();
         let Added::New(id) = database
-            .add_song(&song("Song", None, &["old"]), OnSameTitle::Skip)
+            .add_deck(&deck("Deck", None, &["old"]), OnSameTitle::Skip)
             .expect("adds")
         else {
             panic!("should be new");
         };
         assert_eq!(
             database
-                .add_song(&song("Song", Some("New"), &["new"]), OnSameTitle::Overwrite)
+                .add_deck(&deck("Deck", Some("New"), &["new"]), OnSameTitle::Overwrite)
                 .expect("adds"),
             Added::Overwrote(id)
         );
-        let stored = database.song(id).expect("reads").expect("exists");
+        let stored = database.deck(id).expect("reads").expect("exists");
         assert_eq!(
             stored.slides,
             vec![Slide::from_text("new", SlideSize::default())]
         );
         assert_eq!(stored.category.as_deref(), Some("New"));
-        assert_eq!(database.song_count().expect("counts"), 1);
+        assert_eq!(database.deck_count().expect("counts"), 1);
     }
 
     #[test]
-    fn keep_both_numbers_the_new_song() {
+    fn keep_both_numbers_the_new_deck() {
         let database = database();
         for _ in 0..3 {
             database
-                .add_song(&song("Song", None, &["x"]), OnSameTitle::KeepBoth)
+                .add_deck(&deck("Deck", None, &["x"]), OnSameTitle::KeepBoth)
                 .expect("adds");
         }
         let all = database.search("", CategoryFilter::All).expect("lists");
-        assert_eq!(titles(&all), ["Song", "Song (2)", "Song (3)"]);
+        assert_eq!(titles(&all), ["Deck", "Deck (2)", "Deck (3)"]);
     }
 
     #[test]
@@ -903,7 +959,7 @@ mod tests {
             ("Graceful", "nothing amazing here"),
         ] {
             database
-                .add_song(&song(title, None, &[lyrics]), OnSameTitle::Skip)
+                .add_deck(&deck(title, None, &[lyrics]), OnSameTitle::Skip)
                 .expect("adds");
         }
         let found = database
@@ -934,8 +990,8 @@ mod tests {
     fn search_survives_punctuation_and_fts_syntax() {
         let database = database();
         database
-            .add_song(
-                &song("It's Well", None, &["peace like a river"]),
+            .add_deck(
+                &deck("It's Well", None, &["peace like a river"]),
                 OnSameTitle::Skip,
             )
             .expect("adds");
@@ -955,20 +1011,20 @@ mod tests {
     }
 
     #[test]
-    fn categories_filter_and_deleting_one_keeps_its_songs() {
+    fn categories_filter_and_deleting_one_keeps_its_decks() {
         let database = database();
         database
-            .add_song(&song("Hymn", Some("Hymns"), &["a"]), OnSameTitle::Skip)
+            .add_deck(&deck("Hymn", Some("Hymns"), &["a"]), OnSameTitle::Skip)
             .expect("adds");
         database
-            .add_song(&song("Loose", None, &["b"]), OnSameTitle::Skip)
+            .add_deck(&deck("Loose", None, &["b"]), OnSameTitle::Skip)
             .expect("adds");
         let hymns = database
             .category_named("hymns")
             .expect("finds, ignoring case");
         let categories = database.categories().expect("lists");
         assert_eq!(categories.len(), 1);
-        assert_eq!(categories[0].song_count, 1);
+        assert_eq!(categories[0].deck_count, 1);
 
         assert_eq!(
             titles(
@@ -984,12 +1040,12 @@ mod tests {
         );
 
         database.delete_category(hymns).expect("deletes");
-        assert_eq!(database.song_count().expect("counts"), 2, "songs stay");
+        assert_eq!(database.deck_count().expect("counts"), 2, "decks stay");
         assert!(
             database
-                .song(1)
+                .deck(1)
                 .expect("reads")
-                .is_some_and(|song| song.category.is_none())
+                .is_some_and(|deck| deck.category.is_none())
         );
     }
 
@@ -1006,13 +1062,13 @@ mod tests {
     }
 
     #[test]
-    fn clear_deletes_songs_but_keeps_categories() {
+    fn clear_deletes_decks_but_keeps_categories() {
         let database = database();
         database
-            .add_song(&song("Hymn", Some("Hymns"), &["a"]), OnSameTitle::Skip)
+            .add_deck(&deck("Hymn", Some("Hymns"), &["a"]), OnSameTitle::Skip)
             .expect("adds");
         database.clear_library().expect("clears");
-        assert_eq!(database.song_count().expect("counts"), 0);
+        assert_eq!(database.deck_count().expect("counts"), 0);
         assert!(
             database
                 .search("a", CategoryFilter::All)
@@ -1023,25 +1079,25 @@ mod tests {
     }
 
     #[test]
-    fn export_contains_every_category_and_song() {
+    fn export_contains_every_category_and_deck() {
         let database = database();
         database.category_named("Empty").expect("creates");
-        let hymn = song("Hymn", Some("Hymns"), &["a"]);
-        database.add_song(&hymn, OnSameTitle::Skip).expect("adds");
+        let hymn = deck("Hymn", Some("Hymns"), &["a"]);
+        database.add_deck(&hymn, OnSameTitle::Skip).expect("adds");
         let library = database.export_library().expect("exports");
         assert_eq!(library.categories, ["Empty", "Hymns"]);
-        assert_eq!(library.songs, vec![hymn]);
+        assert_eq!(library.decks, vec![hymn]);
     }
 
     #[test]
     fn a_failed_transaction_saves_nothing() {
         let database = database();
         let result = database.in_transaction(|database| {
-            database.add_song(&song("A", None, &["a"]), OnSameTitle::Skip)?;
+            database.add_deck(&deck("A", None, &["a"]), OnSameTitle::Skip)?;
             Err::<(), _>(DbError::EmptyName)
         });
         assert!(result.is_err());
-        assert_eq!(database.song_count().expect("counts"), 0);
+        assert_eq!(database.deck_count().expect("counts"), 0);
     }
 
     #[test]
@@ -1064,13 +1120,13 @@ mod tests {
         assert!(!database.remove_display("PJ").expect("removes"));
     }
 
-    /// Builds a 1,000-song library and times searches (Phase 4: "search
+    /// Builds a 1,000-deck library and times searches (Phase 4: "search
     /// results update as you type with no visible lag"). Run by hand:
     /// `OPENPRESENTER_BENCH_DB=/path/to/openpresenter.db cargo test -p
     /// database --release -- --ignored --nocapture benchmark`.
     #[test]
     #[ignore = "benchmark; run by hand"]
-    fn benchmark_a_thousand_songs() {
+    fn benchmark_a_thousand_decks() {
         let path = std::env::var_os("OPENPRESENTER_BENCH_DB")
             .map(PathBuf::from)
             .unwrap_or_else(|| std::env::temp_dir().join("openpresenter-bench.db"));
@@ -1097,7 +1153,7 @@ mod tests {
             "hope",
             "peace",
             "joy",
-            "song",
+            "deck",
             "heart",
             "soul",
             "forever",
@@ -1136,8 +1192,8 @@ mod tests {
                             )
                         })
                         .collect();
-                    database.add_song(
-                        &LibrarySong {
+                    database.add_deck(
+                        &LibraryDeck {
                             title,
                             category: Some(categories[number % categories.len()].to_string()),
                             slide_size: SlideSize::default(),
@@ -1149,7 +1205,7 @@ mod tests {
                 Ok(())
             })
             .expect("fills");
-        println!("filled 1000 songs in {:?}", started.elapsed());
+        println!("filled 1000 decks in {:?}", started.elapsed());
         let started = std::time::Instant::now();
         let reopened = Database::open(&path).expect("reopens");
         println!("opened in {:?}", started.elapsed());
@@ -1200,7 +1256,7 @@ mod tests {
     fn edited_slides_are_saved_and_searchable() {
         let database = database();
         let Added::New(id) = database
-            .add_song(&song("Song", None, &["old words"]), OnSameTitle::Skip)
+            .add_deck(&deck("Deck", None, &["old words"]), OnSameTitle::Skip)
             .expect("adds")
         else {
             panic!("should be new");
@@ -1210,9 +1266,9 @@ mod tests {
             text_box.style.weight = 700;
         }
         database
-            .save_song_slides(id, SlideSize::STANDARD, std::slice::from_ref(&slide))
+            .save_deck_slides(id, SlideSize::STANDARD, std::slice::from_ref(&slide))
             .expect("saves");
-        let stored = database.song(id).expect("reads").expect("exists");
+        let stored = database.deck(id).expect("reads").expect("exists");
         assert_eq!(stored.slide_size, SlideSize::STANDARD);
         assert_eq!(stored.slides, vec![slide]);
         assert_eq!(
@@ -1221,7 +1277,7 @@ mod tests {
                     .search("brand", CategoryFilter::All)
                     .expect("searches")
             ),
-            ["Song"]
+            ["Deck"]
         );
         assert!(
             database
@@ -1232,7 +1288,7 @@ mod tests {
     }
 
     #[test]
-    fn upgrading_from_an_older_version_empties_the_songs_only() {
+    fn upgrading_from_an_older_version_empties_the_decks_only() {
         let folder = std::env::temp_dir().join(format!("opdb-upgrade-test-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("temp folder");
         let path = folder.join(FILE_NAME);
@@ -1242,21 +1298,35 @@ mod tests {
             database.set_setting("key", "value").expect("writes");
             database.category_named("Hymns").expect("writes");
             database
-                .add_song(&song("Song", Some("Hymns"), &["words"]), OnSameTitle::Skip)
+                .add_deck(&deck("Deck", Some("Hymns"), &["words"]), OnSameTitle::Skip)
                 .expect("adds");
         }
-        // Make it look like a version 1 database again.
+        // Make it look like a version 1 database again: the songs table
+        // without slide sizes.
         let raw = Connection::open(&path).expect("opens raw");
         raw.execute_batch(
-            "ALTER TABLE songs DROP COLUMN slide_width;
-             ALTER TABLE songs DROP COLUMN slide_height;
+            "DROP TABLE decks_search;
+             DROP TABLE decks;
+             CREATE TABLE songs (
+                 id          INTEGER PRIMARY KEY,
+                 title       TEXT NOT NULL,
+                 title_key   TEXT NOT NULL UNIQUE,
+                 category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+                 slides      TEXT NOT NULL,
+                 lyrics      TEXT NOT NULL,
+                 modified    INTEGER NOT NULL
+             );
+             CREATE VIRTUAL TABLE songs_search USING fts5(
+                 title, lyrics, content = 'songs', content_rowid = 'id'
+             );
+             INSERT INTO songs VALUES (1, 'Old', 'old', NULL, '[]', '', 0);
              PRAGMA user_version = 1;",
         )
         .expect("downgrades");
         drop(raw);
 
         let database = Database::open(&path).expect("upgrades");
-        assert_eq!(database.song_count().expect("counts"), 0);
+        assert_eq!(database.deck_count().expect("counts"), 0);
         assert_eq!(database.display_setup().expect("reads").labels(), ["PJ"]);
         assert_eq!(
             database.setting("key").expect("reads").as_deref(),
@@ -1268,31 +1338,84 @@ mod tests {
     }
 
     #[test]
-    fn songs_can_be_renamed_but_not_to_a_taken_title() {
+    fn upgrading_from_version_3_keeps_every_song_as_a_deck() {
+        let folder = std::env::temp_dir().join(format!("opdb-v4-test-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("temp folder");
+        let path = folder.join(FILE_NAME);
+        // A version 3 database, made the way version 3 made it.
+        {
+            let raw = Connection::open(&path).expect("opens raw");
+            let old = Database { connection: raw };
+            old.create_version_1().expect("v1");
+            old.upgrade_to_version_2().expect("v2");
+            old.upgrade_to_version_3().expect("v3");
+            let slides =
+                serde_json::to_string(&[Slide::from_text("Amazing grace", SlideSize::default())])
+                    .expect("encodes");
+            old.connection
+                .execute(
+                    "INSERT INTO songs(title, title_key, slides, lyrics, modified)
+                     VALUES ('Amazing Grace', 'amazing grace', ?1, 'Amazing grace', 0)",
+                    [slides],
+                )
+                .expect("adds a song");
+        }
+        let database = Database::open(&path).expect("upgrades");
+        assert_eq!(database.deck_count().expect("counts"), 1);
+        assert_eq!(
+            titles(
+                &database
+                    .search("amaz", CategoryFilter::All)
+                    .expect("searches")
+            ),
+            ["Amazing Grace"],
+            "the search index was rebuilt"
+        );
+        let Added::New(_) = database
+            .add_deck(&deck("New", None, &["fresh words"]), OnSameTitle::Skip)
+            .expect("adds")
+        else {
+            panic!("should be new");
+        };
+        assert_eq!(
+            titles(
+                &database
+                    .search("fresh", CategoryFilter::All)
+                    .expect("searches")
+            ),
+            ["New"],
+            "the triggers work"
+        );
+        drop(database);
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn decks_can_be_renamed_but_not_to_a_taken_title() {
         let database = database();
         let Added::New(first) = database
-            .add_song(&song("First", None, &["a"]), OnSameTitle::Skip)
+            .add_deck(&deck("First", None, &["a"]), OnSameTitle::Skip)
             .expect("adds")
         else {
             panic!("should be new");
         };
         database
-            .add_song(&song("Second", None, &["b"]), OnSameTitle::Skip)
+            .add_deck(&deck("Second", None, &["b"]), OnSameTitle::Skip)
             .expect("adds");
-        database.rename_song(first, "  Renamed ").expect("renames");
+        database.rename_deck(first, "  Renamed ").expect("renames");
         assert_eq!(
-            database.song(first).expect("reads").expect("exists").title,
+            database.deck(first).expect("reads").expect("exists").title,
             "Renamed"
         );
-        assert!(database.song_with_title("renamed").expect("reads") == Some(first));
+        assert!(database.deck_with_title("renamed").expect("reads") == Some(first));
         // Changing only the capitals of its own title is fine.
-        database.rename_song(first, "RENAMED").expect("renames");
+        database.rename_deck(first, "RENAMED").expect("renames");
         assert!(matches!(
-            database.rename_song(first, "second"),
+            database.rename_deck(first, "second"),
             Err(DbError::TitleTaken(_))
         ));
         assert!(matches!(
-            database.rename_song(first, "  "),
+            database.rename_deck(first, "  "),
             Err(DbError::EmptyName)
         ));
     }

@@ -1,8 +1,8 @@
 //! Slides and elements as things to add, delete, copy, paste and duplicate,
-//! and undo/redo of every change to the playlist or opened library song.
+//! and undo/redo of every change to the playlist or opened library deck.
 //!
 //! Slides are numbered across what the grid shows (the playlist, or the
-//! opened library song). Copy and paste use the app's own clipboard, so a
+//! opened library deck). Copy and paste use the app's own clipboard, so a
 //! slide or element pastes with all its settings; it isn't shared with
 //! other apps.
 
@@ -28,8 +28,8 @@ impl Controller {
     // Slides
     // ---------------------------------------------------------------------
 
-    /// Adds a blank slide after slide `index` (in the same song), or at the
-    /// end of the first song with `None`.
+    /// Adds a blank slide after slide `index` (in the same deck), or at the
+    /// end of the first deck with `None`.
     pub fn add_slide_after(&mut self, index: Option<usize>) {
         let size = self.shown_slide_size();
         self.insert_slide(index, Slide::blank(size));
@@ -62,7 +62,7 @@ impl Controller {
     pub fn delete_slide(&mut self, index: usize) {
         self.editor_end_typing();
         let removed = match &mut self.viewing {
-            Some((_, song)) => (index < song.slides.len()).then(|| song.slides.remove(index)),
+            Some((_, deck)) => (index < deck.slides.len()).then(|| deck.slides.remove(index)),
             None => {
                 let Some((item, slide)) = locate_slide(&self.presentation.items, index) else {
                     return;
@@ -77,16 +77,16 @@ impl Controller {
         self.slides_changed(live, Some(index.saturating_sub(1)));
     }
 
-    /// Inserts `slide` after slide `after`, or at the end of the first song
+    /// Inserts `slide` after slide `after`, or at the end of the first deck
     /// when `after` is `None`.
     fn insert_slide(&mut self, after: Option<usize>, slide: Slide) {
         self.editor_end_typing();
         let new_index = match &mut self.viewing {
-            Some((_, song)) => {
-                let at = after.map_or(song.slides.len(), |index| {
-                    (index + 1).min(song.slides.len())
+            Some((_, deck)) => {
+                let at = after.map_or(deck.slides.len(), |index| {
+                    (index + 1).min(deck.slides.len())
                 });
-                song.slides.insert(at, slide);
+                deck.slides.insert(at, slide);
                 at
             }
             None => {
@@ -112,7 +112,7 @@ impl Controller {
     /// `select` in the editor.
     pub(super) fn slides_changed(&mut self, live: LiveAfterRemoval, select: Option<usize>) {
         match &self.viewing {
-            Some(_) => self.save_viewed_song(),
+            Some(_) => self.save_viewed_deck(),
             None => {
                 self.mark_presentation_edited();
                 self.send_with_live(live);
@@ -130,7 +130,7 @@ impl Controller {
     /// The slide at `index` of what the grid shows.
     fn shown_slide(&self, index: usize) -> Option<&Slide> {
         match &self.viewing {
-            Some((_, song)) => song.slides.get(index),
+            Some((_, deck)) => deck.slides.get(index),
             None => self.presentation.slides().nth(index),
         }
     }
@@ -195,13 +195,13 @@ impl Controller {
     // ---------------------------------------------------------------------
 
     /// ⌘Z: undoes the last change to the playlist, or to the opened library
-    /// song while one is open.
+    /// deck while one is open.
     pub fn undo(&mut self) {
         self.editor_end_typing();
         match &self.viewing {
-            Some((_, song)) => {
-                if let Some(previous) = self.song_history.undo(song) {
-                    self.restore_song(previous);
+            Some((_, deck)) => {
+                if let Some(previous) = self.deck_history.undo(deck) {
+                    self.restore_deck(previous);
                 }
             }
             None => {
@@ -216,9 +216,9 @@ impl Controller {
     pub fn redo(&mut self) {
         self.editor_end_typing();
         match &self.viewing {
-            Some((_, song)) => {
-                if let Some(next) = self.song_history.redo(song) {
-                    self.restore_song(next);
+            Some((_, deck)) => {
+                if let Some(next) = self.deck_history.redo(deck) {
+                    self.restore_deck(next);
                 }
             }
             None => {
@@ -236,11 +236,11 @@ impl Controller {
         self.presentation_changed();
     }
 
-    fn restore_song(&mut self, song: model::LibrarySong) {
+    fn restore_deck(&mut self, deck: model::LibraryDeck) {
         if let Some((_, viewed)) = &mut self.viewing {
-            *viewed = song;
+            *viewed = deck;
         }
-        self.write_viewed_song();
+        self.write_viewed_deck();
         self.show_grid();
     }
 
@@ -251,25 +251,25 @@ impl Controller {
         self.presentation_history.commit(&self.presentation);
     }
 
-    /// The opened library song changed: records it for undo and saves it.
-    pub(super) fn save_viewed_song(&mut self) {
-        if let Some((_, song)) = &self.viewing {
-            self.song_history.commit(song);
+    /// The opened library deck changed: records it for undo and saves it.
+    pub(super) fn save_viewed_deck(&mut self) {
+        if let Some((_, deck)) = &self.viewing {
+            self.deck_history.commit(deck);
         }
-        self.write_viewed_song();
+        self.write_viewed_deck();
     }
 
-    fn write_viewed_song(&mut self) {
-        let Some((id, song)) = &self.viewing else {
+    fn write_viewed_deck(&mut self) {
+        let Some((id, deck)) = &self.viewing else {
             return;
         };
         let result = match self.database() {
-            Some(database) => database.save_song_slides(*id, song.slide_size, &song.slides),
+            Some(database) => database.save_deck_slides(*id, deck.slide_size, &deck.slides),
             None => return,
         };
         match result {
-            Ok(()) => self.refresh_songs(),
-            Err(error) => super::show_error("Couldn't save the song", &error.to_string()),
+            Ok(()) => self.refresh_decks(),
+            Err(error) => super::show_error("Couldn't save the deck", &error.to_string()),
         }
     }
 }
@@ -310,9 +310,9 @@ mod tests {
     fn slides_are_found_across_items_and_dividers() {
         let size = SlideSize::default();
         let items = vec![
-            Item::song("A", vec![Slide::blank(size); 2]),
+            Item::deck("A", vec![Slide::blank(size); 2]),
             Item::divider("Break", model::Color::WHITE),
-            Item::song("B", vec![Slide::blank(size); 3]),
+            Item::deck("B", vec![Slide::blank(size); 3]),
         ];
         assert_eq!(locate_slide(&items, 0), Some((0, 0)));
         assert_eq!(locate_slide(&items, 1), Some((0, 1)));

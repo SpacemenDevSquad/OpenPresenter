@@ -1,6 +1,6 @@
-//! The sidebar's Playlist tab: every song and divider of the open playlist,
+//! The sidebar's Playlist tab: every deck and divider of the open playlist,
 //! in order. A click scrolls the grid to it without touching the live
-//! slide; + adds a new song or divider after the selected entry.
+//! slide; + adds a new deck or divider after the selected entry.
 //!
 //! Also the divider colour dialog, and the slide right-click menu actions.
 
@@ -9,8 +9,8 @@ use crate::PlaylistRow;
 use model::{Color, Item, ItemKind, Slide};
 use slint::{ModelRc, VecModel};
 
-/// Title of a new song.
-const NEW_SONG_TITLE: &str = "Untitled";
+/// Title of a new deck.
+const NEW_DECK_TITLE: &str = "Untitled";
 
 /// Text of a new divider (the rename dialog opens right away).
 const NEW_DIVIDER_TITLE: &str = "Divider";
@@ -78,11 +78,11 @@ impl Controller {
         self.scroll_to_item(item_index);
     }
 
-    /// The + menu → New Song: "Untitled" with one blank slide, after the selected
+    /// The + menu → New Deck: "Untitled" with one blank slide, after the selected
     /// entry (or at the end).
-    pub fn new_song(&mut self) {
+    pub fn new_deck(&mut self) {
         let slide = Slide::blank(self.presentation.slide_size);
-        self.insert_item(Item::song(NEW_SONG_TITLE, vec![slide]));
+        self.insert_item(Item::deck(NEW_DECK_TITLE, vec![slide]));
     }
 
     /// The + menu → New Divider: after the selected entry, then asks for its
@@ -201,7 +201,7 @@ impl Controller {
                     divider: true,
                     color: super::editor::to_slint_color(color),
                 },
-                ItemKind::Song => PlaylistRow {
+                ItemKind::Deck => PlaylistRow {
                     title: item.title.clone().into(),
                     details: super::library::plural(item.slides.len() as u32, "slide").into(),
                     divider: false,
