@@ -35,3 +35,4 @@ Write an ADR when you:
 | [0013](0013-deck-settings-and-multiple-selection.md) | Deck settings, deck defaults and selecting several elements | Accepted |
 | [0014](0014-menu-bar-and-macos-window-menu.md) | The menu bar and the macOS Window menu | Accepted |
 | [0015](0015-slide-labels.md) | Slide labels and colors (sections) | Accepted |
+| [0016](0016-propresenter-import.md) | ProPresenter 7 import, song details and dropping files | Accepted |

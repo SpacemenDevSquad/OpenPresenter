@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added — Phase 6: ProPresenter import (in progress)
+- **File → Import to Library → ProPresenter Library Folder… / ProPresenter Songs…** import ProPresenter 7 songs: text, groups as slide labels (with colors), the arrangement's slide order, and author, copyright and CCLI number. What can't be imported (media, missing songs) is listed (ADR-0016).
+- **File → Import Playlist → ProPresenter Playlist…** opens a `.proplaylist` in place of the open playlist; headers become dividers.
+- **Drop files on the window:** ProPresenter songs and folders, `.proplaylist`, `.opp` and `.txt` files are each handled as their menu item would.
+- **Song details** on decks (author, copyright, CCLI number), in the editor's Deck tab.
+
+### Changed
+- **`.opp`/`.oplib` format 4, protocol version 4 and database schema 6** (song details). Format-3 files aren't converted before 1.0; the library is upgraded in place.
+
 ## [0.5.0] — 2026-11-23 — Phase 5: Polishing and UX Design (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built, including a keyboard-only run-through of a service. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.

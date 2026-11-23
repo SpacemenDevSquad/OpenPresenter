@@ -261,16 +261,22 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Goal:** A church can bring its ProPresenter 7 library over.
 
 **In scope**
-- `import-propresenter` crate using `prost` and the MIT-licensed community `.proto` definitions (vendored, with attribution)
-- Extract slide text from embedded RTF (plain text + line breaks), sections, arrangements, metadata (title, CCLI number, copyright)
-- Import single files or a whole library folder; report what could not be imported
-- Snapshot tests using real sample `.pro` files (provided by the project owner at the start of this phase)
+*Planned with the owner at the start of the phase (ADR-0016). No sample files were available yet, so the groundwork is built and tested with files made in code; real files come later.*
 
-**Out of scope:** Importing ProPresenter styling, media, playlists.
+- `import-propresenter` crate using `prost` and the MIT-licensed community `.proto` definitions (the few messages we read are written out by hand, with attribution; no `protoc`)
+- Extract slide text from embedded RTF (plain text + line breaks), groups as slide labels, the arrangement's slide order, metadata (title, author, copyright, CCLI number). Song details are kept on decks (format 4, protocol 4, database schema 6) and editable in the Deck tab.
+- **Library:** File → Import to Library → ProPresenter Library Folder… and ProPresenter Songs…; report what could not be imported
+- *Added by the owner:* **playlists:** File → Import Playlist → ProPresenter Playlist… opens a `.proplaylist` in place of the open playlist (headers become dividers)
+- *Added by the owner:* **drag and drop:** drop `.pro` files, library folders, `.proplaylist`, `.opp` or `.txt` files on the window and each is handled as its menu item would
+- Snapshot tests using real sample `.pro` and `.proplaylist` files (provided by the project owner later in this phase)
+
+**Out of scope:** Importing ProPresenter styling and media.
 
 **Done when**
 - [ ] The church's real library imports with every song's text intact
-- [ ] Unsupported content is reported clearly, never silently dropped
+- [ ] A real ProPresenter playlist imports with its songs, in order, with headers as dividers
+- [ ] Unsupported content is reported clearly, never silently dropped. *Automated with files made in code; to confirm with real files.*
+- [ ] Dropping songs, a library folder or a playlist on the window imports them
 - [ ] Tagged `v0.6.0`
 
 ---
