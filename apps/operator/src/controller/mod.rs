@@ -13,6 +13,7 @@ mod deck_defaults;
 mod editor;
 mod history;
 mod items;
+mod labels;
 
 pub use editor::{ColorTarget, Reorder};
 pub use playlist::SlideAction;
@@ -106,6 +107,9 @@ pub struct Controller {
     /// What the selection belongs to: `None` for the playlist, or the
     /// opened library deck. A different one clears the selection.
     selection_source: Option<database::DeckId>,
+    /// The slides the Set Label dialog is for, and the color chosen so
+    /// far.
+    label_edit: Option<(Vec<usize>, model::Color)>,
 }
 
 impl Controller {
@@ -157,6 +161,7 @@ impl Controller {
             slide_selection: Vec::new(),
             selection_anchor: None,
             selection_source: None,
+            label_edit: None,
         };
         controller.attach_editor();
         controller
@@ -606,16 +611,29 @@ impl Controller {
         let mut index = 0;
         for item in &self.shown_items {
             let slide_size = item.slide_size;
+            // Only a section's first slide shows its label (ADR-0015).
+            let starts = model::section_starts(&item.slides);
             let slides: Vec<SlideData> = item
                 .slides
                 .iter()
-                .map(|slide| {
+                .zip(starts)
+                .map(|(slide, starts_section)| {
+                    let label = slide.label.as_ref();
                     let data = SlideData {
                         index: index as i32,
                         text: slide.text().into(),
                         thumbnail: slint::Image::default(),
                         has_thumbnail: false,
                         selected: false,
+                        has_label: label.is_some(),
+                        label_color: label
+                            .map(|label| editor::to_slint_color(label.color))
+                            .unwrap_or_default(),
+                        label: label
+                            .filter(|_| starts_section)
+                            .map(|label| label.name.clone())
+                            .unwrap_or_default()
+                            .into(),
                     };
                     self.previews.request(previews::Job {
                         purpose: Purpose::Thumbnail {

@@ -949,6 +949,7 @@ mod tests {
         change(&mut text_box.style);
         Slide {
             elements: vec![Element::Text(text_box)],
+            ..Slide::default()
         }
     }
 
@@ -957,6 +958,7 @@ mod tests {
         change(&mut rectangle);
         Slide {
             elements: vec![Element::Rectangle(rectangle)],
+            ..Slide::default()
         }
     }
 

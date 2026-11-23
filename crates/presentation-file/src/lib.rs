@@ -12,9 +12,10 @@
 //! `postcard` and compressed with Brotli at its highest quality. Later
 //! versions add sections for images and video, stored as-is.
 //!
-//! Format 2 (ADR-0009) has slides made of styled text boxes and a slide
-//! size. Until OpenPresenter 1.0, files of an older format are not
-//! converted: they give [`FileError::OlderVersion`].
+//! Format 2 (ADR-0009, v0.4.0) has slides made of styled text boxes and a
+//! slide size per deck. Format 3 (ADR-0015) adds section labels to slides.
+//! Until OpenPresenter 1.0, files of an older format are not converted:
+//! they give [`FileError::OlderVersion`].
 //!
 //! Library files (`.oplib`, ADR-0008) use the same container with their own
 //! magic, `OPENPLIB`, and a [`model::Library`] as the data.
@@ -38,7 +39,7 @@ pub const EXTENSION: &str = "opp";
 
 /// The format version this build reads and writes, for both `.opp` and
 /// `.oplib` files.
-pub const FORMAT_VERSION: u16 = 2;
+pub const FORMAT_VERSION: u16 = 3;
 
 /// File extension of library files, without the dot.
 pub const LIBRARY_EXTENSION: &str = "oplib";
@@ -394,10 +395,14 @@ mod tests {
             stroke_color: Color::WHITE,
             corner_radius: 12,
         }));
+        slide.label = Some(model::SlideLabel {
+            name: "Welcome".into(),
+            color: Color::rgb(0x2E, 0xA0, 0x43),
+        });
         slide
     }
 
-    /// The presentation stored in `tests/fixtures/amazing-grace-v2.opp`.
+    /// The presentation stored in `tests/fixtures/amazing-grace-v3.opp`.
     fn sample() -> Presentation {
         let size = SlideSize::STANDARD;
         let mut welcome = Item::deck("Welcome", size, vec![styled_slide(size)]);
@@ -426,7 +431,7 @@ mod tests {
     fn header_matches_adr_0006() {
         let bytes = encode(&sample()).expect("encodes");
         assert_eq!(&bytes[..8], b"OPENPRES");
-        assert_eq!(read_u16(&bytes, 8), 2, "format version");
+        assert_eq!(read_u16(&bytes, 8), 3, "format version");
         assert_eq!(read_u16(&bytes, 10), 1, "one section");
         assert_eq!(read_u16(&bytes, 12), KIND_DATA);
         assert_eq!(read_u16(&bytes, 14), ENCODING_BROTLI);
@@ -451,9 +456,9 @@ mod tests {
     /// Files saved today must open in later versions (once 1.0 is out).
     /// The fixture was written by format version 2 and is never regenerated.
     #[test]
-    fn opens_the_version_2_fixture() {
+    fn opens_the_version_3_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v2.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v3.opp");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(decode(&bytes).expect("decodes"), sample());
     }
@@ -470,26 +475,26 @@ mod tests {
     #[test]
     fn rejects_newer_versions() {
         let mut bytes = encode(&sample()).expect("encodes");
-        bytes[8..10].copy_from_slice(&3u16.to_le_bytes());
+        bytes[8..10].copy_from_slice(&4u16.to_le_bytes());
         assert!(matches!(
             decode(&bytes),
-            Err(FileError::NewerVersion { found: 3 })
+            Err(FileError::NewerVersion { found: 4 })
         ));
     }
 
     #[test]
     fn rejects_older_versions() {
         let mut bytes = encode(&sample()).expect("encodes");
-        bytes[8..10].copy_from_slice(&1u16.to_le_bytes());
+        bytes[8..10].copy_from_slice(&2u16.to_le_bytes());
         assert!(matches!(
             decode(&bytes),
-            Err(FileError::OlderVersion { found: 1 })
+            Err(FileError::OlderVersion { found: 2 })
         ));
         let mut library = encode_library(&sample_library()).expect("encodes");
-        library[8..10].copy_from_slice(&1u16.to_le_bytes());
+        library[8..10].copy_from_slice(&2u16.to_le_bytes());
         assert!(matches!(
             decode_library(&library),
-            Err(FileError::OlderVersion { found: 1 })
+            Err(FileError::OlderVersion { found: 2 })
         ));
     }
 
@@ -541,7 +546,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(folder);
     }
 
-    /// The library stored in `tests/fixtures/library-v2.oplib`.
+    /// The library stored in `tests/fixtures/library-v3.oplib`.
     fn sample_library() -> Library {
         Library {
             categories: vec!["Hymns".into(), "Empty".into()],
@@ -586,16 +591,16 @@ mod tests {
     /// Library files exported today must import in later versions (once
     /// 1.0 is out).
     #[test]
-    fn opens_the_version_2_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v2.oplib");
+    fn opens_the_version_3_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v3.oplib");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(decode_library(&bytes).expect("decodes"), sample_library());
     }
 
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_2_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v2.oplib");
+    fn write_version_3_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v3.oplib");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(path, encode_library(&sample_library()).expect("encodes")).expect("writes");
     }
@@ -604,9 +609,9 @@ mod tests {
     /// introduced (with a new file name); never overwrite an old fixture.
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_2_fixture() {
+    fn write_version_3_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v2.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v3.opp");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(path, encode(&sample()).expect("encodes")).expect("writes");
     }

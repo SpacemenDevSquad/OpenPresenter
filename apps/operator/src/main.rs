@@ -264,6 +264,11 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_divider_color_picked(|color| with_controller(|c| c.divider_color_picked(color)));
     ui.on_divider_hex_typed(|hex| with_controller(|c| c.divider_hex_typed(&hex)));
     ui.on_divider_dialog_answer(|ok| with_controller(|c| c.divider_dialog_answer(ok)));
+    ui.on_label_dialog_color_picked(|color| {
+        with_controller(|c| c.label_dialog_color_picked(color))
+    });
+    ui.on_label_dialog_hex_typed(|hex| with_controller(|c| c.label_dialog_hex_typed(&hex)));
+    ui.on_label_dialog_answer(|ok| with_controller(|c| c.label_dialog_answer(ok)));
     ui.on_library_import(|| with_controller(|c| c.import_library()));
     ui.on_library_export(|| with_controller(|c| c.export_library()));
     ui.on_library_clear(|| with_controller(|c| c.clear_library()));
@@ -342,6 +347,9 @@ fn wire_editor(ui: &AppWindow) {
         with_controller(|c| c.editor_select_in_rect(x1, y1, x2, y2, add))
     });
     editor.on_set_all_caps(|on| with_controller(|c| c.editor_set_all_caps(on)));
+    editor.on_set_slide_label(|text| with_controller(|c| c.editor_set_label_name(&text)));
+    editor.on_set_slide_label_color(|color| with_controller(|c| c.editor_set_label_color(color)));
+    editor.on_set_slide_label_hex(|hex| with_controller(|c| c.editor_set_label_hex(&hex)));
     editor.on_set_deck_fade(|text| with_controller(|c| c.editor_set_deck_fade(&text)));
     editor.on_move_element(|element, x, y| {
         with_controller(|c| c.editor_move_element(index(element), x, y))

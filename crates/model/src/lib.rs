@@ -485,6 +485,38 @@ impl Element {
 pub struct Slide {
     /// The slide's elements, back to front.
     pub elements: Vec<Element>,
+    /// The section label the slide belongs to (Verse 1, Chorus…), shown
+    /// only in the operator window, never on screen (ADR-0015).
+    #[serde(default)]
+    pub label: Option<SlideLabel>,
+}
+
+/// A slide's section label and color. Consecutive slides of a deck with the
+/// same label form a section: the first shows the label, all show the color.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct SlideLabel {
+    /// The label, such as "Verse 1".
+    pub name: String,
+    /// The section's color.
+    pub color: Color,
+}
+
+impl SlideLabel {
+    /// The color a new label starts with: the logo violet.
+    pub const DEFAULT_COLOR: Color = Color::rgb(0x8B, 0x5C, 0xF6);
+}
+
+/// For each of `slides`, whether it starts a section: it has a label, and
+/// the slide before it (in the same deck) doesn't have the same one. Only
+/// those slides show the label's text.
+pub fn section_starts(slides: &[Slide]) -> Vec<bool> {
+    slides
+        .iter()
+        .enumerate()
+        .map(|(index, slide)| {
+            slide.label.is_some() && (index == 0 || slides[index - 1].label != slide.label)
+        })
+        .collect()
 }
 
 impl Slide {
@@ -498,6 +530,7 @@ impl Slide {
     pub fn from_text(text: impl Into<String>, size: SlideSize) -> Self {
         Self {
             elements: vec![Element::Text(TextBox::filling(size, text))],
+            label: None,
         }
     }
 
@@ -536,6 +569,7 @@ impl Slide {
                 .iter()
                 .map(|element| element.scaled(scale_x, scale_y, scale))
                 .collect(),
+            label: self.label.clone(),
         }
     }
 }
@@ -826,6 +860,49 @@ mod tests {
     }
 
     #[test]
+    fn sections_start_where_the_label_changes() {
+        let size = SlideSize::default();
+        let labelled = |name: &str| Slide {
+            label: Some(SlideLabel {
+                name: name.into(),
+                color: SlideLabel::DEFAULT_COLOR,
+            }),
+            ..Slide::blank(size)
+        };
+        let slides = [
+            Slide::blank(size),
+            labelled("Verse 1"),
+            labelled("Verse 1"),
+            labelled("Chorus"),
+            Slide::blank(size),
+            labelled("Chorus"),
+        ];
+        assert_eq!(
+            section_starts(&slides),
+            [false, true, false, true, false, true]
+        );
+        // Same name, different color: a new section.
+        let mut recolored = labelled("Verse 1");
+        recolored.label.as_mut().expect("labelled").color = Color::WHITE;
+        assert_eq!(
+            section_starts(&[labelled("Verse 1"), recolored]),
+            [true, true]
+        );
+        assert!(section_starts(&[]).is_empty());
+    }
+
+    #[test]
+    fn scaling_keeps_the_label() {
+        let mut slide = Slide::blank(SlideSize::WIDESCREEN);
+        slide.label = Some(SlideLabel {
+            name: "Bridge".into(),
+            color: Color::BLACK,
+        });
+        let scaled = slide.scaled(SlideSize::WIDESCREEN, SlideSize::STANDARD);
+        assert_eq!(scaled.label, slide.label);
+    }
+
+    #[test]
     fn duplicates_are_numbered() {
         let taken = ["Grace", "Grace [1]", "Grace [2]"];
         let is_taken = |title: &str| taken.contains(&title);
@@ -1000,6 +1077,7 @@ mod tests {
         rectangle.corner_radius = 40;
         let slide = Slide {
             elements: vec![Element::Rectangle(rectangle)],
+            ..Slide::default()
         };
         let scaled = slide.scaled(SlideSize::WIDESCREEN, SlideSize::STANDARD);
         let Element::Rectangle(scaled) = &scaled.elements[0] else {

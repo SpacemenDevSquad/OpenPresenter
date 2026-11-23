@@ -159,6 +159,8 @@ impl Controller {
             SlideAction::Duplicate => self.duplicate_slides(&targets),
             SlideAction::Copy => self.copy_slides(&targets),
             SlideAction::Delete => self.delete_slides(&targets),
+            SlideAction::SetLabel => self.open_label_dialog(targets),
+            SlideAction::RemoveLabel => self.set_slide_labels(&targets, None),
         }
     }
 

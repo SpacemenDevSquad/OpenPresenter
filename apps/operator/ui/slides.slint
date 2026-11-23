@@ -10,6 +10,12 @@ export struct SlideData {
     has-thumbnail: bool,
     // Selected in the Show grid (for copy, paste, duplicate and delete).
     selected: bool,
+    // In a labelled section: a strip of the section's color along the
+    // bottom; the first slide of the section also shows the label.
+    has-label: bool,
+    label-color: color,
+    // The label's text on a section's first slide, otherwise "".
+    label: string,
 }
 
 export struct ItemData {
@@ -21,7 +27,8 @@ export struct ItemData {
 }
 
 // What a slide's right-click menu (and the editor's shortcuts) can do.
-// 0 add a blank slide after, 1 duplicate, 2 copy, 3 paste after, 4 delete.
+// 0 add a blank slide after, 1 duplicate, 2 copy, 3 paste after, 4 delete,
+// 5 set label, 6 remove label.
 export component SlideMenu inherits ContextMenuArea {
     // The slide's number across the playlist.
     in property <int> index;
@@ -43,6 +50,15 @@ export component SlideMenu inherits ContextMenuArea {
         MenuItem {
             title: "Paste Slide After";
             activated => { root.action(3, root.index); }
+        }
+        MenuSeparator {}
+        MenuItem {
+            title: "Set Label…";
+            activated => { root.action(5, root.index); }
+        }
+        MenuItem {
+            title: "Remove Label";
+            activated => { root.action(6, root.index); }
         }
         MenuSeparator {}
         MenuItem {
@@ -101,9 +117,28 @@ export component SlideCard inherits Rectangle {
         vertical-alignment: center;
         width: parent.width - 12px;
     }
+    // The section strip (operator window only, ADR-0015).
+    property <length> strip-height: root.slide.has-label ? 16px : 0px;
+    if root.slide.has-label: Rectangle {
+        x: 0;
+        y: parent.height - self.height;
+        width: parent.width;
+        height: root.strip-height;
+        background: root.slide.label-color;
+        Text {
+            x: 6px;
+            width: parent.width - 12px;
+            text: root.slide.label;
+            color: white;
+            font-size: 10px;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
     Text {
-        x: 6px;
-        y: parent.height - self.height - 3px;
+        x: root.slide.label == "" ? 6px : parent.width - self.width - 6px;
+        y: parent.height - root.strip-height - self.height - 3px;
         text: root.slide.index + 1;
         color: Theme.muted-text;
         font-size: 10px;

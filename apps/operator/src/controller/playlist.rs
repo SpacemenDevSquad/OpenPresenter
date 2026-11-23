@@ -31,6 +31,10 @@ pub enum SlideAction {
     PasteAfter,
     /// Delete it.
     Delete,
+    /// Set Label…: open the label dialog for it.
+    SetLabel,
+    /// Remove Label.
+    RemoveLabel,
 }
 
 impl SlideAction {
@@ -42,6 +46,8 @@ impl SlideAction {
             2 => Some(Self::Copy),
             3 => Some(Self::PasteAfter),
             4 => Some(Self::Delete),
+            5 => Some(Self::SetLabel),
+            6 => Some(Self::RemoveLabel),
             _ => None,
         }
     }
@@ -64,6 +70,8 @@ impl Controller {
             (SlideAction::Duplicate, Some(index)) => self.duplicate_slides(&[index]),
             (SlideAction::Copy, Some(index)) => self.copy_slides(&[index]),
             (SlideAction::Delete, Some(index)) => self.delete_slides(&[index]),
+            (SlideAction::SetLabel, Some(index)) => self.open_label_dialog(vec![index]),
+            (SlideAction::RemoveLabel, Some(index)) => self.set_slide_labels(&[index], None),
             _ => {}
         }
     }
@@ -325,6 +333,8 @@ mod tests {
     fn slide_actions_match_the_menu() {
         assert_eq!(SlideAction::from_index(0), Some(SlideAction::AddAfter));
         assert_eq!(SlideAction::from_index(4), Some(SlideAction::Delete));
-        assert_eq!(SlideAction::from_index(5), None);
+        assert_eq!(SlideAction::from_index(5), Some(SlideAction::SetLabel));
+        assert_eq!(SlideAction::from_index(6), Some(SlideAction::RemoveLabel));
+        assert_eq!(SlideAction::from_index(7), None);
     }
 }

@@ -80,6 +80,10 @@ export global Editor {
     in property <int> selected-count;
     // What they are: -1 nothing, 0 text boxes, 1 rectangles, 2 both.
     in property <int> selected-kind: -1;
+    // The edited slide's section label and color (ADR-0015).
+    in-out property <string> slide-label;
+    in property <color> slide-label-color;
+    in-out property <string> slide-label-hex;
     // Settings that differ between the selected elements (their fields
     // show empty), or "".
     in property <string> mixed-note;
@@ -183,6 +187,11 @@ export global Editor {
     callback set-corner-radius(int);
     callback set-slide-size(int);
     callback set-all-caps(bool);
+    // The slide label field: its text (applied on Enter or when left), and
+    // its color.
+    callback set-slide-label(string);
+    callback set-slide-label-color(color);
+    callback set-slide-label-hex(string);
     // Seconds typed into the Deck tab's fade time.
     callback set-deck-fade(string);
 }
@@ -918,8 +927,40 @@ export component SlideEditor inherits Rectangle {
                     VerticalLayout {
                         padding-left: 16px;
                         padding-right: 16px;
-                        padding-top: 16px;
                         alignment: start;
+
+                        // ----- this slide's section label -----
+                        if Editor.current-slide >= 0: VerticalLayout {
+                            Section {
+                                title: "SLIDE LABEL";
+                                FieldRow {
+                                    label: "Label";
+                                    LineEdit {
+                                        placeholder-text: "For example Verse 1";
+                                        text <=> Editor.slide-label;
+                                        // Applied on Enter or when the field is left.
+                                        accepted(text) => { Editor.set-slide-label(text); }
+                                        changed has-focus => {
+                                            if (!self.has-focus) {
+                                                Editor.set-slide-label(self.text);
+                                            }
+                                        }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Color";
+                                    ColorField {
+                                        color: Editor.slide-label-color;
+                                        hex <=> Editor.slide-label-hex;
+                                        picked(color) => { Editor.set-slide-label-color(color); }
+                                        hex-typed(text) => { Editor.set-slide-label-hex(text); }
+                                    }
+                                }
+                            }
+                            Divider { }
+                            Rectangle { height: 16px; }
+                        }
+                        if Editor.current-slide < 0: Rectangle { height: 16px; }
 
                         // Opens a menu of what can be added.
                         add-menu := ContextMenuArea {

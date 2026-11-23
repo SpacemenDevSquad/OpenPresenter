@@ -644,6 +644,7 @@ impl Controller {
         }
         self.editor.fitted.clear();
         self.show_editor_deck();
+        self.show_editor_label();
         self.show_editor_selection();
         self.show_editor_elements();
         self.show_editor_toolbar();
@@ -1427,6 +1428,7 @@ mod tests {
         right.frame.x = 500;
         let slide = Slide {
             elements: vec![Element::Text(left), Element::Text(right)],
+            ..Slide::default()
         };
         assert_eq!(elements_touching(&slide, (50, 50, 60, 60)), [0]);
         assert_eq!(elements_touching(&slide, (90, 0, 510, 10)), [0, 1]);

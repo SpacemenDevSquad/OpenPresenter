@@ -111,6 +111,11 @@ export component AppWindow inherits Window {
     // changes.
     in property <int> scroll-item: -1;
     in property <int> scroll-serial;
+    // The Set Label dialog (right-click → Set Label…).
+    in property <bool> label-dialog-open;
+    in-out property <string> label-dialog-name;
+    in property <color> label-dialog-color;
+    in-out property <string> label-dialog-hex;
     // Changing a divider's colour.
     in property <bool> divider-dialog-open;
     in property <color> divider-color;
@@ -223,6 +228,9 @@ export component AppWindow inherits Window {
     callback divider-color-picked(color);
     callback divider-hex-typed(string);
     callback divider-dialog-answer(bool);
+    callback label-dialog-color-picked(color);
+    callback label-dialog-hex-typed(string);
+    callback label-dialog-answer(bool);
 
     MenuBar {
         Menu {
@@ -362,7 +370,8 @@ export component AppWindow inherits Window {
         key-pressed(event) => {
             if (root.current-tab != 0 || root.add-dialog-open || root.trial-display != ""
                 || root.category-dialog-open || root.conflict-dialog-open
-                || root.confirm-dialog-open || root.name-dialog-open || root.divider-dialog-open) {
+                || root.confirm-dialog-open || root.name-dialog-open || root.divider-dialog-open
+                || root.label-dialog-open) {
                 return reject;
             }
             // ⌘ on macOS, Ctrl elsewhere.
@@ -1201,6 +1210,57 @@ export component AppWindow inherits Window {
                     text: "OK";
                     primary: true;
                     clicked => { root.divider-dialog-answer(true); }
+                }
+            }
+        }
+
+        // ----- a section label -----
+        if root.label-dialog-open: Dialog {
+            card-width: 380px;
+            DialogTitle { text: "Slide label"; }
+            DialogText {
+                text: "Slides next to each other with the same label form a section: the first shows the label, all show the color. Labels appear only here, never on screen.";
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: "Label";
+                    color: Theme.muted-text;
+                    vertical-alignment: center;
+                    width: 54px;
+                }
+                LineEdit {
+                    placeholder-text: "For example Verse 1";
+                    text <=> root.label-dialog-name;
+                    accepted => { root.label-dialog-answer(true); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: "Color";
+                    color: Theme.muted-text;
+                    vertical-alignment: center;
+                    width: 54px;
+                }
+                ColorField {
+                    color: root.label-dialog-color;
+                    hex <=> root.label-dialog-hex;
+                    picked(color) => { root.label-dialog-color-picked(color); }
+                    hex-typed(text) => { root.label-dialog-hex-typed(text); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                ThemeButton {
+                    text: "Cancel";
+                    clicked => { root.label-dialog-answer(false); }
+                }
+                ThemeButton {
+                    text: "OK";
+                    primary: true;
+                    clicked => { root.label-dialog-answer(true); }
                 }
             }
         }
