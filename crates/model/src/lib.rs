@@ -541,6 +541,28 @@ pub struct Library {
     pub decks: Vec<LibraryDeck>,
 }
 
+/// The title for a duplicate of `title`: "Title [1]", or the next number
+/// for which `taken` is false. Duplicating "Title [1]" gives "Title [2]"
+/// (not "Title [1] [1]").
+pub fn duplicate_title(title: &str, taken: impl Fn(&str) -> bool) -> String {
+    let title = title.trim();
+    let base = match title
+        .strip_suffix(']')
+        .and_then(|rest| rest.rsplit_once(" ["))
+    {
+        Some((base, number))
+            if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) =>
+        {
+            base
+        }
+        _ => title,
+    };
+    (1..)
+        .map(|number| format!("{base} [{number}]"))
+        .find(|candidate| !taken(candidate))
+        .unwrap_or_else(|| format!("{base} [1]"))
+}
+
 /// The form of a title used to decide whether two decks are the same:
 /// lowercase, with runs of spaces collapsed and the ends trimmed. "Amazing
 /// Grace" and " amazing   grace" give the same key.
@@ -648,6 +670,17 @@ mod tests {
         let texts: Vec<String> = presentation.slides().map(Slide::text).collect();
         assert_eq!(texts, ["Hello", "Verse 1", "Verse 2"]);
         assert_eq!(Presentation::default().slide_count(), 0);
+    }
+
+    #[test]
+    fn duplicates_are_numbered() {
+        let taken = ["Grace", "Grace [1]", "Grace [2]"];
+        let is_taken = |title: &str| taken.contains(&title);
+        assert_eq!(duplicate_title("Hymn", is_taken), "Hymn [1]");
+        assert_eq!(duplicate_title("Grace", is_taken), "Grace [3]");
+        assert_eq!(duplicate_title("Grace [1]", is_taken), "Grace [3]");
+        assert_eq!(duplicate_title("Grace [x]", is_taken), "Grace [x] [1]");
+        assert_eq!(duplicate_title("  Psalm 23  ", |_| false), "Psalm 23 [1]");
     }
 
     #[test]

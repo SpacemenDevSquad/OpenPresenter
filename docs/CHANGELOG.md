@@ -21,7 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Sidebar tabs:** Library, **Playlist** (every deck and divider in order; a click scrolls to it without changing the live slide; + adds a new deck or divider after the selected one) and Reflow (coming soon).
 - **Dividers:** coloured full-width bars with large text that split a playlist into sections; rename them or change their colour from their ⋯ menu.
 - An **Edit** menu (Undo, Redo, Copy, Paste, Duplicate, Delete).
-- **Select several slides** in the Show grid (Shift-click a range, ⌘-click single slides; a plain click still goes live) and copy, paste, duplicate or delete them with ⌘C / ⌘V / ⌘D / Delete or the right-click menu.
+- **Select several slides** in the Show grid (Shift-click a range, ⌘-click single slides; a plain click only goes live) and copy, paste, duplicate or delete them with ⌘C / ⌘V / ⌘D / Delete or the right-click menu.
+- **Duplicate decks** in the Playlist tab and the library (right-click → Duplicate): the copy is called "Title [1]", then [2], [3], …
 - **Playlist tab:** right-click a deck or divider to rename, recolour, add to the library or delete it; Enter renames the selected entry in place; drag entries to reorder the playlist (the live slide keeps showing).
 - Tabs (Show / Edit / Settings and Library / Playlist / Reflow) sit on a gradient line, the selected tab joined to it.
 - ADR-0009, ADR-0010, ADR-0011.

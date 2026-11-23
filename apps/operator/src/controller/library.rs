@@ -156,6 +156,18 @@ impl Controller {
         self.show_grid();
     }
 
+    /// Right-click → Duplicate: a copy in the library, titled "Title [1]"
+    /// (or the next free number), in the same category.
+    pub fn duplicate_library_deck(&mut self, id: DeckId) {
+        let Some(database) = self.database() else {
+            return;
+        };
+        match database.duplicate_deck(id) {
+            Ok(_) => self.refresh_library(),
+            Err(error) => show_error("Couldn't duplicate the deck", &error.to_string()),
+        }
+    }
+
     /// Right-click → Rename…: asks for the deck's new title.
     pub fn rename_library_deck(&mut self, id: DeckId) {
         let Some(deck) = self.read_deck(id) else {

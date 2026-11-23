@@ -696,6 +696,23 @@ impl Database {
         Ok(())
     }
 
+    /// Adds a copy of a deck, titled "Title [1]" (or the next free number),
+    /// in the same category. `None` if the deck doesn't exist.
+    pub fn duplicate_deck(&self, id: DeckId) -> Result<Option<DeckId>, DbError> {
+        let Some(mut deck) = self.deck(id)? else {
+            return Ok(None);
+        };
+        deck.title = model::duplicate_title(&deck.title, |title| {
+            // A failed lookup counts as taken, so the copy never overwrites.
+            self.deck_with_title(title)
+                .map_or(true, |existing| existing.is_some())
+        });
+        match self.add_deck(&deck, OnSameTitle::KeepBoth)? {
+            Added::New(new) | Added::Overwrote(new) => Ok(Some(new)),
+            Added::Skipped => Ok(None),
+        }
+    }
+
     /// Moves a deck to a category, or to no category with `None`.
     pub fn set_deck_category(
         &self,
@@ -1388,6 +1405,31 @@ mod tests {
         );
         drop(database);
         let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn duplicates_are_numbered_and_keep_the_category() {
+        let database = database();
+        let Added::New(original) = database
+            .add_deck(&deck("Grace", Some("Hymns"), &["words"]), OnSameTitle::Skip)
+            .expect("adds")
+        else {
+            panic!("should be new");
+        };
+        let first = database
+            .duplicate_deck(original)
+            .expect("duplicates")
+            .expect("exists");
+        let second = database
+            .duplicate_deck(first)
+            .expect("duplicates")
+            .expect("exists");
+        let title = |id| database.deck(id).expect("reads").expect("exists").title;
+        assert_eq!(title(first), "Grace [1]");
+        assert_eq!(title(second), "Grace [2]");
+        let copy = database.deck(second).expect("reads").expect("exists");
+        assert_eq!(copy.category.as_deref(), Some("Hymns"));
+        assert_eq!(database.duplicate_deck(9999).expect("reads"), None);
     }
 
     #[test]

@@ -127,6 +127,24 @@ impl Controller {
         at
     }
 
+    /// Right-click → Duplicate on a deck in the Playlist tab: a copy right
+    /// after it, titled "Title [1]" (or the next free number).
+    pub fn duplicate_playlist_item(&mut self, item_index: usize) {
+        let Some(item) = self.presentation.items.get(item_index) else {
+            return;
+        };
+        let mut copy = item.clone();
+        let items = &self.presentation.items;
+        copy.title = model::duplicate_title(&item.title, |title| {
+            let key = model::title_key(title);
+            items
+                .iter()
+                .any(|item| model::title_key(&item.title) == key)
+        });
+        self.playlist_selected = Some(item_index);
+        self.insert_item(copy);
+    }
+
     /// An entry of the Playlist tab was dragged and dropped into `slot`
     /// (0 = before the first entry, the entry count = after the last). The
     /// live slide keeps showing the same slide.

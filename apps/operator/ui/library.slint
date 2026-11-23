@@ -43,6 +43,7 @@ export component LibrarySidebar inherits Rectangle {
     callback add(int);
     callback open-deck(int);
     callback rename-deck(int);
+    callback duplicate-deck(int);
     callback change-category(int);
     callback delete-deck(int);
 
@@ -60,6 +61,7 @@ export component LibrarySidebar inherits Rectangle {
     // the entry count = after the last).
     callback playlist-move(int, int);
     callback playlist-delete(int);
+    callback playlist-duplicate(int);
     callback playlist-change-color(int);
     callback playlist-add-to-library(int);
 
@@ -161,6 +163,10 @@ export component LibrarySidebar inherits Rectangle {
                         activated => { root.rename-deck(deck.id); }
                     }
                     MenuItem {
+                        title: "Duplicate";
+                        activated => { root.duplicate-deck(deck.id); }
+                    }
+                    MenuItem {
                         title: "Change Category…";
                         activated => { root.change-category(deck.id); }
                     }
@@ -252,6 +258,10 @@ export component LibrarySidebar inherits Rectangle {
                         if entry.divider: MenuItem {
                             title: "Change Colour…";
                             activated => { root.playlist-change-color(index); }
+                        }
+                        if !entry.divider: MenuItem {
+                            title: "Duplicate";
+                            activated => { root.playlist-duplicate(index); }
                         }
                         if !entry.divider: MenuItem {
                             title: "Add to Library…";

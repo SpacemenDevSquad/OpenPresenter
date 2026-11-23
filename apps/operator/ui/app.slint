@@ -175,6 +175,8 @@ export component AppWindow inherits Window {
     callback library-add-deck(int);
     callback library-open-deck(int);
     callback library-rename-deck(int);
+    callback library-duplicate-deck(int);
+    callback playlist-duplicate(int);
     callback library-change-category(int);
     callback library-delete-deck(int);
     callback close-deck-view();
@@ -427,6 +429,8 @@ export component AppWindow inherits Window {
                     add(id) => { root.library-add-deck(id); }
                     open-deck(id) => { root.library-open-deck(id); }
                     rename-deck(id) => { root.library-rename-deck(id); }
+                    duplicate-deck(id) => { root.library-duplicate-deck(id); }
+                    playlist-duplicate(index) => { root.playlist-duplicate(index); keys.focus(); }
                     change-category(id) => { root.library-change-category(id); }
                     delete-deck(id) => { root.library-delete-deck(id); }
                     playlist: root.playlist;
@@ -471,12 +475,12 @@ export component AppWindow inherits Window {
                             ThemeButton {
                                 y: 6px;
                                 text: "+ Add to presentation";
+                                primary: true;
                                 clicked => { root.add-viewed-deck(); }
                             }
                             ThemeButton {
                                 y: 6px;
                                 text: "Back to presentation";
-                                primary: true;
                                 clicked => { root.close-deck-view(); keys.focus(); }
                             }
                         }
