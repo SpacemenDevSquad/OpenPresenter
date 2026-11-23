@@ -3523,6 +3523,7 @@ version = "0.0.1"
 dependencies = [
  "anyhow",
  "database",
+ "import-propresenter",
  "ipc",
  "model",
  "objc2 0.5.3",

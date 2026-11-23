@@ -194,6 +194,15 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
         })
     });
     ui.on_file_import_text(|| with_controller(|c| c.file_import_text()));
+    ui.on_file_import_propresenter_folder(|| {
+        with_controller(|c| c.file_import_propresenter_folder())
+    });
+    ui.on_file_import_propresenter_songs(|| {
+        with_controller(|c| c.file_import_propresenter_songs())
+    });
+    ui.on_file_import_propresenter_playlist(|| {
+        with_controller(|c| c.file_import_propresenter_playlist())
+    });
     ui.on_library_toggle(|| with_controller(|c| c.toggle_library()));
     ui.on_library_searched(|query| with_controller(|c| c.library_searched(&query)));
     ui.on_library_filter_changed(|index| {

@@ -19,6 +19,7 @@ pub use editor::{ColorTarget, Reorder};
 pub use playlist::SlideAction;
 mod library;
 mod playlist;
+mod propresenter;
 mod slides;
 
 use crate::connection::{Link, LinkEvent};
@@ -96,6 +97,9 @@ pub struct Controller {
     /// The item selected in the Playlist tab: new decks and dividers go
     /// after it.
     playlist_selected: Option<usize>,
+    /// The name of an imported playlist that hasn't been saved yet (shown
+    /// in the title and offered by Save As).
+    import_name: Option<String>,
     /// Next or Previous was pressed: when the new live slide arrives, the
     /// grid scrolls to it, so the operator doesn't have to follow along by
     /// hand. A click doesn't scroll (the slide is already in view).
@@ -161,6 +165,7 @@ impl Controller {
             deck_history: history::History::default(),
             clipboard: None,
             playlist_selected: None,
+            import_name: None,
             follow_live: false,
             divider_edit: None,
             slide_selection: Vec::new(),
@@ -250,6 +255,7 @@ impl Controller {
         self.presentation = presentation;
         self.unsaved = false;
         self.playlist_selected = None;
+        self.import_name = None;
     }
 
     /// Takes over a presentation that the output engine already has.
@@ -445,7 +451,10 @@ impl Controller {
             .as_ref()
             .and_then(|path| path.file_name())
             .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| format!("Presentation.{}", presentation_file::EXTENSION));
+            .unwrap_or_else(|| {
+                let name = self.import_name.as_deref().unwrap_or("Presentation");
+                format!("{name}.{}", presentation_file::EXTENSION)
+            });
         let Some(mut path) = rfd::FileDialog::new()
             .set_title("Save presentation")
             .add_filter(
@@ -722,6 +731,7 @@ impl Controller {
             .as_ref()
             .and_then(|path| path.file_name())
             .map(|name| name.to_string_lossy().into_owned())
+            .or_else(|| self.import_name.clone())
             .unwrap_or_else(|| UNTITLED.to_string())
     }
 

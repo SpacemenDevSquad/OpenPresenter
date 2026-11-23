@@ -18,6 +18,7 @@ model.workspace = true
 protocol.workspace = true
 ipc.workspace = true
 presentation-file.workspace = true
+import-propresenter.workspace = true
 database.workspace = true
 slide-render.workspace = true
 slint.workspace = true

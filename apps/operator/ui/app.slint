@@ -162,6 +162,11 @@ export component AppWindow inherits Window {
     callback file-save();
     callback file-save-as();
     callback file-import-text();
+    // File → Import to Library → ProPresenter Library Folder… / Songs…, and
+    // File → Import Playlist → ProPresenter Playlist… (ADR-0016).
+    callback file-import-propresenter-folder();
+    callback file-import-propresenter-songs();
+    callback file-import-propresenter-playlist();
     callback quit-requested();
     // A slide in the grid was clicked: its number, Shift, ⌘ (Ctrl).
     callback slide-clicked(int, bool, bool);
@@ -279,6 +284,14 @@ export component AppWindow inherits Window {
                     shortcut: @keys(Control + I);
                     activated => { root.file-import-text(); }
                 }
+                MenuItem {
+                    title: "ProPresenter Library Folder…";
+                    activated => { root.file-import-propresenter-folder(); }
+                }
+                MenuItem {
+                    title: "ProPresenter Songs…";
+                    activated => { root.file-import-propresenter-songs(); }
+                }
                 // Placeholders: these imports come in later phases.
                 MenuItem {
                     title: "SongSelect… (coming soon)";
@@ -287,6 +300,13 @@ export component AppWindow inherits Window {
                 MenuItem {
                     title: "PowerPoint… (coming soon)";
                     enabled: false;
+                }
+            }
+            Menu {
+                title: "Import Playlist";
+                MenuItem {
+                    title: "ProPresenter Playlist…";
+                    activated => { root.file-import-propresenter-playlist(); }
                 }
             }
             MenuSeparator {}

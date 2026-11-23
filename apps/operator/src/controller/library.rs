@@ -289,7 +289,7 @@ impl Controller {
         }
     }
 
-    fn ask_category_and_add(&mut self, decks: Vec<LibraryDeck>) {
+    pub(super) fn ask_category_and_add(&mut self, decks: Vec<LibraryDeck>) {
         if decks.is_empty() || self.database().is_none() {
             if let Err(message) = &self.database {
                 show_error("The library isn't available", message);
