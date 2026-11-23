@@ -18,7 +18,7 @@ The core of the app: content on screens, smoothly.
 | Status | Feature | Phase |
 |---|---|---|
 | ✅ | Show a text slide fullscreen on a chosen display | P1 |
-| ✅ | Auto-fit text: shrink to fit the slide, with min/max sizes | P1 |
+| ✅ | Auto-fit text: shrink to fit the slide, with min/max sizes (now the per-box Autosize option, ADR-0010) | P1 |
 | ✅ | Next / previous slide from the keyboard | P1 |
 | ✅ | Crossfade transition between slides (configurable length, can be set to cut) | P1 |
 | 🚧 | Steady 60 fps transitions on low-end hardware (smooth on Apple Silicon; reference hardware is checked before the first public release) | P1 |
@@ -30,7 +30,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
 | ✅ | Remember display assignments between launches | P2 |
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0007) | P3 |
-| ✅ | Text styling per text box: font, size with shrink to fit, colour, weight, italic, underline, strikethrough, alignment (ADR-0009) | P4 |
+| ✅ | Text styling per text box: font, size or Autosize (fill the box), colour with opacity, weight, italic, underline, strikethrough, alignment including justify (ADR-0009, ADR-0010) | P4 |
 | ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans | P4 |
 | ✅ | A slide size per presentation (16:9, 16:10, 4:3); other screen shapes get black bars | P4 |
 | ⬜ | Text outline and shadow | P8 |
@@ -83,13 +83,15 @@ The core of the app: content on screens, smoothly.
 | Status | Feature | Phase |
 |---|---|---|
 | ⬜ | Create a song by pasting lyrics; blank lines split them into slides | P4 |
-| ✅ | Slide editor (Edit tab): insert text boxes, type on the slide, move, resize, restyle and delete them | P4 |
+| ✅ | Slide editor (Edit tab): add elements (text boxes, rectangles), type on the slide, move, resize, restyle, reorder layers and delete them | P4 |
+| ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline colour, corner radius | P4 |
+| ✅ | Colour wheel with brightness and opacity, and hex codes (`#RRGGBB` / `#RRGGBBAA`) | P4 |
 | ✅ | Editing a library song saves it to the library | P4 |
 | ✅ | ⋯ menu on presentation items: Rename, Add to library, Remove | P4 |
 | ⬜ | Label sections and reorder arrangements | P4 |
 | ⬜ | Undo / redo | Future |
 | ⬜ | Themes: reusable text style + background, applied per song or slide | P8 |
-| ⬜ | Shapes and images on slides; add, delete and reorder slides in the editor | Future |
+| ⬜ | More shapes (ellipse, line) and images on slides; add, delete and reorder slides in the editor | Future |
 | ⬜ | Web interface for editing and downloading presentations | Future |
 
 ## 5. Running a service
