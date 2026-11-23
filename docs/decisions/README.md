@@ -28,4 +28,5 @@ Write an ADR when you:
 | [0006](0006-opp-presentation-file-format.md) | The `.opp` presentation file format | Accepted |
 | [0007](0007-safe-display-adding.md) | Safe display adding: trial period, red ring and a ✕ | Accepted |
 | [0008](0008-local-database-and-library.md) | One local database for the library, displays and settings | Accepted |
-| [0009](0009-slide-editor-text-boxes-and-fonts.md) | Slide editor: text boxes, slide sizes and fonts | Accepted |
+| [0009](0009-slide-editor-text-boxes-and-fonts.md) | Slide editor: text boxes, slide sizes and fonts | Accepted; parts changed by 0010 |
+| [0010](0010-slide-elements-rectangles-and-colours.md) | Slide elements, rectangles, Autosize and colours | Accepted |

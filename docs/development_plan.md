@@ -181,9 +181,9 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - Settings → Displays shows an added but unplugged display in red with **[DISCONNECTED]**.
 
 *Part 2: the slide editor* (designed with the owner, ADR-0009)
-- **Slides are made of text boxes.** Each box has its own style: font, size with **Shrink to fit**, colour, weight, italic, underline, strikethrough and alignment. Each presentation (and library song) has a **slide size** (16:9, 16:10, 4:3); screens of another shape show black bars.
+- **Slides are made of elements** (ADR-0010): text boxes and, as a first shape, rectangles, in layer order. Each text box has its own style: font, size or **Autosize**, colour (with opacity), weight, italic, underline, strikethrough and alignment (including justify). A rectangle has a fill, an outline (width, solid/dashed/dotted, colour) and a corner radius. Colours come from a hex box or a colour wheel. Each presentation (and library song) has a **slide size** (16:9, 16:10, 4:3); screens of another shape show black bars.
 - **Fonts:** a bundled set of OFL fonts plus the user's system fonts, loaded only when needed. A missing font falls back to Noto Sans, and the editor says so.
-- **The Edit tab:** a left sidebar scrolling through every slide of the open presentation (or the viewed library song) to choose one; the slide in the centre, where text boxes are inserted, selected, moved, resized, deleted and typed into directly; a right toolbar for the slide size and the selected box's style. Changes to a library song are saved to the database directly.
+- **The Edit tab:** a left sidebar scrolling through every slide of the open presentation (or the viewed library song) to choose one; the slide in the centre, where elements are added (**Add Element**), selected, moved, resized, reordered, deleted and (text) typed into directly; a right toolbar for the slide size, layer order and the selected element's settings. Changes to a library song are saved to the database directly.
 - **Item menu (⋯)** next to each item's title on the Show tab, replacing the +: Rename, Add to library, Remove from presentation.
 - `.opp` format 2, protocol version 2 and database schema 2; older files are not converted before 1.0.
 
@@ -193,7 +193,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - [ ] A 1,000-song library opens within the launch budget
 - [ ] Search results update as you type with no visible lag
 - [ ] A library survives export, Clear and import with nothing lost
-- [ ] In the editor, a text box can be inserted, typed into, moved, resized, restyled (every option above) and deleted, and the projector shows the result
+- [ ] In the editor, text boxes and rectangles can be added, typed into (text), moved, resized, restyled (every option above), reordered and deleted, and the projector shows the result
 - [ ] A slide in a system font shows correctly; with the font missing it shows Noto Sans and the editor says so
 - [ ] A 4:3 presentation shows with black bars on a 16:9 display
 - [ ] Editing a library song saves it to the library

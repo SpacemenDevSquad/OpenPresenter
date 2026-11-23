@@ -1,6 +1,6 @@
 # 0009 — Slide editor: text boxes, slide sizes and fonts
 
-- **Status:** Accepted
+- **Status:** Accepted; slides as elements, Autosize and colours are changed by ADR-0010
 - **Date:** 2026-11-22
 - **Phase:** 4
 
