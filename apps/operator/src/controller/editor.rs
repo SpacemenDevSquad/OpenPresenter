@@ -575,6 +575,36 @@ impl Controller {
         self.show_editor_deck();
     }
 
+    /// A song detail was typed into the Deck tab: 0 author, 1 copyright,
+    /// 2 CCLI number (anything that isn't a number clears it).
+    pub fn editor_set_deck_info(&mut self, field: i32, text: &str) {
+        let text = text.trim();
+        let Some(info) = self.editor_deck_info_mut() else {
+            return;
+        };
+        let mut changed = info.clone();
+        match field {
+            0 => changed.author = text.to_string(),
+            1 => changed.copyright = text.to_string(),
+            2 => changed.ccli_number = text.parse().ok().filter(|number| *number > 0),
+            _ => return,
+        }
+        if *info != changed {
+            *info = changed;
+            self.save_edits();
+        }
+        self.show_editor_deck();
+    }
+
+    /// The edited deck's song details, to change them.
+    fn editor_deck_info_mut(&mut self) -> Option<&mut model::DeckInfo> {
+        let item = self.editor_deck_index();
+        match &mut self.viewing {
+            Some((_, deck)) => Some(&mut deck.info),
+            None => Some(&mut self.presentation.items.get_mut(item?)?.info),
+        }
+    }
+
     // ---------------------------------------------------------------------
     // Drawing finished
     // ---------------------------------------------------------------------
@@ -908,14 +938,37 @@ impl Controller {
             return;
         };
         let editor = ui.global::<Editor>();
-        let (title, size, fade) = match (&self.viewing, self.editor_deck_index()) {
-            (Some((_, deck)), _) => (deck.title.clone(), deck.slide_size, deck.fade_ms),
+        let (title, size, fade, info) = match (&self.viewing, self.editor_deck_index()) {
+            (Some((_, deck)), _) => (
+                deck.title.clone(),
+                deck.slide_size,
+                deck.fade_ms,
+                deck.info.clone(),
+            ),
             (None, Some(item)) => {
                 let item = &self.presentation.items[item];
-                (item.title.clone(), item.slide_size, item.fade_ms)
+                (
+                    item.title.clone(),
+                    item.slide_size,
+                    item.fade_ms,
+                    item.info.clone(),
+                )
             }
-            (None, None) => (String::new(), SlideSize::default(), None),
+            (None, None) => (
+                String::new(),
+                SlideSize::default(),
+                None,
+                model::DeckInfo::default(),
+            ),
         };
+        editor.set_deck_author(info.author.into());
+        editor.set_deck_copyright(info.copyright.into());
+        editor.set_deck_ccli(
+            info.ccli_number
+                .map(|number| number.to_string())
+                .unwrap_or_default()
+                .into(),
+        );
         editor.set_deck_title(title.into());
         editor.set_slide_size_index(super::deck_defaults::preset_index(size));
         let fade = fade

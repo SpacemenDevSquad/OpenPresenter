@@ -94,6 +94,10 @@ export global Editor {
     in property <string> deck-title;
     // Its fade time in seconds, as text.
     in-out property <string> deck-fade: "0.5";
+    // Its song details (ADR-0016); the CCLI number as text ("" for none).
+    in-out property <string> deck-author;
+    in-out property <string> deck-copyright;
+    in-out property <string> deck-ccli;
     // The text box being typed into, or -1.
     in property <int> typing: -1;
 
@@ -198,6 +202,8 @@ export global Editor {
     callback set-slide-label-hex(string);
     // Seconds typed into the Deck tab's fade time.
     callback set-deck-fade(string);
+    // A song detail was typed: 0 author, 1 copyright, 2 CCLI number.
+    callback set-deck-info(int, string);
 }
 
 // A resize handle on the selected element. Reports how far it was dragged,
@@ -1012,6 +1018,59 @@ export component SlideEditor inherits Rectangle {
                         }
                         Text {
                             text: "How long the fade into each of this deck's slides takes, in seconds (0 is a cut, up to 10). New decks start with the defaults from Settings → Deck.";
+                            color: Theme.muted-text;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                    }
+                    Divider {}
+                    Section {
+                        title: "SONG DETAILS";
+                        FieldRow {
+                            label: "Author";
+                            LineEdit {
+                                enabled: Editor.current-slide >= 0;
+                                placeholder-text: "John Newton";
+                                text <=> Editor.deck-author;
+                                accepted(text) => { Editor.set-deck-info(0, text); }
+                                changed has-focus => {
+                                    if (!self.has-focus) {
+                                        Editor.set-deck-info(0, self.text);
+                                    }
+                                }
+                            }
+                        }
+                        FieldRow {
+                            label: "Copyright";
+                            LineEdit {
+                                enabled: Editor.current-slide >= 0;
+                                placeholder-text: "Public Domain";
+                                text <=> Editor.deck-copyright;
+                                accepted(text) => { Editor.set-deck-info(1, text); }
+                                changed has-focus => {
+                                    if (!self.has-focus) {
+                                        Editor.set-deck-info(1, self.text);
+                                    }
+                                }
+                            }
+                        }
+                        FieldRow {
+                            label: "CCLI #";
+                            LineEdit {
+                                input-type: number;
+                                enabled: Editor.current-slide >= 0;
+                                placeholder-text: "22025";
+                                text <=> Editor.deck-ccli;
+                                accepted(text) => { Editor.set-deck-info(2, text); }
+                                changed has-focus => {
+                                    if (!self.has-focus) {
+                                        Editor.set-deck-info(2, self.text);
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            text: "Kept with the deck (ProPresenter imports fill them in). Not shown on screen.";
                             color: Theme.muted-text;
                             font-size: 11px;
                             wrap: word-wrap;

@@ -396,6 +396,8 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_set_slide_label_color(|color| with_controller(|c| c.editor_set_label_color(color)));
     editor.on_set_slide_label_hex(|hex| with_controller(|c| c.editor_set_label_hex(&hex)));
     editor.on_set_deck_fade(|text| with_controller(|c| c.editor_set_deck_fade(&text)));
+    editor
+        .on_set_deck_info(|field, text| with_controller(|c| c.editor_set_deck_info(field, &text)));
     editor.on_move_element(|element, x, y| {
         with_controller(|c| c.editor_move_element(index(element), x, y))
     });
