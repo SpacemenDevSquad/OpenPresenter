@@ -38,8 +38,8 @@ mod ui {
     slint::include_modules!();
 }
 use ui::{
-    AppWindow, CategoryRow, ConnectionState, DisplayData, Editor, EditorBox, ItemData, LibraryRow,
-    SlideData,
+    AppWindow, CategoryRow, ConnectionState, DisplayData, Editor, EditorElement, ItemData,
+    LibraryRow, SlideData,
 };
 
 use anyhow::Context;
@@ -248,6 +248,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
 /// Connects the slide editor's callbacks (the `Editor` global in
 /// `ui/editor.slint`) to the controller.
 fn wire_editor(ui: &AppWindow) {
+    use controller::{ColorTarget, Reorder};
     fn index(value: i32) -> usize {
         usize::try_from(value).unwrap_or_default()
     }
@@ -257,30 +258,47 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_canvas_resized(|width, height| {
         with_controller(|c| c.editor_canvas_resized(width, height))
     });
-    editor.on_select_box(|text_box| with_controller(|c| c.editor_select_box(text_box)));
-    editor.on_move_box(|text_box, x, y| {
-        with_controller(|c| c.editor_move_box(index(text_box), x, y))
+    editor.on_select_element(|element| with_controller(|c| c.editor_select_element(element)));
+    editor.on_move_element(|element, x, y| {
+        with_controller(|c| c.editor_move_element(index(element), x, y))
     });
-    editor.on_resize_box(|text_box, x, y, width, height| {
-        with_controller(|c| c.editor_resize_box(index(text_box), x, y, width, height))
+    editor.on_resize_element(|element, x, y, width, height| {
+        with_controller(|c| c.editor_resize_element(index(element), x, y, width, height))
     });
     editor.on_finish_change(|| with_controller(|c| c.editor_finish_change()));
-    editor.on_start_typing(|text_box| with_controller(|c| c.editor_start_typing(index(text_box))));
-    editor.on_text_edited(|text_box, text| {
-        with_controller(|c| c.editor_text_edited(index(text_box), &text))
+    editor.on_start_typing(|element| with_controller(|c| c.editor_start_typing(index(element))));
+    editor.on_text_edited(|element, text| {
+        with_controller(|c| c.editor_text_edited(index(element), &text))
     });
     editor.on_stop_typing(|| with_controller(|c| c.editor_stop_typing()));
-    editor.on_insert_box(|| with_controller(|c| c.editor_insert_box()));
-    editor.on_delete_box(|| with_controller(|c| c.editor_delete_box()));
+    editor.on_add_element(|kind| with_controller(|c| c.editor_add_element(kind)));
+    editor.on_delete_element(|| with_controller(|c| c.editor_delete_element()));
+    editor.on_reorder(|action| {
+        if let Some(reorder) = Reorder::from_index(action) {
+            with_controller(|c| c.editor_reorder(reorder));
+        }
+    });
     editor.on_search_fonts(|query| with_controller(|c| c.editor_search_fonts(&query)));
     editor.on_set_font(|family| with_controller(|c| c.editor_set_font(&family)));
     editor.on_set_font_size(|size| with_controller(|c| c.editor_set_font_size(size)));
-    editor.on_set_shrink_to_fit(|on| with_controller(|c| c.editor_set_shrink_to_fit(on)));
+    editor.on_set_autosize(|on| with_controller(|c| c.editor_set_autosize(on)));
     editor.on_set_weight(|weight| with_controller(|c| c.editor_set_weight(weight)));
     editor.on_set_italic(|on| with_controller(|c| c.editor_set_italic(on)));
     editor.on_set_underline(|on| with_controller(|c| c.editor_set_underline(on)));
     editor.on_set_strikethrough(|on| with_controller(|c| c.editor_set_strikethrough(on)));
-    editor.on_set_color(|hex| with_controller(|c| c.editor_set_color(&hex)));
     editor.on_set_alignment(|alignment| with_controller(|c| c.editor_set_alignment(alignment)));
+    editor.on_set_color(|target, color| {
+        if let Some(target) = ColorTarget::from_index(target) {
+            with_controller(|c| c.editor_set_color(target, color));
+        }
+    });
+    editor.on_set_color_hex(|target, hex| {
+        if let Some(target) = ColorTarget::from_index(target) {
+            with_controller(|c| c.editor_set_color_hex(target, &hex));
+        }
+    });
+    editor.on_set_stroke_width(|width| with_controller(|c| c.editor_set_stroke_width(width)));
+    editor.on_set_stroke_style(|style| with_controller(|c| c.editor_set_stroke_style(style)));
+    editor.on_set_corner_radius(|radius| with_controller(|c| c.editor_set_corner_radius(radius)));
     editor.on_set_slide_size(|preset| with_controller(|c| c.editor_set_slide_size(index(preset))));
 }

@@ -346,31 +346,51 @@ fn read_u64(bytes: &[u8], at: usize) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use model::{Rgb, Slide, TextAlignment, TextBox};
+    use model::{Color, Element, Frame, Rectangle, Slide, StrokeStyle, TextAlignment, TextBox};
 
     const AMAZING_GRACE: &str = include_str!("../../../docs/samples/amazing-grace.txt");
 
     /// A slide using every text box setting.
+    /// A slide using every element and setting.
     fn styled_slide(size: SlideSize) -> Slide {
-        let mut slide = Slide::from_text("Welcome!\nPlease find a seat", size);
-        slide.text_boxes.push(TextBox {
-            x: -10,
-            y: 900,
-            width: 600,
-            height: 120,
+        let mut slide = Slide::default();
+        slide.elements.push(Element::Rectangle(Rectangle {
+            frame: Frame {
+                x: 0,
+                y: 860,
+                width: 700,
+                height: 180,
+            },
+            fill: Color::rgba(0x3B, 0x6B, 0xFF, 0x80),
+            stroke_width: 6,
+            stroke_style: StrokeStyle::Dashed,
+            stroke_color: Color::WHITE,
+            corner_radius: 24,
+        }));
+        slide.elements.push(Element::Text(TextBox::filling(
+            size,
+            "Welcome!\nPlease find a seat",
+        )));
+        slide.elements.push(Element::Text(TextBox {
+            frame: Frame {
+                x: -10,
+                y: 900,
+                width: 600,
+                height: 120,
+            },
             text: "Church name".into(),
             style: model::TextStyle {
                 font_family: "Montserrat".into(),
                 font_size: 48,
-                shrink_to_fit: false,
+                autosize: true,
                 weight: 800,
                 italic: true,
                 underline: true,
                 strikethrough: true,
-                color: Rgb::new(0x8B, 0x5C, 0xF6),
-                alignment: TextAlignment::Left,
+                color: Color::rgb(0x8B, 0x5C, 0xF6),
+                alignment: TextAlignment::Justify,
             },
-        });
+        }));
         slide
     }
 
@@ -516,7 +536,7 @@ mod tests {
         assert_eq!(item.title, "How Great Thou Art");
         assert_eq!(item.slides.len(), 2);
         assert_eq!(item.slides[1].text(), "Then sings my soul");
-        assert_eq!(item.slides[1].text_boxes[0].width, 1296);
+        assert_eq!(item.slides[1].elements[0].frame().width, 1296);
         let _ = std::fs::remove_dir_all(folder);
     }
 

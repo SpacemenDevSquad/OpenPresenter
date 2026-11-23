@@ -15,8 +15,9 @@
 //!   with its slides.
 //! - Phase 4: the library: a [`LibrarySong`] has a title, a category and
 //!   slides; a whole [`Library`] is what `.oplib` files hold (ADR-0008).
-//!   Slides are made of styled [`TextBox`]es, laid out on a [`SlideSize`]
-//!   chosen per presentation and per library song (ADR-0009).
+//!   Slides are made of [`Element`]s (styled [`TextBox`]es and
+//!   [`Rectangle`]s), laid out on a [`SlideSize`] chosen per presentation
+//!   and per library song (ADR-0009, ADR-0010).
 //!
 //! ## Changing these types changes the file format
 //!
@@ -84,40 +85,97 @@ impl Default for SlideSize {
     }
 }
 
-/// A colour, without transparency.
+/// A colour with opacity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct Rgb {
+pub struct Color {
     /// Red, 0–255.
     pub red: u8,
     /// Green, 0–255.
     pub green: u8,
     /// Blue, 0–255.
     pub blue: u8,
+    /// Opacity, 0 (invisible) to 255 (solid).
+    pub alpha: u8,
 }
 
-impl Rgb {
-    /// White, the default text colour.
-    pub const WHITE: Self = Self::new(0xFF, 0xFF, 0xFF);
+impl Color {
+    /// Solid white, the default text colour.
+    pub const WHITE: Self = Self::rgb(0xFF, 0xFF, 0xFF);
+    /// Solid black.
+    pub const BLACK: Self = Self::rgb(0, 0, 0);
 
-    /// A colour from its red, green and blue parts.
-    pub const fn new(red: u8, green: u8, blue: u8) -> Self {
-        Self { red, green, blue }
+    /// A solid colour from its red, green and blue parts.
+    pub const fn rgb(red: u8, green: u8, blue: u8) -> Self {
+        Self::rgba(red, green, blue, 0xFF)
     }
 
-    /// The colour as `#RRGGBB`.
+    /// A colour from its red, green, blue and opacity parts.
+    pub const fn rgba(red: u8, green: u8, blue: u8, alpha: u8) -> Self {
+        Self {
+            red,
+            green,
+            blue,
+            alpha,
+        }
+    }
+
+    /// The colour as `#RRGGBB`, or `#RRGGBBAA` when it isn't solid.
     pub fn to_hex(self) -> String {
-        format!("#{:02X}{:02X}{:02X}", self.red, self.green, self.blue)
+        let rgb = format!("#{:02X}{:02X}{:02X}", self.red, self.green, self.blue);
+        if self.alpha == 0xFF {
+            rgb
+        } else {
+            format!("{rgb}{:02X}", self.alpha)
+        }
     }
 
-    /// Reads `#RRGGBB` or `RRGGBB` (any capitals, spaces around it
-    /// allowed). `None` for anything else.
+    /// Reads `#RRGGBB` or `#RRGGBBAA` (the `#` is optional, any capitals,
+    /// spaces around it allowed). `None` for anything else.
     pub fn from_hex(text: &str) -> Option<Self> {
         let digits = text.trim().trim_start_matches('#');
-        if digits.len() != 6 || !digits.chars().all(|digit| digit.is_ascii_hexdigit()) {
+        if !matches!(digits.len(), 6 | 8) || !digits.chars().all(|digit| digit.is_ascii_hexdigit())
+        {
             return None;
         }
-        let part = |range: std::ops::Range<usize>| u8::from_str_radix(&digits[range], 16).ok();
-        Some(Self::new(part(0..2)?, part(2..4)?, part(4..6)?))
+        let part = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16).ok();
+        let alpha = if digits.len() == 8 { part(6)? } else { 0xFF };
+        Some(Self::rgba(part(0)?, part(2)?, part(4)?, alpha))
+    }
+}
+
+/// Where an element sits on its slide, in slide pixels from the slide's
+/// top-left corner. An element may reach past the slide's edges.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Frame {
+    /// Left edge.
+    pub x: i32,
+    /// Top edge.
+    pub y: i32,
+    /// Width (at least 1).
+    pub width: u32,
+    /// Height (at least 1).
+    pub height: u32,
+}
+
+impl Frame {
+    /// A frame of `width` x `height` centred on a slide of `size`.
+    pub fn centered(size: SlideSize, width: u32, height: u32) -> Self {
+        Self {
+            x: (i64::from(size.width) - i64::from(width)) as i32 / 2,
+            y: (i64::from(size.height) - i64::from(height)) as i32 / 2,
+            width: width.max(1),
+            height: height.max(1),
+        }
+    }
+
+    /// The frame stretched by `scale_x` and `scale_y`.
+    fn scaled(self, scale_x: f64, scale_y: f64) -> Self {
+        Self {
+            x: (f64::from(self.x) * scale_x).round() as i32,
+            y: (f64::from(self.y) * scale_y).round() as i32,
+            width: ((f64::from(self.width) * scale_x).round() as u32).max(1),
+            height: ((f64::from(self.height) * scale_y).round() as u32).max(1),
+        }
     }
 }
 
@@ -131,6 +189,9 @@ pub enum TextAlignment {
     Center,
     /// Lines end at the right edge.
     Right,
+    /// Wrapped lines are stretched to both edges (the last line of each
+    /// paragraph starts at the left).
+    Justify,
 }
 
 /// How a text box's text looks. It applies to the whole box.
@@ -139,12 +200,12 @@ pub struct TextStyle {
     /// Font family name, such as "Noto Sans". A family that isn't
     /// installed is drawn in [`DEFAULT_FONT_FAMILY`].
     pub font_family: String,
-    /// Font size in slide pixels. With [`shrink_to_fit`](Self::shrink_to_fit)
-    /// this is the largest size used.
+    /// Font size in slide pixels. Not used while
+    /// [`autosize`](Self::autosize) is on.
     pub font_size: u32,
-    /// Draw the text smaller when it doesn't fit the box at
-    /// [`font_size`](Self::font_size).
-    pub shrink_to_fit: bool,
+    /// Size the text automatically to fill the box: as large as it can be
+    /// while still fitting.
+    pub autosize: bool,
     /// Font weight, 100 (thin) to 900 (black); 400 is regular, 700 bold.
     pub weight: u16,
     /// Italic.
@@ -154,41 +215,34 @@ pub struct TextStyle {
     /// Struck through.
     pub strikethrough: bool,
     /// Text colour.
-    pub color: Rgb,
+    pub color: Color,
     /// Line alignment. Text is always centred top to bottom.
     pub alignment: TextAlignment,
 }
 
 impl TextStyle {
     /// The style of new text boxes on slides of `size`: Noto Sans, regular,
-    /// white, centred, shrink to fit, 10% of the slide height.
+    /// solid white, centred, 10% of the slide height, Autosize off.
     pub fn default_for(size: SlideSize) -> Self {
         Self {
             font_family: DEFAULT_FONT_FAMILY.to_string(),
             font_size: ((f64::from(size.height) * DEFAULT_FONT_FRACTION).round() as u32).max(1),
-            shrink_to_fit: true,
+            autosize: false,
             weight: 400,
             italic: false,
             underline: false,
             strikethrough: false,
-            color: Rgb::WHITE,
+            color: Color::WHITE,
             alignment: TextAlignment::Center,
         }
     }
 }
 
-/// A box of text on a slide. Position and size are in slide pixels, from
-/// the slide's top-left corner; a box may reach past the slide's edges.
+/// A box of text on a slide.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TextBox {
-    /// Left edge.
-    pub x: i32,
-    /// Top edge.
-    pub y: i32,
-    /// Width (at least 1).
-    pub width: u32,
-    /// Height (at least 1).
-    pub height: u32,
+    /// Where the box is.
+    pub frame: Frame,
     /// The text. May contain `\n` line breaks.
     pub text: String,
     /// How the text looks.
@@ -202,39 +256,142 @@ impl TextBox {
         let margin_x = (f64::from(size.width) * DEFAULT_MARGIN_FRACTION).round() as u32;
         let margin_y = (f64::from(size.height) * DEFAULT_MARGIN_FRACTION).round() as u32;
         Self {
-            x: margin_x as i32,
-            y: margin_y as i32,
-            width: size.width.saturating_sub(2 * margin_x).max(1),
-            height: size.height.saturating_sub(2 * margin_y).max(1),
+            frame: Frame {
+                x: margin_x as i32,
+                y: margin_y as i32,
+                width: size.width.saturating_sub(2 * margin_x).max(1),
+                height: size.height.saturating_sub(2 * margin_y).max(1),
+            },
             text: text.into(),
             style: TextStyle::default_for(size),
         }
     }
 }
 
+/// How a rectangle's outline is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum StrokeStyle {
+    /// A continuous line.
+    #[default]
+    Solid,
+    /// Dashes.
+    Dashed,
+    /// Dots.
+    Dotted,
+}
+
+/// A rectangle on a slide, optionally with rounded corners.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Rectangle {
+    /// Where the rectangle is.
+    pub frame: Frame,
+    /// Fill colour (fully transparent for no fill).
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline. The outline is
+    /// drawn inside the frame.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline colour.
+    pub stroke_color: Color,
+    /// Corner radius in slide pixels; 0 for square corners.
+    pub corner_radius: u32,
+}
+
+impl Rectangle {
+    /// A new rectangle in the middle of a slide of `size`: 40% x 30% of
+    /// the slide, filled with the logo blue, no outline, square corners.
+    pub fn new_on(size: SlideSize) -> Self {
+        Self {
+            frame: Frame::centered(size, size.width * 2 / 5, size.height * 3 / 10),
+            fill: Color::rgb(0x3B, 0x6B, 0xFF),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            corner_radius: 0,
+        }
+    }
+}
+
+/// Something on a slide.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Element {
+    /// A box of text.
+    Text(TextBox),
+    /// A rectangle.
+    Rectangle(Rectangle),
+}
+
+impl Element {
+    /// Where the element is.
+    pub fn frame(&self) -> &Frame {
+        match self {
+            Self::Text(text_box) => &text_box.frame,
+            Self::Rectangle(rectangle) => &rectangle.frame,
+        }
+    }
+
+    /// Where the element is, to change it.
+    pub fn frame_mut(&mut self) -> &mut Frame {
+        match self {
+            Self::Text(text_box) => &mut text_box.frame,
+            Self::Rectangle(rectangle) => &mut rectangle.frame,
+        }
+    }
+
+    /// The element stretched by `scale_x` and `scale_y`; sizes that aren't
+    /// tied to a direction (font size, outline, corners) follow `scale`.
+    fn scaled(&self, scale_x: f64, scale_y: f64, scale: f64) -> Self {
+        let by = |value: u32| (f64::from(value) * scale).round() as u32;
+        match self {
+            Self::Text(text_box) => Self::Text(TextBox {
+                frame: text_box.frame.scaled(scale_x, scale_y),
+                text: text_box.text.clone(),
+                style: TextStyle {
+                    font_size: by(text_box.style.font_size).max(1),
+                    ..text_box.style.clone()
+                },
+            }),
+            Self::Rectangle(rectangle) => Self::Rectangle(Rectangle {
+                frame: rectangle.frame.scaled(scale_x, scale_y),
+                stroke_width: by(rectangle.stroke_width),
+                corner_radius: by(rectangle.corner_radius),
+                ..rectangle.clone()
+            }),
+        }
+    }
+}
+
 /// One slide: what is shown on screen at a time.
 ///
-/// For now a slide is a set of [`TextBox`]es on black, drawn in order (later
-/// boxes on top). Backgrounds, images and video come in later phases.
+/// A slide is a list of [`Element`]s on black, drawn in order: later
+/// elements are on top. Backgrounds, images and video come in later phases.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct Slide {
-    /// The slide's text boxes, back to front.
-    pub text_boxes: Vec<TextBox>,
+    /// The slide's elements, back to front.
+    pub elements: Vec<Element>,
 }
 
 impl Slide {
     /// A slide with `text` in one box that fills a slide of `size`.
     pub fn from_text(text: impl Into<String>, size: SlideSize) -> Self {
         Self {
-            text_boxes: vec![TextBox::filling(size, text)],
+            elements: vec![Element::Text(TextBox::filling(size, text))],
         }
+    }
+
+    /// The slide's text boxes, back to front.
+    pub fn text_boxes(&self) -> impl Iterator<Item = &TextBox> {
+        self.elements.iter().filter_map(|element| match element {
+            Element::Text(text_box) => Some(text_box),
+            Element::Rectangle(_) => None,
+        })
     }
 
     /// All the slide's text, box after box, separated by line breaks. Used
     /// for search and for labels where there is no image yet.
     pub fn text(&self) -> String {
-        self.text_boxes
-            .iter()
+        self.text_boxes()
             .map(|text_box| text_box.text.as_str())
             .filter(|text| !text.is_empty())
             .collect::<Vec<_>>()
@@ -243,31 +400,20 @@ impl Slide {
 
     /// The slide as it should look on slides of size `to`, when it was made
     /// for `from`: positions and sizes are stretched to match, and font
-    /// sizes follow the smaller of the two stretches so text still fits.
+    /// sizes, outlines and corners follow the smaller of the two stretches
+    /// so text still fits.
     pub fn scaled(&self, from: SlideSize, to: SlideSize) -> Self {
         if from == to || from.width == 0 || from.height == 0 {
             return self.clone();
         }
         let scale_x = f64::from(to.width) / f64::from(from.width);
         let scale_y = f64::from(to.height) / f64::from(from.height);
-        let scale_font = scale_x.min(scale_y);
-        let scale = |value: f64, by: f64| (value * by).round();
+        let scale = scale_x.min(scale_y);
         Self {
-            text_boxes: self
-                .text_boxes
+            elements: self
+                .elements
                 .iter()
-                .map(|text_box| TextBox {
-                    x: scale(f64::from(text_box.x), scale_x) as i32,
-                    y: scale(f64::from(text_box.y), scale_y) as i32,
-                    width: (scale(f64::from(text_box.width), scale_x) as u32).max(1),
-                    height: (scale(f64::from(text_box.height), scale_y) as u32).max(1),
-                    text: text_box.text.clone(),
-                    style: TextStyle {
-                        font_size: (scale(f64::from(text_box.style.font_size), scale_font) as u32)
-                            .max(1),
-                        ..text_box.style.clone()
-                    },
-                })
+                .map(|element| element.scaled(scale_x, scale_y, scale))
                 .collect(),
         }
     }
@@ -492,8 +638,8 @@ mod tests {
             slides: vec![Slide::from_text("Line", SlideSize::WIDESCREEN)],
         };
         let item = song.to_item(SlideSize::STANDARD);
-        assert_eq!(item.slides[0].text_boxes[0].width, 1296);
-        assert_eq!(item.slides[0].text_boxes[0].height, 972);
+        let frame = item.slides[0].elements[0].frame();
+        assert_eq!((frame.width, frame.height), (1296, 972));
     }
 
     #[test]
@@ -505,13 +651,20 @@ mod tests {
     #[test]
     fn a_text_slide_fills_the_slide_inside_the_margin() {
         let slide = Slide::from_text("Hi", SlideSize::WIDESCREEN);
-        let text_box = &slide.text_boxes[0];
-        assert_eq!((text_box.x, text_box.y), (96, 54));
-        assert_eq!((text_box.width, text_box.height), (1728, 972));
+        let text_box = slide.text_boxes().next().expect("one box");
+        assert_eq!(
+            text_box.frame,
+            Frame {
+                x: 96,
+                y: 54,
+                width: 1728,
+                height: 972
+            }
+        );
         assert_eq!(text_box.style.font_size, 108);
         assert_eq!(text_box.style.font_family, DEFAULT_FONT_FAMILY);
-        assert!(text_box.style.shrink_to_fit);
-        assert_eq!(text_box.style.color, Rgb::WHITE);
+        assert!(!text_box.style.autosize);
+        assert_eq!(text_box.style.color, Color::WHITE);
         assert_eq!(text_box.style.alignment, TextAlignment::Center);
     }
 
@@ -519,9 +672,16 @@ mod tests {
     fn scaling_stretches_boxes_and_keeps_text_fitting() {
         let slide = Slide::from_text("Hi", SlideSize::WIDESCREEN);
         let scaled = slide.scaled(SlideSize::WIDESCREEN, SlideSize::STANDARD);
-        let text_box = &scaled.text_boxes[0];
-        assert_eq!((text_box.x, text_box.y), (72, 54));
-        assert_eq!((text_box.width, text_box.height), (1296, 972));
+        let text_box = scaled.text_boxes().next().expect("one box");
+        assert_eq!(
+            text_box.frame,
+            Frame {
+                x: 72,
+                y: 54,
+                width: 1296,
+                height: 972
+            }
+        );
         // 1440/1920 = 0.75 is the smaller stretch.
         assert_eq!(text_box.style.font_size, 81);
         assert_eq!(
@@ -534,18 +694,50 @@ mod tests {
     fn slide_text_joins_boxes() {
         let size = SlideSize::default();
         let mut slide = Slide::from_text("One", size);
-        slide.text_boxes.push(TextBox::filling(size, ""));
-        slide.text_boxes.push(TextBox::filling(size, "Two"));
+        slide
+            .elements
+            .push(Element::Rectangle(Rectangle::new_on(size)));
+        slide
+            .elements
+            .push(Element::Text(TextBox::filling(size, "")));
+        slide
+            .elements
+            .push(Element::Text(TextBox::filling(size, "Two")));
         assert_eq!(slide.text(), "One\nTwo");
     }
 
     #[test]
     fn colours_read_and_write_hex() {
-        assert_eq!(Rgb::new(0x3B, 0x6B, 0xFF).to_hex(), "#3B6BFF");
-        assert_eq!(Rgb::from_hex(" #3b6bff "), Some(Rgb::new(0x3B, 0x6B, 0xFF)));
-        assert_eq!(Rgb::from_hex("FFFFFF"), Some(Rgb::WHITE));
-        assert_eq!(Rgb::from_hex("#FFF"), None);
-        assert_eq!(Rgb::from_hex("#GGGGGG"), None);
-        assert_eq!(Rgb::from_hex("#ÄÄÄ"), None);
+        assert_eq!(Color::rgb(0x3B, 0x6B, 0xFF).to_hex(), "#3B6BFF");
+        assert_eq!(Color::rgba(0x3B, 0x6B, 0xFF, 0x80).to_hex(), "#3B6BFF80");
+        assert_eq!(
+            Color::from_hex(" #3b6bff "),
+            Some(Color::rgb(0x3B, 0x6B, 0xFF))
+        );
+        assert_eq!(
+            Color::from_hex("3b6bff80"),
+            Some(Color::rgba(0x3B, 0x6B, 0xFF, 0x80))
+        );
+        assert_eq!(Color::from_hex("FFFFFF"), Some(Color::WHITE));
+        assert_eq!(Color::from_hex("#FFF"), None);
+        assert_eq!(Color::from_hex("#FFFFFFF"), None);
+        assert_eq!(Color::from_hex("#GGGGGG"), None);
+        assert_eq!(Color::from_hex("#ÄÄÄ"), None);
+    }
+
+    #[test]
+    fn scaling_shrinks_outlines_and_corners_too() {
+        let mut rectangle = Rectangle::new_on(SlideSize::WIDESCREEN);
+        rectangle.stroke_width = 10;
+        rectangle.corner_radius = 40;
+        let slide = Slide {
+            elements: vec![Element::Rectangle(rectangle)],
+        };
+        let scaled = slide.scaled(SlideSize::WIDESCREEN, SlideSize::STANDARD);
+        let Element::Rectangle(scaled) = &scaled.elements[0] else {
+            panic!("still a rectangle");
+        };
+        assert_eq!((scaled.stroke_width, scaled.corner_radius), (8, 30));
+        assert_eq!(scaled.frame.width, 576);
     }
 }

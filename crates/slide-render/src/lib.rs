@@ -19,13 +19,14 @@
 //!
 //! - A slide is designed at its [`SlideSize`]. It is scaled to fit the
 //!   image, and if the shapes differ, the rest is black bars (ADR-0009).
-//! - Each [`TextBox`] is laid out with `cosmic-text` in its own style and
-//!   drawn into a `tiny-skia` pixmap, centred top to bottom in its box, and
-//!   clipped to the slide.
-//! - **Shrink to fit:** the largest whole size, up to the box's font size,
-//!   at which the typed lines fit the box without wrapping. If that would go
-//!   below a quarter of the font size, lines wrap at word boundaries; if even
-//!   that doesn't fit, the text overflows evenly above and below.
+//! - Elements are drawn back to front into a `tiny-skia` pixmap and clipped
+//!   to the slide. A [`TextBox`] is laid out with `cosmic-text` in its own
+//!   style, centred top to bottom in its box; at a fixed size long lines wrap
+//!   and too much text overflows evenly above and below. A
+//!   [`Rectangle`] is filled, then outlined inside its
+//!   frame (solid, dashed or dotted, with rounded corners).
+//! - **Autosize:** the largest whole size at which the text fits its box,
+//!   preferring to keep typed lines unwrapped (ADR-0010).
 //! - **Fonts:** a set of OFL fonts is compiled in ([`BUNDLED_FAMILIES`]).
 //!   System fonts are loaded only when a slide asks for a family that isn't
 //!   bundled, once per renderer. A family that can't be found is drawn in
@@ -36,17 +37,23 @@ use cosmic_text::{
     Align, Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, Style, SwashCache,
     UnderlineStyle, Weight, Wrap, fontdb,
 };
-use model::{Slide, SlideSize, TextAlignment, TextBox, TextStyle};
+use model::{Element, Rectangle, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox, TextStyle};
 use std::sync::Arc;
 
 mod fonts;
 
 pub use fonts::{BUNDLED_FAMILIES, DEFAULT_FAMILY, is_bundled};
 
-/// With shrink to fit, text is never drawn smaller than this fraction of
-/// the box's font size. Smaller is unreadable from the back of a room, so
-/// longer text overflows instead.
-const MIN_SHRINK_FRACTION: f32 = 0.25;
+/// Autosize keeps typed lines unwrapped unless wrapping allows text more
+/// than twice as large.
+const PREFER_TYPED_LINES: f32 = 0.5;
+
+/// Length of one dash of a dashed outline, and the gap after it, in
+/// outline widths.
+const DASH: [f32; 2] = [3.0, 2.0];
+
+/// How far apart the dots of a dotted outline are, in outline widths.
+const DOT_SPACING: f32 = 2.0;
 
 /// Line height as a multiple of the font size.
 const LINE_HEIGHT_SCALE: f32 = 1.2;
@@ -172,9 +179,9 @@ impl SlideRenderer {
         self.render_except(slide, slide_size, width, height, None)
     }
 
-    /// Like [`render`](Self::render), but leaves out the text box at index
-    /// `hidden` (the slide editor draws that one itself while it is being
-    /// typed into).
+    /// Like [`render`](Self::render), but leaves out the element at index
+    /// `hidden` (the slide editor draws the text box being typed into
+    /// itself).
     pub fn render_except(
         &mut self,
         slide: &Slide,
@@ -194,11 +201,23 @@ impl SlideRenderer {
             right: (placement.left + slide_size.width as f32 * placement.scale).round() as i32,
             bottom: (placement.top + slide_size.height as f32 * placement.scale).round() as i32,
         };
-        for (index, text_box) in slide.text_boxes.iter().enumerate() {
-            if Some(index) == hidden || text_box.text.is_empty() {
+        // Shapes are clipped to the slide with a mask, made only if needed.
+        let mut shape_clip = None;
+        for (index, element) in slide.elements.iter().enumerate() {
+            if Some(index) == hidden {
                 continue;
             }
-            self.draw_text_box(text_box, placement, slide_clip, &mut pixmap);
+            match element {
+                Element::Text(text_box) if text_box.text.is_empty() => {}
+                Element::Text(text_box) => {
+                    self.draw_text_box(text_box, placement, slide_clip, &mut pixmap);
+                }
+                Element::Rectangle(rectangle) => {
+                    let mask =
+                        shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                    draw_rectangle(rectangle, placement, mask.as_ref(), &mut pixmap);
+                }
+            }
         }
 
         Ok(RenderedSlide {
@@ -208,26 +227,26 @@ impl SlideRenderer {
         })
     }
 
-    /// The font size each text box of `slide` is drawn at, in slide pixels.
-    /// It differs from the box's own size only when shrink to fit made the
-    /// text smaller. The slide editor types at this size.
+    /// The font size each element of `slide` is drawn at, in slide pixels:
+    /// a text box's own size, or with Autosize the size that fills its box.
+    /// 0 for elements that aren't text. The slide editor types at this size.
     pub fn fitted_font_sizes(&mut self, slide: &Slide) -> Vec<u32> {
         slide
-            .text_boxes
+            .elements
             .iter()
-            .map(|text_box| {
-                if !text_box.style.shrink_to_fit {
-                    return text_box.style.font_size;
+            .map(|element| match element {
+                Element::Text(text_box) if text_box.style.autosize => {
+                    let family = self.resolve_family(&text_box.style.font_family);
+                    let (size, _) = self.autosize(
+                        text_box,
+                        &family,
+                        text_box.frame.width as f32,
+                        text_box.frame.height as f32,
+                    );
+                    size as u32
                 }
-                let family = self.resolve_family(&text_box.style.font_family);
-                let (size, _) = self.fit(
-                    text_box,
-                    &family,
-                    text_box.width as f32,
-                    text_box.height as f32,
-                    text_box.style.font_size as f32,
-                );
-                size as u32
+                Element::Text(text_box) => text_box.style.font_size,
+                Element::Rectangle(_) => 0,
             })
             .collect()
     }
@@ -279,6 +298,7 @@ impl SlideRenderer {
             (0, 0),
             clip,
             Color::rgb(0xFF, 0xFF, 0xFF),
+            0xFF,
         );
 
         Ok(RenderedSlide {
@@ -297,27 +317,21 @@ impl SlideRenderer {
         pixmap: &mut tiny_skia::Pixmap,
     ) {
         let scale = placement.scale;
-        let box_width = text_box.width as f32 * scale;
-        let box_height = text_box.height as f32 * scale;
+        let frame = text_box.frame;
+        let box_width = frame.width as f32 * scale;
+        let box_height = frame.height as f32 * scale;
         let family = self.resolve_family(&text_box.style.font_family);
-        let font_size = text_box.style.font_size as f32 * scale;
 
-        let mut buffer = if text_box.style.shrink_to_fit {
-            self.fit(text_box, &family, box_width, box_height, font_size)
-                .1
+        let mut buffer = if text_box.style.autosize {
+            self.autosize(text_box, &family, box_width, box_height).1
         } else {
-            self.layout(text_box, &family, font_size, box_width, Wrap::Word)
+            let size = text_box.style.font_size as f32 * scale;
+            self.layout(text_box, &family, size, box_width, Wrap::WordOrGlyph)
         };
-        if text_box.style.shrink_to_fit && !fits(&buffer, box_width, box_height) {
-            // Even the smallest size is too big: allow breaking inside words.
-            let size = buffer.metrics().font_size;
-            buffer = self.layout(text_box, &family, size, box_width, Wrap::WordOrGlyph);
-        }
 
-        let left = placement.left + text_box.x as f32 * scale;
-        let top = placement.top
-            + text_box.y as f32 * scale
-            + (box_height - laid_out_height(&buffer)) / 2.0;
+        let left = placement.left + frame.x as f32 * scale;
+        let top =
+            placement.top + frame.y as f32 * scale + (box_height - laid_out_height(&buffer)) / 2.0;
         let color = text_box.style.color;
         draw_buffer(
             &mut self.font_system,
@@ -326,52 +340,57 @@ impl SlideRenderer {
             (left.round() as i32, top.round() as i32),
             slide_clip,
             Color::rgb(color.red, color.green, color.blue),
+            color.alpha,
         );
     }
 
-    /// Shrink to fit: the size to draw `text_box` at in a box of
-    /// `box_width` x `box_height` pixels, at most `max_size`, and the text
-    /// laid out at that size.
+    /// Autosize: the size that makes `text_box`'s text fill a box of
+    /// `box_width` x `box_height` pixels, and the text laid out at it.
     ///
-    /// Lyrics are written with deliberate line breaks, so the first choice is
-    /// the largest size at which **every line fits on one line**. Only if that
-    /// would go below the minimum are long lines wrapped (at word boundaries).
-    /// If even that fails, the minimum is used. Whole pixels keep output
-    /// stable and limit how many glyph sizes get rasterized.
-    fn fit(
+    /// Lyrics are written with deliberate line breaks, so keeping every typed
+    /// line on one line is preferred: that size is used unless wrapping
+    /// would allow text more than twice as large. If nothing fits even at
+    /// 1 pixel, the text is laid out at 1 pixel and may break inside words.
+    /// Whole pixels keep output stable and limit how many glyph sizes get
+    /// rasterized.
+    fn autosize(
         &mut self,
         text_box: &TextBox,
         family: &str,
         box_width: f32,
         box_height: f32,
-        max_size: f32,
     ) -> (f32, Buffer) {
-        let max_size = max_size.floor().max(1.0) as u32;
-        let min_size = ((max_size as f32 * MIN_SHRINK_FRACTION).floor() as u32).max(1);
-        let size = self
-            .largest_fitting_size(
-                text_box, family, box_width, box_height, min_size, max_size, false,
-            )
-            .or_else(|| {
-                self.largest_fitting_size(
-                    text_box, family, box_width, box_height, min_size, max_size, true,
-                )
-            })
-            .unwrap_or(min_size) as f32;
+        // A line can't be taller than the box.
+        let max_size = ((box_height / LINE_HEIGHT_SCALE).floor() as u32).max(1);
+        let unwrapped =
+            self.largest_fitting_size(text_box, family, box_width, box_height, max_size, false);
+        let wrapped =
+            self.largest_fitting_size(text_box, family, box_width, box_height, max_size, true);
+        let size = match (unwrapped, wrapped) {
+            (Some(unwrapped), Some(wrapped))
+                if unwrapped as f32 >= wrapped as f32 * PREFER_TYPED_LINES =>
+            {
+                unwrapped
+            }
+            (_, Some(wrapped)) => wrapped,
+            (Some(unwrapped), None) => unwrapped,
+            (None, None) => {
+                let buffer = self.layout(text_box, family, 1.0, box_width, Wrap::WordOrGlyph);
+                return (1.0, buffer);
+            }
+        } as f32;
         let buffer = self.layout(text_box, family, size, box_width, Wrap::Word);
         (size, buffer)
     }
 
-    /// Binary search for the largest size in `min_size..=max_size` at which
-    /// the text fits the box. `None` if it doesn't fit even at `min_size`.
-    #[allow(clippy::too_many_arguments)] // All are needed; a struct would only rename them.
+    /// Binary search for the largest size in `1..=max_size` at which the
+    /// text fits the box. `None` if it doesn't fit even at 1 pixel.
     fn largest_fitting_size(
         &mut self,
         text_box: &TextBox,
         family: &str,
         box_width: f32,
         box_height: f32,
-        min_size: u32,
         max_size: u32,
         allow_wrapping: bool,
     ) -> Option<u32> {
@@ -379,11 +398,11 @@ impl SlideRenderer {
             let buffer = renderer.layout(text_box, family, size as f32, box_width, Wrap::Word);
             fits(&buffer, box_width, box_height) && (allow_wrapping || !has_wrapped_lines(&buffer))
         };
-        if !fits_at(self, min_size) {
+        if !fits_at(self, 1) {
             return None;
         }
         // Invariant: `low` fits, everything above `high` doesn't.
-        let (mut low, mut high) = (min_size, max_size);
+        let (mut low, mut high) = (1, max_size);
         while low < high {
             let middle = (low + high).div_ceil(2);
             if fits_at(self, middle) {
@@ -415,6 +434,7 @@ impl SlideRenderer {
             TextAlignment::Left => Align::Left,
             TextAlignment::Center => Align::Center,
             TextAlignment::Right => Align::Right,
+            TextAlignment::Justify => Align::Justified,
         };
         buffer.set_text(
             &text_box.text,
@@ -490,6 +510,8 @@ fn text_attrs<'a>(style: &TextStyle, family: &'a str) -> Attrs<'a> {
         } else {
             Style::Normal
         })
+        // Opaque here: cosmic-text ignores a colour's opacity for letters
+        // (but not for underlines), so `draw_buffer` applies it to both.
         .color(Color::rgb(color.red, color.green, color.blue));
     if style.underline {
         attrs = attrs.underline(UnderlineStyle::Single);
@@ -501,7 +523,8 @@ fn text_attrs<'a>(style: &TextStyle, family: &'a str) -> Attrs<'a> {
 }
 
 /// Blends the laid-out text into `pixmap` with its top-left corner at
-/// `origin`. Only pixels inside `clip` (and the pixmap) are drawn.
+/// `origin`, at `opacity` (0–255). Only pixels inside `clip` (and the
+/// pixmap) are drawn.
 fn draw_buffer(
     font_system: &mut FontSystem,
     buffer: &mut Buffer,
@@ -509,6 +532,7 @@ fn draw_buffer(
     origin: (i32, i32),
     clip: Clip,
     color: Color,
+    opacity: u8,
 ) {
     let (left, top) = origin;
     let width = pixmap.width() as i32;
@@ -529,7 +553,7 @@ fn draw_buffer(
         &mut glyph_cache,
         color,
         |x, y, rect_width, rect_height, color| {
-            let alpha = u32::from(color.a());
+            let alpha = (u32::from(color.a()) * u32::from(opacity) + 127) / 255;
             if alpha == 0 {
                 return;
             }
@@ -555,6 +579,163 @@ fn draw_buffer(
             }
         },
     );
+}
+
+/// A mask that lets drawing through only inside `clip` (the slide).
+/// `None` when the slide covers the whole image, so nothing needs clipping.
+fn clip_mask(clip: Clip, width: u32, height: u32) -> Option<tiny_skia::Mask> {
+    if clip.left <= 0 && clip.top <= 0 && clip.right >= width as i32 && clip.bottom >= height as i32
+    {
+        return None;
+    }
+    let mut mask = tiny_skia::Mask::new(width, height)?;
+    let rect = tiny_skia::Rect::from_ltrb(
+        clip.left as f32,
+        clip.top as f32,
+        clip.right as f32,
+        clip.bottom as f32,
+    )?;
+    mask.fill_path(
+        &tiny_skia::PathBuilder::from_rect(rect),
+        tiny_skia::FillRule::Winding,
+        false,
+        tiny_skia::Transform::identity(),
+    );
+    Some(mask)
+}
+
+/// Draws a rectangle: its fill, then its outline inside the frame.
+fn draw_rectangle(
+    rectangle: &Rectangle,
+    placement: Placement,
+    mask: Option<&tiny_skia::Mask>,
+    pixmap: &mut tiny_skia::Pixmap,
+) {
+    let scale = placement.scale;
+    let frame = rectangle.frame;
+    let left = placement.left + frame.x as f32 * scale;
+    let top = placement.top + frame.y as f32 * scale;
+    let width = frame.width as f32 * scale;
+    let height = frame.height as f32 * scale;
+    let radius = rectangle.corner_radius as f32 * scale;
+
+    if rectangle.fill.alpha > 0
+        && let Some(path) = rounded_rectangle(left, top, width, height, radius)
+    {
+        pixmap.fill_path(
+            &path,
+            &paint(rectangle.fill),
+            tiny_skia::FillRule::Winding,
+            tiny_skia::Transform::identity(),
+            mask,
+        );
+    }
+
+    let stroke_width = rectangle.stroke_width as f32 * scale;
+    if stroke_width <= 0.0 || rectangle.stroke_color.alpha == 0 {
+        return;
+    }
+    // The outline's centre line runs half its width inside the frame, so
+    // the whole outline stays inside.
+    let half = stroke_width / 2.0;
+    let Some(path) = rounded_rectangle(
+        left + half,
+        top + half,
+        width - stroke_width,
+        height - stroke_width,
+        (radius - half).max(0.0),
+    ) else {
+        return;
+    };
+    let (dash, line_cap) = match rectangle.stroke_style {
+        StrokeStyle::Solid => (None, tiny_skia::LineCap::Butt),
+        StrokeStyle::Dashed => (
+            tiny_skia::StrokeDash::new(DASH.map(|length| length * stroke_width).to_vec(), 0.0),
+            tiny_skia::LineCap::Butt,
+        ),
+        // Very short dashes with round ends are dots.
+        StrokeStyle::Dotted => (
+            tiny_skia::StrokeDash::new(vec![0.01, DOT_SPACING * stroke_width], 0.0),
+            tiny_skia::LineCap::Round,
+        ),
+    };
+    let stroke = tiny_skia::Stroke {
+        width: stroke_width,
+        line_cap,
+        dash,
+        ..tiny_skia::Stroke::default()
+    };
+    pixmap.stroke_path(
+        &path,
+        &paint(rectangle.stroke_color),
+        &stroke,
+        tiny_skia::Transform::identity(),
+        mask,
+    );
+}
+
+/// A rectangle path with corners rounded by `radius` (limited to half the
+/// shorter side). `None` if it has no area.
+fn rounded_rectangle(
+    left: f32,
+    top: f32,
+    width: f32,
+    height: f32,
+    radius: f32,
+) -> Option<tiny_skia::Path> {
+    if width <= 0.0 || height <= 0.0 {
+        return None;
+    }
+    let radius = radius.min(width / 2.0).min(height / 2.0).max(0.0);
+    if radius == 0.0 {
+        let rect = tiny_skia::Rect::from_xywh(left, top, width, height)?;
+        return Some(tiny_skia::PathBuilder::from_rect(rect));
+    }
+    // A quarter circle as a cubic curve: control points this far along.
+    const KAPPA: f32 = 0.552_284_8;
+    let (right, bottom) = (left + width, top + height);
+    let handle = radius * (1.0 - KAPPA);
+    let mut path = tiny_skia::PathBuilder::new();
+    path.move_to(left + radius, top);
+    path.line_to(right - radius, top);
+    path.cubic_to(
+        right - handle,
+        top,
+        right,
+        top + handle,
+        right,
+        top + radius,
+    );
+    path.line_to(right, bottom - radius);
+    path.cubic_to(
+        right,
+        bottom - handle,
+        right - handle,
+        bottom,
+        right - radius,
+        bottom,
+    );
+    path.line_to(left + radius, bottom);
+    path.cubic_to(
+        left + handle,
+        bottom,
+        left,
+        bottom - handle,
+        left,
+        bottom - radius,
+    );
+    path.line_to(left, top + radius);
+    path.cubic_to(left, top + handle, left + handle, top, left + radius, top);
+    path.close();
+    path.finish()
+}
+
+/// An anti-aliased solid paint.
+fn paint(color: model::Color) -> tiny_skia::Paint<'static> {
+    let mut paint = tiny_skia::Paint::default();
+    paint.set_color_rgba8(color.red, color.green, color.blue, color.alpha);
+    paint.anti_alias = true;
+    paint
 }
 
 /// True if no line is wider than the box and all lines fit its height.
@@ -588,15 +769,21 @@ fn laid_out_height(buffer: &Buffer) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use model::Rgb;
+    use model::{Frame, Rectangle};
 
     /// Small size keeps snapshot files tiny while still exercising layout.
     const WIDTH: u32 = 480;
     const HEIGHT: u32 = 270;
     const SIZE: SlideSize = SlideSize::WIDESCREEN;
 
+    /// A slide with `text` in one box filling the slide, with Autosize on
+    /// (the way Phase 1 drew every slide, which the old snapshots show).
+    fn autosized(text: &str) -> Slide {
+        styled(text, |style| style.autosize = true)
+    }
+
     fn render(text: &str) -> RenderedSlide {
-        render_slide(&Slide::from_text(text, SIZE))
+        render_slide(&autosized(text))
     }
 
     fn render_slide(slide: &Slide) -> RenderedSlide {
@@ -605,11 +792,21 @@ mod tests {
             .expect("valid size")
     }
 
-    /// A slide with one text box in `style`, filling the slide.
+    /// A slide with one text box filling the slide, in a changed style.
     fn styled(text: &str, change: impl FnOnce(&mut TextStyle)) -> Slide {
-        let mut slide = Slide::from_text(text, SIZE);
-        change(&mut slide.text_boxes[0].style);
-        slide
+        let mut text_box = TextBox::filling(SIZE, text);
+        change(&mut text_box.style);
+        Slide {
+            elements: vec![Element::Text(text_box)],
+        }
+    }
+
+    fn rectangle(change: impl FnOnce(&mut Rectangle)) -> Slide {
+        let mut rectangle = Rectangle::new_on(SIZE);
+        change(&mut rectangle);
+        Slide {
+            elements: vec![Element::Rectangle(rectangle)],
+        }
     }
 
     fn encode_png(image: &RenderedSlide) -> Vec<u8> {
@@ -649,7 +846,7 @@ mod tests {
     }
 
     fn fitted_size(text: &str) -> u32 {
-        SlideRenderer::new().fitted_font_sizes(&Slide::from_text(text, SIZE))[0]
+        SlideRenderer::new().fitted_font_sizes(&autosized(text))[0]
     }
 
     /// True if any pixel outside the 5% margin is not pure black.
@@ -703,7 +900,7 @@ mod tests {
 
     #[test]
     fn zero_size_is_an_error() {
-        let result = SlideRenderer::new().render(&Slide::from_text("Hi", SIZE), SIZE, 0, 100);
+        let result = SlideRenderer::new().render(&autosized("Hi"), SIZE, 0, 100);
         assert_eq!(
             result,
             Err(RenderError::InvalidSize {
@@ -721,35 +918,45 @@ mod tests {
     }
 
     #[test]
-    fn short_text_uses_the_box_font_size() {
-        assert_eq!(fitted_size("Hi"), 108);
-    }
-
-    #[test]
-    fn longer_text_gets_a_smaller_size() {
-        let short = fitted_size("Amazing grace");
+    fn autosize_fills_the_box() {
+        // One short word: as large as the box's height allows (972 / 1.2),
+        // or as wide as it allows, whichever is smaller.
+        let short = fitted_size("Hi");
+        assert!(short > 300, "{short}");
+        assert!(short <= 810, "{short}");
         let verse = "Amazing grace how sweet the sound\nThat saved a wretch like me\n\
                      I once was lost but now am found\nWas blind but now I see\n";
         let long = fitted_size(&verse.repeat(2));
-        assert!(
-            long < short,
-            "long {long} should be smaller than short {short}"
-        );
+        assert!(long < short / 3, "long {long}, short {short}");
     }
 
     #[test]
-    fn without_shrink_to_fit_the_size_stays() {
-        let slide = styled(&"word ".repeat(200), |style| style.shrink_to_fit = false);
+    fn autosize_keeps_typed_lines_unwrapped_when_it_can() {
+        let text = "Amazing grace, how sweet the sound\nThat saved a wretch like me";
+        let mut renderer = SlideRenderer::new();
+        let slide = autosized(text);
+        let size = renderer.fitted_font_sizes(&slide)[0];
+        let Element::Text(text_box) = &slide.elements[0] else {
+            panic!("a text box");
+        };
+        let buffer = renderer.layout(
+            text_box,
+            DEFAULT_FAMILY,
+            size as f32,
+            text_box.frame.width as f32,
+            Wrap::Word,
+        );
+        assert!(!has_wrapped_lines(&buffer), "wrapped at {size}px");
+    }
+
+    #[test]
+    fn without_autosize_the_size_stays() {
+        let slide = styled(&"word ".repeat(200), |_| {});
         assert_eq!(SlideRenderer::new().fitted_font_sizes(&slide), [108]);
     }
 
     #[test]
-    fn huge_text_stops_at_a_quarter_of_the_size() {
-        assert_eq!(fitted_size(&"word ".repeat(2_000)), 27);
-    }
-
-    #[test]
-    fn fitted_text_stays_inside_the_margins() {
+    fn autosized_text_stays_inside_the_margins() {
         for text in [
             "Hi",
             "Amazing grace how sweet the sound\nThat saved a wretch like me",
@@ -761,7 +968,16 @@ mod tests {
 
     #[test]
     fn a_narrower_slide_gets_black_bars() {
-        let slide = Slide::from_text("Wide words across", SlideSize::STANDARD);
+        let mut slide = Slide::from_text("Wide words across", SlideSize::STANDARD);
+        slide.elements.push(Element::Rectangle(Rectangle {
+            frame: Frame {
+                x: -500,
+                y: 0,
+                width: 3000,
+                height: 1080,
+            },
+            ..Rectangle::new_on(SlideSize::STANDARD)
+        }));
         let image = SlideRenderer::new()
             .render(&slide, SlideSize::STANDARD, WIDTH, HEIGHT)
             .expect("valid size");
@@ -772,9 +988,9 @@ mod tests {
 
     #[test]
     fn text_is_clipped_to_the_slide() {
-        let mut slide = styled("Overflowing", |style| style.shrink_to_fit = false);
-        slide.text_boxes[0].x = -2000;
-        slide.text_boxes[0].width = 6000;
+        let mut slide = styled("Overflowing", |_| {});
+        slide.elements[0].frame_mut().x = -2000;
+        slide.elements[0].frame_mut().width = 6000;
         let image = SlideRenderer::new()
             .render(&slide, SlideSize::STANDARD, WIDTH, HEIGHT)
             .expect("valid size");
@@ -783,13 +999,26 @@ mod tests {
 
     #[test]
     fn text_has_its_colour() {
-        let slide = styled("Red", |style| style.color = Rgb::new(255, 0, 0));
+        let slide = styled("Red", |style| style.color = model::Color::rgb(255, 0, 0));
         let image = render_slide(&slide);
         assert!(lit(&image).count() > 0);
         assert!(lit(&image).all(|(x, y)| {
             let [red, green, blue, _] = pixel(&image, x, y);
             red > 0 && green == 0 && blue == 0
         }));
+    }
+
+    #[test]
+    fn see_through_text_is_dimmer() {
+        let solid = render_slide(&styled("Glass", |_| {}));
+        let half = render_slide(&styled("Glass", |style| {
+            style.color = model::Color::rgba(255, 255, 255, 128);
+        }));
+        let (solid, half) = (ink(&solid), ink(&half));
+        assert!(
+            half < solid * 6 / 10 && half > solid * 4 / 10,
+            "{half} vs {solid}"
+        );
     }
 
     #[test]
@@ -828,6 +1057,27 @@ mod tests {
     }
 
     #[test]
+    fn justify_stretches_wrapped_lines_to_both_edges() {
+        let text = "These words are long enough that they have to wrap onto more than one \
+                    line of the slide at this size, so justify shows";
+        let rightmost = |alignment| {
+            let image = render_slide(&styled(text, |style| style.alignment = alignment));
+            // The first line only: the top third of the text.
+            let top = lit(&image).map(|(_, y)| y).min().expect("drawn");
+            lit(&image)
+                .filter(|(_, y)| *y < top + 10)
+                .map(|(x, _)| x)
+                .max()
+                .expect("drawn")
+        };
+        let left = rightmost(TextAlignment::Left);
+        let justified = rightmost(TextAlignment::Justify);
+        assert!(justified > left, "{justified} vs {left}");
+        // The box ends at 95% of 480 = 456 pixels.
+        assert!(justified >= 450, "{justified}");
+    }
+
+    #[test]
     fn every_bundled_family_draws_differently() {
         let images: Vec<RenderedSlide> = BUNDLED_FAMILIES
             .iter()
@@ -852,24 +1102,91 @@ mod tests {
         let missing = render_slide(&styled("Grace", |style| {
             style.font_family = "No Such Font Family 123".into()
         }));
-        assert_eq!(missing, render("Grace"));
+        assert_eq!(missing, render_slide(&styled("Grace", |_| {})));
     }
 
     #[test]
-    fn a_hidden_box_is_left_out() {
-        let mut slide = Slide::from_text("Shown", SIZE);
-        slide.text_boxes.push(TextBox {
-            y: 0,
-            height: 200,
-            ..TextBox::filling(SIZE, "Hidden")
-        });
+    fn a_hidden_element_is_left_out() {
+        let mut slide = styled("Shown", |_| {});
+        slide
+            .elements
+            .push(Element::Rectangle(Rectangle::new_on(SIZE)));
         let mut renderer = SlideRenderer::new();
         let all = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("drawn");
         let without = renderer
             .render_except(&slide, SIZE, WIDTH, HEIGHT, Some(1))
             .expect("drawn");
-        assert_eq!(without, render("Shown"));
+        assert_eq!(without, render_slide(&styled("Shown", |_| {})));
         assert_ne!(all, without);
+    }
+
+    #[test]
+    fn rectangles_are_filled_with_their_colour() {
+        let image = render_slide(&rectangle(|_| {}));
+        // The middle of the slide is inside the 40% x 30% rectangle.
+        assert_eq!(
+            pixel(&image, WIDTH / 2, HEIGHT / 2),
+            [0x3B, 0x6B, 0xFF, 255]
+        );
+        assert_eq!(pixel(&image, 5, 5)[..3], [0, 0, 0]);
+        // 40% x 30% of the image is lit.
+        let area = lit(&image).count() as f32 / (WIDTH * HEIGHT) as f32;
+        assert!((0.11..0.13).contains(&area), "{area}");
+    }
+
+    #[test]
+    fn a_see_through_fill_blends_and_no_fill_draws_nothing() {
+        let half = render_slide(&rectangle(|rectangle| {
+            rectangle.fill = model::Color::rgba(255, 255, 255, 128);
+        }));
+        let [red, ..] = pixel(&half, WIDTH / 2, HEIGHT / 2);
+        assert!((120..=136).contains(&red), "{red}");
+        let none = render_slide(&rectangle(|rectangle| {
+            rectangle.fill = model::Color::rgba(255, 255, 255, 0);
+        }));
+        assert_eq!(lit(&none).count(), 0);
+    }
+
+    #[test]
+    fn outlines_are_drawn_inside_in_each_style() {
+        let outline = |style| {
+            render_slide(&rectangle(|rectangle| {
+                rectangle.fill = model::Color::rgba(0, 0, 0, 0);
+                rectangle.stroke_width = 16;
+                rectangle.stroke_style = style;
+            }))
+        };
+        let solid = outline(StrokeStyle::Solid);
+        let dashed = outline(StrokeStyle::Dashed);
+        let dotted = outline(StrokeStyle::Dotted);
+        // The rectangle spans x 144..336 in the image; the outline stays
+        // inside it, and the middle stays empty.
+        assert!(lit(&solid).all(|(x, _)| (144..336).contains(&x)));
+        assert_eq!(pixel(&solid, WIDTH / 2, HEIGHT / 2)[..3], [0, 0, 0]);
+        assert!(ink(&solid) > ink(&dashed), "dashes leave gaps");
+        assert!(ink(&dashed) > ink(&dotted), "dots are smaller");
+        assert!(ink(&dotted) > 0, "dots are drawn");
+    }
+
+    #[test]
+    fn rounded_corners_cut_off_the_corner_pixels() {
+        let square = render_slide(&rectangle(|_| {}));
+        let rounded = render_slide(&rectangle(|rectangle| rectangle.corner_radius = 100));
+        // The top-left corner of the rectangle in the image is (144, 94).
+        assert_ne!(pixel(&square, 145, 95)[..3], [0, 0, 0]);
+        assert_eq!(pixel(&rounded, 145, 95)[..3], [0, 0, 0]);
+        assert!(ink(&rounded) < ink(&square));
+    }
+
+    #[test]
+    fn rectangles_are_drawn_in_order() {
+        let mut slide = rectangle(|_| {});
+        slide.elements.push(Element::Rectangle(Rectangle {
+            fill: model::Color::rgb(255, 0, 0),
+            ..Rectangle::new_on(SIZE)
+        }));
+        let image = render_slide(&slide);
+        assert_eq!(pixel(&image, WIDTH / 2, HEIGHT / 2), [255, 0, 0, 255]);
     }
 
     #[test]
@@ -908,12 +1225,24 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_single_line() {
+    fn snapshot_fixed_size_verse() {
+        insta::assert_binary_snapshot!(
+            ".png",
+            encode_png(&render_slide(&styled(
+                "Amazing grace, how sweet the sound\nThat saved a wretch like me\n\
+                 I once was lost, but now am found\nWas blind, but now I see",
+                |style| style.font_size = 80,
+            )))
+        );
+    }
+
+    #[test]
+    fn snapshot_autosize_single_line() {
         insta::assert_binary_snapshot!(".png", encode_png(&render("Amazing Grace")));
     }
 
     #[test]
-    fn snapshot_verse() {
+    fn snapshot_autosize_verse() {
         insta::assert_binary_snapshot!(
             ".png",
             encode_png(&render(
@@ -924,7 +1253,7 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_long_line_wraps() {
+    fn snapshot_autosize_long_line_wraps() {
         insta::assert_binary_snapshot!(
             ".png",
             encode_png(&render(
@@ -935,41 +1264,68 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_overflow_at_minimum_size() {
-        insta::assert_binary_snapshot!(".png", encode_png(&render(&"overflow ".repeat(300))));
-    }
-
-    #[test]
-    fn snapshot_styled_boxes_on_a_4_3_slide() {
+    fn snapshot_elements_on_a_4_3_slide() {
         let size = SlideSize::STANDARD;
         let mut slide = Slide::default();
+        slide.elements.push(Element::Rectangle(Rectangle {
+            frame: Frame {
+                x: 40,
+                y: 40,
+                width: 1360,
+                height: 1000,
+            },
+            fill: model::Color::rgba(0x3B, 0x6B, 0xFF, 0x40),
+            stroke_width: 12,
+            stroke_style: StrokeStyle::Dashed,
+            stroke_color: model::Color::rgb(0x8B, 0x5C, 0xF6),
+            corner_radius: 60,
+        }));
         let mut title = TextBox {
-            x: 80,
-            y: 60,
-            width: 1280,
-            height: 300,
+            frame: Frame {
+                x: 120,
+                y: 100,
+                width: 1200,
+                height: 260,
+            },
             ..TextBox::filling(size, "Montserrat Black")
         };
         title.style.font_family = "Montserrat".into();
         title.style.weight = 900;
-        title.style.color = Rgb::new(0x8B, 0x5C, 0xF6);
+        title.style.autosize = true;
         title.style.alignment = TextAlignment::Left;
-        slide.text_boxes.push(title);
+        slide.elements.push(Element::Text(title));
         let mut body = TextBox {
-            x: 80,
-            y: 420,
-            width: 1280,
-            height: 600,
-            ..TextBox::filling(size, "Lora italic, underlined\nand struck through")
+            frame: Frame {
+                x: 120,
+                y: 420,
+                width: 1200,
+                height: 560,
+            },
+            ..TextBox::filling(
+                size,
+                "Lora italic, underlined and struck through, justified across the box",
+            )
         };
         body.style.font_family = "Lora".into();
         body.style.italic = true;
         body.style.underline = true;
         body.style.strikethrough = true;
-        body.style.shrink_to_fit = false;
         body.style.font_size = 80;
-        body.style.alignment = TextAlignment::Right;
-        slide.text_boxes.push(body);
+        body.style.alignment = TextAlignment::Justify;
+        slide.elements.push(Element::Text(body));
+        slide.elements.push(Element::Rectangle(Rectangle {
+            frame: Frame {
+                x: 1240,
+                y: 960,
+                width: 120,
+                height: 60,
+            },
+            fill: model::Color::rgba(0, 0, 0, 0),
+            stroke_width: 8,
+            stroke_style: StrokeStyle::Dotted,
+            stroke_color: model::Color::WHITE,
+            corner_radius: 30,
+        }));
         let image = SlideRenderer::new()
             .render(&slide, size, WIDTH, HEIGHT)
             .expect("drawn");

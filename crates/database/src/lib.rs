@@ -17,14 +17,17 @@
 //!
 //! ## Schema
 //!
-//! Version 2, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 3, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
 //! - 1: the first library (ADR-0008).
 //! - 2: songs have a slide size, and slides are styled text boxes
-//!   (ADR-0009). Upgrading from 1 **empties the songs table**: before 1.0
-//!   old song data isn't converted. Displays, settings and categories stay.
+//!   (ADR-0009).
+//! - 3: slides are lists of elements: text boxes and rectangles (ADR-0010).
+//!
+//! Upgrading from an older version **empties the songs table**: before 1.0
+//! old song data isn't converted. Displays, settings and categories stay.
 
 use model::{LibrarySong, Slide, SlideSize, title_key};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -35,7 +38,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -241,6 +244,9 @@ impl Database {
         if version < 2 {
             self.upgrade_to_version_2()?;
         }
+        if version < 3 {
+            self.upgrade_to_version_3()?;
+        }
         Ok(())
     }
 
@@ -295,9 +301,17 @@ impl Database {
         Ok(())
     }
 
-    /// Version 2: a slide size per song. Old songs are removed rather than
-    /// converted (no old data is kept before 1.0, ADR-0009).
-    fn upgrade_to_version_2(&self) -> Result<(), DbError> {
+    /// Version 3: slides are lists of elements. Songs saved in the version 2
+    /// slide format are removed rather than converted (before 1.0).
+    fn upgrade_to_version_3(&self) -> Result<(), DbError> {
+        self.remove_old_songs()?;
+        self.connection
+            .execute_batch("BEGIN; DELETE FROM songs; PRAGMA user_version = 3; COMMIT;")?;
+        Ok(())
+    }
+
+    /// Logs how many songs an upgrade is about to remove.
+    fn remove_old_songs(&self) -> Result<(), DbError> {
         let removed = self
             .connection
             .query_row("SELECT COUNT(*) FROM songs", [], |row| row.get::<_, i64>(0))?;
@@ -307,6 +321,13 @@ impl Database {
                 "library songs from an older test version were removed"
             );
         }
+        Ok(())
+    }
+
+    /// Version 2: a slide size per song. Old songs are removed rather than
+    /// converted (no old data is kept before 1.0, ADR-0009).
+    fn upgrade_to_version_2(&self) -> Result<(), DbError> {
+        self.remove_old_songs()?;
         self.connection.execute_batch(
             "BEGIN;
              DELETE FROM songs;
@@ -1185,7 +1206,9 @@ mod tests {
             panic!("should be new");
         };
         let mut slide = Slide::from_text("brand new words", SlideSize::STANDARD);
-        slide.text_boxes[0].style.weight = 700;
+        if let model::Element::Text(text_box) = &mut slide.elements[0] {
+            text_box.style.weight = 700;
+        }
         database
             .save_song_slides(id, SlideSize::STANDARD, std::slice::from_ref(&slide))
             .expect("saves");
@@ -1209,7 +1232,7 @@ mod tests {
     }
 
     #[test]
-    fn upgrading_from_version_1_empties_the_songs_only() {
+    fn upgrading_from_an_older_version_empties_the_songs_only() {
         let folder = std::env::temp_dir().join(format!("opdb-upgrade-test-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("temp folder");
         let path = folder.join(FILE_NAME);

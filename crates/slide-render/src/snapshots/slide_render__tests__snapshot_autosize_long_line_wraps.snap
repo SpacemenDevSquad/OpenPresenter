@@ -1,0 +1,6 @@
+---
+source: crates/slide-render/src/lib.rs
+expression: "encode_png(&render(\"This single line is far too long to fit across the slide at the \\\n                 largest size, so it has to wrap onto several lines and shrink\"))"
+extension: png
+snapshot_kind: binary
+---

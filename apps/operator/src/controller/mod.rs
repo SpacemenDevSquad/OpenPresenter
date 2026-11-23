@@ -11,6 +11,8 @@
 
 mod editor;
 mod items;
+
+pub use editor::{ColorTarget, Reorder};
 mod library;
 
 use crate::connection::{Link, LinkEvent};
