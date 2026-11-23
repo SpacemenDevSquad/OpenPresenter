@@ -103,6 +103,9 @@ export global Editor {
     in-out property <bool> autosize;
     // 0 = 100 (thin) … 8 = 900 (black).
     in-out property <int> weight-index;
+    // Which of the nine weights the selected font(s) have; the others are
+    // greyed out.
+    in property <[bool]> weights-available: [true, true, true, true, true, true, true, true, true];
     in property <bool> italic;
     in property <bool> underline;
     in property <bool> strikethrough;
@@ -276,6 +279,84 @@ component Section inherits VerticalLayout {
 component Divider inherits Rectangle {
     height: 1px;
     background: Theme.line;
+}
+
+// The weight: a dropdown of the nine weights, with those the font doesn't
+// have greyed out (picking one would make the text fall back to another
+// font).
+component WeightPicker inherits Rectangle {
+    property <[string]> names: ["Thin", "Extra Light", "Light", "Regular", "Medium", "Semibold", "Bold", "Extra Bold", "Black"];
+    height: 32px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.surface-raised.brighter(0.2) : Theme.surface-raised;
+    border-width: 1px;
+    border-color: Theme.line;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Text {
+            text: Editor.weight-index < 0 ? "Mixed" : root.names[Editor.weight-index];
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Rectangle {
+            width: 12px;
+            horizontal-stretch: 0;
+            Path {
+                width: 12px;
+                height: 7px;
+                commands: "M 1 1 L 6 6 L 11 1";
+                stroke: Theme.muted-text;
+                stroke-width: 1.5px;
+                fill: transparent;
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { popup.show(); }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: parent.height + 4px;
+        width: root.width;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.surface-raised;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.line;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: #00000080;
+        }
+        VerticalLayout {
+            padding: 6px;
+            for name[index] in root.names: Rectangle {
+                height: 28px;
+                border-radius: 4px;
+                property <bool> available: Editor.weights-available[index];
+                background: index == Editor.weight-index ? Theme.accent-soft
+                    : self.available && row-touch.has-hover ? Theme.surface.brighter(0.3) : transparent;
+                Text {
+                    x: 8px;
+                    text: name;
+                    color: parent.available ? Theme.text : Theme.muted-text.with-alpha(0.4);
+                    vertical-alignment: center;
+                }
+                row-touch := TouchArea {
+                    enabled: parent.available;
+                    clicked => {
+                        Editor.weight-index = index;
+                        Editor.set-weight((index + 1) * 100);
+                        popup.close();
+                    }
+                }
+            }
+        }
+    }
 }
 
 // The font: a dropdown showing the current font (in that font). It opens a
@@ -938,11 +1019,7 @@ export component SlideEditor inherits Rectangle {
                                 }
                                 FieldRow {
                                     label: "Weight";
-                                    ComboBox {
-                                        model: ["Thin", "Extra Light", "Light", "Regular", "Medium", "Semibold", "Bold", "Extra Bold", "Black"];
-                                        current-index <=> Editor.weight-index;
-                                        selected => { Editor.set-weight((self.current-index + 1) * 100); }
-                                    }
+                                    WeightPicker { }
                                 }
                                 FieldRow {
                                     label: "Style";

@@ -94,9 +94,10 @@ pub(super) struct EditorState {
     /// The elements shown. Rows are updated in place, so an element being
     /// dragged or typed into isn't rebuilt under the mouse.
     elements: Rc<VecModel<EditorElement>>,
-    /// The system's font families, once listed (on a background thread
-    /// the first time the Edit tab opens).
-    system_fonts: Option<Vec<String>>,
+    /// Every font family (bundled first, then the system's) with the
+    /// weights it has, once listed on a background thread the first time
+    /// the Edit tab opens.
+    font_families: Option<Vec<slide_render::FontFamily>>,
     loading_fonts: bool,
     /// What's typed in the font search box.
     font_query: String,
@@ -113,7 +114,7 @@ impl Default for EditorState {
             serial: 0,
             fitted: Vec::new(),
             elements: Rc::new(VecModel::default()),
-            system_fonts: None,
+            font_families: None,
             loading_fonts: false,
             font_query: String::new(),
         }
@@ -125,29 +126,28 @@ impl Controller {
     // From the UI
     // ---------------------------------------------------------------------
 
-    /// The Edit tab was opened. Starts listing system fonts (once).
+    /// The Edit tab was opened. Starts listing fonts and their weights
+    /// (once).
     pub fn editor_opened(&mut self) {
-        if self.editor.system_fonts.is_none() && !self.editor.loading_fonts {
+        if self.editor.font_families.is_none() && !self.editor.loading_fonts {
             self.editor.loading_fonts = true;
             let started = std::time::Instant::now();
             let spawned = std::thread::Builder::new()
                 .name("system-fonts".into())
                 .spawn(move || {
-                    let families = slide_render::system_font_families();
+                    let families = slide_render::font_families();
                     tracing::debug!(
                         families = families.len(),
                         elapsed_ms = started.elapsed().as_millis() as u64,
-                        "listed system fonts"
+                        "listed fonts and their weights"
                     );
                     let _ = slint::invoke_from_event_loop(move || {
-                        crate::with_controller(|controller| {
-                            controller.system_fonts_listed(families)
-                        });
+                        crate::with_controller(|controller| controller.fonts_listed(families));
                     });
                 });
             if let Err(error) = spawned {
                 tracing::error!(%error, "could not start listing system fonts");
-                self.editor.system_fonts = Some(Vec::new());
+                self.editor.font_families = Some(Vec::new());
                 self.editor.loading_fonts = false;
             }
         }
@@ -163,8 +163,8 @@ impl Controller {
         }
     }
 
-    fn system_fonts_listed(&mut self, families: Vec<String>) {
-        self.editor.system_fonts = Some(families);
+    fn fonts_listed(&mut self, families: Vec<slide_render::FontFamily>) {
+        self.editor.font_families = Some(families);
         self.editor.loading_fonts = false;
         self.show_editor_elements();
         self.show_editor_toolbar();
@@ -403,9 +403,16 @@ impl Controller {
         self.show_editor_fonts();
     }
 
-    /// A font was chosen.
+    /// A font was chosen. A weight the new font doesn't have becomes the
+    /// nearest one it does, so the text never falls back to another font.
     pub fn editor_set_font(&mut self, family: &str) {
-        self.change_text_style(|style| family.clone_into(&mut style.font_family));
+        let weights = self.font_weights(family);
+        self.change_text_style(|style| {
+            family.clone_into(&mut style.font_family);
+            if let Some(weights) = &weights {
+                style.weight = slide_render::nearest_weight(weights, style.weight);
+            }
+        });
     }
 
     /// The font size field changed.
@@ -987,6 +994,17 @@ impl Controller {
             editor.set_weight_index(
                 weight.map_or(-1, |weight| (i32::from(weight) / 100 - 1).clamp(0, 8)),
             );
+            // Weights every selected box's font has; the others are greyed
+            // out. Until the fonts are listed, all of them.
+            let available: Vec<bool> = (1..=9u16)
+                .map(|step| {
+                    texts.iter().all(|(_, text_box)| {
+                        self.font_weights(&text_box.style.font_family)
+                            .is_none_or(|weights| weights.contains(&(step * 100)))
+                    })
+                })
+                .collect();
+            editor.set_weights_available(ModelRc::new(VecModel::from(available)));
             let flag = |name: &'static str, value: Option<bool>, mixed: &mut Vec<&str>| {
                 if value.is_none() {
                     mixed.push(name);
@@ -1090,11 +1108,13 @@ impl Controller {
         };
         let editor = ui.global::<Editor>();
         let query = self.editor.font_query.to_lowercase();
-        let system = self.editor.system_fonts.as_deref().unwrap_or_default();
-        let fonts: Vec<slint::SharedString> = slide_render::BUNDLED_FAMILIES
-            .iter()
-            .copied()
-            .chain(system.iter().map(String::as_str))
+        // Until the fonts are listed, only the bundled ones are offered.
+        let names: Vec<&str> = match &self.editor.font_families {
+            Some(families) => families.iter().map(|family| family.name.as_str()).collect(),
+            None => slide_render::BUNDLED_FAMILIES.to_vec(),
+        };
+        let fonts: Vec<slint::SharedString> = names
+            .into_iter()
             .filter(|family| query.is_empty() || family.to_lowercase().contains(&query))
             .map(Into::into)
             .collect();
@@ -1109,15 +1129,28 @@ impl Controller {
         );
     }
 
-    /// True if `family` is bundled or installed. Until the system fonts
-    /// are listed, every family counts as installed.
+    /// True if `family` is bundled or installed. Until the fonts are
+    /// listed, every family counts as installed.
     fn font_installed(&self, family: &str) -> bool {
         slide_render::is_bundled(family)
-            || self.editor.system_fonts.as_ref().is_none_or(|system| {
-                system
+            || self.editor.font_families.as_ref().is_none_or(|families| {
+                families
                     .iter()
-                    .any(|installed| installed.eq_ignore_ascii_case(family))
+                    .any(|installed| installed.name.eq_ignore_ascii_case(family))
             })
+    }
+
+    /// The weights `family` has (a missing font is drawn in the default
+    /// one, so it has the default's). `None` until the fonts are listed.
+    fn font_weights(&self, family: &str) -> Option<Vec<u16>> {
+        let families = self.editor.font_families.as_ref()?;
+        let find = |name: &str| {
+            families
+                .iter()
+                .find(|installed| installed.name.eq_ignore_ascii_case(name))
+                .map(|installed| installed.weights.clone())
+        };
+        find(family).or_else(|| find(slide_render::DEFAULT_FAMILY))
     }
 
     /// The family a box is drawn in: its own, or the default if missing.
