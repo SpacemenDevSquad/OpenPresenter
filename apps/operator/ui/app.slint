@@ -15,6 +15,7 @@ import { ScrollView, Palette, LineEdit, CheckBox, ComboBox } from "std-widgets.s
 import { Theme, ThemeButton, IconButton, TabButton, TabLine, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow } from "library.slint";
 import { ColorField } from "color.slint";
+import { LabelField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { SlideEditor, Editor, EditorElement } from "editor.slint";
 
@@ -1229,8 +1230,7 @@ export component AppWindow inherits Window {
                     vertical-alignment: center;
                     width: 54px;
                 }
-                LineEdit {
-                    placeholder-text: "For example Verse 1";
+                LabelField {
                     text <=> root.label-dialog-name;
                     accepted => { root.label-dialog-answer(true); }
                 }

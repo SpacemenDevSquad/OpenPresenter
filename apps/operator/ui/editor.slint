@@ -17,6 +17,7 @@ import { ScrollView, LineEdit, ComboBox, CheckBox, SpinBox, ListView } from "std
 import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, TabButton, TabLine } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
+import { LabelField } from "fields.slint";
 
 // The bundled fonts (crates/slide-render/fonts), so the box being typed in
 // uses the same font as the drawn slide. This is a second copy of them in
@@ -935,16 +936,11 @@ export component SlideEditor inherits Rectangle {
                                 title: "SLIDE LABEL";
                                 FieldRow {
                                     label: "Label";
-                                    LineEdit {
-                                        placeholder-text: "For example Verse 1";
+                                    LabelField {
                                         text <=> Editor.slide-label;
                                         // Applied on Enter or when the field is left.
                                         accepted(text) => { Editor.set-slide-label(text); }
-                                        changed has-focus => {
-                                            if (!self.has-focus) {
-                                                Editor.set-slide-label(self.text);
-                                            }
-                                        }
+                                        left(text) => { Editor.set-slide-label(text); }
                                     }
                                 }
                                 FieldRow {

@@ -1,0 +1,38 @@
+// Small text fields shared by several screens.
+
+import { LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+
+// The text field for a slide's section label. While it's empty it shows an
+// italic "Verse 1" as a hint (Slint's own placeholder can't be italic).
+export component LabelField inherits Rectangle {
+    in-out property <string> text;
+    // Enter was pressed.
+    callback accepted(string);
+    // The field was left (it lost focus).
+    callback left(string);
+    min-height: 32px;
+    min-width: 60px;
+    horizontal-stretch: 1;
+    LineEdit {
+        width: parent.width;
+        height: parent.height;
+        text <=> root.text;
+        accepted(text) => { root.accepted(text); }
+        changed has-focus => {
+            if (!self.has-focus) {
+                root.left(self.text);
+            }
+        }
+    }
+    // The hint takes no clicks, so they reach the field underneath.
+    if root.text == "": Text {
+        x: 12px;
+        width: parent.width - 24px;
+        height: parent.height;
+        text: "Verse 1";
+        font-italic: true;
+        color: Theme.muted-text;
+        vertical-alignment: center;
+    }
+}
