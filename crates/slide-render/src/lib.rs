@@ -34,8 +34,8 @@
 //!   on every machine.
 
 use cosmic_text::{
-    Align, Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, Style, SwashCache,
-    UnderlineStyle, Weight, Wrap, fontdb,
+    Align, Attrs, Buffer, Color, Family, FontSystem, LayoutRun, LegacyRenderer, Metrics, Renderer,
+    Shaping, Style, SwashCache, UnderlineStyle, Weight, Wrap, fontdb, render_decoration,
 };
 use model::{Element, Outline, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox, TextStyle};
 use std::sync::Arc;
@@ -307,6 +307,7 @@ impl SlideRenderer {
             clip,
             Color::rgb(0xFF, 0xFF, 0xFF),
             0xFF,
+            None,
         );
 
         Ok(RenderedSlide {
@@ -341,6 +342,8 @@ impl SlideRenderer {
         let top =
             placement.top + frame.y as f32 * scale + (box_height - laid_out_height(&buffer)) / 2.0;
         let color = text_box.style.color;
+        let justify_width =
+            (text_box.style.alignment == TextAlignment::Justify).then_some(box_width);
         draw_buffer(
             &mut self.font_system,
             &mut buffer,
@@ -349,6 +352,7 @@ impl SlideRenderer {
             slide_clip,
             Color::rgb(color.red, color.green, color.blue),
             color.alpha,
+            justify_width,
         );
     }
 
@@ -442,7 +446,10 @@ impl SlideRenderer {
             TextAlignment::Left => Align::Left,
             TextAlignment::Center => Align::Center,
             TextAlignment::Right => Align::Right,
-            TextAlignment::Justify => Align::Justified,
+            // Justify is laid out like left and stretched when drawn
+            // (see `justified_glyphs`): cosmic-text only stretches wrapped
+            // lines, and lyrics are lines typed with Enter.
+            TextAlignment::Justify => Align::Left,
         };
         buffer.set_text(
             &text_box.shown_text(),
@@ -532,7 +539,9 @@ fn text_attrs<'a>(style: &TextStyle, family: &'a str) -> Attrs<'a> {
 
 /// Blends the laid-out text into `pixmap` with its top-left corner at
 /// `origin`, at `opacity` (0–255). Only pixels inside `clip` (and the
-/// pixmap) are drawn.
+/// pixmap) are drawn. With `justify_width`, every line but the last is
+/// stretched to that width (see [`justified_glyphs`]).
+#[allow(clippy::too_many_arguments)] // All are needed; a struct would only rename them.
 fn draw_buffer(
     font_system: &mut FontSystem,
     buffer: &mut Buffer,
@@ -541,6 +550,7 @@ fn draw_buffer(
     clip: Clip,
     color: Color,
     opacity: u8,
+    justify_width: Option<f32>,
 ) {
     let (left, top) = origin;
     let width = pixmap.width() as i32;
@@ -556,37 +566,99 @@ fn draw_buffer(
     // grow.
     let mut glyph_cache = SwashCache::new();
 
-    buffer.draw(
-        font_system,
-        &mut glyph_cache,
-        color,
-        |x, y, rect_width, rect_height, color| {
-            let alpha = (u32::from(color.a()) * u32::from(opacity) + 127) / 255;
-            if alpha == 0 {
-                return;
-            }
-            let source = [color.r(), color.g(), color.b()].map(|channel| {
-                // Premultiply.
-                (u32::from(channel) * alpha + 127) / 255
-            });
-            for pixel_y in (top + y).max(clip.top)..(top + y + rect_height as i32).min(clip.bottom)
+    let callback = |x: i32, y: i32, rect_width: u32, rect_height: u32, color: Color| {
+        let alpha = (u32::from(color.a()) * u32::from(opacity) + 127) / 255;
+        if alpha == 0 {
+            return;
+        }
+        let source = [color.r(), color.g(), color.b()].map(|channel| {
+            // Premultiply.
+            (u32::from(channel) * alpha + 127) / 255
+        });
+        for pixel_y in (top + y).max(clip.top)..(top + y + rect_height as i32).min(clip.bottom) {
+            for pixel_x in (left + x).max(clip.left)..(left + x + rect_width as i32).min(clip.right)
             {
-                for pixel_x in
-                    (left + x).max(clip.left)..(left + x + rect_width as i32).min(clip.right)
-                {
-                    let index = ((pixel_y * width + pixel_x) * 4) as usize;
-                    let pixel = &mut data[index..index + 4];
-                    // Source-over blending, premultiplied.
-                    for (channel, source_channel) in pixel.iter_mut().zip(source) {
-                        *channel = (source_channel
-                            + (u32::from(*channel) * (255 - alpha) + 127) / 255)
-                            as u8;
-                    }
-                    pixel[3] = (alpha + (u32::from(pixel[3]) * (255 - alpha) + 127) / 255) as u8;
+                let index = ((pixel_y * width + pixel_x) * 4) as usize;
+                let pixel = &mut data[index..index + 4];
+                // Source-over blending, premultiplied.
+                for (channel, source_channel) in pixel.iter_mut().zip(source) {
+                    *channel =
+                        (source_channel + (u32::from(*channel) * (255 - alpha) + 127) / 255) as u8;
                 }
+                pixel[3] = (alpha + (u32::from(pixel[3]) * (255 - alpha) + 127) / 255) as u8;
             }
-        },
-    );
+        }
+    };
+    buffer.shape_until_scroll(font_system, false);
+    let mut renderer = LegacyRenderer {
+        font_system,
+        cache: &mut glyph_cache,
+        callback,
+    };
+    let runs: Vec<LayoutRun<'_>> = buffer.layout_runs().collect();
+    let last = runs.len().saturating_sub(1);
+    for (index, run) in runs.iter().enumerate() {
+        let stretched = justify_width
+            .filter(|_| index != last)
+            .and_then(|width| justified_glyphs(run, width));
+        let glyphs = stretched.as_deref().unwrap_or(run.glyphs);
+        let run = LayoutRun {
+            line_i: run.line_i,
+            text: run.text,
+            rtl: run.rtl,
+            glyphs,
+            decorations: run.decorations,
+            line_y: run.line_y,
+            line_top: run.line_top,
+            line_height: run.line_height,
+            line_w: run.line_w,
+        };
+        for glyph in run.glyphs {
+            let physical = glyph.physical((0.0, run.line_y), 1.0);
+            renderer.glyph(physical, glyph.color_opt.unwrap_or(color));
+        }
+        render_decoration(&mut renderer, &run, color);
+    }
+}
+
+/// A line's glyphs spread to fill `width`: the spaces between words are
+/// widened equally, so the line reaches both edges. Spaces at the end of
+/// the line don't count. `None` when there is nothing to stretch (no
+/// spaces, or a right-to-left line).
+fn justified_glyphs(run: &LayoutRun<'_>, width: f32) -> Option<Vec<cosmic_text::LayoutGlyph>> {
+    if run.rtl {
+        return None;
+    }
+    let is_space = |glyph: &cosmic_text::LayoutGlyph| {
+        run.text
+            .get(glyph.start..glyph.end)
+            .is_some_and(|text| !text.is_empty() && text.chars().all(|c| c == ' ' || c == '\u{a0}'))
+    };
+    let last_word = run.glyphs.iter().rposition(|glyph| !is_space(glyph))?;
+    let spaces = run.glyphs[..last_word]
+        .iter()
+        .filter(|glyph| is_space(glyph))
+        .count();
+    let visible = run.glyphs[last_word].x + run.glyphs[last_word].w;
+    if spaces == 0 || visible >= width {
+        return None;
+    }
+    let extra = (width - visible) / spaces as f32;
+    let mut spaces_before = 0;
+    Some(
+        run.glyphs
+            .iter()
+            .map(|glyph| {
+                let mut moved = glyph.clone();
+                moved.x += extra * spaces_before as f32;
+                if is_space(glyph) {
+                    moved.w += extra;
+                    spaces_before += 1;
+                }
+                moved
+            })
+            .collect(),
+    )
 }
 
 /// A mask that lets drawing through only inside `clip` (the slide).
@@ -1083,6 +1155,67 @@ mod tests {
         assert!(justified > left, "{justified} vs {left}");
         // The box ends at 95% of 480 = 456 pixels.
         assert!(justified >= 450, "{justified}");
+    }
+
+    #[test]
+    fn justify_stretches_typed_lines_too() {
+        // Lyrics: every line ends with a typed line break. All but the last
+        // line reach the right edge (95% of 480 = 456 pixels).
+        let text = "Amazing grace how sweet\nThat saved a wretch\nlike me";
+        let image = render_slide(&styled(text, |style| {
+            style.alignment = TextAlignment::Justify
+        }));
+        let lines = line_extents(&image);
+        assert_eq!(lines.len(), 3, "{lines:?}");
+        for (left, right) in &lines[..2] {
+            assert!((24..32).contains(left), "{lines:?}");
+            assert!(*right >= 450, "{lines:?}");
+        }
+        let (_, last_right) = lines[2];
+        assert!(last_right < 300, "the last line isn't stretched: {lines:?}");
+    }
+
+    #[test]
+    fn justified_underlines_follow_the_words() {
+        let text = "Amazing grace how sweet\nend";
+        let plain = render_slide(&styled(text, |style| {
+            style.alignment = TextAlignment::Justify
+        }));
+        let underlined = render_slide(&styled(text, |style| {
+            style.alignment = TextAlignment::Justify;
+            style.underline = true;
+        }));
+        let (_, plain_right) = line_extents(&plain)[0];
+        let (_, underline_right) = line_extents(&underlined)[0];
+        assert!(
+            underline_right >= plain_right - 2,
+            "{underline_right} vs {plain_right}"
+        );
+    }
+
+    /// The leftmost and rightmost lit pixel of each line of text, top to
+    /// bottom (lines are separated by fully dark rows).
+    fn line_extents(image: &RenderedSlide) -> Vec<(u32, u32)> {
+        let mut lines = Vec::new();
+        let mut current: Option<(u32, u32)> = None;
+        for y in 0..image.height {
+            let lit: Vec<u32> = (0..image.width)
+                .filter(|&x| pixel(image, x, y)[..3] != [0, 0, 0])
+                .collect();
+            match (lit.first(), lit.last(), current) {
+                (Some(&first), Some(&last), Some((left, right))) => {
+                    current = Some((left.min(first), right.max(last)));
+                }
+                (Some(&first), Some(&last), None) => current = Some((first, last)),
+                (None, _, Some(line)) => {
+                    lines.push(line);
+                    current = None;
+                }
+                _ => {}
+            }
+        }
+        lines.extend(current);
+        lines
     }
 
     #[test]
