@@ -250,6 +250,130 @@ component FieldLabel inherits Text {
     vertical-alignment: center;
 }
 
+// One setting: its label in a fixed-width column, then the control. Every
+// row's control starts at the same place and is the same width.
+component FieldRow inherits HorizontalLayout {
+    in property <string> label;
+    spacing: 12px;
+    min-height: 32px;
+    FieldLabel {
+        text: root.label;
+        width: 78px;
+    }
+    @children
+}
+
+// A titled group of settings.
+component Section inherits VerticalLayout {
+    in property <string> title;
+    padding-top: 16px;
+    padding-bottom: 16px;
+    spacing: 12px;
+    SectionTitle { text: root.title; }
+    @children
+}
+
+component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.line;
+}
+
+// The font: a dropdown showing the current font (in that font). It opens a
+// list of every font, with a search box, each name shown in its own font.
+component FontPicker inherits Rectangle {
+    height: 32px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.surface-raised.brighter(0.2) : Theme.surface-raised;
+    border-width: 1px;
+    border-color: Theme.line;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Text {
+            text: Editor.font-family;
+            font-family: Editor.font-family == "Mixed" ? "" : Editor.font-family;
+            color: Editor.font-missing ? Theme.live : Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        // A chevron like the other dropdowns'.
+        Rectangle {
+            width: 12px;
+            horizontal-stretch: 0;
+            Path {
+                width: 12px;
+                height: 7px;
+                commands: "M 1 1 L 6 6 L 11 1";
+                stroke: Theme.muted-text;
+                stroke-width: 1.5px;
+                fill: transparent;
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { popup.show(); }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: parent.height + 4px;
+        width: Math.max(root.width, 240px);
+        height: 320px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.surface-raised;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.line;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: #00000080;
+        }
+        VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+            search := LineEdit {
+                placeholder-text: "Search fonts";
+                text <=> Editor.font-search;
+                edited(text) => { Editor.search-fonts(text); }
+                init => { self.focus(); }
+            }
+            ListView {
+                vertical-stretch: 1;
+                for family in Editor.fonts: Rectangle {
+                    height: 30px;
+                    border-radius: 4px;
+                    background: family == Editor.font-family ? Theme.accent-soft
+                        : row-touch.has-hover ? Theme.surface.brighter(0.3) : transparent;
+                    Text {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        text: family;
+                        font-family: family;
+                        font-size: 14px;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    row-touch := TouchArea {
+                        clicked => {
+                            Editor.set-font(family);
+                            popup.close();
+                        }
+                    }
+                }
+            }
+            if Editor.fonts-status != "": Text {
+                text: Editor.fonts-status;
+                color: Theme.muted-text;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
 export component SlideEditor inherits Rectangle {
     in property <[ItemData]> items;
     background: Theme.background;
@@ -625,7 +749,7 @@ export component SlideEditor inherits Rectangle {
 
         // ----- toolbar (right) -----
         Rectangle {
-            width: 270px;
+            width: 300px;
             background: Theme.surface;
             VerticalLayout {
                 // Deck | Slide tabs on their line.
@@ -635,8 +759,8 @@ export component SlideEditor inherits Rectangle {
                         y: parent.height - self.height;
                     }
                     HorizontalLayout {
-                        x: 14px;
-                        width: parent.width - 28px;
+                        x: 16px;
+                        width: parent.width - 32px;
                         y: parent.height - self.height;
                         height: 28px + 3px;
                         spacing: 3px;
@@ -661,47 +785,47 @@ export component SlideEditor inherits Rectangle {
 
                 // ----- Deck tab: settings for the whole deck -----
                 if Editor.toolbar-tab == 0: VerticalLayout {
-                    padding: 14px;
-                    spacing: 10px;
+                    padding-left: 16px;
+                    padding-right: 16px;
                     alignment: start;
-                    SectionTitle { text: "DECK"; }
-                    Text {
-                        text: Editor.current-slide < 0 ? "No deck is being edited." : Editor.deck-title;
-                        color: Theme.text;
-                        font-weight: 700;
-                        wrap: word-wrap;
-                    }
-                    HorizontalLayout {
-                        spacing: 10px;
-                        FieldLabel { text: "Aspect ratio"; }
-                        ComboBox {
-                            model: ["16:9", "16:10", "4:3"];
-                            current-index <=> Editor.slide-size-index;
-                            enabled: Editor.current-slide >= 0;
-                            selected => { Editor.set-slide-size(self.current-index); }
+                    Section {
+                        title: "DECK";
+                        Text {
+                            text: Editor.current-slide < 0 ? "No deck is being edited." : Editor.deck-title;
+                            color: Theme.text;
+                            font-weight: 700;
+                            wrap: word-wrap;
                         }
-                    }
-                    HorizontalLayout {
-                        spacing: 10px;
-                        FieldLabel { text: "Fade time (s)"; }
-                        fade-field := LineEdit {
-                            input-type: decimal;
-                            enabled: Editor.current-slide >= 0;
-                            text <=> Editor.deck-fade;
-                            // Applied on Enter or when the field is left.
-                            accepted(text) => { Editor.set-deck-fade(text); }
-                            changed has-focus => {
-                                if (!self.has-focus) {
-                                    Editor.set-deck-fade(self.text);
+                        FieldRow {
+                            label: "Aspect ratio";
+                            ComboBox {
+                                model: ["16:9", "16:10", "4:3"];
+                                current-index <=> Editor.slide-size-index;
+                                enabled: Editor.current-slide >= 0;
+                                selected => { Editor.set-slide-size(self.current-index); }
+                            }
+                        }
+                        FieldRow {
+                            label: "Fade (s)";
+                            LineEdit {
+                                input-type: decimal;
+                                enabled: Editor.current-slide >= 0;
+                                text <=> Editor.deck-fade;
+                                // Applied on Enter or when the field is left.
+                                accepted(text) => { Editor.set-deck-fade(text); }
+                                changed has-focus => {
+                                    if (!self.has-focus) {
+                                        Editor.set-deck-fade(self.text);
+                                    }
                                 }
                             }
                         }
-                    }
-                    Text {
-                        text: "How long the fade into each of this deck's slides takes (0 is a cut, up to 10). New decks start with the defaults from Settings → Deck.";
-                        color: Theme.muted-text;
-                        font-size: 11px;
-                        wrap: word-wrap;
+                        Text {
+                            text: "How long the fade into each of this deck's slides takes, in seconds (0 is a cut, up to 10). New decks start with the defaults from Settings → Deck.";
+                            color: Theme.muted-text;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
                     }
                 }
 
@@ -709,13 +833,14 @@ export component SlideEditor inherits Rectangle {
                 if Editor.toolbar-tab == 1: ScrollView {
                     vertical-stretch: 1;
                     VerticalLayout {
-                        padding: 14px;
-                        spacing: 10px;
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        padding-top: 16px;
                         alignment: start;
 
                         // Opens a menu of what can be added.
                         add-menu := ContextMenuArea {
-                            height: 32px;
+                            height: 34px;
                             enabled: Editor.current-slide >= 0;
                             Menu {
                                 MenuItem {
@@ -729,246 +854,248 @@ export component SlideEditor inherits Rectangle {
                             }
                             ThemeButton {
                                 width: parent.width;
+                                height: parent.height;
                                 text: "+ Add Element";
                                 primary: true;
                                 enabled: Editor.current-slide >= 0;
                                 clicked => { add-menu.show({ x: 0px, y: self.height + 2px }); }
                             }
                         }
-                        Rectangle { height: 1px; background: Theme.line; }
 
-                        if Editor.selected-kind < 0: Text {
-                            text: "Click an element to select it and change it here. ⌘-click (Ctrl-click) or drag a box around elements to select several. Drag to move, drag the handles to resize, double-click a text box to type in it.";
-                            color: Theme.muted-text;
-                            font-size: 12px;
-                            wrap: word-wrap;
-                        }
-
-                        if Editor.selected-count > 1: Text {
-                            text: Editor.selected-count + " elements selected. Changes apply to all of them.";
-                            color: Theme.text;
-                            font-size: 12px;
-                            wrap: word-wrap;
-                        }
-                        if Editor.mixed-note != "": Text {
-                            text: Editor.mixed-note;
-                            color: Theme.muted-text;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-
-                        if Editor.selected-kind >= 0: VerticalLayout {
-                            spacing: 10px;
-                            SectionTitle { text: "LAYER"; }
-                            GridLayout {
-                                spacing: 6px;
-                                Row {
-                                    ThemeButton {
-                                        text: "To Front";
-                                        clicked => { Editor.reorder(0); }
-                                    }
-                                    ThemeButton {
-                                        text: "Forward";
-                                        clicked => { Editor.reorder(1); }
-                                    }
-                                }
-                                Row {
-                                    ThemeButton {
-                                        text: "To Back";
-                                        clicked => { Editor.reorder(3); }
-                                    }
-                                    ThemeButton {
-                                        text: "Backward";
-                                        clicked => { Editor.reorder(2); }
-                                    }
-                                }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
-                        }
-
-                        // ----- text -----
-                        if Editor.selected-kind == 0: VerticalLayout {
-                            spacing: 10px;
-                            SectionTitle { text: "TEXT"; }
-
-                            FieldLabel { text: "Font"; }
+                        if Editor.selected-kind < 0: VerticalLayout {
+                            padding-top: 16px;
                             Text {
-                                text: Editor.font-missing
-                                    ? Editor.font-family + " isn't installed on this computer, so Noto Sans is shown."
-                                    : Editor.font-family;
-                                color: Editor.font-missing ? Theme.live : Theme.text;
-                                font-weight: 700;
+                                text: "Click an element to select it and change it here. ⌘-click (Ctrl-click) or drag a box around elements to select several. Drag to move, drag the handles to resize, double-click a text box to type in it.";
+                                color: Theme.muted-text;
+                                font-size: 12px;
                                 wrap: word-wrap;
                             }
-                            LineEdit {
-                                placeholder-text: "Search fonts";
-                                text <=> Editor.font-search;
-                                edited(text) => { Editor.search-fonts(text); }
+                        }
+
+                        if Editor.selected-count > 1 || Editor.mixed-note != "": VerticalLayout {
+                            padding-top: 14px;
+                            spacing: 6px;
+                            if Editor.selected-count > 1: Text {
+                                text: Editor.selected-count + " elements selected. Changes apply to all of them.";
+                                color: Theme.text;
+                                font-size: 12px;
+                                wrap: word-wrap;
                             }
-                            Rectangle {
-                                height: 180px;
-                                border-width: 1px;
-                                border-color: Theme.line;
-                                border-radius: 6px;
-                                ListView {
-                                    for family in Editor.fonts: Rectangle {
-                                        height: 30px;
-                                        background: family == Editor.font-family ? Theme.accent-soft
-                                            : font-touch.has-hover ? Theme.surface-raised : transparent;
-                                        Text {
-                                            x: 8px;
-                                            width: parent.width - 16px;
-                                            text: family;
-                                            font-family: family;
-                                            font-size: 14px;
-                                            color: Theme.text;
-                                            vertical-alignment: center;
-                                            overflow: elide;
-                                        }
-                                        font-touch := TouchArea { clicked => { Editor.set-font(family); } }
-                                    }
-                                }
-                            }
-                            if Editor.fonts-status != "": Text {
-                                text: Editor.fonts-status;
+                            if Editor.mixed-note != "": Text {
+                                text: Editor.mixed-note;
                                 color: Theme.muted-text;
                                 font-size: 11px;
                                 wrap: word-wrap;
                             }
-
-                            HorizontalLayout {
-                                spacing: 10px;
-                                FieldLabel { text: "Size"; }
-                                SpinBox {
-                                    minimum: 1;
-                                    maximum: 2000;
-                                    enabled: !Editor.autosize;
-                                    value <=> Editor.font-size;
-                                    edited(value) => { Editor.set-font-size(value); }
-                                }
-                            }
-                            CheckBox {
-                                text: "Autosize (fill the box)";
-                                checked <=> Editor.autosize;
-                                toggled => { Editor.set-autosize(self.checked); }
-                            }
-                            CheckBox {
-                                text: "All caps";
-                                checked <=> Editor.all-caps;
-                                toggled => { Editor.set-all-caps(self.checked); }
-                            }
-
-                            HorizontalLayout {
-                                spacing: 10px;
-                                FieldLabel { text: "Weight"; }
-                                ComboBox {
-                                    model: ["Thin", "Extra Light", "Light", "Regular", "Medium", "Semibold", "Bold", "Extra Bold", "Black"];
-                                    current-index <=> Editor.weight-index;
-                                    selected => { Editor.set-weight((self.current-index + 1) * 100); }
-                                }
-                            }
-
-                            HorizontalLayout {
-                                spacing: 6px;
-                                alignment: start;
-                                ToggleButton {
-                                    text: "I";
-                                    italic: true;
-                                    active: Editor.italic;
-                                    clicked => { Editor.set-italic(!Editor.italic); }
-                                }
-                                ToggleButton {
-                                    text: "U";
-                                    underline: true;
-                                    active: Editor.underline;
-                                    clicked => { Editor.set-underline(!Editor.underline); }
-                                }
-                                ToggleButton {
-                                    text: "S";
-                                    strikethrough: true;
-                                    active: Editor.strikethrough;
-                                    clicked => { Editor.set-strikethrough(!Editor.strikethrough); }
-                                }
-                            }
-
-                            HorizontalLayout {
-                                spacing: 6px;
-                                alignment: start;
-                                for kind in 4: AlignButton {
-                                    kind: kind;
-                                    active: Editor.alignment == kind;
-                                    clicked => { Editor.set-alignment(kind); }
-                                }
-                            }
-
-                            FieldLabel { text: "Text colour"; }
-                            ColorField {
-                                color: Editor.text-color;
-                                hex <=> Editor.text-color-hex;
-                                picked(color) => { Editor.set-color(0, color); }
-                                hex-typed(text) => { Editor.set-color-hex(0, text); }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
                         }
 
-                        // ----- background and outline (every element) -----
+                        // ----- layer -----
                         if Editor.selected-kind >= 0: VerticalLayout {
-                            spacing: 10px;
-                            SectionTitle {
-                                text: Editor.selected-kind == 1 ? "RECTANGLE" : "BACKGROUND & OUTLINE";
-                            }
-                            FieldLabel { text: Editor.selected-kind == 1 ? "Fill" : "Background"; }
-                            ColorField {
-                                color: Editor.fill-color;
-                                hex <=> Editor.fill-hex;
-                                picked(color) => { Editor.set-color(1, color); }
-                                hex-typed(text) => { Editor.set-color-hex(1, text); }
-                            }
-                            FieldLabel { text: "Outline"; }
-                            HorizontalLayout {
-                                spacing: 10px;
-                                FieldLabel { text: "Width"; }
-                                SpinBox {
-                                    minimum: 0;
-                                    maximum: 500;
-                                    value <=> Editor.stroke-width;
-                                    edited(value) => { Editor.set-stroke-width(value); }
-                                }
-                            }
-                            HorizontalLayout {
-                                spacing: 10px;
-                                FieldLabel { text: "Style"; }
-                                ComboBox {
-                                    model: ["Solid", "Dashed", "Dotted"];
-                                    current-index <=> Editor.stroke-style-index;
-                                    selected => { Editor.set-stroke-style(self.current-index); }
-                                }
-                            }
-                            ColorField {
-                                color: Editor.stroke-color;
-                                hex <=> Editor.stroke-hex;
-                                picked(color) => { Editor.set-color(2, color); }
-                                hex-typed(text) => { Editor.set-color-hex(2, text); }
-                            }
-                            HorizontalLayout {
-                                spacing: 10px;
-                                FieldLabel { text: "Corner radius"; }
-                                SpinBox {
-                                    minimum: 0;
-                                    maximum: 2000;
-                                    value <=> Editor.corner-radius;
-                                    edited(value) => { Editor.set-corner-radius(value); }
+                            Section {
+                                title: "LAYER";
+                                GridLayout {
+                                    spacing: 8px;
+                                    Row {
+                                        ThemeButton {
+                                            text: "To Front";
+                                            clicked => { Editor.reorder(0); }
+                                        }
+                                        ThemeButton {
+                                            text: "Forward";
+                                            clicked => { Editor.reorder(1); }
+                                        }
+                                    }
+                                    Row {
+                                        ThemeButton {
+                                            text: "To Back";
+                                            clicked => { Editor.reorder(3); }
+                                        }
+                                        ThemeButton {
+                                            text: "Backward";
+                                            clicked => { Editor.reorder(2); }
+                                        }
+                                    }
                                 }
                             }
                         }
 
+                        // ----- font (text boxes) -----
+                        if Editor.selected-kind == 0: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "FONT";
+                                FieldRow {
+                                    label: "Font";
+                                    FontPicker { }
+                                }
+                                if Editor.font-missing: Text {
+                                    text: Editor.font-family + " isn't installed on this computer, so Noto Sans is shown.";
+                                    color: Theme.live;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                                FieldRow {
+                                    label: "Weight";
+                                    ComboBox {
+                                        model: ["Thin", "Extra Light", "Light", "Regular", "Medium", "Semibold", "Bold", "Extra Bold", "Black"];
+                                        current-index <=> Editor.weight-index;
+                                        selected => { Editor.set-weight((self.current-index + 1) * 100); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Style";
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        alignment: start;
+                                        ToggleButton {
+                                            text: "I";
+                                            italic: true;
+                                            active: Editor.italic;
+                                            clicked => { Editor.set-italic(!Editor.italic); }
+                                        }
+                                        ToggleButton {
+                                            text: "U";
+                                            underline: true;
+                                            active: Editor.underline;
+                                            clicked => { Editor.set-underline(!Editor.underline); }
+                                        }
+                                        ToggleButton {
+                                            text: "S";
+                                            strikethrough: true;
+                                            active: Editor.strikethrough;
+                                            clicked => { Editor.set-strikethrough(!Editor.strikethrough); }
+                                        }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Case";
+                                    CheckBox {
+                                        text: "All caps";
+                                        checked <=> Editor.all-caps;
+                                        toggled => { Editor.set-all-caps(self.checked); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Colour";
+                                    ColorField {
+                                        color: Editor.text-color;
+                                        hex <=> Editor.text-color-hex;
+                                        picked(color) => { Editor.set-color(0, color); }
+                                        hex-typed(text) => { Editor.set-color-hex(0, text); }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ----- layout (text boxes) -----
+                        if Editor.selected-kind == 0: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "LAYOUT";
+                                FieldRow {
+                                    label: "Alignment";
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        alignment: start;
+                                        for kind in 4: AlignButton {
+                                            kind: kind;
+                                            active: Editor.alignment == kind;
+                                            clicked => { Editor.set-alignment(kind); }
+                                        }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Size";
+                                    SpinBox {
+                                        minimum: 1;
+                                        maximum: 2000;
+                                        enabled: !Editor.autosize;
+                                        value <=> Editor.font-size;
+                                        edited(value) => { Editor.set-font-size(value); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "";
+                                    CheckBox {
+                                        text: "Autosize (fill the box)";
+                                        checked <=> Editor.autosize;
+                                        toggled => { Editor.set-autosize(self.checked); }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ----- background (every element) -----
                         if Editor.selected-kind >= 0: VerticalLayout {
-                            Rectangle { height: 6px; }
-                            ThemeButton {
-                                text: Editor.selected-count > 1 ? "Delete " + Editor.selected-count + " elements"
-                                    : Editor.selected-kind == 0 ? "Delete text box" : "Delete rectangle";
-                                danger: true;
-                                clicked => { Editor.delete-selection(); }
+                            Divider { }
+                            Section {
+                                title: "BACKGROUND";
+                                FieldRow {
+                                    label: "Colour";
+                                    ColorField {
+                                        color: Editor.fill-color;
+                                        hex <=> Editor.fill-hex;
+                                        picked(color) => { Editor.set-color(1, color); }
+                                        hex-typed(text) => { Editor.set-color-hex(1, text); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Corners";
+                                    SpinBox {
+                                        minimum: 0;
+                                        maximum: 2000;
+                                        value <=> Editor.corner-radius;
+                                        edited(value) => { Editor.set-corner-radius(value); }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ----- outline (every element) -----
+                        if Editor.selected-kind >= 0: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "OUTLINE";
+                                FieldRow {
+                                    label: "Width";
+                                    SpinBox {
+                                        minimum: 0;
+                                        maximum: 500;
+                                        value <=> Editor.stroke-width;
+                                        edited(value) => { Editor.set-stroke-width(value); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Style";
+                                    ComboBox {
+                                        model: ["Solid", "Dashed", "Dotted"];
+                                        current-index <=> Editor.stroke-style-index;
+                                        selected => { Editor.set-stroke-style(self.current-index); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Colour";
+                                    ColorField {
+                                        color: Editor.stroke-color;
+                                        hex <=> Editor.stroke-hex;
+                                        picked(color) => { Editor.set-color(2, color); }
+                                        hex-typed(text) => { Editor.set-color-hex(2, text); }
+                                    }
+                                }
+                            }
+                        }
+
+                        if Editor.selected-kind >= 0: VerticalLayout {
+                            Divider { }
+                            VerticalLayout {
+                                padding-top: 16px;
+                                padding-bottom: 16px;
+                                ThemeButton {
+                                    text: Editor.selected-count > 1 ? "Delete " + Editor.selected-count + " elements"
+                                        : Editor.selected-kind == 0 ? "Delete text box" : "Delete rectangle";
+                                    danger: true;
+                                    clicked => { Editor.delete-selection(); }
+                                }
                             }
                         }
                     }

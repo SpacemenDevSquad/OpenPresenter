@@ -143,6 +143,8 @@ export component ColorWheelPopup inherits PopupWindow {
     }
 }
 
+// A colour field: a swatch (click it for the colour wheel) and the hex
+// code. The checkerboard behind the swatch shows see-through colours.
 export component ColorField inherits HorizontalLayout {
     // The colour shown in the swatch.
     in property <color> color;
@@ -155,41 +157,28 @@ export component ColorField inherits HorizontalLayout {
     spacing: 8px;
     height: 32px;
 
-    Rectangle {
+    swatch := Rectangle {
         width: 32px;
         border-radius: 6px;
-        border-width: 1px;
-        border-color: Theme.line;
+        border-width: swatch-touch.has-hover ? 2px : 1px;
+        border-color: swatch-touch.has-hover ? Theme.accent-violet : Theme.line;
         clip: true;
         Checkerboard { }
         Rectangle { background: root.color; }
+        swatch-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { popup.show(); }
+        }
+        popup := ColorWheelPopup {
+            x: 0;
+            y: parent.height + 4px;
+            start: root.color;
+            picked(color) => { root.picked(color); }
+        }
     }
     LineEdit {
         placeholder-text: "#RRGGBB";
         text <=> root.hex;
         edited(text) => { root.hex-typed(text); }
-    }
-    // Opens the colour wheel.
-    Rectangle {
-        width: 32px;
-        border-radius: 6px;
-        background: wheel-touch.has-hover ? Theme.surface-raised : transparent;
-        border-width: 1px;
-        border-color: Theme.line;
-        Rectangle {
-            width: 18px;
-            height: 18px;
-            border-radius: 9px;
-            background: @conic-gradient(#FF0000 0deg, #FFFF00 60deg, #00FF00 120deg, #00FFFF 180deg, #0000FF 240deg, #FF00FF 300deg, #FF0000 360deg);
-        }
-        wheel-touch := TouchArea {
-            clicked => { popup.show(); }
-        }
-        popup := ColorWheelPopup {
-            x: parent.width - self.width;
-            y: parent.height + 4px;
-            start: root.color;
-            picked(color) => { root.picked(color); }
-        }
     }
 }
