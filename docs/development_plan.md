@@ -190,7 +190,9 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - *Renamed by the owner during Part 2* (ADR-0012): songs are called **decks** (any group of slides: a song, sermon notes, later videos), in the UI, docs and code.
 - *Added by the owner during Part 2* (ADR-0011): **undo/redo** of every change to the playlist or opened library song; **copy, paste and duplicate** of elements and slides (⌘C/⌘V/⌘D); **add and delete slides** (Edit tab and right-click in the Show grid); the Show sidebar gets tabs: **Library**, **Playlist** (songs and dividers in order; a click scrolls to the song; + adds a song or a **divider** with a name and colour) and **Reflow** (coming later).
 
-**Out of scope:** SongSelect and PowerPoint import (later phases; they will also add to the library), reordering slides and playlist items (Phase 5), Reflow, per-character styling, images and video on slides.
+- *Added by the owner during Part 2:* selecting several slides in the Show grid (Shift-click a range, ⌘-click single slides; a plain click still goes live) with ⌘C/⌘V/⌘D/Delete there; in the Playlist tab, right-click to rename or delete, Enter to rename in place, and **drag to reorder** decks and dividers (moved here from Phase 5); tabs restyled to sit on a line, the selected tab joined to it.
+
+**Out of scope:** SongSelect and PowerPoint import (later phases; they will also add to the library), reordering slides by dragging (Phase 5), Reflow, per-character styling, images and video on slides.
 
 **Done when**
 - [ ] A 1,000-song library opens within the launch budget
@@ -202,7 +204,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - [ ] Editing a library song saves it to the library
 - [ ] Undo and redo step back and forth through editor and playlist changes
 - [ ] Slides and elements can be copied, pasted, duplicated, added and deleted
-- [ ] The Playlist tab scrolls to a song without changing the live slide, and adds songs and dividers
+- [ ] The Playlist tab scrolls to a deck without changing the live slide, adds decks and dividers, renames them in place and reorders them by dragging
+- [ ] Several slides can be selected in the Show grid and copied, pasted, duplicated or deleted together
 - [ ] Tagged `v0.4.0`
 
 ---
@@ -213,7 +216,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 **In scope**
 - Builds on the `.opp` presentation file from Phase 3 (create, save and reopen already work there)
-- Add songs and blank/black items; reorder by drag and drop
+- Add blank/black items; reorder slides by drag and drop (reordering decks and dividers moved to Phase 4)
 - Move through the entire service with the keyboard alone, crossing item boundaries
 
 **Out of scope:** Media items (come with video), ProPresenter playlist import.

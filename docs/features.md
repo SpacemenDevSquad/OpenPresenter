@@ -88,7 +88,8 @@ The core of the app: content on screens, smoothly.
 | ✅ | Colour wheel with brightness and opacity, and hex codes (`#RRGGBB` / `#RRGGBBAA`) | P4 |
 | ✅ | Editing a library deck saves it to the library | P4 |
 | ✅ | ⋯ menu on presentation items: Rename, Add to library, Remove | P4 |
-| ✅ | Sidebar tabs: Library, Playlist (decks and dividers in order; click to scroll there; + adds a deck or a divider), Reflow (coming later) | P4 |
+| ✅ | Sidebar tabs: Library, Playlist (decks and dividers in order; click to scroll there; + adds a deck or a divider; right-click to rename or delete; Enter renames in place; drag to reorder), Reflow (coming later) | P4 |
+| ✅ | Select several slides in the Show grid (Shift-click, ⌘-click) and copy, paste, duplicate or delete them | P4 |
 | ✅ | Dividers: full-width bars with large text and a colour, to split a playlist into sections | P4 |
 | ⬜ | Label sections and reorder arrangements | P4 |
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
