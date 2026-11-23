@@ -147,7 +147,13 @@ export component AppWindow inherits Window {
     callback file-save-as();
     callback file-import-text();
     callback quit-requested();
-    callback slide-clicked(int);
+    // A slide in the grid was clicked: its number, Shift, ⌘ (Ctrl).
+    callback slide-clicked(int, bool, bool);
+    // ⌘C, ⌘V, ⌘D and Delete in the Show tab, on the selected slides.
+    callback show-copy();
+    callback show-paste();
+    callback show-duplicate();
+    callback show-delete();
     callback next();
     callback previous();
     callback preview-previous();
@@ -308,6 +314,22 @@ export component AppWindow inherits Window {
             }
             if (event.modifiers.control && (event.text == "y" || event.text == "Y")) {
                 root.redo();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "c" || event.text == "C")) {
+                root.show-copy();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "v" || event.text == "V")) {
+                root.show-paste();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "d" || event.text == "D")) {
+                root.show-duplicate();
+                return accept;
+            }
+            if (event.text == Key.Delete || event.text == Key.Backspace) {
+                root.show-delete();
                 return accept;
             }
             if (event.text == Key.RightArrow || event.text == Key.PageDown || event.text == " ") {
@@ -554,8 +576,9 @@ export component AppWindow inherits Window {
                                                 height: parent.height;
                                                 slide: slide;
                                                 live: root.viewing-deck == "" && slide.index == root.live-slide;
-                                                clicked => {
-                                                    root.slide-clicked(slide.index);
+                                                selected: slide.selected;
+                                                clicked(shift, toggle) => {
+                                                    root.slide-clicked(slide.index, shift, toggle);
                                                     keys.focus();
                                                 }
                                             }

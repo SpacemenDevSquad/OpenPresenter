@@ -97,6 +97,14 @@ pub struct Controller {
     /// The divider whose colour is being changed, and the colour chosen so
     /// far.
     divider_edit: Option<(usize, model::Color)>,
+    /// Slides selected in the Show grid (numbers across what it shows),
+    /// in order.
+    slide_selection: Vec<usize>,
+    /// Where a Shift-click range starts: the last plain or ⌘-clicked slide.
+    selection_anchor: Option<usize>,
+    /// What the selection belongs to: `None` for the playlist, or the
+    /// opened library deck. A different one clears the selection.
+    selection_source: Option<database::DeckId>,
 }
 
 impl Controller {
@@ -145,6 +153,9 @@ impl Controller {
             clipboard: None,
             playlist_selected: None,
             divider_edit: None,
+            slide_selection: Vec::new(),
+            selection_anchor: None,
+            selection_source: None,
         };
         controller.attach_editor();
         controller
@@ -219,6 +230,8 @@ impl Controller {
     /// Makes `presentation` the open one, saved as it is, with a fresh undo
     /// history.
     fn replace_presentation(&mut self, presentation: Presentation) {
+        self.slide_selection.clear();
+        self.selection_anchor = None;
         self.presentation_history.reset(presentation.clone());
         self.presentation = presentation;
         self.unsaved = false;
@@ -601,6 +614,7 @@ impl Controller {
                         text: slide.text().into(),
                         thumbnail: slint::Image::default(),
                         has_thumbnail: false,
+                        selected: false,
                     };
                     self.previews.request(previews::Job {
                         purpose: Purpose::Thumbnail {
@@ -631,6 +645,13 @@ impl Controller {
             });
         }
         ui.set_items(ModelRc::new(VecModel::from(items)));
+        let source = self.viewing.as_ref().map(|(id, _)| *id);
+        if source != self.selection_source {
+            self.selection_source = source;
+            self.slide_selection.clear();
+            self.selection_anchor = None;
+        }
+        self.show_slide_selection();
         self.editor_refresh();
     }
 

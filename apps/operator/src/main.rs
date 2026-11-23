@@ -156,9 +156,15 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
 
     CONTROLLER.with(|cell| *cell.borrow_mut() = Some(Controller::new(&ui, link, previews, file)));
 
-    ui.on_slide_clicked(|index| {
-        with_controller(|c| c.go_to(usize::try_from(index).unwrap_or_default()))
+    ui.on_slide_clicked(|index, shift, toggle| {
+        with_controller(|c| {
+            c.slide_clicked(usize::try_from(index).unwrap_or_default(), shift, toggle)
+        })
     });
+    ui.on_show_copy(|| with_controller(|c| c.show_copy()));
+    ui.on_show_paste(|| with_controller(|c| c.show_paste()));
+    ui.on_show_duplicate(|| with_controller(|c| c.show_duplicate()));
+    ui.on_show_delete(|| with_controller(|c| c.show_delete()));
     ui.on_next(|| with_controller(|c| c.next()));
     ui.on_previous(|| with_controller(|c| c.previous()));
     ui.on_preview_previous(|| with_controller(|c| c.cycle_preview(-1)));
@@ -281,7 +287,7 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_redo(|| with_controller(|c| c.redo()));
     editor.on_slide_action(|action, slide| {
         if let Some(action) = controller::SlideAction::from_index(action) {
-            with_controller(|c| c.slide_action(action, slide));
+            with_controller(|c| c.editor_slide_action(action, slide));
         }
     });
     editor.on_canvas_resized(|width, height| {

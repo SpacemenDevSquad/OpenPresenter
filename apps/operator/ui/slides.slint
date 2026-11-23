@@ -8,6 +8,8 @@ export struct SlideData {
     text: string,
     thumbnail: image,
     has-thumbnail: bool,
+    // Selected in the Show grid (for copy, paste, duplicate and delete).
+    selected: bool,
 }
 
 export struct ItemData {
@@ -72,9 +74,10 @@ export component DividerBar inherits Rectangle {
 export component SlideCard inherits Rectangle {
     in property <SlideData> slide;
     in property <bool> live;
-    // The slide open in the editor.
+    // The slide open in the editor, or selected in the Show grid.
     in property <bool> selected;
-    callback clicked();
+    // A left click: whether Shift and ⌘ (Ctrl elsewhere) were held.
+    callback clicked(bool, bool);
     background: black;
     border-radius: 5px;
     border-width: root.live || root.selected ? 3px : touch.has-hover ? 2px : 1px;
@@ -119,6 +122,12 @@ export component SlideCard inherits Rectangle {
             font-weight: 700;
         }
     }
-    touch := TouchArea { clicked => { root.clicked(); } }
+    touch := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left && self.has-hover) {
+                root.clicked(event.modifiers.shift, event.modifiers.control);
+            }
+        }
+    }
 }
 

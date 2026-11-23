@@ -7,14 +7,15 @@
 //! other apps.
 
 use super::Controller;
-use super::items::{LiveAfterRemoval, live_after_insertion, live_after_removal};
+use super::items::LiveAfterRemoval;
 use model::{Element, Slide, SlideSize};
+use slint::Model;
 
 /// What was copied.
 #[derive(Debug, Clone)]
 pub(super) enum Clipboard {
-    /// A whole slide, and the size it was made for.
-    Slide(Slide, SlideSize),
+    /// Whole slides, in order, and the size they were made for.
+    Slides(Vec<Slide>, SlideSize),
     /// One element of a slide.
     Element(Element),
 }
@@ -25,68 +26,188 @@ const PASTE_OFFSET: i32 = 40;
 
 impl Controller {
     // ---------------------------------------------------------------------
+    // Selecting slides in the Show grid
+    // ---------------------------------------------------------------------
+
+    /// A slide in the Show grid was clicked. A plain click puts it live
+    /// (unless a library deck is open) and selects it; Shift selects the
+    /// range from the last plain-clicked slide; ⌘ (Ctrl) adds or removes
+    /// one slide. Shift and ⌘ clicks don't go live.
+    pub fn slide_clicked(&mut self, index: usize, shift: bool, toggle: bool) {
+        let anchor = self.selection_anchor.unwrap_or(index);
+        if shift {
+            self.slide_selection = (anchor.min(index)..=anchor.max(index)).collect();
+        } else if toggle {
+            match self
+                .slide_selection
+                .iter()
+                .position(|selected| *selected == index)
+            {
+                Some(position) => {
+                    self.slide_selection.remove(position);
+                }
+                None => {
+                    self.slide_selection.push(index);
+                    self.slide_selection.sort_unstable();
+                }
+            }
+            self.selection_anchor = Some(index);
+        } else {
+            self.slide_selection = vec![index];
+            self.selection_anchor = Some(index);
+            self.go_to(index);
+        }
+        self.show_slide_selection();
+    }
+
+    /// The slides a menu action on slide `index` applies to: the whole
+    /// selection if `index` is part of it, otherwise just that slide.
+    fn targets(&self, index: usize) -> Vec<usize> {
+        if self.slide_selection.contains(&index) {
+            self.slide_selection.clone()
+        } else {
+            vec![index]
+        }
+    }
+
+    /// Marks the selected slides in the grid.
+    pub(super) fn show_slide_selection(&mut self) {
+        let count: usize = self.shown_items.iter().map(|item| item.slides.len()).sum();
+        self.slide_selection.retain(|index| *index < count);
+        self.selection_anchor = self.selection_anchor.filter(|index| *index < count);
+        for index in 0..count {
+            let selected = self.slide_selection.contains(&index);
+            if let Some((model, row)) = self.locate(index)
+                && let Some(mut data) = model.row_data(row)
+                && data.selected != selected
+            {
+                data.selected = selected;
+                model.set_row_data(row, data);
+            }
+        }
+    }
+
+    /// ⌘C in the Show tab: copies the selected slides.
+    pub fn show_copy(&mut self) {
+        let selection = self.slide_selection.clone();
+        self.copy_slides(&selection);
+    }
+
+    /// ⌘V in the Show tab: pastes after the last selected slide (or at the
+    /// end of the first deck).
+    pub fn show_paste(&mut self) {
+        let after = self.slide_selection.last().copied();
+        self.paste_slides_after(after);
+    }
+
+    /// ⌘D in the Show tab: duplicates the selected slides.
+    pub fn show_duplicate(&mut self) {
+        let selection = self.slide_selection.clone();
+        self.duplicate_slides(&selection);
+    }
+
+    /// Delete in the Show tab: deletes the selected slides.
+    pub fn show_delete(&mut self) {
+        let selection = self.slide_selection.clone();
+        self.delete_slides(&selection);
+    }
+
+    // ---------------------------------------------------------------------
     // Slides
     // ---------------------------------------------------------------------
+
+    /// A slide's right-click menu (grid or editor list), or the editor's +.
+    pub(super) fn slide_menu_action(&mut self, action: super::SlideAction, index: Option<usize>) {
+        use super::SlideAction;
+        let targets = index.map(|index| self.targets(index)).unwrap_or_default();
+        match action {
+            SlideAction::AddAfter => self.add_slide_after(targets.last().copied().or(index)),
+            SlideAction::PasteAfter => self.paste_slides_after(targets.last().copied().or(index)),
+            SlideAction::Duplicate => self.duplicate_slides(&targets),
+            SlideAction::Copy => self.copy_slides(&targets),
+            SlideAction::Delete => self.delete_slides(&targets),
+        }
+    }
 
     /// Adds a blank slide after slide `index` (in the same deck), or at the
     /// end of the first deck with `None`.
     pub fn add_slide_after(&mut self, index: Option<usize>) {
         let size = self.shown_slide_size();
-        self.insert_slide(index, Slide::blank(size));
+        self.insert_slides(index, vec![Slide::blank(size)]);
     }
 
-    /// Duplicates slide `index` right after it.
-    pub fn duplicate_slide(&mut self, index: usize) {
-        if let Some(slide) = self.shown_slide(index).cloned() {
-            self.insert_slide(Some(index), slide);
+    /// Duplicates `indices`: the copies go, in order, after the last one.
+    pub fn duplicate_slides(&mut self, indices: &[usize]) {
+        let slides = self.slides_at(indices);
+        if !slides.is_empty() {
+            self.insert_slides(indices.iter().max().copied(), slides);
         }
     }
 
-    /// Copies slide `index` to the app's clipboard.
-    pub fn copy_slide(&mut self, index: usize) {
-        if let Some(slide) = self.shown_slide(index).cloned() {
-            self.clipboard = Some(Clipboard::Slide(slide, self.shown_slide_size()));
+    /// Copies `indices` to the app's clipboard.
+    pub fn copy_slides(&mut self, indices: &[usize]) {
+        let slides = self.slides_at(indices);
+        if !slides.is_empty() {
+            self.clipboard = Some(Clipboard::Slides(slides, self.shown_slide_size()));
         }
     }
 
-    /// Pastes the copied slide after slide `index`, scaled to this slide
+    /// Pastes the copied slides after slide `index`, scaled to this slide
     /// size. Does nothing if what was copied is an element.
-    pub fn paste_slide_after(&mut self, index: Option<usize>) {
-        if let Some(Clipboard::Slide(slide, from)) = self.clipboard.clone() {
-            let slide = slide.scaled(from, self.shown_slide_size());
-            self.insert_slide(index, slide);
+    pub fn paste_slides_after(&mut self, index: Option<usize>) {
+        if let Some(Clipboard::Slides(slides, from)) = self.clipboard.clone() {
+            let to = self.shown_slide_size();
+            let slides = slides.iter().map(|slide| slide.scaled(from, to)).collect();
+            self.insert_slides(index, slides);
         }
     }
 
-    /// Deletes slide `index`. (Undo brings it back.)
-    pub fn delete_slide(&mut self, index: usize) {
-        self.editor_end_typing();
-        let removed = match &mut self.viewing {
-            Some((_, deck)) => (index < deck.slides.len()).then(|| deck.slides.remove(index)),
-            None => {
-                let Some((item, slide)) = locate_slide(&self.presentation.items, index) else {
-                    return;
-                };
-                Some(self.presentation.items[item].slides.remove(slide))
-            }
-        };
-        if removed.is_none() {
+    /// Deletes the slides at `indices`. (Undo brings them back.)
+    pub fn delete_slides(&mut self, indices: &[usize]) {
+        let mut indices = indices.to_vec();
+        indices.sort_unstable();
+        indices.dedup();
+        if indices.is_empty() {
             return;
         }
-        let live = live_after_removal(self.live.slide, index, 1);
-        self.slides_changed(live, Some(index.saturating_sub(1)));
+        self.editor_end_typing();
+        let mut deleted = Vec::new();
+        // From the back, so earlier numbers stay right.
+        for &index in indices.iter().rev() {
+            let removed = match &mut self.viewing {
+                Some((_, deck)) => (index < deck.slides.len()).then(|| deck.slides.remove(index)),
+                None => locate_slide(&self.presentation.items, index)
+                    .map(|(item, slide)| self.presentation.items[item].slides.remove(slide)),
+            };
+            if removed.is_some() {
+                deleted.push(index);
+            }
+        }
+        if deleted.is_empty() {
+            return;
+        }
+        deleted.sort_unstable();
+        let live = live_after_deleting(self.live.slide, &deleted);
+        let select = deleted[0].saturating_sub(1);
+        self.slide_selection = vec![select];
+        self.selection_anchor = Some(select);
+        self.slides_changed(live, Some(select));
     }
 
-    /// Inserts `slide` after slide `after`, or at the end of the first deck
-    /// when `after` is `None`.
-    fn insert_slide(&mut self, after: Option<usize>, slide: Slide) {
+    /// Inserts `slides` after slide `after`, or at the end of the first
+    /// deck when `after` is `None`. They become the selection.
+    fn insert_slides(&mut self, after: Option<usize>, slides: Vec<Slide>) {
+        if slides.is_empty() {
+            return;
+        }
         self.editor_end_typing();
-        let new_index = match &mut self.viewing {
+        let count = slides.len();
+        let first = match &mut self.viewing {
             Some((_, deck)) => {
                 let at = after.map_or(deck.slides.len(), |index| {
                     (index + 1).min(deck.slides.len())
                 });
-                deck.slides.insert(at, slide);
+                deck.slides.splice(at..at, slides);
                 at
             }
             None => {
@@ -98,13 +219,15 @@ impl Controller {
                         None => return,
                     },
                 };
-                items[item].slides.insert(at, slide);
+                items[item].slides.splice(at..at, slides);
                 let before: usize = items[..item].iter().map(|item| item.slides.len()).sum();
                 before + at
             }
         };
-        let live = live_after_insertion(self.live.slide, new_index);
-        self.slides_changed(live, Some(new_index));
+        let live = live_after_inserting(self.live.slide, first, count);
+        self.slide_selection = (first..first + count).collect();
+        self.selection_anchor = Some(first);
+        self.slides_changed(live, Some(first));
     }
 
     /// Slides were added or removed: saves, tells the output (keeping the
@@ -127,12 +250,18 @@ impl Controller {
         }
     }
 
-    /// The slide at `index` of what the grid shows.
-    fn shown_slide(&self, index: usize) -> Option<&Slide> {
-        match &self.viewing {
-            Some((_, deck)) => deck.slides.get(index),
-            None => self.presentation.slides().nth(index),
-        }
+    /// Copies of the slides at `indices` of what the grid shows, in order.
+    fn slides_at(&self, indices: &[usize]) -> Vec<Slide> {
+        let mut indices = indices.to_vec();
+        indices.sort_unstable();
+        indices.dedup();
+        indices
+            .into_iter()
+            .filter_map(|index| match &self.viewing {
+                Some((_, deck)) => deck.slides.get(index).cloned(),
+                None => self.presentation.slides().nth(index).cloned(),
+            })
+            .collect()
     }
 
     // ---------------------------------------------------------------------
@@ -144,7 +273,7 @@ impl Controller {
     pub fn editor_copy(&mut self) {
         match self.editor_target() {
             EditorTarget::Element(element) => self.clipboard = Some(Clipboard::Element(element)),
-            EditorTarget::Slide(index) => self.copy_slide(index),
+            EditorTarget::Slide(index) => self.copy_slides(&[index]),
             EditorTarget::Nothing => {}
         }
     }
@@ -154,7 +283,7 @@ impl Controller {
     pub fn editor_paste(&mut self) {
         match self.clipboard.clone() {
             Some(Clipboard::Element(element)) => self.paste_element(element),
-            Some(Clipboard::Slide(..)) => self.paste_slide_after(self.editor_current_slide()),
+            Some(Clipboard::Slides(..)) => self.paste_slides_after(self.editor_current_slide()),
             None => {}
         }
     }
@@ -163,7 +292,7 @@ impl Controller {
     pub fn editor_duplicate(&mut self) {
         match self.editor_target() {
             EditorTarget::Element(element) => self.paste_element(element),
-            EditorTarget::Slide(index) => self.duplicate_slide(index),
+            EditorTarget::Slide(index) => self.duplicate_slides(&[index]),
             EditorTarget::Nothing => {}
         }
     }
@@ -172,7 +301,7 @@ impl Controller {
     pub fn editor_delete(&mut self) {
         match self.editor_target() {
             EditorTarget::Element(_) => self.editor_delete_element(),
-            EditorTarget::Slide(index) => self.delete_slide(index),
+            EditorTarget::Slide(index) => self.delete_slides(&[index]),
             EditorTarget::Nothing => {}
         }
     }
@@ -292,6 +421,30 @@ pub(super) fn locate_slide(items: &[model::Item], mut index: usize) -> Option<(u
     None
 }
 
+/// What happens to the live slide when the slides at `deleted` (sorted)
+/// are deleted.
+fn live_after_deleting(live: Option<usize>, deleted: &[usize]) -> LiveAfterRemoval {
+    let Some(live) = live else {
+        return LiveAfterRemoval::Unchanged;
+    };
+    if deleted.contains(&live) {
+        return LiveAfterRemoval::Gone;
+    }
+    match deleted.iter().filter(|index| **index < live).count() {
+        0 => LiveAfterRemoval::Unchanged,
+        before => LiveAfterRemoval::Moved(live - before),
+    }
+}
+
+/// What happens to the live slide when `count` slides are inserted so the
+/// first becomes slide `first`.
+fn live_after_inserting(live: Option<usize>, first: usize, count: usize) -> LiveAfterRemoval {
+    match live {
+        Some(live) if live >= first => LiveAfterRemoval::Moved(live + count),
+        _ => LiveAfterRemoval::Unchanged,
+    }
+}
+
 /// `element` moved by [`PASTE_OFFSET`] down and right.
 pub(super) fn offset_copy(element: &Element) -> Element {
     let mut copy = element.clone();
@@ -319,6 +472,31 @@ mod tests {
         assert_eq!(locate_slide(&items, 2), Some((2, 0)));
         assert_eq!(locate_slide(&items, 4), Some((2, 2)));
         assert_eq!(locate_slide(&items, 5), None);
+    }
+
+    #[test]
+    fn the_live_slide_follows_deleted_and_inserted_slides() {
+        assert_eq!(live_after_deleting(None, &[1]), LiveAfterRemoval::Unchanged);
+        assert_eq!(
+            live_after_deleting(Some(5), &[1, 3]),
+            LiveAfterRemoval::Moved(3)
+        );
+        assert_eq!(
+            live_after_deleting(Some(3), &[1, 3]),
+            LiveAfterRemoval::Gone
+        );
+        assert_eq!(
+            live_after_deleting(Some(0), &[1, 3]),
+            LiveAfterRemoval::Unchanged
+        );
+        assert_eq!(
+            live_after_inserting(Some(4), 2, 3),
+            LiveAfterRemoval::Moved(7)
+        );
+        assert_eq!(
+            live_after_inserting(Some(1), 2, 3),
+            LiveAfterRemoval::Unchanged
+        );
     }
 
     #[test]

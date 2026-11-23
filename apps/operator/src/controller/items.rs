@@ -126,29 +126,9 @@ pub(super) fn live_after_removal(
     }
 }
 
-/// What happens to the live slide when a slide is inserted so that it
-/// becomes slide `index`.
-pub(super) fn live_after_insertion(live: Option<usize>, index: usize) -> LiveAfterRemoval {
-    match live {
-        Some(live) if live >= index => LiveAfterRemoval::Moved(live + 1),
-        _ => LiveAfterRemoval::Unchanged,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn inserting_a_slide_renumbers_the_live_slide() {
-        assert_eq!(live_after_insertion(None, 2), LiveAfterRemoval::Unchanged);
-        assert_eq!(
-            live_after_insertion(Some(1), 2),
-            LiveAfterRemoval::Unchanged
-        );
-        assert_eq!(live_after_insertion(Some(2), 2), LiveAfterRemoval::Moved(3));
-        assert_eq!(live_after_insertion(Some(5), 2), LiveAfterRemoval::Moved(6));
-    }
 
     #[test]
     fn removing_an_item_renumbers_the_live_slide() {

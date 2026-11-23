@@ -48,16 +48,22 @@ impl SlideAction {
 }
 
 impl Controller {
-    /// A slide's right-click menu (in the grid or the editor's list), or
-    /// the editor's + (with no slide: `index` is negative).
+    /// A slide's right-click menu in the Show grid: acts on the selected
+    /// slides if the clicked one is selected, otherwise on that slide.
     pub fn slide_action(&mut self, action: SlideAction, index: i32) {
+        self.slide_menu_action(action, usize::try_from(index).ok());
+    }
+
+    /// A slide's right-click menu in the editor's list, or its + (with no
+    /// slide: `index` is negative). Acts on that one slide.
+    pub fn editor_slide_action(&mut self, action: SlideAction, index: i32) {
         let index = usize::try_from(index).ok();
         match (action, index) {
             (SlideAction::AddAfter, index) => self.add_slide_after(index),
-            (SlideAction::PasteAfter, index) => self.paste_slide_after(index),
-            (SlideAction::Duplicate, Some(index)) => self.duplicate_slide(index),
-            (SlideAction::Copy, Some(index)) => self.copy_slide(index),
-            (SlideAction::Delete, Some(index)) => self.delete_slide(index),
+            (SlideAction::PasteAfter, index) => self.paste_slides_after(index),
+            (SlideAction::Duplicate, Some(index)) => self.duplicate_slides(&[index]),
+            (SlideAction::Copy, Some(index)) => self.copy_slides(&[index]),
+            (SlideAction::Delete, Some(index)) => self.delete_slides(&[index]),
             _ => {}
         }
     }
