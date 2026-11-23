@@ -25,6 +25,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Duplicate decks** in the Playlist tab and the library (right-click → Duplicate): the copy is called "Title [1]", then [2], [3], …
 - **Playlist tab:** right-click a deck or divider to rename, recolour, add to the library or delete it; Enter renames the selected entry in place; drag entries to reorder the playlist (the live slide keeps showing).
 - Tabs (Show / Edit / Settings and Library / Playlist / Reflow) sit on a gradient line, the selected tab joined to it.
+- **Each deck has its own aspect ratio and fade time** (the editor's new **Deck** tab), and **Settings → Deck** sets the defaults new decks start with (ADR-0013).
+- Text boxes: **All caps**, and a **background and outline** like rectangles.
+- **Select several elements** (⌘-click or drag a box) to move them together and change their common settings at once.
 - ADR-0009, ADR-0010, ADR-0011.
 
 *Part 1: the library*
@@ -37,7 +40,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 - **Songs are now called decks** everywhere (ADR-0012); a deck is any group of slides (a song, sermon notes, later videos).
-- **Protocol version 2, `.opp`/`.oplib` format 2, database schema 4.** Files from v0.3.0 and earlier test builds aren't converted (before 1.0 old files aren't kept); opening the new version empties the library's decks from earlier test builds.
+- **Protocol version 2, `.opp`/`.oplib` format 2, database schema 5.** Files from v0.3.0 and earlier test builds aren't converted (before 1.0 old files aren't kept); opening the new version empties the library's decks from earlier test builds.
 - The release binaries are bigger because of the fonts: about 40 MB for the operator (which holds the fonts twice, ADR-0009) and 19 MB for the output engine, measured on macOS Apple Silicon.
 - `displays.toml` is replaced by the database; displays need adding once more in Settings.
 - File → Import Text… is now Import Text to Library… and adds to the library instead of the open presentation.
