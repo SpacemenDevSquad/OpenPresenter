@@ -219,6 +219,18 @@ export component AppWindow inherits Window {
     callback show-cut();
     // A slide's right-click menu in the grid (see SlideMenu).
     callback slide-action(int, int);
+    // A slide was dragged in the grid: its number, and the deck and the
+    // slot in it (0 = before its first slide) it was dropped into.
+    callback move-slides(int, int, int);
+    // While a slide is dragged in the grid: its number (else -1), whether
+    // it is selected (then all selected slides move), the pointer (window
+    // coordinates) and where it would land.
+    property <int> grid-dragging: -1;
+    property <bool> grid-drag-selected;
+    property <length> drag-x;
+    property <length> drag-y;
+    property <int> drop-item: -1;
+    property <int> drop-slot: -1;
     callback playlist-clicked(int);
     callback set-default-deck-size(int);
     // Seconds typed into the default fade time.
@@ -563,6 +575,21 @@ export component AppWindow inherits Window {
                             vertical-alignment: center;
                             color: Theme.muted-text;
                         }
+                        // While dragging a slide near the grid's top or
+                        // bottom edge, the grid scrolls.
+                        Timer {
+                            interval: 16ms;
+                            running: root.grid-dragging >= 0;
+                            triggered => {
+                                if (root.drag-y < grid-scroll.absolute-position.y + 40px) {
+                                    grid-scroll.content-y = Math.min(0px, grid-scroll.content-y + 12px);
+                                } else if (root.drag-y > grid-scroll.absolute-position.y + grid-scroll.visible-height - 40px) {
+                                    grid-scroll.content-y = Math.max(
+                                        Math.min(0px, grid-scroll.visible-height - grid-scroll.content-height),
+                                        grid-scroll.content-y - 12px);
+                                }
+                            }
+                        }
                         grid-scroll := ScrollView {
                             visible: root.items.length > 0;
                             grid := VerticalLayout {
@@ -584,6 +611,29 @@ export component AppWindow inherits Window {
                                     // below the view; then that row sits at
                                     // the view's bottom.
                                     property <length> row-step: grid.card-height + grid.gap;
+                                    // Dropping a dragged slide: the row and
+                                    // column under the pointer give the slot
+                                    // (left half of a card = before it).
+                                    property <int> slide-rows: Math.ceil(item.slides.length / grid.columns);
+                                    property <length> slides-top: self.height - self.slide-rows * self.row-step;
+                                    property <bool> drag-over: root.grid-dragging >= 0 && !item.divider
+                                        && root.drag-y >= self.absolute-position.y - grid.spacing / 2
+                                        && root.drag-y < self.absolute-position.y + self.height + grid.spacing / 2;
+                                    property <int> drag-row: Math.max(0, Math.min(self.slide-rows - 1,
+                                        Math.floor((root.drag-y - self.absolute-position.y - self.slides-top) / self.row-step)));
+                                    property <int> drag-column: Math.max(0, Math.min(grid.columns,
+                                        Math.round((root.drag-x - self.absolute-position.x) / (grid.card-width + grid.gap))));
+                                    property <int> drop-here: self.drag-over
+                                        ? Math.min(item.slides.length, self.drag-row * grid.columns + self.drag-column) : -1;
+                                    changed drop-here => {
+                                        if (self.drop-here >= 0) {
+                                            root.drop-item = item-index;
+                                            root.drop-slot = self.drop-here;
+                                        } else if (root.drop-item == item-index) {
+                                            root.drop-item = -1;
+                                            root.drop-slot = -1;
+                                        }
+                                    }
                                     property <int> rows-after: Math.ceil(item.slides.length / grid.columns) - Math.floor(root.scroll-position / grid.columns) - 1;
                                     property <length> row-bottom: self.y + self.height - self.rows-after * self.row-step - grid.gap + 10px;
                                     property <length> view-top: root.scroll-position < 0
@@ -686,11 +736,45 @@ export component AppWindow inherits Window {
                                                 slide: slide;
                                                 live: root.viewing-deck == "" && slide.index == root.live-slide;
                                                 selected: slide.selected;
+                                                dragged: root.grid-dragging >= 0 && (slide.index == root.grid-dragging
+                                                    || (root.grid-drag-selected && slide.selected));
                                                 clicked(shift, toggle) => {
                                                     root.slide-clicked(slide.index, shift, toggle);
                                                     keys.focus();
                                                 }
+                                                drag-started => {
+                                                    root.grid-dragging = slide.index;
+                                                    root.grid-drag-selected = slide.selected;
+                                                }
+                                                drag-moved(x, y) => {
+                                                    root.drag-x = x;
+                                                    root.drag-y = y;
+                                                }
+                                                drag-ended(drop) => {
+                                                    if (drop && root.drop-item >= 0) {
+                                                        root.move-slides(slide.index, root.drop-item, root.drop-slot);
+                                                    }
+                                                    root.grid-dragging = -1;
+                                                    root.drop-item = -1;
+                                                    root.drop-slot = -1;
+                                                    keys.focus();
+                                                }
                                             }
+                                        }
+                                        // Where the dragged slides would land:
+                                        // a bar before the slot's card (or
+                                        // after the last card of the row).
+                                        if root.grid-dragging >= 0 && root.drop-item == item-index: Rectangle {
+                                            property <int> slot-row: root.drop-slot > 0 && root.drop-slot == item.slides.length
+                                                && Math.mod(root.drop-slot, grid.columns) == 0
+                                                ? root.drop-slot / grid.columns - 1 : Math.floor(root.drop-slot / grid.columns);
+                                            property <int> slot-column: root.drop-slot - self.slot-row * grid.columns;
+                                            x: self.slot-column * (grid.card-width + grid.gap) - grid.gap / 2 - 1.5px;
+                                            y: self.slot-row * (grid.card-height + grid.gap);
+                                            width: 3px;
+                                            height: grid.card-height;
+                                            border-radius: 1.5px;
+                                            background: Theme.accent-violet;
                                         }
                                     }
                                 }

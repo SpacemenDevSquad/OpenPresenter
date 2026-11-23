@@ -258,6 +258,16 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
         })
     });
     ui.on_new_divider(|| with_controller(|c| c.new_divider()));
+    ui.on_move_slides(|dragged, item, slot| {
+        with_controller(|c| {
+            c.move_slides(
+                usize::try_from(dragged).unwrap_or_default(),
+                usize::try_from(item).unwrap_or_default(),
+                usize::try_from(slot).unwrap_or_default(),
+                true,
+            )
+        })
+    });
     ui.on_change_divider_color(|index| {
         with_controller(|c| c.change_divider_color(usize::try_from(index).unwrap_or_default()))
     });
@@ -336,6 +346,16 @@ fn wire_editor(ui: &AppWindow) {
         if let Some(action) = controller::SlideAction::from_index(action) {
             with_controller(|c| c.editor_slide_action(action, slide));
         }
+    });
+    editor.on_move_slide(|dragged, item, slot| {
+        with_controller(|c| {
+            c.move_slides(
+                usize::try_from(dragged).unwrap_or_default(),
+                usize::try_from(item).unwrap_or_default(),
+                usize::try_from(slot).unwrap_or_default(),
+                false,
+            )
+        })
     });
     editor.on_canvas_resized(|width, height| {
         with_controller(|c| c.editor_canvas_resized(width, height))

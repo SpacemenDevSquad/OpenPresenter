@@ -10,7 +10,7 @@ export struct SlideData {
     has-thumbnail: bool,
     // Selected in the Show grid (for copy, paste, duplicate and delete).
     selected: bool,
-    // In a labelled section: a strip of the section's color along the
+    // In a labeled section: a strip of the section's color along the
     // bottom; the first slide of the section also shows the label.
     has-label: bool,
     label-color: color,
@@ -94,6 +94,16 @@ export component SlideCard inherits Rectangle {
     in property <bool> selected;
     // A left click: whether Shift and ⌘ (Ctrl elsewhere) were held.
     callback clicked(bool, bool);
+    // Dragging to reorder. Once the mouse has moved a few pixels with the
+    // button down, a press becomes a drag (and is no longer a click):
+    // `drag-started`, then `drag-moved` with the pointer in window
+    // coordinates, then `drag-ended` (true on release, false if cancelled).
+    callback drag-started();
+    callback drag-moved(length, length);
+    callback drag-ended(bool);
+    // Drawn faded while it is being dragged.
+    in property <bool> dragged;
+    opacity: root.dragged ? 0.45 : 1;
     background: black;
     border-radius: 5px;
     border-width: root.live || root.selected ? 3px : touch.has-hover ? 2px : 1px;
@@ -169,9 +179,32 @@ export component SlideCard inherits Rectangle {
         }
     }
     touch := TouchArea {
+        property <bool> dragging;
         pointer-event(event) => {
-            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left && self.has-hover) {
+            if (event.kind == PointerEventKind.cancel && self.dragging) {
+                self.dragging = false;
+                root.drag-ended(false);
+            }
+            if (event.kind != PointerEventKind.up || event.button != PointerEventButton.left) {
+                return;
+            }
+            if (self.dragging) {
+                self.dragging = false;
+                root.drag-ended(true);
+            } else if (self.has-hover) {
                 root.clicked(event.modifiers.shift, event.modifiers.control);
+            }
+        }
+        moved => {
+            if (!self.pressed) {
+                return;
+            }
+            if (!self.dragging && (Math.abs(self.mouse-x - self.pressed-x) > 6px || Math.abs(self.mouse-y - self.pressed-y) > 6px)) {
+                self.dragging = true;
+                root.drag-started();
+            }
+            if (self.dragging) {
+                root.drag-moved(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
         }
     }

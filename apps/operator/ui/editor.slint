@@ -149,6 +149,9 @@ export global Editor {
     callback redo();
     // A slide's right-click menu (see SlideMenu), or the + (0, -1).
     callback slide-action(int, int);
+    // A slide in the list was dragged: its number, and the deck and the
+    // slot in it (0 = before its first slide) it was dropped into.
+    callback move-slide(int, int, int);
     // The size of the slide on screen, in window pixels.
     callback canvas-resized(length, length);
     callback select-element(int);
@@ -498,6 +501,12 @@ component FontPicker inherits Rectangle {
 
 export component SlideEditor inherits Rectangle {
     in property <[ItemData]> items;
+    // While a slide in the list is dragged: its number (else -1), the
+    // pointer's height (window coordinates) and where it would land.
+    property <int> dragging: -1;
+    property <length> drag-y;
+    property <int> drop-item: -1;
+    property <int> drop-slot: -1;
     background: Theme.background;
     init => { Editor.opened(); }
 
@@ -532,12 +541,47 @@ export component SlideEditor inherits Rectangle {
                     font-size: 11px;
                     wrap: word-wrap;
                 }
-                ScrollView {
+                // While dragging a slide near the list's top or bottom edge,
+                // the list scrolls.
+                Timer {
+                    interval: 16ms;
+                    running: root.dragging >= 0;
+                    triggered => {
+                        if (root.drag-y < slide-scroll.absolute-position.y + 40px) {
+                            slide-scroll.content-y = Math.min(0px, slide-scroll.content-y + 12px);
+                        } else if (root.drag-y > slide-scroll.absolute-position.y + slide-scroll.visible-height - 40px) {
+                            slide-scroll.content-y = Math.max(
+                                Math.min(0px, slide-scroll.visible-height - slide-scroll.content-height),
+                                slide-scroll.content-y - 12px);
+                        }
+                    }
+                }
+                slide-scroll := ScrollView {
                     VerticalLayout {
                         spacing: 8px;
                         alignment: start;
-                        for item in root.items: VerticalLayout {
+                        for item[item-index] in root.items: VerticalLayout {
                             spacing: 6px;
+                            // Dropping a dragged slide: the slot is the
+                            // nearest gap between cards to the pointer.
+                            property <length> step: self.width * 9 / 16 + 6px;
+                            property <length> slides-top: self.height - item.slides.length * self.step + 6px;
+                            property <bool> drag-over: root.dragging >= 0 && !item.divider
+                                && root.drag-y >= self.absolute-position.y - 4px
+                                && root.drag-y < self.absolute-position.y + self.height + 4px;
+                            property <int> drop-here: self.drag-over
+                                ? Math.max(0, Math.min(item.slides.length,
+                                    Math.round((root.drag-y - self.absolute-position.y - self.slides-top) / self.step)))
+                                : -1;
+                            changed drop-here => {
+                                if (self.drop-here >= 0) {
+                                    root.drop-item = item-index;
+                                    root.drop-slot = self.drop-here;
+                                } else if (root.drop-item == item-index) {
+                                    root.drop-item = -1;
+                                    root.drop-slot = -1;
+                                }
+                            }
                             if item.divider: DividerBar {
                                 height: 30px;
                                 text: item.title;
@@ -550,7 +594,7 @@ export component SlideEditor inherits Rectangle {
                                 color: Theme.text;
                                 overflow: elide;
                             }
-                            for slide in item.slides: SlideMenu {
+                            for slide[position] in item.slides: SlideMenu {
                                 // Thumbnails are drawn 16:9.
                                 height: (parent.width) * 9 / 16;
                                 index: slide.index;
@@ -564,11 +608,34 @@ export component SlideEditor inherits Rectangle {
                                     height: parent.height;
                                     slide: slide;
                                     selected: slide.index == Editor.current-slide;
+                                    dragged: slide.index == root.dragging;
                                     clicked => {
                                         Editor.slides-focused = true;
                                         Editor.select-slide(slide.index);
                                         keys.focus();
                                     }
+                                    drag-started => { root.dragging = slide.index; }
+                                    drag-moved(x, y) => { root.drag-y = y; }
+                                    drag-ended(drop) => {
+                                        if (drop && root.drop-item >= 0) {
+                                            Editor.slides-focused = true;
+                                            Editor.move-slide(slide.index, root.drop-item, root.drop-slot);
+                                        }
+                                        root.dragging = -1;
+                                        root.drop-item = -1;
+                                        root.drop-slot = -1;
+                                        keys.focus();
+                                    }
+                                }
+                                // Where the dragged slide would land: a bar
+                                // above the slot's card (or below the last).
+                                if root.dragging >= 0 && root.drop-item == item-index
+                                        && (root.drop-slot == position
+                                            || (root.drop-slot == item.slides.length && position == item.slides.length - 1)): Rectangle {
+                                    y: root.drop-slot == position ? -4.5px : parent.height + 1.5px;
+                                    height: 3px;
+                                    border-radius: 1.5px;
+                                    background: Theme.accent-violet;
                                 }
                             }
                         }
