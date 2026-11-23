@@ -169,6 +169,7 @@ export component ColorField inherits HorizontalLayout {
             mouse-cursor: pointer;
             clicked => { popup.show(); }
         }
+        Tooltip { text: @markdown("Pick a Color"); }
         popup := ColorWheelPopup {
             x: 0;
             y: parent.height + 4px;

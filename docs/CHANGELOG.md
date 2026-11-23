@@ -9,10 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added — Phase 5: Polishing and UX Design (in progress)
 - **Menu bar:** File → Import to Library ▸ Text File… (SongSelect… and PowerPoint… shown as coming soon); Edit → Cut, and every Edit item works in the Show tab too; a **Window** menu with Minimize, Zoom and Enter Full Screen, which on macOS also has Fill, Center, Move & Resize, Full Screen Tile and moving to another display (ADR-0014).
 - **Cut** (⌘X) for slides and elements.
+- **Tooltips** on the editor's symbol-only buttons: Italic, Underline, Strikethrough, the four alignments, the color swatches (Pick a Color), Add Slide and the layer buttons.
 - **Slide labels and colors (sections):** right-click slides → Set Label… / Remove Label, or the Slide Label field at the top of the editor's Slide tab. A section's slides get a colored strip; the first shows the label. Operator window only; kept in library decks (ADR-0015).
 
 ### Changed
 - The editor's Slide toolbar is organized into Layer, Font, Layout, Background and Outline sections with dividers, evenly sized controls and more room; the font is a searchable dropdown; color fields open the color wheel from their swatch.
+- The editor's **Layer** buttons are icons (Bring to Front, Bring Forward, Send Backward, Send to Back) in one row, instead of four word buttons.
 - File → Import Text to Library… is now File → Import to Library → Text File…
 - **`.opp`/`.oplib` format 3 and protocol version 3** (for slide labels). Playlists saved by v0.4.0 aren't converted before 1.0; the library is kept.
 

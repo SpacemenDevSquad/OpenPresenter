@@ -577,9 +577,9 @@ export component AppWindow inherits Window {
                                     property <int> scroll-serial: root.scroll-serial;
                                     changed scroll-serial => {
                                         if (root.scroll-item == item-index) {
-                                            grid-scroll.viewport-y = Math.max(
+                                            grid-scroll.content-y = Math.max(
                                                 -(self.y - 6px),
-                                                Math.min(0px, grid-scroll.visible-height - grid-scroll.viewport-height));
+                                                Math.min(0px, grid-scroll.visible-height - grid-scroll.content-height));
                                         }
                                     }
                                     // A divider: a full-width bar with large

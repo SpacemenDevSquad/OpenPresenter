@@ -54,6 +54,8 @@ export component ThemeButton inherits Rectangle {
 // A small square button with one symbol, such as + or ‹.
 export component IconButton inherits Rectangle {
     in property <string> icon;
+    // Shown when the pointer rests on the button ("" for none).
+    in property <string> tooltip;
     callback clicked();
     width: 26px;
     height: 26px;
@@ -66,12 +68,15 @@ export component IconButton inherits Rectangle {
         font-weight: 700;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
 }
 
 // A small button that stays highlighted while its option is on, such as
 // Italic or an alignment.
 export component ToggleButton inherits Rectangle {
     in property <string> text;
+    // Shown when the pointer rests on the button ("" for none).
+    in property <string> tooltip;
     in property <bool> active;
     in property <bool> italic;
     in property <bool> underline;
@@ -98,6 +103,7 @@ export component ToggleButton inherits Rectangle {
         background: label.color;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
 }
 
 // Tabs sit on a line in the logo gradient (TabLine). Each tab has rounded

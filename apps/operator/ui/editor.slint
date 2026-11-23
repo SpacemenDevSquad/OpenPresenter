@@ -232,6 +232,7 @@ component Handle inherits Rectangle {
 component AlignButton inherits Rectangle {
     // 0 left, 1 center, 2 right, 3 justify.
     in property <int> kind;
+    in property <string> tooltip;
     in property <bool> active;
     callback clicked();
     width: 34px;
@@ -255,6 +256,36 @@ component AlignButton inherits Rectangle {
         border-radius: 1px;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
+}
+
+// A layer button: an arrow up or down, with a bar for "all the way".
+component LayerButton inherits Rectangle {
+    // 0 to front, 1 forward, 2 backward, 3 to back.
+    in property <int> kind;
+    in property <string> tooltip;
+    callback clicked();
+    width: 34px;
+    height: 30px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.surface-raised : transparent;
+    border-width: 1px;
+    border-color: Theme.line;
+    Path {
+        width: 16px;
+        height: 16px;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        commands: root.kind == 0 ? "M 3 2 L 13 2 M 8 5 L 8 14 M 4 9 L 8 5 L 12 9"
+            : root.kind == 1 ? "M 8 3 L 8 13 M 4 7 L 8 3 L 12 7"
+            : root.kind == 2 ? "M 8 3 L 8 13 M 4 9 L 8 13 L 12 9"
+            : "M 3 14 L 13 14 M 8 2 L 8 11 M 4 7 L 8 11 L 12 7";
+        stroke: touch.has-hover ? Theme.text : Theme.muted-text;
+        stroke-width: 1.8px;
+        fill: transparent;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
 }
 
 component FieldLabel inherits Text {
@@ -487,6 +518,7 @@ export component SlideEditor inherits Rectangle {
                     // A blank slide after the selected one.
                     IconButton {
                         icon: "+";
+                        tooltip: "Add Slide";
                         clicked => {
                             Editor.slides-focused = true;
                             Editor.slide-action(0, Editor.current-slide);
@@ -924,7 +956,7 @@ export component SlideEditor inherits Rectangle {
                 if Editor.toolbar-tab == 1: ScrollView {
                     vertical-stretch: 1;
                     // Never wider than the toolbar: no sideways scrolling.
-                    viewport-width: self.visible-width;
+                    content-width: self.visible-width;
                     VerticalLayout {
                         padding-left: 16px;
                         padding-right: 16px;
@@ -1013,27 +1045,28 @@ export component SlideEditor inherits Rectangle {
                         if Editor.selected-kind >= 0: VerticalLayout {
                             Section {
                                 title: "LAYER";
-                                GridLayout {
-                                    spacing: 8px;
-                                    Row {
-                                        ThemeButton {
-                                            text: "To Front";
-                                            clicked => { Editor.reorder(0); }
-                                        }
-                                        ThemeButton {
-                                            text: "Forward";
-                                            clicked => { Editor.reorder(1); }
-                                        }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    alignment: start;
+                                    LayerButton {
+                                        kind: 0;
+                                        tooltip: "Bring to Front";
+                                        clicked => { Editor.reorder(0); }
                                     }
-                                    Row {
-                                        ThemeButton {
-                                            text: "To Back";
-                                            clicked => { Editor.reorder(3); }
-                                        }
-                                        ThemeButton {
-                                            text: "Backward";
-                                            clicked => { Editor.reorder(2); }
-                                        }
+                                    LayerButton {
+                                        kind: 1;
+                                        tooltip: "Bring Forward";
+                                        clicked => { Editor.reorder(1); }
+                                    }
+                                    LayerButton {
+                                        kind: 2;
+                                        tooltip: "Send Backward";
+                                        clicked => { Editor.reorder(2); }
+                                    }
+                                    LayerButton {
+                                        kind: 3;
+                                        tooltip: "Send to Back";
+                                        clicked => { Editor.reorder(3); }
                                     }
                                 }
                             }
@@ -1065,18 +1098,21 @@ export component SlideEditor inherits Rectangle {
                                         alignment: start;
                                         ToggleButton {
                                             text: "I";
+                                            tooltip: "Italic";
                                             italic: true;
                                             active: Editor.italic;
                                             clicked => { Editor.set-italic(!Editor.italic); }
                                         }
                                         ToggleButton {
                                             text: "U";
+                                            tooltip: "Underline";
                                             underline: true;
                                             active: Editor.underline;
                                             clicked => { Editor.set-underline(!Editor.underline); }
                                         }
                                         ToggleButton {
                                             text: "S";
+                                            tooltip: "Strikethrough";
                                             strikethrough: true;
                                             active: Editor.strikethrough;
                                             clicked => { Editor.set-strikethrough(!Editor.strikethrough); }
@@ -1115,6 +1151,7 @@ export component SlideEditor inherits Rectangle {
                                         alignment: start;
                                         for kind in 4: AlignButton {
                                             kind: kind;
+                                            tooltip: ["Align Left", "Center", "Align Right", "Justify"][kind];
                                             active: Editor.alignment == kind;
                                             clicked => { Editor.set-alignment(kind); }
                                         }
