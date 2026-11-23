@@ -233,6 +233,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
   - They show **only in the operator window** (the Show grid and the editor's slide list), never on the projector.
   - They're set **in a field in the editor**, and also by **selecting several slides and right-clicking** them.
   - **No presets** for now: the user types the label and picks the colour.
+  - Built (ADR-0015): the editor field (at the top of the Slide tab) changes only the slide being edited; right-click offers Set Label… and Remove Label; a section shows as a coloured strip under each card, with the label on the first.
 - **A friendlier, better-looking editor toolbar:** the Edit tab's right-hand toolbar redesigned (layout, grouping, spacing, controls). The owner's design: sections Layer, Font, Layout, Background and Outline with dividers; every control the same width; more spacing; a searchable font dropdown; colour fields are a swatch (click it for the wheel) and the hex code.
 - **Tooltips:** hovering over settings and buttons (the editor toolbar, icon buttons, the sidebar, Settings) explains what they do.
 - **The OS menu bar:** reworked so it is useful and tidy (it is clunky and not very functional today). Designed with the owner (ADR-0014): File → Import to Library ▸ Text File / SongSelect / PowerPoint (the last two greyed out as "coming soon"); Edit with Cut, and every Edit item working in the Show tab too; a Window menu like Finder's, with full screen in it.

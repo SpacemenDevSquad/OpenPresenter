@@ -34,3 +34,4 @@ Write an ADR when you:
 | [0012](0012-songs-are-decks.md) | Songs are called decks | Accepted |
 | [0013](0013-deck-settings-and-multiple-selection.md) | Deck settings, deck defaults and selecting several elements | Accepted |
 | [0014](0014-menu-bar-and-macos-window-menu.md) | The menu bar and the macOS Window menu | Accepted |
+| [0015](0015-slide-labels.md) | Slide labels and colors (sections) | Accepted |
