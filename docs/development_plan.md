@@ -175,7 +175,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 *Part 1: database and library*
 - **One local SQLite database** (`openpresenter.db` in the OS settings folder) for all local data: the library, categories, display setup and user settings. Both apps open it; `displays.toml` is retired (ADR-0008).
 - **One library** of songs. Each song is in one category (or none); categories are created, renamed and deleted in Settings.
-- **Library sidebar** on the left of the Show tab, which expands and collapses: search as you type over titles and lyrics, a category filter, a click adds the song to the open presentation, and right-click offers Open (view the song from the library, with a "Back to presentation" bar), Change category and Delete.
+- **Library sidebar** on the left of the Show tab, which expands and collapses: search as you type over titles and lyrics, a category filter (All, then each category), a click opens the song (with a "Back to presentation" bar), and right-click offers Add to Presentation, Rename, Change Category and Delete. *(Changed by the owner during Part 2: a click used to add the song.)*
 - **Adding songs:** File → Import Text puts songs into the library (not the presentation). Each item in an open presentation has a + to add it to the library. Adding asks for a category. A song whose title already exists (ignoring capitals and extra spaces) asks: Overwrite / Keep both / Skip, with "do this for all" for many.
 - **Settings → Library:** categories, **Clear library** (after an "Are you sure?"), and **Export / Import** of whole libraries as `.oplib` files (the `.opp` container design).
 - Settings → Displays shows an added but unplugged display in red with **[DISCONNECTED]**.

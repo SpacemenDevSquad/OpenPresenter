@@ -1,8 +1,9 @@
 // The library sidebar on the left of the Show tab (ADR-0008): search,
 // category filter and the song list. It expands and collapses.
 //
-// A click on a song adds it to the open presentation. Right-click offers
-// Open (view it from the library), Change category and Delete.
+// A click on a song opens it (in the Show grid, and for editing in the Edit
+// tab). Right-click offers Add to Presentation, Rename, Change Category and
+// Delete.
 
 import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
 import { Theme, IconButton, SectionTitle } from "theme.slint";
@@ -16,7 +17,7 @@ export struct LibraryRow {
 export component LibrarySidebar inherits Rectangle {
     in property <bool> open;
     in property <[LibraryRow]> songs;
-    // "All songs", "No category", then each category.
+    // "All", then each category. Songs with no category show under All.
     in property <[string]> filters;
     in-out property <int> filter-index;
     in-out property <string> search-text;
@@ -27,6 +28,7 @@ export component LibrarySidebar inherits Rectangle {
     callback filter-changed(int);
     callback add(int);
     callback open-song(int);
+    callback rename-song(int);
     callback change-category(int);
     callback delete-song(int);
 
@@ -81,11 +83,16 @@ export component LibrarySidebar inherits Rectangle {
                 height: 44px;
                 Menu {
                     MenuItem {
-                        title: "Open";
-                        activated => { root.open-song(song.id); }
+                        title: "Add to Presentation";
+                        activated => { root.add(song.id); }
+                    }
+                    MenuSeparator {}
+                    MenuItem {
+                        title: "Rename…";
+                        activated => { root.rename-song(song.id); }
                     }
                     MenuItem {
-                        title: "Change category…";
+                        title: "Change Category…";
                         activated => { root.change-category(song.id); }
                     }
                     MenuSeparator {}
@@ -117,17 +124,8 @@ export component LibrarySidebar inherits Rectangle {
                                 overflow: elide;
                             }
                         }
-                        // Shows on hover that a click adds the song.
-                        Text {
-                            text: touch.has-hover ? "+" : "";
-                            color: Theme.accent-violet;
-                            font-size: 16px;
-                            font-weight: 700;
-                            vertical-alignment: center;
-                            horizontal-stretch: 0;
-                        }
                     }
-                    touch := TouchArea { clicked => { root.add(song.id); } }
+                    touch := TouchArea { clicked => { root.open-song(song.id); } }
                 }
             }
         }

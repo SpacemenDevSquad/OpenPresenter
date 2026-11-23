@@ -34,6 +34,8 @@ pub(super) enum Pending {
     DeleteCategory(CategoryId),
     /// Typing a new name for a category.
     RenameCategory(CategoryId),
+    /// Typing a new title for a library song.
+    RenameSong(SongId),
     /// Typing a new title for a presentation item.
     RenameItem(usize),
     /// "Are you sure?" before removing an item from the presentation.
@@ -96,15 +98,14 @@ impl Controller {
         self.refresh_songs();
     }
 
-    /// The category filter changed: 0 is all songs, 1 no category, then
-    /// each category in order.
+    /// The category filter changed: 0 is all songs, then each category in
+    /// order.
     pub fn library_filter_changed(&mut self, index: usize) {
         self.library_filter = match index {
             0 => CategoryFilter::All,
-            1 => CategoryFilter::Uncategorized,
             other => self
                 .categories
-                .get(other - 2)
+                .get(other - 1)
                 .map_or(CategoryFilter::All, |category| {
                     CategoryFilter::Category(category.id)
                 }),
@@ -112,8 +113,8 @@ impl Controller {
         self.refresh_songs();
     }
 
-    /// A click on a song: adds it to the end of the presentation. The live
-    /// slide stays up.
+    /// Right-click → Add to Presentation: adds the song to the end of the
+    /// presentation. The live slide stays up.
     pub fn add_library_song(&mut self, id: SongId) {
         let Some(song) = self.read_song(id) else {
             return;
@@ -138,7 +139,8 @@ impl Controller {
         self.presentation_changed();
     }
 
-    /// Right-click → Open: shows the song in the grid (view only).
+    /// A click on a song: shows it in the grid (not live) and in the
+    /// editor.
     pub fn open_library_song(&mut self, id: SongId) {
         let Some(song) = self.read_song(id) else {
             return;
@@ -153,6 +155,36 @@ impl Controller {
         self.show_grid();
     }
 
+    /// Right-click → Rename…: asks for the song's new title.
+    pub fn rename_library_song(&mut self, id: SongId) {
+        let Some(song) = self.read_song(id) else {
+            return;
+        };
+        self.dialog = Some(Pending::RenameSong(id));
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_name_dialog_title(format!("Rename “{}”", song.title).into());
+            ui.set_name_dialog_value(song.title.into());
+            ui.set_name_dialog_open(true);
+        }
+    }
+
+    fn apply_song_rename(&mut self, id: SongId, title: &str) {
+        let Some(database) = self.database() else {
+            return;
+        };
+        if let Err(error) = database.rename_song(id, title) {
+            show_error("Couldn't rename the song", &error.to_string());
+            return;
+        }
+        if let Some((viewed, song)) = &mut self.viewing
+            && *viewed == id
+        {
+            title.trim().clone_into(&mut song.title);
+            self.show_grid();
+        }
+        self.refresh_songs();
+    }
+
     /// Right-click → Change category….
     pub fn change_song_category(&mut self, id: SongId) {
         let Some(song) = self.read_song(id) else {
@@ -161,7 +193,7 @@ impl Controller {
         let current = song.category.clone().unwrap_or_default();
         self.open_category_dialog(
             "Change category",
-            &format!("Choose a category for “{}”.", song.title),
+            &format!("Choose a category for “{}”, or none.", song.title),
             "Move",
             &current,
             Pending::CategoryForMove(id),
@@ -251,9 +283,12 @@ impl Controller {
             .and_then(|database| database.setting(LAST_CATEGORY_SETTING).ok().flatten())
             .unwrap_or_default();
         let message = match songs.as_slice() {
-            [song] => format!("Add “{}” to the library in which category?", song.title),
+            [song] => format!(
+                "Add “{}” to the library in which category? Choose none to leave it without one.",
+                song.title
+            ),
             _ => format!(
-                "Add {} songs to the library in which category?",
+                "Add {} songs to the library in which category? Choose none to leave them without one.",
                 songs.len()
             ),
         };
@@ -674,6 +709,10 @@ impl Controller {
             self.apply_item_rename(item_index, &ui.get_name_dialog_value());
             return;
         }
+        if let Some(Pending::RenameSong(id)) = pending {
+            self.apply_song_rename(id, &ui.get_name_dialog_value());
+            return;
+        }
         if let (Some(Pending::RenameCategory(id)), Some(database)) = (pending, self.database()) {
             let name = ui.get_name_dialog_value().to_string();
             if let Err(error) = database.rename_category(id, &name) {
@@ -707,7 +746,7 @@ impl Controller {
             tracing::error!(%error, "could not read the categories");
             Vec::new()
         });
-        let mut filters: Vec<slint::SharedString> = vec!["All songs".into(), "No category".into()];
+        let mut filters: Vec<slint::SharedString> = vec!["All".into()];
         filters.extend(
             self.categories
                 .iter()
@@ -715,12 +754,11 @@ impl Controller {
         );
         let filter_index = match self.library_filter {
             CategoryFilter::All => 0,
-            CategoryFilter::Uncategorized => 1,
             CategoryFilter::Category(id) => self
                 .categories
                 .iter()
                 .position(|category| category.id == id)
-                .map_or(0, |position| position + 2),
+                .map_or(0, |position| position + 1),
         };
         if filter_index == 0 {
             self.library_filter = CategoryFilter::All;

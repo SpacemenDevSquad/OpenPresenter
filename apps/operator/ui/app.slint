@@ -94,7 +94,7 @@ export component AppWindow inherits Window {
     // Library (ADR-0008).
     in property <bool> library-open: true;
     in property <[LibraryRow]> library-songs;
-    in property <[string]> library-filters: ["All songs", "No category"];
+    in property <[string]> library-filters: ["All"];
     in-out property <int> library-filter-index: 0;
     in-out property <string> library-search;
     in property <string> library-summary;
@@ -151,6 +151,7 @@ export component AppWindow inherits Window {
     callback library-filter-changed(int);
     callback library-add-song(int);
     callback library-open-song(int);
+    callback library-rename-song(int);
     callback library-change-category(int);
     callback library-delete-song(int);
     callback close-song-view();
@@ -319,6 +320,7 @@ export component AppWindow inherits Window {
                     filter-changed(index) => { root.library-filter-changed(index); }
                     add(id) => { root.library-add-song(id); }
                     open-song(id) => { root.library-open-song(id); }
+                    rename-song(id) => { root.library-rename-song(id); }
                     change-category(id) => { root.library-change-category(id); }
                     delete-song(id) => { root.library-delete-song(id); }
                 }
@@ -792,23 +794,17 @@ export component AppWindow inherits Window {
         if root.category-dialog-open: Dialog {
             DialogTitle { text: root.category-dialog-title; }
             DialogText { text: root.category-dialog-message; }
-            ScrollView {
-                height: Math.min(240px, (root.category-names.length + 1) * 38px);
+            // Nothing chosen means no category; clicking the chosen one
+            // again un-chooses it.
+            if root.category-names.length > 0: ScrollView {
+                height: Math.min(240px, root.category-names.length * 38px);
                 VerticalLayout {
                     spacing: 4px;
-                    ChoiceRow {
-                        text: "No category";
-                        chosen: root.category-choice == "" && root.new-category-name == "";
-                        clicked => {
-                            root.category-choice = "";
-                            root.new-category-name = "";
-                        }
-                    }
                     for name in root.category-names: ChoiceRow {
                         text: name;
                         chosen: root.category-choice == name && root.new-category-name == "";
                         clicked => {
-                            root.category-choice = name;
+                            root.category-choice = self.chosen ? "" : name;
                             root.new-category-name = "";
                         }
                     }

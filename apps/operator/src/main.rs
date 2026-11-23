@@ -188,6 +188,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     });
     ui.on_library_add_song(|id| with_controller(|c| c.add_library_song(i64::from(id))));
     ui.on_library_open_song(|id| with_controller(|c| c.open_library_song(i64::from(id))));
+    ui.on_library_rename_song(|id| with_controller(|c| c.rename_library_song(i64::from(id))));
     ui.on_library_change_category(|id| with_controller(|c| c.change_song_category(i64::from(id))));
     ui.on_library_delete_song(|id| with_controller(|c| c.delete_library_song(i64::from(id))));
     ui.on_close_song_view(|| with_controller(|c| c.close_song_view()));

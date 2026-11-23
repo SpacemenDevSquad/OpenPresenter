@@ -67,9 +67,12 @@ pub enum DbError {
     /// A stored song's slides couldn't be read.
     #[error("a song's slides are damaged: {0}")]
     Slides(#[from] serde_json::Error),
-    /// A category name was empty.
-    #[error("a category needs a name")]
+    /// A category name or song title was empty.
+    #[error("the name can't be empty")]
     EmptyName,
+    /// Another song already has this title.
+    #[error("there is already a song called “{0}” in the library")]
+    TitleTaken(String),
 }
 
 /// Where the database lives on this OS: the OpenPresenter settings folder.
@@ -136,10 +139,8 @@ pub struct SongSummary {
 /// Which songs to list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CategoryFilter {
-    /// Every song.
+    /// Every song, including those with no category.
     All,
-    /// Songs with no category.
-    Uncategorized,
     /// Songs in one category.
     Category(CategoryId),
 }
@@ -597,6 +598,27 @@ impl Database {
         Ok(())
     }
 
+    /// Renames a song. Fails with [`DbError::TitleTaken`] if another song
+    /// already has a title that counts as the same (ignoring capitals and
+    /// extra spaces), and with [`DbError::EmptyName`] for an empty title.
+    pub fn rename_song(&self, id: SongId, title: &str) -> Result<(), DbError> {
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(DbError::EmptyName);
+        }
+        if self
+            .song_with_title(title)?
+            .is_some_and(|existing| existing != id)
+        {
+            return Err(DbError::TitleTaken(title.to_string()));
+        }
+        self.connection.execute(
+            "UPDATE songs SET title = ?1, title_key = ?2, modified = ?3 WHERE id = ?4",
+            params![title, title_key(title), unix_time(), id],
+        )?;
+        Ok(())
+    }
+
     /// Moves a song to a category, or to no category with `None`.
     pub fn set_song_category(
         &self,
@@ -637,7 +659,6 @@ impl Database {
     pub fn search(&self, query: &str, filter: CategoryFilter) -> Result<Vec<SongSummary>, DbError> {
         let (filter_sql, filter_id) = match filter {
             CategoryFilter::All => ("1", None),
-            CategoryFilter::Uncategorized => ("songs.category_id IS NULL", None),
             CategoryFilter::Category(id) => ("songs.category_id = ?2", Some(id)),
         };
         let words = search_terms(query);
@@ -937,22 +958,17 @@ mod tests {
             ["Hymn"]
         );
         assert_eq!(
-            titles(
-                &database
-                    .search("", CategoryFilter::Uncategorized)
-                    .expect("lists")
-            ),
-            ["Loose"]
+            titles(&database.search("", CategoryFilter::All).expect("lists")),
+            ["Hymn", "Loose"]
         );
 
         database.delete_category(hymns).expect("deletes");
         assert_eq!(database.song_count().expect("counts"), 2, "songs stay");
-        assert_eq!(
+        assert!(
             database
-                .search("", CategoryFilter::Uncategorized)
-                .expect("lists")
-                .len(),
-            2
+                .song(1)
+                .expect("reads")
+                .is_some_and(|song| song.category.is_none())
         );
     }
 
@@ -1226,5 +1242,35 @@ mod tests {
         assert_eq!(database.categories().expect("reads")[0].name, "Hymns");
         drop(database);
         let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn songs_can_be_renamed_but_not_to_a_taken_title() {
+        let database = database();
+        let Added::New(first) = database
+            .add_song(&song("First", None, &["a"]), OnSameTitle::Skip)
+            .expect("adds")
+        else {
+            panic!("should be new");
+        };
+        database
+            .add_song(&song("Second", None, &["b"]), OnSameTitle::Skip)
+            .expect("adds");
+        database.rename_song(first, "  Renamed ").expect("renames");
+        assert_eq!(
+            database.song(first).expect("reads").expect("exists").title,
+            "Renamed"
+        );
+        assert!(database.song_with_title("renamed").expect("reads") == Some(first));
+        // Changing only the capitals of its own title is fine.
+        database.rename_song(first, "RENAMED").expect("renames");
+        assert!(matches!(
+            database.rename_song(first, "second"),
+            Err(DbError::TitleTaken(_))
+        ));
+        assert!(matches!(
+            database.rename_song(first, "  "),
+            Err(DbError::EmptyName)
+        ));
     }
 }
