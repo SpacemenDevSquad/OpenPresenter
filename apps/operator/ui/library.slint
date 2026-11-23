@@ -1,9 +1,14 @@
-// The library sidebar on the left of the Show tab (ADR-0008): search,
-// category filter and the song list. It expands and collapses.
+// The sidebar on the left of the Show tab. It expands and collapses, and
+// has three tabs:
 //
-// A click on a song opens it (in the Show grid, and for editing in the Edit
-// tab). Right-click offers Add to Presentation, Rename, Change Category and
-// Delete.
+//   Library   search, category filter and the song list (ADR-0008). A click
+//             on a song opens it (in the Show grid, and for editing in the
+//             Edit tab). Right-click offers Add to Presentation, Rename,
+//             Change Category and Delete.
+//   Playlist  every song and divider of the open playlist, in order. A
+//             click scrolls the grid to it (the live slide doesn't change);
+//             + adds a song or a divider after the selected one.
+//   Reflow    coming later.
 
 import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
 import { Theme, IconButton, SectionTitle } from "theme.slint";
@@ -12,6 +17,31 @@ export struct LibraryRow {
     id: int,
     title: string,
     category: string,
+}
+
+// One entry of the Playlist tab.
+export struct PlaylistRow {
+    title: string,
+    // For example "4 slides".
+    details: string,
+    divider: bool,
+    color: color,
+}
+
+component SidebarTab inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked();
+    height: 28px;
+    border-radius: 6px;
+    background: root.active ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
+    Text {
+        text: root.text;
+        font-size: 12px;
+        font-weight: root.active ? 700 : 400;
+        color: root.active ? Theme.text : Theme.muted-text;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
 }
 
 export component LibrarySidebar inherits Rectangle {
@@ -32,6 +62,16 @@ export component LibrarySidebar inherits Rectangle {
     callback change-category(int);
     callback delete-song(int);
 
+    in property <[PlaylistRow]> playlist;
+    // The selected entry of the Playlist tab, or -1.
+    in property <int> playlist-selected: -1;
+    callback playlist-clicked(int);
+    callback new-song();
+    callback new-divider();
+
+    // 0 Library, 1 Playlist, 2 Reflow.
+    in-out property <int> tab: 0;
+
     width: root.open ? 280px : 36px;
     background: Theme.surface;
 
@@ -51,16 +91,31 @@ export component LibrarySidebar inherits Rectangle {
         padding: 12px;
         spacing: 10px;
         HorizontalLayout {
-            SectionTitle {
-                text: "LIBRARY";
-                vertical-alignment: center;
+            spacing: 2px;
+            SidebarTab {
+                text: "Library";
+                active: root.tab == 0;
+                clicked => { root.tab = 0; }
             }
-            Rectangle { horizontal-stretch: 1; }
+            SidebarTab {
+                text: "Playlist";
+                active: root.tab == 1;
+                clicked => { root.tab = 1; }
+            }
+            SidebarTab {
+                text: "Reflow";
+                active: root.tab == 2;
+                clicked => { root.tab = 2; }
+            }
             IconButton {
+                y: 1px;
                 icon: "‹";
                 clicked => { root.toggle(); }
             }
         }
+
+        if root.tab == 0: library := VerticalLayout {
+            spacing: 10px;
         LineEdit {
             placeholder-text: "Search titles and lyrics";
             text <=> root.search-text;
@@ -127,6 +182,100 @@ export component LibrarySidebar inherits Rectangle {
                     }
                     touch := TouchArea { clicked => { root.open-song(song.id); } }
                 }
+            }
+        }
+        }
+
+        if root.tab == 1: VerticalLayout {
+            spacing: 10px;
+            HorizontalLayout {
+                SectionTitle {
+                    text: "PLAYLIST";
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                // New song or divider, after the selected entry.
+                add-menu := ContextMenuArea {
+                    width: 26px;
+                    height: 26px;
+                    Menu {
+                        MenuItem {
+                            title: "New Song";
+                            activated => { root.new-song(); }
+                        }
+                        MenuItem {
+                            title: "New Divider";
+                            activated => { root.new-divider(); }
+                        }
+                    }
+                    IconButton {
+                        icon: "+";
+                        clicked => { add-menu.show({ x: 0px, y: self.height + 2px }); }
+                    }
+                }
+            }
+            if root.playlist.length == 0: Text {
+                text: "The playlist is empty. Use + to add a song or a divider, or add songs from the Library tab.";
+                color: Theme.muted-text;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            ListView {
+                vertical-stretch: 1;
+                for entry[index] in root.playlist: Rectangle {
+                    height: entry.divider ? 36px : 40px;
+                    if entry.divider: Rectangle {
+                        y: 3px;
+                        height: parent.height - 6px;
+                        border-radius: 6px;
+                        background: entry.color;
+                        border-width: index == root.playlist-selected ? 2px : 0px;
+                        border-color: white;
+                        Text {
+                            x: 10px;
+                            width: parent.width - 20px;
+                            text: entry.title;
+                            color: white;
+                            font-weight: 800;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                    if !entry.divider: Rectangle {
+                        y: 1px;
+                        height: parent.height - 2px;
+                        border-radius: 6px;
+                        background: index == root.playlist-selected ? Theme.accent-soft
+                            : entry-touch.has-hover ? Theme.surface-raised : transparent;
+                        border-width: index == root.playlist-selected ? 1px : 0px;
+                        border-color: Theme.accent-violet;
+                        VerticalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            alignment: center;
+                            Text {
+                                text: entry.title;
+                                color: Theme.text;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: entry.details;
+                                color: Theme.muted-text;
+                                font-size: 11px;
+                            }
+                        }
+                    }
+                    entry-touch := TouchArea { clicked => { root.playlist-clicked(index); } }
+                }
+            }
+        }
+
+        if root.tab == 2: VerticalLayout {
+            alignment: center;
+            Text {
+                text: "Reflow\nComing soon";
+                horizontal-alignment: center;
+                color: Theme.muted-text;
             }
         }
     }

@@ -303,10 +303,10 @@ mod tests {
         let text = "A line of lyrics that repeats\n".repeat(20_000);
         let presentation = model::Presentation {
             slide_size: model::SlideSize::default(),
-            items: vec![model::Item {
-                title: "Big".into(),
-                slides: vec![model::Slide::from_text(text, model::SlideSize::default())],
-            }],
+            items: vec![model::Item::song(
+                "Big",
+                vec![model::Slide::from_text(text, model::SlideSize::default())],
+            )],
         };
         let expected = presentation.clone();
         let server_thread = std::thread::spawn(move || {

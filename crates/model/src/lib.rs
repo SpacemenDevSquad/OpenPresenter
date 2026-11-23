@@ -373,6 +373,12 @@ pub struct Slide {
 }
 
 impl Slide {
+    /// A blank slide of `size`: one empty text box filling it, ready to
+    /// type into.
+    pub fn blank(size: SlideSize) -> Self {
+        Self::from_text("", size)
+    }
+
     /// A slide with `text` in one box that fills a slide of `size`.
     pub fn from_text(text: impl Into<String>, size: SlideSize) -> Self {
         Self {
@@ -419,13 +425,54 @@ impl Slide {
     }
 }
 
-/// A named group of slides in a presentation, such as one song.
+/// One entry of a presentation (playlist): a song, or a divider.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Item {
-    /// Name shown above the item's slides, such as the song title.
+    /// The song's title, or the divider's text.
     pub title: String,
-    /// The item's slides, in order.
+    /// The item's slides, in order. A divider has none.
     pub slides: Vec<Slide>,
+    /// Song or divider.
+    pub kind: ItemKind,
+}
+
+/// What an [`Item`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum ItemKind {
+    /// A song (or any group of slides).
+    #[default]
+    Song,
+    /// A divider: a coloured bar with large text that splits the playlist
+    /// into sections. It has no slides and never goes live.
+    Divider {
+        /// The bar's colour.
+        color: Color,
+    },
+}
+
+impl Item {
+    /// A song with these slides.
+    pub fn song(title: impl Into<String>, slides: Vec<Slide>) -> Self {
+        Self {
+            title: title.into(),
+            slides,
+            kind: ItemKind::Song,
+        }
+    }
+
+    /// A divider with this text and bar colour.
+    pub fn divider(title: impl Into<String>, color: Color) -> Self {
+        Self {
+            title: title.into(),
+            slides: Vec::new(),
+            kind: ItemKind::Divider { color },
+        }
+    }
+
+    /// True for a divider.
+    pub fn is_divider(&self) -> bool {
+        matches!(self.kind, ItemKind::Divider { .. })
+    }
 }
 
 /// A whole presentation, such as a Sunday service: items in order.
@@ -475,6 +522,7 @@ impl LibrarySong {
     pub fn to_item(&self, slide_size: SlideSize) -> Item {
         Item {
             title: self.title.clone(),
+            kind: ItemKind::Song,
             slides: self
                 .slides
                 .iter()
@@ -588,14 +636,12 @@ mod tests {
         let presentation = Presentation {
             slide_size: size,
             items: vec![
-                Item {
-                    title: "Welcome".into(),
-                    slides: vec![Slide::from_text("Hello", size)],
-                },
-                Item {
-                    title: "Amazing Grace".into(),
-                    slides: slides_from_text("Verse 1\n\nVerse 2", size),
-                },
+                Item::song("Welcome", vec![Slide::from_text("Hello", size)]),
+                Item::divider("Sermon", Color::rgb(0x3B, 0x6B, 0xFF)),
+                Item::song(
+                    "Amazing Grace",
+                    slides_from_text("Verse 1\n\nVerse 2", size),
+                ),
             ],
         };
         assert_eq!(presentation.slide_count(), 3);
@@ -622,10 +668,7 @@ mod tests {
         };
         assert_eq!(
             song.to_item(size),
-            Item {
-                title: "Song".into(),
-                slides: vec![Slide::from_text("Line", size)],
-            }
+            Item::song("Song", vec![Slide::from_text("Line", size)])
         );
     }
 

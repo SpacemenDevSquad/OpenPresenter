@@ -29,12 +29,13 @@ impl Controller {
             return;
         }
         item.title = title.to_string();
-        self.unsaved = true;
+        self.mark_presentation_edited();
         self.send_presentation(true);
         self.presentation_changed();
     }
 
-    /// ⋯ → Remove from Presentation: asks first, since there is no undo.
+    /// ⋯ → Remove from Presentation: asks first (Undo can also bring it
+    /// back).
     pub fn remove_item(&mut self, item_index: usize) {
         let Some(item) = self.presentation.items.get(item_index) else {
             return;
@@ -68,9 +69,22 @@ impl Controller {
             .sum();
         let removed = self.presentation.items.remove(item_index);
         tracing::info!(title = %removed.title, "removed an item from the presentation");
-        self.unsaved = true;
+        self.mark_presentation_edited();
+        self.playlist_selected = self
+            .playlist_selected
+            .filter(|selected| *selected < self.presentation.items.len());
+        self.send_with_live(live_after_removal(
+            self.live.slide,
+            start,
+            removed.slides.len(),
+        ));
+        self.presentation_changed();
+    }
 
-        match live_after_removal(self.live.slide, start, removed.slides.len()) {
+    /// Sends the edited presentation to the output, keeping the live slide
+    /// on the same slide when slides before it were added or removed.
+    pub(super) fn send_with_live(&mut self, live: LiveAfterRemoval) {
+        match live {
             LiveAfterRemoval::Gone => self.send_presentation(false),
             LiveAfterRemoval::Moved(index) => {
                 self.send_presentation(true);
@@ -85,14 +99,13 @@ impl Controller {
             }
             LiveAfterRemoval::Unchanged => self.send_presentation(true),
         }
-        self.presentation_changed();
     }
 }
 
 /// What happens to the live slide when `count` slides starting at slide
 /// `start` are removed.
 #[derive(Debug, PartialEq, Eq)]
-enum LiveAfterRemoval {
+pub(super) enum LiveAfterRemoval {
     /// Nothing was live, or the live slide comes before the removed ones.
     Unchanged,
     /// The live slide was removed.
@@ -101,7 +114,11 @@ enum LiveAfterRemoval {
     Moved(usize),
 }
 
-fn live_after_removal(live: Option<usize>, start: usize, count: usize) -> LiveAfterRemoval {
+pub(super) fn live_after_removal(
+    live: Option<usize>,
+    start: usize,
+    count: usize,
+) -> LiveAfterRemoval {
     match live {
         Some(live) if live >= start + count => LiveAfterRemoval::Moved(live - count),
         Some(live) if live >= start => LiveAfterRemoval::Gone,
@@ -109,9 +126,29 @@ fn live_after_removal(live: Option<usize>, start: usize, count: usize) -> LiveAf
     }
 }
 
+/// What happens to the live slide when a slide is inserted so that it
+/// becomes slide `index`.
+pub(super) fn live_after_insertion(live: Option<usize>, index: usize) -> LiveAfterRemoval {
+    match live {
+        Some(live) if live >= index => LiveAfterRemoval::Moved(live + 1),
+        _ => LiveAfterRemoval::Unchanged,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inserting_a_slide_renumbers_the_live_slide() {
+        assert_eq!(live_after_insertion(None, 2), LiveAfterRemoval::Unchanged);
+        assert_eq!(
+            live_after_insertion(Some(1), 2),
+            LiveAfterRemoval::Unchanged
+        );
+        assert_eq!(live_after_insertion(Some(2), 2), LiveAfterRemoval::Moved(3));
+        assert_eq!(live_after_insertion(Some(5), 2), LiveAfterRemoval::Moved(6));
+    }
 
     #[test]
     fn removing_an_item_renumbers_the_live_slide() {

@@ -278,10 +278,7 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), FileError> {
 /// Makes an item from plain text, with slides of `size`: a blank line
 /// starts a new slide.
 pub fn item_from_text(title: impl Into<String>, text: &str, size: SlideSize) -> Item {
-    Item {
-        title: title.into(),
-        slides: model::slides_from_text(text, size),
-    }
+    Item::song(title, model::slides_from_text(text, size))
 }
 
 /// Reads a plain-text file as a new item with slides of `size`, titled after
@@ -400,10 +397,8 @@ mod tests {
         Presentation {
             slide_size: size,
             items: vec![
-                Item {
-                    title: "Welcome".into(),
-                    slides: vec![styled_slide(size)],
-                },
+                Item::song("Welcome", vec![styled_slide(size)]),
+                Item::divider("Sermon", Color::rgba(0x8B, 0x5C, 0xF6, 0xC0)),
                 item_from_text("amazing-grace", AMAZING_GRACE, size),
             ],
         }

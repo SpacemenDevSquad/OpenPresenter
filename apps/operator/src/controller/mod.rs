@@ -10,10 +10,14 @@
 //! file.
 
 mod editor;
+mod history;
 mod items;
 
 pub use editor::{ColorTarget, Reorder};
+pub use playlist::SlideAction;
 mod library;
+mod playlist;
+mod slides;
 
 use crate::connection::{Link, LinkEvent};
 use crate::previews::{self, Drawn, Previews, Purpose};
@@ -81,6 +85,18 @@ pub struct Controller {
     adding: Option<library::AddQueue>,
     /// The slide editor (Edit tab).
     editor: editor::EditorState,
+    /// Undo history of the playlist.
+    presentation_history: history::History<Presentation>,
+    /// Undo history of the opened library song.
+    song_history: history::History<LibrarySong>,
+    /// What was last copied (a slide or an element).
+    clipboard: Option<slides::Clipboard>,
+    /// The item selected in the Playlist tab: new songs and dividers go
+    /// after it.
+    playlist_selected: Option<usize>,
+    /// The divider whose colour is being changed, and the colour chosen so
+    /// far.
+    divider_edit: Option<(usize, model::Color)>,
 }
 
 impl Controller {
@@ -124,6 +140,11 @@ impl Controller {
             dialog: None,
             adding: None,
             editor: editor::EditorState::default(),
+            presentation_history: history::History::default(),
+            song_history: history::History::default(),
+            clipboard: None,
+            playlist_selected: None,
+            divider_edit: None,
         };
         controller.attach_editor();
         controller
@@ -195,14 +216,22 @@ impl Controller {
         }
     }
 
+    /// Makes `presentation` the open one, saved as it is, with a fresh undo
+    /// history.
+    fn replace_presentation(&mut self, presentation: Presentation) {
+        self.presentation_history.reset(presentation.clone());
+        self.presentation = presentation;
+        self.unsaved = false;
+        self.playlist_selected = None;
+    }
+
     /// Takes over a presentation that the output engine already has.
     fn adopt(&mut self, name: &str, presentation: Presentation) {
         let path = Path::new(name);
         self.file = (path.extension().is_some_and(|extension| extension == "opp")
             && path.is_file())
         .then(|| path.to_path_buf());
-        self.presentation = presentation;
-        self.unsaved = false;
+        self.replace_presentation(presentation);
         self.presentation_changed();
     }
 
@@ -318,8 +347,7 @@ impl Controller {
             return;
         }
         self.file = None;
-        self.presentation = Presentation::default();
-        self.unsaved = false;
+        self.replace_presentation(Presentation::default());
         self.send_presentation(false);
         self.presentation_changed();
     }
@@ -347,8 +375,7 @@ impl Controller {
             Ok(presentation) => {
                 tracing::info!(file = %path.display(), "opened presentation");
                 self.file = Some(path.to_path_buf());
-                self.presentation = presentation;
-                self.unsaved = false;
+                self.replace_presentation(presentation);
                 self.send_presentation(false);
                 self.presentation_changed();
             }
@@ -539,6 +566,7 @@ impl Controller {
         );
         self.show_title();
         self.show_preview();
+        self.show_playlist();
     }
 
     /// Fills the slide grid with the presentation, or with the opened
@@ -591,9 +619,15 @@ impl Controller {
                 .collect();
             let model = Rc::new(VecModel::from(slides));
             self.slide_models.push(model.clone());
+            let (divider, color) = match item.kind {
+                model::ItemKind::Divider { color } => (true, editor::to_slint_color(color)),
+                model::ItemKind::Song => (false, slint::Color::default()),
+            };
             items.push(ItemData {
                 title: item.title.clone().into(),
                 slides: ModelRc::from(model),
+                divider,
+                color,
             });
         }
         ui.set_items(ModelRc::new(VecModel::from(items)));

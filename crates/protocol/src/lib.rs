@@ -266,13 +266,16 @@ mod tests {
     fn every_message_round_trips_on_one_line() {
         let presentation = Presentation {
             slide_size: model::SlideSize::STANDARD,
-            items: vec![Item {
-                title: "Song".into(),
-                slides: vec![Slide::from_text(
-                    "Line one\nLine two",
-                    model::SlideSize::STANDARD,
-                )],
-            }],
+            items: vec![
+                Item::song(
+                    "Song",
+                    vec![Slide::from_text(
+                        "Line one\nLine two",
+                        model::SlideSize::STANDARD,
+                    )],
+                ),
+                Item::divider("Sermon", model::Color::WHITE),
+            ],
         };
         round_trip(ClientMessage::Hello {
             protocol_version: PROTOCOL_VERSION,

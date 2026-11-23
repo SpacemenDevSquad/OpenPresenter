@@ -13,11 +13,12 @@
 
 import { ScrollView, Palette, LineEdit, CheckBox } from "std-widgets.slint";
 import { Theme, ThemeButton, IconButton, TabButton, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
-import { LibrarySidebar, LibraryRow } from "library.slint";
-import { SlideData, ItemData, SlideCard } from "slides.slint";
+import { LibrarySidebar, LibraryRow, PlaylistRow } from "library.slint";
+import { ColorField } from "color.slint";
+import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { SlideEditor, Editor, EditorElement } from "editor.slint";
 
-export { LibraryRow, SlideData, ItemData, Editor, EditorElement }
+export { LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement }
 
 export struct DisplayData {
     label: string,
@@ -94,6 +95,18 @@ export component AppWindow inherits Window {
     // Library (ADR-0008).
     in property <bool> library-open: true;
     in property <[LibraryRow]> library-songs;
+    // The Playlist tab: the playlist's songs and dividers, and the selected
+    // one (-1 for none).
+    in property <[PlaylistRow]> playlist;
+    in property <int> playlist-selected: -1;
+    // Scrolls the grid to item `scroll-item` whenever `scroll-serial`
+    // changes.
+    in property <int> scroll-item: -1;
+    in property <int> scroll-serial;
+    // Changing a divider's colour.
+    in property <bool> divider-dialog-open;
+    in property <color> divider-color;
+    in-out property <string> divider-hex;
     in property <[string]> library-filters: ["All"];
     in-out property <int> library-filter-index: 0;
     in-out property <string> library-search;
@@ -170,6 +183,17 @@ export component AppWindow inherits Window {
     callback conflict-answer(int);
     callback confirm-answer(bool);
     callback name-dialog-answer(bool);
+    callback undo();
+    callback redo();
+    // A slide's right-click menu in the grid (see SlideMenu).
+    callback slide-action(int, int);
+    callback playlist-clicked(int);
+    callback new-song();
+    callback new-divider();
+    callback change-divider-color(int);
+    callback divider-color-picked(color);
+    callback divider-hex-typed(string);
+    callback divider-dialog-answer(bool);
 
     MenuBar {
         Menu {
@@ -208,6 +232,37 @@ export component AppWindow inherits Window {
                 activated => { root.quit-requested(); }
             }
         }
+        // No keyboard shortcuts here: menu shortcuts would also catch ⌘C/⌘V
+        // in text fields. The Show and Edit tabs handle ⌘Z, ⌘⇧Z, ⌘C, ⌘V
+        // and ⌘D themselves.
+        Menu {
+            title: "Edit";
+            MenuItem {
+                title: "Undo";
+                activated => { root.undo(); }
+            }
+            MenuItem {
+                title: "Redo";
+                activated => { root.redo(); }
+            }
+            MenuSeparator {}
+            MenuItem {
+                title: "Copy (Edit tab)";
+                activated => { Editor.copy(); }
+            }
+            MenuItem {
+                title: "Paste (Edit tab)";
+                activated => { Editor.paste(); }
+            }
+            MenuItem {
+                title: "Duplicate (Edit tab)";
+                activated => { Editor.duplicate(); }
+            }
+            MenuItem {
+                title: "Delete (Edit tab)";
+                activated => { Editor.delete-selection(); }
+            }
+        }
         Menu {
             title: "View";
             MenuItem {
@@ -239,8 +294,21 @@ export component AppWindow inherits Window {
         key-pressed(event) => {
             if (root.current-tab != 0 || root.add-dialog-open || root.trial-display != ""
                 || root.category-dialog-open || root.conflict-dialog-open
-                || root.confirm-dialog-open || root.name-dialog-open) {
+                || root.confirm-dialog-open || root.name-dialog-open || root.divider-dialog-open) {
                 return reject;
+            }
+            // ⌘ on macOS, Ctrl elsewhere.
+            if (event.modifiers.control && (event.text == "z" || event.text == "Z")) {
+                if (event.modifiers.shift) {
+                    root.redo();
+                } else {
+                    root.undo();
+                }
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "y" || event.text == "Y")) {
+                root.redo();
+                return accept;
             }
             if (event.text == Key.RightArrow || event.text == Key.PageDown || event.text == " ") {
                 root.next();
@@ -323,6 +391,11 @@ export component AppWindow inherits Window {
                     rename-song(id) => { root.library-rename-song(id); }
                     change-category(id) => { root.library-change-category(id); }
                     delete-song(id) => { root.library-delete-song(id); }
+                    playlist: root.playlist;
+                    playlist-selected: root.playlist-selected;
+                    playlist-clicked(index) => { root.playlist-clicked(index); keys.focus(); }
+                    new-song => { root.new-song(); }
+                    new-divider => { root.new-divider(); }
                 }
                 Rectangle { width: 1px; background: Theme.line; }
 
@@ -371,7 +444,7 @@ export component AppWindow inherits Window {
                             vertical-alignment: center;
                             color: Theme.muted-text;
                         }
-                        ScrollView {
+                        grid-scroll := ScrollView {
                             visible: root.items.length > 0;
                             grid := VerticalLayout {
                                 property <length> card-width: 180px;
@@ -383,7 +456,51 @@ export component AppWindow inherits Window {
                                 alignment: start;
                                 for item[item-index] in root.items: VerticalLayout {
                                     spacing: 8px;
-                                    HorizontalLayout {
+                                    // The Playlist tab asks to scroll here.
+                                    property <int> scroll-serial: root.scroll-serial;
+                                    changed scroll-serial => {
+                                        if (root.scroll-item == item-index) {
+                                            grid-scroll.viewport-y = Math.max(
+                                                -(self.y - 6px),
+                                                Math.min(0px, grid-scroll.visible-height - grid-scroll.viewport-height));
+                                        }
+                                    }
+                                    // A divider: a full-width bar with large
+                                    // text, and its menu.
+                                    if item.divider: DividerBar {
+                                        height: 64px;
+                                        text: item.title;
+                                        text-size: 26px;
+                                        background: item.color;
+                                        border-width: root.playlist-selected == item-index ? 2px : 0px;
+                                        border-color: white;
+                                        divider-menu := ContextMenuArea {
+                                            x: parent.width - self.width - 12px;
+                                            y: (parent.height - self.height) / 2;
+                                            width: 26px;
+                                            height: 26px;
+                                            Menu {
+                                                MenuItem {
+                                                    title: "Rename…";
+                                                    activated => { root.rename-item(item-index); }
+                                                }
+                                                MenuItem {
+                                                    title: "Change Colour…";
+                                                    activated => { root.change-divider-color(item-index); }
+                                                }
+                                                MenuSeparator {}
+                                                MenuItem {
+                                                    title: "Remove from Playlist";
+                                                    activated => { root.remove-item(item-index); }
+                                                }
+                                            }
+                                            IconButton {
+                                                icon: "⋯";
+                                                clicked => { divider-menu.show({ x: 0px, y: self.height }); }
+                                            }
+                                        }
+                                    }
+                                    if !item.divider: HorizontalLayout {
                                         spacing: 6px;
                                         alignment: start;
                                         Text {
@@ -418,18 +535,29 @@ export component AppWindow inherits Window {
                                             }
                                         }
                                     }
-                                    Rectangle {
+                                    if !item.divider: Rectangle {
                                         height: Math.ceil(item.slides.length / grid.columns) * (grid.card-height + grid.gap);
-                                        for slide[position] in item.slides: SlideCard {
+                                        // Left click goes live; right-click
+                                        // adds, copies, pastes or deletes.
+                                        for slide[position] in item.slides: SlideMenu {
                                             x: Math.mod(position, grid.columns) * (grid.card-width + grid.gap);
                                             y: Math.floor(position / grid.columns) * (grid.card-height + grid.gap);
                                             width: grid.card-width;
                                             height: grid.card-height;
-                                            slide: slide;
-                                            live: root.viewing-song == "" && slide.index == root.live-slide;
-                                            clicked => {
-                                                root.slide-clicked(slide.index);
+                                            index: slide.index;
+                                            action(action, index) => {
+                                                root.slide-action(action, index);
                                                 keys.focus();
+                                            }
+                                            SlideCard {
+                                                width: parent.width;
+                                                height: parent.height;
+                                                slide: slide;
+                                                live: root.viewing-song == "" && slide.index == root.live-slide;
+                                                clicked => {
+                                                    root.slide-clicked(slide.index);
+                                                    keys.focus();
+                                                }
                                             }
                                         }
                                     }
@@ -873,6 +1001,31 @@ export component AppWindow inherits Window {
                     text: root.confirm-button;
                     danger: true;
                     clicked => { root.confirm-answer(true); }
+                }
+            }
+        }
+
+        // ----- a divider's colour -----
+        if root.divider-dialog-open: Dialog {
+            card-width: 360px;
+            DialogTitle { text: "Divider colour"; }
+            ColorField {
+                color: root.divider-color;
+                hex <=> root.divider-hex;
+                picked(color) => { root.divider-color-picked(color); }
+                hex-typed(text) => { root.divider-hex-typed(text); }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                ThemeButton {
+                    text: "Cancel";
+                    clicked => { root.divider-dialog-answer(false); }
+                }
+                ThemeButton {
+                    text: "OK";
+                    primary: true;
+                    clicked => { root.divider-dialog-answer(true); }
                 }
             }
         }

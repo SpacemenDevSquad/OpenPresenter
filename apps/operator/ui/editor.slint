@@ -14,8 +14,8 @@
 // window pixels (ADR-0009, ADR-0010).
 
 import { ScrollView, LineEdit, ComboBox, CheckBox, SpinBox, ListView } from "std-widgets.slint";
-import { Theme, ThemeButton, ToggleButton, SectionTitle } from "theme.slint";
-import { ItemData, SlideCard } from "slides.slint";
+import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle } from "theme.slint";
+import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
 
 // The bundled fonts (crates/slide-render/fonts), so the box being typed in
@@ -113,8 +113,21 @@ export global Editor {
     in-out property <string> stroke-hex;
     in-out property <int> corner-radius;
 
+    // True when the slide list was clicked last (shortcuts act on the
+    // slide), false when the slide itself was (they act on the element).
+    in-out property <bool> slides-focused;
+
     callback opened();
     callback select-slide(int);
+    // ⌘C, ⌘V, ⌘D and Delete: on the selected element or the slide.
+    callback copy();
+    callback paste();
+    callback duplicate();
+    callback delete-selection();
+    callback undo();
+    callback redo();
+    // A slide's right-click menu (see SlideMenu), or the + (0, -1).
+    callback slide-action(int, int);
     // The size of the slide on screen, in window pixels.
     callback canvas-resized(length, length);
     callback select-element(int);
@@ -229,7 +242,22 @@ export component SlideEditor inherits Rectangle {
             VerticalLayout {
                 padding: 12px;
                 spacing: 8px;
-                SectionTitle { text: "SLIDES"; }
+                HorizontalLayout {
+                    SectionTitle {
+                        text: "SLIDES";
+                        vertical-alignment: center;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    // A blank slide after the selected one.
+                    IconButton {
+                        icon: "+";
+                        clicked => {
+                            Editor.slides-focused = true;
+                            Editor.slide-action(0, Editor.current-slide);
+                            keys.focus();
+                        }
+                    }
+                }
                 Text {
                     text: Editor.title;
                     color: Theme.muted-text;
@@ -242,20 +270,37 @@ export component SlideEditor inherits Rectangle {
                         alignment: start;
                         for item in root.items: VerticalLayout {
                             spacing: 6px;
-                            Text {
+                            if item.divider: DividerBar {
+                                height: 30px;
+                                text: item.title;
+                                text-size: 13px;
+                                background: item.color;
+                            }
+                            if !item.divider: Text {
                                 text: item.title;
                                 font-weight: 700;
                                 color: Theme.text;
                                 overflow: elide;
                             }
-                            for slide in item.slides: SlideCard {
+                            for slide in item.slides: SlideMenu {
                                 // Thumbnails are drawn 16:9.
-                                height: self.width * 9 / 16;
-                                slide: slide;
-                                selected: slide.index == Editor.current-slide;
-                                clicked => {
-                                    Editor.select-slide(slide.index);
+                                height: (parent.width) * 9 / 16;
+                                index: slide.index;
+                                action(action, index) => {
+                                    Editor.slides-focused = true;
+                                    Editor.slide-action(action, index);
                                     keys.focus();
+                                }
+                                SlideCard {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    slide: slide;
+                                    selected: slide.index == Editor.current-slide;
+                                    clicked => {
+                                        Editor.slides-focused = true;
+                                        Editor.select-slide(slide.index);
+                                        keys.focus();
+                                    }
                                 }
                             }
                         }
@@ -277,8 +322,36 @@ export component SlideEditor inherits Rectangle {
                     }
                     return reject;
                 }
-                if (Editor.selected >= 0 && (event.text == Key.Delete || event.text == Key.Backspace)) {
-                    Editor.delete-element();
+                // ⌘ on macOS, Ctrl elsewhere.
+                if (event.modifiers.control) {
+                    if (event.text == "z" || event.text == "Z") {
+                        if (event.modifiers.shift) {
+                            Editor.redo();
+                        } else {
+                            Editor.undo();
+                        }
+                        return accept;
+                    }
+                    if (event.text == "y" || event.text == "Y") {
+                        Editor.redo();
+                        return accept;
+                    }
+                    if (event.text == "c" || event.text == "C") {
+                        Editor.copy();
+                        return accept;
+                    }
+                    if (event.text == "v" || event.text == "V") {
+                        Editor.paste();
+                        return accept;
+                    }
+                    if (event.text == "d" || event.text == "D") {
+                        Editor.duplicate();
+                        return accept;
+                    }
+                    return reject;
+                }
+                if (event.text == Key.Delete || event.text == Key.Backspace) {
+                    Editor.delete-selection();
                     return accept;
                 }
                 if (event.text == Key.Escape) {
@@ -307,6 +380,7 @@ export component SlideEditor inherits Rectangle {
                         if (Editor.typing >= 0) {
                             Editor.stop-typing();
                         }
+                        Editor.slides-focused = false;
                         Editor.select-element(-1);
                         keys.focus();
                     }
@@ -352,6 +426,7 @@ export component SlideEditor inherits Rectangle {
                                     if (Editor.typing >= 0) {
                                         Editor.stop-typing();
                                     }
+                                    Editor.slides-focused = false;
                                     Editor.select-element(index);
                                     self.dragged = false;
                                     keys.focus();

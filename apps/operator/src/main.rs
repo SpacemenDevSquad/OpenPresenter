@@ -39,7 +39,7 @@ mod ui {
 }
 use ui::{
     AppWindow, CategoryRow, ConnectionState, DisplayData, Editor, EditorElement, ItemData,
-    LibraryRow, SlideData,
+    LibraryRow, PlaylistRow, SlideData,
 };
 
 use anyhow::Context;
@@ -203,6 +203,24 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
         with_controller(|c| c.remove_item(usize::try_from(index).unwrap_or_default()))
     });
     wire_editor(&ui);
+    ui.on_undo(|| with_controller(|c| c.undo()));
+    ui.on_redo(|| with_controller(|c| c.redo()));
+    ui.on_slide_action(|action, slide| {
+        if let Some(action) = controller::SlideAction::from_index(action) {
+            with_controller(|c| c.slide_action(action, slide));
+        }
+    });
+    ui.on_playlist_clicked(|index| {
+        with_controller(|c| c.playlist_clicked(usize::try_from(index).unwrap_or_default()))
+    });
+    ui.on_new_song(|| with_controller(|c| c.new_song()));
+    ui.on_new_divider(|| with_controller(|c| c.new_divider()));
+    ui.on_change_divider_color(|index| {
+        with_controller(|c| c.change_divider_color(usize::try_from(index).unwrap_or_default()))
+    });
+    ui.on_divider_color_picked(|color| with_controller(|c| c.divider_color_picked(color)));
+    ui.on_divider_hex_typed(|hex| with_controller(|c| c.divider_hex_typed(&hex)));
+    ui.on_divider_dialog_answer(|ok| with_controller(|c| c.divider_dialog_answer(ok)));
     ui.on_library_import(|| with_controller(|c| c.import_library()));
     ui.on_library_export(|| with_controller(|c| c.export_library()));
     ui.on_library_clear(|| with_controller(|c| c.clear_library()));
@@ -255,6 +273,17 @@ fn wire_editor(ui: &AppWindow) {
     let editor = ui.global::<Editor>();
     editor.on_opened(|| with_controller(|c| c.editor_opened()));
     editor.on_select_slide(|slide| with_controller(|c| c.editor_select_slide(index(slide))));
+    editor.on_copy(|| with_controller(|c| c.editor_copy()));
+    editor.on_paste(|| with_controller(|c| c.editor_paste()));
+    editor.on_duplicate(|| with_controller(|c| c.editor_duplicate()));
+    editor.on_delete_selection(|| with_controller(|c| c.editor_delete()));
+    editor.on_undo(|| with_controller(|c| c.undo()));
+    editor.on_redo(|| with_controller(|c| c.redo()));
+    editor.on_slide_action(|action, slide| {
+        if let Some(action) = controller::SlideAction::from_index(action) {
+            with_controller(|c| c.slide_action(action, slide));
+        }
+    });
     editor.on_canvas_resized(|width, height| {
         with_controller(|c| c.editor_canvas_resized(width, height))
     });

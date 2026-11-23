@@ -11,7 +11,7 @@
 //! library song is saved to the database, or the presentation is marked
 //! unsaved and sent to the output engine (so a live slide updates).
 
-use super::{Controller, THUMBNAIL_SIZE, show_error, to_slint_image};
+use super::{Controller, THUMBNAIL_SIZE, to_slint_image};
 use crate::previews::{self, Drawn, Purpose};
 use crate::{Editor, EditorElement};
 use model::{
@@ -582,26 +582,58 @@ impl Controller {
         }
     }
 
-    /// Saves what is being edited: a library song to the database; the
-    /// presentation is marked unsaved and sent to the output engine.
+    /// Saves what is being edited (and records it for undo): a library
+    /// song to the database; the presentation is marked unsaved and sent to
+    /// the output engine.
     fn save_edits(&mut self) {
         match &self.viewing {
-            Some((id, song)) => {
-                let result = match self.database() {
-                    Some(database) => database.save_song_slides(*id, song.slide_size, &song.slides),
-                    None => return,
-                };
-                match result {
-                    Ok(()) => self.refresh_songs(),
-                    Err(error) => show_error("Couldn't save the song", &error.to_string()),
-                }
-            }
+            Some(_) => self.save_viewed_song(),
             None => {
-                self.unsaved = true;
+                self.mark_presentation_edited();
                 self.send_presentation(true);
                 self.show_title();
             }
         }
+    }
+
+    /// Ends typing (saving what was typed), for actions that change the
+    /// slide list or undo.
+    pub(super) fn editor_end_typing(&mut self) {
+        self.end_typing();
+        self.show_editor_selection();
+    }
+
+    /// Makes slide `index` the editor's slide, without redrawing (the
+    /// caller rebuilds the grid, which refreshes the editor).
+    pub(super) fn editor_select_slide_quietly(&mut self, index: Option<usize>) {
+        if index.is_some() {
+            self.editor.slide = index;
+            self.editor.selected = None;
+        }
+    }
+
+    /// The editor's slide number.
+    pub(super) fn editor_current_slide(&self) -> Option<usize> {
+        self.editor.slide
+    }
+
+    /// The selected element.
+    pub(super) fn editor_selected_element(&self) -> Option<&Element> {
+        self.editor_slide()?.elements.get(self.editor.selected?)
+    }
+
+    /// Adds a copy of `element` to the editor's slide, moved a little so it
+    /// doesn't hide on top of the original, and selects it.
+    pub(super) fn paste_element(&mut self, element: Element) {
+        self.end_typing();
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        slide.elements.push(super::slides::offset_copy(&element));
+        self.editor.selected = Some(slide.elements.len() - 1);
+        self.editor_slide_changed(true);
+        self.show_editor_selection();
+        self.show_editor_toolbar();
     }
 
     /// Copies the edited slide into the grid and asks for its thumbnail
@@ -919,7 +951,8 @@ fn alignment_index(alignment: TextAlignment) -> i32 {
     }
 }
 
-fn to_slint_color(color: Color) -> slint::Color {
+/// A model colour as a Slint colour.
+pub(super) fn to_slint_color(color: Color) -> slint::Color {
     slint::Color::from_argb_u8(color.alpha, color.red, color.green, color.blue)
 }
 

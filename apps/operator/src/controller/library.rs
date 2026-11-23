@@ -134,7 +134,7 @@ impl Controller {
         self.presentation
             .items
             .push(song.to_item(self.presentation.slide_size));
-        self.unsaved = true;
+        self.mark_presentation_edited();
         self.send_presentation(true);
         self.presentation_changed();
     }
@@ -145,6 +145,7 @@ impl Controller {
         let Some(song) = self.read_song(id) else {
             return;
         };
+        self.song_history.reset(song.clone());
         self.viewing = Some((id, song));
         self.show_grid();
     }
@@ -259,7 +260,13 @@ impl Controller {
 
     /// ⋯ → Add to Library… next to an item's title: adds it to the library.
     pub fn add_item_to_library(&mut self, item_index: usize) {
-        let Some(item) = self.presentation.items.get(item_index) else {
+        // Dividers aren't songs; their menu doesn't offer this.
+        let Some(item) = self
+            .presentation
+            .items
+            .get(item_index)
+            .filter(|item| !item.is_divider())
+        else {
             return;
         };
         let song = LibrarySong {
