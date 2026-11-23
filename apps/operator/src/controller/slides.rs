@@ -30,9 +30,10 @@ impl Controller {
     // ---------------------------------------------------------------------
 
     /// A slide in the Show grid was clicked. A plain click puts it live
-    /// (unless a library deck is open) and selects it; Shift selects the
-    /// range from the last plain-clicked slide; ⌘ (Ctrl) adds or removes
-    /// one slide. Shift and ⌘ clicks don't go live.
+    /// (unless a library deck is open) and clears the selection, so the
+    /// live slide is never deleted or moved by accident; it becomes where a
+    /// Shift range starts. Shift selects the range from there; ⌘ (Ctrl)
+    /// adds or removes one slide. Shift and ⌘ clicks don't go live.
     pub fn slide_clicked(&mut self, index: usize, shift: bool, toggle: bool) {
         let anchor = self.selection_anchor.unwrap_or(index);
         if shift {
@@ -53,7 +54,7 @@ impl Controller {
             }
             self.selection_anchor = Some(index);
         } else {
-            self.slide_selection = vec![index];
+            self.slide_selection.clear();
             self.selection_anchor = Some(index);
             self.go_to(index);
         }
@@ -93,10 +94,14 @@ impl Controller {
         self.copy_slides(&selection);
     }
 
-    /// ⌘V in the Show tab: pastes after the last selected slide (or at the
-    /// end of the first deck).
+    /// ⌘V in the Show tab: pastes after the last selected slide, or after
+    /// the last clicked one, or at the end of the first deck.
     pub fn show_paste(&mut self) {
-        let after = self.slide_selection.last().copied();
+        let after = self
+            .slide_selection
+            .last()
+            .copied()
+            .or(self.selection_anchor);
         self.paste_slides_after(after);
     }
 

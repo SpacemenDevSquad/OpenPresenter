@@ -108,6 +108,17 @@ export component SlideCard inherits Rectangle {
         color: Theme.muted-text;
         font-size: 10px;
     }
+    // Live and selected: the selection outline just inside the red live
+    // border, like the other selected slides.
+    if root.live && root.selected: Rectangle {
+        x: 3px;
+        y: 3px;
+        width: parent.width - 6px;
+        height: parent.height - 6px;
+        border-radius: 3px;
+        border-width: 3px;
+        border-color: Theme.accent-violet;
+    }
     if root.live: Rectangle {
         x: parent.width - self.width - 6px;
         y: 5px;
