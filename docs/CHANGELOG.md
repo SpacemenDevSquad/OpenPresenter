@@ -6,7 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Added — Phase 4: Library & editor (in progress)
+## [0.4.0] — 2026-11-23 — Phase 4: Library & editor (pre-release)
+
+Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+### Added
 
 *Part 2: the slide editor*
 - **The Edit tab:** the slides of the presentation (or of an opened library deck) on the left, the slide in the centre and a toolbar on the right. **Add Element** adds text boxes and rectangles, which can be typed into (text), moved, resized, restyled, put in front of or behind each other, and deleted; changes to a library deck are saved to the library (ADR-0009, ADR-0010).

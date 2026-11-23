@@ -72,8 +72,8 @@ The core of the app: content on screens, smoothly.
 | ✅ | Add decks from a presentation to the library (⋯ → Add to Library on each item) | P4 |
 | ✅ | Same title asks: Overwrite / Keep both / Skip | P4 |
 | ✅ | Clear the library; export and import whole libraries (`.oplib`) | P4 |
-| ⬜ | Song metadata: title, authors, copyright, CCLI number | P4 |
-| ⬜ | Sections (Verse 1, Chorus, Bridge…) and arrangements (the order sections are sung in) | P4 |
+| ⬜ | Song metadata: title, authors, copyright, CCLI number | Future |
+| ⬜ | Sections (Verse 1, Chorus, Bridge…) and arrangements (the order sections are sung in) | Future |
 | ⬜ | Choose where the library database is stored (so it can sit in a folder that's backed up) | Future |
 | ⬜ | Automatic library backups | Future |
 | ⬜ | Show CCLI license info on the first or last slide | Future |
@@ -83,7 +83,7 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature | Phase |
 |---|---|---|
-| ⬜ | Create a deck by pasting lyrics; blank lines split them into slides | P4 |
+| ⬜ | Create a deck by pasting lyrics; blank lines split them into slides | Future |
 | ✅ | Slide editor (Edit tab): add elements (text boxes, rectangles), type on the slide, move, resize, restyle, reorder layers and delete them | P4 |
 | ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline colour, corner radius | P4 |
 | ✅ | Select several elements (⌘-click or drag a box) to move them together and change their common settings | P4 |
@@ -93,7 +93,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Sidebar tabs: Library, Playlist (decks and dividers in order; click to scroll there; + adds a deck or a divider; right-click to rename or delete; Enter renames in place; drag to reorder), Reflow (coming later) | P4 |
 | ✅ | Select several slides in the Show grid (Shift-click, ⌘-click) and copy, paste, duplicate or delete them | P4 |
 | ✅ | Dividers: full-width bars with large text and a colour, to split a playlist into sections | P4 |
-| ⬜ | Label sections and reorder arrangements | P4 |
+| ⬜ | Label sections and reorder arrangements | Future |
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides | P4 |
 | ⬜ | Themes: reusable text style + background, applied per deck or slide | P8 |

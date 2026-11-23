@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 4 — Library & editor**
+## Current phase: **Phase 5 — Playlists (service order)**
 
 ---
 
@@ -197,20 +197,22 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Out of scope:** SongSelect and PowerPoint import (later phases; they will also add to the library), reordering slides by dragging (Phase 5), Reflow, per-character styling, images and video on slides.
 
 **Done when**
-- [ ] A 1,000-deck library opens within the launch budget
-- [ ] Search results update as you type with no visible lag
-- [ ] A library survives export, Clear and import with nothing lost
-- [ ] In the editor, text boxes and rectangles can be added, typed into (text), moved, resized, restyled (every option above), reordered and deleted, and the projector shows the result
-- [ ] A slide in a system font shows correctly; with the font missing it shows Noto Sans and the editor says so
-- [ ] A 4:3 presentation shows with black bars on a 16:9 display
-- [ ] Editing a library deck saves it to the library
-- [ ] Undo and redo step back and forth through editor and playlist changes
-- [ ] Slides and elements can be copied, pasted, duplicated, added and deleted
-- [ ] The Playlist tab scrolls to a deck without changing the live slide, adds decks and dividers, renames them in place and reorders them by dragging
-- [ ] Several slides can be selected in the Show grid and copied, pasted, duplicated or deleted together
-- [ ] Each deck has its own aspect ratio and fade time; new decks start with the Settings → Deck defaults
-- [ ] Several elements can be selected and changed together; text boxes have all caps, a background and an outline
-- [ ] Tagged `v0.4.0`
+- [x] A 1,000-deck library opens within the launch budget. *Measured on macOS (M1 Pro): 0.3 ms (`benchmark_a_thousand_decks`).*
+- [x] Search results update as you type with no visible lag. *Measured: 1.1 ms or less per search over 1,000 decks.*
+- [x] A library survives export, Clear and import with nothing lost. *Automated: database export and `.oplib` round-trip tests.*
+- [x] In the editor, text boxes and rectangles can be added, typed into (text), moved, resized, restyled (every option above), reordered and deleted, and the projector shows the result
+- [x] A slide in a system font shows correctly; with the font missing it shows Noto Sans and the editor says so. *Automated: renderer fallback test.*
+- [x] A 4:3 presentation shows with black bars on a 16:9 display. *Automated: renderer black-bar tests.*
+- [x] Editing a library deck saves it to the library
+- [x] Undo and redo step back and forth through editor and playlist changes
+- [x] Slides and elements can be copied, pasted, duplicated, added and deleted
+- [x] The Playlist tab scrolls to a deck without changing the live slide, adds decks and dividers, renames them in place and reorders them by dragging
+- [x] Several slides can be selected in the Show grid and copied, pasted, duplicated or deleted together
+- [x] Each deck has its own aspect ratio and fade time; new decks start with the Settings → Deck defaults
+- [x] Several elements can be selected and changed together; text boxes have all caps, a background and an outline
+- [x] Tagged `v0.4.0` (pre-release, tagged by the owner when this phase is merged)
+
+*The owner tried the Phase 4 features by hand on macOS (M1 Pro) as they were built, and asked for the changes recorded above. The developer checked each step's window in screenshots, but could not click or type. Pre-release testing was on macOS only (see Releases and testing).*
 
 ---
 
