@@ -1,0 +1,616 @@
+// The slide editor: the Edit tab (ADR-0009).
+//
+//   left    every slide of what is being edited (the presentation, or the
+//           library song opened from the library); click one to edit it
+//   centre  the slide, drawn by slide-render exactly as the projector shows
+//           it. Text boxes are outlined on top: click to select, drag to
+//           move, drag a handle to resize, double-click to type
+//   right   the toolbar: slide size, insert a text box, and the selected
+//           box's style
+//
+// The state lives in Rust and reaches this file through the `Editor`
+// global. Box positions are in slide pixels; `canvas.scale` turns them into
+// window pixels.
+
+import { ScrollView, LineEdit, ComboBox, CheckBox, SpinBox, ListView } from "std-widgets.slint";
+import { Theme, ThemeButton, ToggleButton, SectionTitle } from "theme.slint";
+import { ItemData, SlideCard } from "slides.slint";
+
+// The bundled fonts (crates/slide-render/fonts), so the box being typed in
+// uses the same font as the drawn slide. This is a second copy of them in
+// the operator; the owner chose it over Slint's unstable runtime font API.
+import "../../../crates/slide-render/fonts/noto-sans/NotoSans.ttf";
+import "../../../crates/slide-render/fonts/noto-sans/NotoSans-Italic.ttf";
+import "../../../crates/slide-render/fonts/noto-serif/NotoSerif.ttf";
+import "../../../crates/slide-render/fonts/noto-serif/NotoSerif-Italic.ttf";
+import "../../../crates/slide-render/fonts/montserrat/Montserrat.ttf";
+import "../../../crates/slide-render/fonts/montserrat/Montserrat-Italic.ttf";
+import "../../../crates/slide-render/fonts/open-sans/OpenSans.ttf";
+import "../../../crates/slide-render/fonts/open-sans/OpenSans-Italic.ttf";
+import "../../../crates/slide-render/fonts/source-sans-3/SourceSans3.ttf";
+import "../../../crates/slide-render/fonts/source-sans-3/SourceSans3-Italic.ttf";
+import "../../../crates/slide-render/fonts/raleway/Raleway.ttf";
+import "../../../crates/slide-render/fonts/raleway/Raleway-Italic.ttf";
+import "../../../crates/slide-render/fonts/oswald/Oswald.ttf";
+import "../../../crates/slide-render/fonts/bebas-neue/BebasNeue-Regular.ttf";
+import "../../../crates/slide-render/fonts/playfair-display/PlayfairDisplay.ttf";
+import "../../../crates/slide-render/fonts/playfair-display/PlayfairDisplay-Italic.ttf";
+import "../../../crates/slide-render/fonts/lora/Lora.ttf";
+import "../../../crates/slide-render/fonts/lora/Lora-Italic.ttf";
+import "../../../crates/slide-render/fonts/bitter/Bitter.ttf";
+import "../../../crates/slide-render/fonts/bitter/Bitter-Italic.ttf";
+
+// One text box of the slide being edited.
+export struct EditorBox {
+    // Position and size, in slide pixels.
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    text: string,
+    // The family the box is drawn in (Noto Sans when its own is missing).
+    font-family: string,
+    // The size the text is drawn at after shrink to fit, in slide pixels.
+    font-size: int,
+    weight: int,
+    italic: bool,
+    color: color,
+    // 0 left, 1 centre, 2 right.
+    alignment: int,
+}
+
+export global Editor {
+    // What is being edited, for example "Presentation" or "Library song: …".
+    in property <string> title;
+    in property <int> slide-width: 1920;
+    in property <int> slide-height: 1080;
+    // Slide number across what is being edited, or -1 for none.
+    in property <int> current-slide: -1;
+    in property <image> image;
+    in property <bool> has-image;
+    in property <[EditorBox]> boxes;
+    // The selected box, or -1.
+    in property <int> selected: -1;
+    // The box being typed into, or -1.
+    in property <int> typing: -1;
+
+    // Toolbar values for the selected box. Rust sets them; the widgets
+    // change them too, and report the change through the callbacks below.
+    in property <string> font-family;
+    in property <bool> font-missing;
+    in-out property <int> font-size;
+    in-out property <bool> shrink-to-fit;
+    // 0 = 100 (thin) … 8 = 900 (black).
+    in-out property <int> weight-index;
+    in property <bool> italic;
+    in property <bool> underline;
+    in property <bool> strikethrough;
+    in-out property <string> color-hex;
+    in property <int> alignment;
+    in-out property <int> slide-size-index;
+    // Fonts matching the search: bundled first, then the system's.
+    in property <[string]> fonts;
+    // For example "Loading system fonts…".
+    in property <string> fonts-status;
+    in-out property <string> font-search;
+
+    callback opened();
+    callback select-slide(int);
+    // The size of the slide on screen, in window pixels.
+    callback canvas-resized(length, length);
+    callback select-box(int);
+    // Box index and its new position or rectangle, in slide pixels. Sent
+    // while dragging; `finish-change` follows when the mouse is released.
+    callback move-box(int, int, int);
+    callback resize-box(int, int, int, int, int);
+    callback finish-change();
+    callback start-typing(int);
+    callback text-edited(int, string);
+    callback stop-typing();
+    callback insert-box();
+    callback delete-box();
+    callback search-fonts(string);
+    callback set-font(string);
+    callback set-font-size(int);
+    callback set-shrink-to-fit(bool);
+    callback set-weight(int);
+    callback set-italic(bool);
+    callback set-underline(bool);
+    callback set-strikethrough(bool);
+    callback set-color(string);
+    callback set-alignment(int);
+    callback set-slide-size(int);
+}
+
+// A resize handle on the selected box. Reports how far it was dragged, in
+// slide pixels.
+component Handle inherits Rectangle {
+    in property <float> scale;
+    in property <MouseCursor> cursor;
+    callback dragged(int, int);
+    callback released();
+    width: 10px;
+    height: 10px;
+    background: white;
+    border-width: 1.5px;
+    border-color: Theme.accent-violet;
+    border-radius: 2px;
+    TouchArea {
+        mouse-cursor: root.cursor;
+        moved => {
+            if (self.pressed) {
+                root.dragged(
+                    Math.round((self.mouse-x - self.pressed-x) / 1px / root.scale),
+                    Math.round((self.mouse-y - self.pressed-y) / 1px / root.scale));
+            }
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up) {
+                root.released();
+            }
+        }
+    }
+}
+
+component Swatch inherits Rectangle {
+    in property <string> hex;
+    in property <color> swatch;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    background: root.swatch;
+    border-width: touch.has-hover ? 2px : 1px;
+    border-color: touch.has-hover ? Theme.accent-violet : Theme.line;
+    touch := TouchArea { clicked => { Editor.set-color(root.hex); } }
+}
+
+component FieldLabel inherits Text {
+    color: Theme.muted-text;
+    font-size: 12px;
+    vertical-alignment: center;
+}
+
+export component SlideEditor inherits Rectangle {
+    in property <[ItemData]> items;
+    background: Theme.background;
+    init => { Editor.opened(); }
+
+    HorizontalLayout {
+        // ----- slide list (left) -----
+        Rectangle {
+            width: 220px;
+            background: Theme.surface;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                SectionTitle { text: "SLIDES"; }
+                Text {
+                    text: Editor.title;
+                    color: Theme.muted-text;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+                ScrollView {
+                    VerticalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for item in root.items: VerticalLayout {
+                            spacing: 6px;
+                            Text {
+                                text: item.title;
+                                font-weight: 700;
+                                color: Theme.text;
+                                overflow: elide;
+                            }
+                            for slide in item.slides: SlideCard {
+                                // Thumbnails are drawn 16:9.
+                                height: self.width * 9 / 16;
+                                slide: slide;
+                                selected: slide.index == Editor.current-slide;
+                                clicked => {
+                                    Editor.select-slide(slide.index);
+                                    keys.focus();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle { width: 1px; background: Theme.line; }
+
+        // ----- the slide (centre) -----
+        keys := FocusScope {
+            horizontal-stretch: 1;
+            key-pressed(event) => {
+                if (Editor.typing >= 0) {
+                    if (event.text == Key.Escape) {
+                        Editor.stop-typing();
+                        keys.focus();
+                        return accept;
+                    }
+                    return reject;
+                }
+                if (Editor.selected >= 0 && (event.text == Key.Delete || event.text == Key.Backspace)) {
+                    Editor.delete-box();
+                    return accept;
+                }
+                if (event.text == Key.Escape) {
+                    Editor.select-box(-1);
+                    return accept;
+                }
+                return reject;
+            }
+
+            canvas := Rectangle {
+                property <length> pad: 28px;
+                // Window pixels per slide pixel.
+                property <float> scale: Math.max(0.0001, Math.min(
+                    (self.width - 2 * self.pad) / 1px / Editor.slide-width,
+                    (self.height - 2 * self.pad) / 1px / Editor.slide-height));
+                property <length> slide-width: Editor.slide-width * self.scale * 1px;
+                property <length> slide-height: Editor.slide-height * self.scale * 1px;
+                init => { Editor.canvas-resized(self.slide-width, self.slide-height); }
+                changed slide-width => { Editor.canvas-resized(self.slide-width, self.slide-height); }
+                changed slide-height => { Editor.canvas-resized(self.slide-width, self.slide-height); }
+
+                // A click beside the slide (or on no box) ends typing and
+                // selection.
+                TouchArea {
+                    clicked => {
+                        if (Editor.typing >= 0) {
+                            Editor.stop-typing();
+                        }
+                        Editor.select-box(-1);
+                        keys.focus();
+                    }
+                }
+
+                if Editor.current-slide < 0: Text {
+                    text: "Nothing to edit yet.\nOpen a presentation, add a song from the library,\nor open a library song (right-click → Open).";
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    color: Theme.muted-text;
+                }
+
+                if Editor.current-slide >= 0: Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: canvas.slide-width;
+                    height: canvas.slide-height;
+                    background: black;
+                    border-width: 1px;
+                    border-color: Theme.line;
+
+                    if Editor.has-image: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: Editor.image;
+                    }
+
+                    for box[index] in Editor.boxes: Rectangle {
+                        x: box.x * canvas.scale * 1px;
+                        y: box.y * canvas.scale * 1px;
+                        width: box.width * canvas.scale * 1px;
+                        height: box.height * canvas.scale * 1px;
+                        border-width: index == Editor.selected ? 2px : 1px;
+                        border-color: index == Editor.selected ? Theme.accent-violet
+                            : touch.has-hover ? #FFFFFF70 : #FFFFFF30;
+
+                        touch := TouchArea {
+                            enabled: Editor.typing != index;
+                            mouse-cursor: move;
+                            property <bool> dragged;
+                            pointer-event(event) => {
+                                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                                    if (Editor.typing >= 0) {
+                                        Editor.stop-typing();
+                                    }
+                                    Editor.select-box(index);
+                                    self.dragged = false;
+                                    keys.focus();
+                                }
+                                if (event.kind == PointerEventKind.up && self.dragged) {
+                                    self.dragged = false;
+                                    Editor.finish-change();
+                                }
+                            }
+                            // The box follows the mouse, so the distance
+                            // from where it was pressed is the step to move.
+                            moved => {
+                                if (self.pressed) {
+                                    self.dragged = true;
+                                    Editor.move-box(index,
+                                        box.x + Math.round((self.mouse-x - self.pressed-x) / 1px / canvas.scale),
+                                        box.y + Math.round((self.mouse-y - self.pressed-y) / 1px / canvas.scale));
+                                }
+                            }
+                            double-clicked => { Editor.start-typing(index); }
+                        }
+
+                        if Editor.typing == index: TextInput {
+                            width: parent.width;
+                            height: parent.height;
+                            text: box.text;
+                            font-family: box.font-family;
+                            font-size: Math.max(1, box.font-size * canvas.scale) * 1px;
+                            font-weight: box.weight;
+                            font-italic: box.italic;
+                            color: box.color;
+                            horizontal-alignment: box.alignment == 0 ? TextHorizontalAlignment.left
+                                : box.alignment == 2 ? TextHorizontalAlignment.right
+                                : TextHorizontalAlignment.center;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                            single-line: false;
+                            init => { self.focus(); }
+                            edited => { Editor.text-edited(index, self.text); }
+                        }
+
+                        if index == Editor.selected && Editor.typing != index: Rectangle {
+                            // Corners and edge middles. `dragged` gives the
+                            // distance in slide pixels; each handle moves
+                            // the edges it sits on.
+                            Handle {
+                                x: -5px;
+                                y: -5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nwse-resize;
+                                dragged(dx, dy) => { Editor.resize-box(index, box.x + dx, box.y + dy, box.width - dx, box.height - dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: parent.width / 2 - 5px;
+                                y: -5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ns-resize;
+                                dragged(dx, dy) => { Editor.resize-box(index, box.x, box.y + dy, box.width, box.height - dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: parent.width - 5px;
+                                y: -5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nesw-resize;
+                                dragged(dx, dy) => { Editor.resize-box(index, box.x, box.y + dy, box.width + dx, box.height - dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: parent.width - 5px;
+                                y: parent.height / 2 - 5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ew-resize;
+                                dragged(dx, dy) => { Editor.resize-box(index, box.x, box.y, box.width + dx, box.height); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: parent.width - 5px;
+                                y: parent.height - 5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nwse-resize;
+                                dragged(dx, dy) => { Editor.resize-box(index, box.x, box.y, box.width + dx, box.height + dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: parent.width / 2 - 5px;
+                                y: parent.height - 5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ns-resize;
+                                dragged(dx, dy) => { Editor.resize-box(index, box.x, box.y, box.width, box.height + dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: -5px;
+                                y: parent.height - 5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nesw-resize;
+                                dragged(dx, dy) => { Editor.resize-box(index, box.x + dx, box.y, box.width - dx, box.height + dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: -5px;
+                                y: parent.height / 2 - 5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ew-resize;
+                                dragged(dx, dy) => { Editor.resize-box(index, box.x + dx, box.y, box.width - dx, box.height); }
+                                released => { Editor.finish-change(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle { width: 1px; background: Theme.line; }
+
+        // ----- toolbar (right) -----
+        Rectangle {
+            width: 270px;
+            background: Theme.surface;
+            ScrollView {
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    alignment: start;
+
+                    SectionTitle { text: "SLIDE"; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        FieldLabel { text: "Slide size"; }
+                        ComboBox {
+                            model: ["16:9", "16:10", "4:3"];
+                            current-index <=> Editor.slide-size-index;
+                            enabled: Editor.current-slide >= 0;
+                            selected => { Editor.set-slide-size(self.current-index); }
+                        }
+                    }
+                    ThemeButton {
+                        text: "+ Text box";
+                        primary: true;
+                        enabled: Editor.current-slide >= 0;
+                        clicked => { Editor.insert-box(); }
+                    }
+                    Rectangle { height: 1px; background: Theme.line; }
+
+                    if Editor.selected < 0: Text {
+                        text: "Click a text box to select it and change its style here. Double-click a box to type in it; drag it to move it, or drag its handles to resize it.";
+                        color: Theme.muted-text;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+
+                    if Editor.selected >= 0: VerticalLayout {
+                        spacing: 10px;
+                        SectionTitle { text: "TEXT BOX"; }
+
+                        FieldLabel { text: "Font"; }
+                        Text {
+                            text: Editor.font-missing
+                                ? Editor.font-family + " isn't installed on this computer, so Noto Sans is shown."
+                                : Editor.font-family;
+                            color: Editor.font-missing ? Theme.live : Theme.text;
+                            font-weight: 700;
+                            wrap: word-wrap;
+                        }
+                        LineEdit {
+                            placeholder-text: "Search fonts";
+                            text <=> Editor.font-search;
+                            edited(text) => { Editor.search-fonts(text); }
+                        }
+                        Rectangle {
+                            height: 180px;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            border-radius: 6px;
+                            ListView {
+                                for family in Editor.fonts: Rectangle {
+                                    height: 30px;
+                                    background: family == Editor.font-family ? Theme.accent-soft
+                                        : font-touch.has-hover ? Theme.surface-raised : transparent;
+                                    Text {
+                                        x: 8px;
+                                        width: parent.width - 16px;
+                                        text: family;
+                                        font-family: family;
+                                        font-size: 14px;
+                                        color: Theme.text;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    font-touch := TouchArea { clicked => { Editor.set-font(family); } }
+                                }
+                            }
+                        }
+                        if Editor.fonts-status != "": Text {
+                            text: Editor.fonts-status;
+                            color: Theme.muted-text;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            FieldLabel { text: "Size"; }
+                            SpinBox {
+                                minimum: 4;
+                                maximum: 2000;
+                                value <=> Editor.font-size;
+                                edited(value) => { Editor.set-font-size(value); }
+                            }
+                        }
+                        CheckBox {
+                            text: "Shrink to fit";
+                            checked <=> Editor.shrink-to-fit;
+                            toggled => { Editor.set-shrink-to-fit(self.checked); }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            FieldLabel { text: "Weight"; }
+                            ComboBox {
+                                model: ["Thin", "Extra Light", "Light", "Regular", "Medium", "Semibold", "Bold", "Extra Bold", "Black"];
+                                current-index <=> Editor.weight-index;
+                                selected => { Editor.set-weight((self.current-index + 1) * 100); }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            ToggleButton {
+                                text: "I";
+                                italic: true;
+                                active: Editor.italic;
+                                clicked => { Editor.set-italic(!Editor.italic); }
+                            }
+                            ToggleButton {
+                                text: "U";
+                                underline: true;
+                                active: Editor.underline;
+                                clicked => { Editor.set-underline(!Editor.underline); }
+                            }
+                            ToggleButton {
+                                text: "S";
+                                strikethrough: true;
+                                active: Editor.strikethrough;
+                                clicked => { Editor.set-strikethrough(!Editor.strikethrough); }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            ToggleButton {
+                                text: "Left";
+                                active: Editor.alignment == 0;
+                                clicked => { Editor.set-alignment(0); }
+                            }
+                            ToggleButton {
+                                text: "Centre";
+                                active: Editor.alignment == 1;
+                                clicked => { Editor.set-alignment(1); }
+                            }
+                            ToggleButton {
+                                text: "Right";
+                                active: Editor.alignment == 2;
+                                clicked => { Editor.set-alignment(2); }
+                            }
+                        }
+
+                        FieldLabel { text: "Colour"; }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            alignment: start;
+                            Swatch { hex: "#FFFFFF"; swatch: #FFFFFF; }
+                            Swatch { hex: "#000000"; swatch: #000000; }
+                            Swatch { hex: "#9A9AB2"; swatch: #9A9AB2; }
+                            Swatch { hex: "#FFD34E"; swatch: #FFD34E; }
+                            Swatch { hex: "#FF8A3D"; swatch: #FF8A3D; }
+                            Swatch { hex: "#E5484D"; swatch: #E5484D; }
+                            Swatch { hex: "#3B6BFF"; swatch: #3B6BFF; }
+                            Swatch { hex: "#8B5CF6"; swatch: #8B5CF6; }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            LineEdit {
+                                placeholder-text: "#RRGGBB";
+                                text <=> Editor.color-hex;
+                                accepted(text) => { Editor.set-color(text); }
+                            }
+                            ThemeButton {
+                                text: "Set";
+                                clicked => { Editor.set-color(Editor.color-hex); }
+                            }
+                        }
+
+                        Rectangle { height: 6px; }
+                        ThemeButton {
+                            text: "Delete text box";
+                            danger: true;
+                            clicked => { Editor.delete-box(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

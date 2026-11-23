@@ -68,6 +68,38 @@ export component IconButton inherits Rectangle {
     touch := TouchArea { clicked => { root.clicked(); } }
 }
 
+// A small button that stays highlighted while its option is on, such as
+// Italic or an alignment.
+export component ToggleButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    in property <bool> italic;
+    in property <bool> underline;
+    in property <bool> strikethrough;
+    callback clicked();
+    width: Math.max(34px, label.preferred-width + 20px);
+    height: 30px;
+    border-radius: 6px;
+    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    border-width: 1px;
+    border-color: root.active ? Theme.accent-violet : Theme.line;
+    label := Text {
+        text: root.text;
+        color: root.active ? Theme.text : Theme.muted-text;
+        font-weight: 700;
+        font-italic: root.italic;
+    }
+    // Slint text can't be underlined or struck through: draw the line.
+    if root.underline || root.strikethrough: Rectangle {
+        x: label.x;
+        y: root.underline ? label.y + label.height - 3px : label.y + label.height / 2;
+        width: label.width;
+        height: 1.5px;
+        background: label.color;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
 export component TabButton inherits Rectangle {
     in property <string> text;
     in property <bool> active;

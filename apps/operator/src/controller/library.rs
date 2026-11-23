@@ -52,7 +52,7 @@ pub(super) struct AddQueue {
 }
 
 impl Controller {
-    fn database(&self) -> Option<&Database> {
+    pub(super) fn database(&self) -> Option<&Database> {
         self.database.as_ref().ok()
     }
 
@@ -755,7 +755,7 @@ impl Controller {
     }
 
     /// Re-runs the search and fills the sidebar's song list.
-    fn refresh_songs(&mut self) {
+    pub(super) fn refresh_songs(&mut self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };

@@ -28,6 +28,11 @@ pub enum Purpose {
         /// Increases with every request.
         serial: u64,
     },
+    /// The slide in the editor. Only the newest request matters.
+    Editor {
+        /// Increases with every request.
+        serial: u64,
+    },
 }
 
 /// A drawing job.
@@ -39,6 +44,8 @@ pub struct Job {
     pub slide: Slide,
     /// The size the slide is designed at.
     pub slide_size: SlideSize,
+    /// A text box to leave out (the one being typed into in the editor).
+    pub hidden_box: Option<usize>,
     /// Image width in pixels.
     pub width: u32,
     /// Image height in pixels.
@@ -52,6 +59,9 @@ pub struct Drawn {
     pub purpose: Purpose,
     /// The image.
     pub image: RenderedSlide,
+    /// For the editor: the size each text box is drawn at, in slide pixels
+    /// (see [`SlideRenderer::fitted_font_sizes`]). Empty otherwise.
+    pub fitted_sizes: Vec<u32>,
 }
 
 /// Handle to the drawing thread.
@@ -71,36 +81,42 @@ impl Previews {
             .name("previews".into())
             .spawn(move || {
                 let mut renderer = SlideRenderer::new();
-                let mut thumbnails: VecDeque<Job> = VecDeque::new();
-                let mut preview: Option<Job> = None;
+                let mut queues = Queues::default();
                 loop {
                     // Wait for work only when there's none queued.
-                    if thumbnails.is_empty() && preview.is_none() {
+                    if queues.is_empty() {
                         match incoming.recv() {
-                            Ok(job) => queue(job, &mut thumbnails, &mut preview),
+                            Ok(job) => queues.add(job),
                             Err(_) => return,
                         }
                     }
                     while let Ok(job) = incoming.try_recv() {
-                        queue(job, &mut thumbnails, &mut preview);
+                        queues.add(job);
                     }
-                    // The output preview goes first: it shows what's live.
-                    let job = match preview.take() {
-                        Some(job) => job,
-                        None => match thumbnails.pop_front() {
-                            Some(job) => job,
-                            None => continue,
-                        },
+                    let Some(job) = queues.next() else {
+                        continue;
                     };
                     if let Purpose::Thumbnail { version, .. } = job.purpose
                         && version < thread_version.load(Ordering::Relaxed)
                     {
                         continue;
                     }
-                    match renderer.render(&job.slide, job.slide_size, job.width, job.height) {
+                    let drawn = renderer.render_except(
+                        &job.slide,
+                        job.slide_size,
+                        job.width,
+                        job.height,
+                        job.hidden_box,
+                    );
+                    let fitted_sizes = match job.purpose {
+                        Purpose::Editor { .. } => renderer.fitted_font_sizes(&job.slide),
+                        _ => Vec::new(),
+                    };
+                    match drawn {
                         Ok(image) => deliver(Drawn {
                             purpose: job.purpose,
                             image,
+                            fitted_sizes,
                         }),
                         Err(error) => tracing::warn!(%error, "could not draw a preview"),
                     }
@@ -123,11 +139,35 @@ impl Previews {
     }
 }
 
-fn queue(job: Job, thumbnails: &mut VecDeque<Job>, preview: &mut Option<Job>) {
-    match job.purpose {
-        // A newer preview replaces an older one that wasn't drawn yet.
-        Purpose::OutputPreview { .. } => *preview = Some(job),
-        Purpose::Thumbnail { .. } => thumbnails.push_back(job),
+/// Jobs waiting to be drawn.
+#[derive(Default)]
+struct Queues {
+    thumbnails: VecDeque<Job>,
+    preview: Option<Job>,
+    editor: Option<Job>,
+}
+
+impl Queues {
+    fn is_empty(&self) -> bool {
+        self.thumbnails.is_empty() && self.preview.is_none() && self.editor.is_none()
+    }
+
+    fn add(&mut self, job: Job) {
+        match job.purpose {
+            // A newer image replaces an older one that wasn't drawn yet.
+            Purpose::OutputPreview { .. } => self.preview = Some(job),
+            Purpose::Editor { .. } => self.editor = Some(job),
+            Purpose::Thumbnail { .. } => self.thumbnails.push_back(job),
+        }
+    }
+
+    /// The editor goes first (someone is typing or dragging), then the
+    /// output preview (it shows what's live), then thumbnails.
+    fn next(&mut self) -> Option<Job> {
+        self.editor
+            .take()
+            .or_else(|| self.preview.take())
+            .or_else(|| self.thumbnails.pop_front())
     }
 }
 
@@ -140,6 +180,7 @@ mod tests {
             purpose: Purpose::Thumbnail { version, index },
             slide: Slide::from_text("Hello", SlideSize::default()),
             slide_size: SlideSize::default(),
+            hidden_box: None,
             width: 32,
             height: 18,
         }
@@ -174,27 +215,42 @@ mod tests {
         assert_eq!((first.image.width, first.image.height), (32, 18));
     }
 
-    #[test]
-    fn a_newer_preview_replaces_a_waiting_one() {
-        let mut thumbnails = VecDeque::new();
-        let mut preview = None;
-        for serial in [1, 2] {
-            queue(
-                Job {
-                    purpose: Purpose::OutputPreview { serial },
-                    slide: Slide::from_text("x", SlideSize::default()),
-                    slide_size: SlideSize::default(),
-                    width: 1,
-                    height: 1,
-                },
-                &mut thumbnails,
-                &mut preview,
-            );
+    fn job(purpose: Purpose) -> Job {
+        Job {
+            purpose,
+            slide: Slide::from_text("x", SlideSize::default()),
+            slide_size: SlideSize::default(),
+            hidden_box: None,
+            width: 1,
+            height: 1,
         }
+    }
+
+    #[test]
+    fn newer_previews_replace_waiting_ones_and_the_editor_goes_first() {
+        let mut queues = Queues::default();
+        queues.add(job(Purpose::Thumbnail {
+            version: 1,
+            index: 0,
+        }));
+        for serial in [1, 2] {
+            queues.add(job(Purpose::OutputPreview { serial }));
+            queues.add(job(Purpose::Editor { serial }));
+        }
+        let order: Vec<Purpose> = std::iter::from_fn(|| queues.next())
+            .map(|job| job.purpose)
+            .collect();
         assert_eq!(
-            preview.map(|job| job.purpose),
-            Some(Purpose::OutputPreview { serial: 2 })
+            order,
+            [
+                Purpose::Editor { serial: 2 },
+                Purpose::OutputPreview { serial: 2 },
+                Purpose::Thumbnail {
+                    version: 1,
+                    index: 0
+                },
+            ]
         );
-        assert!(thumbnails.is_empty());
+        assert!(queues.is_empty());
     }
 }

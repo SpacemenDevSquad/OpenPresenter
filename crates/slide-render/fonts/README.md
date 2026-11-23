@@ -34,5 +34,5 @@ pyftsubset tmp.ttf --unicodes="$U" --layout-features='*' --output-file=NotoSans.
 Ask the project owner first (it grows the download). Then:
 1. Add the files and `OFL.txt` in a new folder.
 2. List the files in `BUNDLED_FONTS` in `src/fonts.rs`.
-3. Add the `import` lines in `apps/operator/ui/fonts.slint`.
+3. Add the `import` lines at the top of `apps/operator/ui/editor.slint`.
 4. Add a row to the table above.

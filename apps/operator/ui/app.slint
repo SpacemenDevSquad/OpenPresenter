@@ -4,7 +4,7 @@
 //   Show      the library sidebar (left, collapsible), slide previews (click
 //             or keys to go live), and a right sidebar with an output
 //             preview and a Macros area.
-//   Edit      placeholder until the slide editor (Phase 4, part 2).
+//   Edit      the slide editor (editor.slint, ADR-0009).
 //   Settings  categories in a left sidebar: Displays (added displays, with
 //             "Add display…", a red ring on hover and a 15 s confirmation)
 //             and Library (categories, clear, export and import).
@@ -14,21 +14,10 @@
 import { ScrollView, Palette, LineEdit, CheckBox } from "std-widgets.slint";
 import { Theme, ThemeButton, IconButton, TabButton, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow } from "library.slint";
+import { SlideData, ItemData, SlideCard } from "slides.slint";
+import { SlideEditor, Editor, EditorBox } from "editor.slint";
 
-export { LibraryRow }
-
-export struct SlideData {
-    // Slide number across the whole presentation (0-based).
-    index: int,
-    text: string,
-    thumbnail: image,
-    has-thumbnail: bool,
-}
-
-export struct ItemData {
-    title: string,
-    slides: [SlideData],
-}
+export { LibraryRow, SlideData, ItemData, Editor, EditorBox }
 
 export struct DisplayData {
     label: string,
@@ -48,56 +37,6 @@ export struct CategoryRow {
 }
 
 export enum ConnectionState { connecting, connected, reconnecting, failed }
-
-component SlideCard inherits Rectangle {
-    in property <SlideData> slide;
-    in property <bool> live;
-    callback clicked();
-    background: black;
-    border-radius: 5px;
-    border-width: root.live ? 3px : touch.has-hover ? 2px : 1px;
-    border-color: root.live ? Theme.live : touch.has-hover ? Theme.accent-violet : Theme.line;
-    clip: true;
-    if root.slide.has-thumbnail: Image {
-        x: 2px;
-        y: 2px;
-        width: parent.width - 4px;
-        height: parent.height - 4px;
-        source: root.slide.thumbnail;
-        image-fit: contain;
-    }
-    if !root.slide.has-thumbnail: Text {
-        text: root.slide.text;
-        color: white;
-        font-size: 9px;
-        wrap: word-wrap;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        width: parent.width - 12px;
-    }
-    Text {
-        x: 6px;
-        y: parent.height - self.height - 3px;
-        text: root.slide.index + 1;
-        color: Theme.muted-text;
-        font-size: 10px;
-    }
-    if root.live: Rectangle {
-        x: parent.width - self.width - 6px;
-        y: 5px;
-        width: live-text.preferred-width + 10px;
-        height: live-text.preferred-height + 2px;
-        background: Theme.live;
-        border-radius: 3px;
-        live-text := Text {
-            text: "LIVE";
-            color: white;
-            font-size: 9px;
-            font-weight: 700;
-        }
-    }
-    touch := TouchArea { clicked => { root.clicked(); } }
-}
 
 // A selectable row in a dialog list.
 component ChoiceRow inherits Rectangle {
@@ -403,7 +342,7 @@ export component AppWindow inherits Window {
                             padding-right: 10px;
                             spacing: 8px;
                             Text {
-                                text: "Library song: " + root.viewing-song + " (view only)";
+                                text: "Library song: " + root.viewing-song + " (not live; edit it in the Edit tab)";
                                 color: Theme.text;
                                 vertical-alignment: center;
                                 overflow: elide;
@@ -572,23 +511,8 @@ export component AppWindow inherits Window {
             }
 
             // ----- Edit -----
-            if root.current-tab == 1: Rectangle {
-                VerticalLayout {
-                    alignment: center;
-                    spacing: 6px;
-                    Text {
-                        text: "Edit";
-                        font-size: 18px;
-                        font-weight: 700;
-                        color: Theme.text;
-                        horizontal-alignment: center;
-                    }
-                    Text {
-                        text: "The slide editor is coming next in this phase.";
-                        horizontal-alignment: center;
-                        color: Theme.muted-text;
-                    }
-                }
+            if root.current-tab == 1: SlideEditor {
+                items: root.items;
             }
 
             // ----- Settings -----

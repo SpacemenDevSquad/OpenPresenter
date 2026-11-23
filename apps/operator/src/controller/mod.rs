@@ -9,6 +9,7 @@
 //! output's events come back. The operator owns the presentation and its
 //! file.
 
+mod editor;
 mod items;
 mod library;
 
@@ -76,6 +77,8 @@ pub struct Controller {
     dialog: Option<library::Pending>,
     /// Songs waiting to be added to the library.
     adding: Option<library::AddQueue>,
+    /// The slide editor (Edit tab).
+    editor: editor::EditorState,
 }
 
 impl Controller {
@@ -87,7 +90,7 @@ impl Controller {
         previews: Previews,
         file_to_open: Option<PathBuf>,
     ) -> Self {
-        Self {
+        let controller = Self {
             ui: ui.as_weak(),
             link,
             previews,
@@ -118,7 +121,10 @@ impl Controller {
             viewing: None,
             dialog: None,
             adding: None,
-        }
+            editor: editor::EditorState::default(),
+        };
+        controller.attach_editor();
+        controller
     }
 
     // ---------------------------------------------------------------------
@@ -446,6 +452,10 @@ impl Controller {
 
     /// A preview image was drawn.
     pub fn drawn(&mut self, drawn: Drawn) {
+        if let Purpose::Editor { serial } = drawn.purpose {
+            self.editor_drawn(serial, drawn);
+            return;
+        }
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
@@ -470,6 +480,7 @@ impl Controller {
                     ui.set_has_preview(true);
                 }
             }
+            Purpose::Editor { .. } => {}
         }
     }
 
@@ -568,6 +579,7 @@ impl Controller {
                         },
                         slide: slide.clone(),
                         slide_size,
+                        hidden_box: None,
                         width: THUMBNAIL_SIZE.0,
                         height: THUMBNAIL_SIZE.1,
                     });
@@ -583,6 +595,7 @@ impl Controller {
             });
         }
         ui.set_items(ModelRc::new(VecModel::from(items)));
+        self.editor_refresh();
     }
 
     /// The slide size of what the grid shows.
@@ -593,16 +606,20 @@ impl Controller {
         }
     }
 
+    /// The presentation's file name, or "Untitled".
+    fn file_display_name(&self) -> String {
+        self.file
+            .as_ref()
+            .and_then(|path| path.file_name())
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| UNTITLED.to_string())
+    }
+
     fn show_title(&self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        let name = self
-            .file
-            .as_ref()
-            .and_then(|path| path.file_name())
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| UNTITLED.to_string());
+        let name = self.file_display_name();
         let marker = if self.unsaved { " •" } else { "" };
         ui.set_window_title(format!("{name}{marker} — OpenPresenter").into());
     }
@@ -721,6 +738,7 @@ impl Controller {
                     },
                     slide: Slide::clone(slide),
                     slide_size: self.presentation.slide_size,
+                    hidden_box: None,
                     width: PREVIEW_WIDTH,
                     height: preview_height as u32,
                 });
