@@ -539,8 +539,9 @@ fn text_attrs<'a>(style: &TextStyle, family: &'a str) -> Attrs<'a> {
 
 /// Blends the laid-out text into `pixmap` with its top-left corner at
 /// `origin`, at `opacity` (0–255). Only pixels inside `clip` (and the
-/// pixmap) are drawn. With `justify_width`, every line but the last is
-/// stretched to that width (see [`justified_glyphs`]).
+/// pixmap) are drawn. With `justify_width`, every line is stretched to that
+/// width (see [`justified_glyphs`]), the last one too (the owner's choice:
+/// lyrics look best as an even block).
 #[allow(clippy::too_many_arguments)] // All are needed; a struct would only rename them.
 fn draw_buffer(
     font_system: &mut FontSystem,
@@ -595,12 +596,8 @@ fn draw_buffer(
         cache: &mut glyph_cache,
         callback,
     };
-    let runs: Vec<LayoutRun<'_>> = buffer.layout_runs().collect();
-    let last = runs.len().saturating_sub(1);
-    for (index, run) in runs.iter().enumerate() {
-        let stretched = justify_width
-            .filter(|_| index != last)
-            .and_then(|width| justified_glyphs(run, width));
+    for run in buffer.layout_runs() {
+        let stretched = justify_width.and_then(|width| justified_glyphs(&run, width));
         let glyphs = stretched.as_deref().unwrap_or(run.glyphs);
         let run = LayoutRun {
             line_i: run.line_i,
@@ -1159,20 +1156,21 @@ mod tests {
 
     #[test]
     fn justify_stretches_typed_lines_too() {
-        // Lyrics: every line ends with a typed line break. All but the last
-        // line reach the right edge (95% of 480 = 456 pixels).
-        let text = "Amazing grace how sweet\nThat saved a wretch\nlike me";
+        // Lyrics: every line ends with a typed line break. Every line with
+        // a space reaches both edges (5% and 95% of 480 = 24 and 456
+        // pixels), the last one too; a single word can't stretch.
+        let text = "Amazing grace how sweet\nThat saved a wretch\nlike me\nend";
         let image = render_slide(&styled(text, |style| {
             style.alignment = TextAlignment::Justify
         }));
         let lines = line_extents(&image);
-        assert_eq!(lines.len(), 3, "{lines:?}");
-        for (left, right) in &lines[..2] {
+        assert_eq!(lines.len(), 4, "{lines:?}");
+        for (left, right) in &lines[..3] {
             assert!((24..32).contains(left), "{lines:?}");
             assert!(*right >= 450, "{lines:?}");
         }
-        let (_, last_right) = lines[2];
-        assert!(last_right < 300, "the last line isn't stretched: {lines:?}");
+        let (_, word_right) = lines[3];
+        assert!(word_right < 200, "one word stays put: {lines:?}");
     }
 
     #[test]
