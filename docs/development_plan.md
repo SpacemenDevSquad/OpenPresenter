@@ -192,6 +192,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 - *Added by the owner during Part 2:* selecting several slides in the Show grid (Shift-click a range, ⌘-click single slides; a plain click still goes live) with ⌘C/⌘V/⌘D/Delete there; in the Playlist tab, right-click to rename or delete, Enter to rename in place, and **drag to reorder** decks and dividers (moved here from Phase 5); tabs restyled to sit on a line, the selected tab joined to it.
 
+- *Added by the owner during Part 2* (ADR-0013): **All caps** for text boxes; a **background and outline** for text boxes; the editor's toolbar split into **Deck** (aspect ratio and fade time, per deck) and **Slide** tabs; **selecting several elements** (⌘-click, or a dragged box) and changing their common settings together; **Settings → Deck** for the aspect ratio and fade time new decks start with.
+
 **Out of scope:** SongSelect and PowerPoint import (later phases; they will also add to the library), reordering slides by dragging (Phase 5), Reflow, per-character styling, images and video on slides.
 
 **Done when**
@@ -206,6 +208,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - [ ] Slides and elements can be copied, pasted, duplicated, added and deleted
 - [ ] The Playlist tab scrolls to a deck without changing the live slide, adds decks and dividers, renames them in place and reorders them by dragging
 - [ ] Several slides can be selected in the Show grid and copied, pasted, duplicated or deleted together
+- [ ] Each deck has its own aspect ratio and fade time; new decks start with the Settings → Deck defaults
+- [ ] Several elements can be selected and changed together; text boxes have all caps, a background and an outline
 - [ ] Tagged `v0.4.0`
 
 ---
