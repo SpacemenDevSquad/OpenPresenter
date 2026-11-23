@@ -1,6 +1,6 @@
 # 0009 — Slide editor: text boxes, slide sizes and fonts
 
-- **Status:** Accepted; slides as elements, Autosize and colours are changed by ADR-0010
+- **Status:** Accepted; slides as elements, Autosize and colors are changed by ADR-0010
 - **Date:** 2026-11-22
 - **Phase:** 4
 
@@ -14,7 +14,7 @@ Phase 4 Part 2 adds the slide editor. The project owner decided:
   - a right toolbar for changing the selected element.
 - **Text boxes:** insert, move (drag), resize (handles), delete, and type text **directly on the slide**.
 - **Styling is per text box** (not per character):
-  - colour, font, weight, italic, underline, strikethrough;
+  - color, font, weight, italic, underline, strikethrough;
   - left / centre / right alignment;
   - a font size with a **Shrink to fit** option.
 - **Fonts:** a set of bundled OFL fonts plus the user's own system fonts. A slide whose font isn't installed falls back to Noto Sans, and the editor says the font is missing.
@@ -32,7 +32,7 @@ Until now a slide was a single string, drawn white, centred and auto-fitted in N
   - its position and size on the slide (whole slide pixels);
   - its text;
   - a `TextStyle`.
-- `TextStyle` holds the font family name, font size (slide pixels), shrink to fit, weight (100–900), italic, underline, strikethrough, colour (RGB) and alignment.
+- `TextStyle` holds the font family name, font size (slide pixels), shrink to fit, weight (100–900), italic, underline, strikethrough, color (RGB) and alignment.
 - Text is always centred vertically in its box.
 - `SlideSize { width, height }` lives on `Presentation` and on `LibrarySong`. The editor offers 16:9 (1920×1080), 16:10 (1920×1200) and 4:3 (1440×1080).
 - Changing a slide size, or adding a library song to a presentation of another size, scales the boxes to match.
@@ -77,7 +77,7 @@ Bundled (all SIL Open Font License 1.1, about 9.6 MB in total), in `crates/slide
 
 - The editor edits the presentation, or the library song being viewed. Edits to a library song are saved to the database right away.
 - Edits to the presentation mark it unsaved and are sent to the output engine with `UpdatePresentation`, so a live slide updates. This happens when an edit *finishes* (mouse released, typing ended, a toolbar change), not on every mouse move or key press.
-- Each edit redraws the centre with `slide-render` on the preview thread; only the newest request is drawn. While a box's text is being typed, that box is left out of the drawing, and a Slint text field with the same font, size, weight, colour and alignment sits on top. Underline and strikethrough show once typing ends, because Slint's text field can't draw them.
+- Each edit redraws the centre with `slide-render` on the preview thread; only the newest request is drawn. While a box's text is being typed, that box is left out of the drawing, and a Slint text field with the same font, size, weight, color and alignment sits on top. Underline and strikethrough show once typing ends, because Slint's text field can't draw them.
 
 ## Alternatives considered
 

@@ -30,7 +30,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
 | ✅ | Remember display assignments between launches | P2 |
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0007) | P3 |
-| ✅ | Text styling per text box: font, size or Autosize (fill the box), colour with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0009, ADR-0010, ADR-0013) | P4 |
+| ✅ | Text styling per text box: font, size or Autosize (fill the box), color with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0009, ADR-0010, ADR-0013) | P4 |
 | ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans | P4 |
 | ✅ | An aspect ratio (16:9, 16:10, 4:3) and fade time per deck; other screen shapes get black bars (ADR-0013) | P4 |
 | ✅ | Settings → Deck: the aspect ratio and fade time new decks start with | P4 |
@@ -85,14 +85,14 @@ The core of the app: content on screens, smoothly.
 |---|---|---|
 | ⬜ | Create a deck by pasting lyrics; blank lines split them into slides | Future |
 | ✅ | Slide editor (Edit tab): add elements (text boxes, rectangles), type on the slide, move, resize, restyle, reorder layers and delete them | P4 |
-| ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline colour, corner radius | P4 |
+| ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline color, corner radius | P4 |
 | ✅ | Select several elements (⌘-click or drag a box) to move them together and change their common settings | P4 |
-| ✅ | Colour wheel with brightness and opacity, and hex codes (`#RRGGBB` / `#RRGGBBAA`) | P4 |
+| ✅ | Color wheel with brightness and opacity, and hex codes (`#RRGGBB` / `#RRGGBBAA`) | P4 |
 | ✅ | Editing a library deck saves it to the library | P4 |
 | ✅ | ⋯ menu on presentation items: Rename, Add to library, Remove | P4 |
 | ✅ | Sidebar tabs: Library, Playlist (decks and dividers in order; click to scroll there; + adds a deck or a divider; right-click to rename or delete; Enter renames in place; drag to reorder), Reflow (coming later) | P4 |
 | ✅ | Select several slides in the Show grid (Shift-click, ⌘-click) and copy, paste, duplicate or delete them | P4 |
-| ✅ | Dividers: full-width bars with large text and a colour, to split a playlist into sections | P4 |
+| ✅ | Dividers: full-width bars with large text and a color, to split a playlist into sections | P4 |
 | ⬜ | Label sections and reorder arrangements | Future |
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides | P4 |

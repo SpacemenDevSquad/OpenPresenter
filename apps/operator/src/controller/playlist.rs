@@ -2,7 +2,7 @@
 //! in order. A click scrolls the grid to it without touching the live
 //! slide; + adds a new deck or divider after the selected entry.
 //!
-//! Also the divider colour dialog, and the slide right-click menu actions.
+//! Also the divider color dialog, and the slide right-click menu actions.
 
 use super::Controller;
 use crate::PlaylistRow;
@@ -15,7 +15,7 @@ const NEW_DECK_TITLE: &str = "Untitled";
 /// Text of a new divider (the rename dialog opens right away).
 const NEW_DIVIDER_TITLE: &str = "Divider";
 
-/// Colour of a new divider: the logo violet.
+/// Color of a new divider: the logo violet.
 const NEW_DIVIDER_COLOR: Color = Color::rgb(0x8B, 0x5C, 0xF6);
 
 /// A slide right-click menu action (see `SlideMenu` in `ui/slides.slint`).
@@ -197,7 +197,7 @@ impl Controller {
         self.presentation_changed();
     }
 
-    /// ⋯ → Change Colour… on a divider.
+    /// ⋯ → Change Color… on a divider.
     pub fn change_divider_color(&mut self, item_index: usize) {
         let Some(ItemKind::Divider { color }) = self
             .presentation
@@ -211,7 +211,7 @@ impl Controller {
         self.show_divider_dialog(true);
     }
 
-    /// A colour was picked on the divider dialog's wheel.
+    /// A color was picked on the divider dialog's wheel.
     pub fn divider_color_picked(&mut self, color: slint::Color) {
         if let Some((_, chosen)) = &mut self.divider_edit {
             *chosen = Color::rgba(color.red(), color.green(), color.blue(), color.alpha());
@@ -220,7 +220,7 @@ impl Controller {
     }
 
     /// The divider dialog's hex box changed: applied once it's a whole
-    /// colour.
+    /// color.
     pub fn divider_hex_typed(&mut self, hex: &str) {
         if let (Some((_, chosen)), Some(color)) = (&mut self.divider_edit, Color::from_hex(hex)) {
             *chosen = color;

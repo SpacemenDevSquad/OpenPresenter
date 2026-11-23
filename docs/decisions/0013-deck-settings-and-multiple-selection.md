@@ -12,7 +12,7 @@ The project owner asked for:
 - **Tabs in the editor's toolbar:**
   - **Deck**, for settings of the whole deck: its aspect ratio and a **fade time** for moving between its slides;
   - **Slide**, for adding and changing elements.
-- **A background colour and an outline** (width, style, colour) for text boxes, like rectangles have.
+- **A background color and an outline** (width, style, color) for text boxes, like rectangles have.
 - **Selecting several elements** with ⌘-click or by dragging a box, then changing what they have in common all at once.
 - **Global defaults** for a new deck's aspect ratio and fade time, in **Settings → Deck**.
 
@@ -63,7 +63,7 @@ The owner chose:
   - dragging on an empty part of the slide draws a box, and every element it touches is selected (⌘/Shift adds to the selection).
 - **Settings shown for several elements:**
   - Text settings appear when all selected elements are text boxes. Background and outline appear for any selection.
-  - A setting that differs shows empty (an empty combo box, an unlit toggle, an empty colour field), and a note lists which ones differ.
+  - A setting that differs shows empty (an empty combo box, an unlit toggle, an empty color field), and a note lists which ones differ.
   - Changing a setting sets it on every selected element.
   - Layer buttons move the selected group together, keeping its internal order. Copy, paste, duplicate and delete work on all of them.
 - **Two toolbar tabs** in the same style as the other tabs:

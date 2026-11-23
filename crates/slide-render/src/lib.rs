@@ -599,7 +599,7 @@ fn text_attrs<'a>(style: &TextStyle, family: &'a str) -> Attrs<'a> {
         } else {
             Style::Normal
         })
-        // Opaque here: cosmic-text ignores a colour's opacity for letters
+        // Opaque here: cosmic-text ignores a color's opacity for letters
         // (but not for underlines), so `draw_buffer` applies it to both.
         .color(Color::rgb(color.red, color.green, color.blue));
     if style.underline {
@@ -1187,7 +1187,7 @@ mod tests {
     }
 
     #[test]
-    fn text_has_its_colour() {
+    fn text_has_its_color() {
         let slide = styled("Red", |style| style.color = model::Color::rgb(255, 0, 0));
         let image = render_slide(&slide);
         assert!(lit(&image).count() > 0);
@@ -1402,7 +1402,7 @@ mod tests {
     }
 
     #[test]
-    fn rectangles_are_filled_with_their_colour() {
+    fn rectangles_are_filled_with_their_color() {
         let image = render_slide(&rectangle(|_| {}));
         // The middle of the slide is inside the 40% x 30% rectangle.
         assert_eq!(

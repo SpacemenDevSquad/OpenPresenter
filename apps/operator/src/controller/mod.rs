@@ -96,7 +96,7 @@ pub struct Controller {
     /// The item selected in the Playlist tab: new decks and dividers go
     /// after it.
     playlist_selected: Option<usize>,
-    /// The divider whose colour is being changed, and the colour chosen so
+    /// The divider whose color is being changed, and the color chosen so
     /// far.
     divider_edit: Option<(usize, model::Color)>,
     /// Slides selected in the Show grid (numbers across what it shows),

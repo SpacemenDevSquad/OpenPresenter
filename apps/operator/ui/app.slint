@@ -116,7 +116,7 @@ export component AppWindow inherits Window {
     in-out property <string> label-dialog-name;
     in property <color> label-dialog-color;
     in-out property <string> label-dialog-hex;
-    // Changing a divider's colour.
+    // Changing a divider's color.
     in property <bool> divider-dialog-open;
     in property <color> divider-color;
     in-out property <string> divider-hex;
@@ -601,7 +601,7 @@ export component AppWindow inherits Window {
                                                     activated => { root.rename-item(item-index); }
                                                 }
                                                 MenuItem {
-                                                    title: "Change Colour…";
+                                                    title: "Change Color…";
                                                     activated => { root.change-divider-color(item-index); }
                                                 }
                                                 MenuSeparator {}
@@ -1189,10 +1189,10 @@ export component AppWindow inherits Window {
             }
         }
 
-        // ----- a divider's colour -----
+        // ----- a divider's color -----
         if root.divider-dialog-open: Dialog {
             card-width: 360px;
-            DialogTitle { text: "Divider colour"; }
+            DialogTitle { text: "Divider color"; }
             ColorField {
                 color: root.divider-color;
                 hex <=> root.divider-hex;

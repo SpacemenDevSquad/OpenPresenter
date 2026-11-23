@@ -92,7 +92,7 @@ impl Default for SlideSize {
     }
 }
 
-/// A colour with opacity.
+/// A color with opacity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Color {
     /// Red, 0–255.
@@ -106,17 +106,17 @@ pub struct Color {
 }
 
 impl Color {
-    /// Solid white, the default text colour.
+    /// Solid white, the default text color.
     pub const WHITE: Self = Self::rgb(0xFF, 0xFF, 0xFF);
     /// Solid black.
     pub const BLACK: Self = Self::rgb(0, 0, 0);
 
-    /// A solid colour from its red, green and blue parts.
+    /// A solid color from its red, green and blue parts.
     pub const fn rgb(red: u8, green: u8, blue: u8) -> Self {
         Self::rgba(red, green, blue, 0xFF)
     }
 
-    /// A colour from its red, green, blue and opacity parts.
+    /// A color from its red, green, blue and opacity parts.
     pub const fn rgba(red: u8, green: u8, blue: u8, alpha: u8) -> Self {
         Self {
             red,
@@ -126,7 +126,7 @@ impl Color {
         }
     }
 
-    /// Fully transparent: no colour at all.
+    /// Fully transparent: no color at all.
     pub const fn transparent() -> Self {
         Self::rgba(0, 0, 0, 0)
     }
@@ -136,7 +136,7 @@ impl Color {
         Self::WHITE
     }
 
-    /// The colour as `#RRGGBB`, or `#RRGGBBAA` when it isn't solid.
+    /// The color as `#RRGGBB`, or `#RRGGBBAA` when it isn't solid.
     pub fn to_hex(self) -> String {
         let rgb = format!("#{:02X}{:02X}{:02X}", self.red, self.green, self.blue);
         if self.alpha == 0xFF {
@@ -231,7 +231,7 @@ pub struct TextStyle {
     pub underline: bool,
     /// Struck through.
     pub strikethrough: bool,
-    /// Text colour.
+    /// Text color.
     pub color: Color,
     /// Line alignment. Text is always centred top to bottom.
     pub alignment: TextAlignment,
@@ -268,7 +268,7 @@ pub struct TextBox {
     pub text: String,
     /// How the text looks.
     pub style: TextStyle,
-    /// Background colour (fully transparent for none).
+    /// Background color (fully transparent for none).
     #[serde(default = "Color::transparent")]
     pub fill: Color,
     /// Outline width in slide pixels; 0 for no outline. Drawn inside the
@@ -278,7 +278,7 @@ pub struct TextBox {
     /// Outline pattern.
     #[serde(default)]
     pub stroke_style: StrokeStyle,
-    /// Outline colour.
+    /// Outline color.
     #[serde(default = "Color::white")]
     pub stroke_color: Color,
     /// Corner radius of the background and outline, in slide pixels.
@@ -336,14 +336,14 @@ pub enum StrokeStyle {
 pub struct Rectangle {
     /// Where the rectangle is.
     pub frame: Frame,
-    /// Fill colour (fully transparent for no fill).
+    /// Fill color (fully transparent for no fill).
     pub fill: Color,
     /// Outline width in slide pixels; 0 for no outline. The outline is
     /// drawn inside the frame.
     pub stroke_width: u32,
     /// Outline pattern.
     pub stroke_style: StrokeStyle,
-    /// Outline colour.
+    /// Outline color.
     pub stroke_color: Color,
     /// Corner radius in slide pixels; 0 for square corners.
     pub corner_radius: u32,
@@ -367,13 +367,13 @@ impl Rectangle {
 /// The background and outline settings every element has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Outline {
-    /// Fill (background) colour.
+    /// Fill (background) color.
     pub fill: Color,
     /// Outline width in slide pixels; 0 for none.
     pub stroke_width: u32,
     /// Outline pattern.
     pub stroke_style: StrokeStyle,
-    /// Outline colour.
+    /// Outline color.
     pub stroke_color: Color,
     /// Corner radius in slide pixels.
     pub corner_radius: u32,
@@ -597,10 +597,10 @@ pub enum ItemKind {
     /// A deck (or any group of slides).
     #[default]
     Deck,
-    /// A divider: a coloured bar with large text that splits the playlist
+    /// A divider: a colored bar with large text that splits the playlist
     /// into sections. It has no slides and never goes live.
     Divider {
-        /// The bar's colour.
+        /// The bar's color.
         color: Color,
     },
 }
@@ -618,7 +618,7 @@ impl Item {
         }
     }
 
-    /// A divider with this text and bar colour.
+    /// A divider with this text and bar color.
     pub fn divider(title: impl Into<String>, color: Color) -> Self {
         Self {
             title: title.into(),
@@ -1052,7 +1052,7 @@ mod tests {
     }
 
     #[test]
-    fn colours_read_and_write_hex() {
+    fn colors_read_and_write_hex() {
         assert_eq!(Color::rgb(0x3B, 0x6B, 0xFF).to_hex(), "#3B6BFF");
         assert_eq!(Color::rgba(0x3B, 0x6B, 0xFF, 0x80).to_hex(), "#3B6BFF80");
         assert_eq!(

@@ -12,7 +12,7 @@ use winit::event_loop::ActiveEventLoop;
 use winit::monitor::MonitorHandle;
 use winit::window::{Window, WindowAttributes, WindowLevel};
 
-/// The ring's colour (premultiplied RGBA): the same red as the operator's
+/// The ring's color (premultiplied RGBA): the same red as the operator's
 /// LIVE marker.
 pub const COLOR: [u8; 4] = [0xD9, 0x36, 0x36, 0xFF];
 

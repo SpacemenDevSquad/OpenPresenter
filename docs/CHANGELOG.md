@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Slide labels and colors (sections):** right-click slides → Set Label… / Remove Label, or the Slide Label field at the top of the editor's Slide tab. A section's slides get a colored strip; the first shows the label. Operator window only; kept in library decks (ADR-0015).
 
 ### Changed
-- The editor's Slide toolbar is organised into Layer, Font, Layout, Background and Outline sections with dividers, evenly sized controls and more room; the font is a searchable dropdown; colour fields open the colour wheel from their swatch.
+- The editor's Slide toolbar is organised into Layer, Font, Layout, Background and Outline sections with dividers, evenly sized controls and more room; the font is a searchable dropdown; color fields open the color wheel from their swatch.
 - File → Import Text to Library… is now File → Import to Library → Text File…
 - **`.opp`/`.oplib` format 3 and protocol version 3** (for slide labels). Playlists saved by v0.4.0 aren't converted before 1.0; the library is kept.
 
@@ -29,20 +29,20 @@ Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built. C
 
 *Part 2: the slide editor*
 - **The Edit tab:** the slides of the presentation (or of an opened library deck) on the left, the slide in the centre and a toolbar on the right. **Add Element** adds text boxes and rectangles, which can be typed into (text), moved, resized, restyled, put in front of or behind each other, and deleted; changes to a library deck are saved to the library (ADR-0009, ADR-0010).
-- **Text boxes:** font, size or **Autosize** (fill the box), colour, weight, italic, underline, strikethrough and alignment (left, centre, right, justify), with word-processor alignment icons.
-- **Rectangles:** fill, outline width, solid/dashed/dotted outline, outline colour and corner radius.
-- **Colours** with opacity: a hex box (`#RRGGBB` or `#RRGGBBAA`, applied as you type) and a colour wheel with brightness and opacity sliders.
+- **Text boxes:** font, size or **Autosize** (fill the box), color, weight, italic, underline, strikethrough and alignment (left, centre, right, justify), with word-processor alignment icons.
+- **Rectangles:** fill, outline width, solid/dashed/dotted outline, outline color and corner radius.
+- **Colors** with opacity: a hex box (`#RRGGBB` or `#RRGGBBAA`, applied as you type) and a color wheel with brightness and opacity sliders.
 - **Fonts:** 11 bundled OFL families (Noto Sans, Noto Serif, Montserrat, Open Sans, Source Sans 3, Raleway, Oswald, Bebas Neue, Playfair Display, Lora, Bitter) plus the computer's own fonts, loaded only when needed. A missing font shows in Noto Sans, and the editor says so.
 - **Slide sizes:** 16:9, 16:10 or 4:3 per presentation; other screen shapes show black bars.
 - **⋯ menu** on each presentation item: Rename, Add to Library, Remove from Presentation (replaces the +).
 - **Undo and redo** (⌘Z / ⌘⇧Z) of every change to the playlist or the opened library deck.
 - **Copy, paste, duplicate and delete** elements and slides (⌘C / ⌘V / ⌘D / Delete in the Edit tab; right-click a slide in the Show grid), and **add blank slides**.
 - **Sidebar tabs:** Library, **Playlist** (every deck and divider in order; a click scrolls to it without changing the live slide; + adds a new deck or divider after the selected one) and Reflow (coming soon).
-- **Dividers:** coloured full-width bars with large text that split a playlist into sections; rename them or change their colour from their ⋯ menu.
+- **Dividers:** colored full-width bars with large text that split a playlist into sections; rename them or change their color from their ⋯ menu.
 - An **Edit** menu (Undo, Redo, Copy, Paste, Duplicate, Delete).
 - **Select several slides** in the Show grid (Shift-click a range, ⌘-click single slides; a plain click only goes live) and copy, paste, duplicate or delete them with ⌘C / ⌘V / ⌘D / Delete or the right-click menu.
 - **Duplicate decks** in the Playlist tab and the library (right-click → Duplicate): the copy is called "Title [1]", then [2], [3], …
-- **Playlist tab:** right-click a deck or divider to rename, recolour, add to the library or delete it; Enter renames the selected entry in place; drag entries to reorder the playlist (the live slide keeps showing).
+- **Playlist tab:** right-click a deck or divider to rename, recolor, add to the library or delete it; Enter renames the selected entry in place; drag entries to reorder the playlist (the live slide keeps showing).
 - Tabs (Show / Edit / Settings and Library / Playlist / Reflow) sit on a gradient line, the selected tab joined to it.
 - **Each deck has its own aspect ratio and fade time** (the editor's new **Deck** tab), and **Settings → Deck** sets the defaults new decks start with (ADR-0013).
 - Text boxes: **All caps**, and a **background and outline** like rectangles.

@@ -179,7 +179,7 @@ export global Editor {
     callback set-underline(bool);
     callback set-strikethrough(bool);
     callback set-alignment(int);
-    // Colours: 0 text, 1 fill, 2 outline.
+    // Colors: 0 text, 1 fill, 2 outline.
     callback set-color(int, color);
     callback set-color-hex(int, string);
     callback set-stroke-width(int);
@@ -1096,7 +1096,7 @@ export component SlideEditor inherits Rectangle {
                                     }
                                 }
                                 FieldRow {
-                                    label: "Colour";
+                                    label: "Color";
                                     ColorField {
                                         color: Editor.text-color;
                                         hex <=> Editor.text-color-hex;
@@ -1151,7 +1151,7 @@ export component SlideEditor inherits Rectangle {
                             Section {
                                 title: "BACKGROUND";
                                 FieldRow {
-                                    label: "Colour";
+                                    label: "Color";
                                     ColorField {
                                         color: Editor.fill-color;
                                         hex <=> Editor.fill-hex;
@@ -1194,7 +1194,7 @@ export component SlideEditor inherits Rectangle {
                                     }
                                 }
                                 FieldRow {
-                                    label: "Colour";
+                                    label: "Color";
                                     ColorField {
                                         color: Editor.stroke-color;
                                         hex <=> Editor.stroke-hex;

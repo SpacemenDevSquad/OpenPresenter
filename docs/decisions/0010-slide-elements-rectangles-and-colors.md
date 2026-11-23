@@ -1,4 +1,4 @@
-# 0010 — Slide elements, rectangles, Autosize and colours
+# 0010 — Slide elements, rectangles, Autosize and colors
 
 - **Status:** Accepted
 - **Date:** 2026-11-23
@@ -8,13 +8,13 @@
 
 After trying the first slide editor (ADR-0009), the project owner asked for these changes:
 
-- **Colours:**
+- **Colors:**
   - set by typing a hex code, applied as soon as it's complete (no "Set" button, no preset swatches);
-  - or picked on a **colour wheel**, which may be our own;
-  - colours may be **see-through**: the wheel has an opacity slider and hex codes can be `#RRGGBBAA`.
+  - or picked on a **color wheel**, which may be our own;
+  - colors may be **see-through**: the wheel has an opacity slider and hex codes can be `#RRGGBBAA`.
 - **Autosize replaces Shrink to fit.** With Autosize on, the text is sized to fill its box (larger or smaller), and the font size field is disabled. Imported text and new text boxes start with Autosize **off**, at a fixed size.
 - **Justify**, plus word-processor-style alignment icons instead of words.
-- **"Add Element"** replaces "+ Text box". It opens a menu with Text Box and, as a first shape, **Rectangle**. A rectangle has a fill, an outline width, outline style (solid, dashed, dotted), outline colour and corner radius.
+- **"Add Element"** replaces "+ Text box". It opens a menu with Text Box and, as a first shape, **Rectangle**. A rectangle has a fill, an outline width, outline style (solid, dashed, dotted), outline color and corner radius.
 - **Layer order:** To Front, Forward, Backward, To Back.
 
 (The same request changed the library sidebar: a click opens a song, adding moves to the right-click menu, and "No category" is gone. That needs no ADR.)
@@ -43,7 +43,7 @@ After trying the first slide editor (ADR-0009), the project owner asked for thes
 ### Rendering
 
 - **Autosize** finds the largest whole size at which the text fits its box. Lyrics have deliberate line breaks, so it keeps typed lines unwrapped unless wrapping would make the text more than twice as large. With Autosize off, the text is drawn at its size, wraps (breaking long words if needed) and overflows evenly above and below.
-- **Opacity:** cosmic-text ignores a colour's opacity for letters but uses it for underlines. So text is laid out opaque and `slide-render` applies the opacity to everything it draws for that box.
+- **Opacity:** cosmic-text ignores a color's opacity for letters but uses it for underlines. So text is laid out opaque and `slide-render` applies the opacity to everything it draws for that box.
 - **Rectangles** are drawn with `tiny-skia` paths:
   - a fill, then an outline drawn *inside* the frame, so the selection box matches what is drawn;
   - dashes are 3 × 2 outline widths, and dots are tiny dashes with round ends;
@@ -53,7 +53,7 @@ After trying the first slide editor (ADR-0009), the project owner asked for thes
 
 ### Editor
 
-- The **colour field** is a swatch (with a checkerboard behind see-through colours), a hex box and a wheel button. The wheel is our own, built in Slint: a hue ring drawn with a conic gradient, a white centre, and brightness and opacity sliders. Slint's `color.to-hsv()` and `Colors.hsv()` do the conversion. It looks the same on every OS and needs no native code.
+- The **color field** is a swatch (with a checkerboard behind see-through colors), a hex box and a wheel button. The wheel is our own, built in Slint: a hue ring drawn with a conic gradient, a white centre, and brightness and opacity sliders. Slint's `color.to-hsv()` and `Colors.hsv()` do the conversion. It looks the same on every OS and needs no native code.
 - The **size field** shows the size Autosize chose (disabled). Turning Autosize off keeps that size, so the text doesn't jump.
 - **Add Element** opens a menu (Slint's `ContextMenuArea.show()`). A new text box starts empty and ready to type into; a new rectangle starts in the middle, filled with the logo blue.
 
@@ -61,7 +61,7 @@ After trying the first slide editor (ADR-0009), the project owner asked for thes
 
 | Option | Why not |
 |---|---|
-| The OS colour picker (NSColorPanel, Windows `ChooseColor`, GTK) | Platform code in three places, and two of them don't do opacity well. The owner was happy with our own. |
+| The OS color picker (NSColorPanel, Windows `ChooseColor`, GTK) | Platform code in three places, and two of them don't do opacity well. The owner was happy with our own. |
 | A saturation/brightness square instead of a wheel | The owner asked for a wheel, and Slint's conic gradient makes one easy. |
 | Autosize that may only shrink (the old Shrink to fit) | The owner wants text to fill the box both ways. |
 | Shapes as a separate list on the slide | One ordered list is what layer order needs. |

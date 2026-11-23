@@ -21,7 +21,7 @@ export struct SlideData {
 export struct ItemData {
     title: string,
     slides: [SlideData],
-    // A divider: a coloured bar with large text and no slides.
+    // A divider: a colored bar with large text and no slides.
     divider: bool,
     color: color,
 }
@@ -69,7 +69,7 @@ export component SlideMenu inherits ContextMenuArea {
     @children
 }
 
-// A divider in a slide list: a coloured bar with the divider's text.
+// A divider in a slide list: a colored bar with the divider's text.
 export component DividerBar inherits Rectangle {
     in property <string> text;
     in property <length> text-size: 22px;

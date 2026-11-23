@@ -343,7 +343,7 @@ impl Gpu {
         self.black_view.clone()
     }
 
-    /// A plain image of one colour (premultiplied RGBA).
+    /// A plain image of one color (premultiplied RGBA).
     pub fn solid(&self, rgba: [u8; 4]) -> wgpu::TextureView {
         self.upload(&RenderedSlide {
             width: 1,

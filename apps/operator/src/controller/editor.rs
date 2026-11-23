@@ -24,7 +24,7 @@ use std::rc::Rc;
 /// The smallest an element can be resized to, in slide pixels.
 const MIN_ELEMENT_SIZE: i32 = 20;
 
-/// Which colour of the selected elements a colour field sets.
+/// Which color of the selected elements a color field sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColorTarget {
     /// A text box's text.
@@ -480,14 +480,14 @@ impl Controller {
         self.change_text_style(|style| style.alignment = alignment);
     }
 
-    /// A colour picked on the colour wheel.
+    /// A color picked on the color wheel.
     pub fn editor_set_color(&mut self, target: ColorTarget, color: slint::Color) {
         let color = Color::rgba(color.red(), color.green(), color.blue(), color.alpha());
         self.apply_color(target, color);
     }
 
-    /// The hex box of a colour field changed. Applied once it is a whole
-    /// colour (`#RRGGBB` or `#RRGGBBAA`); anything else waits for more
+    /// The hex box of a color field changed. Applied once it is a whole
+    /// color (`#RRGGBB` or `#RRGGBBAA`); anything else waits for more
     /// typing.
     pub fn editor_set_color_hex(&mut self, target: ColorTarget, hex: &str) {
         if let Some(color) = Color::from_hex(hex) {
@@ -1039,7 +1039,7 @@ impl Controller {
             editor.set_alignment(alignment.map_or(-1, alignment_index));
             let color = common(texts.iter().map(|text| style(text).color));
             if color.is_none() {
-                mixed.push("text colour");
+                mixed.push("text color");
             }
             show_color(color, |color, hex| {
                 editor.set_text_color(color);
@@ -1076,7 +1076,7 @@ impl Controller {
             }));
             let stroke_color = common(outlines.iter().map(|outline| outline.stroke_color));
             if stroke_color.is_none() {
-                mixed.push("outline colour");
+                mixed.push("outline color");
             }
             show_color(stroke_color, |color, hex| {
                 editor.set_stroke_color(color);
@@ -1238,7 +1238,7 @@ fn common<T: PartialEq>(mut values: impl Iterator<Item = T>) -> Option<T> {
     values.all(|value| value == first).then_some(first)
 }
 
-/// Shows a colour field: the colour and its hex code, or an empty swatch
+/// Shows a color field: the color and its hex code, or an empty swatch
 /// and hex box when the selected elements differ.
 fn show_color(color: Option<Color>, show: impl FnOnce(slint::Color, slint::SharedString)) {
     match color {
@@ -1341,7 +1341,7 @@ fn alignment_index(alignment: TextAlignment) -> i32 {
     }
 }
 
-/// A model colour as a Slint colour.
+/// A model color as a Slint color.
 pub(super) fn to_slint_color(color: Color) -> slint::Color {
     slint::Color::from_argb_u8(color.alpha, color.red, color.green, color.blue)
 }
@@ -1443,7 +1443,7 @@ mod tests {
     }
 
     #[test]
-    fn colours_keep_their_opacity_for_the_ui() {
+    fn colors_keep_their_opacity_for_the_ui() {
         let color = to_slint_color(Color::rgba(1, 2, 3, 4));
         assert_eq!(
             (color.red(), color.green(), color.blue(), color.alpha()),
