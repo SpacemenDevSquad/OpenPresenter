@@ -187,7 +187,9 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - **Item menu (⋯)** next to each item's title on the Show tab, replacing the +: Rename, Add to library, Remove from presentation.
 - `.opp` format 2, protocol version 2 and database schema 2; older files are not converted before 1.0.
 
-**Out of scope:** SongSelect and PowerPoint import (later phases; they will also add to the library), adding/deleting/reordering slides in the editor, per-character styling, images and video on slides, undo, playlist reordering.
+- *Added by the owner during Part 2* (ADR-0011): **undo/redo** of every change to the playlist or opened library song; **copy, paste and duplicate** of elements and slides (⌘C/⌘V/⌘D); **add and delete slides** (Edit tab and right-click in the Show grid); the Show sidebar gets tabs: **Library**, **Playlist** (songs and dividers in order; a click scrolls to the song; + adds a song or a **divider** with a name and colour) and **Reflow** (coming later).
+
+**Out of scope:** SongSelect and PowerPoint import (later phases; they will also add to the library), reordering slides and playlist items (Phase 5), Reflow, per-character styling, images and video on slides.
 
 **Done when**
 - [ ] A 1,000-song library opens within the launch budget
@@ -197,6 +199,9 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - [ ] A slide in a system font shows correctly; with the font missing it shows Noto Sans and the editor says so
 - [ ] A 4:3 presentation shows with black bars on a 16:9 display
 - [ ] Editing a library song saves it to the library
+- [ ] Undo and redo step back and forth through editor and playlist changes
+- [ ] Slides and elements can be copied, pasted, duplicated, added and deleted
+- [ ] The Playlist tab scrolls to a song without changing the live slide, and adds songs and dividers
 - [ ] Tagged `v0.4.0`
 
 ---
