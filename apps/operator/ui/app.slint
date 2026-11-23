@@ -201,6 +201,14 @@ export component AppWindow inherits Window {
     callback name-dialog-answer(bool);
     callback undo();
     callback redo();
+    // The Edit menu: 0 undo, 1 redo, 2 cut, 3 copy, 4 paste, 5 duplicate,
+    // 6 delete, on the tab that is open.
+    callback edit-command(int);
+    // The Window menu: 0 minimize, 1 zoom, 2 full screen on/off.
+    callback window-command(int);
+    in property <bool> window-full-screen;
+    // ⌘X in the Show tab, on the selected slides.
+    callback show-cut();
     // A slide's right-click menu in the grid (see SlideMenu).
     callback slide-action(int, int);
     callback playlist-clicked(int);
@@ -241,10 +249,22 @@ export component AppWindow inherits Window {
                 activated => { root.file-save-as(); }
             }
             MenuSeparator {}
-            MenuItem {
-                title: "Import Text to Library…";
-                shortcut: @keys(Control + I);
-                activated => { root.file-import-text(); }
+            Menu {
+                title: "Import to Library";
+                MenuItem {
+                    title: "Text File…";
+                    shortcut: @keys(Control + I);
+                    activated => { root.file-import-text(); }
+                }
+                // Placeholders: these imports come in later phases.
+                MenuItem {
+                    title: "SongSelect… (coming soon)";
+                    enabled: false;
+                }
+                MenuItem {
+                    title: "PowerPoint… (coming soon)";
+                    enabled: false;
+                }
             }
             MenuSeparator {}
             MenuItem {
@@ -253,35 +273,40 @@ export component AppWindow inherits Window {
                 activated => { root.quit-requested(); }
             }
         }
-        // No keyboard shortcuts here: menu shortcuts would also catch ⌘C/⌘V
-        // in text fields. The Show and Edit tabs handle ⌘Z, ⌘⇧Z, ⌘C, ⌘V
-        // and ⌘D themselves.
+        // No keyboard shortcuts on these: a menu shortcut would also catch
+        // ⌘X/⌘C/⌘V/⌘Z while typing in a text field. The Show and Edit tabs
+        // handle those keys themselves (ADR-0011). Each item acts on the
+        // tab that is open.
         Menu {
             title: "Edit";
             MenuItem {
                 title: "Undo";
-                activated => { root.undo(); }
+                activated => { root.edit-command(0); }
             }
             MenuItem {
                 title: "Redo";
-                activated => { root.redo(); }
+                activated => { root.edit-command(1); }
             }
             MenuSeparator {}
             MenuItem {
-                title: "Copy (Edit tab)";
-                activated => { Editor.copy(); }
+                title: "Cut";
+                activated => { root.edit-command(2); }
             }
             MenuItem {
-                title: "Paste (Edit tab)";
-                activated => { Editor.paste(); }
+                title: "Copy";
+                activated => { root.edit-command(3); }
             }
             MenuItem {
-                title: "Duplicate (Edit tab)";
-                activated => { Editor.duplicate(); }
+                title: "Paste";
+                activated => { root.edit-command(4); }
             }
             MenuItem {
-                title: "Delete (Edit tab)";
-                activated => { Editor.delete-selection(); }
+                title: "Duplicate";
+                activated => { root.edit-command(5); }
+            }
+            MenuItem {
+                title: "Delete";
+                activated => { root.edit-command(6); }
             }
         }
         Menu {
@@ -306,6 +331,28 @@ export component AppWindow inherits Window {
                 title: "Show or Hide Library";
                 shortcut: @keys(Control + L);
                 activated => { root.library-toggle(); }
+            }
+        }
+        // On macOS this becomes the system's Window menu, which adds Fill,
+        // Center, Move & Resize, Full Screen Tile, Move to another display,
+        // Bring All to Front and the window list (ADR-0014).
+        Menu {
+            title: "Window";
+            MenuItem {
+                title: "Minimize";
+                shortcut: @keys(Control + M);
+                activated => { root.window-command(0); }
+            }
+            MenuItem {
+                title: "Zoom";
+                activated => { root.window-command(1); }
+            }
+            MenuSeparator {}
+            MenuItem {
+                // ⌃⌘F on macOS (Meta is the Control key there).
+                title: root.window-full-screen ? "Exit Full Screen" : "Enter Full Screen";
+                shortcut: @keys(Control + Meta + F);
+                activated => { root.window-command(2); }
             }
         }
     }
@@ -335,6 +382,10 @@ export component AppWindow inherits Window {
             if (event.text == Key.Return && root.sidebar-tab == 1 && root.library-open
                     && root.playlist-selected >= 0 && root.playlist-renaming < 0) {
                 root.playlist-renaming = root.playlist-selected;
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "x" || event.text == "X")) {
+                root.show-cut();
                 return accept;
             }
             if (event.modifiers.control && (event.text == "c" || event.text == "C")) {

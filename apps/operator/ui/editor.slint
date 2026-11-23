@@ -132,6 +132,7 @@ export global Editor {
     callback opened();
     callback select-slide(int);
     // ⌘C, ⌘V, ⌘D and Delete: on the selected element or the slide.
+    callback cut();
     callback copy();
     callback paste();
     callback duplicate();
@@ -354,6 +355,10 @@ export component SlideEditor inherits Rectangle {
                     }
                     if (event.text == "y" || event.text == "Y") {
                         Editor.redo();
+                        return accept;
+                    }
+                    if (event.text == "x" || event.text == "X") {
+                        Editor.cut();
                         return accept;
                     }
                     if (event.text == "c" || event.text == "C") {

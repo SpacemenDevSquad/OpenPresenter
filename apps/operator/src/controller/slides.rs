@@ -112,6 +112,33 @@ impl Controller {
         self.duplicate_slides(&selection);
     }
 
+    /// ⌘X in the Show tab: copies the selected slides, then deletes them.
+    pub fn show_cut(&mut self) {
+        self.show_copy();
+        self.show_delete();
+    }
+
+    /// The Edit menu: 0 undo, 1 redo, 2 cut, 3 copy, 4 paste, 5 duplicate,
+    /// 6 delete, on the open tab (`tab`: 0 Show, 1 Edit; Settings has
+    /// nothing to cut or paste).
+    pub fn edit_command(&mut self, tab: i32, command: i32) {
+        match (command, tab) {
+            (0, _) => self.undo(),
+            (1, _) => self.redo(),
+            (2, 0) => self.show_cut(),
+            (3, 0) => self.show_copy(),
+            (4, 0) => self.show_paste(),
+            (5, 0) => self.show_duplicate(),
+            (6, 0) => self.show_delete(),
+            (2, 1) => self.editor_cut(),
+            (3, 1) => self.editor_copy(),
+            (4, 1) => self.editor_paste(),
+            (5, 1) => self.editor_duplicate(),
+            (6, 1) => self.editor_delete(),
+            _ => {}
+        }
+    }
+
     /// Delete in the Show tab: deletes the selected slides.
     pub fn show_delete(&mut self) {
         let selection = self.slide_selection.clone();
@@ -298,6 +325,13 @@ impl Controller {
     // ---------------------------------------------------------------------
     // Keyboard and Edit menu in the editor
     // ---------------------------------------------------------------------
+
+    /// ⌘X in the editor: copies the selected elements (or slide), then
+    /// deletes them.
+    pub fn editor_cut(&mut self) {
+        self.editor_copy();
+        self.editor_delete();
+    }
 
     /// ⌘C in the editor: the selected element, or the selected slide when
     /// the slide list was clicked last.
