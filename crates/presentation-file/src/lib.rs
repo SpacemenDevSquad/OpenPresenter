@@ -278,7 +278,7 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), FileError> {
 /// Makes an item from plain text, with slides of `size`: a blank line
 /// starts a new slide.
 pub fn item_from_text(title: impl Into<String>, text: &str, size: SlideSize) -> Item {
-    Item::deck(title, model::slides_from_text(text, size))
+    Item::deck(title, size, model::slides_from_text(text, size))
 }
 
 /// Reads a plain-text file as a new item with slides of `size`, titled after
@@ -386,7 +386,13 @@ mod tests {
                 strikethrough: true,
                 color: Color::rgb(0x8B, 0x5C, 0xF6),
                 alignment: TextAlignment::Justify,
+                all_caps: true,
             },
+            fill: Color::rgba(0, 0, 0, 0x80),
+            stroke_width: 3,
+            stroke_style: StrokeStyle::Dotted,
+            stroke_color: Color::WHITE,
+            corner_radius: 12,
         }));
         slide
     }
@@ -394,12 +400,13 @@ mod tests {
     /// The presentation stored in `tests/fixtures/amazing-grace-v2.opp`.
     fn sample() -> Presentation {
         let size = SlideSize::STANDARD;
+        let mut welcome = Item::deck("Welcome", size, vec![styled_slide(size)]);
+        welcome.fade_ms = Some(1500);
         Presentation {
-            slide_size: size,
             items: vec![
-                Item::deck("Welcome", vec![styled_slide(size)]),
+                welcome,
                 Item::divider("Sermon", Color::rgba(0x8B, 0x5C, 0xF6, 0xC0)),
-                item_from_text("amazing-grace", AMAZING_GRACE, size),
+                item_from_text("amazing-grace", AMAZING_GRACE, SlideSize::WIDESCREEN),
             ],
         }
     }
@@ -430,7 +437,6 @@ mod tests {
     #[test]
     fn compression_makes_text_much_smaller() {
         let presentation = Presentation {
-            slide_size: SlideSize::default(),
             items: vec![item_from_text(
                 "x",
                 &AMAZING_GRACE.repeat(20),
@@ -545,12 +551,14 @@ mod tests {
                     category: Some("Hymns".into()),
                     slide_size: SlideSize::WIDESCREEN,
                     slides: model::slides_from_text(AMAZING_GRACE, SlideSize::WIDESCREEN),
+                    fade_ms: None,
                 },
                 model::LibraryDeck {
                     title: "Welcome".into(),
                     category: None,
                     slide_size: SlideSize::WIDE,
                     slides: vec![styled_slide(SlideSize::WIDE)],
+                    fade_ms: Some(0),
                 },
             ],
         }

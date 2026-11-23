@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 4, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 5, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -27,6 +27,8 @@
 //! - 3: slides are lists of elements: text boxes and rectangles (ADR-0010).
 //! - 4: songs are called decks: the `songs` tables become `decks` tables,
 //!   keeping every row.
+//! - 5: decks have a fade time (ADR-0013); existing decks get none (the
+//!   default).
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
@@ -40,7 +42,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 4;
+pub const SCHEMA_VERSION: u32 = 5;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -251,6 +253,14 @@ impl Database {
         }
         if version < 4 {
             self.upgrade_to_version_4()?;
+        }
+        if version < 5 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE decks ADD COLUMN fade_ms INTEGER;
+                 PRAGMA user_version = 5;
+                 COMMIT;",
+            )?;
         }
         Ok(())
     }
@@ -570,8 +580,8 @@ impl Database {
                     self.connection.execute(
                         "UPDATE decks SET title = ?1, category_id = ?2, slides = ?3,
                                 lyrics = ?4, modified = ?5, slide_width = ?6,
-                                slide_height = ?7
-                         WHERE id = ?8",
+                                slide_height = ?7, fade_ms = ?8
+                         WHERE id = ?9",
                         params![
                             title,
                             category_id,
@@ -580,6 +590,7 @@ impl Database {
                             now,
                             deck.slide_size.width,
                             deck.slide_size.height,
+                            deck.fade_ms,
                             existing
                         ],
                     )?;
@@ -590,8 +601,8 @@ impl Database {
         }
         self.connection.execute(
             "INSERT INTO decks(title, title_key, category_id, slides, lyrics, modified,
-                               slide_width, slide_height)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                               slide_width, slide_height, fade_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 title,
                 title_key(&title),
@@ -600,7 +611,8 @@ impl Database {
                 lyrics,
                 now,
                 deck.slide_size.width,
-                deck.slide_size.height
+                deck.slide_size.height,
+                deck.fade_ms
             ],
         )?;
         Ok(Added::New(self.connection.last_insert_rowid()))
@@ -623,7 +635,7 @@ impl Database {
             .connection
             .query_row(
                 "SELECT decks.title, categories.name, decks.slides,
-                        decks.slide_width, decks.slide_height
+                        decks.slide_width, decks.slide_height, decks.fade_ms
                  FROM decks LEFT JOIN categories ON categories.id = decks.category_id
                  WHERE decks.id = ?1",
                 [id],
@@ -636,11 +648,12 @@ impl Database {
                             width: row.get(3)?,
                             height: row.get(4)?,
                         },
+                        row.get::<_, Option<u32>>(5)?,
                     ))
                 },
             )
             .optional()?;
-        let Some((title, category, slides, slide_size)) = row else {
+        let Some((title, category, slides, slide_size, fade_ms)) = row else {
             return Ok(None);
         };
         Ok(Some(LibraryDeck {
@@ -648,26 +661,24 @@ impl Database {
             category,
             slide_size,
             slides: serde_json::from_str::<Vec<Slide>>(&slides)?,
+            fade_ms,
         }))
     }
 
-    /// Saves edited slides (and their slide size) of a deck (the slide
-    /// editor saves library decks directly, ADR-0009).
-    pub fn save_deck_slides(
-        &self,
-        id: DeckId,
-        slide_size: SlideSize,
-        slides: &[Slide],
-    ) -> Result<(), DbError> {
+    /// Saves an edited deck's slides, slide size and fade time (the slide
+    /// editor saves library decks directly, ADR-0009). Its title and
+    /// category aren't changed.
+    pub fn save_deck(&self, id: DeckId, deck: &LibraryDeck) -> Result<(), DbError> {
         self.connection.execute(
             "UPDATE decks SET slides = ?1, lyrics = ?2, slide_width = ?3, slide_height = ?4,
-                              modified = ?5
-             WHERE id = ?6",
+                              fade_ms = ?5, modified = ?6
+             WHERE id = ?7",
             params![
-                serde_json::to_string(slides)?,
-                lyrics_of(slides),
-                slide_size.width,
-                slide_size.height,
+                serde_json::to_string(&deck.slides)?,
+                lyrics_of(&deck.slides),
+                deck.slide_size.width,
+                deck.slide_size.height,
+                deck.fade_ms,
                 unix_time(),
                 id
             ],
@@ -696,7 +707,7 @@ impl Database {
         Ok(())
     }
 
-    /// Adds a copy of a deck, titled "Title [1]" (or the next free number),
+    /// Adds a copy of a deck, titled `Title [1]` (or the next free number),
     /// in the same category. `None` if the deck doesn't exist.
     pub fn duplicate_deck(&self, id: DeckId) -> Result<Option<DeckId>, DbError> {
         let Some(mut deck) = self.deck(id)? else {
@@ -864,6 +875,7 @@ mod tests {
                 .iter()
                 .map(|text| Slide::from_text(*text, SlideSize::default()))
                 .collect(),
+            fade_ms: None,
         }
     }
 
@@ -1215,6 +1227,7 @@ mod tests {
                             category: Some(categories[number % categories.len()].to_string()),
                             slide_size: SlideSize::default(),
                             slides,
+                            fade_ms: None,
                         },
                         OnSameTitle::KeepBoth,
                     )?;
@@ -1283,10 +1296,21 @@ mod tests {
             text_box.style.weight = 700;
         }
         database
-            .save_deck_slides(id, SlideSize::STANDARD, std::slice::from_ref(&slide))
+            .save_deck(
+                id,
+                &LibraryDeck {
+                    title: "Ignored".into(),
+                    category: None,
+                    slide_size: SlideSize::STANDARD,
+                    slides: vec![slide.clone()],
+                    fade_ms: Some(800),
+                },
+            )
             .expect("saves");
         let stored = database.deck(id).expect("reads").expect("exists");
         assert_eq!(stored.slide_size, SlideSize::STANDARD);
+        assert_eq!(stored.fade_ms, Some(800));
+        assert_eq!(stored.title, "Deck", "the title isn't changed");
         assert_eq!(stored.slides, vec![slide]);
         assert_eq!(
             titles(

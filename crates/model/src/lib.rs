@@ -34,6 +34,13 @@ use serde::{Deserialize, Serialize};
 /// always available (ADR-0009).
 pub const DEFAULT_FONT_FAMILY: &str = "Noto Sans";
 
+/// How long the fade into a slide takes when its deck doesn't set one,
+/// in milliseconds.
+pub const DEFAULT_FADE_MS: u32 = 500;
+
+/// The longest fade a deck can set, in milliseconds.
+pub const MAX_FADE_MS: u32 = 10_000;
+
 /// Empty space kept around a new full-slide text box, as a fraction of the
 /// slide's width (left and right) and height (top and bottom).
 const DEFAULT_MARGIN_FRACTION: f64 = 0.05;
@@ -117,6 +124,16 @@ impl Color {
             blue,
             alpha,
         }
+    }
+
+    /// Fully transparent: no colour at all.
+    pub const fn transparent() -> Self {
+        Self::rgba(0, 0, 0, 0)
+    }
+
+    /// Solid white (a function, for serde defaults).
+    pub const fn white() -> Self {
+        Self::WHITE
     }
 
     /// The colour as `#RRGGBB`, or `#RRGGBBAA` when it isn't solid.
@@ -218,6 +235,9 @@ pub struct TextStyle {
     pub color: Color,
     /// Line alignment. Text is always centred top to bottom.
     pub alignment: TextAlignment,
+    /// Show the text in capitals (what's typed is kept as typed).
+    #[serde(default)]
+    pub all_caps: bool,
 }
 
 impl TextStyle {
@@ -234,6 +254,7 @@ impl TextStyle {
             strikethrough: false,
             color: Color::WHITE,
             alignment: TextAlignment::Center,
+            all_caps: false,
         }
     }
 }
@@ -247,6 +268,22 @@ pub struct TextBox {
     pub text: String,
     /// How the text looks.
     pub style: TextStyle,
+    /// Background colour (fully transparent for none).
+    #[serde(default = "Color::transparent")]
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline. Drawn inside the
+    /// frame.
+    #[serde(default)]
+    pub stroke_width: u32,
+    /// Outline pattern.
+    #[serde(default)]
+    pub stroke_style: StrokeStyle,
+    /// Outline colour.
+    #[serde(default = "Color::white")]
+    pub stroke_color: Color,
+    /// Corner radius of the background and outline, in slide pixels.
+    #[serde(default)]
+    pub corner_radius: u32,
 }
 
 impl TextBox {
@@ -264,6 +301,20 @@ impl TextBox {
             },
             text: text.into(),
             style: TextStyle::default_for(size),
+            fill: Color::transparent(),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            corner_radius: 0,
+        }
+    }
+
+    /// The text as drawn: in capitals if the style says so.
+    pub fn shown_text(&self) -> std::borrow::Cow<'_, str> {
+        if self.style.all_caps {
+            std::borrow::Cow::Owned(self.text.to_uppercase())
+        } else {
+            std::borrow::Cow::Borrowed(&self.text)
         }
     }
 }
@@ -313,6 +364,21 @@ impl Rectangle {
     }
 }
 
+/// The background and outline settings every element has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Outline {
+    /// Fill (background) colour.
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for none.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline colour.
+    pub stroke_color: Color,
+    /// Corner radius in slide pixels.
+    pub corner_radius: u32,
+}
+
 /// Something on a slide.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Element {
@@ -339,6 +405,53 @@ impl Element {
         }
     }
 
+    /// The element's background and outline.
+    pub fn outline(&self) -> Outline {
+        match self {
+            Self::Text(text_box) => Outline {
+                fill: text_box.fill,
+                stroke_width: text_box.stroke_width,
+                stroke_style: text_box.stroke_style,
+                stroke_color: text_box.stroke_color,
+                corner_radius: text_box.corner_radius,
+            },
+            Self::Rectangle(rectangle) => Outline {
+                fill: rectangle.fill,
+                stroke_width: rectangle.stroke_width,
+                stroke_style: rectangle.stroke_style,
+                stroke_color: rectangle.stroke_color,
+                corner_radius: rectangle.corner_radius,
+            },
+        }
+    }
+
+    /// Changes the element's background and outline.
+    pub fn set_outline(&mut self, outline: Outline) {
+        let Outline {
+            fill,
+            stroke_width,
+            stroke_style,
+            stroke_color,
+            corner_radius,
+        } = outline;
+        match self {
+            Self::Text(text_box) => {
+                text_box.fill = fill;
+                text_box.stroke_width = stroke_width;
+                text_box.stroke_style = stroke_style;
+                text_box.stroke_color = stroke_color;
+                text_box.corner_radius = corner_radius;
+            }
+            Self::Rectangle(rectangle) => {
+                rectangle.fill = fill;
+                rectangle.stroke_width = stroke_width;
+                rectangle.stroke_style = stroke_style;
+                rectangle.stroke_color = stroke_color;
+                rectangle.corner_radius = corner_radius;
+            }
+        }
+    }
+
     /// The element stretched by `scale_x` and `scale_y`; sizes that aren't
     /// tied to a direction (font size, outline, corners) follow `scale`.
     fn scaled(&self, scale_x: f64, scale_y: f64, scale: f64) -> Self {
@@ -346,11 +459,13 @@ impl Element {
         match self {
             Self::Text(text_box) => Self::Text(TextBox {
                 frame: text_box.frame.scaled(scale_x, scale_y),
-                text: text_box.text.clone(),
                 style: TextStyle {
                     font_size: by(text_box.style.font_size).max(1),
                     ..text_box.style.clone()
                 },
+                stroke_width: by(text_box.stroke_width),
+                corner_radius: by(text_box.corner_radius),
+                ..text_box.clone()
             }),
             Self::Rectangle(rectangle) => Self::Rectangle(Rectangle {
                 frame: rectangle.frame.scaled(scale_x, scale_y),
@@ -434,6 +549,12 @@ pub struct Item {
     pub slides: Vec<Slide>,
     /// Deck or divider.
     pub kind: ItemKind,
+    /// The size the deck's slides are designed at (ADR-0013). Each deck
+    /// has its own; a screen of another shape shows black bars.
+    pub slide_size: SlideSize,
+    /// How long the fade into one of this deck's slides takes, in
+    /// milliseconds; `None` for [`DEFAULT_FADE_MS`].
+    pub fade_ms: Option<u32>,
 }
 
 /// What an [`Item`] is.
@@ -451,12 +572,15 @@ pub enum ItemKind {
 }
 
 impl Item {
-    /// A deck with these slides.
-    pub fn deck(title: impl Into<String>, slides: Vec<Slide>) -> Self {
+    /// A deck with these slides, made for slides of `slide_size`, with the
+    /// default fade.
+    pub fn deck(title: impl Into<String>, slide_size: SlideSize, slides: Vec<Slide>) -> Self {
         Self {
             title: title.into(),
             slides,
             kind: ItemKind::Deck,
+            slide_size,
+            fade_ms: None,
         }
     }
 
@@ -466,7 +590,14 @@ impl Item {
             title: title.into(),
             slides: Vec::new(),
             kind: ItemKind::Divider { color },
+            slide_size: SlideSize::default(),
+            fade_ms: None,
         }
+    }
+
+    /// The fade into this deck's slides, in milliseconds.
+    pub fn fade(&self) -> u32 {
+        self.fade_ms.unwrap_or(DEFAULT_FADE_MS).min(MAX_FADE_MS)
     }
 
     /// True for a divider.
@@ -483,8 +614,6 @@ impl Item {
 /// [`DEFAULT_FONT_FAMILY`].)
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Presentation {
-    /// The size every slide is designed at.
-    pub slide_size: SlideSize,
     /// Items in running order.
     pub items: Vec<Item>,
 }
@@ -494,6 +623,13 @@ impl Presentation {
     /// previous, go to slide N) counts slides in this order.
     pub fn slides(&self) -> impl Iterator<Item = &Slide> {
         self.items.iter().flat_map(|item| &item.slides)
+    }
+
+    /// Every slide with the deck it belongs to, in running order.
+    pub fn slides_with_decks(&self) -> impl Iterator<Item = (&Slide, &Item)> {
+        self.items
+            .iter()
+            .flat_map(|item| item.slides.iter().map(move |slide| (slide, item)))
     }
 
     /// Total number of slides across all items.
@@ -514,21 +650,33 @@ pub struct LibraryDeck {
     pub slide_size: SlideSize,
     /// The deck's slides, in order.
     pub slides: Vec<Slide>,
+    /// The deck's fade time in milliseconds, or `None` for the default.
+    pub fade_ms: Option<u32>,
 }
 
 impl LibraryDeck {
-    /// The deck as an item of a presentation whose slides are `slide_size`
-    /// (its category isn't part of it). Slides are scaled to that size.
-    pub fn to_item(&self, slide_size: SlideSize) -> Item {
+    /// The deck as a presentation item, with its own slide size and fade
+    /// (its category isn't part of it).
+    pub fn to_item(&self) -> Item {
         Item {
             title: self.title.clone(),
             kind: ItemKind::Deck,
-            slides: self
-                .slides
-                .iter()
-                .map(|slide| slide.scaled(self.slide_size, slide_size))
-                .collect(),
+            slides: self.slides.clone(),
+            slide_size: self.slide_size,
+            fade_ms: self.fade_ms,
         }
+    }
+
+    /// A presentation item as a library deck (no category yet). `None` for
+    /// a divider.
+    pub fn from_item(item: &Item) -> Option<Self> {
+        (!item.is_divider()).then(|| Self {
+            title: item.title.clone(),
+            category: None,
+            slide_size: item.slide_size,
+            slides: item.slides.clone(),
+            fade_ms: item.fade_ms,
+        })
     }
 }
 
@@ -541,9 +689,9 @@ pub struct Library {
     pub decks: Vec<LibraryDeck>,
 }
 
-/// The title for a duplicate of `title`: "Title [1]", or the next number
-/// for which `taken` is false. Duplicating "Title [1]" gives "Title [2]"
-/// (not "Title [1] [1]").
+/// The title for a duplicate of `title`: `Title [1]`, or the next number
+/// for which `taken` is false. Duplicating `Title [1]` gives `Title [2]`
+/// (not `Title [1] [1]`).
 pub fn duplicate_title(title: &str, taken: impl Fn(&str) -> bool) -> String {
     let title = title.trim();
     let base = match title
@@ -656,19 +804,24 @@ mod tests {
     fn presentation_counts_slides_across_items_in_order() {
         let size = SlideSize::default();
         let presentation = Presentation {
-            slide_size: size,
             items: vec![
-                Item::deck("Welcome", vec![Slide::from_text("Hello", size)]),
+                Item::deck("Welcome", size, vec![Slide::from_text("Hello", size)]),
                 Item::divider("Sermon", Color::rgb(0x3B, 0x6B, 0xFF)),
                 Item::deck(
                     "Amazing Grace",
-                    slides_from_text("Verse 1\n\nVerse 2", size),
+                    SlideSize::STANDARD,
+                    slides_from_text("Verse 1\n\nVerse 2", SlideSize::STANDARD),
                 ),
             ],
         };
         assert_eq!(presentation.slide_count(), 3);
         let texts: Vec<String> = presentation.slides().map(Slide::text).collect();
         assert_eq!(texts, ["Hello", "Verse 1", "Verse 2"]);
+        let sizes: Vec<SlideSize> = presentation
+            .slides_with_decks()
+            .map(|(_, deck)| deck.slide_size)
+            .collect();
+        assert_eq!(sizes, [size, SlideSize::STANDARD, SlideSize::STANDARD]);
         assert_eq!(Presentation::default().slide_count(), 0);
     }
 
@@ -691,31 +844,70 @@ mod tests {
     }
 
     #[test]
-    fn a_library_deck_becomes_an_item_without_its_category() {
-        let size = SlideSize::default();
+    fn a_library_deck_becomes_an_item_with_its_size_and_fade() {
+        let size = SlideSize::STANDARD;
         let deck = LibraryDeck {
             title: "Deck".into(),
             category: Some("Hymns".into()),
             slide_size: size,
             slides: vec![Slide::from_text("Line", size)],
+            fade_ms: Some(1200),
         };
-        assert_eq!(
-            deck.to_item(size),
-            Item::deck("Deck", vec![Slide::from_text("Line", size)])
-        );
+        let item = deck.to_item();
+        assert_eq!(item.slide_size, size);
+        assert_eq!(item.fade(), 1200);
+        assert_eq!(item.title, "Deck");
+        let back = LibraryDeck::from_item(&item).expect("a deck");
+        assert_eq!(back.category, None);
+        assert_eq!(back.slides, deck.slides);
+        assert_eq!(back.fade_ms, Some(1200));
+        assert!(LibraryDeck::from_item(&Item::divider("x", Color::WHITE)).is_none());
     }
 
     #[test]
-    fn a_library_deck_is_scaled_to_the_presentation() {
-        let deck = LibraryDeck {
-            title: "Deck".into(),
-            category: None,
-            slide_size: SlideSize::WIDESCREEN,
-            slides: vec![Slide::from_text("Line", SlideSize::WIDESCREEN)],
+    fn fades_default_and_are_limited() {
+        let mut item = Item::deck("Deck", SlideSize::default(), Vec::new());
+        assert_eq!(item.fade(), DEFAULT_FADE_MS);
+        item.fade_ms = Some(99_999);
+        assert_eq!(item.fade(), MAX_FADE_MS);
+    }
+
+    #[test]
+    fn all_caps_shows_capitals_and_keeps_the_typed_text() {
+        let mut text_box = TextBox::filling(SlideSize::default(), "Amazing grace");
+        assert_eq!(text_box.shown_text(), "Amazing grace");
+        text_box.style.all_caps = true;
+        assert_eq!(text_box.shown_text(), "AMAZING GRACE");
+        assert_eq!(text_box.text, "Amazing grace");
+    }
+
+    #[test]
+    fn every_element_has_an_outline() {
+        let size = SlideSize::default();
+        let mut text = Element::Text(TextBox::filling(size, "x"));
+        assert_eq!(text.outline().fill, Color::transparent());
+        let outline = Outline {
+            fill: Color::rgb(1, 2, 3),
+            stroke_width: 4,
+            stroke_style: StrokeStyle::Dotted,
+            stroke_color: Color::BLACK,
+            corner_radius: 9,
         };
-        let item = deck.to_item(SlideSize::STANDARD);
-        let frame = item.slides[0].elements[0].frame();
-        assert_eq!((frame.width, frame.height), (1296, 972));
+        text.set_outline(outline);
+        assert_eq!(text.outline(), outline);
+        let mut rectangle = Element::Rectangle(Rectangle::new_on(size));
+        rectangle.set_outline(outline);
+        assert_eq!(rectangle.outline(), outline);
+    }
+
+    #[test]
+    fn older_saved_text_boxes_still_load() {
+        // A text box as stored before backgrounds and all caps existed.
+        let json = r#"{"frame":{"x":0,"y":0,"width":10,"height":10},"text":"Hi","style":{"font_family":"Noto Sans","font_size":40,"autosize":false,"weight":400,"italic":false,"underline":false,"strikethrough":false,"color":{"red":255,"green":255,"blue":255,"alpha":255},"alignment":"Center"}}"#;
+        let text_box: TextBox = serde_json::from_str(json).expect("loads");
+        assert!(!text_box.style.all_caps);
+        assert_eq!(text_box.fill, Color::transparent());
+        assert_eq!(text_box.stroke_width, 0);
     }
 
     #[test]

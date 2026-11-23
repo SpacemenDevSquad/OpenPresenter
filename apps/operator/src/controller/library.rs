@@ -8,7 +8,7 @@
 use super::{Controller, show_error};
 use crate::{CategoryRow, LibraryRow};
 use database::{Added, CategoryFilter, CategoryId, Database, DeckId, OnSameTitle};
-use model::{LibraryDeck, SlideSize};
+use model::LibraryDeck;
 use slint::{ModelRc, VecModel};
 use std::collections::VecDeque;
 
@@ -61,6 +61,7 @@ impl Controller {
     /// Reads the saved sidebar state and fills the library. Called once the
     /// window exists.
     pub fn start_library(&mut self) {
+        self.show_deck_defaults();
         if let Some(database) = self.database() {
             self.library_open = database
                 .setting(SIDEBAR_OPEN_SETTING)
@@ -131,9 +132,7 @@ impl Controller {
 
     fn append_to_presentation(&mut self, deck: LibraryDeck) {
         tracing::info!(title = %deck.title, "added a library deck to the presentation");
-        self.presentation
-            .items
-            .push(deck.to_item(self.presentation.slide_size));
+        self.presentation.items.push(deck.to_item());
         self.mark_presentation_edited();
         self.send_presentation(true);
         self.presentation_changed();
@@ -156,7 +155,7 @@ impl Controller {
         self.show_grid();
     }
 
-    /// Right-click → Duplicate: a copy in the library, titled "Title [1]"
+    /// Right-click → Duplicate: a copy in the library, titled `Title [1]`
     /// (or the next free number), in the same category.
     pub fn duplicate_library_deck(&mut self, id: DeckId) {
         let Some(database) = self.database() else {
@@ -252,8 +251,10 @@ impl Controller {
             return;
         };
         let mut decks = Vec::new();
+        // New decks start with the defaults from Settings → Deck.
+        let defaults = self.deck_defaults();
         for path in paths {
-            match presentation_file::import_text(&path, SlideSize::default()) {
+            match presentation_file::import_text(&path, defaults.slide_size) {
                 Ok(item) if item.slides.is_empty() => show_error(
                     "Nothing to import",
                     &format!("{} has no slides (it is empty).", path.display()),
@@ -261,8 +262,9 @@ impl Controller {
                 Ok(item) => decks.push(LibraryDeck {
                     title: item.title,
                     category: None,
-                    slide_size: SlideSize::default(),
+                    slide_size: defaults.slide_size,
                     slides: item.slides,
+                    fade_ms: Some(defaults.fade_ms),
                 }),
                 Err(error) => show_error("Couldn't import the file", &error.to_string()),
             }
@@ -281,13 +283,9 @@ impl Controller {
         else {
             return;
         };
-        let deck = LibraryDeck {
-            title: item.title.clone(),
-            category: None,
-            slide_size: self.presentation.slide_size,
-            slides: item.slides.clone(),
-        };
-        self.ask_category_and_add(vec![deck]);
+        if let Some(deck) = LibraryDeck::from_item(item) {
+            self.ask_category_and_add(vec![deck]);
+        }
     }
 
     fn ask_category_and_add(&mut self, decks: Vec<LibraryDeck>) {

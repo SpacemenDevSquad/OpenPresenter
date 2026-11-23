@@ -45,8 +45,9 @@ use winit::window::{Fullscreen, Window, WindowId};
 /// How often connected displays and the database are checked.
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
-/// Crossfade length.
-const FADE: Duration = Duration::from_millis(500);
+/// Crossfade length when nothing else says (fading to black, or a deck
+/// without its own fade time).
+const FADE: Duration = Duration::from_millis(model::DEFAULT_FADE_MS as u64);
 
 /// How long the mouse pointer and the ✕ stay visible on an output window
 /// after the mouse last moved over it.
@@ -178,8 +179,10 @@ struct Running {
     /// The presentation's slides in running order, shared with the drawing
     /// thread.
     slides: Arc<[Slide]>,
-    /// The size the slides are designed at.
-    slide_size: SlideSize,
+    /// The size each slide is designed at: its deck's (ADR-0013).
+    slide_sizes: Vec<SlideSize>,
+    /// The fade into each slide: its deck's fade time.
+    fades: Vec<Duration>,
     /// Bumped on every new presentation.
     presentation_version: u64,
     show: Show,
@@ -242,7 +245,8 @@ impl App {
             presentation_name: String::new(),
             presentation: Presentation::default(),
             slides: Arc::from(Vec::new()),
-            slide_size: SlideSize::default(),
+            slide_sizes: Vec::new(),
+            fades: Vec::new(),
             presentation_version: 0,
             show: Show::default(),
             prerenderer,
@@ -598,7 +602,14 @@ impl Running {
             self.show.load(slides.len());
         }
         self.slides = Arc::from(slides);
-        self.slide_size = presentation.slide_size;
+        self.slide_sizes = presentation
+            .slides_with_decks()
+            .map(|(_, deck)| deck.slide_size)
+            .collect();
+        self.fades = presentation
+            .slides_with_decks()
+            .map(|(_, deck)| Duration::from_millis(u64::from(deck.fade())))
+            .collect();
         self.presentation_version += 1;
         // Images of the old presentation are useless now.
         self.textures.clear();
@@ -1115,9 +1126,14 @@ impl Running {
                 output.window().request_redraw();
             }
             self.shown = target;
+            // The fade into a slide is its deck's; to black, the default.
+            let duration = match target {
+                Content::Slide { index, .. } => self.fades.get(index).copied().unwrap_or(FADE),
+                Content::Black => FADE,
+            };
             self.transition = Some(Transition {
                 started: now,
-                duration: FADE,
+                duration,
             });
         }
 
@@ -1167,7 +1183,11 @@ impl Running {
                 let (presentation_version, slide_index, (width, height)) = key;
                 self.prerenderer.request(prerender::Request {
                     slides: self.slides.clone(),
-                    slide_size: self.slide_size,
+                    slide_size: self
+                        .slide_sizes
+                        .get(slide_index)
+                        .copied()
+                        .unwrap_or_default(),
                     presentation_version,
                     slide_index,
                     width,

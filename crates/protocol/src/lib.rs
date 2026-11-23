@@ -265,10 +265,10 @@ mod tests {
     #[test]
     fn every_message_round_trips_on_one_line() {
         let presentation = Presentation {
-            slide_size: model::SlideSize::STANDARD,
             items: vec![
                 Item::deck(
                     "Deck",
+                    model::SlideSize::STANDARD,
                     vec![Slide::from_text(
                         "Line one\nLine two",
                         model::SlideSize::STANDARD,

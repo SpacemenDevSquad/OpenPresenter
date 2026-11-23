@@ -12,5 +12,9 @@ publish.workspace = true
 [dependencies]
 serde.workspace = true
 
+[dev-dependencies]
+# Checks that decks saved in the database (as JSON) still load.
+serde_json.workspace = true
+
 [lints]
 workspace = true

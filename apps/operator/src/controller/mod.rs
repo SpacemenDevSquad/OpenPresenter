@@ -9,6 +9,7 @@
 //! output's events come back. The operator owns the presentation and its
 //! file.
 
+mod deck_defaults;
 mod editor;
 mod history;
 mod items;
@@ -590,7 +591,7 @@ impl Controller {
             return;
         };
         self.shown_items = match &self.viewing {
-            Some((_, deck)) => vec![deck.to_item(deck.slide_size)],
+            Some((_, deck)) => vec![deck.to_item()],
             None => self.presentation.items.clone(),
         };
         ui.set_viewing_deck(
@@ -600,11 +601,11 @@ impl Controller {
                 .unwrap_or_default()
                 .into(),
         );
-        let slide_size = self.shown_slide_size();
         self.slide_models.clear();
         let mut items = Vec::new();
         let mut index = 0;
         for item in &self.shown_items {
+            let slide_size = item.slide_size;
             let slides: Vec<SlideData> = item
                 .slides
                 .iter()
@@ -655,11 +656,17 @@ impl Controller {
         self.editor_refresh();
     }
 
-    /// The slide size of what the grid shows.
-    fn shown_slide_size(&self) -> SlideSize {
+    /// The slide size of slide `index` of what the grid shows: its deck's
+    /// (ADR-0013). The default size if there is no such slide.
+    fn slide_size_at(&self, index: usize) -> SlideSize {
         match &self.viewing {
             Some((_, deck)) => deck.slide_size,
-            None => self.presentation.slide_size,
+            None => self
+                .presentation
+                .slides_with_decks()
+                .nth(index)
+                .map(|(_, deck)| deck.slide_size)
+                .unwrap_or_default(),
         }
     }
 
@@ -785,16 +792,16 @@ impl Controller {
         match self
             .live
             .visible_slide()
-            .and_then(|index| self.presentation.slides().nth(index))
+            .and_then(|index| self.presentation.slides_with_decks().nth(index))
         {
-            Some(slide) => {
+            Some((slide, deck)) => {
                 let preview_height = (PREVIEW_WIDTH as u64 * height as u64 / width as u64).max(1);
                 self.previews.request(previews::Job {
                     purpose: Purpose::OutputPreview {
                         serial: self.preview_serial,
                     },
                     slide: Slide::clone(slide),
-                    slide_size: self.presentation.slide_size,
+                    slide_size: deck.slide_size,
                     hidden_box: None,
                     width: PREVIEW_WIDTH,
                     height: preview_height as u32,

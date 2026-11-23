@@ -87,8 +87,15 @@ impl Controller {
     /// The + menu → New Deck: "Untitled" with one blank slide, after the selected
     /// entry (or at the end).
     pub fn new_deck(&mut self) {
-        let slide = Slide::blank(self.presentation.slide_size);
-        self.insert_item(Item::deck(NEW_DECK_TITLE, vec![slide]));
+        // New decks start with the defaults from Settings → Deck.
+        let defaults = self.deck_defaults();
+        let mut deck = Item::deck(
+            NEW_DECK_TITLE,
+            defaults.slide_size,
+            vec![Slide::blank(defaults.slide_size)],
+        );
+        deck.fade_ms = Some(defaults.fade_ms);
+        self.insert_item(deck);
     }
 
     /// The + menu → New Divider: after the selected entry, then asks for its
@@ -128,7 +135,7 @@ impl Controller {
     }
 
     /// Right-click → Duplicate on a deck in the Playlist tab: a copy right
-    /// after it, titled "Title [1]" (or the next free number).
+    /// after it, titled `Title [1]` (or the next free number).
     pub fn duplicate_playlist_item(&mut self, item_index: usize) {
         let Some(item) = self.presentation.items.get(item_index) else {
             return;

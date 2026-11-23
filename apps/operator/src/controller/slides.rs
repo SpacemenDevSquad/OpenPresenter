@@ -14,10 +14,11 @@ use slint::Model;
 /// What was copied.
 #[derive(Debug, Clone)]
 pub(super) enum Clipboard {
-    /// Whole slides, in order, and the size they were made for.
-    Slides(Vec<Slide>, SlideSize),
-    /// One element of a slide.
-    Element(Element),
+    /// Whole slides, in order, each with the size it was made for (its
+    /// deck's).
+    Slides(Vec<(Slide, SlideSize)>),
+    /// Elements of a slide, back to front.
+    Elements(Vec<Element>),
 }
 
 /// How far a pasted or duplicated element is moved from the original, so
@@ -137,8 +138,20 @@ impl Controller {
     /// Adds a blank slide after slide `index` (in the same deck), or at the
     /// end of the first deck with `None`.
     pub fn add_slide_after(&mut self, index: Option<usize>) {
-        let size = self.shown_slide_size();
-        self.insert_slides(index, vec![Slide::blank(size)]);
+        let size = match index {
+            Some(index) => self.slide_size_at(index),
+            None => match &self.viewing {
+                Some((_, deck)) => deck.slide_size,
+                None => self
+                    .presentation
+                    .items
+                    .iter()
+                    .find(|item| !item.is_divider())
+                    .map(|item| item.slide_size)
+                    .unwrap_or_default(),
+            },
+        };
+        self.insert_slides(index, vec![(Slide::blank(size), size)]);
     }
 
     /// Duplicates `indices`: the copies go, in order, after the last one.
@@ -153,16 +166,14 @@ impl Controller {
     pub fn copy_slides(&mut self, indices: &[usize]) {
         let slides = self.slides_at(indices);
         if !slides.is_empty() {
-            self.clipboard = Some(Clipboard::Slides(slides, self.shown_slide_size()));
+            self.clipboard = Some(Clipboard::Slides(slides));
         }
     }
 
-    /// Pastes the copied slides after slide `index`, scaled to this slide
-    /// size. Does nothing if what was copied is an element.
+    /// Pastes the copied slides after slide `index` (scaled to that deck's
+    /// slide size). Does nothing if what was copied is an element.
     pub fn paste_slides_after(&mut self, index: Option<usize>) {
-        if let Some(Clipboard::Slides(slides, from)) = self.clipboard.clone() {
-            let to = self.shown_slide_size();
-            let slides = slides.iter().map(|slide| slide.scaled(from, to)).collect();
+        if let Some(Clipboard::Slides(slides)) = self.clipboard.clone() {
             self.insert_slides(index, slides);
         }
     }
@@ -199,19 +210,22 @@ impl Controller {
         self.slides_changed(live, Some(select));
     }
 
-    /// Inserts `slides` after slide `after`, or at the end of the first
-    /// deck when `after` is `None`. They become the selection.
-    fn insert_slides(&mut self, after: Option<usize>, slides: Vec<Slide>) {
+    /// Inserts `slides` (each with the size it was made for) after slide
+    /// `after`, or at the end of the first deck when `after` is `None`,
+    /// scaled to that deck's slide size. They become the selection.
+    fn insert_slides(&mut self, after: Option<usize>, slides: Vec<(Slide, SlideSize)>) {
         if slides.is_empty() {
             return;
         }
         self.editor_end_typing();
         let count = slides.len();
+        let fit = |to: SlideSize| move |(slide, from): (Slide, SlideSize)| slide.scaled(from, to);
         let first = match &mut self.viewing {
             Some((_, deck)) => {
                 let at = after.map_or(deck.slides.len(), |index| {
                     (index + 1).min(deck.slides.len())
                 });
+                let slides: Vec<Slide> = slides.into_iter().map(fit(deck.slide_size)).collect();
                 deck.slides.splice(at..at, slides);
                 at
             }
@@ -224,6 +238,10 @@ impl Controller {
                         None => return,
                     },
                 };
+                let slides: Vec<Slide> = slides
+                    .into_iter()
+                    .map(fit(items[item].slide_size))
+                    .collect();
                 items[item].slides.splice(at..at, slides);
                 let before: usize = items[..item].iter().map(|item| item.slides.len()).sum();
                 before + at
@@ -255,16 +273,24 @@ impl Controller {
         }
     }
 
-    /// Copies of the slides at `indices` of what the grid shows, in order.
-    fn slides_at(&self, indices: &[usize]) -> Vec<Slide> {
+    /// Copies of the slides at `indices` of what the grid shows, in order,
+    /// each with its deck's slide size.
+    fn slides_at(&self, indices: &[usize]) -> Vec<(Slide, SlideSize)> {
         let mut indices = indices.to_vec();
         indices.sort_unstable();
         indices.dedup();
         indices
             .into_iter()
             .filter_map(|index| match &self.viewing {
-                Some((_, deck)) => deck.slides.get(index).cloned(),
-                None => self.presentation.slides().nth(index).cloned(),
+                Some((_, deck)) => deck
+                    .slides
+                    .get(index)
+                    .map(|slide| (slide.clone(), deck.slide_size)),
+                None => self
+                    .presentation
+                    .slides_with_decks()
+                    .nth(index)
+                    .map(|(slide, deck)| (slide.clone(), deck.slide_size)),
             })
             .collect()
     }
@@ -277,7 +303,9 @@ impl Controller {
     /// the slide list was clicked last.
     pub fn editor_copy(&mut self) {
         match self.editor_target() {
-            EditorTarget::Element(element) => self.clipboard = Some(Clipboard::Element(element)),
+            EditorTarget::Elements(elements) => {
+                self.clipboard = Some(Clipboard::Elements(elements))
+            }
             EditorTarget::Slide(index) => self.copy_slides(&[index]),
             EditorTarget::Nothing => {}
         }
@@ -287,7 +315,7 @@ impl Controller {
     /// copied slide goes after the current slide.
     pub fn editor_paste(&mut self) {
         match self.clipboard.clone() {
-            Some(Clipboard::Element(element)) => self.paste_element(element),
+            Some(Clipboard::Elements(elements)) => self.paste_elements(elements),
             Some(Clipboard::Slides(..)) => self.paste_slides_after(self.editor_current_slide()),
             None => {}
         }
@@ -296,7 +324,7 @@ impl Controller {
     /// ⌘D in the editor: duplicates the selected element, or the slide.
     pub fn editor_duplicate(&mut self) {
         match self.editor_target() {
-            EditorTarget::Element(element) => self.paste_element(element),
+            EditorTarget::Elements(elements) => self.paste_elements(elements),
             EditorTarget::Slide(index) => self.duplicate_slides(&[index]),
             EditorTarget::Nothing => {}
         }
@@ -305,7 +333,7 @@ impl Controller {
     /// Delete/Backspace in the editor: the selected element, or the slide.
     pub fn editor_delete(&mut self) {
         match self.editor_target() {
-            EditorTarget::Element(_) => self.editor_delete_element(),
+            EditorTarget::Elements(_) => self.editor_delete_element(),
             EditorTarget::Slide(index) => self.delete_slides(&[index]),
             EditorTarget::Nothing => {}
         }
@@ -315,8 +343,9 @@ impl Controller {
         let slides_focused = self.ui.upgrade().is_some_and(|ui| {
             slint::ComponentHandle::global::<crate::Editor>(&ui).get_slides_focused()
         });
-        if !slides_focused && let Some(element) = self.editor_selected_element() {
-            return EditorTarget::Element(element.clone());
+        let elements = self.editor_selected_elements();
+        if !slides_focused && !elements.is_empty() {
+            return EditorTarget::Elements(elements);
         }
         match self.editor_current_slide() {
             Some(index) => EditorTarget::Slide(index),
@@ -398,7 +427,7 @@ impl Controller {
             return;
         };
         let result = match self.database() {
-            Some(database) => database.save_deck_slides(*id, deck.slide_size, &deck.slides),
+            Some(database) => database.save_deck(*id, deck),
             None => return,
         };
         match result {
@@ -410,7 +439,7 @@ impl Controller {
 
 /// What an editor shortcut acts on.
 enum EditorTarget {
-    Element(Element),
+    Elements(Vec<Element>),
     Slide(usize),
     Nothing,
 }
@@ -468,9 +497,9 @@ mod tests {
     fn slides_are_found_across_items_and_dividers() {
         let size = SlideSize::default();
         let items = vec![
-            Item::deck("A", vec![Slide::blank(size); 2]),
+            Item::deck("A", size, vec![Slide::blank(size); 2]),
             Item::divider("Break", model::Color::WHITE),
-            Item::deck("B", vec![Slide::blank(size); 3]),
+            Item::deck("B", size, vec![Slide::blank(size); 3]),
         ];
         assert_eq!(locate_slide(&items, 0), Some((0, 0)));
         assert_eq!(locate_slide(&items, 1), Some((0, 1)));

@@ -224,6 +224,10 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
         with_controller(|c| c.playlist_clicked(usize::try_from(index).unwrap_or_default()))
     });
     ui.on_new_deck(|| with_controller(|c| c.new_deck()));
+    ui.on_set_default_deck_size(|preset| {
+        with_controller(|c| c.set_default_deck_size(usize::try_from(preset).unwrap_or_default()))
+    });
+    ui.on_set_default_deck_fade(|seconds| with_controller(|c| c.set_default_deck_fade(seconds)));
     ui.on_playlist_rename(|index, title| {
         with_controller(|c| c.rename_item_to(usize::try_from(index).unwrap_or_default(), &title))
     });
@@ -309,6 +313,13 @@ fn wire_editor(ui: &AppWindow) {
         with_controller(|c| c.editor_canvas_resized(width, height))
     });
     editor.on_select_element(|element| with_controller(|c| c.editor_select_element(element)));
+    editor
+        .on_toggle_element(|element| with_controller(|c| c.editor_toggle_element(index(element))));
+    editor.on_select_in_rect(|x1, y1, x2, y2, add| {
+        with_controller(|c| c.editor_select_in_rect(x1, y1, x2, y2, add))
+    });
+    editor.on_set_all_caps(|on| with_controller(|c| c.editor_set_all_caps(on)));
+    editor.on_set_deck_fade(|seconds| with_controller(|c| c.editor_set_deck_fade(seconds)));
     editor.on_move_element(|element, x, y| {
         with_controller(|c| c.editor_move_element(index(element), x, y))
     });

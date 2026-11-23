@@ -23,7 +23,7 @@
 //!   to the slide. A [`TextBox`] is laid out with `cosmic-text` in its own
 //!   style, centred top to bottom in its box; at a fixed size long lines wrap
 //!   and too much text overflows evenly above and below. A
-//!   [`Rectangle`] is filled, then outlined inside its
+//!   [`Rectangle`](model::Rectangle) is filled, then outlined inside its
 //!   frame (solid, dashed or dotted, with rounded corners).
 //! - **Autosize:** the largest whole size at which the text fits its box,
 //!   preferring to keep typed lines unwrapped (ADR-0010).
@@ -37,7 +37,7 @@ use cosmic_text::{
     Align, Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, Style, SwashCache,
     UnderlineStyle, Weight, Wrap, fontdb,
 };
-use model::{Element, Rectangle, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox, TextStyle};
+use model::{Element, Outline, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox, TextStyle};
 use std::sync::Arc;
 
 mod fonts;
@@ -179,9 +179,9 @@ impl SlideRenderer {
         self.render_except(slide, slide_size, width, height, None)
     }
 
-    /// Like [`render`](Self::render), but leaves out the element at index
-    /// `hidden` (the slide editor draws the text box being typed into
-    /// itself).
+    /// Like [`render`](Self::render), but leaves out the text of the text
+    /// box at index `hidden` (the slide editor draws the text being typed
+    /// itself); the box's background and outline are still drawn.
     pub fn render_except(
         &mut self,
         slide: &Slide,
@@ -204,19 +204,27 @@ impl SlideRenderer {
         // Shapes are clipped to the slide with a mask, made only if needed.
         let mut shape_clip = None;
         for (index, element) in slide.elements.iter().enumerate() {
-            if Some(index) == hidden {
-                continue;
+            // Every element has a background and outline (often none).
+            let outline = element.outline();
+            if outline.fill.alpha > 0
+                || (outline.stroke_width > 0 && outline.stroke_color.alpha > 0)
+            {
+                let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                draw_outline(
+                    *element.frame(),
+                    outline,
+                    placement,
+                    mask.as_ref(),
+                    &mut pixmap,
+                );
             }
-            match element {
-                Element::Text(text_box) if text_box.text.is_empty() => {}
-                Element::Text(text_box) => {
-                    self.draw_text_box(text_box, placement, slide_clip, &mut pixmap);
-                }
-                Element::Rectangle(rectangle) => {
-                    let mask =
-                        shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
-                    draw_rectangle(rectangle, placement, mask.as_ref(), &mut pixmap);
-                }
+            // The text of a box being typed into is left out (the editor
+            // draws it); its background stays.
+            if let Element::Text(text_box) = element
+                && Some(index) != hidden
+                && !text_box.text.is_empty()
+            {
+                self.draw_text_box(text_box, placement, slide_clip, &mut pixmap);
             }
         }
 
@@ -437,7 +445,7 @@ impl SlideRenderer {
             TextAlignment::Justify => Align::Justified,
         };
         buffer.set_text(
-            &text_box.text,
+            &text_box.shown_text(),
             &text_attrs(&text_box.style, family),
             Shaping::Advanced,
             Some(align),
@@ -604,35 +612,35 @@ fn clip_mask(clip: Clip, width: u32, height: u32) -> Option<tiny_skia::Mask> {
     Some(mask)
 }
 
-/// Draws a rectangle: its fill, then its outline inside the frame.
-fn draw_rectangle(
-    rectangle: &Rectangle,
+/// Draws an element's background (fill), then its outline inside `frame`.
+fn draw_outline(
+    frame: model::Frame,
+    outline: Outline,
     placement: Placement,
     mask: Option<&tiny_skia::Mask>,
     pixmap: &mut tiny_skia::Pixmap,
 ) {
     let scale = placement.scale;
-    let frame = rectangle.frame;
     let left = placement.left + frame.x as f32 * scale;
     let top = placement.top + frame.y as f32 * scale;
     let width = frame.width as f32 * scale;
     let height = frame.height as f32 * scale;
-    let radius = rectangle.corner_radius as f32 * scale;
+    let radius = outline.corner_radius as f32 * scale;
 
-    if rectangle.fill.alpha > 0
+    if outline.fill.alpha > 0
         && let Some(path) = rounded_rectangle(left, top, width, height, radius)
     {
         pixmap.fill_path(
             &path,
-            &paint(rectangle.fill),
+            &paint(outline.fill),
             tiny_skia::FillRule::Winding,
             tiny_skia::Transform::identity(),
             mask,
         );
     }
 
-    let stroke_width = rectangle.stroke_width as f32 * scale;
-    if stroke_width <= 0.0 || rectangle.stroke_color.alpha == 0 {
+    let stroke_width = outline.stroke_width as f32 * scale;
+    if stroke_width <= 0.0 || outline.stroke_color.alpha == 0 {
         return;
     }
     // The outline's centre line runs half its width inside the frame, so
@@ -647,7 +655,7 @@ fn draw_rectangle(
     ) else {
         return;
     };
-    let (dash, line_cap) = match rectangle.stroke_style {
+    let (dash, line_cap) = match outline.stroke_style {
         StrokeStyle::Solid => (None, tiny_skia::LineCap::Butt),
         StrokeStyle::Dashed => (
             tiny_skia::StrokeDash::new(DASH.map(|length| length * stroke_width).to_vec(), 0.0),
@@ -667,7 +675,7 @@ fn draw_rectangle(
     };
     pixmap.stroke_path(
         &path,
-        &paint(rectangle.stroke_color),
+        &paint(outline.stroke_color),
         &stroke,
         tiny_skia::Transform::identity(),
         mask,
@@ -1106,18 +1114,48 @@ mod tests {
     }
 
     #[test]
-    fn a_hidden_element_is_left_out() {
+    fn a_hidden_text_box_keeps_its_background() {
         let mut slide = styled("Shown", |_| {});
-        slide
-            .elements
-            .push(Element::Rectangle(Rectangle::new_on(SIZE)));
+        let mut typed = TextBox::filling(SIZE, "Being typed");
+        typed.fill = model::Color::rgb(0, 0, 200);
+        slide.elements.push(Element::Text(typed.clone()));
         let mut renderer = SlideRenderer::new();
         let all = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("drawn");
         let without = renderer
             .render_except(&slide, SIZE, WIDTH, HEIGHT, Some(1))
             .expect("drawn");
-        assert_eq!(without, render_slide(&styled("Shown", |_| {})));
+        typed.text.clear();
+        let mut expected = styled("Shown", |_| {});
+        expected.elements.push(Element::Text(typed));
+        assert_eq!(without, render_slide(&expected));
         assert_ne!(all, without);
+    }
+
+    #[test]
+    fn text_boxes_have_backgrounds_and_outlines() {
+        let plain = render_slide(&styled("Hi", |_| {}));
+        let mut slide = styled("Hi", |_| {});
+        let Element::Text(text_box) = &mut slide.elements[0] else {
+            panic!("a text box");
+        };
+        text_box.fill = model::Color::rgb(0, 0, 200);
+        text_box.stroke_width = 10;
+        text_box.stroke_color = model::Color::rgb(255, 0, 0);
+        let boxed = render_slide(&slide);
+        // The corner of the box (5% in) is the outline's red, the inside
+        // (away from the text) the fill's blue.
+        assert_eq!(pixel(&boxed, 25, 14)[..3], [255, 0, 0]);
+        assert_eq!(pixel(&boxed, 40, 30)[..3], [0, 0, 200]);
+        assert_eq!(pixel(&plain, 40, 30)[..3], [0, 0, 0]);
+    }
+
+    #[test]
+    fn all_caps_draws_capitals() {
+        let lower = render_slide(&styled("grace", |_| {}));
+        let caps = render_slide(&styled("grace", |style| style.all_caps = true));
+        let upper = render_slide(&styled("GRACE", |_| {}));
+        assert_ne!(lower, caps);
+        assert_eq!(caps, upper);
     }
 
     #[test]
