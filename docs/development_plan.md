@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 4 — Library & editor** (to be re-planned first)
+## Current phase: **Phase 5 — Playlists (service order)**
 
 ---
 
@@ -166,24 +166,53 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 ## Phase 4 — Library & editor
 
-> **To be re-planned at the start of Phase 4.** In Phase 3 the owner decided that presentations are self-contained `.opp` files, and that a song library may not be wanted (or may come later). This phase will be rewritten before work starts. The editor (the Edit tab) stays in this phase.
+**Goal:** Decks live in one library where they can be found, organized and edited, and every setting lives in one local database.
 
-**Goal:** Songs live on disk and can be created, found and edited.
+*Re-planned with the owner at the start of the phase. Presentations stay self-contained `.opp` files (Phase 3); the library is one database inside the app, not a folder of song files.*
 
 **In scope**
-- Song file format (human-readable, one file per song, versioned schema): metadata, sections, arrangements
-- `library`: read/write song files; SQLite index with FTS5; rebuild index from files; user-chosen library folder
-- Library panel with instant search
-- Editor: paste lyrics → slides, edit text, label sections, reorder arrangement, undo/redo
-- ADR for the song file format
 
-**Out of scope:** Themes/styling, playlists, import.
+*Part 1: database and library*
+- **One local SQLite database** (`openpresenter.db` in the OS settings folder) for all local data: the library, categories, display setup and user settings. Both apps open it; `displays.toml` is retired (ADR-0008).
+- **One library** of decks. Each deck is in one category (or none); categories are created, renamed and deleted in Settings.
+- **Library sidebar** on the left of the Show tab, which expands and collapses: search as you type over titles and lyrics, a category filter (All, then each category), a click opens the deck (with a "Back to presentation" bar), and right-click offers Add to Presentation, Rename, Change Category and Delete. *(Changed by the owner during Part 2: a click used to add the deck.)*
+- **Adding decks:** File → Import Text puts decks into the library (not the presentation). Each item in an open presentation has a + to add it to the library. Adding asks for a category. A deck whose title already exists (ignoring capitals and extra spaces) asks: Overwrite / Keep both / Skip, with "do this for all" for many.
+- **Settings → Library:** categories, **Clear library** (after an "Are you sure?"), and **Export / Import** of whole libraries as `.oplib` files (the `.opp` container design).
+- Settings → Displays shows an added but unplugged display in red with **[DISCONNECTED]**.
+
+*Part 2: the slide editor* (designed with the owner, ADR-0009)
+- **Slides are made of elements** (ADR-0010): text boxes and, as a first shape, rectangles, in layer order. Each text box has its own style: font, size or **Autosize**, colour (with opacity), weight, italic, underline, strikethrough and alignment (including justify). A rectangle has a fill, an outline (width, solid/dashed/dotted, colour) and a corner radius. Colours come from a hex box or a colour wheel. Each presentation (and library song) has a **slide size** (16:9, 16:10, 4:3); screens of another shape show black bars.
+- **Fonts:** a bundled set of OFL fonts plus the user's system fonts, loaded only when needed. A missing font falls back to Noto Sans, and the editor says so.
+- **The Edit tab:** a left sidebar scrolling through every slide of the open presentation (or the viewed library deck) to choose one; the slide in the centre, where elements are added (**Add Element**), selected, moved, resized, reordered, deleted and (text) typed into directly; a right toolbar for the slide size, layer order and the selected element's settings. Changes to a library deck are saved to the database directly.
+- **Item menu (⋯)** next to each item's title on the Show tab, replacing the +: Rename, Add to library, Remove from presentation.
+- `.opp` format 2, protocol version 2 and database schema 2; older files are not converted before 1.0.
+
+- *Renamed by the owner during Part 2* (ADR-0012): songs are called **decks** (any group of slides: a song, sermon notes, later videos), in the UI, docs and code.
+- *Added by the owner during Part 2* (ADR-0011): **undo/redo** of every change to the playlist or opened library deck; **copy, paste and duplicate** of elements and slides (⌘C/⌘V/⌘D); **add and delete slides** (Edit tab and right-click in the Show grid); the Show sidebar gets tabs: **Library**, **Playlist** (decks and dividers in order; a click scrolls to the deck; + adds a deck or a **divider** with a name and colour) and **Reflow** (coming later).
+
+- *Added by the owner during Part 2:* selecting several slides in the Show grid (Shift-click a range, ⌘-click single slides; a plain click still goes live) with ⌘C/⌘V/⌘D/Delete there; in the Playlist tab, right-click to rename or delete, Enter to rename in place, and **drag to reorder** decks and dividers (moved here from Phase 5); tabs restyled to sit on a line, the selected tab joined to it.
+
+- *Added by the owner during Part 2* (ADR-0013): **All caps** for text boxes; a **background and outline** for text boxes; the editor's toolbar split into **Deck** (aspect ratio and fade time, per deck) and **Slide** tabs; **selecting several elements** (⌘-click, or a dragged box) and changing their common settings together; **Settings → Deck** for the aspect ratio and fade time new decks start with.
+
+**Out of scope:** SongSelect and PowerPoint import (later phases; they will also add to the library), reordering slides by dragging (Phase 5), Reflow, per-character styling, images and video on slides.
 
 **Done when**
-- [ ] A 1,000-song library launches within the launch budget
-- [ ] Search results update as you type with no visible lag
-- [ ] Deleting the SQLite index loses nothing (it rebuilds from files)
-- [ ] Tagged `v0.4.0`
+- [x] A 1,000-deck library opens within the launch budget. *Measured on macOS (M1 Pro): 0.3 ms (`benchmark_a_thousand_decks`).*
+- [x] Search results update as you type with no visible lag. *Measured: 1.1 ms or less per search over 1,000 decks.*
+- [x] A library survives export, Clear and import with nothing lost. *Automated: database export and `.oplib` round-trip tests.*
+- [x] In the editor, text boxes and rectangles can be added, typed into (text), moved, resized, restyled (every option above), reordered and deleted, and the projector shows the result
+- [x] A slide in a system font shows correctly; with the font missing it shows Noto Sans and the editor says so. *Automated: renderer fallback test.*
+- [x] A 4:3 presentation shows with black bars on a 16:9 display. *Automated: renderer black-bar tests.*
+- [x] Editing a library deck saves it to the library
+- [x] Undo and redo step back and forth through editor and playlist changes
+- [x] Slides and elements can be copied, pasted, duplicated, added and deleted
+- [x] The Playlist tab scrolls to a deck without changing the live slide, adds decks and dividers, renames them in place and reorders them by dragging
+- [x] Several slides can be selected in the Show grid and copied, pasted, duplicated or deleted together
+- [x] Each deck has its own aspect ratio and fade time; new decks start with the Settings → Deck defaults
+- [x] Several elements can be selected and changed together; text boxes have all caps, a background and an outline
+- [x] Tagged `v0.4.0` (pre-release, tagged by the owner when this phase is merged)
+
+*The owner tried the Phase 4 features by hand on macOS (M1 Pro) as they were built, and asked for the changes recorded above. The developer checked each step's window in screenshots, but could not click or type. Pre-release testing was on macOS only (see Releases and testing).*
 
 ---
 
@@ -193,7 +222,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 **In scope**
 - Builds on the `.opp` presentation file from Phase 3 (create, save and reopen already work there)
-- Add songs and blank/black items; reorder by drag and drop
+- Add blank/black items; reorder slides by drag and drop (reordering decks and dividers moved to Phase 4)
 - Move through the entire service with the keyboard alone, crossing item boundaries
 
 **Out of scope:** Media items (come with video), ProPresenter playlist import.
@@ -247,7 +276,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **In scope**
 - Text styling: font, size limits, color, alignment, outline, shadow
 - Backgrounds: solid color, gradient, image
-- Themes: reusable style + background, applied per song (with per-slide override)
+- Themes: reusable style + background, applied per deck (with per-slide override)
 - Compositor layers: background → slide content → overlays
 
 **Out of scope:** Video backgrounds, free-form layouts.

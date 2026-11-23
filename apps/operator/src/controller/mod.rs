@@ -1,15 +1,29 @@
 //! The operator's state and behavior: what's open, what's live, and what
 //! every button and menu item does. Runs on the UI thread only.
 //!
+//! The library sidebar, its dialogs and Settings → Library are in the
+//! `library` submodule.
+//!
 //! The output engine is the single source of truth for what is live
 //! (ADR-0005): buttons and keys send commands, and the UI changes when the
 //! output's events come back. The operator owns the presentation and its
 //! file.
 
+mod deck_defaults;
+mod editor;
+mod history;
+mod items;
+
+pub use editor::{ColorTarget, Reorder};
+pub use playlist::SlideAction;
+mod library;
+mod playlist;
+mod slides;
+
 use crate::connection::{Link, LinkEvent};
 use crate::previews::{self, Drawn, Previews, Purpose};
 use crate::{AppWindow, ConnectionState, DisplayData, ItemData, SlideData};
-use model::{Presentation, Slide};
+use model::{Item, LibraryDeck, Presentation, Slide, SlideSize};
 use protocol::{Command, DisplayInfo, Event, LiveState, OutputState};
 use slint::{ComponentHandle, Model, ModelRc, SharedPixelBuffer, VecModel};
 use std::path::{Path, PathBuf};
@@ -50,6 +64,48 @@ pub struct Controller {
     trial: Option<(String, std::time::Instant)>,
     /// Updates the trial countdown while a display is on trial.
     trial_timer: slint::Timer,
+
+    /// The items the slide grid shows: the presentation's, or an opened
+    /// library deck's.
+    shown_items: Vec<Item>,
+    /// The local database (ADR-0008), or why it couldn't be opened.
+    database: Result<database::Database, String>,
+    /// Whether the library sidebar is open.
+    library_open: bool,
+    /// What's typed in the library search box.
+    library_query: String,
+    /// The library's category filter.
+    library_filter: database::CategoryFilter,
+    /// Categories, as last read.
+    categories: Vec<database::Category>,
+    /// A library deck opened for viewing, instead of the presentation.
+    viewing: Option<(database::DeckId, LibraryDeck)>,
+    /// What the open library dialog is for.
+    dialog: Option<library::Pending>,
+    /// Decks waiting to be added to the library.
+    adding: Option<library::AddQueue>,
+    /// The slide editor (Edit tab).
+    editor: editor::EditorState,
+    /// Undo history of the playlist.
+    presentation_history: history::History<Presentation>,
+    /// Undo history of the opened library deck.
+    deck_history: history::History<LibraryDeck>,
+    /// What was last copied (a slide or an element).
+    clipboard: Option<slides::Clipboard>,
+    /// The item selected in the Playlist tab: new decks and dividers go
+    /// after it.
+    playlist_selected: Option<usize>,
+    /// The divider whose colour is being changed, and the colour chosen so
+    /// far.
+    divider_edit: Option<(usize, model::Color)>,
+    /// Slides selected in the Show grid (numbers across what it shows),
+    /// in order.
+    slide_selection: Vec<usize>,
+    /// Where a Shift-click range starts: the last plain or ⌘-clicked slide.
+    selection_anchor: Option<usize>,
+    /// What the selection belongs to: `None` for the playlist, or the
+    /// opened library deck. A different one clears the selection.
+    selection_source: Option<database::DeckId>,
 }
 
 impl Controller {
@@ -61,7 +117,7 @@ impl Controller {
         previews: Previews,
         file_to_open: Option<PathBuf>,
     ) -> Self {
-        Self {
+        let controller = Self {
             ui: ui.as_weak(),
             link,
             previews,
@@ -78,7 +134,32 @@ impl Controller {
             slide_models: Vec::new(),
             trial: None,
             trial_timer: slint::Timer::default(),
-        }
+            shown_items: Vec::new(),
+            database: database::default_path()
+                .and_then(|path| database::Database::open(&path))
+                .map_err(|error| {
+                    tracing::error!(%error, "could not open the library database");
+                    error.to_string()
+                }),
+            library_open: true,
+            library_query: String::new(),
+            library_filter: database::CategoryFilter::All,
+            categories: Vec::new(),
+            viewing: None,
+            dialog: None,
+            adding: None,
+            editor: editor::EditorState::default(),
+            presentation_history: history::History::default(),
+            deck_history: history::History::default(),
+            clipboard: None,
+            playlist_selected: None,
+            divider_edit: None,
+            slide_selection: Vec::new(),
+            selection_anchor: None,
+            selection_source: None,
+        };
+        controller.attach_editor();
+        controller
     }
 
     // ---------------------------------------------------------------------
@@ -147,14 +228,24 @@ impl Controller {
         }
     }
 
+    /// Makes `presentation` the open one, saved as it is, with a fresh undo
+    /// history.
+    fn replace_presentation(&mut self, presentation: Presentation) {
+        self.slide_selection.clear();
+        self.selection_anchor = None;
+        self.presentation_history.reset(presentation.clone());
+        self.presentation = presentation;
+        self.unsaved = false;
+        self.playlist_selected = None;
+    }
+
     /// Takes over a presentation that the output engine already has.
     fn adopt(&mut self, name: &str, presentation: Presentation) {
         let path = Path::new(name);
         self.file = (path.extension().is_some_and(|extension| extension == "opp")
             && path.is_file())
         .then(|| path.to_path_buf());
-        self.presentation = presentation;
-        self.unsaved = false;
+        self.replace_presentation(presentation);
         self.presentation_changed();
     }
 
@@ -162,9 +253,11 @@ impl Controller {
     // From the UI
     // ---------------------------------------------------------------------
 
-    /// A slide was clicked.
+    /// A slide was clicked. An opened library deck is view only.
     pub fn go_to(&self, index: usize) {
-        self.link.send(Command::GoToSlide { index });
+        if self.viewing.is_none() {
+            self.link.send(Command::GoToSlide { index });
+        }
     }
 
     /// Next slide.
@@ -268,8 +361,7 @@ impl Controller {
             return;
         }
         self.file = None;
-        self.presentation = Presentation::default();
-        self.unsaved = false;
+        self.replace_presentation(Presentation::default());
         self.send_presentation(false);
         self.presentation_changed();
     }
@@ -297,8 +389,7 @@ impl Controller {
             Ok(presentation) => {
                 tracing::info!(file = %path.display(), "opened presentation");
                 self.file = Some(path.to_path_buf());
-                self.presentation = presentation;
-                self.unsaved = false;
+                self.replace_presentation(presentation);
                 self.send_presentation(false);
                 self.presentation_changed();
             }
@@ -362,37 +453,6 @@ impl Controller {
         }
     }
 
-    /// File → Import Text…: each text file becomes a new item.
-    pub fn file_import_text(&mut self) {
-        let Some(paths) = rfd::FileDialog::new()
-            .set_title("Import text files")
-            .add_filter("Text", &["txt"])
-            .pick_files()
-        else {
-            return;
-        };
-        let mut imported = 0;
-        for path in paths {
-            match presentation_file::import_text(&path) {
-                Ok(item) if item.slides.is_empty() => show_error(
-                    "Nothing to import",
-                    &format!("{} has no slides (it is empty).", path.display()),
-                ),
-                Ok(item) => {
-                    self.presentation.items.push(item);
-                    imported += 1;
-                }
-                Err(error) => show_error("Couldn't import the file", &error.to_string()),
-            }
-        }
-        if imported > 0 {
-            self.unsaved = true;
-            // Keeps the live slide up: new items go at the end.
-            self.send_presentation(true);
-            self.presentation_changed();
-        }
-    }
-
     /// Quit (menu, Cmd+Q, window close). Returns false if the user chose
     /// to keep working.
     pub fn quit(&mut self) -> bool {
@@ -435,6 +495,10 @@ impl Controller {
 
     /// A preview image was drawn.
     pub fn drawn(&mut self, drawn: Drawn) {
+        if let Purpose::Editor { serial } = drawn.purpose {
+            self.editor_drawn(serial, drawn);
+            return;
+        }
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
@@ -459,12 +523,13 @@ impl Controller {
                     ui.set_has_preview(true);
                 }
             }
+            Purpose::Editor { .. } => {}
         }
     }
 
-    /// The item model and row that hold slide `index`.
+    /// The item model and row that hold slide `index` of the grid.
     fn locate(&self, mut index: usize) -> Option<(&Rc<VecModel<SlideData>>, usize)> {
-        for (item, model) in self.presentation.items.iter().zip(&self.slide_models) {
+        for (item, model) in self.shown_items.iter().zip(&self.slide_models) {
             if index < item.slides.len() {
                 return Some((model, index));
             }
@@ -494,47 +559,15 @@ impl Controller {
         });
     }
 
-    /// Rebuilds the slide grid and asks for thumbnails.
+    /// The presentation changed: rebuilds the grid (unless a library deck
+    /// is open), the title and the preview.
     fn presentation_changed(&mut self) {
-        self.version += 1;
+        if self.viewing.is_none() {
+            self.show_grid();
+        }
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        self.slide_models.clear();
-        let mut items = Vec::new();
-        let mut index = 0;
-        for item in &self.presentation.items {
-            let slides: Vec<SlideData> = item
-                .slides
-                .iter()
-                .map(|slide| {
-                    let data = SlideData {
-                        index: index as i32,
-                        text: slide.text.clone().into(),
-                        thumbnail: slint::Image::default(),
-                        has_thumbnail: false,
-                    };
-                    self.previews.request(previews::Job {
-                        purpose: Purpose::Thumbnail {
-                            version: self.version,
-                            index,
-                        },
-                        slide: slide.clone(),
-                        width: THUMBNAIL_SIZE.0,
-                        height: THUMBNAIL_SIZE.1,
-                    });
-                    index += 1;
-                    data
-                })
-                .collect();
-            let model = Rc::new(VecModel::from(slides));
-            self.slide_models.push(model.clone());
-            items.push(ItemData {
-                title: item.title.clone().into(),
-                slides: ModelRc::from(model),
-            });
-        }
-        ui.set_items(ModelRc::new(VecModel::from(items)));
         let count = self.presentation.slide_count();
         let item_count = self.presentation.items.len();
         ui.set_presentation_summary(
@@ -547,18 +580,110 @@ impl Controller {
         );
         self.show_title();
         self.show_preview();
+        self.show_playlist();
+    }
+
+    /// Fills the slide grid with the presentation, or with the opened
+    /// library deck, and asks for thumbnails.
+    fn show_grid(&mut self) {
+        self.version += 1;
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        self.shown_items = match &self.viewing {
+            Some((_, deck)) => vec![deck.to_item()],
+            None => self.presentation.items.clone(),
+        };
+        ui.set_viewing_deck(
+            self.viewing
+                .as_ref()
+                .map(|(_, deck)| deck.title.clone())
+                .unwrap_or_default()
+                .into(),
+        );
+        self.slide_models.clear();
+        let mut items = Vec::new();
+        let mut index = 0;
+        for item in &self.shown_items {
+            let slide_size = item.slide_size;
+            let slides: Vec<SlideData> = item
+                .slides
+                .iter()
+                .map(|slide| {
+                    let data = SlideData {
+                        index: index as i32,
+                        text: slide.text().into(),
+                        thumbnail: slint::Image::default(),
+                        has_thumbnail: false,
+                        selected: false,
+                    };
+                    self.previews.request(previews::Job {
+                        purpose: Purpose::Thumbnail {
+                            version: self.version,
+                            index,
+                        },
+                        slide: slide.clone(),
+                        slide_size,
+                        hidden_box: None,
+                        width: THUMBNAIL_SIZE.0,
+                        height: THUMBNAIL_SIZE.1,
+                    });
+                    index += 1;
+                    data
+                })
+                .collect();
+            let model = Rc::new(VecModel::from(slides));
+            self.slide_models.push(model.clone());
+            let (divider, color) = match item.kind {
+                model::ItemKind::Divider { color } => (true, editor::to_slint_color(color)),
+                model::ItemKind::Deck => (false, slint::Color::default()),
+            };
+            items.push(ItemData {
+                title: item.title.clone().into(),
+                slides: ModelRc::from(model),
+                divider,
+                color,
+            });
+        }
+        ui.set_items(ModelRc::new(VecModel::from(items)));
+        let source = self.viewing.as_ref().map(|(id, _)| *id);
+        if source != self.selection_source {
+            self.selection_source = source;
+            self.slide_selection.clear();
+            self.selection_anchor = None;
+        }
+        self.show_slide_selection();
+        self.editor_refresh();
+    }
+
+    /// The slide size of slide `index` of what the grid shows: its deck's
+    /// (ADR-0013). The default size if there is no such slide.
+    fn slide_size_at(&self, index: usize) -> SlideSize {
+        match &self.viewing {
+            Some((_, deck)) => deck.slide_size,
+            None => self
+                .presentation
+                .slides_with_decks()
+                .nth(index)
+                .map(|(_, deck)| deck.slide_size)
+                .unwrap_or_default(),
+        }
+    }
+
+    /// The presentation's file name, or "Untitled".
+    fn file_display_name(&self) -> String {
+        self.file
+            .as_ref()
+            .and_then(|path| path.file_name())
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| UNTITLED.to_string())
     }
 
     fn show_title(&self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        let name = self
-            .file
-            .as_ref()
-            .and_then(|path| path.file_name())
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| UNTITLED.to_string());
+        let name = self.file_display_name();
         let marker = if self.unsaved { " •" } else { "" };
         ui.set_window_title(format!("{name}{marker} — OpenPresenter").into());
     }
@@ -578,12 +703,12 @@ impl Controller {
         let row = |display: &DisplayInfo| DisplayData {
             label: display.label.clone().into(),
             details: describe(display).into(),
-            // "Not connected" is already in the details.
             status: if display.on_trial {
                 "Confirming…".into()
             } else {
                 Default::default()
             },
+            connected: display.connected,
         };
         let added: Vec<DisplayData> = self
             .displays
@@ -667,15 +792,17 @@ impl Controller {
         match self
             .live
             .visible_slide()
-            .and_then(|index| self.presentation.slides().nth(index))
+            .and_then(|index| self.presentation.slides_with_decks().nth(index))
         {
-            Some(slide) => {
+            Some((slide, deck)) => {
                 let preview_height = (PREVIEW_WIDTH as u64 * height as u64 / width as u64).max(1);
                 self.previews.request(previews::Job {
                     purpose: Purpose::OutputPreview {
                         serial: self.preview_serial,
                     },
                     slide: Slide::clone(slide),
+                    slide_size: deck.slide_size,
+                    hidden_box: None,
                     width: PREVIEW_WIDTH,
                     height: preview_height as u32,
                 });
@@ -696,7 +823,7 @@ impl Controller {
 /// The details column in Settings → Displays.
 fn describe(display: &DisplayInfo) -> String {
     if !display.connected {
-        return "not connected".to_string();
+        return "The output returns when it's plugged back in".to_string();
     }
     let mut details = format!("{}×{}", display.width, display.height);
     if let Some(hz) = display.refresh_hz {
@@ -758,6 +885,9 @@ mod tests {
             connected: false,
             ..display("Hall TV")
         };
-        assert_eq!(describe(&gone), "not connected");
+        assert_eq!(
+            describe(&gone),
+            "The output returns when it's plugged back in"
+        );
     }
 }

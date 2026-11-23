@@ -1,6 +1,6 @@
 # 0002 — Phase 1 text rendering and output engine
 
-- **Status:** Accepted
+- **Status:** Accepted; the font rules are changed by ADR-0009
 - **Date:** 2026-11-22
 - **Phase:** 1
 

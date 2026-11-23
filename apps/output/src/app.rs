@@ -18,7 +18,6 @@
 //!   `displays.toml` are checked, and windows are opened or closed to match
 //!   (ADR-0004).
 
-use crate::config::{self, DisplayConfig};
 use crate::displays::{self, ConnectedDisplay, Geometry};
 use crate::frame_stats::FrameStats;
 use crate::gpu::{Corner, FrameOutcome, Gpu, OutputSurface};
@@ -26,16 +25,16 @@ use crate::prerender::{self, Prerenderer};
 use crate::ring;
 use crate::server::{ClientEvent, ClientId};
 use crate::show::Show;
-use model::{Presentation, Slide};
+use database::{Database, DisplaySetup};
+use model::{Presentation, Slide, SlideSize};
 use protocol::{
     Command, DISPLAY_TRIAL_SECONDS, DisplayInfo, Event, OutputState, PROTOCOL_VERSION,
     ServerMessage,
 };
 use slide_render::SlideRenderer;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
@@ -43,11 +42,12 @@ use winit::keyboard::{Key, NamedKey};
 use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowId};
 
-/// How often connected displays and the config file are checked.
+/// How often connected displays and the database are checked.
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
-/// Crossfade length.
-const FADE: Duration = Duration::from_millis(500);
+/// Crossfade length when nothing else says (fading to black, or a deck
+/// without its own fade time).
+const FADE: Duration = Duration::from_millis(model::DEFAULT_FADE_MS as u64);
 
 /// How long the mouse pointer and the ✕ stay visible on an output window
 /// after the mouse last moved over it.
@@ -155,13 +155,15 @@ struct Running {
     /// Created with the first window, since there may be none at startup.
     gpu: Option<Gpu>,
     outputs: Vec<Output>,
-    config_path: PathBuf,
-    /// The display assignments, as last read from `displays.toml`.
-    assignments: DisplayConfig,
-    /// Modification time of the config file when it was last read, to
-    /// notice edits. `None` if it didn't exist.
-    config_modified: Option<SystemTime>,
-    /// When displays and the config file are checked next.
+    /// The local database (ADR-0008), or `None` if it couldn't be opened
+    /// (then nothing is shown, and opening is retried at every check).
+    database: Option<Database>,
+    /// The display setup, as last read from the database.
+    setup: DisplaySetup,
+    /// The database's data version when the setup was last read, to notice
+    /// changes.
+    data_version: Option<i64>,
+    /// When displays and the database are checked next.
     next_check: Instant,
     /// Displays as last sent to clients, to send only changes.
     displays: Vec<DisplayInfo>,
@@ -177,6 +179,10 @@ struct Running {
     /// The presentation's slides in running order, shared with the drawing
     /// thread.
     slides: Arc<[Slide]>,
+    /// The size each slide is designed at: its deck's (ADR-0013).
+    slide_sizes: Vec<SlideSize>,
+    /// The fade into each slide: its deck's fade time.
+    fades: Vec<Duration>,
     /// Bumped on every new presentation.
     presentation_version: u64,
     show: Show,
@@ -225,14 +231,12 @@ impl App {
             // needs the slide.
             let _ = proxy.send_event(UserEvent::SlideFinished(finished));
         })?;
-        let config_path = config::config_path()?;
-
         let mut running = Running {
             gpu: None,
             outputs: Vec::new(),
-            config_modified: modified_time(&config_path),
-            assignments: DisplayConfig::default(),
-            config_path,
+            database: None,
+            setup: DisplaySetup::default(),
+            data_version: None,
             next_check: Instant::now() + CHECK_INTERVAL,
             displays: Vec::new(),
             trials: Vec::new(),
@@ -241,6 +245,8 @@ impl App {
             presentation_name: String::new(),
             presentation: Presentation::default(),
             slides: Arc::from(Vec::new()),
+            slide_sizes: Vec::new(),
+            fades: Vec::new(),
             presentation_version: 0,
             show: Show::default(),
             prerenderer,
@@ -456,7 +462,7 @@ struct DisplaySummary {
 /// then assigned displays that aren't connected.
 fn display_infos(
     connected: &[DisplaySummary],
-    assignments: &DisplayConfig,
+    setup: &DisplaySetup,
     trials: &[&str],
     with_output: &[&str],
 ) -> Vec<DisplayInfo> {
@@ -471,13 +477,13 @@ fn display_infos(
                 refresh_hz: display.refresh_hz,
                 primary: display.primary,
                 connected: true,
-                added: on_trial || assignments.screen_of(&display.label).is_some(),
+                added: on_trial || setup.screen_of(&display.label).is_some(),
                 on_trial,
                 has_output: with_output.contains(&display.label.as_str()),
             }
         })
         .collect();
-    for label in assignments.assigned_labels() {
+    for label in setup.labels() {
         if !connected.iter().any(|display| display.label == label) {
             infos.push(DisplayInfo {
                 label,
@@ -596,6 +602,14 @@ impl Running {
             self.show.load(slides.len());
         }
         self.slides = Arc::from(slides);
+        self.slide_sizes = presentation
+            .slides_with_decks()
+            .map(|(_, deck)| deck.slide_size)
+            .collect();
+        self.fades = presentation
+            .slides_with_decks()
+            .map(|(_, deck)| Duration::from_millis(u64::from(deck.fade())))
+            .collect();
         self.presentation_version += 1;
         // Images of the old presentation are useless now.
         self.textures.clear();
@@ -612,7 +626,7 @@ impl Running {
     /// display that hides the operator's screen can't lock anyone out
     /// (ADR-0007).
     fn add_display_on_trial(&mut self, label: String) {
-        if self.assignments.screen_of(&label).is_some()
+        if self.setup.screen_of(&label).is_some()
             || self.trials.iter().any(|(trial, _)| *trial == label)
         {
             return;
@@ -631,33 +645,28 @@ impl Running {
             tracing::warn!(display = %label, "can't confirm a display that isn't on trial");
             return;
         }
-        self.change_assignments(|assignments| assignments.assign(AUDIENCE_SCREEN, label));
+        self.change_setup(|database| database.add_display(label, AUDIENCE_SCREEN));
         tracing::info!(display = %label, "display confirmed");
     }
 
     /// Stops showing the output on a display, and saves that.
     fn remove_display(&mut self, label: &str) {
         self.trials.retain(|(trial, _)| trial != label);
-        self.change_assignments(|assignments| {
-            assignments.unassign(label);
-        });
+        self.change_setup(|database| database.remove_display(label).map(|_| ()));
         tracing::info!(display = %label, "display removed");
     }
 
-    /// Edits `displays.toml` and applies the change right away.
-    fn change_assignments(&mut self, change: impl FnOnce(&mut DisplayConfig)) {
-        let result = config::load(&self.config_path).and_then(|mut assignments| {
-            change(&mut assignments);
-            config::save(&self.config_path, &assignments)?;
-            Ok(assignments)
-        });
-        match result {
-            Ok(assignments) => {
-                self.assignments = assignments;
-                self.config_modified = modified_time(&self.config_path);
+    /// Changes the saved display setup and applies it right away.
+    fn change_setup(&mut self, change: impl FnOnce(&Database) -> Result<(), database::DbError>) {
+        match &self.database {
+            Some(database) => {
+                if let Err(error) = change(database) {
+                    tracing::error!(%error, "could not save the display setup");
+                }
             }
-            Err(error) => tracing::error!(%error, "could not save the display assignments"),
+            None => tracing::error!("can't save the display setup: the database isn't open"),
         }
+        self.load_assignments();
         self.next_check = Instant::now();
     }
 
@@ -670,7 +679,7 @@ impl Running {
     }
 
     fn key_pressed(&mut self, event: &KeyEvent) {
-        // Ignore auto-repeat so holding a key can't race through a song.
+        // Ignore auto-repeat so holding a key can't race through a deck.
         if event.state != ElementState::Pressed || event.repeat {
             return;
         }
@@ -683,23 +692,45 @@ impl Running {
     // Displays and output windows
     // ---------------------------------------------------------------------
 
-    /// Reads which displays should be used. A broken config file is
-    /// reported and treated as "nothing assigned", so nothing is shown by
-    /// mistake.
+    /// Reads which displays should be used, opening the database first if
+    /// needed. A database that can't be opened or read is reported and
+    /// treated as "nothing added", so nothing is shown by mistake.
     fn load_assignments(&mut self) {
-        self.assignments = config::load(&self.config_path).unwrap_or_else(|error| {
-            tracing::error!(%error, "can't use the display assignments; showing nothing");
-            DisplayConfig::default()
+        if self.database.is_none() {
+            match database::default_path().and_then(|path| Database::open(&path)) {
+                Ok(database) => {
+                    // A write must never stall frames for long (reads never
+                    // wait in WAL mode).
+                    if let Err(error) = database.set_busy_timeout(Duration::from_millis(200)) {
+                        tracing::warn!(%error, "could not shorten the database timeout");
+                    }
+                    self.database = Some(database);
+                }
+                Err(error) => {
+                    tracing::error!(%error, "can't open the database; showing nothing");
+                }
+            }
+        }
+        let Some(database) = &self.database else {
+            self.setup = DisplaySetup::default();
+            return;
+        };
+        self.data_version = database.data_version().ok();
+        self.setup = database.display_setup().unwrap_or_else(|error| {
+            tracing::error!(%error, "can't read the display setup; showing nothing");
+            DisplaySetup::default()
         });
     }
 
-    /// Re-reads the config file if it changed, then matches the output
-    /// windows to the connected displays and tells clients about changes.
+    /// Re-reads the display setup if the database changed, then matches the
+    /// output windows to the connected displays and tells clients about
+    /// changes.
     fn check_for_changes(&mut self, event_loop: &ActiveEventLoop) {
-        let modified = modified_time(&self.config_path);
-        if modified != self.config_modified {
-            tracing::info!("display assignments changed");
-            self.config_modified = modified;
+        let version = self
+            .database
+            .as_ref()
+            .and_then(|database| database.data_version().ok());
+        if self.database.is_none() || version != self.data_version {
             self.load_assignments();
         }
         let now = Instant::now();
@@ -759,7 +790,7 @@ impl Running {
     /// connected displays have one, then sends clients the display list if
     /// it changed.
     fn refresh_outputs(&mut self, event_loop: &ActiveEventLoop, connected: &[ConnectedDisplay]) {
-        let mut wanted = self.assignments.assigned_labels();
+        let mut wanted = self.setup.labels();
         for (label, _) in &self.trials {
             if !wanted.contains(label) {
                 wanted.push(label.clone());
@@ -822,7 +853,7 @@ impl Running {
             .iter()
             .map(|(label, _)| label.as_str())
             .collect();
-        let infos = display_infos(&summaries, &self.assignments, &trials, &with_output);
+        let infos = display_infos(&summaries, &self.setup, &trials, &with_output);
         if infos != self.displays {
             self.displays = infos.clone();
             self.broadcast(Event::DisplaysChanged { displays: infos });
@@ -1095,9 +1126,14 @@ impl Running {
                 output.window().request_redraw();
             }
             self.shown = target;
+            // The fade into a slide is its deck's; to black, the default.
+            let duration = match target {
+                Content::Slide { index, .. } => self.fades.get(index).copied().unwrap_or(FADE),
+                Content::Black => FADE,
+            };
             self.transition = Some(Transition {
                 started: now,
-                duration: FADE,
+                duration,
             });
         }
 
@@ -1147,6 +1183,11 @@ impl Running {
                 let (presentation_version, slide_index, (width, height)) = key;
                 self.prerenderer.request(prerender::Request {
                     slides: self.slides.clone(),
+                    slide_size: self
+                        .slide_sizes
+                        .get(slide_index)
+                        .copied()
+                        .unwrap_or_default(),
                     presentation_version,
                     slide_index,
                     width,
@@ -1249,14 +1290,6 @@ impl Running {
             output.window().request_redraw();
         }
     }
-}
-
-/// When a file was last changed, or `None` if it doesn't exist (or the OS
-/// can't say).
-fn modified_time(path: &std::path::Path) -> Option<SystemTime> {
-    std::fs::metadata(path)
-        .and_then(|metadata| metadata.modified())
-        .ok()
 }
 
 /// Window settings that make the output cover `monitor`.
@@ -1469,9 +1502,12 @@ mod tests {
 
     #[test]
     fn display_list_marks_added_trial_outputs_and_missing_displays() {
-        let mut assignments = DisplayConfig::default();
-        assignments.assign("Audience", "PJ");
-        assignments.assign("Audience", "Hall TV");
+        let assignments = DisplaySetup {
+            displays: vec![
+                ("PJ".to_string(), "Audience".to_string()),
+                ("Hall TV".to_string(), "Audience".to_string()),
+            ],
+        };
         let connected = vec![
             DisplaySummary {
                 label: "Built-in".into(),

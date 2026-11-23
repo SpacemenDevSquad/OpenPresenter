@@ -1,0 +1,1420 @@
+//! The slide editor: the Edit tab (ADR-0009, ADR-0010).
+//!
+//! It edits what the Show grid shows: the presentation, or the library deck
+//! opened from the library. The slide in the centre is drawn by
+//! `slide-render` on the preview thread, so it looks exactly like the
+//! projector; the UI draws element outlines, handles and, while typing, a
+//! text field on top.
+//!
+//! Dragging and typing change the slide at once and redraw it, but the
+//! change is only *committed* when the drag or the typing ends: then a
+//! library deck is saved to the database, or the presentation is marked
+//! unsaved and sent to the output engine (so a live slide updates).
+
+use super::{Controller, THUMBNAIL_SIZE, to_slint_image};
+use crate::previews::{self, Drawn, Purpose};
+use crate::{Editor, EditorElement};
+use model::{
+    Color, Element, Outline, Rectangle, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox,
+    TextStyle,
+};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use std::rc::Rc;
+
+/// The smallest an element can be resized to, in slide pixels.
+const MIN_ELEMENT_SIZE: i32 = 20;
+
+/// Which colour of the selected elements a colour field sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorTarget {
+    /// A text box's text.
+    Text,
+    /// An element's fill (a text box's background).
+    Fill,
+    /// An element's outline.
+    Stroke,
+}
+
+impl ColorTarget {
+    /// From the UI's number: 0 text, 1 fill, 2 outline.
+    pub fn from_index(index: i32) -> Option<Self> {
+        match index {
+            0 => Some(Self::Text),
+            1 => Some(Self::Fill),
+            2 => Some(Self::Stroke),
+            _ => None,
+        }
+    }
+}
+
+/// A change to the selected element's place in the layer order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reorder {
+    /// On top of everything.
+    ToFront,
+    /// One step up.
+    Forward,
+    /// One step down.
+    Backward,
+    /// Behind everything.
+    ToBack,
+}
+
+impl Reorder {
+    /// From the UI's number: 0 to front, 1 forward, 2 backward, 3 to back.
+    pub fn from_index(index: i32) -> Option<Self> {
+        match index {
+            0 => Some(Self::ToFront),
+            1 => Some(Self::Forward),
+            2 => Some(Self::Backward),
+            3 => Some(Self::ToBack),
+            _ => None,
+        }
+    }
+}
+
+/// The editor's state.
+pub(super) struct EditorState {
+    /// The slide being edited: its number across what is being edited.
+    slide: Option<usize>,
+    /// The library deck being edited (`None`: the presentation). When this
+    /// changes, editing starts again at the first slide.
+    source: Option<database::DeckId>,
+    /// The selected elements, in order (several with ⌘-click, Shift-click
+    /// or by dragging a box around them).
+    selected: Vec<usize>,
+    /// The text box being typed into.
+    typing: Option<usize>,
+    /// The size of the slide on screen, in physical pixels.
+    canvas: (u32, u32),
+    /// Increases with every drawing request; older drawings are ignored.
+    serial: u64,
+    /// The font size each element was last drawn at, slide pixels.
+    fitted: Vec<u32>,
+    /// The elements shown. Rows are updated in place, so an element being
+    /// dragged or typed into isn't rebuilt under the mouse.
+    elements: Rc<VecModel<EditorElement>>,
+    /// The system's font families, once listed (on a background thread
+    /// the first time the Edit tab opens).
+    system_fonts: Option<Vec<String>>,
+    loading_fonts: bool,
+    /// What's typed in the font search box.
+    font_query: String,
+}
+
+impl Default for EditorState {
+    fn default() -> Self {
+        Self {
+            slide: None,
+            source: None,
+            selected: Vec::new(),
+            typing: None,
+            canvas: (0, 0),
+            serial: 0,
+            fitted: Vec::new(),
+            elements: Rc::new(VecModel::default()),
+            system_fonts: None,
+            loading_fonts: false,
+            font_query: String::new(),
+        }
+    }
+}
+
+impl Controller {
+    // ---------------------------------------------------------------------
+    // From the UI
+    // ---------------------------------------------------------------------
+
+    /// The Edit tab was opened. Starts listing system fonts (once).
+    pub fn editor_opened(&mut self) {
+        if self.editor.system_fonts.is_none() && !self.editor.loading_fonts {
+            self.editor.loading_fonts = true;
+            let started = std::time::Instant::now();
+            let spawned = std::thread::Builder::new()
+                .name("system-fonts".into())
+                .spawn(move || {
+                    let families = slide_render::system_font_families();
+                    tracing::debug!(
+                        families = families.len(),
+                        elapsed_ms = started.elapsed().as_millis() as u64,
+                        "listed system fonts"
+                    );
+                    let _ = slint::invoke_from_event_loop(move || {
+                        crate::with_controller(|controller| {
+                            controller.system_fonts_listed(families)
+                        });
+                    });
+                });
+            if let Err(error) = spawned {
+                tracing::error!(%error, "could not start listing system fonts");
+                self.editor.system_fonts = Some(Vec::new());
+                self.editor.loading_fonts = false;
+            }
+        }
+        self.editor_refresh();
+    }
+
+    /// Gives the UI the editor's element list. Called once at startup, so
+    /// the list is attached whenever the Edit tab is first shown.
+    pub(super) fn attach_editor(&self) {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<Editor>()
+                .set_elements(ModelRc::from(self.editor.elements.clone()));
+        }
+    }
+
+    fn system_fonts_listed(&mut self, families: Vec<String>) {
+        self.editor.system_fonts = Some(families);
+        self.editor.loading_fonts = false;
+        self.show_editor_elements();
+        self.show_editor_toolbar();
+    }
+
+    /// A slide was clicked in the editor's list.
+    pub fn editor_select_slide(&mut self, index: usize) {
+        self.end_typing();
+        self.editor.slide = Some(index);
+        self.editor.selected.clear();
+        self.editor_refresh();
+    }
+
+    /// The slide's size on screen changed (window pixels).
+    pub fn editor_canvas_resized(&mut self, width: f32, height: f32) {
+        let scale = self
+            .ui
+            .upgrade()
+            .map_or(1.0, |ui| ui.window().scale_factor());
+        self.editor.canvas = (
+            (width * scale).round().max(0.0) as u32,
+            (height * scale).round().max(0.0) as u32,
+        );
+        self.request_editor_image();
+    }
+
+    /// An element was clicked without ⌘ or Shift (or -1: the background).
+    /// It becomes the only selected element, unless it is already part of
+    /// the selection (so dragging it moves them all).
+    pub fn editor_select_element(&mut self, index: i32) {
+        let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
+        match usize::try_from(index).ok().filter(|index| *index < count) {
+            Some(index) if self.editor.selected.contains(&index) => {}
+            Some(index) => self.editor.selected = vec![index],
+            None => self.editor.selected.clear(),
+        }
+        self.show_editor_selection();
+        self.show_editor_toolbar();
+    }
+
+    /// ⌘-click or Shift-click on an element: adds it to the selection, or
+    /// takes it out.
+    pub fn editor_toggle_element(&mut self, index: usize) {
+        let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
+        if index >= count {
+            return;
+        }
+        match self
+            .editor
+            .selected
+            .iter()
+            .position(|selected| *selected == index)
+        {
+            Some(position) => {
+                self.editor.selected.remove(position);
+            }
+            None => {
+                self.editor.selected.push(index);
+                self.editor.selected.sort_unstable();
+            }
+        }
+        self.show_editor_selection();
+        self.show_editor_toolbar();
+    }
+
+    /// A box was dragged on the slide from (`x1`, `y1`) to (`x2`, `y2`)
+    /// (slide pixels): every element it touches is selected (added to the
+    /// selection with `add`).
+    pub fn editor_select_in_rect(&mut self, x1: i32, y1: i32, x2: i32, y2: i32, add: bool) {
+        let Some(slide) = self.editor_slide() else {
+            return;
+        };
+        let touched = elements_touching(slide, (x1.min(x2), y1.min(y2), x1.max(x2), y1.max(y2)));
+        if !add {
+            self.editor.selected.clear();
+        }
+        for index in touched {
+            if !self.editor.selected.contains(&index) {
+                self.editor.selected.push(index);
+            }
+        }
+        self.editor.selected.sort_unstable();
+        self.show_editor_selection();
+        self.show_editor_toolbar();
+    }
+
+    /// An element is being dragged to (`x`, `y`). Every selected element
+    /// moves by the same amount.
+    pub fn editor_move_element(&mut self, index: usize, x: i32, y: i32) {
+        let Some(frame) = self
+            .editor_slide()
+            .and_then(|slide| slide.elements.get(index))
+        else {
+            return;
+        };
+        let (dx, dy) = (x - frame.frame().x, y - frame.frame().y);
+        if dx == 0 && dy == 0 {
+            return;
+        }
+        let mut moving = self.editor.selected.clone();
+        if !moving.contains(&index) {
+            moving = vec![index];
+        }
+        if let Some(slide) = self.editor_slide_mut() {
+            for index in moving {
+                if let Some(element) = slide.elements.get_mut(index) {
+                    let frame = element.frame_mut();
+                    frame.x += dx;
+                    frame.y += dy;
+                }
+            }
+        }
+        self.editor_slide_changed(false);
+    }
+
+    /// An element is being resized by a handle (only shown when one
+    /// element is selected).
+    pub fn editor_resize_element(&mut self, index: usize, x: i32, y: i32, width: i32, height: i32) {
+        if let Some(element) = self.editor_element_mut(index) {
+            let frame = element.frame_mut();
+            (frame.x, frame.width) = clamp_edge(frame.x, frame.width, x, width);
+            (frame.y, frame.height) = clamp_edge(frame.y, frame.height, y, height);
+            self.editor_slide_changed(false);
+        }
+    }
+
+    /// A drag ended.
+    pub fn editor_finish_change(&mut self) {
+        self.editor_slide_changed(true);
+    }
+
+    /// A text box was double-clicked: type into it.
+    pub fn editor_start_typing(&mut self, index: usize) {
+        if !matches!(self.editor_element_mut(index), Some(Element::Text(_))) {
+            return;
+        }
+        self.editor.selected = vec![index];
+        self.editor.typing = Some(index);
+        self.show_editor_selection();
+        self.show_editor_toolbar();
+        // Redraw without its text: the text field shows it instead.
+        self.request_editor_image();
+    }
+
+    /// The text being typed changed.
+    pub fn editor_text_edited(&mut self, index: usize, text: &str) {
+        if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
+            text.clone_into(&mut text_box.text);
+            self.editor_slide_changed(false);
+        }
+    }
+
+    /// Typing ended (Esc, or a click elsewhere).
+    pub fn editor_stop_typing(&mut self) {
+        self.end_typing();
+        self.show_editor_selection();
+        self.request_editor_image();
+    }
+
+    /// "+ Add Element" → Text Box (0) or Rectangle (1). A new text box is
+    /// ready to type into.
+    pub fn editor_add_element(&mut self, kind: i32) {
+        self.end_typing();
+        let size = self.editor_slide_size();
+        let element = match kind {
+            0 => {
+                let mut text_box = TextBox::filling(size, "");
+                text_box.frame = model::Frame::centered(size, size.width * 3 / 5, size.height / 4);
+                Element::Text(text_box)
+            }
+            1 => Element::Rectangle(Rectangle::new_on(size)),
+            _ => return,
+        };
+        let is_text = matches!(element, Element::Text(_));
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        slide.elements.push(element);
+        let index = slide.elements.len() - 1;
+        self.editor.selected = vec![index];
+        self.editor.typing = is_text.then_some(index);
+        self.editor_slide_changed(true);
+        self.show_editor_selection();
+        self.show_editor_toolbar();
+    }
+
+    /// "Delete", or Delete/Backspace with elements selected.
+    pub fn editor_delete_element(&mut self) {
+        if self.editor.selected.is_empty() {
+            return;
+        }
+        self.editor.typing = None;
+        let selected = std::mem::take(&mut self.editor.selected);
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        for index in selected.into_iter().rev() {
+            if index < slide.elements.len() {
+                slide.elements.remove(index);
+            }
+        }
+        self.editor.elements.set_vec(Vec::new());
+        self.editor.fitted.clear();
+        self.editor_slide_changed(true);
+        self.show_editor_selection();
+        self.show_editor_toolbar();
+    }
+
+    /// The layer buttons: moves the selected elements up or down the order
+    /// (later elements are drawn on top), keeping their order among
+    /// themselves.
+    pub fn editor_reorder(&mut self, reorder: Reorder) {
+        if self.editor.selected.is_empty() {
+            return;
+        }
+        self.end_typing();
+        let selected = self.editor.selected.clone();
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        let new_selection = reorder_elements(&mut slide.elements, &selected, reorder);
+        if new_selection == selected {
+            return;
+        }
+        self.editor.selected = new_selection;
+        // The rows change places: rebuild them.
+        self.editor.elements.set_vec(Vec::new());
+        self.editor.fitted.clear();
+        self.editor_slide_changed(true);
+        self.show_editor_selection();
+    }
+
+    /// Typing in the font search box.
+    pub fn editor_search_fonts(&mut self, query: &str) {
+        query.trim().clone_into(&mut self.editor.font_query);
+        self.show_editor_fonts();
+    }
+
+    /// A font was chosen.
+    pub fn editor_set_font(&mut self, family: &str) {
+        self.change_text_style(|style| family.clone_into(&mut style.font_family));
+    }
+
+    /// The font size field changed.
+    pub fn editor_set_font_size(&mut self, size: i32) {
+        let size = size.clamp(1, 10_000) as u32;
+        self.change_text_style(|style| style.font_size = size);
+    }
+
+    /// "Autosize" was ticked or unticked. Turning it off keeps the size it
+    /// had chosen, so the text doesn't jump.
+    pub fn editor_set_autosize(&mut self, on: bool) {
+        let fitted = self.editor.fitted.clone();
+        let selected = self.editor.selected.clone();
+        if let Some(slide) = self.editor_slide_mut() {
+            for index in selected {
+                if let Some(Element::Text(text_box)) = slide.elements.get_mut(index) {
+                    if text_box.style.autosize
+                        && !on
+                        && let Some(size) = fitted.get(index).copied().filter(|size| *size > 0)
+                    {
+                        text_box.style.font_size = size;
+                    }
+                    text_box.style.autosize = on;
+                }
+            }
+        }
+        self.editor_slide_changed(true);
+        self.show_editor_toolbar();
+    }
+
+    /// A weight was chosen (100–900).
+    pub fn editor_set_weight(&mut self, weight: i32) {
+        let weight = weight.clamp(100, 900) as u16;
+        self.change_text_style(|style| style.weight = weight);
+    }
+
+    /// The I button.
+    pub fn editor_set_italic(&mut self, on: bool) {
+        self.change_text_style(|style| style.italic = on);
+    }
+
+    /// The U button.
+    pub fn editor_set_underline(&mut self, on: bool) {
+        self.change_text_style(|style| style.underline = on);
+    }
+
+    /// The S button.
+    pub fn editor_set_strikethrough(&mut self, on: bool) {
+        self.change_text_style(|style| style.strikethrough = on);
+    }
+
+    /// The "All caps" checkbox.
+    pub fn editor_set_all_caps(&mut self, on: bool) {
+        self.change_text_style(|style| style.all_caps = on);
+    }
+
+    /// Left (0), centre (1), right (2) or justify (3).
+    pub fn editor_set_alignment(&mut self, alignment: i32) {
+        let alignment = match alignment {
+            0 => TextAlignment::Left,
+            2 => TextAlignment::Right,
+            3 => TextAlignment::Justify,
+            _ => TextAlignment::Center,
+        };
+        self.change_text_style(|style| style.alignment = alignment);
+    }
+
+    /// A colour picked on the colour wheel.
+    pub fn editor_set_color(&mut self, target: ColorTarget, color: slint::Color) {
+        let color = Color::rgba(color.red(), color.green(), color.blue(), color.alpha());
+        self.apply_color(target, color);
+    }
+
+    /// The hex box of a colour field changed. Applied once it is a whole
+    /// colour (`#RRGGBB` or `#RRGGBBAA`); anything else waits for more
+    /// typing.
+    pub fn editor_set_color_hex(&mut self, target: ColorTarget, hex: &str) {
+        if let Some(color) = Color::from_hex(hex) {
+            self.apply_color(target, color);
+        }
+    }
+
+    fn apply_color(&mut self, target: ColorTarget, color: Color) {
+        match target {
+            ColorTarget::Text => self.change_text_style(|style| style.color = color),
+            ColorTarget::Fill => self.change_outline(|outline| outline.fill = color),
+            ColorTarget::Stroke => self.change_outline(|outline| outline.stroke_color = color),
+        }
+    }
+
+    /// The outline width field changed.
+    pub fn editor_set_stroke_width(&mut self, width: i32) {
+        let width = width.clamp(0, 10_000) as u32;
+        self.change_outline(|outline| outline.stroke_width = width);
+    }
+
+    /// Solid (0), dashed (1) or dotted (2).
+    pub fn editor_set_stroke_style(&mut self, style: i32) {
+        let style = match style {
+            1 => StrokeStyle::Dashed,
+            2 => StrokeStyle::Dotted,
+            _ => StrokeStyle::Solid,
+        };
+        self.change_outline(|outline| outline.stroke_style = style);
+    }
+
+    /// The corner radius field changed.
+    pub fn editor_set_corner_radius(&mut self, radius: i32) {
+        let radius = radius.clamp(0, 10_000) as u32;
+        self.change_outline(|outline| outline.corner_radius = radius);
+    }
+
+    /// The Deck tab's slide size ([`SlideSize::PRESETS`] index): the
+    /// edited deck's slides are scaled to it.
+    pub fn editor_set_slide_size(&mut self, preset: usize) {
+        let Some((_, size)) = SlideSize::PRESETS.get(preset).copied() else {
+            return;
+        };
+        self.end_typing();
+        let Some((slides, slide_size, _)) = self.editor_deck_mut() else {
+            return;
+        };
+        let from = *slide_size;
+        if from == size {
+            return;
+        }
+        tracing::info!(
+            width = size.width,
+            height = size.height,
+            "changed a deck's slide size"
+        );
+        *slides = slides
+            .iter()
+            .map(|slide| slide.scaled(from, size))
+            .collect();
+        *slide_size = size;
+        self.save_edits();
+        // Every thumbnail of the deck changes; this also refreshes the
+        // editor.
+        self.show_grid();
+        if self.viewing.is_none() {
+            self.show_preview();
+        }
+    }
+
+    /// Seconds were typed into the Deck tab's fade time. Anything that
+    /// isn't a number puts the field back.
+    pub fn editor_set_deck_fade(&mut self, text: &str) {
+        let Some(fade_ms) = super::deck_defaults::parse_seconds(text) else {
+            self.show_editor_deck();
+            return;
+        };
+        let Some((_, _, fade)) = self.editor_deck_mut() else {
+            return;
+        };
+        if *fade != Some(fade_ms) {
+            *fade = Some(fade_ms);
+            self.save_edits();
+        }
+        self.show_editor_deck();
+    }
+
+    // ---------------------------------------------------------------------
+    // Drawing finished
+    // ---------------------------------------------------------------------
+
+    /// The editor's slide image was drawn.
+    pub(super) fn editor_drawn(&mut self, serial: u64, drawn: Drawn) {
+        if serial != self.editor.serial {
+            return;
+        }
+        self.editor.fitted = drawn.fitted_sizes;
+        if let Some(ui) = self.ui.upgrade() {
+            let editor = ui.global::<Editor>();
+            editor.set_image(to_slint_image(&drawn.image));
+            editor.set_has_image(true);
+        }
+        // The text field types at the fitted size, and with Autosize the
+        // size field shows it.
+        self.show_editor_elements();
+        if self.selected_elements().iter().any(
+            |(_, element)| matches!(element, Element::Text(text_box) if text_box.style.autosize),
+        ) {
+            self.show_editor_toolbar();
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Keeping the editor up to date
+    // ---------------------------------------------------------------------
+
+    /// What is being edited may have changed (the grid was rebuilt): checks
+    /// the slide and selection still exist and shows everything again.
+    pub(super) fn editor_refresh(&mut self) {
+        let source = self.viewing.as_ref().map(|(id, _)| *id);
+        if source != self.editor.source {
+            self.editor.source = source;
+            self.editor.slide = None;
+            self.editor.selected.clear();
+            self.editor.typing = None;
+        }
+        let count: usize = self.shown_items.iter().map(|item| item.slides.len()).sum();
+        self.editor.slide = match (count, self.editor.slide) {
+            (0, _) => None,
+            (_, None) => Some(0),
+            (_, Some(slide)) => Some(slide.min(count - 1)),
+        };
+        let element_count = self.editor_slide().map_or(0, |slide| slide.elements.len());
+        self.editor.selected.retain(|index| *index < element_count);
+        self.editor.typing = self.editor.typing.filter(|index| *index < element_count);
+
+        let size = self.editor_slide_size();
+        let title = match &self.viewing {
+            Some((_, deck)) => format!(
+                "Library deck: {}. Changes are saved to the library.",
+                deck.title
+            ),
+            None => format!("Presentation: {}", self.file_display_name()),
+        };
+        if let Some(ui) = self.ui.upgrade() {
+            let editor = ui.global::<Editor>();
+            editor.set_title(title.into());
+            editor.set_slide_width(size.width as i32);
+            editor.set_slide_height(size.height as i32);
+            editor.set_current_slide(self.editor.slide.map_or(-1, |slide| slide as i32));
+            if self.editor.slide.is_none() {
+                editor.set_has_image(false);
+            }
+        }
+        self.editor.fitted.clear();
+        self.show_editor_deck();
+        self.show_editor_selection();
+        self.show_editor_elements();
+        self.show_editor_toolbar();
+        self.request_editor_image();
+    }
+
+    /// The edited slide changed. Redraws it and, with `commit`, saves the
+    /// change and updates its thumbnail.
+    fn editor_slide_changed(&mut self, commit: bool) {
+        self.show_editor_elements();
+        self.request_editor_image();
+        if commit {
+            self.save_edits();
+            self.update_edited_thumbnail();
+        }
+    }
+
+    /// Saves what is being edited (and records it for undo): a library
+    /// deck to the database; the presentation is marked unsaved and sent to
+    /// the output engine.
+    fn save_edits(&mut self) {
+        match &self.viewing {
+            Some(_) => self.save_viewed_deck(),
+            None => {
+                self.mark_presentation_edited();
+                self.send_presentation(true);
+                self.show_title();
+            }
+        }
+    }
+
+    /// Ends typing (saving what was typed), for actions that change the
+    /// slide list or undo.
+    pub(super) fn editor_end_typing(&mut self) {
+        self.end_typing();
+        self.show_editor_selection();
+    }
+
+    /// Makes slide `index` the editor's slide, without redrawing (the
+    /// caller rebuilds the grid, which refreshes the editor).
+    pub(super) fn editor_select_slide_quietly(&mut self, index: Option<usize>) {
+        if index.is_some() {
+            self.editor.slide = index;
+            self.editor.selected.clear();
+        }
+    }
+
+    /// The editor's slide number.
+    pub(super) fn editor_current_slide(&self) -> Option<usize> {
+        self.editor.slide
+    }
+
+    /// Copies of the selected elements, back to front.
+    pub(super) fn editor_selected_elements(&self) -> Vec<Element> {
+        self.selected_elements()
+            .into_iter()
+            .map(|(_, element)| element.clone())
+            .collect()
+    }
+
+    /// Adds copies of `elements` to the editor's slide, moved a little so
+    /// they don't hide on top of the originals, and selects them.
+    pub(super) fn paste_elements(&mut self, elements: Vec<Element>) {
+        if elements.is_empty() {
+            return;
+        }
+        self.end_typing();
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        let first = slide.elements.len();
+        slide
+            .elements
+            .extend(elements.iter().map(super::slides::offset_copy));
+        let count = slide.elements.len();
+        self.editor.selected = (first..count).collect();
+        self.editor_slide_changed(true);
+        self.show_editor_selection();
+        self.show_editor_toolbar();
+    }
+
+    /// Copies the edited slide into the grid and asks for its thumbnail
+    /// (and the output preview, if it's live).
+    fn update_edited_thumbnail(&mut self) {
+        let Some(index) = self.editor.slide else {
+            return;
+        };
+        let Some(slide) = self.editor_slide().cloned() else {
+            return;
+        };
+        let size = self.editor_slide_size();
+        let mut remaining = index;
+        for item in &mut self.shown_items {
+            if remaining < item.slides.len() {
+                item.slides[remaining] = slide.clone();
+                break;
+            }
+            remaining -= item.slides.len();
+        }
+        if let Some((model, row)) = self.locate(index)
+            && let Some(mut data) = model.row_data(row)
+        {
+            data.text = slide.text().into();
+            model.set_row_data(row, data);
+        }
+        self.previews.request(previews::Job {
+            purpose: Purpose::Thumbnail {
+                version: self.version,
+                index,
+            },
+            slide,
+            slide_size: size,
+            hidden_box: None,
+            width: THUMBNAIL_SIZE.0,
+            height: THUMBNAIL_SIZE.1,
+        });
+        if self.viewing.is_none() && self.live.visible_slide() == Some(index) {
+            self.show_preview();
+        }
+    }
+
+    fn request_editor_image(&mut self) {
+        let (width, height) = self.editor.canvas;
+        if width == 0 || height == 0 {
+            return;
+        }
+        let Some(slide) = self.editor_slide().cloned() else {
+            return;
+        };
+        self.editor.serial += 1;
+        self.previews.request(previews::Job {
+            purpose: Purpose::Editor {
+                serial: self.editor.serial,
+            },
+            slide,
+            slide_size: self.editor_slide_size(),
+            hidden_box: self.editor.typing,
+            width,
+            height,
+        });
+    }
+
+    /// Ends typing, saving what was typed.
+    fn end_typing(&mut self) {
+        if self.editor.typing.take().is_some() {
+            self.editor_slide_changed(true);
+        }
+    }
+
+    /// Changes the style of every selected text box and saves at once.
+    fn change_text_style(&mut self, change: impl Fn(&mut TextStyle)) {
+        let selected = self.editor.selected.clone();
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        let mut changed = false;
+        for index in selected {
+            if let Some(Element::Text(text_box)) = slide.elements.get_mut(index) {
+                change(&mut text_box.style);
+                changed = true;
+            }
+        }
+        if changed {
+            self.editor_slide_changed(true);
+            self.show_editor_toolbar();
+        }
+    }
+
+    /// Changes the background and outline of every selected element and
+    /// saves at once.
+    fn change_outline(&mut self, change: impl Fn(&mut Outline)) {
+        let selected = self.editor.selected.clone();
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        let mut changed = false;
+        for index in selected {
+            if let Some(element) = slide.elements.get_mut(index) {
+                let mut outline = element.outline();
+                change(&mut outline);
+                element.set_outline(outline);
+                changed = true;
+            }
+        }
+        if changed {
+            self.editor_slide_changed(true);
+            self.show_editor_toolbar();
+        }
+    }
+
+    fn show_editor_selection(&self) {
+        if let Some(ui) = self.ui.upgrade() {
+            let editor = ui.global::<Editor>();
+            editor.set_selected_count(self.editor.selected.len() as i32);
+            editor.set_typing(self.editor.typing.map_or(-1, |index| index as i32));
+        }
+        self.show_editor_elements();
+    }
+
+    /// Updates the element outlines (in place when the count is unchanged).
+    fn show_editor_elements(&self) {
+        let rows: Vec<EditorElement> = self
+            .editor_slide()
+            .map(|slide| {
+                slide
+                    .elements
+                    .iter()
+                    .enumerate()
+                    .map(|(index, element)| {
+                        let mut row = self
+                            .editor_element_row(element, self.editor.fitted.get(index).copied());
+                        row.selected = self.editor.selected.contains(&index);
+                        row
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let model = &self.editor.elements;
+        if model.row_count() == rows.len() {
+            for (index, row) in rows.into_iter().enumerate() {
+                if model.row_data(index).as_ref() != Some(&row) {
+                    model.set_row_data(index, row);
+                }
+            }
+        } else {
+            model.set_vec(rows);
+        }
+    }
+
+    fn editor_element_row(&self, element: &Element, fitted_size: Option<u32>) -> EditorElement {
+        let frame = element.frame();
+        let mut row = EditorElement {
+            kind: match element {
+                Element::Text(_) => 0,
+                Element::Rectangle(_) => 1,
+            },
+            x: frame.x,
+            y: frame.y,
+            width: frame.width as i32,
+            height: frame.height as i32,
+            ..EditorElement::default()
+        };
+        if let Element::Text(text_box) = element {
+            let style = &text_box.style;
+            row.text = text_box.text.clone().into();
+            row.font_family = self.drawn_family(&style.font_family).into();
+            row.font_size = fitted_size
+                .filter(|size| *size > 0)
+                .unwrap_or(style.font_size) as i32;
+            row.weight = i32::from(style.weight);
+            row.italic = style.italic;
+            row.color = to_slint_color(style.color);
+            row.alignment = alignment_index(style.alignment);
+        }
+        row
+    }
+
+    /// Shows the edited deck's settings on the Deck tab.
+    fn show_editor_deck(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let editor = ui.global::<Editor>();
+        let (title, size, fade) = match (&self.viewing, self.editor_deck_index()) {
+            (Some((_, deck)), _) => (deck.title.clone(), deck.slide_size, deck.fade_ms),
+            (None, Some(item)) => {
+                let item = &self.presentation.items[item];
+                (item.title.clone(), item.slide_size, item.fade_ms)
+            }
+            (None, None) => (String::new(), SlideSize::default(), None),
+        };
+        editor.set_deck_title(title.into());
+        editor.set_slide_size_index(super::deck_defaults::preset_index(size));
+        let fade = fade
+            .unwrap_or(model::DEFAULT_FADE_MS)
+            .min(model::MAX_FADE_MS);
+        editor.set_deck_fade(super::deck_defaults::format_seconds(fade).into());
+    }
+
+    /// Shows the selected elements' settings in the toolbar. Settings that
+    /// differ between them are shown empty, and listed in a note.
+    fn show_editor_toolbar(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let editor = ui.global::<Editor>();
+        let selected = self.selected_elements();
+        let mut mixed: Vec<&str> = Vec::new();
+
+        let texts: Vec<(usize, &TextBox)> = selected
+            .iter()
+            .filter_map(|(index, element)| match element {
+                Element::Text(text_box) => Some((*index, text_box)),
+                Element::Rectangle(_) => None,
+            })
+            .collect();
+        let kind = if selected.is_empty() {
+            -1
+        } else if texts.len() == selected.len() {
+            0
+        } else if texts.is_empty() {
+            1
+        } else {
+            2
+        };
+        editor.set_selected_kind(kind);
+
+        if kind == 0 {
+            let style = |text: &(usize, &TextBox)| text.1.style.clone();
+            let family = common(texts.iter().map(|text| style(text).font_family));
+            match &family {
+                Some(family) => {
+                    editor.set_font_family(family.clone().into());
+                    editor.set_font_missing(!self.font_installed(family));
+                }
+                None => {
+                    mixed.push("font");
+                    editor.set_font_family("Mixed".into());
+                    editor.set_font_missing(false);
+                }
+            }
+            let autosize = common(texts.iter().map(|text| style(text).autosize));
+            let shown_size = |(index, text_box): &(usize, &TextBox)| {
+                if text_box.style.autosize {
+                    self.editor
+                        .fitted
+                        .get(*index)
+                        .copied()
+                        .filter(|size| *size > 0)
+                        .unwrap_or(text_box.style.font_size)
+                } else {
+                    text_box.style.font_size
+                }
+            };
+            let size = common(texts.iter().map(shown_size));
+            if size.is_none() {
+                mixed.push("size");
+            }
+            editor.set_font_size(size.unwrap_or_else(|| shown_size(&texts[0])) as i32);
+            if autosize.is_none() {
+                mixed.push("autosize");
+            }
+            editor.set_autosize(autosize.unwrap_or(false));
+            let weight = common(texts.iter().map(|text| style(text).weight));
+            if weight.is_none() {
+                mixed.push("weight");
+            }
+            editor.set_weight_index(
+                weight.map_or(-1, |weight| (i32::from(weight) / 100 - 1).clamp(0, 8)),
+            );
+            let flag = |name: &'static str, value: Option<bool>, mixed: &mut Vec<&str>| {
+                if value.is_none() {
+                    mixed.push(name);
+                }
+                value.unwrap_or(false)
+            };
+            editor.set_italic(flag(
+                "italic",
+                common(texts.iter().map(|text| style(text).italic)),
+                &mut mixed,
+            ));
+            editor.set_underline(flag(
+                "underline",
+                common(texts.iter().map(|text| style(text).underline)),
+                &mut mixed,
+            ));
+            editor.set_strikethrough(flag(
+                "strikethrough",
+                common(texts.iter().map(|text| style(text).strikethrough)),
+                &mut mixed,
+            ));
+            editor.set_all_caps(flag(
+                "all caps",
+                common(texts.iter().map(|text| style(text).all_caps)),
+                &mut mixed,
+            ));
+            let alignment = common(texts.iter().map(|text| style(text).alignment));
+            if alignment.is_none() {
+                mixed.push("alignment");
+            }
+            editor.set_alignment(alignment.map_or(-1, alignment_index));
+            let color = common(texts.iter().map(|text| style(text).color));
+            if color.is_none() {
+                mixed.push("text colour");
+            }
+            show_color(color, |color, hex| {
+                editor.set_text_color(color);
+                editor.set_text_color_hex(hex);
+            });
+        }
+
+        if kind >= 0 {
+            let outlines: Vec<Outline> = selected
+                .iter()
+                .map(|(_, element)| element.outline())
+                .collect();
+            let fill = common(outlines.iter().map(|outline| outline.fill));
+            if fill.is_none() {
+                mixed.push("fill");
+            }
+            show_color(fill, |color, hex| {
+                editor.set_fill_color(color);
+                editor.set_fill_hex(hex);
+            });
+            let width = common(outlines.iter().map(|outline| outline.stroke_width));
+            if width.is_none() {
+                mixed.push("outline width");
+            }
+            editor.set_stroke_width(width.unwrap_or(outlines[0].stroke_width) as i32);
+            let style = common(outlines.iter().map(|outline| outline.stroke_style));
+            if style.is_none() {
+                mixed.push("outline style");
+            }
+            editor.set_stroke_style_index(style.map_or(-1, |style| match style {
+                StrokeStyle::Solid => 0,
+                StrokeStyle::Dashed => 1,
+                StrokeStyle::Dotted => 2,
+            }));
+            let stroke_color = common(outlines.iter().map(|outline| outline.stroke_color));
+            if stroke_color.is_none() {
+                mixed.push("outline colour");
+            }
+            show_color(stroke_color, |color, hex| {
+                editor.set_stroke_color(color);
+                editor.set_stroke_hex(hex);
+            });
+            let radius = common(outlines.iter().map(|outline| outline.corner_radius));
+            if radius.is_none() {
+                mixed.push("corner radius");
+            }
+            editor.set_corner_radius(radius.unwrap_or(outlines[0].corner_radius) as i32);
+        }
+
+        editor.set_mixed_note(if mixed.is_empty() {
+            Default::default()
+        } else {
+            format!(
+                "Different between the selected elements: {}.",
+                mixed.join(", ")
+            )
+            .into()
+        });
+        self.show_editor_fonts();
+    }
+
+    /// The font list: bundled families first, then the system's, filtered
+    /// by the search box.
+    fn show_editor_fonts(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let editor = ui.global::<Editor>();
+        let query = self.editor.font_query.to_lowercase();
+        let system = self.editor.system_fonts.as_deref().unwrap_or_default();
+        let fonts: Vec<slint::SharedString> = slide_render::BUNDLED_FAMILIES
+            .iter()
+            .copied()
+            .chain(system.iter().map(String::as_str))
+            .filter(|family| query.is_empty() || family.to_lowercase().contains(&query))
+            .map(Into::into)
+            .collect();
+        editor.set_fonts(ModelRc::new(VecModel::from(fonts)));
+        editor.set_fonts_status(
+            if self.editor.loading_fonts {
+                "Loading this computer's fonts…"
+            } else {
+                ""
+            }
+            .into(),
+        );
+    }
+
+    /// True if `family` is bundled or installed. Until the system fonts
+    /// are listed, every family counts as installed.
+    fn font_installed(&self, family: &str) -> bool {
+        slide_render::is_bundled(family)
+            || self.editor.system_fonts.as_ref().is_none_or(|system| {
+                system
+                    .iter()
+                    .any(|installed| installed.eq_ignore_ascii_case(family))
+            })
+    }
+
+    /// The family a box is drawn in: its own, or the default if missing.
+    fn drawn_family(&self, family: &str) -> String {
+        if self.font_installed(family) {
+            family.to_string()
+        } else {
+            slide_render::DEFAULT_FAMILY.to_string()
+        }
+    }
+
+    /// The slide being edited.
+    fn editor_slide(&self) -> Option<&Slide> {
+        let index = self.editor.slide?;
+        match &self.viewing {
+            Some((_, deck)) => deck.slides.get(index),
+            None => self.presentation.slides().nth(index),
+        }
+    }
+
+    fn editor_slide_mut(&mut self) -> Option<&mut Slide> {
+        let index = self.editor.slide?;
+        match &mut self.viewing {
+            Some((_, deck)) => deck.slides.get_mut(index),
+            None => self
+                .presentation
+                .items
+                .iter_mut()
+                .flat_map(|item| item.slides.iter_mut())
+                .nth(index),
+        }
+    }
+
+    /// The size of the edited slide's deck.
+    fn editor_slide_size(&self) -> SlideSize {
+        match &self.viewing {
+            Some((_, deck)) => deck.slide_size,
+            None => self
+                .editor
+                .slide
+                .map(|index| self.slide_size_at(index))
+                .unwrap_or_default(),
+        }
+    }
+
+    /// The playlist item holding the edited slide.
+    fn editor_deck_index(&self) -> Option<usize> {
+        super::slides::locate_slide(&self.presentation.items, self.editor.slide?)
+            .map(|(item, _)| item)
+    }
+
+    /// The edited deck's slides, slide size and fade time, to change them.
+    fn editor_deck_mut(&mut self) -> Option<(&mut Vec<Slide>, &mut SlideSize, &mut Option<u32>)> {
+        let item = self.editor_deck_index();
+        match &mut self.viewing {
+            Some((_, deck)) => Some((&mut deck.slides, &mut deck.slide_size, &mut deck.fade_ms)),
+            None => {
+                let item = self.presentation.items.get_mut(item?)?;
+                Some((&mut item.slides, &mut item.slide_size, &mut item.fade_ms))
+            }
+        }
+    }
+
+    fn editor_element_mut(&mut self, index: usize) -> Option<&mut Element> {
+        self.editor_slide_mut()?.elements.get_mut(index)
+    }
+
+    /// The selected elements with their indexes, back to front.
+    fn selected_elements(&self) -> Vec<(usize, &Element)> {
+        let Some(slide) = self.editor_slide() else {
+            return Vec::new();
+        };
+        self.editor
+            .selected
+            .iter()
+            .filter_map(|index| Some((*index, slide.elements.get(*index)?)))
+            .collect()
+    }
+}
+
+/// The value every item has, or `None` if they differ (or there are none).
+fn common<T: PartialEq>(mut values: impl Iterator<Item = T>) -> Option<T> {
+    let first = values.next()?;
+    values.all(|value| value == first).then_some(first)
+}
+
+/// Shows a colour field: the colour and its hex code, or an empty swatch
+/// and hex box when the selected elements differ.
+fn show_color(color: Option<Color>, show: impl FnOnce(slint::Color, slint::SharedString)) {
+    match color {
+        Some(color) => show(to_slint_color(color), color.to_hex().into()),
+        None => show(slint::Color::from_argb_u8(0, 0, 0, 0), Default::default()),
+    }
+}
+
+/// The elements of `slide` whose frames touch the box `(left, top, right,
+/// bottom)` (slide pixels).
+fn elements_touching(
+    slide: &Slide,
+    (left, top, right, bottom): (i32, i32, i32, i32),
+) -> Vec<usize> {
+    slide
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, element)| {
+            let frame = element.frame();
+            let (frame_right, frame_bottom) =
+                (frame.x + frame.width as i32, frame.y + frame.height as i32);
+            frame.x <= right && frame_right >= left && frame.y <= bottom && frame_bottom >= top
+        })
+        .map(|(index, _)| index)
+        .collect()
+}
+
+/// Moves the elements at `selected` (sorted) up or down the order,
+/// keeping their order among themselves. Returns their new indexes.
+fn reorder_elements(
+    elements: &mut Vec<Element>,
+    selected: &[usize],
+    reorder: Reorder,
+) -> Vec<usize> {
+    let count = elements.len();
+    let selected: Vec<usize> = selected
+        .iter()
+        .copied()
+        .filter(|index| *index < count)
+        .collect();
+    if selected.is_empty() {
+        return selected;
+    }
+    let moving: Vec<Element> = selected
+        .iter()
+        .map(|index| elements[*index].clone())
+        .collect();
+    let mut rest: Vec<Element> = elements
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !selected.contains(index))
+        .map(|(_, element)| element.clone())
+        .collect();
+    // Where the group goes among the others.
+    let insert_at = match reorder {
+        Reorder::ToFront => rest.len(),
+        Reorder::ToBack => 0,
+        // One step: past the next unselected element in that direction.
+        Reorder::Forward => {
+            let last = *selected.last().unwrap_or(&0);
+            let others_before = (0..=last.min(count - 1))
+                .filter(|index| !selected.contains(index))
+                .count();
+            (others_before + 1).min(rest.len())
+        }
+        Reorder::Backward => {
+            let first = selected[0];
+            let others_before = (0..first).filter(|index| !selected.contains(index)).count();
+            others_before.saturating_sub(1)
+        }
+    };
+    let new_indexes = (insert_at..insert_at + moving.len()).collect();
+    rest.splice(insert_at..insert_at, moving);
+    *elements = rest;
+    new_indexes
+}
+
+/// One edge pair of an element being resized: the new start and length,
+/// kept at least [`MIN_ELEMENT_SIZE`]. When the start edge was dragged, the
+/// far edge stays where it was.
+fn clamp_edge(old_start: i32, old_length: u32, start: i32, length: i32) -> (i32, u32) {
+    if length >= MIN_ELEMENT_SIZE {
+        return (start, length as u32);
+    }
+    let start = if start == old_start {
+        start
+    } else {
+        old_start + old_length as i32 - MIN_ELEMENT_SIZE
+    };
+    (start, MIN_ELEMENT_SIZE as u32)
+}
+
+fn alignment_index(alignment: TextAlignment) -> i32 {
+    match alignment {
+        TextAlignment::Left => 0,
+        TextAlignment::Center => 1,
+        TextAlignment::Right => 2,
+        TextAlignment::Justify => 3,
+    }
+}
+
+/// A model colour as a Slint colour.
+pub(super) fn to_slint_color(color: Color) -> slint::Color {
+    slint::Color::from_argb_u8(color.alpha, color.red, color.green, color.blue)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resizing_keeps_a_minimum_size() {
+        // Plenty of room: taken as is.
+        assert_eq!(clamp_edge(100, 200, 100, 300), (100, 300));
+        assert_eq!(clamp_edge(100, 200, 50, 250), (50, 250));
+        // Dragging the far edge too far: the start stays.
+        assert_eq!(clamp_edge(100, 200, 100, 5), (100, 20));
+        // Dragging the start edge too far: the far edge (300) stays.
+        assert_eq!(clamp_edge(100, 200, 295, 5), (280, 20));
+    }
+
+    #[test]
+    fn alignment_indexes_match_the_toolbar() {
+        assert_eq!(alignment_index(TextAlignment::Left), 0);
+        assert_eq!(alignment_index(TextAlignment::Center), 1);
+        assert_eq!(alignment_index(TextAlignment::Right), 2);
+        assert_eq!(alignment_index(TextAlignment::Justify), 3);
+    }
+
+    fn rectangles(count: usize) -> Vec<Element> {
+        (0..count)
+            .map(|index| {
+                let mut rectangle = Rectangle::new_on(SlideSize::default());
+                rectangle.corner_radius = index as u32;
+                Element::Rectangle(rectangle)
+            })
+            .collect()
+    }
+
+    fn order(elements: &[Element]) -> Vec<u32> {
+        elements
+            .iter()
+            .map(|element| element.outline().corner_radius)
+            .collect()
+    }
+
+    #[test]
+    fn several_elements_move_through_the_layers_together() {
+        let mut elements = rectangles(5);
+        assert_eq!(
+            reorder_elements(&mut elements, &[1, 2], Reorder::ToFront),
+            [3, 4]
+        );
+        assert_eq!(order(&elements), [0, 3, 4, 1, 2]);
+
+        let mut elements = rectangles(5);
+        assert_eq!(
+            reorder_elements(&mut elements, &[1, 2], Reorder::Forward),
+            [2, 3]
+        );
+        assert_eq!(order(&elements), [0, 3, 1, 2, 4]);
+
+        let mut elements = rectangles(5);
+        assert_eq!(
+            reorder_elements(&mut elements, &[2, 3], Reorder::Backward),
+            [1, 2]
+        );
+        assert_eq!(order(&elements), [0, 2, 3, 1, 4]);
+
+        let mut elements = rectangles(5);
+        assert_eq!(reorder_elements(&mut elements, &[3], Reorder::ToBack), [0]);
+        assert_eq!(order(&elements), [3, 0, 1, 2, 4]);
+    }
+
+    #[test]
+    fn a_dragged_box_selects_what_it_touches() {
+        let size = SlideSize::default();
+        let mut left = TextBox::filling(size, "a");
+        left.frame = model::Frame {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 100,
+        };
+        let mut right = left.clone();
+        right.frame.x = 500;
+        let slide = Slide {
+            elements: vec![Element::Text(left), Element::Text(right)],
+        };
+        assert_eq!(elements_touching(&slide, (50, 50, 60, 60)), [0]);
+        assert_eq!(elements_touching(&slide, (90, 0, 510, 10)), [0, 1]);
+        assert!(elements_touching(&slide, (200, 200, 300, 300)).is_empty());
+    }
+
+    #[test]
+    fn common_values_or_mixed() {
+        assert_eq!(common([1, 1, 1].into_iter()), Some(1));
+        assert_eq!(common([1, 2].into_iter()), None);
+        assert_eq!(common(std::iter::empty::<u8>()), None);
+    }
+
+    #[test]
+    fn colours_keep_their_opacity_for_the_ui() {
+        let color = to_slint_color(Color::rgba(1, 2, 3, 4));
+        assert_eq!(
+            (color.red(), color.green(), color.blue(), color.alpha()),
+            (1, 2, 3, 4)
+        );
+        assert_eq!(ColorTarget::from_index(2), Some(ColorTarget::Stroke));
+        assert_eq!(ColorTarget::from_index(3), None);
+    }
+}

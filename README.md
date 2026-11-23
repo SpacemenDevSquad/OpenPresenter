@@ -17,7 +17,7 @@
 
 OpenPresenter puts song lyrics, scripture, images and video on projectors and screens during worship services. It is built to replace ProPresenter: it launches fast, stays responsive, and runs well on old hardware.
 
-> **Status: pre-alpha.** The operator window runs a show on any number of displays from OpenPresenter's own presentation files (Phases 1–3). There is no editor yet. See [`development_plan.md`](docs/development_plan.md) for where the project is and what comes next.
+> **Status: pre-alpha.** The operator window runs a show on any number of displays from OpenPresenter's own presentation files, with a searchable library of decks and a slide editor (Phases 1–4). See [`development_plan.md`](docs/development_plan.md) for where the project is and what comes next.
 
 ---
 
@@ -34,7 +34,7 @@ The open-source alternatives are much less developed. OpenPresenter aims to do t
 ## Principles
 
 1. **Speed over everything.** The app should launch in under a second and never stutter on screen. It has to run well on a ten-year-old laptop with integrated graphics.
-2. **Your library is yours.** Songs are plain files on your own disk. There is no cloud sync, no account and no telemetry.
+2. **Your library is yours.** Decks live in a database on your own computer, and you can export the whole library to a file at any time. There is no cloud sync, no account and no telemetry.
 3. **Reliability during a service.** The projector output runs in its own process. If the editor crashes, the slide on screen stays up.
 4. **Simple to operate.** A volunteer who has never used it should be able to run a service.
 5. **Built one step at a time.** Small, finished, tested milestones. No half-built features.
@@ -53,7 +53,7 @@ The full list is in [`features.md`](docs/features.md). In short:
 
 - Show lyric slides on any number of displays, with smooth transitions
 - Play video and show image backgrounds behind text
-- Keep a searchable song library on disk
+- Keep a searchable deck library on disk
 - Build a service order (playlist) for each week
 - Import from **ProPresenter 7** and **CCLI SongSelect** files
 - Later: a network remote, stage display, NDI output and lighting triggers
@@ -97,7 +97,9 @@ crates/
   protocol/             Command & Event types shared by every process
   model/                Songs, slides, arrangements, themes (pure data)
   slide-render/         Slide → image
-  library/              Song files on disk + SQLite index
+  ipc/                  The local socket between the two apps
+  presentation-file/    .opp presentation files and .oplib library files
+  database/             The local SQLite database: library, displays, settings
   import-propresenter/  ProPresenter 7 importer       (Phase 6)
   import-songselect/    SongSelect file importer       (Phase 7)
 apps/
@@ -126,7 +128,15 @@ Build the whole workspace, not just the operator: the operator starts the output
 
 - **Choose where to show.** Open **Settings → Displays** (⌘3 / Ctrl+3) and click **Add display…**. Point at a display in the list to see it ringed in red, choose it and click OK, then click **Keep** within 15 seconds. If you don't (for example because the output now covers your screen), the display is removed again by itself. **Nothing is shown until you add a display.** Added displays are remembered, and ones that are unplugged and plugged back in get the output back within a second.
 - **Failsafe.** Move the mouse over an output window and a **✕** appears in its top-right corner for a few seconds; click it to stop showing on that display.
-- **Get slides in.** **File → Import Text…** turns a plain text file into an item; a blank line starts a new slide. Try `docs/samples/amazing-grace.txt`.
+- **Build your library.** **File → Import Text to Library…** turns plain text files into library decks (a blank line starts a new slide; try `docs/samples/amazing-grace.txt`). You choose a category; if a deck with the same title exists, you choose Overwrite, Keep both or Skip. **⋯ → Add to Library…** next to an item in a presentation adds it to the library too. **Settings → Library** manages categories and can export, import or clear the whole library (`.oplib` files).
+- **Find and add decks.** The library sidebar on the left of the **Show** tab (⌘L to show or hide it) searches titles and lyrics as you type and filters by category (**All** also lists decks with no category). Click a deck to open it (it shows in place of the presentation, with a bar to go back); right-click to add it to the presentation, rename it, change its category or delete it.
+- **Edit slides** in the **Edit** tab (⌘2). It edits the open presentation, or a library deck you opened (click it in the library); changes to a library deck are saved to the library straight away. Pick a slide on the left. On the slide: click an element to select it, ⌘-click (Ctrl-click) or drag a box around elements to select several, drag to move (several move together), drag the handles to resize one, double-click a text box to type (Esc or a click outside stops typing), Delete removes the selection. The toolbar on the right has two tabs. **Deck** sets the deck's aspect ratio (16:9, 16:10, 4:3) and fade time (how long the fade into each of its slides takes; 0 is a cut). **Slide** has **+ Add Element** (text box or rectangle), the layer order (To Front, Forward, Backward, To Back) and the selected elements' settings: a text box's font, size or **Autosize** (fill the box), **All caps**, weight, italic/underline/strikethrough, alignment (left, centre, right, justify) and colour; and for every element a background (fill), outline (width, solid/dashed/dotted, colour) and corner radius. With several selected, settings that differ show empty, and changing one changes them all. Colours take a hex code (`#RRGGBB`, or `#RRGGBBAA` for see-through) or come from the colour wheel button. Fonts are the bundled ones plus your computer's own.
+- **Deck defaults.** **Settings → Deck** sets the aspect ratio and fade time new decks start with (New Deck, Import Text to Library). Existing decks keep their own.
+- **Tidy a presentation.** The **⋯** next to an item's title renames it, adds it to the library or removes it from the presentation. Right-click a slide to add a slide after it, duplicate, copy, paste or delete it (a left click still puts it live).
+- **Playlist tab.** The sidebar's **Playlist** tab lists every deck and divider in order; click one to scroll to it (the live slide doesn't change). Drag entries to reorder the playlist. Right-click one to rename, recolour (dividers), add to the library (decks) or delete it; or select it and press **Enter** to rename it in place. Its **+** adds a new deck ("Untitled", one blank slide) or a **divider** (a coloured bar with large text) after the selected entry.
+- **Selecting slides.** In the Show grid a click puts a slide live (it isn't selected, so it can't be deleted by accident). **Shift**-click selects a range from the last clicked slide and **⌘**-click (Ctrl-click on Windows/Linux) adds or removes single slides, without going live; a selected live slide shows the violet selection outline inside its red border. ⌘C / ⌘V / ⌘D / Delete then copy, paste (after the last selected or clicked slide), duplicate or delete the selection; right-clicking a selected slide does the same.
+- **Duplicating decks.** Right-click a deck in the Playlist tab or the library → **Duplicate** makes a copy called "Title [1]" (then [2], [3], …).
+- **Undo and copy.** ⌘Z / Ctrl+Z undoes any change to the playlist (or the opened library deck); ⌘⇧Z / Ctrl+Shift+Z or Ctrl+Y redoes. In the Edit tab, ⌘C / ⌘V / ⌘D copy, paste and duplicate the selected element, or the selected slide if you last clicked the slide list (the **+** above the list adds a blank slide); Delete deletes it. The Edit menu has the same actions.
 - **Save.** **File → Save** writes a presentation file (`.opp`): one small, compressed, self-contained file per presentation that you can copy or email. **File → Open…** opens one, or pass it on the command line: `openpresenter Sunday.opp`.
 - **Run the show** in the **Show** tab (⌘1): click a slide to put it live, or use the keys below. Opening a presentation puts nothing on screen until you choose a slide.
 

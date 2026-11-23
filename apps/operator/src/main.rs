@@ -37,7 +37,10 @@ mod ui {
     )]
     slint::include_modules!();
 }
-use ui::{AppWindow, ConnectionState, DisplayData, ItemData, SlideData};
+use ui::{
+    AppWindow, CategoryRow, ConnectionState, DisplayData, Editor, EditorElement, ItemData,
+    LibraryRow, PlaylistRow, SlideData,
+};
 
 use anyhow::Context;
 use controller::Controller;
@@ -153,9 +156,15 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
 
     CONTROLLER.with(|cell| *cell.borrow_mut() = Some(Controller::new(&ui, link, previews, file)));
 
-    ui.on_slide_clicked(|index| {
-        with_controller(|c| c.go_to(usize::try_from(index).unwrap_or_default()))
+    ui.on_slide_clicked(|index, shift, toggle| {
+        with_controller(|c| {
+            c.slide_clicked(usize::try_from(index).unwrap_or_default(), shift, toggle)
+        })
     });
+    ui.on_show_copy(|| with_controller(|c| c.show_copy()));
+    ui.on_show_paste(|| with_controller(|c| c.show_paste()));
+    ui.on_show_duplicate(|| with_controller(|c| c.show_duplicate()));
+    ui.on_show_delete(|| with_controller(|c| c.show_delete()));
     ui.on_next(|| with_controller(|c| c.next()));
     ui.on_previous(|| with_controller(|c| c.previous()));
     ui.on_preview_previous(|| with_controller(|c| c.cycle_preview(-1)));
@@ -178,6 +187,76 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
         })
     });
     ui.on_file_import_text(|| with_controller(|c| c.file_import_text()));
+    ui.on_library_toggle(|| with_controller(|c| c.toggle_library()));
+    ui.on_library_searched(|query| with_controller(|c| c.library_searched(&query)));
+    ui.on_library_filter_changed(|index| {
+        with_controller(|c| c.library_filter_changed(usize::try_from(index).unwrap_or_default()))
+    });
+    ui.on_library_add_deck(|id| with_controller(|c| c.add_library_deck(i64::from(id))));
+    ui.on_library_open_deck(|id| with_controller(|c| c.open_library_deck(i64::from(id))));
+    ui.on_library_rename_deck(|id| with_controller(|c| c.rename_library_deck(i64::from(id))));
+    ui.on_library_duplicate_deck(|id| with_controller(|c| c.duplicate_library_deck(i64::from(id))));
+    ui.on_playlist_duplicate(|index| {
+        with_controller(|c| c.duplicate_playlist_item(usize::try_from(index).unwrap_or_default()))
+    });
+    ui.on_library_change_category(|id| with_controller(|c| c.change_deck_category(i64::from(id))));
+    ui.on_library_delete_deck(|id| with_controller(|c| c.delete_library_deck(i64::from(id))));
+    ui.on_close_deck_view(|| with_controller(|c| c.close_deck_view()));
+    ui.on_add_viewed_deck(|| with_controller(|c| c.add_viewed_deck()));
+    ui.on_add_item_to_library(|index| {
+        with_controller(|c| c.add_item_to_library(usize::try_from(index).unwrap_or_default()))
+    });
+    ui.on_rename_item(|index| {
+        with_controller(|c| c.rename_item(usize::try_from(index).unwrap_or_default()))
+    });
+    ui.on_remove_item(|index| {
+        with_controller(|c| c.remove_item(usize::try_from(index).unwrap_or_default()))
+    });
+    wire_editor(&ui);
+    ui.on_undo(|| with_controller(|c| c.undo()));
+    ui.on_redo(|| with_controller(|c| c.redo()));
+    ui.on_slide_action(|action, slide| {
+        if let Some(action) = controller::SlideAction::from_index(action) {
+            with_controller(|c| c.slide_action(action, slide));
+        }
+    });
+    ui.on_playlist_clicked(|index| {
+        with_controller(|c| c.playlist_clicked(usize::try_from(index).unwrap_or_default()))
+    });
+    ui.on_new_deck(|| with_controller(|c| c.new_deck()));
+    ui.on_set_default_deck_size(|preset| {
+        with_controller(|c| c.set_default_deck_size(usize::try_from(preset).unwrap_or_default()))
+    });
+    ui.on_set_default_deck_fade(|text| with_controller(|c| c.set_default_deck_fade(&text)));
+    ui.on_playlist_rename(|index, title| {
+        with_controller(|c| c.rename_item_to(usize::try_from(index).unwrap_or_default(), &title))
+    });
+    ui.on_playlist_move(|from, slot| {
+        with_controller(|c| {
+            c.move_playlist_item(
+                usize::try_from(from).unwrap_or_default(),
+                usize::try_from(slot).unwrap_or_default(),
+            )
+        })
+    });
+    ui.on_new_divider(|| with_controller(|c| c.new_divider()));
+    ui.on_change_divider_color(|index| {
+        with_controller(|c| c.change_divider_color(usize::try_from(index).unwrap_or_default()))
+    });
+    ui.on_divider_color_picked(|color| with_controller(|c| c.divider_color_picked(color)));
+    ui.on_divider_hex_typed(|hex| with_controller(|c| c.divider_hex_typed(&hex)));
+    ui.on_divider_dialog_answer(|ok| with_controller(|c| c.divider_dialog_answer(ok)));
+    ui.on_library_import(|| with_controller(|c| c.import_library()));
+    ui.on_library_export(|| with_controller(|c| c.export_library()));
+    ui.on_library_clear(|| with_controller(|c| c.clear_library()));
+    ui.on_category_create(|name| with_controller(|c| c.create_category(&name)));
+    ui.on_category_rename(|id| with_controller(|c| c.rename_category(i64::from(id))));
+    ui.on_category_delete(|id| with_controller(|c| c.delete_category(i64::from(id))));
+    ui.on_category_dialog_answer(|ok| with_controller(|c| c.category_dialog_answer(ok)));
+    ui.on_conflict_answer(|choice| with_controller(|c| c.conflict_answer(choice)));
+    ui.on_confirm_answer(|confirmed| with_controller(|c| c.confirm_answer(confirmed)));
+    ui.on_name_dialog_answer(|ok| with_controller(|c| c.name_dialog_answer(ok)));
+    with_controller(|c| c.start_library());
     ui.on_quit_requested(|| {
         let mut quit = false;
         with_controller(|c| quit = c.quit());
@@ -207,4 +286,80 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.run().context("the window closed unexpectedly")?;
     CONTROLLER.with(|cell| *cell.borrow_mut() = None);
     Ok(())
+}
+
+/// Connects the slide editor's callbacks (the `Editor` global in
+/// `ui/editor.slint`) to the controller.
+fn wire_editor(ui: &AppWindow) {
+    use controller::{ColorTarget, Reorder};
+    fn index(value: i32) -> usize {
+        usize::try_from(value).unwrap_or_default()
+    }
+    let editor = ui.global::<Editor>();
+    editor.on_opened(|| with_controller(|c| c.editor_opened()));
+    editor.on_select_slide(|slide| with_controller(|c| c.editor_select_slide(index(slide))));
+    editor.on_copy(|| with_controller(|c| c.editor_copy()));
+    editor.on_paste(|| with_controller(|c| c.editor_paste()));
+    editor.on_duplicate(|| with_controller(|c| c.editor_duplicate()));
+    editor.on_delete_selection(|| with_controller(|c| c.editor_delete()));
+    editor.on_undo(|| with_controller(|c| c.undo()));
+    editor.on_redo(|| with_controller(|c| c.redo()));
+    editor.on_slide_action(|action, slide| {
+        if let Some(action) = controller::SlideAction::from_index(action) {
+            with_controller(|c| c.editor_slide_action(action, slide));
+        }
+    });
+    editor.on_canvas_resized(|width, height| {
+        with_controller(|c| c.editor_canvas_resized(width, height))
+    });
+    editor.on_select_element(|element| with_controller(|c| c.editor_select_element(element)));
+    editor
+        .on_toggle_element(|element| with_controller(|c| c.editor_toggle_element(index(element))));
+    editor.on_select_in_rect(|x1, y1, x2, y2, add| {
+        with_controller(|c| c.editor_select_in_rect(x1, y1, x2, y2, add))
+    });
+    editor.on_set_all_caps(|on| with_controller(|c| c.editor_set_all_caps(on)));
+    editor.on_set_deck_fade(|text| with_controller(|c| c.editor_set_deck_fade(&text)));
+    editor.on_move_element(|element, x, y| {
+        with_controller(|c| c.editor_move_element(index(element), x, y))
+    });
+    editor.on_resize_element(|element, x, y, width, height| {
+        with_controller(|c| c.editor_resize_element(index(element), x, y, width, height))
+    });
+    editor.on_finish_change(|| with_controller(|c| c.editor_finish_change()));
+    editor.on_start_typing(|element| with_controller(|c| c.editor_start_typing(index(element))));
+    editor.on_text_edited(|element, text| {
+        with_controller(|c| c.editor_text_edited(index(element), &text))
+    });
+    editor.on_stop_typing(|| with_controller(|c| c.editor_stop_typing()));
+    editor.on_add_element(|kind| with_controller(|c| c.editor_add_element(kind)));
+    editor.on_delete_element(|| with_controller(|c| c.editor_delete_element()));
+    editor.on_reorder(|action| {
+        if let Some(reorder) = Reorder::from_index(action) {
+            with_controller(|c| c.editor_reorder(reorder));
+        }
+    });
+    editor.on_search_fonts(|query| with_controller(|c| c.editor_search_fonts(&query)));
+    editor.on_set_font(|family| with_controller(|c| c.editor_set_font(&family)));
+    editor.on_set_font_size(|size| with_controller(|c| c.editor_set_font_size(size)));
+    editor.on_set_autosize(|on| with_controller(|c| c.editor_set_autosize(on)));
+    editor.on_set_weight(|weight| with_controller(|c| c.editor_set_weight(weight)));
+    editor.on_set_italic(|on| with_controller(|c| c.editor_set_italic(on)));
+    editor.on_set_underline(|on| with_controller(|c| c.editor_set_underline(on)));
+    editor.on_set_strikethrough(|on| with_controller(|c| c.editor_set_strikethrough(on)));
+    editor.on_set_alignment(|alignment| with_controller(|c| c.editor_set_alignment(alignment)));
+    editor.on_set_color(|target, color| {
+        if let Some(target) = ColorTarget::from_index(target) {
+            with_controller(|c| c.editor_set_color(target, color));
+        }
+    });
+    editor.on_set_color_hex(|target, hex| {
+        if let Some(target) = ColorTarget::from_index(target) {
+            with_controller(|c| c.editor_set_color_hex(target, &hex));
+        }
+    });
+    editor.on_set_stroke_width(|width| with_controller(|c| c.editor_set_stroke_width(width)));
+    editor.on_set_stroke_style(|style| with_controller(|c| c.editor_set_stroke_style(style)));
+    editor.on_set_corner_radius(|radius| with_controller(|c| c.editor_set_corner_radius(radius)));
+    editor.on_set_slide_size(|preset| with_controller(|c| c.editor_set_slide_size(index(preset))));
 }

@@ -18,7 +18,7 @@ The core of the app: content on screens, smoothly.
 | Status | Feature | Phase |
 |---|---|---|
 | ✅ | Show a text slide fullscreen on a chosen display | P1 |
-| ✅ | Auto-fit text: shrink to fit the slide, with min/max sizes | P1 |
+| ✅ | Auto-fit text: shrink to fit the slide, with min/max sizes (now the per-box Autosize option, ADR-0010) | P1 |
 | ✅ | Next / previous slide from the keyboard | P1 |
 | ✅ | Crossfade transition between slides (configurable length, can be set to cut) | P1 |
 | 🚧 | Steady 60 fps transitions on low-end hardware (smooth on Apple Silicon; reference hardware is checked before the first public release) | P1 |
@@ -30,7 +30,12 @@ The core of the app: content on screens, smoothly.
 | ✅ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
 | ✅ | Remember display assignments between launches | P2 |
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0007) | P3 |
-| ⬜ | Text styling: font, size, color, alignment, outline, shadow | P8 |
+| ✅ | Text styling per text box: font, size or Autosize (fill the box), colour with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0009, ADR-0010, ADR-0013) | P4 |
+| ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans | P4 |
+| ✅ | An aspect ratio (16:9, 16:10, 4:3) and fade time per deck; other screen shapes get black bars (ADR-0013) | P4 |
+| ✅ | Settings → Deck: the aspect ratio and fade time new decks start with | P4 |
+| ⬜ | Text outline and shadow | P8 |
+| ⬜ | Embed system fonts in `.opp` files, so a presentation looks the same on another computer | Future |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |
 | ⬜ | Per-screen looks (e.g. the stage screen shows text only) | Future |
 | ⬜ | Macros: user-programmed actions in the Show sidebar, including clear and black | Future |
@@ -55,16 +60,22 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Audio-only playback (walk-in music) | Future |
 | ⬜ | Live camera / capture card input | Future |
 
-## 3. Song library
+## 3. Deck library
 
 | Status | Feature | Phase |
 |---|---|---|
-| ⬜ | Songs stored as plain, human-readable files, one per song | P4 |
-| ⬜ | SQLite index for instant startup and search (rebuildable from files) | P4 |
-| ⬜ | Full-text search across titles and lyrics | P4 |
-| ⬜ | Song metadata: title, authors, copyright, CCLI number | P4 |
-| ⬜ | Sections (Verse 1, Chorus, Bridge…) and arrangements (the order sections are sung in) | P4 |
-| ⬜ | Library location chosen by the user (so it can sit in a folder they back up) | P4 |
+| ✅ | One library in the app's local database (SQLite), with all other local data (ADR-0008) | P4 |
+| ✅ | Full-text search across titles and lyrics, as you type | P4 |
+| ✅ | Categories (one per deck), filtered in the sidebar and managed in Settings | P4 |
+| ✅ | Library sidebar on the Show tab that expands and collapses; click to open a deck; right-click to add it to the presentation | P4 |
+| ✅ | Open a library deck to view and edit it; rename it; change its category; delete it | P4 |
+| ✅ | Add decks from a presentation to the library (⋯ → Add to Library on each item) | P4 |
+| ✅ | Same title asks: Overwrite / Keep both / Skip | P4 |
+| ✅ | Clear the library; export and import whole libraries (`.oplib`) | P4 |
+| ⬜ | Song metadata: title, authors, copyright, CCLI number | Future |
+| ⬜ | Sections (Verse 1, Chorus, Bridge…) and arrangements (the order sections are sung in) | Future |
+| ⬜ | Choose where the library database is stored (so it can sit in a folder that's backed up) | Future |
+| ⬜ | Automatic library backups | Future |
 | ⬜ | Show CCLI license info on the first or last slide | Future |
 | ⬜ | Song usage log for CCLI reporting (local only, exportable) | Future |
 
@@ -72,12 +83,23 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature | Phase |
 |---|---|---|
-| ⬜ | Create a song by pasting lyrics; blank lines split them into slides | P4 |
-| ⬜ | Edit slide text inline | P4 |
-| ⬜ | Label sections and reorder arrangements | P4 |
-| ⬜ | Undo / redo | P4 |
-| ⬜ | Themes: reusable text style + background, applied per song or slide | P8 |
-| ⬜ | Free-form slide layouts (multiple text boxes, shapes, images) | Future |
+| ⬜ | Create a deck by pasting lyrics; blank lines split them into slides | Future |
+| ✅ | Slide editor (Edit tab): add elements (text boxes, rectangles), type on the slide, move, resize, restyle, reorder layers and delete them | P4 |
+| ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline colour, corner radius | P4 |
+| ✅ | Select several elements (⌘-click or drag a box) to move them together and change their common settings | P4 |
+| ✅ | Colour wheel with brightness and opacity, and hex codes (`#RRGGBB` / `#RRGGBBAA`) | P4 |
+| ✅ | Editing a library deck saves it to the library | P4 |
+| ✅ | ⋯ menu on presentation items: Rename, Add to library, Remove | P4 |
+| ✅ | Sidebar tabs: Library, Playlist (decks and dividers in order; click to scroll there; + adds a deck or a divider; right-click to rename or delete; Enter renames in place; drag to reorder), Reflow (coming later) | P4 |
+| ✅ | Select several slides in the Show grid (Shift-click, ⌘-click) and copy, paste, duplicate or delete them | P4 |
+| ✅ | Dividers: full-width bars with large text and a colour, to split a playlist into sections | P4 |
+| ⬜ | Label sections and reorder arrangements | Future |
+| ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
+| ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides | P4 |
+| ⬜ | Themes: reusable text style + background, applied per deck or slide | P8 |
+| ⬜ | More shapes (ellipse, line) and images on slides | Future |
+| ⬜ | Reorder slides by dragging | P5 |
+| ⬜ | Reflow (sidebar tab) | Future |
 | ⬜ | Web interface for editing and downloading presentations | Future |
 
 ## 5. Running a service
@@ -87,7 +109,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Operator window: slide grid with live previews; click a slide to show it | P3 |
 | ✅ | Preview vs. live indicator on the current slide | P3 |
 | ✅ | Keyboard shortcuts for everything that matters live | P3 |
-| ⬜ | Playlists / service order: songs, media and blank slides in order | P5 |
+| ⬜ | Playlists / service order: decks, media and blank slides in order | P5 |
 | ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) | P3 |
 | ⬜ | Move through a whole service with the keyboard alone | P5 |
 | ⬜ | Messages / announcements overlay | Future |

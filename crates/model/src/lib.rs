@@ -1,6 +1,6 @@
 //! # OpenPresenter model
 //!
-//! The plain data types everything else is built on: songs, slides,
+//! The plain data types everything else is built on: decks, slides,
 //! sections, arrangements and (later) themes.
 //!
 //! ## Boundaries
@@ -10,52 +10,608 @@
 //!
 //! ## Status
 //!
-//! - Phase 1: a text-only [`Slide`] and [`slides_from_text`], which splits
-//!   plain text into slides.
-//! - Phase 3: a [`Presentation`] is a list of [`Item`]s (such as songs), each
+//! - Phase 1: [`slides_from_text`], which splits plain text into slides.
+//! - Phase 3: a [`Presentation`] is a list of [`Item`]s (such as decks), each
 //!   with its slides.
+//! - Phase 4: the library: a [`LibraryDeck`] has a title, a category and
+//!   slides; a whole [`Library`] is what `.oplib` files hold (ADR-0008).
+//!   Slides are made of [`Element`]s (styled [`TextBox`]es and
+//!   [`Rectangle`]s), laid out on a [`SlideSize`] chosen per presentation
+//!   and per library deck (ADR-0009, ADR-0010).
 //!
 //! ## Changing these types changes the file format
 //!
-//! [`Presentation`], [`Item`] and [`Slide`] are saved in `.opp` files with
-//! `postcard`, which stores no field names (ADR-0006). Adding, removing or
+//! [`Presentation`], [`Item`] and [`Slide`] are saved in `.opp` files, and
+//! [`Library`] and [`LibraryDeck`] in `.oplib` files, with `postcard`, which
+//! stores no field names (ADR-0006, ADR-0008). Adding, removing or
 //! reordering a field changes the format: bump the `.opp` format version and
 //! add code that converts older files. They are also sent over the protocol
 //! (ADR-0005), so the protocol version must be bumped too.
 
 use serde::{Deserialize, Serialize};
 
-/// One slide: the text shown on screen at a time.
+/// The font used when none is chosen. It is bundled with the app, so it is
+/// always available (ADR-0009).
+pub const DEFAULT_FONT_FAMILY: &str = "Noto Sans";
+
+/// How long the fade into a slide takes when its deck doesn't set one,
+/// in milliseconds.
+pub const DEFAULT_FADE_MS: u32 = 500;
+
+/// The longest fade a deck can set, in milliseconds.
+pub const MAX_FADE_MS: u32 = 10_000;
+
+/// Empty space kept around a new full-slide text box, as a fraction of the
+/// slide's width (left and right) and height (top and bottom).
+const DEFAULT_MARGIN_FRACTION: f64 = 0.05;
+
+/// Font size of a new text box, as a fraction of the slide height. With
+/// shrink to fit on, longer text is drawn smaller.
+const DEFAULT_FONT_FRACTION: f64 = 0.10;
+
+/// The size slides are designed at, in slide pixels (ADR-0009).
 ///
-/// In Phase 1 a slide is only text. Lines are separated by `\n`. Styling,
-/// backgrounds and sections come in later phases.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct Slide {
-    /// The text on the slide. May contain `\n` line breaks. Never starts or
-    /// ends with a blank line when built by [`slides_from_text`].
-    pub text: String,
+/// Each presentation and library deck has one. Text box positions and font
+/// sizes are in these pixels; a screen of another size scales the slide,
+/// and a screen of another shape shows black bars.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct SlideSize {
+    /// Width in slide pixels.
+    pub width: u32,
+    /// Height in slide pixels.
+    pub height: u32,
 }
 
-impl Slide {
-    /// Creates a slide with the given text.
-    pub fn new(text: impl Into<String>) -> Self {
-        Self { text: text.into() }
+impl SlideSize {
+    /// 16:9, the default.
+    pub const WIDESCREEN: Self = Self {
+        width: 1920,
+        height: 1080,
+    };
+    /// 16:10.
+    pub const WIDE: Self = Self {
+        width: 1920,
+        height: 1200,
+    };
+    /// 4:3, for older projectors.
+    pub const STANDARD: Self = Self {
+        width: 1440,
+        height: 1080,
+    };
+    /// The sizes the editor offers, with their names.
+    pub const PRESETS: [(&'static str, Self); 3] = [
+        ("16:9", Self::WIDESCREEN),
+        ("16:10", Self::WIDE),
+        ("4:3", Self::STANDARD),
+    ];
+}
+
+impl Default for SlideSize {
+    fn default() -> Self {
+        Self::WIDESCREEN
     }
 }
 
-/// A named group of slides in a presentation, such as one song.
+/// A colour with opacity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Color {
+    /// Red, 0–255.
+    pub red: u8,
+    /// Green, 0–255.
+    pub green: u8,
+    /// Blue, 0–255.
+    pub blue: u8,
+    /// Opacity, 0 (invisible) to 255 (solid).
+    pub alpha: u8,
+}
+
+impl Color {
+    /// Solid white, the default text colour.
+    pub const WHITE: Self = Self::rgb(0xFF, 0xFF, 0xFF);
+    /// Solid black.
+    pub const BLACK: Self = Self::rgb(0, 0, 0);
+
+    /// A solid colour from its red, green and blue parts.
+    pub const fn rgb(red: u8, green: u8, blue: u8) -> Self {
+        Self::rgba(red, green, blue, 0xFF)
+    }
+
+    /// A colour from its red, green, blue and opacity parts.
+    pub const fn rgba(red: u8, green: u8, blue: u8, alpha: u8) -> Self {
+        Self {
+            red,
+            green,
+            blue,
+            alpha,
+        }
+    }
+
+    /// Fully transparent: no colour at all.
+    pub const fn transparent() -> Self {
+        Self::rgba(0, 0, 0, 0)
+    }
+
+    /// Solid white (a function, for serde defaults).
+    pub const fn white() -> Self {
+        Self::WHITE
+    }
+
+    /// The colour as `#RRGGBB`, or `#RRGGBBAA` when it isn't solid.
+    pub fn to_hex(self) -> String {
+        let rgb = format!("#{:02X}{:02X}{:02X}", self.red, self.green, self.blue);
+        if self.alpha == 0xFF {
+            rgb
+        } else {
+            format!("{rgb}{:02X}", self.alpha)
+        }
+    }
+
+    /// Reads `#RRGGBB` or `#RRGGBBAA` (the `#` is optional, any capitals,
+    /// spaces around it allowed). `None` for anything else.
+    pub fn from_hex(text: &str) -> Option<Self> {
+        let digits = text.trim().trim_start_matches('#');
+        if !matches!(digits.len(), 6 | 8) || !digits.chars().all(|digit| digit.is_ascii_hexdigit())
+        {
+            return None;
+        }
+        let part = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16).ok();
+        let alpha = if digits.len() == 8 { part(6)? } else { 0xFF };
+        Some(Self::rgba(part(0)?, part(2)?, part(4)?, alpha))
+    }
+}
+
+/// Where an element sits on its slide, in slide pixels from the slide's
+/// top-left corner. An element may reach past the slide's edges.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Frame {
+    /// Left edge.
+    pub x: i32,
+    /// Top edge.
+    pub y: i32,
+    /// Width (at least 1).
+    pub width: u32,
+    /// Height (at least 1).
+    pub height: u32,
+}
+
+impl Frame {
+    /// A frame of `width` x `height` centred on a slide of `size`.
+    pub fn centered(size: SlideSize, width: u32, height: u32) -> Self {
+        Self {
+            x: (i64::from(size.width) - i64::from(width)) as i32 / 2,
+            y: (i64::from(size.height) - i64::from(height)) as i32 / 2,
+            width: width.max(1),
+            height: height.max(1),
+        }
+    }
+
+    /// The frame stretched by `scale_x` and `scale_y`.
+    fn scaled(self, scale_x: f64, scale_y: f64) -> Self {
+        Self {
+            x: (f64::from(self.x) * scale_x).round() as i32,
+            y: (f64::from(self.y) * scale_y).round() as i32,
+            width: ((f64::from(self.width) * scale_x).round() as u32).max(1),
+            height: ((f64::from(self.height) * scale_y).round() as u32).max(1),
+        }
+    }
+}
+
+/// How the lines of a text box line up across it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum TextAlignment {
+    /// Lines start at the left edge.
+    Left,
+    /// Lines are centred.
+    #[default]
+    Center,
+    /// Lines end at the right edge.
+    Right,
+    /// Wrapped lines are stretched to both edges (the last line of each
+    /// paragraph starts at the left).
+    Justify,
+}
+
+/// How a text box's text looks. It applies to the whole box.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct TextStyle {
+    /// Font family name, such as "Noto Sans". A family that isn't
+    /// installed is drawn in [`DEFAULT_FONT_FAMILY`].
+    pub font_family: String,
+    /// Font size in slide pixels. Not used while
+    /// [`autosize`](Self::autosize) is on.
+    pub font_size: u32,
+    /// Size the text automatically to fill the box: as large as it can be
+    /// while still fitting.
+    pub autosize: bool,
+    /// Font weight, 100 (thin) to 900 (black); 400 is regular, 700 bold.
+    pub weight: u16,
+    /// Italic.
+    pub italic: bool,
+    /// Underlined.
+    pub underline: bool,
+    /// Struck through.
+    pub strikethrough: bool,
+    /// Text colour.
+    pub color: Color,
+    /// Line alignment. Text is always centred top to bottom.
+    pub alignment: TextAlignment,
+    /// Show the text in capitals (what's typed is kept as typed).
+    #[serde(default)]
+    pub all_caps: bool,
+}
+
+impl TextStyle {
+    /// The style of new text boxes on slides of `size`: Noto Sans, regular,
+    /// solid white, centred, 10% of the slide height, Autosize off.
+    pub fn default_for(size: SlideSize) -> Self {
+        Self {
+            font_family: DEFAULT_FONT_FAMILY.to_string(),
+            font_size: ((f64::from(size.height) * DEFAULT_FONT_FRACTION).round() as u32).max(1),
+            autosize: false,
+            weight: 400,
+            italic: false,
+            underline: false,
+            strikethrough: false,
+            color: Color::WHITE,
+            alignment: TextAlignment::Center,
+            all_caps: false,
+        }
+    }
+}
+
+/// A box of text on a slide.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct TextBox {
+    /// Where the box is.
+    pub frame: Frame,
+    /// The text. May contain `\n` line breaks.
+    pub text: String,
+    /// How the text looks.
+    pub style: TextStyle,
+    /// Background colour (fully transparent for none).
+    #[serde(default = "Color::transparent")]
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline. Drawn inside the
+    /// frame.
+    #[serde(default)]
+    pub stroke_width: u32,
+    /// Outline pattern.
+    #[serde(default)]
+    pub stroke_style: StrokeStyle,
+    /// Outline colour.
+    #[serde(default = "Color::white")]
+    pub stroke_color: Color,
+    /// Corner radius of the background and outline, in slide pixels.
+    #[serde(default)]
+    pub corner_radius: u32,
+}
+
+impl TextBox {
+    /// A box filling a slide of `size` inside a 5% margin, in the default
+    /// style. Text imports make one per slide.
+    pub fn filling(size: SlideSize, text: impl Into<String>) -> Self {
+        let margin_x = (f64::from(size.width) * DEFAULT_MARGIN_FRACTION).round() as u32;
+        let margin_y = (f64::from(size.height) * DEFAULT_MARGIN_FRACTION).round() as u32;
+        Self {
+            frame: Frame {
+                x: margin_x as i32,
+                y: margin_y as i32,
+                width: size.width.saturating_sub(2 * margin_x).max(1),
+                height: size.height.saturating_sub(2 * margin_y).max(1),
+            },
+            text: text.into(),
+            style: TextStyle::default_for(size),
+            fill: Color::transparent(),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            corner_radius: 0,
+        }
+    }
+
+    /// The text as drawn: in capitals if the style says so.
+    pub fn shown_text(&self) -> std::borrow::Cow<'_, str> {
+        if self.style.all_caps {
+            std::borrow::Cow::Owned(self.text.to_uppercase())
+        } else {
+            std::borrow::Cow::Borrowed(&self.text)
+        }
+    }
+}
+
+/// How a rectangle's outline is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum StrokeStyle {
+    /// A continuous line.
+    #[default]
+    Solid,
+    /// Dashes.
+    Dashed,
+    /// Dots.
+    Dotted,
+}
+
+/// A rectangle on a slide, optionally with rounded corners.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Rectangle {
+    /// Where the rectangle is.
+    pub frame: Frame,
+    /// Fill colour (fully transparent for no fill).
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline. The outline is
+    /// drawn inside the frame.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline colour.
+    pub stroke_color: Color,
+    /// Corner radius in slide pixels; 0 for square corners.
+    pub corner_radius: u32,
+}
+
+impl Rectangle {
+    /// A new rectangle in the middle of a slide of `size`: 40% x 30% of
+    /// the slide, filled with the logo blue, no outline, square corners.
+    pub fn new_on(size: SlideSize) -> Self {
+        Self {
+            frame: Frame::centered(size, size.width * 2 / 5, size.height * 3 / 10),
+            fill: Color::rgb(0x3B, 0x6B, 0xFF),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            corner_radius: 0,
+        }
+    }
+}
+
+/// The background and outline settings every element has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Outline {
+    /// Fill (background) colour.
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for none.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline colour.
+    pub stroke_color: Color,
+    /// Corner radius in slide pixels.
+    pub corner_radius: u32,
+}
+
+/// Something on a slide.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Element {
+    /// A box of text.
+    Text(TextBox),
+    /// A rectangle.
+    Rectangle(Rectangle),
+}
+
+impl Element {
+    /// Where the element is.
+    pub fn frame(&self) -> &Frame {
+        match self {
+            Self::Text(text_box) => &text_box.frame,
+            Self::Rectangle(rectangle) => &rectangle.frame,
+        }
+    }
+
+    /// Where the element is, to change it.
+    pub fn frame_mut(&mut self) -> &mut Frame {
+        match self {
+            Self::Text(text_box) => &mut text_box.frame,
+            Self::Rectangle(rectangle) => &mut rectangle.frame,
+        }
+    }
+
+    /// The element's background and outline.
+    pub fn outline(&self) -> Outline {
+        match self {
+            Self::Text(text_box) => Outline {
+                fill: text_box.fill,
+                stroke_width: text_box.stroke_width,
+                stroke_style: text_box.stroke_style,
+                stroke_color: text_box.stroke_color,
+                corner_radius: text_box.corner_radius,
+            },
+            Self::Rectangle(rectangle) => Outline {
+                fill: rectangle.fill,
+                stroke_width: rectangle.stroke_width,
+                stroke_style: rectangle.stroke_style,
+                stroke_color: rectangle.stroke_color,
+                corner_radius: rectangle.corner_radius,
+            },
+        }
+    }
+
+    /// Changes the element's background and outline.
+    pub fn set_outline(&mut self, outline: Outline) {
+        let Outline {
+            fill,
+            stroke_width,
+            stroke_style,
+            stroke_color,
+            corner_radius,
+        } = outline;
+        match self {
+            Self::Text(text_box) => {
+                text_box.fill = fill;
+                text_box.stroke_width = stroke_width;
+                text_box.stroke_style = stroke_style;
+                text_box.stroke_color = stroke_color;
+                text_box.corner_radius = corner_radius;
+            }
+            Self::Rectangle(rectangle) => {
+                rectangle.fill = fill;
+                rectangle.stroke_width = stroke_width;
+                rectangle.stroke_style = stroke_style;
+                rectangle.stroke_color = stroke_color;
+                rectangle.corner_radius = corner_radius;
+            }
+        }
+    }
+
+    /// The element stretched by `scale_x` and `scale_y`; sizes that aren't
+    /// tied to a direction (font size, outline, corners) follow `scale`.
+    fn scaled(&self, scale_x: f64, scale_y: f64, scale: f64) -> Self {
+        let by = |value: u32| (f64::from(value) * scale).round() as u32;
+        match self {
+            Self::Text(text_box) => Self::Text(TextBox {
+                frame: text_box.frame.scaled(scale_x, scale_y),
+                style: TextStyle {
+                    font_size: by(text_box.style.font_size).max(1),
+                    ..text_box.style.clone()
+                },
+                stroke_width: by(text_box.stroke_width),
+                corner_radius: by(text_box.corner_radius),
+                ..text_box.clone()
+            }),
+            Self::Rectangle(rectangle) => Self::Rectangle(Rectangle {
+                frame: rectangle.frame.scaled(scale_x, scale_y),
+                stroke_width: by(rectangle.stroke_width),
+                corner_radius: by(rectangle.corner_radius),
+                ..rectangle.clone()
+            }),
+        }
+    }
+}
+
+/// One slide: what is shown on screen at a time.
+///
+/// A slide is a list of [`Element`]s on black, drawn in order: later
+/// elements are on top. Backgrounds, images and video come in later phases.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct Slide {
+    /// The slide's elements, back to front.
+    pub elements: Vec<Element>,
+}
+
+impl Slide {
+    /// A blank slide of `size`: one empty text box filling it, ready to
+    /// type into.
+    pub fn blank(size: SlideSize) -> Self {
+        Self::from_text("", size)
+    }
+
+    /// A slide with `text` in one box that fills a slide of `size`.
+    pub fn from_text(text: impl Into<String>, size: SlideSize) -> Self {
+        Self {
+            elements: vec![Element::Text(TextBox::filling(size, text))],
+        }
+    }
+
+    /// The slide's text boxes, back to front.
+    pub fn text_boxes(&self) -> impl Iterator<Item = &TextBox> {
+        self.elements.iter().filter_map(|element| match element {
+            Element::Text(text_box) => Some(text_box),
+            Element::Rectangle(_) => None,
+        })
+    }
+
+    /// All the slide's text, box after box, separated by line breaks. Used
+    /// for search and for labels where there is no image yet.
+    pub fn text(&self) -> String {
+        self.text_boxes()
+            .map(|text_box| text_box.text.as_str())
+            .filter(|text| !text.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// The slide as it should look on slides of size `to`, when it was made
+    /// for `from`: positions and sizes are stretched to match, and font
+    /// sizes, outlines and corners follow the smaller of the two stretches
+    /// so text still fits.
+    pub fn scaled(&self, from: SlideSize, to: SlideSize) -> Self {
+        if from == to || from.width == 0 || from.height == 0 {
+            return self.clone();
+        }
+        let scale_x = f64::from(to.width) / f64::from(from.width);
+        let scale_y = f64::from(to.height) / f64::from(from.height);
+        let scale = scale_x.min(scale_y);
+        Self {
+            elements: self
+                .elements
+                .iter()
+                .map(|element| element.scaled(scale_x, scale_y, scale))
+                .collect(),
+        }
+    }
+}
+
+/// One entry of a presentation (playlist): a deck, or a divider.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Item {
-    /// Name shown above the item's slides, such as the song title.
+    /// The deck's title, or the divider's text.
     pub title: String,
-    /// The item's slides, in order.
+    /// The item's slides, in order. A divider has none.
     pub slides: Vec<Slide>,
+    /// Deck or divider.
+    pub kind: ItemKind,
+    /// The size the deck's slides are designed at (ADR-0013). Each deck
+    /// has its own; a screen of another shape shows black bars.
+    pub slide_size: SlideSize,
+    /// How long the fade into one of this deck's slides takes, in
+    /// milliseconds; `None` for [`DEFAULT_FADE_MS`].
+    pub fade_ms: Option<u32>,
+}
+
+/// What an [`Item`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum ItemKind {
+    /// A deck (or any group of slides).
+    #[default]
+    Deck,
+    /// A divider: a coloured bar with large text that splits the playlist
+    /// into sections. It has no slides and never goes live.
+    Divider {
+        /// The bar's colour.
+        color: Color,
+    },
+}
+
+impl Item {
+    /// A deck with these slides, made for slides of `slide_size`, with the
+    /// default fade.
+    pub fn deck(title: impl Into<String>, slide_size: SlideSize, slides: Vec<Slide>) -> Self {
+        Self {
+            title: title.into(),
+            slides,
+            kind: ItemKind::Deck,
+            slide_size,
+            fade_ms: None,
+        }
+    }
+
+    /// A divider with this text and bar colour.
+    pub fn divider(title: impl Into<String>, color: Color) -> Self {
+        Self {
+            title: title.into(),
+            slides: Vec::new(),
+            kind: ItemKind::Divider { color },
+            slide_size: SlideSize::default(),
+            fade_ms: None,
+        }
+    }
+
+    /// The fade into this deck's slides, in milliseconds.
+    pub fn fade(&self) -> u32 {
+        self.fade_ms.unwrap_or(DEFAULT_FADE_MS).min(MAX_FADE_MS)
+    }
+
+    /// True for a divider.
+    pub fn is_divider(&self) -> bool {
+        matches!(self.kind, ItemKind::Divider { .. })
+    }
 }
 
 /// A whole presentation, such as a Sunday service: items in order.
 ///
 /// Self-contained by design: everything needed to show it is inside, so a
-/// saved `.opp` file can be copied to another computer.
+/// saved `.opp` file can be copied to another computer. (Fonts are the
+/// exception: a system font missing on the other computer is drawn in
+/// [`DEFAULT_FONT_FAMILY`].)
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Presentation {
     /// Items in running order.
@@ -69,19 +625,112 @@ impl Presentation {
         self.items.iter().flat_map(|item| &item.slides)
     }
 
+    /// Every slide with the deck it belongs to, in running order.
+    pub fn slides_with_decks(&self) -> impl Iterator<Item = (&Slide, &Item)> {
+        self.items
+            .iter()
+            .flat_map(|item| item.slides.iter().map(move |slide| (slide, item)))
+    }
+
     /// Total number of slides across all items.
     pub fn slide_count(&self) -> usize {
         self.items.iter().map(|item| item.slides.len()).sum()
     }
 }
 
-/// Splits plain text into slides. One or more blank lines start a new slide.
+/// A deck in the library (ADR-0008).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct LibraryDeck {
+    /// Deck title. Two decks whose [`title_key`]s match count as the same
+    /// deck.
+    pub title: String,
+    /// Category name, or `None` for no category.
+    pub category: Option<String>,
+    /// The size the deck's slides are designed at.
+    pub slide_size: SlideSize,
+    /// The deck's slides, in order.
+    pub slides: Vec<Slide>,
+    /// The deck's fade time in milliseconds, or `None` for the default.
+    pub fade_ms: Option<u32>,
+}
+
+impl LibraryDeck {
+    /// The deck as a presentation item, with its own slide size and fade
+    /// (its category isn't part of it).
+    pub fn to_item(&self) -> Item {
+        Item {
+            title: self.title.clone(),
+            kind: ItemKind::Deck,
+            slides: self.slides.clone(),
+            slide_size: self.slide_size,
+            fade_ms: self.fade_ms,
+        }
+    }
+
+    /// A presentation item as a library deck (no category yet). `None` for
+    /// a divider.
+    pub fn from_item(item: &Item) -> Option<Self> {
+        (!item.is_divider()).then(|| Self {
+            title: item.title.clone(),
+            category: None,
+            slide_size: item.slide_size,
+            slides: item.slides.clone(),
+            fade_ms: item.fade_ms,
+        })
+    }
+}
+
+/// A whole library, as exported to and imported from `.oplib` files.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Library {
+    /// Every category, including empty ones.
+    pub categories: Vec<String>,
+    /// Every deck.
+    pub decks: Vec<LibraryDeck>,
+}
+
+/// The title for a duplicate of `title`: `Title [1]`, or the next number
+/// for which `taken` is false. Duplicating `Title [1]` gives `Title [2]`
+/// (not `Title [1] [1]`).
+pub fn duplicate_title(title: &str, taken: impl Fn(&str) -> bool) -> String {
+    let title = title.trim();
+    let base = match title
+        .strip_suffix(']')
+        .and_then(|rest| rest.rsplit_once(" ["))
+    {
+        Some((base, number))
+            if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) =>
+        {
+            base
+        }
+        _ => title,
+    };
+    (1..)
+        .map(|number| format!("{base} [{number}]"))
+        .find(|candidate| !taken(candidate))
+        .unwrap_or_else(|| format!("{base} [1]"))
+}
+
+/// The form of a title used to decide whether two decks are the same:
+/// lowercase, with runs of spaces collapsed and the ends trimmed. "Amazing
+/// Grace" and " amazing   grace" give the same key.
+pub fn title_key(title: &str) -> String {
+    title
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// Splits plain text into slides of `size`, each with one text box that
+/// fills the slide (see [`TextBox::filling`]). One or more blank lines start
+/// a new slide.
 ///
 /// - A line that contains only whitespace counts as blank.
 /// - Both `\n` and `\r\n` line endings are accepted (files saved on Windows).
 /// - Trailing whitespace is removed from each line; leading whitespace is kept.
 /// - Text with no non-blank lines gives no slides.
-pub fn slides_from_text(text: &str) -> Vec<Slide> {
+pub fn slides_from_text(text: &str, size: SlideSize) -> Vec<Slide> {
     let mut slides = Vec::new();
     let mut current = String::new();
 
@@ -89,7 +738,7 @@ pub fn slides_from_text(text: &str) -> Vec<Slide> {
         let line = line.trim_end();
         if line.is_empty() {
             if !current.is_empty() {
-                slides.push(Slide::new(std::mem::take(&mut current)));
+                slides.push(Slide::from_text(std::mem::take(&mut current), size));
             }
             continue;
         }
@@ -99,7 +748,7 @@ pub fn slides_from_text(text: &str) -> Vec<Slide> {
         current.push_str(line);
     }
     if !current.is_empty() {
-        slides.push(Slide::new(current));
+        slides.push(Slide::from_text(current, size));
     }
     slides
 }
@@ -109,9 +758,9 @@ mod tests {
     use super::*;
 
     fn texts(input: &str) -> Vec<String> {
-        slides_from_text(input)
+        slides_from_text(input, SlideSize::default())
             .into_iter()
-            .map(|slide| slide.text)
+            .map(|slide| slide.text())
             .collect()
     }
 
@@ -153,30 +802,210 @@ mod tests {
 
     #[test]
     fn presentation_counts_slides_across_items_in_order() {
+        let size = SlideSize::default();
         let presentation = Presentation {
             items: vec![
-                Item {
-                    title: "Welcome".into(),
-                    slides: vec![Slide::new("Hello")],
-                },
-                Item {
-                    title: "Amazing Grace".into(),
-                    slides: slides_from_text("Verse 1\n\nVerse 2"),
-                },
+                Item::deck("Welcome", size, vec![Slide::from_text("Hello", size)]),
+                Item::divider("Sermon", Color::rgb(0x3B, 0x6B, 0xFF)),
+                Item::deck(
+                    "Amazing Grace",
+                    SlideSize::STANDARD,
+                    slides_from_text("Verse 1\n\nVerse 2", SlideSize::STANDARD),
+                ),
             ],
         };
         assert_eq!(presentation.slide_count(), 3);
-        let texts: Vec<&str> = presentation
-            .slides()
-            .map(|slide| slide.text.as_str())
-            .collect();
+        let texts: Vec<String> = presentation.slides().map(Slide::text).collect();
         assert_eq!(texts, ["Hello", "Verse 1", "Verse 2"]);
+        let sizes: Vec<SlideSize> = presentation
+            .slides_with_decks()
+            .map(|(_, deck)| deck.slide_size)
+            .collect();
+        assert_eq!(sizes, [size, SlideSize::STANDARD, SlideSize::STANDARD]);
         assert_eq!(Presentation::default().slide_count(), 0);
     }
 
     #[test]
+    fn duplicates_are_numbered() {
+        let taken = ["Grace", "Grace [1]", "Grace [2]"];
+        let is_taken = |title: &str| taken.contains(&title);
+        assert_eq!(duplicate_title("Hymn", is_taken), "Hymn [1]");
+        assert_eq!(duplicate_title("Grace", is_taken), "Grace [3]");
+        assert_eq!(duplicate_title("Grace [1]", is_taken), "Grace [3]");
+        assert_eq!(duplicate_title("Grace [x]", is_taken), "Grace [x] [1]");
+        assert_eq!(duplicate_title("  Psalm 23  ", |_| false), "Psalm 23 [1]");
+    }
+
+    #[test]
+    fn title_keys_ignore_case_and_extra_spaces() {
+        assert_eq!(title_key("Amazing Grace"), "amazing grace");
+        assert_eq!(title_key("  amazing\t  GRACE "), "amazing grace");
+        assert_ne!(title_key("Amazing Grace"), title_key("Amazing Grace (2)"));
+    }
+
+    #[test]
+    fn a_library_deck_becomes_an_item_with_its_size_and_fade() {
+        let size = SlideSize::STANDARD;
+        let deck = LibraryDeck {
+            title: "Deck".into(),
+            category: Some("Hymns".into()),
+            slide_size: size,
+            slides: vec![Slide::from_text("Line", size)],
+            fade_ms: Some(1200),
+        };
+        let item = deck.to_item();
+        assert_eq!(item.slide_size, size);
+        assert_eq!(item.fade(), 1200);
+        assert_eq!(item.title, "Deck");
+        let back = LibraryDeck::from_item(&item).expect("a deck");
+        assert_eq!(back.category, None);
+        assert_eq!(back.slides, deck.slides);
+        assert_eq!(back.fade_ms, Some(1200));
+        assert!(LibraryDeck::from_item(&Item::divider("x", Color::WHITE)).is_none());
+    }
+
+    #[test]
+    fn fades_default_and_are_limited() {
+        let mut item = Item::deck("Deck", SlideSize::default(), Vec::new());
+        assert_eq!(item.fade(), DEFAULT_FADE_MS);
+        item.fade_ms = Some(99_999);
+        assert_eq!(item.fade(), MAX_FADE_MS);
+    }
+
+    #[test]
+    fn all_caps_shows_capitals_and_keeps_the_typed_text() {
+        let mut text_box = TextBox::filling(SlideSize::default(), "Amazing grace");
+        assert_eq!(text_box.shown_text(), "Amazing grace");
+        text_box.style.all_caps = true;
+        assert_eq!(text_box.shown_text(), "AMAZING GRACE");
+        assert_eq!(text_box.text, "Amazing grace");
+    }
+
+    #[test]
+    fn every_element_has_an_outline() {
+        let size = SlideSize::default();
+        let mut text = Element::Text(TextBox::filling(size, "x"));
+        assert_eq!(text.outline().fill, Color::transparent());
+        let outline = Outline {
+            fill: Color::rgb(1, 2, 3),
+            stroke_width: 4,
+            stroke_style: StrokeStyle::Dotted,
+            stroke_color: Color::BLACK,
+            corner_radius: 9,
+        };
+        text.set_outline(outline);
+        assert_eq!(text.outline(), outline);
+        let mut rectangle = Element::Rectangle(Rectangle::new_on(size));
+        rectangle.set_outline(outline);
+        assert_eq!(rectangle.outline(), outline);
+    }
+
+    #[test]
+    fn older_saved_text_boxes_still_load() {
+        // A text box as stored before backgrounds and all caps existed.
+        let json = r#"{"frame":{"x":0,"y":0,"width":10,"height":10},"text":"Hi","style":{"font_family":"Noto Sans","font_size":40,"autosize":false,"weight":400,"italic":false,"underline":false,"strikethrough":false,"color":{"red":255,"green":255,"blue":255,"alpha":255},"alignment":"Center"}}"#;
+        let text_box: TextBox = serde_json::from_str(json).expect("loads");
+        assert!(!text_box.style.all_caps);
+        assert_eq!(text_box.fill, Color::transparent());
+        assert_eq!(text_box.stroke_width, 0);
+    }
+
+    #[test]
     fn empty_text_gives_no_slides() {
-        assert!(slides_from_text("").is_empty());
-        assert!(slides_from_text("\n \n\t\n").is_empty());
+        assert!(slides_from_text("", SlideSize::default()).is_empty());
+        assert!(slides_from_text("\n \n\t\n", SlideSize::default()).is_empty());
+    }
+
+    #[test]
+    fn a_text_slide_fills_the_slide_inside_the_margin() {
+        let slide = Slide::from_text("Hi", SlideSize::WIDESCREEN);
+        let text_box = slide.text_boxes().next().expect("one box");
+        assert_eq!(
+            text_box.frame,
+            Frame {
+                x: 96,
+                y: 54,
+                width: 1728,
+                height: 972
+            }
+        );
+        assert_eq!(text_box.style.font_size, 108);
+        assert_eq!(text_box.style.font_family, DEFAULT_FONT_FAMILY);
+        assert!(!text_box.style.autosize);
+        assert_eq!(text_box.style.color, Color::WHITE);
+        assert_eq!(text_box.style.alignment, TextAlignment::Center);
+    }
+
+    #[test]
+    fn scaling_stretches_boxes_and_keeps_text_fitting() {
+        let slide = Slide::from_text("Hi", SlideSize::WIDESCREEN);
+        let scaled = slide.scaled(SlideSize::WIDESCREEN, SlideSize::STANDARD);
+        let text_box = scaled.text_boxes().next().expect("one box");
+        assert_eq!(
+            text_box.frame,
+            Frame {
+                x: 72,
+                y: 54,
+                width: 1296,
+                height: 972
+            }
+        );
+        // 1440/1920 = 0.75 is the smaller stretch.
+        assert_eq!(text_box.style.font_size, 81);
+        assert_eq!(
+            slide.scaled(SlideSize::WIDESCREEN, SlideSize::WIDESCREEN),
+            slide
+        );
+    }
+
+    #[test]
+    fn slide_text_joins_boxes() {
+        let size = SlideSize::default();
+        let mut slide = Slide::from_text("One", size);
+        slide
+            .elements
+            .push(Element::Rectangle(Rectangle::new_on(size)));
+        slide
+            .elements
+            .push(Element::Text(TextBox::filling(size, "")));
+        slide
+            .elements
+            .push(Element::Text(TextBox::filling(size, "Two")));
+        assert_eq!(slide.text(), "One\nTwo");
+    }
+
+    #[test]
+    fn colours_read_and_write_hex() {
+        assert_eq!(Color::rgb(0x3B, 0x6B, 0xFF).to_hex(), "#3B6BFF");
+        assert_eq!(Color::rgba(0x3B, 0x6B, 0xFF, 0x80).to_hex(), "#3B6BFF80");
+        assert_eq!(
+            Color::from_hex(" #3b6bff "),
+            Some(Color::rgb(0x3B, 0x6B, 0xFF))
+        );
+        assert_eq!(
+            Color::from_hex("3b6bff80"),
+            Some(Color::rgba(0x3B, 0x6B, 0xFF, 0x80))
+        );
+        assert_eq!(Color::from_hex("FFFFFF"), Some(Color::WHITE));
+        assert_eq!(Color::from_hex("#FFF"), None);
+        assert_eq!(Color::from_hex("#FFFFFFF"), None);
+        assert_eq!(Color::from_hex("#GGGGGG"), None);
+        assert_eq!(Color::from_hex("#ÄÄÄ"), None);
+    }
+
+    #[test]
+    fn scaling_shrinks_outlines_and_corners_too() {
+        let mut rectangle = Rectangle::new_on(SlideSize::WIDESCREEN);
+        rectangle.stroke_width = 10;
+        rectangle.corner_radius = 40;
+        let slide = Slide {
+            elements: vec![Element::Rectangle(rectangle)],
+        };
+        let scaled = slide.scaled(SlideSize::WIDESCREEN, SlideSize::STANDARD);
+        let Element::Rectangle(scaled) = &scaled.elements[0] else {
+            panic!("still a rectangle");
+        };
+        assert_eq!((scaled.stroke_width, scaled.corner_radius), (8, 30));
+        assert_eq!(scaled.frame.width, 576);
     }
 }

@@ -26,7 +26,6 @@
 mod app;
 mod cli;
 mod commands;
-mod config;
 mod displays;
 mod frame_stats;
 mod gpu;

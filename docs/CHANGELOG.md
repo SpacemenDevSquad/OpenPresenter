@@ -6,6 +6,50 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-11-23 — Phase 4: Library & editor (pre-release)
+
+Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+### Added
+
+*Part 2: the slide editor*
+- **The Edit tab:** the slides of the presentation (or of an opened library deck) on the left, the slide in the centre and a toolbar on the right. **Add Element** adds text boxes and rectangles, which can be typed into (text), moved, resized, restyled, put in front of or behind each other, and deleted; changes to a library deck are saved to the library (ADR-0009, ADR-0010).
+- **Text boxes:** font, size or **Autosize** (fill the box), colour, weight, italic, underline, strikethrough and alignment (left, centre, right, justify), with word-processor alignment icons.
+- **Rectangles:** fill, outline width, solid/dashed/dotted outline, outline colour and corner radius.
+- **Colours** with opacity: a hex box (`#RRGGBB` or `#RRGGBBAA`, applied as you type) and a colour wheel with brightness and opacity sliders.
+- **Fonts:** 11 bundled OFL families (Noto Sans, Noto Serif, Montserrat, Open Sans, Source Sans 3, Raleway, Oswald, Bebas Neue, Playfair Display, Lora, Bitter) plus the computer's own fonts, loaded only when needed. A missing font shows in Noto Sans, and the editor says so.
+- **Slide sizes:** 16:9, 16:10 or 4:3 per presentation; other screen shapes show black bars.
+- **⋯ menu** on each presentation item: Rename, Add to Library, Remove from Presentation (replaces the +).
+- **Undo and redo** (⌘Z / ⌘⇧Z) of every change to the playlist or the opened library deck.
+- **Copy, paste, duplicate and delete** elements and slides (⌘C / ⌘V / ⌘D / Delete in the Edit tab; right-click a slide in the Show grid), and **add blank slides**.
+- **Sidebar tabs:** Library, **Playlist** (every deck and divider in order; a click scrolls to it without changing the live slide; + adds a new deck or divider after the selected one) and Reflow (coming soon).
+- **Dividers:** coloured full-width bars with large text that split a playlist into sections; rename them or change their colour from their ⋯ menu.
+- An **Edit** menu (Undo, Redo, Copy, Paste, Duplicate, Delete).
+- **Select several slides** in the Show grid (Shift-click a range, ⌘-click single slides; a plain click only goes live) and copy, paste, duplicate or delete them with ⌘C / ⌘V / ⌘D / Delete or the right-click menu.
+- **Duplicate decks** in the Playlist tab and the library (right-click → Duplicate): the copy is called "Title [1]", then [2], [3], …
+- **Playlist tab:** right-click a deck or divider to rename, recolour, add to the library or delete it; Enter renames the selected entry in place; drag entries to reorder the playlist (the live slide keeps showing).
+- Tabs (Show / Edit / Settings and Library / Playlist / Reflow) sit on a gradient line, the selected tab joined to it.
+- **Each deck has its own aspect ratio and fade time** (the editor's new **Deck** tab), and **Settings → Deck** sets the defaults new decks start with (ADR-0013).
+- Text boxes: **All caps**, and a **background and outline** like rectangles.
+- **Select several elements** (⌘-click or drag a box) to move them together and change their common settings at once.
+- ADR-0009, ADR-0010, ADR-0011.
+
+*Part 1: the library*
+- **One local SQLite database** (`openpresenter.db`) for the library, categories, the display setup and user settings, opened by both apps (ADR-0008).
+- **The library:** a collapsible sidebar on the Show tab with search as you type over titles and lyrics and a category filter (All, then each category). A click opens a deck; right-click adds it to the presentation, renames it, changes its category or deletes it.
+- **Adding decks:** File → Import Text to Library…, and a + on each presentation item. Adding asks for a category; a title already in the library asks Overwrite / Keep both / Skip (with "do this for all").
+- **Settings → Library:** categories (add, rename, delete), Clear library (after "Are you sure?"), and export/import of whole libraries as `.oplib` files.
+- Settings → Displays shows an added display that isn't plugged in in red, with **[DISCONNECTED]**.
+- ADR-0008.
+
+### Changed
+- **Songs are now called decks** everywhere (ADR-0012); a deck is any group of slides (a song, sermon notes, later videos).
+- **Protocol version 2, `.opp`/`.oplib` format 2, database schema 5.** Files from v0.3.0 and earlier test builds aren't converted (before 1.0 old files aren't kept); opening the new version empties the library's decks from earlier test builds.
+- The release binaries are bigger because of the fonts: about 40 MB for the operator (which holds the fonts twice, ADR-0009) and 19 MB for the output engine, measured on macOS Apple Silicon.
+- `displays.toml` is replaced by the database; displays need adding once more in Settings.
+- File → Import Text… is now Import Text to Library… and adds to the library instead of the open presentation.
+- The `library` crate placeholder is replaced by `database`.
+
 ## [0.3.0] — 2026-11-22 — Phase 3: Protocol & operator window (pre-release)
 
 Tested by hand on macOS Apple Silicon (M1 Pro) with a projector. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.

@@ -1,0 +1,974 @@
+// The slide editor: the Edit tab (ADR-0009).
+//
+//   left    every slide of what is being edited (the presentation, or the
+//           library deck opened from the library); click one to edit it
+//   centre  the slide, drawn by slide-render exactly as the projector shows
+//           it. Elements (text boxes, rectangles) are outlined on top: click
+//           to select, drag to move, drag a handle to resize, double-click a
+//           text box to type
+//   right   the toolbar: slide size, Add Element, layer order, and the
+//           selected element's settings
+//
+// The state lives in Rust and reaches this file through the `Editor`
+// global. Positions are in slide pixels; `canvas.scale` turns them into
+// window pixels (ADR-0009, ADR-0010).
+
+import { ScrollView, LineEdit, ComboBox, CheckBox, SpinBox, ListView } from "std-widgets.slint";
+import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, TabButton, TabLine } from "theme.slint";
+import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
+import { ColorField } from "color.slint";
+
+// The bundled fonts (crates/slide-render/fonts), so the box being typed in
+// uses the same font as the drawn slide. This is a second copy of them in
+// the operator; the owner chose it over Slint's unstable runtime font API.
+import "../../../crates/slide-render/fonts/noto-sans/NotoSans.ttf";
+import "../../../crates/slide-render/fonts/noto-sans/NotoSans-Italic.ttf";
+import "../../../crates/slide-render/fonts/noto-serif/NotoSerif.ttf";
+import "../../../crates/slide-render/fonts/noto-serif/NotoSerif-Italic.ttf";
+import "../../../crates/slide-render/fonts/montserrat/Montserrat.ttf";
+import "../../../crates/slide-render/fonts/montserrat/Montserrat-Italic.ttf";
+import "../../../crates/slide-render/fonts/open-sans/OpenSans.ttf";
+import "../../../crates/slide-render/fonts/open-sans/OpenSans-Italic.ttf";
+import "../../../crates/slide-render/fonts/source-sans-3/SourceSans3.ttf";
+import "../../../crates/slide-render/fonts/source-sans-3/SourceSans3-Italic.ttf";
+import "../../../crates/slide-render/fonts/raleway/Raleway.ttf";
+import "../../../crates/slide-render/fonts/raleway/Raleway-Italic.ttf";
+import "../../../crates/slide-render/fonts/oswald/Oswald.ttf";
+import "../../../crates/slide-render/fonts/bebas-neue/BebasNeue-Regular.ttf";
+import "../../../crates/slide-render/fonts/playfair-display/PlayfairDisplay.ttf";
+import "../../../crates/slide-render/fonts/playfair-display/PlayfairDisplay-Italic.ttf";
+import "../../../crates/slide-render/fonts/lora/Lora.ttf";
+import "../../../crates/slide-render/fonts/lora/Lora-Italic.ttf";
+import "../../../crates/slide-render/fonts/bitter/Bitter.ttf";
+import "../../../crates/slide-render/fonts/bitter/Bitter-Italic.ttf";
+
+// One element of the slide being edited.
+export struct EditorElement {
+    // 0 text box, 1 rectangle.
+    kind: int,
+    // Position and size, in slide pixels.
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    // Text boxes only, for typing in place:
+    text: string,
+    // The family the box is drawn in (Noto Sans when its own is missing).
+    font-family: string,
+    // The size the text is drawn at (Autosize included), slide pixels.
+    font-size: int,
+    weight: int,
+    italic: bool,
+    color: color,
+    // 0 left, 1 centre, 2 right, 3 justify.
+    alignment: int,
+    // Part of the selection.
+    selected: bool,
+}
+
+export global Editor {
+    // What is being edited, for example "Presentation: Sunday.opp".
+    in property <string> title;
+    in property <int> slide-width: 1920;
+    in property <int> slide-height: 1080;
+    // Slide number across what is being edited, or -1 for none.
+    in property <int> current-slide: -1;
+    in property <image> image;
+    in property <bool> has-image;
+    in property <[EditorElement]> elements;
+    // How many elements are selected (resize handles show for one).
+    in property <int> selected-count;
+    // What they are: -1 nothing, 0 text boxes, 1 rectangles, 2 both.
+    in property <int> selected-kind: -1;
+    // Settings that differ between the selected elements (their fields
+    // show empty), or "".
+    in property <string> mixed-note;
+    // The toolbar's tab: 0 Deck, 1 Slide.
+    in-out property <int> toolbar-tab: 1;
+    // The edited deck (the Deck tab).
+    in property <string> deck-title;
+    // Its fade time in seconds, as text.
+    in-out property <string> deck-fade: "0.5";
+    // The text box being typed into, or -1.
+    in property <int> typing: -1;
+
+    // Toolbar values for the selected element. Rust sets them; the widgets
+    // change them too, and report the change through the callbacks below.
+    in-out property <int> slide-size-index;
+    // Text boxes:
+    in property <string> font-family;
+    in property <bool> font-missing;
+    // With Autosize on, the size it chose (and the field is disabled).
+    in-out property <int> font-size;
+    in-out property <bool> autosize;
+    // 0 = 100 (thin) … 8 = 900 (black).
+    in-out property <int> weight-index;
+    in property <bool> italic;
+    in property <bool> underline;
+    in property <bool> strikethrough;
+    in-out property <bool> all-caps;
+    in property <int> alignment;
+    in property <color> text-color;
+    in-out property <string> text-color-hex;
+    // Fonts matching the search: bundled first, then the system's.
+    in property <[string]> fonts;
+    // For example "Loading this computer's fonts…".
+    in property <string> fonts-status;
+    in-out property <string> font-search;
+    // Rectangles:
+    in property <color> fill-color;
+    in-out property <string> fill-hex;
+    in-out property <int> stroke-width;
+    // 0 solid, 1 dashed, 2 dotted.
+    in-out property <int> stroke-style-index;
+    in property <color> stroke-color;
+    in-out property <string> stroke-hex;
+    in-out property <int> corner-radius;
+
+    // True when the slide list was clicked last (shortcuts act on the
+    // slide), false when the slide itself was (they act on the element).
+    in-out property <bool> slides-focused;
+
+    callback opened();
+    callback select-slide(int);
+    // ⌘C, ⌘V, ⌘D and Delete: on the selected element or the slide.
+    callback copy();
+    callback paste();
+    callback duplicate();
+    callback delete-selection();
+    callback undo();
+    callback redo();
+    // A slide's right-click menu (see SlideMenu), or the + (0, -1).
+    callback slide-action(int, int);
+    // The size of the slide on screen, in window pixels.
+    callback canvas-resized(length, length);
+    callback select-element(int);
+    // ⌘-click or Shift-click: in or out of the selection.
+    callback toggle-element(int);
+    // A box dragged on the slide (slide pixels), and whether ⌘/Shift was
+    // held (add to the selection).
+    callback select-in-rect(int, int, int, int, bool);
+    // Element index and its new position or rectangle, in slide pixels.
+    // Sent while dragging; `finish-change` follows when the mouse is
+    // released.
+    callback move-element(int, int, int);
+    callback resize-element(int, int, int, int, int);
+    callback finish-change();
+    callback start-typing(int);
+    callback text-edited(int, string);
+    callback stop-typing();
+    // 0 text box, 1 rectangle.
+    callback add-element(int);
+    callback delete-element();
+    // 0 to front, 1 forward, 2 backward, 3 to back.
+    callback reorder(int);
+    callback search-fonts(string);
+    callback set-font(string);
+    callback set-font-size(int);
+    callback set-autosize(bool);
+    callback set-weight(int);
+    callback set-italic(bool);
+    callback set-underline(bool);
+    callback set-strikethrough(bool);
+    callback set-alignment(int);
+    // Colours: 0 text, 1 fill, 2 outline.
+    callback set-color(int, color);
+    callback set-color-hex(int, string);
+    callback set-stroke-width(int);
+    callback set-stroke-style(int);
+    callback set-corner-radius(int);
+    callback set-slide-size(int);
+    callback set-all-caps(bool);
+    // Seconds typed into the Deck tab's fade time.
+    callback set-deck-fade(string);
+}
+
+// A resize handle on the selected element. Reports how far it was dragged,
+// in slide pixels.
+component Handle inherits Rectangle {
+    in property <float> scale;
+    in property <MouseCursor> cursor;
+    callback dragged(int, int);
+    callback released();
+    width: 10px;
+    height: 10px;
+    background: white;
+    border-width: 1.5px;
+    border-color: Theme.accent-violet;
+    border-radius: 2px;
+    TouchArea {
+        mouse-cursor: root.cursor;
+        moved => {
+            if (self.pressed) {
+                root.dragged(
+                    Math.round((self.mouse-x - self.pressed-x) / 1px / root.scale),
+                    Math.round((self.mouse-y - self.pressed-y) / 1px / root.scale));
+            }
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up) {
+                root.released();
+            }
+        }
+    }
+}
+
+// An alignment button with the usual word-processor icon: four lines
+// lined up left, centred, right, or stretched to both sides (justify).
+component AlignButton inherits Rectangle {
+    // 0 left, 1 centre, 2 right, 3 justify.
+    in property <int> kind;
+    in property <bool> active;
+    callback clicked();
+    width: 34px;
+    height: 30px;
+    border-radius: 6px;
+    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    border-width: 1px;
+    border-color: root.active ? Theme.accent-violet : Theme.line;
+    property <color> ink: root.active ? Theme.text : Theme.muted-text;
+    for line in 4: Rectangle {
+        // Long, short, long, short (all long for justify).
+        property <length> long: 16px;
+        property <length> short: root.kind == 3 ? 16px : 10px;
+        width: Math.mod(line, 2) == 0 ? self.long : self.short;
+        height: 2px;
+        y: (parent.height - 14px) / 2 + line * 4px;
+        x: root.kind == 0 || root.kind == 3 ? (parent.width - 16px) / 2
+            : root.kind == 1 ? (parent.width - self.width) / 2
+            : (parent.width + 16px) / 2 - self.width;
+        background: root.ink;
+        border-radius: 1px;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+component FieldLabel inherits Text {
+    color: Theme.muted-text;
+    font-size: 12px;
+    vertical-alignment: center;
+}
+
+export component SlideEditor inherits Rectangle {
+    in property <[ItemData]> items;
+    background: Theme.background;
+    init => { Editor.opened(); }
+
+    HorizontalLayout {
+        // ----- slide list (left) -----
+        Rectangle {
+            width: 220px;
+            background: Theme.surface;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    SectionTitle {
+                        text: "SLIDES";
+                        vertical-alignment: center;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    // A blank slide after the selected one.
+                    IconButton {
+                        icon: "+";
+                        clicked => {
+                            Editor.slides-focused = true;
+                            Editor.slide-action(0, Editor.current-slide);
+                            keys.focus();
+                        }
+                    }
+                }
+                Text {
+                    text: Editor.title;
+                    color: Theme.muted-text;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+                ScrollView {
+                    VerticalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for item in root.items: VerticalLayout {
+                            spacing: 6px;
+                            if item.divider: DividerBar {
+                                height: 30px;
+                                text: item.title;
+                                text-size: 13px;
+                                background: item.color;
+                            }
+                            if !item.divider: Text {
+                                text: item.title;
+                                font-weight: 700;
+                                color: Theme.text;
+                                overflow: elide;
+                            }
+                            for slide in item.slides: SlideMenu {
+                                // Thumbnails are drawn 16:9.
+                                height: (parent.width) * 9 / 16;
+                                index: slide.index;
+                                action(action, index) => {
+                                    Editor.slides-focused = true;
+                                    Editor.slide-action(action, index);
+                                    keys.focus();
+                                }
+                                SlideCard {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    slide: slide;
+                                    selected: slide.index == Editor.current-slide;
+                                    clicked => {
+                                        Editor.slides-focused = true;
+                                        Editor.select-slide(slide.index);
+                                        keys.focus();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle { width: 1px; background: Theme.line; }
+
+        // ----- the slide (centre) -----
+        keys := FocusScope {
+            horizontal-stretch: 1;
+            key-pressed(event) => {
+                if (Editor.typing >= 0) {
+                    if (event.text == Key.Escape) {
+                        Editor.stop-typing();
+                        keys.focus();
+                        return accept;
+                    }
+                    return reject;
+                }
+                // ⌘ on macOS, Ctrl elsewhere.
+                if (event.modifiers.control) {
+                    if (event.text == "z" || event.text == "Z") {
+                        if (event.modifiers.shift) {
+                            Editor.redo();
+                        } else {
+                            Editor.undo();
+                        }
+                        return accept;
+                    }
+                    if (event.text == "y" || event.text == "Y") {
+                        Editor.redo();
+                        return accept;
+                    }
+                    if (event.text == "c" || event.text == "C") {
+                        Editor.copy();
+                        return accept;
+                    }
+                    if (event.text == "v" || event.text == "V") {
+                        Editor.paste();
+                        return accept;
+                    }
+                    if (event.text == "d" || event.text == "D") {
+                        Editor.duplicate();
+                        return accept;
+                    }
+                    return reject;
+                }
+                if (event.text == Key.Delete || event.text == Key.Backspace) {
+                    Editor.delete-selection();
+                    return accept;
+                }
+                if (event.text == Key.Escape) {
+                    Editor.select-element(-1);
+                    return accept;
+                }
+                return reject;
+            }
+
+            canvas := Rectangle {
+                property <length> pad: 28px;
+                // Window pixels per slide pixel.
+                property <float> scale: Math.max(0.0001, Math.min(
+                    (self.width - 2 * self.pad) / 1px / Editor.slide-width,
+                    (self.height - 2 * self.pad) / 1px / Editor.slide-height));
+                property <length> slide-width: Editor.slide-width * self.scale * 1px;
+                property <length> slide-height: Editor.slide-height * self.scale * 1px;
+                init => { Editor.canvas-resized(self.slide-width, self.slide-height); }
+                changed slide-width => { Editor.canvas-resized(self.slide-width, self.slide-height); }
+                changed slide-height => { Editor.canvas-resized(self.slide-width, self.slide-height); }
+
+                // Where the slide is in the canvas.
+                property <length> slide-left: (self.width - self.slide-width) / 2;
+                property <length> slide-top: (self.height - self.slide-height) / 2;
+                // A click beside the slide (or on no element) ends typing
+                // and selection. Dragging draws a box: what it touches is
+                // selected (⌘/Shift adds to the selection).
+                marquee := TouchArea {
+                    property <bool> boxing;
+                    property <bool> add;
+                    pointer-event(event) => {
+                        if (event.button != PointerEventButton.left) {
+                            return;
+                        }
+                        if (event.kind == PointerEventKind.down) {
+                            self.boxing = false;
+                            self.add = event.modifiers.control || event.modifiers.shift;
+                            if (Editor.typing >= 0) {
+                                Editor.stop-typing();
+                            }
+                            Editor.slides-focused = false;
+                            keys.focus();
+                        }
+                        if (event.kind == PointerEventKind.up) {
+                            if (self.boxing) {
+                                Editor.select-in-rect(
+                                    Math.round((self.pressed-x - canvas.slide-left) / 1px / canvas.scale),
+                                    Math.round((self.pressed-y - canvas.slide-top) / 1px / canvas.scale),
+                                    Math.round((self.mouse-x - canvas.slide-left) / 1px / canvas.scale),
+                                    Math.round((self.mouse-y - canvas.slide-top) / 1px / canvas.scale),
+                                    self.add);
+                            } else if (!self.add) {
+                                Editor.select-element(-1);
+                            }
+                            self.boxing = false;
+                        }
+                    }
+                    moved => {
+                        if (self.pressed && (Math.abs(self.mouse-x - self.pressed-x) > 4px || Math.abs(self.mouse-y - self.pressed-y) > 4px)) {
+                            self.boxing = true;
+                        }
+                    }
+                }
+
+                if Editor.current-slide < 0: Text {
+                    text: "Nothing to edit yet.\nOpen a presentation, add a deck from the library,\nor click a library deck to open it.";
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    color: Theme.muted-text;
+                }
+
+                if Editor.current-slide >= 0: Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: canvas.slide-width;
+                    height: canvas.slide-height;
+                    background: black;
+                    border-width: 1px;
+                    border-color: Theme.line;
+
+                    if Editor.has-image: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: Editor.image;
+                    }
+
+                    for element[index] in Editor.elements: Rectangle {
+                        x: element.x * canvas.scale * 1px;
+                        y: element.y * canvas.scale * 1px;
+                        width: element.width * canvas.scale * 1px;
+                        height: element.height * canvas.scale * 1px;
+                        border-width: element.selected ? 2px : 1px;
+                        border-color: element.selected ? Theme.accent-violet
+                            : touch.has-hover ? #FFFFFF70 : #FFFFFF30;
+
+                        touch := TouchArea {
+                            enabled: Editor.typing != index;
+                            mouse-cursor: move;
+                            property <bool> dragged;
+                            // A ⌘/Shift-click only changes the selection.
+                            property <bool> toggled;
+                            pointer-event(event) => {
+                                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                                    if (Editor.typing >= 0) {
+                                        Editor.stop-typing();
+                                    }
+                                    Editor.slides-focused = false;
+                                    if (event.modifiers.control || event.modifiers.shift) {
+                                        Editor.toggle-element(index);
+                                        self.toggled = true;
+                                    } else {
+                                        Editor.select-element(index);
+                                        self.toggled = false;
+                                    }
+                                    self.dragged = false;
+                                    keys.focus();
+                                }
+                                if (event.kind == PointerEventKind.up && self.dragged) {
+                                    self.dragged = false;
+                                    Editor.finish-change();
+                                }
+                            }
+                            // The element follows the mouse, so the distance
+                            // from where it was pressed is the step to move.
+                            moved => {
+                                if (self.pressed && !self.toggled) {
+                                    self.dragged = true;
+                                    Editor.move-element(index,
+                                        element.x + Math.round((self.mouse-x - self.pressed-x) / 1px / canvas.scale),
+                                        element.y + Math.round((self.mouse-y - self.pressed-y) / 1px / canvas.scale));
+                                }
+                            }
+                            double-clicked => {
+                                if (element.kind == 0) {
+                                    Editor.start-typing(index);
+                                }
+                            }
+                        }
+
+                        if Editor.typing == index: TextInput {
+                            width: parent.width;
+                            height: parent.height;
+                            text: element.text;
+                            font-family: element.font-family;
+                            font-size: Math.max(1, element.font-size * canvas.scale) * 1px;
+                            font-weight: element.weight;
+                            font-italic: element.italic;
+                            color: element.color;
+                            // Slint can't justify while typing: justified
+                            // text is typed left-aligned.
+                            horizontal-alignment: element.alignment == 1 ? TextHorizontalAlignment.center
+                                : element.alignment == 2 ? TextHorizontalAlignment.right
+                                : TextHorizontalAlignment.left;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                            single-line: false;
+                            init => { self.focus(); }
+                            edited => { Editor.text-edited(index, self.text); }
+                        }
+
+                        if element.selected && Editor.selected-count == 1 && Editor.typing != index: Rectangle {
+                            // Corners and edge middles. `dragged` gives the
+                            // distance in slide pixels; each handle moves
+                            // the edges it sits on.
+                            Handle {
+                                x: -5px;
+                                y: -5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nwse-resize;
+                                dragged(dx, dy) => { Editor.resize-element(index, element.x + dx, element.y + dy, element.width - dx, element.height - dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: parent.width / 2 - 5px;
+                                y: -5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ns-resize;
+                                dragged(dx, dy) => { Editor.resize-element(index, element.x, element.y + dy, element.width, element.height - dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: parent.width - 5px;
+                                y: -5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nesw-resize;
+                                dragged(dx, dy) => { Editor.resize-element(index, element.x, element.y + dy, element.width + dx, element.height - dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: parent.width - 5px;
+                                y: parent.height / 2 - 5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ew-resize;
+                                dragged(dx, dy) => { Editor.resize-element(index, element.x, element.y, element.width + dx, element.height); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: parent.width - 5px;
+                                y: parent.height - 5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nwse-resize;
+                                dragged(dx, dy) => { Editor.resize-element(index, element.x, element.y, element.width + dx, element.height + dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: parent.width / 2 - 5px;
+                                y: parent.height - 5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ns-resize;
+                                dragged(dx, dy) => { Editor.resize-element(index, element.x, element.y, element.width, element.height + dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: -5px;
+                                y: parent.height - 5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nesw-resize;
+                                dragged(dx, dy) => { Editor.resize-element(index, element.x + dx, element.y, element.width - dx, element.height + dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            Handle {
+                                x: -5px;
+                                y: parent.height / 2 - 5px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ew-resize;
+                                dragged(dx, dy) => { Editor.resize-element(index, element.x + dx, element.y, element.width - dx, element.height); }
+                                released => { Editor.finish-change(); }
+                            }
+                        }
+                    }
+                }
+
+                // The box being dragged to select elements.
+                if marquee.boxing: Rectangle {
+                    x: Math.min(marquee.pressed-x, marquee.mouse-x);
+                    y: Math.min(marquee.pressed-y, marquee.mouse-y);
+                    width: Math.abs(marquee.mouse-x - marquee.pressed-x);
+                    height: Math.abs(marquee.mouse-y - marquee.pressed-y);
+                    background: #8B5CF620;
+                    border-width: 1px;
+                    border-color: Theme.accent-violet;
+                }
+            }
+        }
+        Rectangle { width: 1px; background: Theme.line; }
+
+        // ----- toolbar (right) -----
+        Rectangle {
+            width: 270px;
+            background: Theme.surface;
+            VerticalLayout {
+                // Deck | Slide tabs on their line.
+                Rectangle {
+                    height: 14px + 28px + 3px;
+                    TabLine {
+                        y: parent.height - self.height;
+                    }
+                    HorizontalLayout {
+                        x: 14px;
+                        width: parent.width - 28px;
+                        y: parent.height - self.height;
+                        height: 28px + 3px;
+                        spacing: 3px;
+                        TabButton {
+                            horizontal-stretch: 1;
+                            tab-height: 28px;
+                            font-size: 12px;
+                            text: "Deck";
+                            active: Editor.toolbar-tab == 0;
+                            clicked => { Editor.toolbar-tab = 0; }
+                        }
+                        TabButton {
+                            horizontal-stretch: 1;
+                            tab-height: 28px;
+                            font-size: 12px;
+                            text: "Slide";
+                            active: Editor.toolbar-tab == 1;
+                            clicked => { Editor.toolbar-tab = 1; }
+                        }
+                    }
+                }
+
+                // ----- Deck tab: settings for the whole deck -----
+                if Editor.toolbar-tab == 0: VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    alignment: start;
+                    SectionTitle { text: "DECK"; }
+                    Text {
+                        text: Editor.current-slide < 0 ? "No deck is being edited." : Editor.deck-title;
+                        color: Theme.text;
+                        font-weight: 700;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        FieldLabel { text: "Aspect ratio"; }
+                        ComboBox {
+                            model: ["16:9", "16:10", "4:3"];
+                            current-index <=> Editor.slide-size-index;
+                            enabled: Editor.current-slide >= 0;
+                            selected => { Editor.set-slide-size(self.current-index); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        FieldLabel { text: "Fade time (s)"; }
+                        fade-field := LineEdit {
+                            input-type: decimal;
+                            enabled: Editor.current-slide >= 0;
+                            text <=> Editor.deck-fade;
+                            // Applied on Enter or when the field is left.
+                            accepted(text) => { Editor.set-deck-fade(text); }
+                            changed has-focus => {
+                                if (!self.has-focus) {
+                                    Editor.set-deck-fade(self.text);
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        text: "How long the fade into each of this deck's slides takes (0 is a cut, up to 10). New decks start with the defaults from Settings → Deck.";
+                        color: Theme.muted-text;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                }
+
+                // ----- Slide tab: adding and changing elements -----
+                if Editor.toolbar-tab == 1: ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 10px;
+                        alignment: start;
+
+                        // Opens a menu of what can be added.
+                        add-menu := ContextMenuArea {
+                            height: 32px;
+                            enabled: Editor.current-slide >= 0;
+                            Menu {
+                                MenuItem {
+                                    title: "Text Box";
+                                    activated => { Editor.add-element(0); }
+                                }
+                                MenuItem {
+                                    title: "Rectangle";
+                                    activated => { Editor.add-element(1); }
+                                }
+                            }
+                            ThemeButton {
+                                width: parent.width;
+                                text: "+ Add Element";
+                                primary: true;
+                                enabled: Editor.current-slide >= 0;
+                                clicked => { add-menu.show({ x: 0px, y: self.height + 2px }); }
+                            }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+
+                        if Editor.selected-kind < 0: Text {
+                            text: "Click an element to select it and change it here. ⌘-click (Ctrl-click) or drag a box around elements to select several. Drag to move, drag the handles to resize, double-click a text box to type in it.";
+                            color: Theme.muted-text;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+
+                        if Editor.selected-count > 1: Text {
+                            text: Editor.selected-count + " elements selected. Changes apply to all of them.";
+                            color: Theme.text;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                        if Editor.mixed-note != "": Text {
+                            text: Editor.mixed-note;
+                            color: Theme.muted-text;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+
+                        if Editor.selected-kind >= 0: VerticalLayout {
+                            spacing: 10px;
+                            SectionTitle { text: "LAYER"; }
+                            GridLayout {
+                                spacing: 6px;
+                                Row {
+                                    ThemeButton {
+                                        text: "To Front";
+                                        clicked => { Editor.reorder(0); }
+                                    }
+                                    ThemeButton {
+                                        text: "Forward";
+                                        clicked => { Editor.reorder(1); }
+                                    }
+                                }
+                                Row {
+                                    ThemeButton {
+                                        text: "To Back";
+                                        clicked => { Editor.reorder(3); }
+                                    }
+                                    ThemeButton {
+                                        text: "Backward";
+                                        clicked => { Editor.reorder(2); }
+                                    }
+                                }
+                            }
+                            Rectangle { height: 1px; background: Theme.line; }
+                        }
+
+                        // ----- text -----
+                        if Editor.selected-kind == 0: VerticalLayout {
+                            spacing: 10px;
+                            SectionTitle { text: "TEXT"; }
+
+                            FieldLabel { text: "Font"; }
+                            Text {
+                                text: Editor.font-missing
+                                    ? Editor.font-family + " isn't installed on this computer, so Noto Sans is shown."
+                                    : Editor.font-family;
+                                color: Editor.font-missing ? Theme.live : Theme.text;
+                                font-weight: 700;
+                                wrap: word-wrap;
+                            }
+                            LineEdit {
+                                placeholder-text: "Search fonts";
+                                text <=> Editor.font-search;
+                                edited(text) => { Editor.search-fonts(text); }
+                            }
+                            Rectangle {
+                                height: 180px;
+                                border-width: 1px;
+                                border-color: Theme.line;
+                                border-radius: 6px;
+                                ListView {
+                                    for family in Editor.fonts: Rectangle {
+                                        height: 30px;
+                                        background: family == Editor.font-family ? Theme.accent-soft
+                                            : font-touch.has-hover ? Theme.surface-raised : transparent;
+                                        Text {
+                                            x: 8px;
+                                            width: parent.width - 16px;
+                                            text: family;
+                                            font-family: family;
+                                            font-size: 14px;
+                                            color: Theme.text;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                        font-touch := TouchArea { clicked => { Editor.set-font(family); } }
+                                    }
+                                }
+                            }
+                            if Editor.fonts-status != "": Text {
+                                text: Editor.fonts-status;
+                                color: Theme.muted-text;
+                                font-size: 11px;
+                                wrap: word-wrap;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                FieldLabel { text: "Size"; }
+                                SpinBox {
+                                    minimum: 1;
+                                    maximum: 2000;
+                                    enabled: !Editor.autosize;
+                                    value <=> Editor.font-size;
+                                    edited(value) => { Editor.set-font-size(value); }
+                                }
+                            }
+                            CheckBox {
+                                text: "Autosize (fill the box)";
+                                checked <=> Editor.autosize;
+                                toggled => { Editor.set-autosize(self.checked); }
+                            }
+                            CheckBox {
+                                text: "All caps";
+                                checked <=> Editor.all-caps;
+                                toggled => { Editor.set-all-caps(self.checked); }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                FieldLabel { text: "Weight"; }
+                                ComboBox {
+                                    model: ["Thin", "Extra Light", "Light", "Regular", "Medium", "Semibold", "Bold", "Extra Bold", "Black"];
+                                    current-index <=> Editor.weight-index;
+                                    selected => { Editor.set-weight((self.current-index + 1) * 100); }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                ToggleButton {
+                                    text: "I";
+                                    italic: true;
+                                    active: Editor.italic;
+                                    clicked => { Editor.set-italic(!Editor.italic); }
+                                }
+                                ToggleButton {
+                                    text: "U";
+                                    underline: true;
+                                    active: Editor.underline;
+                                    clicked => { Editor.set-underline(!Editor.underline); }
+                                }
+                                ToggleButton {
+                                    text: "S";
+                                    strikethrough: true;
+                                    active: Editor.strikethrough;
+                                    clicked => { Editor.set-strikethrough(!Editor.strikethrough); }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                for kind in 4: AlignButton {
+                                    kind: kind;
+                                    active: Editor.alignment == kind;
+                                    clicked => { Editor.set-alignment(kind); }
+                                }
+                            }
+
+                            FieldLabel { text: "Text colour"; }
+                            ColorField {
+                                color: Editor.text-color;
+                                hex <=> Editor.text-color-hex;
+                                picked(color) => { Editor.set-color(0, color); }
+                                hex-typed(text) => { Editor.set-color-hex(0, text); }
+                            }
+                            Rectangle { height: 1px; background: Theme.line; }
+                        }
+
+                        // ----- background and outline (every element) -----
+                        if Editor.selected-kind >= 0: VerticalLayout {
+                            spacing: 10px;
+                            SectionTitle {
+                                text: Editor.selected-kind == 1 ? "RECTANGLE" : "BACKGROUND & OUTLINE";
+                            }
+                            FieldLabel { text: Editor.selected-kind == 1 ? "Fill" : "Background"; }
+                            ColorField {
+                                color: Editor.fill-color;
+                                hex <=> Editor.fill-hex;
+                                picked(color) => { Editor.set-color(1, color); }
+                                hex-typed(text) => { Editor.set-color-hex(1, text); }
+                            }
+                            FieldLabel { text: "Outline"; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                FieldLabel { text: "Width"; }
+                                SpinBox {
+                                    minimum: 0;
+                                    maximum: 500;
+                                    value <=> Editor.stroke-width;
+                                    edited(value) => { Editor.set-stroke-width(value); }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                FieldLabel { text: "Style"; }
+                                ComboBox {
+                                    model: ["Solid", "Dashed", "Dotted"];
+                                    current-index <=> Editor.stroke-style-index;
+                                    selected => { Editor.set-stroke-style(self.current-index); }
+                                }
+                            }
+                            ColorField {
+                                color: Editor.stroke-color;
+                                hex <=> Editor.stroke-hex;
+                                picked(color) => { Editor.set-color(2, color); }
+                                hex-typed(text) => { Editor.set-color-hex(2, text); }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                FieldLabel { text: "Corner radius"; }
+                                SpinBox {
+                                    minimum: 0;
+                                    maximum: 2000;
+                                    value <=> Editor.corner-radius;
+                                    edited(value) => { Editor.set-corner-radius(value); }
+                                }
+                            }
+                        }
+
+                        if Editor.selected-kind >= 0: VerticalLayout {
+                            Rectangle { height: 6px; }
+                            ThemeButton {
+                                text: Editor.selected-count > 1 ? "Delete " + Editor.selected-count + " elements"
+                                    : Editor.selected-kind == 0 ? "Delete text box" : "Delete rectangle";
+                                danger: true;
+                                clicked => { Editor.delete-selection(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

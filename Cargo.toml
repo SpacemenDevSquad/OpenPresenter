@@ -23,7 +23,7 @@ publish = false
 protocol = { path = "crates/protocol" }
 model = { path = "crates/model" }
 slide-render = { path = "crates/slide-render" }
-library = { path = "crates/library" }
+database = { path = "crates/database" }
 ipc = { path = "crates/ipc" }
 presentation-file = { path = "crates/presentation-file" }
 
@@ -43,9 +43,8 @@ keepawake = "0.6"
 # version winit 0.30 already uses, so nothing new is compiled.
 objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow", "NSScreen"] }
 
-# Display assignment config file (apps/output). See ADR-0004.
+# Serialization for the protocol, files and the database.
 serde = { version = "1", features = ["derive"] }
-toml = "1"
 
 # Protocol and local socket (ADR-0005)
 interprocess = "2"
@@ -60,6 +59,10 @@ rfd = "0.18"
 # .opp presentation files (ADR-0006)
 postcard = { version = "1", default-features = false, features = ["use-std"] }
 brotli = "9"
+
+# The local database (ADR-0008). `bundled` compiles SQLite (with full-text
+# search) into the app, so every OS gets the same version.
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 # Errors and logging
 thiserror = "2"

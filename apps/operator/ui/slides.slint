@@ -1,0 +1,144 @@
+// Slide thumbnails, shared by the Show grid and the editor's slide list.
+
+import { Theme } from "theme.slint";
+
+export struct SlideData {
+    // Slide number across the whole presentation (0-based).
+    index: int,
+    text: string,
+    thumbnail: image,
+    has-thumbnail: bool,
+    // Selected in the Show grid (for copy, paste, duplicate and delete).
+    selected: bool,
+}
+
+export struct ItemData {
+    title: string,
+    slides: [SlideData],
+    // A divider: a coloured bar with large text and no slides.
+    divider: bool,
+    color: color,
+}
+
+// What a slide's right-click menu (and the editor's shortcuts) can do.
+// 0 add a blank slide after, 1 duplicate, 2 copy, 3 paste after, 4 delete.
+export component SlideMenu inherits ContextMenuArea {
+    // The slide's number across the playlist.
+    in property <int> index;
+    callback action(int, int);
+    Menu {
+        MenuItem {
+            title: "Add Slide After";
+            activated => { root.action(0, root.index); }
+        }
+        MenuItem {
+            title: "Duplicate Slide";
+            activated => { root.action(1, root.index); }
+        }
+        MenuSeparator {}
+        MenuItem {
+            title: "Copy Slide";
+            activated => { root.action(2, root.index); }
+        }
+        MenuItem {
+            title: "Paste Slide After";
+            activated => { root.action(3, root.index); }
+        }
+        MenuSeparator {}
+        MenuItem {
+            title: "Delete Slide";
+            activated => { root.action(4, root.index); }
+        }
+    }
+    @children
+}
+
+// A divider in a slide list: a coloured bar with the divider's text.
+export component DividerBar inherits Rectangle {
+    in property <string> text;
+    in property <length> text-size: 22px;
+    border-radius: 8px;
+    clip: true;
+    Text {
+        x: 16px;
+        width: parent.width - 32px;
+        text: root.text;
+        color: white;
+        font-size: root.text-size;
+        font-weight: 800;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+export component SlideCard inherits Rectangle {
+    in property <SlideData> slide;
+    in property <bool> live;
+    // The slide open in the editor, or selected in the Show grid.
+    in property <bool> selected;
+    // A left click: whether Shift and ⌘ (Ctrl elsewhere) were held.
+    callback clicked(bool, bool);
+    background: black;
+    border-radius: 5px;
+    border-width: root.live || root.selected ? 3px : touch.has-hover ? 2px : 1px;
+    border-color: root.live ? Theme.live
+        : root.selected || touch.has-hover ? Theme.accent-violet : Theme.line;
+    clip: true;
+    if root.slide.has-thumbnail: Image {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        source: root.slide.thumbnail;
+        image-fit: contain;
+    }
+    if !root.slide.has-thumbnail: Text {
+        text: root.slide.text;
+        color: white;
+        font-size: 9px;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        width: parent.width - 12px;
+    }
+    Text {
+        x: 6px;
+        y: parent.height - self.height - 3px;
+        text: root.slide.index + 1;
+        color: Theme.muted-text;
+        font-size: 10px;
+    }
+    // Live and selected: the selection outline just inside the red live
+    // border, like the other selected slides.
+    if root.live && root.selected: Rectangle {
+        x: 3px;
+        y: 3px;
+        width: parent.width - 6px;
+        height: parent.height - 6px;
+        border-radius: 3px;
+        border-width: 3px;
+        border-color: Theme.accent-violet;
+    }
+    if root.live: Rectangle {
+        x: parent.width - self.width - 6px;
+        y: 5px;
+        width: live-text.preferred-width + 10px;
+        height: live-text.preferred-height + 2px;
+        background: Theme.live;
+        border-radius: 3px;
+        live-text := Text {
+            text: "LIVE";
+            color: white;
+            font-size: 9px;
+            font-weight: 700;
+        }
+    }
+    touch := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left && self.has-hover) {
+                root.clicked(event.modifiers.shift, event.modifiers.control);
+            }
+        }
+    }
+}
+
