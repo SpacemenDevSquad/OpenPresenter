@@ -10,6 +10,7 @@
 //! file.
 
 mod deck_defaults;
+mod dropped;
 mod editor;
 mod history;
 mod items;

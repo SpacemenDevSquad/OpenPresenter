@@ -18,6 +18,7 @@
 
 mod connection;
 mod controller;
+mod drops;
 #[cfg(target_os = "macos")]
 mod macos;
 mod previews;
@@ -77,6 +78,20 @@ pub(crate) fn with_controller(action: impl FnOnce(&mut Controller)) {
             action(controller);
         }
     });
+}
+
+/// Runs `action` with the controller unless it is already in use (for
+/// example while it shows a dialog). Returns false if it was in use.
+pub(crate) fn try_with_controller(action: impl FnOnce(&mut Controller)) -> bool {
+    CONTROLLER.with(|cell| match cell.try_borrow_mut() {
+        Ok(mut controller) => {
+            if let Some(controller) = controller.as_mut() {
+                action(controller);
+            }
+            true
+        }
+        Err(_) => false,
+    })
 }
 
 fn main() -> ExitCode {
@@ -306,6 +321,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
             let _ = slint::quit_event_loop();
         }
     });
+    drops::watch(ui.window());
     ui.window().on_close_requested(|| {
         let mut quit = false;
         with_controller(|c| quit = c.quit());

@@ -250,6 +250,11 @@ impl Controller {
         else {
             return;
         };
+        self.import_text_files(paths);
+    }
+
+    /// Imports text files as library decks, after choosing a category.
+    pub(super) fn import_text_files(&mut self, paths: Vec<std::path::PathBuf>) {
         let mut decks = Vec::new();
         // New decks start with the defaults from Settings → Deck.
         let defaults = self.deck_defaults();
