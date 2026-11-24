@@ -95,6 +95,9 @@ pub(super) struct EditorState {
     /// The last press on the typed text, to recognize double and triple
     /// clicks and drag by words or lines.
     last_press: Option<typing::Press>,
+    /// While the size field is being typed into: what it applies to, as
+    /// selected when typing into it began.
+    size_target: Option<SizeTarget>,
     /// The size of the slide on screen, in physical pixels.
     canvas: (u32, u32),
     /// Increases with every drawing request; older drawings are ignored.
@@ -113,6 +116,15 @@ pub(super) struct EditorState {
     font_query: String,
 }
 
+/// What a size typed into the size field applies to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SizeTarget {
+    /// Selected text (box, bytes) while typing in that box.
+    Text(usize, std::ops::Range<usize>),
+    /// The whole of these text boxes.
+    Boxes(Vec<usize>),
+}
+
 impl Default for EditorState {
     fn default() -> Self {
         Self {
@@ -123,6 +135,7 @@ impl Default for EditorState {
             caret: (0, 0),
             geometry: None,
             last_press: None,
+            size_target: None,
             canvas: (0, 0),
             serial: 0,
             fitted: Vec::new(),
@@ -461,12 +474,42 @@ impl Controller {
         );
     }
 
+    /// Typing into the size field began: the size goes to the text
+    /// selected now, even if the selection is gone by the time the field
+    /// is left (a click on the slide ends typing first).
+    pub fn editor_font_size_typing(&mut self) {
+        self.editor.size_target = Some(match self.text_selection() {
+            Some((index, range)) => SizeTarget::Text(index, range),
+            None => SizeTarget::Boxes(self.editor.selected.clone()),
+        });
+    }
+
     /// The size field was left or Enter was pressed in it. Anything that
     /// isn't a size puts the field back.
     pub fn editor_set_font_size_text(&mut self, text: &str) {
-        match text.trim().parse::<i32>() {
-            Ok(size) if size > 0 => self.editor_set_font_size(size),
-            _ => self.show_editor_toolbar(),
+        let target = self.editor.size_target.take();
+        let size = match text.trim().parse::<i32>() {
+            Ok(size) if size > 0 => size.clamp(1, 10_000) as u32,
+            _ => {
+                self.show_editor_toolbar();
+                return;
+            }
+        };
+        match target {
+            // Selected text when typing began (it may be gone now).
+            Some(SizeTarget::Text(index, range)) => {
+                if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
+                    text_box.style_range(range, |span, _| span.font_size = Some(size));
+                    self.editor_slide_changed(true);
+                }
+                self.show_editor_toolbar();
+            }
+            // No text was selected: the whole of the boxes selected then.
+            Some(SizeTarget::Boxes(indices)) => self.change_text_boxes_at(&indices, |text_box| {
+                text_box.style.font_size = size;
+                text_box.clear_spans(|span| span.font_size = None);
+            }),
+            None => self.editor_set_font_size(size as i32),
         }
     }
 
@@ -1014,6 +1057,12 @@ impl Controller {
     /// Changes every selected text box and saves at once.
     fn change_text_boxes(&mut self, change: impl Fn(&mut TextBox)) {
         let selected = self.editor.selected.clone();
+        self.change_text_boxes_at(&selected, change);
+    }
+
+    /// Changes the text boxes at `indices` and saves at once.
+    fn change_text_boxes_at(&mut self, indices: &[usize], change: impl Fn(&mut TextBox)) {
+        let selected = indices.to_vec();
         let Some(slide) = self.editor_slide_mut() else {
             return;
         };

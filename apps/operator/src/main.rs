@@ -421,6 +421,7 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_search_fonts(|query| with_controller(|c| c.editor_search_fonts(&query)));
     editor.on_set_font(|family| with_controller(|c| c.editor_set_font(&family)));
     editor.on_set_font_size_text(|text| with_controller(|c| c.editor_set_font_size_text(&text)));
+    editor.on_font_size_typing(|| with_controller(|c| c.editor_font_size_typing()));
     editor.on_step_font_size(|step| with_controller(|c| c.editor_step_font_size(step)));
     editor.on_set_autosize(|on| with_controller(|c| c.editor_set_autosize(on)));
     editor.on_set_weight(|weight| with_controller(|c| c.editor_set_weight(weight)));

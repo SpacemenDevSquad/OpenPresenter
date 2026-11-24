@@ -220,6 +220,8 @@ export global Editor {
     callback set-font(string);
     // The size field: typed (applied on Enter or leaving it), or − / +.
     callback set-font-size-text(string);
+    // Typing into the size field began: it applies to what is selected now.
+    callback font-size-typing();
     callback step-font-size(int);
     callback set-autosize(bool);
     callback set-weight(int);
@@ -329,15 +331,32 @@ component NumberField inherits HorizontalLayout {
     in property <InputType> input-type: number;
     callback apply(string);
     callback step(int);
+    // The first key typed since the last apply: what it will apply to is
+    // decided now, not when the field is left (by then the selection may
+    // be gone).
+    callback started-typing();
     spacing: 6px;
+    // Typed since the last apply. Leaving the field applies only then, so
+    // Enter and a click elsewhere don't apply twice.
+    property <bool> typed;
     LineEdit {
         input-type: root.input-type;
         enabled: root.enabled;
         placeholder-text: "Multiple";
         text <=> root.text;
-        accepted(text) => { root.apply(text); }
+        edited => {
+            if (!root.typed) {
+                root.typed = true;
+                root.started-typing();
+            }
+        }
+        accepted(text) => {
+            root.typed = false;
+            root.apply(text);
+        }
         changed has-focus => {
-            if (!self.has-focus) {
+            if (!self.has-focus && root.typed) {
+                root.typed = false;
                 root.apply(self.text);
             }
         }
@@ -1568,6 +1587,7 @@ export component SlideEditor inherits Rectangle {
                                     NumberField {
                                         enabled: !Editor.autosize;
                                         text <=> Editor.font-size-text;
+                                        started-typing => { Editor.font-size-typing(); }
                                         apply(text) => { Editor.set-font-size-text(text); }
                                         step(step) => { Editor.step-font-size(step); }
                                     }
