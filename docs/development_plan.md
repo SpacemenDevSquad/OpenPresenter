@@ -337,7 +337,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
    - **HEIC** (iPhone photos) uses the computer's own decoder (macOS now; Windows and Linux later).
    - Animated GIFs are **stored whole but shown still** until Phase 9 adds playback.
    - Pictures are **inside** `.opp`, `.opd` and `.oplib` files (self-contained) and in the library database, where they are **removed when nothing uses them** (a playlist's pictures leave once it is closed, unless its decks were added to the library).
-   - Built: the editor's **+ Add Element → Image…**; the `media` crate (conversion); pictures in the renderer; `.opp`/`.opd`/`.oplib` format 6, protocol 6 and database schema 7. Slides name pictures; the output engine reads them from the database, never over the connection.
+   - Built: the editor's **+ Add Element → Image…**; the `media` crate (conversion); pictures in the renderer; `.opp`/`.opd`/`.oplib` format 6, protocol 6 and database schema 7 (format and protocol 7 with circles, added by the owner). Also built: **circles** (+ Add Element → Circle). Slides name pictures; the output engine reads them from the database, never over the connection.
    - Still to do in this part: measure slides with large pictures against the performance budgets.
 2. **Props (overlays):** like ProPresenter's props, ready-made overlays that can be thrown on screen and taken off quickly, over whatever is showing.
 3. **Import themes:** the user creates the format their `.txt` files and PowerPoints are imported as (how imported slides look), and imports use it.

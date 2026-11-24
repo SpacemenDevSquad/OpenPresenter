@@ -24,7 +24,8 @@
 //!   style, centered top to bottom in its box; at a fixed size long lines wrap
 //!   and too much text overflows evenly above and below. A
 //!   [`Rectangle`](model::Rectangle) is filled, then outlined inside its
-//!   frame (solid, dashed or dotted, with rounded corners).
+//!   frame (solid, dashed or dotted, with rounded corners); an
+//!   [`Ellipse`](model::Ellipse) the same, as an oval filling its frame.
 //! - **Autosize:** the largest whole size at which the text fits its box,
 //!   preferring to keep typed lines unwrapped (ADR-0010).
 //! - **Fonts:** a set of OFL fonts ([`BUNDLED_FAMILIES`]) is read from one
@@ -261,6 +262,7 @@ impl SlideRenderer {
                 draw_outline(
                     image.frame,
                     background,
+                    false,
                     placement,
                     mask.as_ref(),
                     &mut pixmap,
@@ -271,7 +273,14 @@ impl SlideRenderer {
                     fill: model::Color::transparent(),
                     ..outline
                 };
-                draw_outline(image.frame, line, placement, mask.as_ref(), &mut pixmap);
+                draw_outline(
+                    image.frame,
+                    line,
+                    false,
+                    placement,
+                    mask.as_ref(),
+                    &mut pixmap,
+                );
                 continue;
             }
             if outline.fill.alpha > 0
@@ -281,6 +290,7 @@ impl SlideRenderer {
                 draw_outline(
                     *element.frame(),
                     outline,
+                    matches!(element, Element::Ellipse(_)),
                     placement,
                     mask.as_ref(),
                     &mut pixmap,
@@ -319,7 +329,7 @@ impl SlideRenderer {
                     size as u32
                 }
                 Element::Text(text_box) => text_box.style.font_size,
-                Element::Rectangle(_) | Element::Image(_) => 0,
+                Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) => 0,
             })
             .collect()
     }
@@ -1095,10 +1105,12 @@ fn clip_mask(clip: Clip, width: u32, height: u32) -> Option<tiny_skia::Mask> {
     Some(mask)
 }
 
-/// Draws an element's background (fill), then its outline inside `frame`.
+/// Draws an element's background (fill), then its outline inside `frame`:
+/// a (rounded) box, or with `oval` an ellipse filling the frame.
 fn draw_outline(
     frame: model::Frame,
     outline: Outline,
+    oval: bool,
     placement: Placement,
     mask: Option<&tiny_skia::Mask>,
     pixmap: &mut tiny_skia::Pixmap,
@@ -1111,7 +1123,7 @@ fn draw_outline(
     let radius = outline.corner_radius as f32 * scale;
 
     if outline.fill.alpha > 0
-        && let Some(path) = rounded_rectangle(left, top, width, height, radius)
+        && let Some(path) = shape(left, top, width, height, radius, oval)
     {
         pixmap.fill_path(
             &path,
@@ -1129,12 +1141,13 @@ fn draw_outline(
     // The outline's center line runs half its width inside the frame, so
     // the whole outline stays inside.
     let half = stroke_width / 2.0;
-    let Some(path) = rounded_rectangle(
+    let Some(path) = shape(
         left + half,
         top + half,
         width - stroke_width,
         height - stroke_width,
         (radius - half).max(0.0),
+        oval,
     ) else {
         return;
     };
@@ -1163,6 +1176,25 @@ fn draw_outline(
         tiny_skia::Transform::identity(),
         mask,
     );
+}
+
+/// An ellipse filling the box (`oval`), or a box with corners rounded by
+/// `radius`. `None` if it has no area.
+fn shape(
+    left: f32,
+    top: f32,
+    width: f32,
+    height: f32,
+    radius: f32,
+    oval: bool,
+) -> Option<tiny_skia::Path> {
+    if !oval {
+        return rounded_rectangle(left, top, width, height, radius);
+    }
+    if width <= 0.0 || height <= 0.0 {
+        return None;
+    }
+    tiny_skia::PathBuilder::from_oval(tiny_skia::Rect::from_xywh(left, top, width, height)?)
 }
 
 /// A rectangle path with corners rounded by `radius` (limited to half the
@@ -2076,6 +2108,36 @@ mod tests {
             0,
             "transparent inside, not black"
         );
+    }
+
+    #[test]
+    fn circles_fill_an_ellipse_inside_their_frame() {
+        let mut circle = model::Ellipse::new_on(SIZE);
+        circle.fill = model::Color::rgb(255, 0, 0);
+        let image = SlideRenderer::new()
+            .render_element(&Element::Ellipse(circle.clone()), 100, 100)
+            .expect("draws");
+        assert_eq!(
+            pixel(&image, 50, 50),
+            [255, 0, 0, 255],
+            "filled in the middle"
+        );
+        assert_eq!(
+            pixel(&image, 50, 2),
+            [255, 0, 0, 255],
+            "touches the top edge"
+        );
+        assert_eq!(pixel(&image, 3, 3)[3], 0, "the corners stay empty");
+        // An outline only: a ring.
+        circle.fill = model::Color::transparent();
+        circle.stroke_width = 10;
+        circle.stroke_color = model::Color::WHITE;
+        let image = SlideRenderer::new()
+            .render_element(&Element::Ellipse(circle), 100, 100)
+            .expect("draws");
+        assert_eq!(pixel(&image, 50, 50)[3], 0, "empty inside");
+        assert_eq!(pixel(&image, 3, 3)[3], 0, "empty outside");
+        assert_eq!(pixel(&image, 50, 1)[3], 255, "the ring at the edge");
     }
 
     #[test]

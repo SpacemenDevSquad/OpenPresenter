@@ -15,8 +15,8 @@ use super::{Controller, THUMBNAIL_SIZE, to_slint_image};
 use crate::previews::{self, Drawn, Purpose};
 use crate::{Editor, EditorElement};
 use model::{
-    Color, Element, Outline, Rectangle, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox,
-    TextStyle, VerticalAlignment,
+    Color, Element, Ellipse, Outline, Rectangle, Slide, SlideSize, StrokeStyle, TextAlignment,
+    TextBox, TextStyle, VerticalAlignment,
 };
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
@@ -105,6 +105,12 @@ pub(super) struct EditorState {
     /// While the size field is being typed into: what it applies to, as
     /// selected when typing into it began.
     size_target: Option<SizeTarget>,
+    /// Each shape's proportions for the Size lock, by element: the size it
+    /// had when the lock last took its shape, and the size last set. While
+    /// the shape is still the size last set, the other side follows these
+    /// proportions, not the rounded current size (which would drift: one
+    /// pixel wider might never add up to a pixel taller).
+    shape_sizes: std::collections::HashMap<usize, ShapeSize>,
     /// The size of the slide on screen, in physical pixels.
     canvas: (u32, u32),
     /// Increases with every drawing request; older drawings are ignored.
@@ -121,6 +127,15 @@ pub(super) struct EditorState {
     loading_fonts: bool,
     /// What's typed in the font search box.
     font_query: String,
+}
+
+/// A shape's proportions for the Size lock (see `shape_sizes`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ShapeSize {
+    /// Width and height whose proportions the lock keeps.
+    shape: (u32, u32),
+    /// Width and height last set from the Size fields.
+    last: (u32, u32),
 }
 
 /// What a size typed into the size field applies to.
@@ -146,6 +161,7 @@ impl Default for EditorState {
             drag_counter: 0,
             sprites: std::collections::HashMap::new(),
             size_target: None,
+            shape_sizes: std::collections::HashMap::new(),
             canvas: (0, 0),
             serial: 0,
             fitted: Vec::new(),
@@ -417,6 +433,7 @@ impl Controller {
                 Element::Text(text_box)
             }
             1 => Element::Rectangle(Rectangle::new_on(size)),
+            3 => Element::Ellipse(Ellipse::new_on(size)),
             _ => return,
         };
         let is_text = matches!(element, Element::Text(_));
@@ -810,31 +827,51 @@ impl Controller {
         self.set_element_size(side, |current| (current + step).max(1));
     }
 
-    /// Sets the width (`side` 0) or height (1) of every selected picture and
-    /// rectangle to `size(current)`. With the lock on, the other side
-    /// follows, so each keeps its shape. The top-left corner stays put.
+    /// Sets the width (`side` 0) or height (1) of every selected picture,
+    /// rectangle and circle to `size(current)`. With the lock on, the
+    /// other side follows, so each keeps its shape. The top-left corner
+    /// stays put.
     fn set_element_size(&mut self, side: i32, size: impl Fn(i32) -> i32) {
         let locked = self
             .ui
             .upgrade()
             .is_none_or(|ui| ui.global::<Editor>().get_size_locked());
         let selected = self.editor.selected.clone();
+        let mut shape_sizes = std::mem::take(&mut self.editor.shape_sizes);
         let Some(slide) = self.editor_slide_mut() else {
+            self.editor.shape_sizes = shape_sizes;
             return;
         };
         let mut changed = false;
         for index in selected {
-            if let Some(element @ (Element::Image(_) | Element::Rectangle(_))) =
-                slide.elements.get_mut(index)
-            {
-                let frame = element.frame_mut();
-                let (width, height) = resized(frame.width, frame.height, side, &size, locked);
-                if (width, height) != (frame.width, frame.height) {
-                    (frame.width, frame.height) = (width, height);
-                    changed = true;
-                }
+            let Some(element) = slide.elements.get_mut(index) else {
+                continue;
+            };
+            if matches!(element, Element::Text(_)) {
+                continue;
+            }
+            let frame = element.frame_mut();
+            let current = (frame.width, frame.height);
+            // Resized some other way since (or never set here): the lock
+            // takes the shape it has now.
+            let shape = shape_sizes
+                .get(&index)
+                .filter(|known| known.last == current)
+                .map_or(current, |known| known.shape);
+            let (width, height) = resized(current, shape, side, &size, locked);
+            shape_sizes.insert(
+                index,
+                ShapeSize {
+                    shape: if locked { shape } else { (width, height) },
+                    last: (width, height),
+                },
+            );
+            if (width, height) != current {
+                (frame.width, frame.height) = (width, height);
+                changed = true;
             }
         }
+        self.editor.shape_sizes = shape_sizes;
         if changed {
             self.editor_slide_changed(true);
         }
@@ -1327,6 +1364,7 @@ impl Controller {
                 Element::Text(_) => 0,
                 Element::Rectangle(_) => 1,
                 Element::Image(_) => 2,
+                Element::Ellipse(_) => 3,
             },
             x: frame.x,
             y: frame.y,
@@ -1409,7 +1447,7 @@ impl Controller {
             .iter()
             .filter_map(|(index, element)| match element {
                 Element::Text(text_box) => Some((*index, text_box)),
-                Element::Rectangle(_) | Element::Image(_) => None,
+                Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) => None,
             })
             .collect();
         let kind = if selected.is_empty() {
@@ -1422,13 +1460,30 @@ impl Controller {
             2
         };
         editor.set_selected_kind(kind);
-        // Pictures and rectangles have a Size section (text boxes size
+        // What the Delete button names.
+        editor.set_selected_name(
+            match selected.as_slice() {
+                [(_, Element::Text(_))] => "text box",
+                [(_, Element::Rectangle(_))] => "rectangle",
+                [(_, Element::Ellipse(_))] => "circle",
+                [(_, Element::Image(_))] => "picture",
+                _ => "",
+            }
+            .into(),
+        );
+        // Circles have no corners.
+        editor.set_corners_shown(
+            selected
+                .iter()
+                .any(|(_, element)| !matches!(element, Element::Ellipse(_))),
+        );
+        // Pictures and shapes have a Size section (text boxes size
         // themselves on the slide).
         let shapes: Vec<model::Frame> = selected
             .iter()
             .filter_map(|(_, element)| match element {
-                Element::Image(_) | Element::Rectangle(_) => Some(*element.frame()),
                 Element::Text(_) => None,
+                _ => Some(*element.frame()),
             })
             .collect();
         let size_shown = !selected.is_empty() && shapes.len() == selected.len();
@@ -1604,8 +1659,14 @@ impl Controller {
                 editor.set_stroke_color(color);
                 editor.set_stroke_hex(hex);
             });
-            let radius = common(outlines.iter().map(|outline| outline.corner_radius));
-            if radius.is_none() {
+            // Circles have no corners to compare.
+            let radius = common(
+                selected
+                    .iter()
+                    .filter(|(_, element)| !matches!(element, Element::Ellipse(_)))
+                    .map(|(_, element)| element.outline().corner_radius),
+            );
+            if radius.is_none() && editor.get_corners_shown() {
                 mixed.push("corner radius");
             }
             editor.set_corner_radius_text(
@@ -1769,15 +1830,15 @@ fn stepped_fade(milliseconds: u32, step: i32) -> u32 {
 
 /// An element's new width and height when its width (`side` 0) or height
 /// (1) becomes `size(current)`; with `locked`, the other side follows to
-/// keep its shape. Never smaller than 1.
+/// keep the proportions of `shape`. Never smaller than 1.
 fn resized(
-    width: u32,
-    height: u32,
+    (width, height): (u32, u32),
+    (shape_width, shape_height): (u32, u32),
     side: i32,
     size: impl Fn(i32) -> i32,
     locked: bool,
 ) -> (u32, u32) {
-    let (width, height) = (width.max(1), height.max(1));
+    let (shape_width, shape_height) = (shape_width.max(1), shape_height.max(1));
     let follow = |new: u32, from: u32, to: u32| {
         ((u64::from(new) * u64::from(to) + u64::from(from) / 2) / u64::from(from)).max(1) as u32
     };
@@ -1786,7 +1847,7 @@ fn resized(
         (
             new,
             if locked {
-                follow(new, width, height)
+                follow(new, shape_width, shape_height)
             } else {
                 height
             },
@@ -1795,7 +1856,7 @@ fn resized(
         let new = size(height as i32).max(1) as u32;
         (
             if locked {
-                follow(new, height, width)
+                follow(new, shape_height, shape_width)
             } else {
                 width
             },
@@ -1961,18 +2022,34 @@ mod tests {
 
     #[test]
     fn sizes_keep_their_shape_when_locked() {
+        let shape = (400, 300);
         // 400 x 300: a width of 800 makes it 600 tall, locked.
-        assert_eq!(resized(400, 300, 0, |_| 800, true), (800, 600));
-        assert_eq!(resized(400, 300, 0, |_| 800, false), (800, 300));
+        assert_eq!(resized(shape, shape, 0, |_| 800, true), (800, 600));
+        assert_eq!(resized(shape, shape, 0, |_| 800, false), (800, 300));
         // A height of 150 makes it 200 wide.
-        assert_eq!(resized(400, 300, 1, |_| 150, true), (200, 150));
+        assert_eq!(resized(shape, shape, 1, |_| 150, true), (200, 150));
         // The arrows step by one; the other side rounds.
-        assert_eq!(resized(400, 300, 0, |width| width + 1, true), (401, 301));
         assert_eq!(
-            resized(400, 300, 1, |_| 0, true),
+            resized(shape, shape, 0, |width| width + 1, true),
+            (401, 301)
+        );
+        assert_eq!(
+            resized(shape, shape, 1, |_| 0, true),
             (1, 1),
             "never smaller than 1"
         );
+    }
+
+    /// Regression: stepping a wide shape's width one pixel at a time never
+    /// changed its height, since each step rounded from the last.
+    #[test]
+    fn stepping_a_locked_width_keeps_the_first_proportions() {
+        let shape = (768, 324);
+        let mut size = shape;
+        for _ in 0..100 {
+            size = resized(size, shape, 0, |width| width + 1, true);
+        }
+        assert_eq!(size, (868, 366), "324 * 868 / 768 = 366.2");
     }
 
     #[test]

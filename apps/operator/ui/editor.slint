@@ -30,7 +30,7 @@ export struct SelectionRect {
 
 // One element of the slide being edited.
 export struct EditorElement {
-    // 0 text box, 1 rectangle, 2 picture.
+    // 0 text box, 1 rectangle, 2 picture, 3 circle.
     kind: int,
     // Position and size, in slide pixels.
     x: int,
@@ -78,6 +78,10 @@ export global Editor {
     // "Multiple") and the lock that keeps each one's shape (on until
     // turned off).
     in property <bool> size-shown;
+    // What the Delete button names for one element ("text box", "circle"…).
+    in property <string> selected-name;
+    // False when only circles are selected: they have no corners.
+    in property <bool> corners-shown: true;
     in-out property <string> element-width-text;
     in-out property <string> element-height-text;
     in-out property <bool> size-locked: true;
@@ -203,7 +207,7 @@ export global Editor {
     in property <int> caret-request-cursor;
     in property <int> caret-request-anchor;
     callback stop-typing();
-    // 0 text box, 1 rectangle.
+    // 0 text box, 1 rectangle, 2 image (asks for a file), 3 circle.
     callback add-element(int);
     callback delete-element();
     // 0 to front, 1 forward, 2 backward, 3 to back.
@@ -1355,14 +1359,20 @@ export component SlideEditor inherits Rectangle {
                         add-menu := ContextMenuArea {
                             height: 34px;
                             enabled: Editor.current-slide >= 0;
+                            // Shapes, then content.
                             Menu {
-                                MenuItem {
-                                    title: "Text Box";
-                                    activated => { Editor.add-element(0); }
-                                }
                                 MenuItem {
                                     title: "Rectangle";
                                     activated => { Editor.add-element(1); }
+                                }
+                                MenuItem {
+                                    title: "Circle";
+                                    activated => { Editor.add-element(3); }
+                                }
+                                MenuSeparator { }
+                                MenuItem {
+                                    title: "Text Box";
+                                    activated => { Editor.add-element(0); }
                                 }
                                 MenuItem {
                                     title: "Image…";
@@ -1559,7 +1569,7 @@ export component SlideEditor inherits Rectangle {
                             }
                         }
 
-                        // ----- size (pictures and rectangles) -----
+                        // ----- size (pictures and shapes) -----
                         if Editor.size-shown: VerticalLayout {
                             Divider { }
                             VerticalLayout {
@@ -1612,7 +1622,7 @@ export component SlideEditor inherits Rectangle {
                                         hex-typed(text) => { Editor.set-color-hex(1, text); }
                                     }
                                 }
-                                FieldRow {
+                                if Editor.corners-shown: FieldRow {
                                     label: "Corners";
                                     NumberField {
                                         text <=> Editor.corner-radius-text;
@@ -1664,7 +1674,7 @@ export component SlideEditor inherits Rectangle {
                                 padding-bottom: 16px;
                                 ThemeButton {
                                     text: Editor.selected-count > 1 ? "Delete " + Editor.selected-count + " elements"
-                                        : Editor.selected-kind == 0 ? "Delete text box" : "Delete rectangle";
+                                        : "Delete " + Editor.selected-name;
                                     danger: true;
                                     clicked => { Editor.delete-selection(); }
                                 }

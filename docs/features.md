@@ -88,6 +88,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Create a deck by pasting lyrics; blank lines split them into slides | Future |
 | ✅ | Slide editor (Edit tab): add elements (text boxes, rectangles), type on the slide, move, resize, restyle, reorder layers and delete them | P4 |
 | ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline color, corner radius | P4 |
+| ✅ | Circles (stretch into ovals): fill, outline width, solid/dashed/dotted outline, outline color | P8 |
 | ✅ | Select several elements (⌘-click or drag a box) to move them together and change their common settings | P4 |
 | ✅ | Color wheel with brightness and opacity, and hex codes (`#RRGGBB` / `#RRGGBBAA`) | P4 |
 | ✅ | Editing a library deck saves it to the library | P4 |

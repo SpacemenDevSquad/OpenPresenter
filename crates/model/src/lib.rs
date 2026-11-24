@@ -663,6 +663,38 @@ impl Rectangle {
     }
 }
 
+/// An ellipse on a slide: the editor's "Circle". New ones are perfect
+/// circles; stretched, they become ovals filling their frame.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Ellipse {
+    /// The box the ellipse fills.
+    pub frame: Frame,
+    /// Fill color (fully transparent for no fill).
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline. The outline is
+    /// drawn inside the frame.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline color.
+    pub stroke_color: Color,
+}
+
+impl Ellipse {
+    /// A new circle in the middle of a slide of `size`, 30% of the slide's
+    /// height across, filled with the logo blue, no outline.
+    pub fn new_on(size: SlideSize) -> Self {
+        let across = size.height * 3 / 10;
+        Self {
+            frame: Frame::centered(size, across, across),
+            fill: Color::rgb(0x3B, 0x6B, 0xFF),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+        }
+    }
+}
+
 /// An image's name: a fingerprint of its stored bytes, as 32 hexadecimal
 /// digits (ADR-0023). The same picture added twice has the same name, so
 /// it is stored once. Slides refer to images by name; the bytes live in
@@ -791,6 +823,8 @@ pub enum Element {
     Rectangle(Rectangle),
     /// A picture (ADR-0023).
     Image(ImageBox),
+    /// An ellipse (the editor's "Circle").
+    Ellipse(Ellipse),
 }
 
 impl Element {
@@ -800,6 +834,7 @@ impl Element {
             Self::Text(text_box) => &text_box.frame,
             Self::Rectangle(rectangle) => &rectangle.frame,
             Self::Image(image) => &image.frame,
+            Self::Ellipse(ellipse) => &ellipse.frame,
         }
     }
 
@@ -809,6 +844,7 @@ impl Element {
             Self::Text(text_box) => &mut text_box.frame,
             Self::Rectangle(rectangle) => &mut rectangle.frame,
             Self::Image(image) => &mut image.frame,
+            Self::Ellipse(ellipse) => &mut ellipse.frame,
         }
     }
 
@@ -835,6 +871,13 @@ impl Element {
                 stroke_style: image.stroke_style,
                 stroke_color: image.stroke_color,
                 corner_radius: image.corner_radius,
+            },
+            Self::Ellipse(ellipse) => Outline {
+                fill: ellipse.fill,
+                stroke_width: ellipse.stroke_width,
+                stroke_style: ellipse.stroke_style,
+                stroke_color: ellipse.stroke_color,
+                corner_radius: 0,
             },
         }
     }
@@ -869,6 +912,13 @@ impl Element {
                 image.stroke_style = stroke_style;
                 image.stroke_color = stroke_color;
                 image.corner_radius = corner_radius;
+            }
+            // An ellipse has no corners.
+            Self::Ellipse(ellipse) => {
+                ellipse.fill = fill;
+                ellipse.stroke_width = stroke_width;
+                ellipse.stroke_style = stroke_style;
+                ellipse.stroke_color = stroke_color;
             }
         }
     }
@@ -908,6 +958,11 @@ impl Element {
                 corner_radius: by(image.corner_radius),
                 ..image.clone()
             }),
+            Self::Ellipse(ellipse) => Self::Ellipse(Ellipse {
+                frame: ellipse.frame.scaled(scale_x, scale_y),
+                stroke_width: by(ellipse.stroke_width),
+                ..ellipse.clone()
+            }),
         }
     }
 
@@ -915,7 +970,7 @@ impl Element {
     pub fn image(&self) -> Option<&ImageId> {
         match self {
             Self::Image(image) => Some(&image.image),
-            Self::Text(_) | Self::Rectangle(_) => None,
+            Self::Text(_) | Self::Rectangle(_) | Self::Ellipse(_) => None,
         }
     }
 }
@@ -1009,7 +1064,7 @@ impl Slide {
     pub fn text_boxes(&self) -> impl Iterator<Item = &TextBox> {
         self.elements.iter().filter_map(|element| match element {
             Element::Text(text_box) => Some(text_box),
-            Element::Rectangle(_) | Element::Image(_) => None,
+            Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) => None,
         })
     }
 

@@ -43,6 +43,7 @@
 //!   (ADR-0017); slides can be disabled (ADR-0019).
 //! - 6: Phase 8. Slides can show pictures, named by their fingerprint; the
 //!   pictures themselves are read from the shared database (ADR-0023).
+//! - 7: Phase 8. Slides can show circles (ellipses).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -54,7 +55,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 6;
+pub const PROTOCOL_VERSION: u32 = 7;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
