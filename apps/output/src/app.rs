@@ -596,10 +596,11 @@ impl Running {
     fn set_presentation(&mut self, name: String, presentation: Presentation, keep_live: bool) {
         let slides: Vec<Slide> = presentation.slides().cloned().collect();
         tracing::info!(name = %name, slides = slides.len(), keep_live, "presentation loaded");
+        let enabled: Vec<bool> = slides.iter().map(|slide| !slide.disabled).collect();
         if keep_live {
-            self.show.update(slides.len());
+            self.show.update(enabled);
         } else {
-            self.show.load(slides.len());
+            self.show.load(enabled);
         }
         self.slides = Arc::from(slides);
         self.slide_sizes = presentation

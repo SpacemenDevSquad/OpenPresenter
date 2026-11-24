@@ -7,28 +7,55 @@
 
 use protocol::{Command, LiveState};
 
-/// The live state for a presentation with a known number of slides.
+/// The live state for a presentation: its slides (which of them can go
+/// live) and what is live.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Show {
-    slide_count: usize,
+    /// For each slide, whether it can go live. Disabled slides (ADR-0019)
+    /// are skipped by Next and Previous and can't be gone to.
+    enabled: Vec<bool>,
     live: LiveState,
 }
 
 impl Show {
-    /// A new presentation: nothing is live until a slide is chosen. Clear
-    /// and black stay as they were, so a blacked-out screen stays black.
-    pub fn load(&mut self, slide_count: usize) {
-        self.slide_count = slide_count;
+    /// A new presentation (`enabled`: one entry per slide): nothing is live
+    /// until a slide is chosen. Clear and black stay as they were, so a
+    /// blacked-out screen stays black.
+    pub fn load(&mut self, enabled: Vec<bool>) {
+        self.enabled = enabled;
         self.live.slide = None;
     }
 
     /// An edited version of the same presentation: the live slide stays if
-    /// it still exists; otherwise nothing is live.
-    pub fn update(&mut self, slide_count: usize) {
-        self.slide_count = slide_count;
-        if self.live.slide.is_some_and(|index| index >= slide_count) {
+    /// it still exists (even if it was just disabled: it stays on screen
+    /// until the next move); otherwise nothing is live.
+    pub fn update(&mut self, enabled: Vec<bool>) {
+        self.enabled = enabled;
+        if self
+            .live
+            .slide
+            .is_some_and(|index| index >= self.enabled.len())
+        {
             self.live.slide = None;
         }
+    }
+
+    fn can_go_live(&self, index: usize) -> bool {
+        self.enabled.get(index).copied().unwrap_or(false)
+    }
+
+    /// The first slide after `index` (from the start with `None`) that can
+    /// go live.
+    fn next_after(&self, index: Option<usize>) -> Option<usize> {
+        let start = index.map_or(0, |index| index + 1);
+        (start..self.enabled.len()).find(|index| self.can_go_live(*index))
+    }
+
+    /// The last slide before `index` that can go live.
+    fn previous_before(&self, index: usize) -> Option<usize> {
+        (0..index.min(self.enabled.len()))
+            .rev()
+            .find(|index| self.can_go_live(*index))
     }
 
     /// What is live.
@@ -42,22 +69,24 @@ impl Show {
         let before = self.live;
         match command {
             Command::GoToSlide { index } => {
-                if *index < self.slide_count {
+                if self.can_go_live(*index) {
                     self.show_slide(*index);
                 }
             }
-            Command::Next => {
-                let next = match self.live.slide {
-                    None => 0,
-                    Some(current) => (current + 1).min(self.slide_count.saturating_sub(1)),
-                };
-                if self.slide_count > 0 {
-                    self.show_slide(next);
+            // At the last (or first) slide that can go live, Next (or
+            // Previous) shows it again, which turns clear and black off.
+            Command::Next => match self.next_after(self.live.slide) {
+                Some(next) => self.show_slide(next),
+                None => {
+                    if let Some(current) = self.live.slide {
+                        self.show_slide(current);
+                    }
                 }
-            }
+            },
             Command::Previous => {
                 if let Some(current) = self.live.slide {
-                    self.show_slide(current.saturating_sub(1));
+                    let previous = self.previous_before(current).unwrap_or(current);
+                    self.show_slide(previous);
                 }
             }
             Command::SetClear { on } => self.live.clear = *on,
@@ -85,15 +114,11 @@ impl Show {
     /// one, then the next, then the previous. Before anything is live, the
     /// first slide (where "next" goes).
     pub fn slides_to_prepare(&self) -> impl Iterator<Item = usize> + use<> {
-        let count = self.slide_count;
         let current = self.live.slide;
-        let first = current.unwrap_or(0);
-        let next = current.map_or(1, |index| index + 1);
-        let previous = current.and_then(|index| index.checked_sub(1));
-        [Some(first), Some(next), previous]
-            .into_iter()
-            .flatten()
-            .filter(move |index| *index < count)
+        let first = current.or_else(|| self.next_after(None));
+        let next = first.and_then(|first| self.next_after(Some(first)));
+        let previous = current.and_then(|current| self.previous_before(current));
+        [first, next, previous].into_iter().flatten()
     }
 }
 
@@ -103,8 +128,56 @@ mod tests {
 
     fn loaded(count: usize) -> Show {
         let mut show = Show::default();
-        show.load(count);
+        show.load(vec![true; count]);
         show
+    }
+
+    /// Slides 1 and 3 of 5 are disabled.
+    fn with_disabled() -> Show {
+        let mut show = Show::default();
+        show.load(vec![true, false, true, false, true]);
+        show
+    }
+
+    #[test]
+    fn next_and_previous_skip_disabled_slides() {
+        let mut show = with_disabled();
+        show.apply(&Command::Next);
+        assert_eq!(show.live().slide, Some(0));
+        show.apply(&Command::Next);
+        assert_eq!(show.live().slide, Some(2));
+        show.apply(&Command::Next);
+        assert_eq!(show.live().slide, Some(4));
+        assert!(
+            !show.apply(&Command::Next),
+            "the last slide that can go live"
+        );
+        show.apply(&Command::Previous);
+        assert_eq!(show.live().slide, Some(2));
+    }
+
+    #[test]
+    fn disabled_slides_cant_be_gone_to() {
+        let mut show = with_disabled();
+        assert!(!show.apply(&Command::GoToSlide { index: 1 }));
+        assert_eq!(show.live().slide, None);
+        // Nothing before the first slide that can go live.
+        let mut show = Show::default();
+        show.load(vec![false, true]);
+        show.apply(&Command::Next);
+        assert_eq!(show.live().slide, Some(1));
+        assert!(!show.apply(&Command::Previous));
+    }
+
+    #[test]
+    fn a_live_slide_that_gets_disabled_stays_on_screen() {
+        let mut show = loaded(3);
+        show.apply(&Command::GoToSlide { index: 1 });
+        show.update(vec![true, false, true]);
+        assert_eq!(show.live().slide, Some(1));
+        show.apply(&Command::Next);
+        assert_eq!(show.live().slide, Some(2));
+        assert_eq!(show.slides_to_prepare().collect::<Vec<_>>(), [2, 0]);
     }
 
     #[test]
@@ -174,7 +247,7 @@ mod tests {
         let mut show = loaded(3);
         show.apply(&Command::GoToSlide { index: 2 });
         show.apply(&Command::SetBlack { on: true });
-        show.load(5);
+        show.load(vec![true; 5]);
         assert_eq!(
             show.live(),
             LiveState {
@@ -190,7 +263,7 @@ mod tests {
         let mut show = loaded(3);
         show.apply(&Command::GoToSlide { index: 2 });
         show.apply(&Command::SetClear { on: true });
-        show.update(5);
+        show.update(vec![true; 5]);
         assert_eq!(
             show.live(),
             LiveState {
@@ -199,7 +272,7 @@ mod tests {
                 black: false
             }
         );
-        show.update(2);
+        show.update(vec![true; 2]);
         assert_eq!(show.live().slide, None, "slide 2 no longer exists");
     }
 

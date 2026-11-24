@@ -40,7 +40,7 @@
 //! - 4: Phase 6. Decks carry song details: author, copyright and CCLI
 //!   number (ADR-0016).
 //! - 5: Phase 6. Text boxes carry styled parts and a vertical alignment
-//!   (ADR-0017).
+//!   (ADR-0017); slides can be disabled (ADR-0019).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;

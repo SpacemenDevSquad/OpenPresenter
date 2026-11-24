@@ -796,6 +796,10 @@ pub struct Slide {
     /// only in the operator window, never on screen (ADR-0015).
     #[serde(default)]
     pub label: Option<SlideLabel>,
+    /// Disabled (ADR-0019): it never goes live; Next and Previous skip it.
+    /// It can still be edited, and shows dimmed in the operator window.
+    #[serde(default)]
+    pub disabled: bool,
 }
 
 /// A slide's section label and color. Consecutive slides of a deck with the
@@ -838,6 +842,7 @@ impl Slide {
         Self {
             elements: vec![Element::Text(TextBox::filling(size, text))],
             label: None,
+            disabled: false,
         }
     }
 
@@ -877,6 +882,7 @@ impl Slide {
                 .map(|element| element.scaled(scale_x, scale_y, scale))
                 .collect(),
             label: self.label.clone(),
+            disabled: self.disabled,
         }
     }
 }
@@ -1497,7 +1503,7 @@ mod tests {
     fn span_sizes_scale_with_the_slide() {
         let slide = Slide {
             elements: vec![Element::Text(spanned("Title\nby Author", &[(6, 15)]))],
-            label: None,
+            ..Slide::default()
         };
         let scaled = slide.scaled(
             SlideSize::WIDESCREEN,

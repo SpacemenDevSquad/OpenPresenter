@@ -15,8 +15,8 @@
 //! Format 2 (ADR-0009, v0.4.0) has slides made of styled text boxes and a
 //! slide size per deck. Format 3 (ADR-0015) adds section labels to slides.
 //! Format 4 (ADR-0016) adds song details to decks: author, copyright and
-//! CCLI number. Format 5 (ADR-0017) adds styled parts of text boxes and
-//! vertical alignment.
+//! CCLI number. Format 5 (ADR-0017, ADR-0019) adds styled parts of text
+//! boxes, vertical alignment and disabled slides.
 //! Until OpenPresenter 1.0, files of an older format are not converted:
 //! they give [`FileError::OlderVersion`].
 //!
@@ -411,6 +411,7 @@ mod tests {
             name: "Welcome".into(),
             color: Color::rgb(0x2E, 0xA0, 0x43),
         });
+        slide.disabled = true;
         slide
     }
 
