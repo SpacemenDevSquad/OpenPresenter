@@ -795,6 +795,50 @@ impl Controller {
         self.change_outline(|outline| outline.corner_radius = radius);
     }
 
+    /// A picture's width (`side` 0) or height (1) was typed (applied on
+    /// Enter or when the field is left). Anything that isn't a size puts the
+    /// field back.
+    pub fn editor_set_picture_size_text(&mut self, side: i32, text: &str) {
+        match text.trim().parse::<i32>() {
+            Ok(size) if size > 0 => self.set_picture_size(side, |_| size),
+            _ => self.show_editor_toolbar(),
+        }
+    }
+
+    /// A picture size field's arrows: one slide pixel smaller or larger.
+    pub fn editor_step_picture_size(&mut self, side: i32, step: i32) {
+        self.set_picture_size(side, |current| (current + step).max(1));
+    }
+
+    /// Sets the width (`side` 0) or height (1) of every selected picture to
+    /// `size(current)`. With the lock on, the other side follows, so each
+    /// picture keeps its shape. The top-left corner stays put.
+    fn set_picture_size(&mut self, side: i32, size: impl Fn(i32) -> i32) {
+        let locked = self
+            .ui
+            .upgrade()
+            .is_none_or(|ui| ui.global::<Editor>().get_size_locked());
+        let selected = self.editor.selected.clone();
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        let mut changed = false;
+        for index in selected {
+            if let Some(Element::Image(image)) = slide.elements.get_mut(index) {
+                let frame = &mut image.frame;
+                let (width, height) = picture_size(frame.width, frame.height, side, &size, locked);
+                if (width, height) != (frame.width, frame.height) {
+                    (frame.width, frame.height) = (width, height);
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.editor_slide_changed(true);
+        }
+        self.show_editor_toolbar();
+    }
+
     /// The outline width field was left or Enter was pressed in it.
     /// Anything that isn't a width puts the field back.
     pub fn editor_set_stroke_width_text(&mut self, text: &str) {
@@ -1376,6 +1420,25 @@ impl Controller {
             2
         };
         editor.set_selected_kind(kind);
+        let pictures: Vec<&model::ImageBox> = selected
+            .iter()
+            .filter_map(|(_, element)| match element {
+                Element::Image(image) => Some(image),
+                Element::Text(_) | Element::Rectangle(_) => None,
+            })
+            .collect();
+        let all_pictures = !selected.is_empty() && pictures.len() == selected.len();
+        editor.set_pictures_selected(all_pictures);
+        if all_pictures {
+            // Empty shows the field's "Multiple" hint.
+            let text = |size: Option<u32>| size.map(|size| size.to_string()).unwrap_or_default();
+            editor.set_picture_width_text(
+                text(common(pictures.iter().map(|image| image.frame.width))).into(),
+            );
+            editor.set_picture_height_text(
+                text(common(pictures.iter().map(|image| image.frame.height))).into(),
+            );
+        }
 
         if kind == 0 {
             // Every style used: while typing with text selected, the
@@ -1700,6 +1763,43 @@ fn stepped_fade(milliseconds: u32, step: i32) -> u32 {
     (tenths * 100).clamp(0, i64::from(model::MAX_FADE_MS)) as u32
 }
 
+/// A picture's new width and height when its width (`side` 0) or height
+/// (1) becomes `size(current)`; with `locked`, the other side follows to
+/// keep its shape. Never smaller than 1.
+fn picture_size(
+    width: u32,
+    height: u32,
+    side: i32,
+    size: impl Fn(i32) -> i32,
+    locked: bool,
+) -> (u32, u32) {
+    let (width, height) = (width.max(1), height.max(1));
+    let follow = |new: u32, from: u32, to: u32| {
+        ((u64::from(new) * u64::from(to) + u64::from(from) / 2) / u64::from(from)).max(1) as u32
+    };
+    if side == 0 {
+        let new = size(width as i32).max(1) as u32;
+        (
+            new,
+            if locked {
+                follow(new, width, height)
+            } else {
+                height
+            },
+        )
+    } else {
+        let new = size(height as i32).max(1) as u32;
+        (
+            if locked {
+                follow(new, height, width)
+            } else {
+                width
+            },
+            new,
+        )
+    }
+}
+
 /// A whole number of 0 or more typed into a field.
 fn parse_count(text: &str) -> Option<i32> {
     text.trim().parse::<i32>().ok().filter(|count| *count >= 0)
@@ -1853,6 +1953,25 @@ mod tests {
         assert_eq!(clamp_edge(100, 200, 100, 5), (100, 20));
         // Dragging the start edge too far: the far edge (300) stays.
         assert_eq!(clamp_edge(100, 200, 295, 5), (280, 20));
+    }
+
+    #[test]
+    fn picture_sizes_keep_their_shape_when_locked() {
+        // 400 x 300: a width of 800 makes it 600 tall, locked.
+        assert_eq!(picture_size(400, 300, 0, |_| 800, true), (800, 600));
+        assert_eq!(picture_size(400, 300, 0, |_| 800, false), (800, 300));
+        // A height of 150 makes it 200 wide.
+        assert_eq!(picture_size(400, 300, 1, |_| 150, true), (200, 150));
+        // The arrows step by one; the other side rounds.
+        assert_eq!(
+            picture_size(400, 300, 0, |width| width + 1, true),
+            (401, 301)
+        );
+        assert_eq!(
+            picture_size(400, 300, 1, |_| 0, true),
+            (1, 1),
+            "never smaller than 1"
+        );
     }
 
     #[test]

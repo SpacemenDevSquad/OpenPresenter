@@ -70,8 +70,16 @@ export global Editor {
     in property <[EditorElement]> elements;
     // How many elements are selected (resize handles show for one).
     in property <int> selected-count;
-    // What they are: -1 nothing, 0 text boxes, 1 rectangles, 2 both.
+    // What they are: -1 nothing, 0 text boxes, 1 rectangles or pictures,
+    // 2 both.
     in property <int> selected-kind: -1;
+    // Every selected element is a picture: the Size section shows, with
+    // its width and height in slide pixels ("" for "Multiple") and the
+    // lock that keeps a picture's shape (on until turned off).
+    in property <bool> pictures-selected;
+    in-out property <string> picture-width-text;
+    in-out property <string> picture-height-text;
+    in-out property <bool> size-locked: true;
     // The edited slide's section label and color (ADR-0015).
     in-out property <string> slide-label;
     in property <color> slide-label-color;
@@ -218,6 +226,9 @@ export global Editor {
     callback set-color-hex(int, string);
     // Number fields: typed (applied on Enter or leaving), or stepped by
     // their arrows (-1 down, 1 up).
+    // A picture's width (0) or height (1): typed, or stepped by the arrows.
+    callback set-picture-size-text(int, string);
+    callback step-picture-size(int, int);
     callback set-stroke-width-text(string);
     callback step-stroke-width(int);
     callback set-stroke-style(int);
@@ -274,6 +285,30 @@ component Handle inherits Rectangle {
 
 // An alignment button with the usual word-processor icon: four lines
 // lined up left, centered, right, or stretched to both sides (justify).
+// Keeps a picture's shape when its width or height is typed: a padlock,
+// closed when on (the default).
+component LockButton inherits Rectangle {
+    in-out property <bool> locked;
+    width: 30px;
+    background: touch.has-hover ? Theme.surface-raised : transparent;
+    border-radius: 6px;
+    Path {
+        width: 14px;
+        height: 18px;
+        viewbox-width: 14;
+        viewbox-height: 18;
+        // The body, and the shackle: closed, or swung open to the right.
+        commands: root.locked
+            ? "M 2 8 L 12 8 L 12 17 L 2 17 Z M 4 8 L 4 5 A 3 3 0 0 1 10 5 L 10 8"
+            : "M 2 8 L 12 8 L 12 17 L 2 17 Z M 4 8 L 4 5 A 3 3 0 0 1 10 5 L 10 4";
+        stroke: root.locked ? Theme.accent-violet : Theme.muted-text;
+        stroke-width: 1.6px;
+        fill: transparent;
+    }
+    touch := TouchArea { clicked => { root.locked = !root.locked; } }
+    Tooltip { text: @markdown("\{root.locked ? "Keep shape: on" : "Keep shape: off"}"); }
+}
+
 // Where text sits top to bottom: an edge of the box and two lines of text
 // at the top, in the middle or at the bottom.
 component VerticalAlignButton inherits Rectangle {
@@ -1515,6 +1550,39 @@ export component SlideEditor inherits Rectangle {
                                         text: "Autosize";
                                         checked <=> Editor.autosize;
                                         toggled => { Editor.set-autosize(self.checked); }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ----- size (pictures) -----
+                        if Editor.pictures-selected: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "SIZE";
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    VerticalLayout {
+                                        spacing: 8px;
+                                        FieldRow {
+                                            label: "Width";
+                                            NumberField {
+                                                text <=> Editor.picture-width-text;
+                                                apply(text) => { Editor.set-picture-size-text(0, text); }
+                                                step(step) => { Editor.step-picture-size(0, step); }
+                                            }
+                                        }
+                                        FieldRow {
+                                            label: "Height";
+                                            NumberField {
+                                                text <=> Editor.picture-height-text;
+                                                apply(text) => { Editor.set-picture-size-text(1, text); }
+                                                step(step) => { Editor.step-picture-size(1, step); }
+                                            }
+                                        }
+                                    }
+                                    LockButton {
+                                        locked <=> Editor.size-locked;
                                     }
                                 }
                             }
