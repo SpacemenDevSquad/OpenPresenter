@@ -331,25 +331,9 @@ impl SlideRenderer {
         let scale = placement.scale;
         let frame = text_box.frame;
         let box_width = frame.width as f32 * scale;
-        let box_height = frame.height as f32 * scale;
-        let family = self.resolve_family(&text_box.style.font_family);
-
-        let mut buffer = if text_box.style.autosize {
-            self.autosize(text_box, &family, box_width, box_height).1
-        } else {
-            let size = text_box.style.font_size as f32 * scale;
-            self.layout(text_box, &family, size, box_width, Wrap::WordOrGlyph)
-        };
-
+        let (mut buffer, text_top) = self.lay_out_box(text_box, scale);
         let left = placement.left + frame.x as f32 * scale;
-        let free_height = box_height - laid_out_height(&buffer);
-        let top = placement.top
-            + frame.y as f32 * scale
-            + match text_box.style.vertical_alignment {
-                VerticalAlignment::Top => 0.0,
-                VerticalAlignment::Middle => free_height / 2.0,
-                VerticalAlignment::Bottom => free_height,
-            };
+        let top = placement.top + frame.y as f32 * scale + text_top;
         let color = text_box.style.color;
         let justify_width =
             (text_box.style.alignment == TextAlignment::Justify).then_some(box_width);
@@ -363,6 +347,94 @@ impl SlideRenderer {
             color.alpha,
             justify_width,
         );
+    }
+
+    /// Lays out a text box's text at `scale` (image pixels per slide pixel),
+    /// as it is drawn: the laid-out text and how far below the box's top
+    /// it starts (vertical alignment).
+    fn lay_out_box(&mut self, text_box: &TextBox, scale: f32) -> (Buffer, f32) {
+        let box_width = text_box.frame.width as f32 * scale;
+        let box_height = text_box.frame.height as f32 * scale;
+        let family = self.resolve_family(&text_box.style.font_family);
+        let buffer = if text_box.style.autosize {
+            self.autosize(text_box, &family, box_width, box_height).1
+        } else {
+            let size = text_box.style.font_size as f32 * scale;
+            self.layout(text_box, &family, size, box_width, Wrap::WordOrGlyph)
+        };
+        let free_height = box_height - laid_out_height(&buffer);
+        let top = match text_box.style.vertical_alignment {
+            VerticalAlignment::Top => 0.0,
+            VerticalAlignment::Middle => free_height / 2.0,
+            VerticalAlignment::Bottom => free_height,
+        };
+        (buffer, top)
+    }
+
+    /// Where a caret can stand in `text_box`'s text, as it is drawn, in
+    /// slide pixels (ADR-0018). The slide editor draws its own caret and
+    /// selection on the drawn slide with this, so typing looks exactly
+    /// like the result.
+    pub fn text_geometry(&mut self, text_box: &TextBox) -> TextGeometry {
+        let (mut buffer, text_top) = self.lay_out_box(text_box, 1.0);
+        buffer.shape_until_scroll(&mut self.font_system, false);
+        let frame = text_box.frame;
+        let box_width = frame.width as f32;
+        // The text as laid out (capitals may change byte lengths), and for
+        // each of its character boundaries, the offset in the real text.
+        let mut shown = String::new();
+        let mut to_original: Vec<(usize, usize)> = Vec::new();
+        for (original, c) in text_box.text.char_indices() {
+            to_original.push((shown.len(), original));
+            if text_box.style.all_caps {
+                shown.extend(c.to_uppercase());
+            } else {
+                shown.push(c);
+            }
+        }
+        to_original.push((shown.len(), text_box.text.len()));
+        let original_of = |offset: usize| {
+            let index = to_original.partition_point(|(shown_offset, _)| *shown_offset <= offset);
+            to_original[index.saturating_sub(1)].1
+        };
+        let mut line_starts = vec![0];
+        line_starts.extend(shown.match_indices('\n').map(|(index, _)| index + 1));
+
+        let justify = text_box.style.alignment == TextAlignment::Justify;
+        let mut lines = Vec::new();
+        for run in buffer.layout_runs() {
+            let base = line_starts.get(run.line_i).copied().unwrap_or(shown.len());
+            let stretched = justify.then(|| justified_glyphs(&run, box_width)).flatten();
+            let glyphs = stretched.as_deref().unwrap_or(run.glyphs);
+            let mut carets: Vec<Caret> = glyphs
+                .iter()
+                .map(|glyph| Caret {
+                    offset: original_of(base + glyph.start),
+                    x: frame.x as f32 + glyph.x,
+                })
+                .collect();
+            match glyphs.last() {
+                Some(last) => carets.push(Caret {
+                    offset: original_of(base + last.end),
+                    x: frame.x as f32 + last.x + last.w,
+                }),
+                None => carets.push(Caret {
+                    offset: original_of(base),
+                    x: frame.x as f32
+                        + match text_box.style.alignment {
+                            TextAlignment::Center => box_width / 2.0,
+                            TextAlignment::Right => box_width,
+                            TextAlignment::Left | TextAlignment::Justify => 0.0,
+                        },
+                }),
+            }
+            lines.push(CaretLine {
+                top: frame.y as f32 + text_top + run.line_top,
+                height: run.line_height,
+                carets,
+            });
+        }
+        TextGeometry { lines }
     }
 
     /// Autosize: the size that makes `text_box`'s text fill a box of
@@ -659,6 +731,142 @@ fn text_attrs<'a>(style: &TextStyle, family: &'a str) -> Attrs<'a> {
         attrs = attrs.strikethrough();
     }
     attrs
+}
+
+/// Where a caret can stand in a text box, line by line, in slide pixels
+/// (see [`SlideRenderer::text_geometry`]).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TextGeometry {
+    /// The drawn lines, top to bottom (a wrapped line counts as several).
+    pub lines: Vec<CaretLine>,
+}
+
+/// One drawn line of a text box.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CaretLine {
+    /// Top of the line.
+    pub top: f32,
+    /// Its height.
+    pub height: f32,
+    /// Caret positions along it, left to right.
+    pub carets: Vec<Caret>,
+}
+
+/// A place a caret can stand: before the character at byte `offset` of the
+/// text box's text, at `x`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Caret {
+    /// Byte offset in [`TextBox::text`].
+    pub offset: usize,
+    /// Left–right position.
+    pub x: f32,
+}
+
+impl TextGeometry {
+    /// The line index and caret for byte `offset`: the first line with a
+    /// caret there (else the nearest caret before it).
+    fn find(&self, offset: usize) -> Option<(usize, Caret)> {
+        let mut best: Option<(usize, Caret)> = None;
+        for (line_index, line) in self.lines.iter().enumerate() {
+            for caret in &line.carets {
+                if caret.offset == offset {
+                    return Some((line_index, *caret));
+                }
+                if caret.offset < offset
+                    && best.is_none_or(|(_, found)| caret.offset >= found.offset)
+                {
+                    best = Some((line_index, *caret));
+                }
+            }
+        }
+        best.or_else(|| {
+            let line = self.lines.first()?;
+            Some((0, *line.carets.first()?))
+        })
+    }
+
+    /// Where to draw the caret for byte `offset`: its left–right position,
+    /// top and height.
+    pub fn caret(&self, offset: usize) -> Option<(f32, f32, f32)> {
+        let (line_index, caret) = self.find(offset)?;
+        let line = &self.lines[line_index];
+        Some((caret.x, line.top, line.height))
+    }
+
+    /// The byte offset nearest to the point (`x`, `y`): on the line at that
+    /// height (the nearest line above or below it), at the nearest caret.
+    pub fn hit(&self, x: f32, y: f32) -> Option<usize> {
+        let line = self
+            .lines
+            .iter()
+            .min_by(|a, b| distance_to_line(a, y).total_cmp(&distance_to_line(b, y)))?;
+        nearest_caret(line, x).map(|caret| caret.offset)
+    }
+
+    /// The offset `lines` lines below (negative: above) `offset`, at about
+    /// the same left–right position. `None` past the first or last line.
+    pub fn vertical(&self, offset: usize, lines: i32) -> Option<usize> {
+        let (line_index, caret) = self.find(offset)?;
+        let target = usize::try_from(line_index as i64 + i64::from(lines)).ok()?;
+        nearest_caret(self.lines.get(target)?, caret.x).map(|caret| caret.offset)
+    }
+
+    /// The first and last offsets of the drawn line holding `offset`.
+    pub fn line_ends(&self, offset: usize) -> Option<(usize, usize)> {
+        let (line_index, _) = self.find(offset)?;
+        let carets = &self.lines[line_index].carets;
+        Some((carets.first()?.offset, carets.last()?.offset))
+    }
+
+    /// Rectangles (left, top, width, height) covering the text from byte
+    /// `start` to `end`, one per drawn line it touches.
+    pub fn selection(&self, start: usize, end: usize) -> Vec<(f32, f32, f32, f32)> {
+        let (start, end) = (start.min(end), start.max(end));
+        if start == end {
+            return Vec::new();
+        }
+        self.lines
+            .iter()
+            .filter_map(|line| {
+                let inside: Vec<&Caret> = line
+                    .carets
+                    .iter()
+                    .filter(|caret| caret.offset >= start && caret.offset <= end)
+                    .collect();
+                let first = inside.first()?;
+                let last = inside.last()?;
+                let width = (last.x - first.x).max(0.0);
+                // An empty line inside the selection still shows a sliver.
+                let width = if width == 0.0 {
+                    line.height / 4.0
+                } else {
+                    width
+                };
+                (inside.len() > 1 || (first.offset > start && first.offset < end)).then_some((
+                    first.x,
+                    line.top,
+                    width,
+                    line.height,
+                ))
+            })
+            .collect()
+    }
+}
+
+fn distance_to_line(line: &CaretLine, y: f32) -> f32 {
+    if y < line.top {
+        line.top - y
+    } else if y > line.top + line.height {
+        y - line.top - line.height
+    } else {
+        0.0
+    }
+}
+
+fn nearest_caret(line: &CaretLine, x: f32) -> Option<&Caret> {
+    line.carets
+        .iter()
+        .min_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs()))
 }
 
 /// Text attributes for a styled part of a text box: the box's `style`
@@ -1661,6 +1869,91 @@ mod tests {
             ".png",
             encode_png(&render_slide(&title_and_author(|_| {})))
         );
+    }
+
+    fn geometry(text: &str, change: impl FnOnce(&mut TextBox)) -> (TextBox, TextGeometry) {
+        let mut text_box = TextBox::filling(SIZE, text);
+        text_box.style.font_size = 100;
+        change(&mut text_box);
+        let geometry = SlideRenderer::new().text_geometry(&text_box);
+        (text_box, geometry)
+    }
+
+    #[test]
+    fn carets_cover_every_character_on_each_line() {
+        let (text_box, geometry) = geometry("Hello\nWorld", |_| {});
+        assert_eq!(geometry.lines.len(), 2);
+        let first = &geometry.lines[0];
+        assert_eq!(first.carets.first().map(|caret| caret.offset), Some(0));
+        assert_eq!(first.carets.last().map(|caret| caret.offset), Some(5));
+        let second = &geometry.lines[1];
+        assert_eq!(second.carets.first().map(|caret| caret.offset), Some(6));
+        assert_eq!(
+            second.carets.last().map(|caret| caret.offset),
+            Some(text_box.text.len())
+        );
+        assert!(second.top >= first.top + first.height - 1.0);
+        // Carets run left to right, inside the box.
+        for line in &geometry.lines {
+            assert!(line.carets.windows(2).all(|pair| pair[0].x <= pair[1].x));
+            let frame = text_box.frame;
+            assert!(line.carets.iter().all(|caret| {
+                caret.x >= frame.x as f32 - 1.0
+                    && caret.x <= (frame.x + frame.width as i32) as f32 + 1.0
+            }));
+        }
+    }
+
+    #[test]
+    fn up_down_clicks_and_selections_follow_the_drawn_lines() {
+        let (_, geometry) = geometry("Hello\nWorld", |_| {});
+        // Down from "He|llo" lands near the same spot in "World".
+        let below = geometry.vertical(2, 1).expect("a line below");
+        assert!((7..=9).contains(&below), "{below}");
+        assert_eq!(
+            geometry.vertical(2, -1),
+            None,
+            "nothing above the first line"
+        );
+        // A click on the second line's left part.
+        let line = &geometry.lines[1];
+        let hit = geometry
+            .hit(line.carets[1].x, line.top + line.height / 2.0)
+            .expect("hits");
+        assert_eq!(hit, 7);
+        assert_eq!(geometry.line_ends(8), Some((6, 11)));
+        // A selection across the line break covers both lines.
+        assert_eq!(geometry.selection(3, 8).len(), 2);
+        assert!(geometry.selection(4, 4).is_empty());
+    }
+
+    #[test]
+    fn capitals_map_back_to_the_typed_text() {
+        // "ß" (2 bytes) is drawn as "SS".
+        let (text_box, geometry) = geometry("aß", |text_box| text_box.style.all_caps = true);
+        let offsets: Vec<usize> = geometry.lines[0]
+            .carets
+            .iter()
+            .map(|caret| caret.offset)
+            .collect();
+        assert_eq!(offsets.first(), Some(&0));
+        assert_eq!(offsets.last(), Some(&text_box.text.len()));
+        assert!(
+            offsets
+                .iter()
+                .all(|offset| text_box.text.is_char_boundary(*offset))
+        );
+    }
+
+    #[test]
+    fn the_caret_follows_vertical_alignment() {
+        let (top_box, top) = geometry("Hi", |text_box| {
+            text_box.style.vertical_alignment = VerticalAlignment::Top;
+        });
+        let (_, middle) = geometry("Hi", |_| {});
+        let top_line = top.caret(0).expect("a caret").1;
+        assert!((top_line - top_box.frame.y as f32).abs() < 1.0);
+        assert!(middle.caret(0).expect("a caret").1 > top_line);
     }
 
     #[test]
