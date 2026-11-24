@@ -13,6 +13,7 @@ mod deck_defaults;
 mod dropped;
 mod editor;
 mod history;
+mod images;
 mod items;
 mod labels;
 
@@ -245,6 +246,11 @@ impl Controller {
             self.live = state.live;
             self.show_live();
         }
+        if first_connection {
+            // Pictures left from a crash or forced quit go, now that what
+            // is on screen is known (ADR-0023).
+            self.clean_up_images();
+        }
     }
 
     /// Makes `presentation` the open one, saved as it is, with a fresh undo
@@ -404,6 +410,7 @@ impl Controller {
         self.replace_presentation(Presentation::default());
         self.send_presentation(false);
         self.presentation_changed();
+        self.clean_up_images();
     }
 
     /// File → Open….
@@ -426,12 +433,17 @@ impl Controller {
 
     fn open_path(&mut self, path: &Path) {
         match presentation_file::load(path) {
-            Ok(presentation) => {
+            Ok((presentation, images)) => {
                 tracing::info!(file = %path.display(), "opened presentation");
+                // Its pictures go into the database first: the output reads
+                // them from there (ADR-0023).
+                self.store_images(&images);
                 self.file = Some(path.to_path_buf());
                 self.replace_presentation(presentation);
                 self.send_presentation(false);
                 self.presentation_changed();
+                // The previous playlist's pictures go, unless still used.
+                self.clean_up_images();
             }
             Err(error) => show_error("Couldn't open the presentation", &error.to_string()),
         }
@@ -477,7 +489,8 @@ impl Controller {
     }
 
     fn save_to(&mut self, path: &Path) -> bool {
-        match presentation_file::save(path, &self.presentation) {
+        let images = self.images_of(self.presentation.slides());
+        match presentation_file::save(path, &self.presentation, &images) {
             Ok(()) => {
                 tracing::info!(file = %path.display(), "saved presentation");
                 let renamed = self.file.as_deref() != Some(path);
@@ -502,8 +515,14 @@ impl Controller {
         if !self.confirm_discard() {
             return false;
         }
-        // A normal quit closes the output engine too (ADR-0005).
+        // A normal quit closes the output engine too (ADR-0005), and the
+        // open playlist's pictures leave the database (ADR-0023).
         self.link.shutdown();
+        self.presentation = Presentation::default();
+        self.presentation_history.reset(Presentation::default());
+        self.viewing = None;
+        self.clipboard = None;
+        self.clean_up_images();
         true
     }
 

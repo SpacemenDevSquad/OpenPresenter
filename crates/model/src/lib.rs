@@ -663,6 +663,110 @@ impl Rectangle {
     }
 }
 
+/// An image's name: a fingerprint of its stored bytes, as 32 hexadecimal
+/// digits (ADR-0023). The same picture added twice has the same name, so
+/// it is stored once. Slides refer to images by name; the bytes live in
+/// the library database and inside presentation, deck and library files.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct ImageId(String);
+
+impl ImageId {
+    /// The name of an image stored as `bytes`: their 128-bit FNV-1a hash.
+    /// Not a security check, only a name: two different pictures getting
+    /// the same name by chance is practically impossible.
+    pub fn of(bytes: &[u8]) -> Self {
+        const OFFSET: u128 = 0x6c62272e07bb014262b821756295c58d;
+        const PRIME: u128 = 0x0000000001000000000000000000013b;
+        let hash = bytes.iter().fold(OFFSET, |hash, byte| {
+            (hash ^ u128::from(*byte)).wrapping_mul(PRIME)
+        });
+        Self(format!("{hash:032x}"))
+    }
+
+    /// A name read back from storage; `None` unless it is 32 hexadecimal
+    /// digits.
+    pub fn from_hex(text: &str) -> Option<Self> {
+        (text.len() == 32 && text.chars().all(|c| c.is_ascii_hexdigit()))
+            .then(|| Self(text.to_ascii_lowercase()))
+    }
+
+    /// The name as text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// How an image is stored (ADR-0023): every picture is converted to one of
+/// these when it is added.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ImageKind {
+    /// A still picture (photos and everything else), as WebP.
+    WebP,
+    /// An animated GIF, kept as a GIF (shown still until Phase 9).
+    Gif,
+    /// A drawing, kept as SVG.
+    Svg,
+}
+
+/// A stored image: its bytes and what they are.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredImage {
+    /// Its name ([`ImageId::of`] its bytes).
+    pub id: ImageId,
+    /// What the bytes are.
+    pub kind: ImageKind,
+    /// Width in pixels (an SVG's own size).
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+    /// The file's bytes.
+    pub bytes: Vec<u8>,
+}
+
+/// A picture on a slide (ADR-0023), stretched to its frame. It has a
+/// background and outline like the other elements.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ImageBox {
+    /// Where the picture is.
+    pub frame: Frame,
+    /// Which picture.
+    pub image: ImageId,
+    /// Background color behind see-through parts (fully transparent for
+    /// none).
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline color.
+    pub stroke_color: Color,
+    /// Corner radius in slide pixels: rounds the picture's corners too.
+    pub corner_radius: u32,
+}
+
+impl ImageBox {
+    /// A picture of `width` x `height` pixels, centered on a slide of
+    /// `size` and as large as fits in 60% of it, keeping its shape.
+    pub fn new_on(size: SlideSize, image: ImageId, width: u32, height: u32) -> Self {
+        let (width, height) = (f64::from(width.max(1)), f64::from(height.max(1)));
+        let scale =
+            (f64::from(size.width) * 0.6 / width).min(f64::from(size.height) * 0.6 / height);
+        Self {
+            frame: Frame::centered(
+                size,
+                ((width * scale).round() as u32).max(1),
+                ((height * scale).round() as u32).max(1),
+            ),
+            image,
+            fill: Color::transparent(),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            corner_radius: 0,
+        }
+    }
+}
+
 /// The background and outline settings every element has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Outline {
@@ -685,6 +789,8 @@ pub enum Element {
     Text(TextBox),
     /// A rectangle.
     Rectangle(Rectangle),
+    /// A picture (ADR-0023).
+    Image(ImageBox),
 }
 
 impl Element {
@@ -693,6 +799,7 @@ impl Element {
         match self {
             Self::Text(text_box) => &text_box.frame,
             Self::Rectangle(rectangle) => &rectangle.frame,
+            Self::Image(image) => &image.frame,
         }
     }
 
@@ -701,6 +808,7 @@ impl Element {
         match self {
             Self::Text(text_box) => &mut text_box.frame,
             Self::Rectangle(rectangle) => &mut rectangle.frame,
+            Self::Image(image) => &mut image.frame,
         }
     }
 
@@ -720,6 +828,13 @@ impl Element {
                 stroke_style: rectangle.stroke_style,
                 stroke_color: rectangle.stroke_color,
                 corner_radius: rectangle.corner_radius,
+            },
+            Self::Image(image) => Outline {
+                fill: image.fill,
+                stroke_width: image.stroke_width,
+                stroke_style: image.stroke_style,
+                stroke_color: image.stroke_color,
+                corner_radius: image.corner_radius,
             },
         }
     }
@@ -747,6 +862,13 @@ impl Element {
                 rectangle.stroke_style = stroke_style;
                 rectangle.stroke_color = stroke_color;
                 rectangle.corner_radius = corner_radius;
+            }
+            Self::Image(image) => {
+                image.fill = fill;
+                image.stroke_width = stroke_width;
+                image.stroke_style = stroke_style;
+                image.stroke_color = stroke_color;
+                image.corner_radius = corner_radius;
             }
         }
     }
@@ -780,14 +902,41 @@ impl Element {
                 corner_radius: by(rectangle.corner_radius),
                 ..rectangle.clone()
             }),
+            Self::Image(image) => Self::Image(ImageBox {
+                frame: image.frame.scaled(scale_x, scale_y),
+                stroke_width: by(image.stroke_width),
+                corner_radius: by(image.corner_radius),
+                ..image.clone()
+            }),
         }
     }
+
+    /// The picture this element shows, if it is one.
+    pub fn image(&self) -> Option<&ImageId> {
+        match self {
+            Self::Image(image) => Some(&image.image),
+            Self::Text(_) | Self::Rectangle(_) => None,
+        }
+    }
+}
+
+/// Every picture used on `slides` (each once, in order of first use).
+pub fn images_used<'a>(slides: impl IntoIterator<Item = &'a Slide>) -> Vec<ImageId> {
+    let mut images: Vec<ImageId> = Vec::new();
+    for slide in slides {
+        for image in slide.elements.iter().filter_map(Element::image) {
+            if !images.contains(image) {
+                images.push(image.clone());
+            }
+        }
+    }
+    images
 }
 
 /// One slide: what is shown on screen at a time.
 ///
 /// A slide is a list of [`Element`]s on black, drawn in order: later
-/// elements are on top. Backgrounds, images and video come in later phases.
+/// elements are on top. Video comes in a later phase.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct Slide {
     /// The slide's elements, back to front.
@@ -860,7 +1009,7 @@ impl Slide {
     pub fn text_boxes(&self) -> impl Iterator<Item = &TextBox> {
         self.elements.iter().filter_map(|element| match element {
             Element::Text(text_box) => Some(text_box),
-            Element::Rectangle(_) => None,
+            Element::Rectangle(_) | Element::Image(_) => None,
         })
     }
 
@@ -1656,5 +1805,54 @@ mod tests {
         assert_eq!(sizes(0..3), [base]);
         assert_eq!(sizes(7..9), [30]);
         assert_eq!(sizes(8..8), [30], "an empty range: the style there");
+    }
+
+    #[test]
+    fn image_names_are_fingerprints_of_their_bytes() {
+        let name = ImageId::of(b"a picture");
+        assert_eq!(name, ImageId::of(b"a picture"));
+        assert_ne!(name, ImageId::of(b"another picture"));
+        assert_eq!(name.as_str().len(), 32);
+        assert_eq!(ImageId::from_hex(name.as_str()), Some(name.clone()));
+        assert_eq!(ImageId::from_hex("not a name"), None);
+        // The fingerprint never changes between versions (names are saved).
+        assert_eq!(
+            ImageId::of(b"").as_str(),
+            "6c62272e07bb014262b821756295c58d"
+        );
+    }
+
+    #[test]
+    fn new_pictures_fit_the_slide_and_keep_their_shape() {
+        let size = SlideSize::WIDESCREEN;
+        let image = ImageBox::new_on(size, ImageId::of(b"x"), 580, 580);
+        assert_eq!(image.frame.width, image.frame.height, "square stays square");
+        assert_eq!(image.frame.height, 648, "60% of the slide's height");
+        let wide = ImageBox::new_on(size, ImageId::of(b"x"), 4000, 1000);
+        assert_eq!(wide.frame.width, 1152, "60% of the slide's width");
+        assert_eq!(wide.frame.height, 288);
+    }
+
+    #[test]
+    fn the_pictures_used_are_listed_once() {
+        let picture = |name: &[u8]| {
+            Element::Image(ImageBox::new_on(
+                SlideSize::default(),
+                ImageId::of(name),
+                10,
+                10,
+            ))
+        };
+        let slides = [
+            Slide {
+                elements: vec![picture(b"a"), picture(b"b")],
+                ..Slide::default()
+            },
+            Slide {
+                elements: vec![picture(b"a")],
+                ..Slide::default()
+            },
+        ];
+        assert_eq!(images_used(&slides), [ImageId::of(b"a"), ImageId::of(b"b")]);
     }
 }

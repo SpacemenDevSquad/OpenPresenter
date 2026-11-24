@@ -236,7 +236,8 @@ impl Controller {
         {
             path.set_extension(presentation_file::DECK_EXTENSION);
         }
-        match presentation_file::save_deck(&path, &deck) {
+        let images = self.images_of(&deck.slides);
+        match presentation_file::save_deck(&path, &deck, &images) {
             Ok(()) => {
                 tracing::info!(file = %path.display(), title = %deck.title, "exported a deck")
             }
@@ -263,7 +264,12 @@ impl Controller {
         let mut decks = Vec::new();
         for path in paths {
             match presentation_file::load_deck(&path) {
-                Ok(deck) => decks.push(deck),
+                Ok((deck, images)) => {
+                    // Pictures a skipped deck brought are removed once
+                    // adding ends (ADR-0023).
+                    self.store_images(&images);
+                    decks.push(deck);
+                }
                 Err(error) => show_error(
                     "Couldn't import the deck",
                     &format!("{}: {error}", path.display()),
@@ -404,6 +410,8 @@ impl Controller {
                 self.adding = None;
                 tracing::info!(added, "finished adding decks to the library");
                 self.refresh_library();
+                // Pictures of skipped decks go (ADR-0023).
+                self.clean_up_images();
                 return;
             };
             let Some(database) = self.database.as_ref().ok() else {
@@ -486,7 +494,8 @@ impl Controller {
         {
             path.set_extension(presentation_file::LIBRARY_EXTENSION);
         }
-        match presentation_file::save_library(&path, &library) {
+        let images = self.images_of(library.decks.iter().flat_map(|deck| &deck.slides));
+        match presentation_file::save_library(&path, &library, &images) {
             Ok(()) => tracing::info!(
                 file = %path.display(),
                 decks = library.decks.len(),
@@ -513,7 +522,10 @@ impl Controller {
             return;
         };
         let library = match presentation_file::load_library(&path) {
-            Ok(library) => library,
+            Ok((library, images)) => {
+                self.store_images(&images);
+                library
+            }
             Err(error) => {
                 show_error("Couldn't import the library", &error.to_string());
                 return;
@@ -659,6 +671,8 @@ impl Controller {
         ui.set_category_dialog_open(false);
         let pending = self.dialog.take();
         if !ok {
+            // Pictures stored for decks that weren't added go (ADR-0023).
+            self.clean_up_images();
             return;
         }
         let typed = ui.get_new_category_name().trim().to_string();
@@ -784,6 +798,8 @@ impl Controller {
             show_error("Couldn't change the library", &error.to_string());
         }
         self.refresh_library();
+        // Pictures only deleted decks used go (ADR-0023).
+        self.clean_up_images();
     }
 
     /// The rename dialog's Save (true) or Cancel (false).

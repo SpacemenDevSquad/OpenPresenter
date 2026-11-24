@@ -85,6 +85,7 @@ impl Previews {
             .name("previews".into())
             .spawn(move || {
                 let mut renderer = SlideRenderer::new();
+                renderer.set_image_source(database_images());
                 let mut queues = Queues::default();
                 loop {
                     // Wait for work only when there's none queued.
@@ -176,6 +177,23 @@ impl Queues {
             .or_else(|| self.preview.take())
             .or_else(|| self.thumbnails.pop_front())
     }
+}
+
+/// Pictures for a renderer, read from the shared database (ADR-0023). The
+/// thread opens its own connection; a picture that can't be read is left
+/// off the slide (and logged by the renderer).
+fn database_images() -> Box<dyn slide_render::ImageSource> {
+    let database = database::default_path()
+        .and_then(|path| database::Database::open(&path))
+        .inspect(|database| {
+            // The operator may be writing at that moment: wait a little.
+            if let Err(error) = database.set_busy_timeout(std::time::Duration::from_secs(2)) {
+                tracing::warn!(%error, "couldn't set the database's wait time");
+            }
+        })
+        .map_err(|error| tracing::warn!(%error, "pictures can't be read from the database"))
+        .ok();
+    Box::new(move |id: &model::ImageId| database.as_ref()?.image(id).ok().flatten())
 }
 
 #[cfg(test)]

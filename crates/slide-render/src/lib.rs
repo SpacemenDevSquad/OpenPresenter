@@ -44,10 +44,12 @@ use model::{
 };
 
 mod fonts;
+mod images;
 
 pub use fonts::{
     BUNDLED_FAMILIES, DEFAULT_FAMILY, bundled_font_files, bundled_fonts_dir, is_bundled,
 };
+pub use images::ImageSource;
 
 /// Autosize keeps typed lines unwrapped unless wrapping allows text more
 /// than twice as large.
@@ -147,6 +149,9 @@ pub struct SlideRenderer {
     /// True once system fonts have been loaded (they are loaded at most
     /// once, the first time a slide needs one).
     system_fonts_loaded: bool,
+    /// Pictures (ADR-0023): where they come from, and the ones already
+    /// decoded.
+    images: images::Images,
 }
 
 impl Default for SlideRenderer {
@@ -172,7 +177,14 @@ impl SlideRenderer {
         Self {
             font_system,
             system_fonts_loaded: !bundled,
+            images: images::Images::default(),
         }
+    }
+
+    /// Where pictures come from (the library database, a file's own
+    /// pictures…). Without one, pictures aren't drawn.
+    pub fn set_image_source(&mut self, source: Box<dyn ImageSource>) {
+        self.images.set_source(source);
     }
 
     /// Draws `slide`, designed at `slide_size`, into a `width` x `height`
@@ -198,8 +210,32 @@ impl SlideRenderer {
         // Shapes are clipped to the slide with a mask, made only if needed.
         let mut shape_clip = None;
         for element in &slide.elements {
-            // Every element has a background and outline (often none).
+            // Every element has a background and outline (often none). A
+            // picture goes between them: on its background, under its
+            // outline.
             let outline = element.outline();
+            if let Element::Image(image) = element {
+                let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                let background = Outline {
+                    stroke_width: 0,
+                    ..outline
+                };
+                draw_outline(
+                    image.frame,
+                    background,
+                    placement,
+                    mask.as_ref(),
+                    &mut pixmap,
+                );
+                self.images
+                    .draw(image, placement, mask.as_ref(), &mut pixmap);
+                let line = Outline {
+                    fill: model::Color::transparent(),
+                    ..outline
+                };
+                draw_outline(image.frame, line, placement, mask.as_ref(), &mut pixmap);
+                continue;
+            }
             if outline.fill.alpha > 0
                 || (outline.stroke_width > 0 && outline.stroke_color.alpha > 0)
             {
@@ -245,7 +281,7 @@ impl SlideRenderer {
                     size as u32
                 }
                 Element::Text(text_box) => text_box.style.font_size,
-                Element::Rectangle(_) => 0,
+                Element::Rectangle(_) | Element::Image(_) => 0,
             })
             .collect()
     }
@@ -1922,6 +1958,133 @@ mod tests {
         let top_line = top.caret(0).expect("a caret").1;
         assert!((top_line - top_box.frame.y as f32).abs() < 1.0);
         assert!(middle.caret(0).expect("a caret").1 > top_line);
+    }
+
+    /// A stored WebP picture of `width` x `height` pixels in one color.
+    fn webp_picture(width: u32, height: u32, color: [u8; 4]) -> model::StoredImage {
+        let picture = image::RgbaImage::from_pixel(width, height, image::Rgba(color));
+        let mut bytes = Vec::new();
+        image::codecs::webp::WebPEncoder::new_lossless(&mut bytes)
+            .encode(&picture, width, height, image::ExtendedColorType::Rgba8)
+            .expect("encodes");
+        model::StoredImage {
+            id: model::ImageId::of(&bytes),
+            kind: model::ImageKind::WebP,
+            width,
+            height,
+            bytes,
+        }
+    }
+
+    fn svg_picture() -> model::StoredImage {
+        let bytes = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#0000ff"/></svg>"##.to_vec();
+        model::StoredImage {
+            id: model::ImageId::of(&bytes),
+            kind: model::ImageKind::Svg,
+            width: 10,
+            height: 10,
+            bytes,
+        }
+    }
+
+    /// Draws `slide` with `pictures` available.
+    fn render_with(slide: &Slide, pictures: Vec<model::StoredImage>) -> RenderedSlide {
+        let mut renderer = SlideRenderer::new();
+        renderer.set_image_source(Box::new(move |id: &model::ImageId| {
+            pictures.iter().find(|picture| picture.id == *id).cloned()
+        }));
+        renderer
+            .render(slide, SIZE, WIDTH, HEIGHT)
+            .expect("valid size")
+    }
+
+    /// A slide with one picture filling its left half.
+    fn left_half(picture: &model::StoredImage, change: impl FnOnce(&mut model::ImageBox)) -> Slide {
+        let mut image = model::ImageBox::new_on(SIZE, picture.id.clone(), 10, 10);
+        image.frame = model::Frame {
+            x: 0,
+            y: 0,
+            width: SIZE.width / 2,
+            height: SIZE.height,
+        };
+        change(&mut image);
+        Slide {
+            elements: vec![Element::Image(image)],
+            ..Slide::default()
+        }
+    }
+
+    #[test]
+    fn pictures_fill_their_frame() {
+        let red = webp_picture(4, 4, [255, 0, 0, 255]);
+        let image = render_with(&left_half(&red, |_| {}), vec![red]);
+        assert_eq!(pixel(&image, 10, 135), [255, 0, 0, 255]);
+        assert_eq!(pixel(&image, 230, 10), [255, 0, 0, 255]);
+        assert_eq!(
+            pixel(&image, 300, 135),
+            [0, 0, 0, 255],
+            "the right half is empty"
+        );
+    }
+
+    #[test]
+    fn drawings_are_drawn_at_their_size() {
+        let blue = svg_picture();
+        let image = render_with(&left_half(&blue, |_| {}), vec![blue]);
+        assert_eq!(pixel(&image, 120, 135), [0, 0, 255, 255]);
+    }
+
+    #[test]
+    fn a_missing_picture_draws_nothing() {
+        let red = webp_picture(4, 4, [255, 0, 0, 255]);
+        let image = render_with(&left_half(&red, |_| {}), Vec::new());
+        assert_eq!(lit(&image).count(), 0);
+    }
+
+    #[test]
+    fn rounded_corners_cut_the_picture_and_outlines_go_on_top() {
+        let red = webp_picture(4, 4, [255, 0, 0, 255]);
+        let slide = left_half(&red, |image| {
+            image.corner_radius = 200;
+            image.stroke_width = 40;
+            image.stroke_color = model::Color::rgb(0, 255, 0);
+        });
+        let image = render_with(&slide, vec![red]);
+        assert_eq!(pixel(&image, 0, 0), [0, 0, 0, 255], "the corner is cut");
+        assert_eq!(
+            pixel(&image, 2, 135),
+            [0, 255, 0, 255],
+            "the outline is on top"
+        );
+        assert_eq!(pixel(&image, 120, 135), [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn large_pictures_are_shrunk_smoothly() {
+        // A fine checkerboard drawn far smaller than it is averages to gray
+        // instead of shimmering.
+        let mut picture = image::RgbaImage::new(1200, 1200);
+        for (x, y, pixel) in picture.enumerate_pixels_mut() {
+            *pixel = if (x + y) % 2 == 0 {
+                image::Rgba([255, 255, 255, 255])
+            } else {
+                image::Rgba([0, 0, 0, 255])
+            };
+        }
+        let mut bytes = Vec::new();
+        image::codecs::webp::WebPEncoder::new_lossless(&mut bytes)
+            .encode(&picture, 1200, 1200, image::ExtendedColorType::Rgba8)
+            .expect("encodes");
+        let stored = model::StoredImage {
+            id: model::ImageId::of(&bytes),
+            kind: model::ImageKind::WebP,
+            width: 1200,
+            height: 1200,
+            bytes,
+        };
+        let image = render_with(&left_half(&stored, |_| {}), vec![stored]);
+        let [red, ..] = pixel(&image, 120, 135);
+        assert!((90..=165).contains(&red), "gray, not black or white: {red}");
     }
 
     #[test]

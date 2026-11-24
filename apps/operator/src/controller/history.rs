@@ -23,6 +23,12 @@ pub(super) struct History<T> {
 
 impl<T: Clone + PartialEq> History<T> {
     /// Starts a new history at `state` (a document was opened).
+    /// Every state kept for undo and redo (the pictures they use stay
+    /// stored, ADR-0023).
+    pub(super) fn states(&self) -> impl Iterator<Item = &T> {
+        self.undo.iter().chain(&self.redo)
+    }
+
     pub(super) fn reset(&mut self, state: T) {
         self.committed = state;
         self.undo.clear();

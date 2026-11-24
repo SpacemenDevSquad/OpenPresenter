@@ -1159,6 +1159,7 @@ impl Controller {
             kind: match element {
                 Element::Text(_) => 0,
                 Element::Rectangle(_) => 1,
+                Element::Image(_) => 2,
             },
             x: frame.x,
             y: frame.y,
@@ -1241,7 +1242,7 @@ impl Controller {
             .iter()
             .filter_map(|(index, element)| match element {
                 Element::Text(text_box) => Some((*index, text_box)),
-                Element::Rectangle(_) => None,
+                Element::Rectangle(_) | Element::Image(_) => None,
             })
             .collect();
         let kind = if selected.is_empty() {
