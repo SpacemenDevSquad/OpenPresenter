@@ -362,7 +362,11 @@ impl Controller {
         let (x, y, width, height) = proposed;
         self.drag_step(&[index]);
         let start = self.drag_start_frame(index);
+        let locked = self.size_locked();
         if let Some(element) = self.editor_element_mut(index) {
+            // The Size lock works like a held Shift for pictures and shapes
+            // (text boxes have no Size section, so no lock).
+            let keep_aspect = keep_aspect || (locked && !matches!(element, Element::Text(_)));
             let frame = element.frame_mut();
             let (x, y, width, height) = match start.filter(|_| keep_aspect) {
                 Some(start) => dragging::keep_aspect(
@@ -832,10 +836,7 @@ impl Controller {
     /// other side follows, so each keeps its shape. The top-left corner
     /// stays put.
     fn set_element_size(&mut self, side: i32, size: impl Fn(i32) -> i32) {
-        let locked = self
-            .ui
-            .upgrade()
-            .is_none_or(|ui| ui.global::<Editor>().get_size_locked());
+        let locked = self.size_locked();
         let selected = self.editor.selected.clone();
         let mut shape_sizes = std::mem::take(&mut self.editor.shape_sizes);
         let Some(slide) = self.editor_slide_mut() else {
@@ -876,6 +877,13 @@ impl Controller {
             self.editor_slide_changed(true);
         }
         self.show_editor_toolbar();
+    }
+
+    /// True while the Size section's lock is on (it is on by default).
+    fn size_locked(&self) -> bool {
+        self.ui
+            .upgrade()
+            .is_none_or(|ui| ui.global::<Editor>().get_size_locked())
     }
 
     /// The outline width field was left or Enter was pressed in it.
