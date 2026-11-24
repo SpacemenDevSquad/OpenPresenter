@@ -37,7 +37,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Text outline and shadow | P8 |
 | ⬜ | Embed system fonts in `.opp` files, so a presentation looks the same on another computer | Future |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |
-| ⬜ | Per-screen looks (e.g. the stage screen shows text only) | Future |
+| ⬜ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view | P8 |
 | ⬜ | Macros: user-programmed actions in the Show sidebar, including clear and black | P11 |
 | ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) | Future |
 | ⬜ | Alpha-keyed output for livestream lower thirds | Future |
@@ -48,8 +48,8 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature | Phase |
 |---|---|---|
-| ⬜ | Image backgrounds behind slides | P8 |
-| ⬜ | Solid color and gradient backgrounds | P8 |
+| ⬜ | Images: every common image type on slides, saved with presentations and the library, shown on screen | P8 |
+| ⬜ | Gradient backgrounds | Future |
 | ⬜ | Video playback (MP4/H.264, H.265, ProRes where the platform supports it) | P9 |
 | ⬜ | Hardware video decoding (VideoToolbox / D3D11 / VA-API) | P9 |
 | ⬜ | Looping video backgrounds behind lyrics | P9 |
@@ -96,8 +96,10 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Label sections and reorder arrangements | Future |
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides | P4 |
-| ⬜ | Themes: reusable text style + background, applied per deck or slide | P8 |
-| ⬜ | More shapes (ellipse, line) and images on slides | Future |
+| ⬜ | Import themes: the user designs how imported text and PowerPoint slides look | P8 |
+| ⬜ | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props) | P8 |
+| ⬜ | PowerPoint (`.pptx`) import | P8 |
+| ⬜ | More shapes (ellipse, line) | Future |
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together | P5 |
 | ⬜ | Reflow editor (sidebar tab): edit a whole deck's text in one place | P10 |
 | ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; kept in library decks; operator window only (ADR-0015) | P5 |

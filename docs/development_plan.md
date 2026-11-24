@@ -312,21 +312,30 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 ---
 
-## Phase 8 — Themes & backgrounds
+## Phase 8 — Images, props, themes, PowerPoint and screens
 
-**Goal:** Slides look good, not just readable.
+**Goal:** Slides and screens look the way the church wants: pictures, quick overlays, imports in the church's own style, and a different look on each screen.
+
+*Re-planned by the owner at the start of the phase. The phase has five parts, done in this order; each is designed with the owner when it starts, before any code.*
 
 **In scope**
-- Text styling: font, size limits, color, alignment, outline, shadow
-- Backgrounds: solid color, gradient, image
-- Themes: reusable style + background, applied per deck (with per-slide override)
-- Compositor layers: background → slide content → overlays
+1. **Images:** every common image type can be added, saved with the presentation and library, and shown on screen.
+2. **Props (overlays):** like ProPresenter's props, ready-made overlays that can be put on screen and taken off quickly, over whatever is showing.
+3. **Import themes:** the user designs how imported text (and PowerPoint) slides should look, and imports use it.
+4. **PowerPoint import:** `.pptx` files become decks (replacing the "PowerPoint… (coming soon)" menu placeholder).
+5. **Per-screen looks:** each screen shows its own view of the show (for example the front projector, a back/confidence screen, a lobby TV).
 
-**Out of scope:** Video backgrounds, free-form layouts.
+**Out of scope:** Video (Phase 9), live cameras, gradient backgrounds and text shadows/outlines (Future unless the owner adds them).
 
 **Done when**
-- [ ] Styled slides with image backgrounds still meet all performance budgets
+- [ ] Images can be added to slides, saved and shown on screen, and slides with images still meet all performance budgets
+- [ ] Props can be put on and taken off screen over the live slide
+- [ ] Text and PowerPoint imports follow an import theme the user made
+- [ ] PowerPoint files import as decks
+- [ ] Each screen can show its own look
 - [ ] Tagged `v0.8.0`
+
+*The criteria above are a first draft; each part's design with the owner fills in its details.*
 
 ---
 

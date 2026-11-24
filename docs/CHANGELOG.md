@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed — Phase 8 (planning)
+- Phase 8 is re-planned by the owner: images, props (overlays), import themes, PowerPoint import, and per-screen looks.
+
 ## [0.7.0] — 2026-11-24 — Phase 7: Text import (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) with a real SongSelect download. CI builds and tests on macOS, Windows and Linux.
