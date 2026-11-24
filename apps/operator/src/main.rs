@@ -411,8 +411,10 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_move_element(|element, x, y| {
         with_controller(|c| c.editor_move_element(index(element), x, y))
     });
-    editor.on_resize_element(|element, x, y, width, height| {
-        with_controller(|c| c.editor_resize_element(index(element), x, y, width, height))
+    editor.on_resize_element(|element, x, y, width, height, keep_aspect| {
+        with_controller(|c| {
+            c.editor_resize_element(index(element), x, y, width, height, keep_aspect)
+        })
     });
     editor.on_finish_change(|| with_controller(|c| c.editor_finish_change()));
     editor.on_start_typing(|element| with_controller(|c| c.editor_start_typing(index(element))));

@@ -561,6 +561,10 @@ impl Controller {
             self.editor_drawn(serial, drawn);
             return;
         }
+        if let Purpose::Sprite { drag, index } = drawn.purpose {
+            self.sprite_drawn(drag, index, &drawn.image);
+            return;
+        }
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
@@ -585,7 +589,7 @@ impl Controller {
                     ui.set_has_preview(true);
                 }
             }
-            Purpose::Editor { .. } => {}
+            Purpose::Editor { .. } | Purpose::Sprite { .. } => {}
         }
     }
 

@@ -33,6 +33,14 @@ pub enum Purpose {
         /// Increases with every request.
         serial: u64,
     },
+    /// One element of the editor's slide drawn alone (transparent around
+    /// it), which the editor moves while the element is dragged.
+    Sprite {
+        /// The drag it is for.
+        drag: u64,
+        /// The element.
+        index: usize,
+    },
 }
 
 /// A drawing job.
@@ -106,7 +114,15 @@ impl Previews {
                     {
                         continue;
                     }
-                    let drawn = renderer.render(&job.slide, job.slide_size, job.width, job.height);
+                    let drawn = match job.purpose {
+                        Purpose::Sprite { index, .. } => match job.slide.elements.get(index) {
+                            Some(element) => {
+                                renderer.render_element(element, job.width, job.height)
+                            }
+                            None => continue,
+                        },
+                        _ => renderer.render(&job.slide, job.slide_size, job.width, job.height),
+                    };
                     let geometry =
                         job.caret_box
                             .and_then(|index| match job.slide.elements.get(index) {
@@ -153,11 +169,15 @@ struct Queues {
     thumbnails: VecDeque<Job>,
     preview: Option<Job>,
     editor: Option<Job>,
+    sprites: VecDeque<Job>,
 }
 
 impl Queues {
     fn is_empty(&self) -> bool {
-        self.thumbnails.is_empty() && self.preview.is_none() && self.editor.is_none()
+        self.thumbnails.is_empty()
+            && self.preview.is_none()
+            && self.editor.is_none()
+            && self.sprites.is_empty()
     }
 
     fn add(&mut self, job: Job) {
@@ -166,14 +186,17 @@ impl Queues {
             Purpose::OutputPreview { .. } => self.preview = Some(job),
             Purpose::Editor { .. } => self.editor = Some(job),
             Purpose::Thumbnail { .. } => self.thumbnails.push_back(job),
+            Purpose::Sprite { .. } => self.sprites.push_back(job),
         }
     }
 
-    /// The editor goes first (someone is typing or dragging), then the
-    /// output preview (it shows what's live), then thumbnails.
+    /// A dragged element's own image goes first (the mouse is moving it),
+    /// then the editor (someone is typing or dragging), then the output
+    /// preview (it shows what's live), then thumbnails.
     fn next(&mut self) -> Option<Job> {
-        self.editor
-            .take()
+        self.sprites
+            .pop_front()
+            .or_else(|| self.editor.take())
             .or_else(|| self.preview.take())
             .or_else(|| self.thumbnails.pop_front())
     }

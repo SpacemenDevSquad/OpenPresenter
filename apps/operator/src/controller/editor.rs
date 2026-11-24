@@ -21,6 +21,7 @@ use model::{
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
 
+mod dragging;
 mod typing;
 
 /// The smallest an element can be resized to, in slide pixels.
@@ -95,6 +96,12 @@ pub(super) struct EditorState {
     /// The last press on the typed text, to recognize double and triple
     /// clicks and drag by words or lines.
     last_press: Option<typing::Press>,
+    /// An element being moved or resized, and how many drags there were.
+    drag: Option<dragging::Drag>,
+    drag_counter: u64,
+    /// While dragging (and until the slide is drawn again): each dragged
+    /// element drawn alone, moved by the window with the mouse.
+    sprites: std::collections::HashMap<usize, slint::Image>,
     /// While the size field is being typed into: what it applies to, as
     /// selected when typing into it began.
     size_target: Option<SizeTarget>,
@@ -135,6 +142,9 @@ impl Default for EditorState {
             caret: (0, 0),
             geometry: None,
             last_press: None,
+            drag: None,
+            drag_counter: 0,
+            sprites: std::collections::HashMap::new(),
             size_target: None,
             canvas: (0, 0),
             serial: 0,
@@ -307,6 +317,7 @@ impl Controller {
         if !moving.contains(&index) {
             moving = vec![index];
         }
+        self.drag_step(&moving);
         if let Some(slide) = self.editor_slide_mut() {
             for index in moving {
                 if let Some(element) = slide.elements.get_mut(index) {
@@ -321,17 +332,37 @@ impl Controller {
 
     /// An element is being resized by a handle (only shown when one
     /// element is selected).
-    pub fn editor_resize_element(&mut self, index: usize, x: i32, y: i32, width: i32, height: i32) {
+    ///
+    /// With `keep_aspect` (Shift held), the element keeps the shape it had
+    /// when the drag started.
+    pub fn editor_resize_element(
+        &mut self,
+        index: usize,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        keep_aspect: bool,
+    ) {
+        self.drag_step(&[index]);
+        let aspect = self
+            .drag_start_frame(index)
+            .map(|start| f64::from(start.width.max(1)) / f64::from(start.height.max(1)));
         if let Some(element) = self.editor_element_mut(index) {
             let frame = element.frame_mut();
+            let (x, y, width, height) = match aspect.filter(|_| keep_aspect) {
+                Some(aspect) => dragging::keep_aspect(*frame, (x, y, width, height), aspect),
+                None => (x, y, width, height),
+            };
             (frame.x, frame.width) = clamp_edge(frame.x, frame.width, x, width);
             (frame.y, frame.height) = clamp_edge(frame.y, frame.height, y, height);
             self.editor_slide_changed(false);
         }
     }
 
-    /// A drag ended.
+    /// A drag ended: the slide is drawn whole again and saved.
     pub fn editor_finish_change(&mut self) {
+        self.drag_end();
         self.editor_slide_changed(true);
     }
 
@@ -409,19 +440,29 @@ impl Controller {
         else {
             return;
         };
+        self.editor_add_pictures(vec![path]);
+    }
+
+    /// Adds picture files to the slide being edited (Add Element → Image…,
+    /// or pictures dropped on the window in the Edit tab), each converted
+    /// on another thread.
+    pub(in crate::controller) fn editor_add_pictures(&mut self, paths: Vec<std::path::PathBuf>) {
+        self.end_typing();
         let slide = self.editor.slide;
-        let spawned = std::thread::Builder::new()
-            .name("add-picture".into())
-            .spawn(move || {
-                let result = media::import_file(&path);
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::with_controller(|controller| {
-                        controller.editor_image_ready(slide, result)
+        for path in paths {
+            let spawned = std::thread::Builder::new()
+                .name("add-picture".into())
+                .spawn(move || {
+                    let result = media::import_file(&path);
+                    let _ = slint::invoke_from_event_loop(move || {
+                        crate::with_controller(|controller| {
+                            controller.editor_image_ready(slide, result);
+                        });
                     });
                 });
-            });
-        if let Err(error) = spawned {
-            tracing::error!(%error, "couldn't start converting a picture");
+            if let Err(error) = spawned {
+                tracing::error!(%error, "couldn't start converting a picture");
+            }
         }
     }
 
@@ -893,16 +934,17 @@ impl Controller {
             return;
         }
         self.editor.fitted = drawn.fitted_sizes;
+        if let Some(ui) = self.ui.upgrade() {
+            let editor = ui.global::<Editor>();
+            editor.set_image(to_slint_image(&drawn.image));
+            editor.set_has_image(true);
+        }
+        self.drop_sprites_after_drag();
         if let Some((index, geometry)) = drawn.geometry
             && Some(index) == self.editor.typing
         {
             self.editor.geometry = Some(geometry);
             self.show_caret();
-        }
-        if let Some(ui) = self.ui.upgrade() {
-            let editor = ui.global::<Editor>();
-            editor.set_image(to_slint_image(&drawn.image));
-            editor.set_has_image(true);
         }
         // The text field types at the fitted size, and with Autosize the
         // size field shows it.
@@ -969,6 +1011,11 @@ impl Controller {
     /// change and updates its thumbnail.
     fn editor_slide_changed(&mut self, commit: bool) {
         self.show_editor_elements();
+        // While dragging, the slide behind the dragged elements doesn't
+        // change: the window moves their sprites.
+        if self.editor.drag.is_some() && !commit {
+            return;
+        }
         self.request_editor_image();
         if commit {
             self.save_edits();
@@ -1085,7 +1132,7 @@ impl Controller {
         if width == 0 || height == 0 {
             return;
         }
-        let Some(slide) = self.editor_slide().cloned() else {
+        let Some(slide) = self.editor_slide().map(|slide| self.slide_to_draw(slide)) else {
             return;
         };
         self.editor.serial += 1;
@@ -1203,6 +1250,10 @@ impl Controller {
                         let mut row = self
                             .editor_element_row(element, self.editor.fitted.get(index).copied());
                         row.selected = self.editor.selected.contains(&index);
+                        if let Some(sprite) = self.editor.sprites.get(&index) {
+                            row.sprite = sprite.clone();
+                            row.has_sprite = true;
+                        }
                         row
                     })
                     .collect()
