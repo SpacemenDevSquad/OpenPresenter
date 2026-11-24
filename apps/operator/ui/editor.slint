@@ -43,6 +43,14 @@ import "../../../crates/slide-render/fonts/lora/Lora-Italic.ttf";
 import "../../../crates/slide-render/fonts/bitter/Bitter.ttf";
 import "../../../crates/slide-render/fonts/bitter/Bitter-Italic.ttf";
 
+// Part of the selection while typing, in slide pixels.
+export struct SelectionRect {
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+}
+
 // One element of the slide being edited.
 export struct EditorElement {
     // 0 text box, 1 rectangle.
@@ -176,6 +184,27 @@ export global Editor {
     callback finish-change();
     callback start-typing(int);
     callback text-edited(int, string);
+    // Typing on the styled text (ADR-0018). The invisible field reports its
+    // caret (cursor, anchor); the editor moves it for Up/Down and line
+    // starts and ends (0 up, 1 down, 2 line start, 3 line end; Shift
+    // extends), for presses and drags at slide positions, and for a
+    // double-click (select the word). 0 bold, 1 italic, 2 underline toggle.
+    callback caret-changed(int, int);
+    callback caret-key(int, bool);
+    callback caret-press(float, float, bool);
+    callback caret-drag(float, float);
+    callback select-word(float, float);
+    callback style-shortcut(int);
+    // Where to draw the caret (slide pixels) and the selection.
+    in property <bool> caret-shown;
+    in property <float> caret-x;
+    in property <float> caret-y;
+    in property <float> caret-height;
+    in property <[SelectionRect]> selection-rects;
+    // Bumped to move the invisible field's caret to the requested place.
+    in property <int> caret-request;
+    in property <int> caret-request-cursor;
+    in property <int> caret-request-anchor;
     callback stop-typing();
     // 0 text box, 1 rectangle.
     callback add-element(int);
@@ -818,6 +847,37 @@ export component SlideEditor inherits Rectangle {
                         source: Editor.image;
                     }
 
+                    // While typing: the selection and a blinking caret, on
+                    // the drawn text (ADR-0018).
+                    if Editor.typing >= 0: Rectangle {
+                        width: parent.width;
+                        height: parent.height;
+                        for rect in Editor.selection-rects: Rectangle {
+                            x: rect.x * canvas.scale * 1px;
+                            y: rect.y * canvas.scale * 1px;
+                            width: rect.width * canvas.scale * 1px;
+                            height: rect.height * canvas.scale * 1px;
+                            background: #8B5CF670;
+                        }
+                        caret := Rectangle {
+                            property <bool> blink-on: true;
+                            x: Editor.caret-x * canvas.scale * 1px - 1px;
+                            y: Editor.caret-y * canvas.scale * 1px;
+                            width: 2px;
+                            height: Math.max(8px, Editor.caret-height * canvas.scale * 1px);
+                            background: Theme.accent-violet;
+                            visible: Editor.caret-shown && self.blink-on && Editor.selection-rects.length == 0;
+                            // Shown at once whenever it moves.
+                            changed x => { self.blink-on = true; }
+                            changed y => { self.blink-on = true; }
+                        }
+                        Timer {
+                            interval: 530ms;
+                            running: Editor.caret-shown;
+                            triggered => { caret.blink-on = !caret.blink-on; }
+                        }
+                    }
+
                     for element[index] in Editor.elements: Rectangle {
                         x: element.x * canvas.scale * 1px;
                         y: element.y * canvas.scale * 1px;
@@ -871,27 +931,102 @@ export component SlideEditor inherits Rectangle {
                             }
                         }
 
-                        if Editor.typing == index: TextInput {
+                        // Typing (ADR-0018): the image shows the styled text;
+                        // an invisible field takes the keys, and the caret and
+                        // selection are drawn below from where the text is.
+                        if Editor.typing == index: Rectangle {
                             width: parent.width;
                             height: parent.height;
-                            text: element.text;
-                            font-family: element.font-family;
-                            font-size: Math.max(1, element.font-size * canvas.scale) * 1px;
-                            font-weight: element.weight;
-                            font-italic: element.italic;
-                            color: element.color;
-                            // Slint can't justify while typing: justified
-                            // text is typed left-aligned.
-                            horizontal-alignment: element.alignment == 1 ? TextHorizontalAlignment.center
-                                : element.alignment == 2 ? TextHorizontalAlignment.right
-                                : TextHorizontalAlignment.left;
-                            vertical-alignment: element.vertical-alignment == 0 ? TextVerticalAlignment.top
-                                : element.vertical-alignment == 2 ? TextVerticalAlignment.bottom
-                                : TextVerticalAlignment.center;
-                            wrap: word-wrap;
-                            single-line: false;
-                            init => { self.focus(); }
-                            edited => { Editor.text-edited(index, self.text); }
+                            TouchArea {
+                                mouse-cursor: text;
+                                property <float> slide-x: element.x + self.mouse-x / 1px / canvas.scale;
+                                property <float> slide-y: element.y + self.mouse-y / 1px / canvas.scale;
+                                pointer-event(event) => {
+                                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                                        Editor.caret-press(self.slide-x, self.slide-y, event.modifiers.shift);
+                                        typing-field.focus();
+                                    }
+                                }
+                                moved => {
+                                    if (self.pressed) {
+                                        Editor.caret-drag(self.slide-x, self.slide-y);
+                                    }
+                                }
+                                double-clicked => { Editor.select-word(self.slide-x, self.slide-y); }
+                            }
+                            FocusScope {
+                                // Keys whose meaning depends on the drawn lines.
+                                // ⌘ is Ctrl on Windows and Linux.
+                                capture-key-pressed(event) => {
+                                    if (event.text == Key.Escape) {
+                                        Editor.stop-typing();
+                                        keys.focus();
+                                        return accept;
+                                    }
+                                    if (event.text == Key.UpArrow) {
+                                        Editor.caret-key(0, event.modifiers.shift);
+                                        return accept;
+                                    }
+                                    if (event.text == Key.DownArrow) {
+                                        Editor.caret-key(1, event.modifiers.shift);
+                                        return accept;
+                                    }
+                                    if (event.text == Key.Home || (event.modifiers.control && event.text == Key.LeftArrow)) {
+                                        Editor.caret-key(2, event.modifiers.shift);
+                                        return accept;
+                                    }
+                                    if (event.text == Key.End || (event.modifiers.control && event.text == Key.RightArrow)) {
+                                        Editor.caret-key(3, event.modifiers.shift);
+                                        return accept;
+                                    }
+                                    if (event.modifiers.control && (event.text == "b" || event.text == "B")) {
+                                        Editor.style-shortcut(0);
+                                        return accept;
+                                    }
+                                    if (event.modifiers.control && (event.text == "i" || event.text == "I")) {
+                                        Editor.style-shortcut(1);
+                                        return accept;
+                                    }
+                                    if (event.modifiers.control && (event.text == "u" || event.text == "U")) {
+                                        Editor.style-shortcut(2);
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                                typing-field := TextInput {
+                                    // See-through and tiny, at the caret, so an
+                                    // input method's window opens next to it.
+                                    x: (Editor.caret-x - element.x) * canvas.scale * 1px;
+                                    y: (Editor.caret-y - element.y) * canvas.scale * 1px;
+                                    width: 1px;
+                                    height: 1px;
+                                    text: element.text;
+                                    color: transparent;
+                                    selection-background-color: transparent;
+                                    selection-foreground-color: transparent;
+                                    text-cursor-width: 0px;
+                                    single-line: false;
+                                    wrap: no-wrap;
+                                    init => {
+                                        self.focus();
+                                        self.set-selection-offsets(Editor.caret-request-anchor, Editor.caret-request-cursor);
+                                    }
+                                    edited => {
+                                        Editor.text-edited(index, self.text);
+                                        Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+                                    }
+                                    changed cursor-position-byte-offset => {
+                                        Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+                                    }
+                                    changed anchor-position-byte-offset => {
+                                        Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+                                    }
+                                    property <int> request: Editor.caret-request;
+                                    changed request => {
+                                        self.set-selection-offsets(Editor.caret-request-anchor, Editor.caret-request-cursor);
+                                    }
+                                }
+                            }
                         }
 
                         if element.selected && Editor.selected-count == 1 && Editor.typing != index: Rectangle {

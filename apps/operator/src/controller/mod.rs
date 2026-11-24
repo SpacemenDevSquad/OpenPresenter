@@ -680,7 +680,7 @@ impl Controller {
                         },
                         slide: slide.clone(),
                         slide_size,
-                        hidden_box: None,
+                        caret_box: None,
                         width: THUMBNAIL_SIZE.0,
                         height: THUMBNAIL_SIZE.1,
                     });
@@ -859,7 +859,7 @@ impl Controller {
                     },
                     slide: Slide::clone(slide),
                     slide_size: deck.slide_size,
-                    hidden_box: None,
+                    caret_box: None,
                     width: PREVIEW_WIDTH,
                     height: preview_height as u32,
                 });

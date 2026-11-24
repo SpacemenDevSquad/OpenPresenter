@@ -21,6 +21,8 @@ use model::{
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
 
+mod typing;
+
 /// The smallest an element can be resized to, in slide pixels.
 const MIN_ELEMENT_SIZE: i32 = 20;
 
@@ -85,6 +87,11 @@ pub(super) struct EditorState {
     selected: Vec<usize>,
     /// The text box being typed into.
     typing: Option<usize>,
+    /// While typing: the caret and where the selection starts, as byte
+    /// offsets of the text (equal when nothing is selected).
+    caret: (usize, usize),
+    /// While typing: where the caret can stand in the drawn text.
+    geometry: Option<slide_render::TextGeometry>,
     /// The size of the slide on screen, in physical pixels.
     canvas: (u32, u32),
     /// Increases with every drawing request; older drawings are ignored.
@@ -110,6 +117,8 @@ impl Default for EditorState {
             source: None,
             selected: Vec::new(),
             typing: None,
+            caret: (0, 0),
+            geometry: None,
             canvas: (0, 0),
             serial: 0,
             fitted: Vec::new(),
@@ -303,9 +312,12 @@ impl Controller {
         }
         self.editor.selected = vec![index];
         self.editor.typing = Some(index);
+        self.editor.geometry = None;
         self.show_editor_selection();
-        self.show_editor_toolbar();
-        // Redraw without its text: the text field shows it instead.
+        // The caret starts at the end of the text; the drawing that follows
+        // brings where it can stand (ADR-0018).
+        let end = self.typed_box().map_or(0, |text_box| text_box.text.len());
+        self.set_caret(end, end);
         self.request_editor_image();
     }
 
@@ -408,18 +420,27 @@ impl Controller {
     /// nearest one it does, so the text never falls back to another font.
     pub fn editor_set_font(&mut self, family: &str) {
         let weights = self.font_weights(family);
-        self.change_text_boxes(|text_box| {
-            let style = &mut text_box.style;
-            family.clone_into(&mut style.font_family);
-            if let Some(weights) = &weights {
-                style.weight = slide_render::nearest_weight(weights, style.weight);
-            }
-            // The toolbar sets the font of the whole box.
-            text_box.clear_spans(|span| {
-                span.font_family = None;
-                span.weight = None;
-            });
-        });
+        let nearest = |weight: u16| {
+            weights.as_ref().map_or(weight, |weights| {
+                slide_render::nearest_weight(weights, weight)
+            })
+        };
+        self.change_text(
+            |text_box| {
+                let style = &mut text_box.style;
+                family.clone_into(&mut style.font_family);
+                style.weight = nearest(style.weight);
+                // Without a selection, the font of the whole box.
+                text_box.clear_spans(|span| {
+                    span.font_family = None;
+                    span.weight = None;
+                });
+            },
+            |span, style| {
+                span.font_family = Some(family.to_string());
+                span.weight = Some(nearest(span.weight.unwrap_or(style.weight)));
+            },
+        );
     }
 
     /// The font size field changed.
@@ -427,6 +448,10 @@ impl Controller {
     /// their ratio (a smaller author line stays smaller).
     pub fn editor_set_font_size(&mut self, size: i32) {
         let size = size.clamp(1, 10_000) as u32;
+        if self.text_selection().is_some() {
+            self.change_text(|_| {}, |span, _| span.font_size = Some(size));
+            return;
+        }
         self.change_text_boxes(|text_box| {
             let old = text_box.style.font_size.max(1);
             for span in &mut text_box.spans {
@@ -464,34 +489,46 @@ impl Controller {
     /// A weight was chosen (100–900).
     pub fn editor_set_weight(&mut self, weight: i32) {
         let weight = weight.clamp(100, 900) as u16;
-        self.change_text_boxes(|text_box| {
-            text_box.style.weight = weight;
-            text_box.clear_spans(|span| span.weight = None);
-        });
+        self.change_text(
+            |text_box| {
+                text_box.style.weight = weight;
+                text_box.clear_spans(|span| span.weight = None);
+            },
+            |span, _| span.weight = Some(weight),
+        );
     }
 
     /// The I button.
     pub fn editor_set_italic(&mut self, on: bool) {
-        self.change_text_boxes(|text_box| {
-            text_box.style.italic = on;
-            text_box.clear_spans(|span| span.italic = None);
-        });
+        self.change_text(
+            |text_box| {
+                text_box.style.italic = on;
+                text_box.clear_spans(|span| span.italic = None);
+            },
+            |span, _| span.italic = Some(on),
+        );
     }
 
     /// The U button.
     pub fn editor_set_underline(&mut self, on: bool) {
-        self.change_text_boxes(|text_box| {
-            text_box.style.underline = on;
-            text_box.clear_spans(|span| span.underline = None);
-        });
+        self.change_text(
+            |text_box| {
+                text_box.style.underline = on;
+                text_box.clear_spans(|span| span.underline = None);
+            },
+            |span, _| span.underline = Some(on),
+        );
     }
 
     /// The S button.
     pub fn editor_set_strikethrough(&mut self, on: bool) {
-        self.change_text_boxes(|text_box| {
-            text_box.style.strikethrough = on;
-            text_box.clear_spans(|span| span.strikethrough = None);
-        });
+        self.change_text(
+            |text_box| {
+                text_box.style.strikethrough = on;
+                text_box.clear_spans(|span| span.strikethrough = None);
+            },
+            |span, _| span.strikethrough = Some(on),
+        );
     }
 
     /// The "All caps" checkbox.
@@ -537,10 +574,13 @@ impl Controller {
 
     fn apply_color(&mut self, target: ColorTarget, color: Color) {
         match target {
-            ColorTarget::Text => self.change_text_boxes(|text_box| {
-                text_box.style.color = color;
-                text_box.clear_spans(|span| span.color = None);
-            }),
+            ColorTarget::Text => self.change_text(
+                |text_box| {
+                    text_box.style.color = color;
+                    text_box.clear_spans(|span| span.color = None);
+                },
+                |span, _| span.color = Some(color),
+            ),
             ColorTarget::Fill => self.change_outline(|outline| outline.fill = color),
             ColorTarget::Stroke => self.change_outline(|outline| outline.stroke_color = color),
         }
@@ -658,6 +698,12 @@ impl Controller {
             return;
         }
         self.editor.fitted = drawn.fitted_sizes;
+        if let Some((index, geometry)) = drawn.geometry
+            && Some(index) == self.editor.typing
+        {
+            self.editor.geometry = Some(geometry);
+            self.show_caret();
+        }
         if let Some(ui) = self.ui.upgrade() {
             let editor = ui.global::<Editor>();
             editor.set_image(to_slint_image(&drawn.image));
@@ -830,7 +876,7 @@ impl Controller {
             },
             slide,
             slide_size: size,
-            hidden_box: None,
+            caret_box: None,
             width: THUMBNAIL_SIZE.0,
             height: THUMBNAIL_SIZE.1,
         });
@@ -854,7 +900,7 @@ impl Controller {
             },
             slide,
             slide_size: self.editor_slide_size(),
-            hidden_box: self.editor.typing,
+            caret_box: self.editor.typing,
             width,
             height,
         });
@@ -863,6 +909,8 @@ impl Controller {
     /// Ends typing, saving what was typed.
     fn end_typing(&mut self) {
         if self.editor.typing.take().is_some() {
+            self.editor.geometry = None;
+            self.show_caret();
             self.editor_slide_changed(true);
         }
     }
@@ -870,6 +918,25 @@ impl Controller {
     /// Changes the style of every selected text box and saves at once.
     fn change_text_style(&mut self, change: impl Fn(&mut TextStyle)) {
         self.change_text_boxes(|text_box| change(&mut text_box.style));
+    }
+
+    /// Changes a text setting: for the selected characters while typing
+    /// with text selected (`part`, ADR-0018), otherwise for the whole of
+    /// every selected text box (`whole`). Saves at once.
+    fn change_text(
+        &mut self,
+        whole: impl Fn(&mut TextBox),
+        part: impl Fn(&mut model::TextSpan, &TextStyle),
+    ) {
+        let Some((index, range)) = self.text_selection() else {
+            self.change_text_boxes(whole);
+            return;
+        };
+        if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
+            text_box.style_range(range, part);
+            self.editor_slide_changed(true);
+            self.show_editor_toolbar();
+        }
     }
 
     /// Changes every selected text box and saves at once.
@@ -1055,7 +1122,13 @@ impl Controller {
         editor.set_selected_kind(kind);
 
         if kind == 0 {
-            let style = |text: &(usize, &TextBox)| text.1.style.clone();
+            // While typing with text selected, the toolbar shows (and
+            // changes) the selected text's style.
+            let selection = self.text_selection();
+            let style = |text: &(usize, &TextBox)| match &selection {
+                Some((index, range)) if *index == text.0 => text.1.style_at(range.start),
+                _ => text.1.style.clone(),
+            };
             let family = common(texts.iter().map(|text| style(text).font_family));
             match &family {
                 Some(family) => {

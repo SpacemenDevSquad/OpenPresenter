@@ -44,8 +44,9 @@ pub struct Job {
     pub slide: Slide,
     /// The size the slide is designed at.
     pub slide_size: SlideSize,
-    /// A text box to leave out (the one being typed into in the editor).
-    pub hidden_box: Option<usize>,
+    /// For the editor: the text box being typed into, whose caret
+    /// positions are measured too (ADR-0018).
+    pub caret_box: Option<usize>,
     /// Image width in pixels.
     pub width: u32,
     /// Image height in pixels.
@@ -62,6 +63,9 @@ pub struct Drawn {
     /// For the editor: the size each text box is drawn at, in slide pixels
     /// (see [`SlideRenderer::fitted_font_sizes`]). Empty otherwise.
     pub fitted_sizes: Vec<u32>,
+    /// For the editor: the box being typed into and where its caret can
+    /// stand.
+    pub geometry: Option<(usize, slide_render::TextGeometry)>,
 }
 
 /// Handle to the drawing thread.
@@ -101,13 +105,15 @@ impl Previews {
                     {
                         continue;
                     }
-                    let drawn = renderer.render_except(
-                        &job.slide,
-                        job.slide_size,
-                        job.width,
-                        job.height,
-                        job.hidden_box,
-                    );
+                    let drawn = renderer.render(&job.slide, job.slide_size, job.width, job.height);
+                    let geometry =
+                        job.caret_box
+                            .and_then(|index| match job.slide.elements.get(index) {
+                                Some(model::Element::Text(text_box)) => {
+                                    Some((index, renderer.text_geometry(text_box)))
+                                }
+                                _ => None,
+                            });
                     let fitted_sizes = match job.purpose {
                         Purpose::Editor { .. } => renderer.fitted_font_sizes(&job.slide),
                         _ => Vec::new(),
@@ -117,6 +123,7 @@ impl Previews {
                             purpose: job.purpose,
                             image,
                             fitted_sizes,
+                            geometry,
                         }),
                         Err(error) => tracing::warn!(%error, "could not draw a preview"),
                     }
@@ -180,7 +187,7 @@ mod tests {
             purpose: Purpose::Thumbnail { version, index },
             slide: Slide::from_text("Hello", SlideSize::default()),
             slide_size: SlideSize::default(),
-            hidden_box: None,
+            caret_box: None,
             width: 32,
             height: 18,
         }
@@ -220,7 +227,7 @@ mod tests {
             purpose,
             slide: Slide::from_text("x", SlideSize::default()),
             slide_size: SlideSize::default(),
-            hidden_box: None,
+            caret_box: None,
             width: 1,
             height: 1,
         }

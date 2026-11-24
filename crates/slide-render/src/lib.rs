@@ -179,20 +179,6 @@ impl SlideRenderer {
         width: u32,
         height: u32,
     ) -> Result<RenderedSlide, RenderError> {
-        self.render_except(slide, slide_size, width, height, None)
-    }
-
-    /// Like [`render`](Self::render), but leaves out the text of the text
-    /// box at index `hidden` (the slide editor draws the text being typed
-    /// itself); the box's background and outline are still drawn.
-    pub fn render_except(
-        &mut self,
-        slide: &Slide,
-        slide_size: SlideSize,
-        width: u32,
-        height: u32,
-        hidden: Option<usize>,
-    ) -> Result<RenderedSlide, RenderError> {
         let mut pixmap = tiny_skia::Pixmap::new(width, height)
             .ok_or(RenderError::InvalidSize { width, height })?;
         pixmap.fill(tiny_skia::Color::BLACK);
@@ -206,7 +192,7 @@ impl SlideRenderer {
         };
         // Shapes are clipped to the slide with a mask, made only if needed.
         let mut shape_clip = None;
-        for (index, element) in slide.elements.iter().enumerate() {
+        for element in &slide.elements {
             // Every element has a background and outline (often none).
             let outline = element.outline();
             if outline.fill.alpha > 0
@@ -221,10 +207,7 @@ impl SlideRenderer {
                     &mut pixmap,
                 );
             }
-            // The text of a box being typed into is left out (the editor
-            // draws it); its background stays.
             if let Element::Text(text_box) = element
-                && Some(index) != hidden
                 && !text_box.text.is_empty()
             {
                 self.draw_text_box(text_box, placement, slide_clip, &mut pixmap);
@@ -1634,24 +1617,6 @@ mod tests {
             style.font_family = "No Such Font Family 123".into()
         }));
         assert_eq!(missing, render_slide(&styled("Grace", |_| {})));
-    }
-
-    #[test]
-    fn a_hidden_text_box_keeps_its_background() {
-        let mut slide = styled("Shown", |_| {});
-        let mut typed = TextBox::filling(SIZE, "Being typed");
-        typed.fill = model::Color::rgb(0, 0, 200);
-        slide.elements.push(Element::Text(typed.clone()));
-        let mut renderer = SlideRenderer::new();
-        let all = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("drawn");
-        let without = renderer
-            .render_except(&slide, SIZE, WIDTH, HEIGHT, Some(1))
-            .expect("drawn");
-        typed.text.clear();
-        let mut expected = styled("Shown", |_| {});
-        expected.elements.push(Element::Text(typed));
-        assert_eq!(without, render_slide(&expected));
-        assert_ne!(all, without);
     }
 
     #[test]

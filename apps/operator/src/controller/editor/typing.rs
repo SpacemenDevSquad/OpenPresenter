@@ -1,0 +1,237 @@
+//! Typing on the styled text itself (ADR-0018).
+//!
+//! The editor's image shows the text box exactly as it will look, styled
+//! parts and all. An invisible text field takes the keys, so every
+//! keyboard, input method, copy, paste and the usual shortcuts work; it
+//! reports the text and where its caret and selection are. The caret and
+//! selection are drawn on the image from where the text was drawn
+//! ([`slide_render::TextGeometry`]), and clicks, drags, Up/Down and line
+//! starts and ends are worked out from it too, because the invisible
+//! field's own lines don't match the drawn ones.
+
+use super::super::Controller;
+use crate::{Editor, SelectionRect};
+use model::{Element, TextBox};
+use slint::{ComponentHandle, ModelRc, VecModel};
+use std::ops::Range;
+
+/// Keys the editor moves the caret for itself (the field's own lines
+/// differ from the drawn ones).
+const KEY_UP: i32 = 0;
+const KEY_DOWN: i32 = 1;
+const KEY_LINE_START: i32 = 2;
+const KEY_LINE_END: i32 = 3;
+
+/// Style shortcuts while typing: ⌘B, ⌘I, ⌘U.
+const SHORTCUT_BOLD: i32 = 0;
+const SHORTCUT_ITALIC: i32 = 1;
+const SHORTCUT_UNDERLINE: i32 = 2;
+
+impl Controller {
+    /// The invisible field's caret (`cursor`) or selection (from `anchor`)
+    /// moved, or its text changed.
+    pub fn editor_caret_changed(&mut self, cursor: i32, anchor: i32) {
+        let Some(text) = self.typed_box().map(|text_box| text_box.text.clone()) else {
+            return;
+        };
+        let at = |offset: i32| char_floor(&text, usize::try_from(offset).unwrap_or(0));
+        let caret = (at(cursor), at(anchor));
+        if caret != self.editor.caret {
+            self.editor.caret = caret;
+            self.show_caret();
+            self.show_editor_toolbar();
+        }
+    }
+
+    /// Up, Down, or the start or end of the drawn line (`key`), extending
+    /// the selection with Shift (`extend`).
+    pub fn editor_caret_key(&mut self, key: i32, extend: bool) {
+        let Some(text_length) = self.typed_box().map(|text_box| text_box.text.len()) else {
+            return;
+        };
+        let (cursor, anchor) = self.editor.caret;
+        let geometry = self.editor.geometry.as_ref();
+        let target = match key {
+            KEY_UP => geometry
+                .and_then(|geometry| geometry.vertical(cursor, -1))
+                .unwrap_or(0),
+            KEY_DOWN => geometry
+                .and_then(|geometry| geometry.vertical(cursor, 1))
+                .unwrap_or(text_length),
+            KEY_LINE_START => geometry
+                .and_then(|geometry| geometry.line_ends(cursor))
+                .map_or(0, |(start, _)| start),
+            KEY_LINE_END => geometry
+                .and_then(|geometry| geometry.line_ends(cursor))
+                .map_or(text_length, |(_, end)| end),
+            _ => return,
+        };
+        self.set_caret(target, if extend { anchor } else { target });
+    }
+
+    /// A press on the text being typed, at slide position (`x`, `y`):
+    /// places the caret there, or with Shift selects up to there.
+    pub fn editor_caret_press(&mut self, x: f32, y: f32, extend: bool) {
+        if let Some(offset) = self.hit_text(x, y) {
+            let anchor = if extend { self.editor.caret.1 } else { offset };
+            self.set_caret(offset, anchor);
+        }
+    }
+
+    /// Dragging over the text being typed: selects from where the press
+    /// was to (`x`, `y`).
+    pub fn editor_caret_drag(&mut self, x: f32, y: f32) {
+        if let Some(offset) = self.hit_text(x, y) {
+            self.set_caret(offset, self.editor.caret.1);
+        }
+    }
+
+    /// A double-click on the text being typed: selects the word there.
+    pub fn editor_select_word(&mut self, x: f32, y: f32) {
+        let Some(offset) = self.hit_text(x, y) else {
+            return;
+        };
+        let Some(text) = self.typed_box().map(|text_box| text_box.text.clone()) else {
+            return;
+        };
+        let range = word_at(&text, offset);
+        self.set_caret(range.end, range.start);
+    }
+
+    /// ⌘B, ⌘I or ⌘U while typing: toggles bold, italic or underline for
+    /// the selected text, or the whole box when nothing is selected.
+    pub fn editor_style_shortcut(&mut self, shortcut: i32) {
+        let Some(text_box) = self.typed_box() else {
+            return;
+        };
+        let style = match self.text_selection() {
+            Some((_, range)) => text_box.style_at(range.start),
+            None => text_box.style.clone(),
+        };
+        match shortcut {
+            SHORTCUT_BOLD => self.editor_set_weight(if style.weight >= 600 { 400 } else { 700 }),
+            SHORTCUT_ITALIC => self.editor_set_italic(!style.italic),
+            SHORTCUT_UNDERLINE => self.editor_set_underline(!style.underline),
+            _ => {}
+        }
+    }
+
+    /// The text box being typed into.
+    pub(in crate::controller) fn typed_box(&self) -> Option<&TextBox> {
+        match self.editor_slide()?.elements.get(self.editor.typing?)? {
+            Element::Text(text_box) => Some(text_box),
+            Element::Rectangle(_) => None,
+        }
+    }
+
+    /// While typing with text selected: the box and the selected bytes.
+    pub(in crate::controller) fn text_selection(&self) -> Option<(usize, Range<usize>)> {
+        let index = self.editor.typing?;
+        let (cursor, anchor) = self.editor.caret;
+        (cursor != anchor).then(|| (index, cursor.min(anchor)..cursor.max(anchor)))
+    }
+
+    /// Draws the caret and the selection where the text was drawn.
+    pub(in crate::controller) fn show_caret(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let editor = ui.global::<Editor>();
+        let (cursor, anchor) = self.editor.caret;
+        let geometry = self
+            .editor
+            .geometry
+            .as_ref()
+            .filter(|_| self.editor.typing.is_some());
+        match geometry.and_then(|geometry| geometry.caret(cursor)) {
+            Some((x, top, height)) => {
+                editor.set_caret_x(x);
+                editor.set_caret_y(top);
+                editor.set_caret_height(height);
+                editor.set_caret_shown(true);
+            }
+            None => editor.set_caret_shown(false),
+        }
+        let rects: Vec<SelectionRect> = geometry
+            .map(|geometry| geometry.selection(cursor, anchor))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(x, y, width, height)| SelectionRect {
+                x,
+                y,
+                width,
+                height,
+            })
+            .collect();
+        editor.set_selection_rects(ModelRc::new(VecModel::from(rects)));
+    }
+
+    /// Moves the caret (and the invisible field's caret) to `cursor`,
+    /// selecting from `anchor`.
+    pub(super) fn set_caret(&mut self, cursor: usize, anchor: usize) {
+        self.editor.caret = (cursor, anchor);
+        if let Some(ui) = self.ui.upgrade() {
+            let editor = ui.global::<Editor>();
+            editor.set_caret_request_cursor(i32::try_from(cursor).unwrap_or(i32::MAX));
+            editor.set_caret_request_anchor(i32::try_from(anchor).unwrap_or(i32::MAX));
+            editor.set_caret_request(editor.get_caret_request().wrapping_add(1));
+        }
+        self.show_caret();
+        self.show_editor_toolbar();
+    }
+
+    /// The byte offset of the text being typed at slide position (`x`, `y`).
+    fn hit_text(&self, x: f32, y: f32) -> Option<usize> {
+        self.editor.geometry.as_ref()?.hit(x, y)
+    }
+}
+
+/// `offset` moved back to the start of the character it is in, and no
+/// further than the end of `text`.
+fn char_floor(text: &str, offset: usize) -> usize {
+    let mut offset = offset.min(text.len());
+    while !text.is_char_boundary(offset) {
+        offset -= 1;
+    }
+    offset
+}
+
+/// The word around byte `offset` (letters, digits and apostrophes); just
+/// `offset` when it isn't in or next to one.
+fn word_at(text: &str, offset: usize) -> Range<usize> {
+    let is_word = |c: char| c.is_alphanumeric() || c == '\'' || c == '’';
+    let offset = char_floor(text, offset);
+    let start = text[..offset]
+        .char_indices()
+        .rev()
+        .take_while(|(_, c)| is_word(*c))
+        .last()
+        .map_or(offset, |(index, _)| index);
+    let end = text[offset..]
+        .char_indices()
+        .take_while(|(_, c)| is_word(*c))
+        .last()
+        .map_or(offset, |(index, c)| offset + index + c.len_utf8());
+    start..end
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_double_click_selects_the_word() {
+        let text = "Amazing grace, how sweet";
+        assert_eq!(&text[word_at(text, 10)], "grace");
+        assert_eq!(&text[word_at(text, 8)], "grace", "at its start");
+        assert_eq!(&text[word_at(text, 13)], "grace", "at its end");
+        assert_eq!(word_at(text, 14), 14..14, "a space between words");
+        assert_eq!(&"it’s here"[word_at("it’s here", 1)], "it’s");
+    }
+
+    #[test]
+    fn offsets_stay_on_characters() {
+        assert_eq!(char_floor("Café", 4), 3);
+        assert_eq!(char_floor("Café", 99), 5);
+    }
+}

@@ -42,7 +42,7 @@ mod ui {
 }
 use ui::{
     AppWindow, CategoryRow, ConnectionState, DisplayData, Editor, EditorElement, ItemData,
-    LibraryRow, PlaylistRow, SlideData,
+    LibraryRow, PlaylistRow, SelectionRect, SlideData,
 };
 
 use anyhow::Context;
@@ -426,6 +426,14 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_set_underline(|on| with_controller(|c| c.editor_set_underline(on)));
     editor.on_set_strikethrough(|on| with_controller(|c| c.editor_set_strikethrough(on)));
     editor.on_set_alignment(|alignment| with_controller(|c| c.editor_set_alignment(alignment)));
+    editor.on_caret_changed(|cursor, anchor| {
+        with_controller(|c| c.editor_caret_changed(cursor, anchor))
+    });
+    editor.on_caret_key(|key, extend| with_controller(|c| c.editor_caret_key(key, extend)));
+    editor.on_caret_press(|x, y, extend| with_controller(|c| c.editor_caret_press(x, y, extend)));
+    editor.on_caret_drag(|x, y| with_controller(|c| c.editor_caret_drag(x, y)));
+    editor.on_select_word(|x, y| with_controller(|c| c.editor_select_word(x, y)));
+    editor.on_style_shortcut(|shortcut| with_controller(|c| c.editor_style_shortcut(shortcut)));
     editor.on_set_vertical_alignment(|alignment| {
         with_controller(|c| c.editor_set_vertical_alignment(alignment))
     });
