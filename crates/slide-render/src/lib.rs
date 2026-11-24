@@ -37,7 +37,10 @@ use cosmic_text::{
     Align, Attrs, Buffer, Color, Family, FontSystem, LayoutRun, LegacyRenderer, Metrics, Renderer,
     Shaping, Style, SwashCache, UnderlineStyle, Weight, Wrap, fontdb, render_decoration,
 };
-use model::{Element, Outline, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox, TextStyle};
+use model::{
+    Element, Outline, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox, TextSpan, TextStyle,
+    VerticalAlignment,
+};
 use std::sync::Arc;
 
 mod fonts;
@@ -339,8 +342,14 @@ impl SlideRenderer {
         };
 
         let left = placement.left + frame.x as f32 * scale;
-        let top =
-            placement.top + frame.y as f32 * scale + (box_height - laid_out_height(&buffer)) / 2.0;
+        let free_height = box_height - laid_out_height(&buffer);
+        let top = placement.top
+            + frame.y as f32 * scale
+            + match text_box.style.vertical_alignment {
+                VerticalAlignment::Top => 0.0,
+                VerticalAlignment::Middle => free_height / 2.0,
+                VerticalAlignment::Bottom => free_height,
+            };
         let color = text_box.style.color;
         let justify_width =
             (text_box.style.alignment == TextAlignment::Justify).then_some(box_width);
@@ -451,12 +460,53 @@ impl SlideRenderer {
             // lines, and lyrics are lines typed with Enter.
             TextAlignment::Justify => Align::Left,
         };
-        buffer.set_text(
-            &text_box.shown_text(),
-            &text_attrs(&text_box.style, family),
-            Shaping::Advanced,
-            Some(align),
-        );
+        let base = text_attrs(&text_box.style, family);
+        if text_box.spans.is_empty() {
+            buffer.set_text(
+                &text_box.shown_text(),
+                &base,
+                Shaping::Advanced,
+                Some(align),
+            );
+        } else {
+            // Styled parts (ADR-0017). Their sizes keep their ratio to the
+            // box's size, which Autosize changes.
+            let ratio = font_size / text_box.style.font_size.max(1) as f32;
+            let pieces = text_box.pieces();
+            let families: Vec<String> = pieces
+                .iter()
+                .map(
+                    |(_, span)| match span.and_then(|span| span.font_family.as_deref()) {
+                        Some(span_family) => self.resolve_family(span_family),
+                        None => family.to_string(),
+                    },
+                )
+                .collect();
+            let texts: Vec<String> = pieces
+                .iter()
+                .map(|(range, _)| {
+                    let text = &text_box.text[range.clone()];
+                    if text_box.style.all_caps {
+                        text.to_uppercase()
+                    } else {
+                        text.to_string()
+                    }
+                })
+                .collect();
+            let rich =
+                pieces
+                    .iter()
+                    .zip(&families)
+                    .zip(&texts)
+                    .map(|(((_, span), span_family), text)| {
+                        let attrs = match span {
+                            Some(span) => span_attrs(&text_box.style, span, span_family, ratio),
+                            None => base.clone(),
+                        };
+                        (text.as_str(), attrs)
+                    });
+            buffer.set_rich_text(rich, &base, Shaping::Advanced, Some(align));
+        }
         buffer.shape_until_scroll(&mut self.font_system, false);
         buffer
     }
@@ -607,6 +657,28 @@ fn text_attrs<'a>(style: &TextStyle, family: &'a str) -> Attrs<'a> {
     }
     if style.strikethrough {
         attrs = attrs.strikethrough();
+    }
+    attrs
+}
+
+/// Text attributes for a styled part of a text box: the box's `style`
+/// with `span`'s settings on top, in `family` (already resolved). The
+/// part's size is multiplied by `ratio` (Autosize).
+fn span_attrs<'a>(style: &TextStyle, span: &TextSpan, family: &'a str, ratio: f32) -> Attrs<'a> {
+    let merged = TextStyle {
+        weight: span.weight.unwrap_or(style.weight),
+        italic: span.italic.unwrap_or(style.italic),
+        underline: span.underline.unwrap_or(style.underline),
+        strikethrough: span.strikethrough.unwrap_or(style.strikethrough),
+        color: span.color.unwrap_or(style.color),
+        ..style.clone()
+    };
+    let mut attrs = text_attrs(&merged, family);
+    if let Some(size) = span.font_size {
+        attrs = attrs.metrics(Metrics::relative(
+            (size as f32 * ratio).max(1.0),
+            LINE_HEIGHT_SCALE,
+        ));
     }
     attrs
 }
@@ -1520,6 +1592,75 @@ mod tests {
     #[test]
     fn snapshot_autosize_single_line() {
         insta::assert_binary_snapshot!(".png", encode_png(&render("Amazing Grace")));
+    }
+
+    /// A title with a smaller, red author line under it (ADR-0017).
+    fn title_and_author(change: impl FnOnce(&mut TextBox)) -> Slide {
+        let mut text_box = TextBox::filling(SIZE, "Amazing Grace\nJohn Newton");
+        text_box.style.font_size = 120;
+        text_box.spans = vec![TextSpan {
+            start: 14,
+            end: 25,
+            font_size: Some(40),
+            color: Some(model::Color::rgb(0xFF, 0, 0)),
+            ..Default::default()
+        }];
+        change(&mut text_box);
+        Slide {
+            elements: vec![Element::Text(text_box)],
+            ..Slide::default()
+        }
+    }
+
+    fn red_pixels(image: &RenderedSlide) -> usize {
+        lit(image)
+            .filter(|&(x, y)| {
+                let [red, green, blue, _] = pixel(image, x, y);
+                red > 128 && green < 64 && blue < 64
+            })
+            .count()
+    }
+
+    #[test]
+    fn a_styled_part_has_its_own_size_and_color() {
+        let styled = render_slide(&title_and_author(|_| {}));
+        let plain = render_slide(&title_and_author(|text_box| text_box.spans.clear()));
+        assert!(red_pixels(&styled) > 0, "the author line is red");
+        assert_eq!(red_pixels(&plain), 0);
+        assert!(
+            ink(&styled) < ink(&plain),
+            "the smaller author line uses less ink"
+        );
+    }
+
+    #[test]
+    fn styled_parts_keep_their_ratio_with_autosize() {
+        let slide = title_and_author(|text_box| text_box.style.autosize = true);
+        let image = render_slide(&slide);
+        assert!(red_pixels(&image) > 0);
+        assert!(!draws_outside_margins(&image));
+    }
+
+    #[test]
+    fn vertical_alignment_moves_the_text() {
+        let top_row = |alignment: VerticalAlignment| {
+            let image = render_slide(&styled("Hello", |style| {
+                style.vertical_alignment = alignment;
+            }));
+            lit(&image).map(|(_, y)| y).min().expect("text is drawn")
+        };
+        let top = top_row(VerticalAlignment::Top);
+        let middle = top_row(VerticalAlignment::Middle);
+        let bottom = top_row(VerticalAlignment::Bottom);
+        assert!(top < middle && middle < bottom, "{top} {middle} {bottom}");
+    }
+
+    #[test]
+    fn snapshot_title_with_a_styled_author_line() {
+        insta::assert_binary_snapshot!(
+            ".png",
+            encode_png(&render_slide(&title_and_author(|_| {})))
+        );
     }
 
     #[test]
