@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 7 — SongSelect import**
+## Current phase: **Phase 8 — Themes & backgrounds**
 
 ---
 
@@ -303,10 +303,12 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Out of scope:** Connecting to SongSelect online (CCLI's API partner program is closed); ChordPro and `.usr` files (Future); repeating choruses (the file's order is kept).
 
 **Done when**
-- [ ] A SongSelect lyrics download imports with its title, sections, slides and CCLI details
-- [ ] Lines per slide and the Title slide setting change what imports make
-- [ ] Plain text without headers imports one slide per block, as before
-- [ ] Tagged `v0.7.0`
+- [x] A SongSelect lyrics download imports with its title, sections, slides and CCLI details. *The owner's real download, through the importer and in the app.*
+- [x] Lines per slide and the Title slide setting change what imports make
+- [x] Plain text without headers imports one slide per block, as before. *Automated.*
+- [x] Tagged `v0.7.0` (pre-release, tagged by the owner when this phase is merged)
+
+*Also in this phase: the font picker reads the bundled fonts from the shared folder too, instead of a second copy in the operator (ADR-0021 update). The owner tried the phase on macOS (M1 Pro); pre-release testing was on macOS only (see Releases and testing).*
 
 ---
 

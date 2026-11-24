@@ -33,3 +33,13 @@ The bundled OFL fonts (9.4 MB) were compiled into `slide-render`. Both programs 
 - **Measured on Apple Silicon** (stripped): the programs went from 41.1 + 18.8 MB to 31.3 + 9.0 MB, plus the 9.6 MB folder: about **50 MB installed instead of 60 MB**.
 - **Packaging (Phase 12)** must put the fonts folder at one of the places above.
 - Copying only a program file elsewhere (without `fonts`) gives the computer's fonts.
+
+## Update (2026-11-24, Phase 7)
+
+The editor's font picker still built the fonts into the operator a second time, imported in `editor.slint` so each family shows in itself. Now the operator reads them from the shared folder too:
+- They are read when the Edit tab first opens, on the background thread that already lists fonts.
+- They are handed to Slint through its `unstable-fontique-012` font collection (`register_ui_fonts`). Startup doesn't change.
+- The operator went from 31.2 MB to 21.5 MB.
+- The app is about **40 MB** on Apple Silicon: 21.5 MB + 9.0 MB + the 9.6 MB folder.
+- Like `unstable-winit-030`, the feature may change in a minor Slint release.
+
