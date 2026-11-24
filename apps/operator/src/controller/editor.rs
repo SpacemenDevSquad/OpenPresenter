@@ -795,25 +795,25 @@ impl Controller {
         self.change_outline(|outline| outline.corner_radius = radius);
     }
 
-    /// A picture's width (`side` 0) or height (1) was typed (applied on
-    /// Enter or when the field is left). Anything that isn't a size puts the
-    /// field back.
-    pub fn editor_set_picture_size_text(&mut self, side: i32, text: &str) {
+    /// A picture's or rectangle's width (`side` 0) or height (1) was typed
+    /// (applied on Enter or when the field is left). Anything that isn't a
+    /// size puts the field back.
+    pub fn editor_set_element_size_text(&mut self, side: i32, text: &str) {
         match text.trim().parse::<i32>() {
-            Ok(size) if size > 0 => self.set_picture_size(side, |_| size),
+            Ok(size) if size > 0 => self.set_element_size(side, |_| size),
             _ => self.show_editor_toolbar(),
         }
     }
 
-    /// A picture size field's arrows: one slide pixel smaller or larger.
-    pub fn editor_step_picture_size(&mut self, side: i32, step: i32) {
-        self.set_picture_size(side, |current| (current + step).max(1));
+    /// A size field's arrows: one slide pixel smaller or larger.
+    pub fn editor_step_element_size(&mut self, side: i32, step: i32) {
+        self.set_element_size(side, |current| (current + step).max(1));
     }
 
-    /// Sets the width (`side` 0) or height (1) of every selected picture to
-    /// `size(current)`. With the lock on, the other side follows, so each
-    /// picture keeps its shape. The top-left corner stays put.
-    fn set_picture_size(&mut self, side: i32, size: impl Fn(i32) -> i32) {
+    /// Sets the width (`side` 0) or height (1) of every selected picture and
+    /// rectangle to `size(current)`. With the lock on, the other side
+    /// follows, so each keeps its shape. The top-left corner stays put.
+    fn set_element_size(&mut self, side: i32, size: impl Fn(i32) -> i32) {
         let locked = self
             .ui
             .upgrade()
@@ -824,9 +824,11 @@ impl Controller {
         };
         let mut changed = false;
         for index in selected {
-            if let Some(Element::Image(image)) = slide.elements.get_mut(index) {
-                let frame = &mut image.frame;
-                let (width, height) = picture_size(frame.width, frame.height, side, &size, locked);
+            if let Some(element @ (Element::Image(_) | Element::Rectangle(_))) =
+                slide.elements.get_mut(index)
+            {
+                let frame = element.frame_mut();
+                let (width, height) = resized(frame.width, frame.height, side, &size, locked);
                 if (width, height) != (frame.width, frame.height) {
                     (frame.width, frame.height) = (width, height);
                     changed = true;
@@ -1420,23 +1422,25 @@ impl Controller {
             2
         };
         editor.set_selected_kind(kind);
-        let pictures: Vec<&model::ImageBox> = selected
+        // Pictures and rectangles have a Size section (text boxes size
+        // themselves on the slide).
+        let shapes: Vec<model::Frame> = selected
             .iter()
             .filter_map(|(_, element)| match element {
-                Element::Image(image) => Some(image),
-                Element::Text(_) | Element::Rectangle(_) => None,
+                Element::Image(_) | Element::Rectangle(_) => Some(*element.frame()),
+                Element::Text(_) => None,
             })
             .collect();
-        let all_pictures = !selected.is_empty() && pictures.len() == selected.len();
-        editor.set_pictures_selected(all_pictures);
-        if all_pictures {
+        let size_shown = !selected.is_empty() && shapes.len() == selected.len();
+        editor.set_size_shown(size_shown);
+        if size_shown {
             // Empty shows the field's "Multiple" hint.
             let text = |size: Option<u32>| size.map(|size| size.to_string()).unwrap_or_default();
-            editor.set_picture_width_text(
-                text(common(pictures.iter().map(|image| image.frame.width))).into(),
+            editor.set_element_width_text(
+                text(common(shapes.iter().map(|frame| frame.width))).into(),
             );
-            editor.set_picture_height_text(
-                text(common(pictures.iter().map(|image| image.frame.height))).into(),
+            editor.set_element_height_text(
+                text(common(shapes.iter().map(|frame| frame.height))).into(),
             );
         }
 
@@ -1763,10 +1767,10 @@ fn stepped_fade(milliseconds: u32, step: i32) -> u32 {
     (tenths * 100).clamp(0, i64::from(model::MAX_FADE_MS)) as u32
 }
 
-/// A picture's new width and height when its width (`side` 0) or height
+/// An element's new width and height when its width (`side` 0) or height
 /// (1) becomes `size(current)`; with `locked`, the other side follows to
 /// keep its shape. Never smaller than 1.
-fn picture_size(
+fn resized(
     width: u32,
     height: u32,
     side: i32,
@@ -1956,19 +1960,16 @@ mod tests {
     }
 
     #[test]
-    fn picture_sizes_keep_their_shape_when_locked() {
+    fn sizes_keep_their_shape_when_locked() {
         // 400 x 300: a width of 800 makes it 600 tall, locked.
-        assert_eq!(picture_size(400, 300, 0, |_| 800, true), (800, 600));
-        assert_eq!(picture_size(400, 300, 0, |_| 800, false), (800, 300));
+        assert_eq!(resized(400, 300, 0, |_| 800, true), (800, 600));
+        assert_eq!(resized(400, 300, 0, |_| 800, false), (800, 300));
         // A height of 150 makes it 200 wide.
-        assert_eq!(picture_size(400, 300, 1, |_| 150, true), (200, 150));
+        assert_eq!(resized(400, 300, 1, |_| 150, true), (200, 150));
         // The arrows step by one; the other side rounds.
+        assert_eq!(resized(400, 300, 0, |width| width + 1, true), (401, 301));
         assert_eq!(
-            picture_size(400, 300, 0, |width| width + 1, true),
-            (401, 301)
-        );
-        assert_eq!(
-            picture_size(400, 300, 1, |_| 0, true),
+            resized(400, 300, 1, |_| 0, true),
             (1, 1),
             "never smaller than 1"
         );

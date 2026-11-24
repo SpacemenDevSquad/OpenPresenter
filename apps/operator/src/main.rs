@@ -460,11 +460,11 @@ fn wire_editor(ui: &AppWindow) {
             with_controller(|c| c.editor_set_color_hex(target, &hex));
         }
     });
-    editor.on_set_picture_size_text(|side, text| {
-        with_controller(|c| c.editor_set_picture_size_text(side, &text))
+    editor.on_set_element_size_text(|side, text| {
+        with_controller(|c| c.editor_set_element_size_text(side, &text))
     });
-    editor.on_step_picture_size(|side, step| {
-        with_controller(|c| c.editor_step_picture_size(side, step))
+    editor.on_step_element_size(|side, step| {
+        with_controller(|c| c.editor_step_element_size(side, step))
     });
     editor.on_set_stroke_width_text(|text| {
         with_controller(|c| c.editor_set_stroke_width_text(&text))
