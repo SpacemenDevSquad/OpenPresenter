@@ -44,6 +44,8 @@ export component LibrarySidebar inherits Rectangle {
     callback open-deck(int);
     callback rename-deck(int);
     callback duplicate-deck(int);
+    // Export…: save the deck as a .opd file (ADR-0020).
+    callback export-deck(int);
     callback change-category(int);
     callback delete-deck(int);
 
@@ -169,6 +171,10 @@ export component LibrarySidebar inherits Rectangle {
                     MenuItem {
                         title: "Change Category…";
                         activated => { root.change-category(deck.id); }
+                    }
+                    MenuItem {
+                        title: "Export…";
+                        activated => { root.export-deck(deck.id); }
                     }
                     MenuSeparator {}
                     MenuItem {

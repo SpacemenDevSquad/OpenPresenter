@@ -167,6 +167,8 @@ export component AppWindow inherits Window {
     callback file-import-propresenter-folder();
     callback file-import-propresenter-songs();
     callback file-import-propresenter-playlist();
+    // File → Import to Library → OpenPresenter Deck… (ADR-0020).
+    callback file-import-deck();
     callback quit-requested();
     // How many slides are selected in the grid.
     in property <int> selected-slide-count;
@@ -195,6 +197,7 @@ export component AppWindow inherits Window {
     callback library-open-deck(int);
     callback library-rename-deck(int);
     callback library-duplicate-deck(int);
+    callback library-export-deck(int);
     callback playlist-duplicate(int);
     callback library-change-category(int);
     callback library-delete-deck(int);
@@ -285,6 +288,10 @@ export component AppWindow inherits Window {
                     title: "Text File…";
                     shortcut: @keys(Control + I);
                     activated => { root.file-import-text(); }
+                }
+                MenuItem {
+                    title: "OpenPresenter Deck…";
+                    activated => { root.file-import-deck(); }
                 }
                 MenuItem {
                     title: "ProPresenter Library Folder…";
@@ -534,6 +541,7 @@ export component AppWindow inherits Window {
                     open-deck(id) => { root.library-open-deck(id); }
                     rename-deck(id) => { root.library-rename-deck(id); }
                     duplicate-deck(id) => { root.library-duplicate-deck(id); }
+                    export-deck(id) => { root.library-export-deck(id); }
                     playlist-duplicate(index) => { root.playlist-duplicate(index); keys.focus(); }
                     change-category(id) => { root.library-change-category(id); }
                     delete-deck(id) => { root.library-delete-deck(id); }

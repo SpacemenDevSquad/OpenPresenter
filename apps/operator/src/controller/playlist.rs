@@ -343,7 +343,10 @@ mod tests {
         assert_eq!(SlideAction::from_index(4), Some(SlideAction::Delete));
         assert_eq!(SlideAction::from_index(5), Some(SlideAction::SetLabel));
         assert_eq!(SlideAction::from_index(6), Some(SlideAction::RemoveLabel));
-        assert_eq!(SlideAction::from_index(7), Some(SlideAction::ToggleDisabled));
+        assert_eq!(
+            SlideAction::from_index(7),
+            Some(SlideAction::ToggleDisabled)
+        );
         assert_eq!(SlideAction::from_index(8), None);
     }
 }

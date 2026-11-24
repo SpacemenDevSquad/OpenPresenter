@@ -227,6 +227,8 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_library_open_deck(|id| with_controller(|c| c.open_library_deck(i64::from(id))));
     ui.on_library_rename_deck(|id| with_controller(|c| c.rename_library_deck(i64::from(id))));
     ui.on_library_duplicate_deck(|id| with_controller(|c| c.duplicate_library_deck(i64::from(id))));
+    ui.on_library_export_deck(|id| with_controller(|c| c.export_library_deck(i64::from(id))));
+    ui.on_file_import_deck(|| with_controller(|c| c.file_import_deck()));
     ui.on_playlist_duplicate(|index| {
         with_controller(|c| c.duplicate_playlist_item(usize::try_from(index).unwrap_or_default()))
     });
