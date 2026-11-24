@@ -319,7 +319,14 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 *Re-planned by the owner at the start of the phase. The phase has five parts, done in this order; each is designed with the owner when it starts, before any code.*
 
 **In scope**
-1. **Images:** every common image type can be added, saved with the presentation and library, and shown on screen.
+1. **Images** (designed with the owner, ADR-0023):
+   - Pictures are **image elements** on slides (no separate background picture).
+   - Only three kinds are stored: **SVG**, **animated GIF** and **WebP** (the smallest). Every other picture added (PNG, JPEG, single-frame GIF, BMP, TIFF, ICO, HEIC…) is **converted to WebP** automatically: lossy at quality 85, or lossless when smaller (flat graphics).
+   - **All unnecessary metadata is stripped** automatically (camera, location, comments, editor data). Photos are turned upright first.
+   - Pictures larger than **4K** are shrunk once when added.
+   - **HEIC** (iPhone photos) uses the computer's own decoder (macOS now; Windows and Linux later).
+   - Animated GIFs are **stored whole but shown still** until Phase 9 adds playback.
+   - Pictures are **inside** `.opp`, `.opd` and `.oplib` files (self-contained) and in the library database, where they are **removed when nothing uses them** (a playlist's pictures leave once it is closed, unless its decks were added to the library).
 2. **Props (overlays):** like ProPresenter's props, ready-made overlays that can be put on screen and taken off quickly, over whatever is showing.
 3. **Import themes:** the user designs how imported text (and PowerPoint) slides should look, and imports use it.
 4. **PowerPoint import:** `.pptx` files become decks (replacing the "PowerPoint… (coming soon)" menu placeholder).
@@ -328,7 +335,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Out of scope:** Video (Phase 9), live cameras, gradient backgrounds and text shadows/outlines (Future unless the owner adds them).
 
 **Done when**
-- [ ] Images can be added to slides, saved and shown on screen, and slides with images still meet all performance budgets
+- [ ] Pictures can be added to slides (converted to WebP, or kept as SVG or animated GIF, without metadata), saved in files and the library, removed from the database when unused, and shown on screen; slides with pictures still meet all performance budgets
 - [ ] Props can be put on and taken off screen over the live slide
 - [ ] Text and PowerPoint imports follow an import theme the user made
 - [ ] PowerPoint files import as decks
