@@ -196,9 +196,47 @@ impl SlideRenderer {
         width: u32,
         height: u32,
     ) -> Result<RenderedSlide, RenderError> {
+        self.render_on(slide, slide_size, width, height, true)
+    }
+
+    /// Draws one element alone, filling a `width` x `height` image, on a
+    /// transparent background. The slide editor moves this image while an
+    /// element is dragged, so it follows the mouse without redrawing the
+    /// slide.
+    pub fn render_element(
+        &mut self,
+        element: &Element,
+        width: u32,
+        height: u32,
+    ) -> Result<RenderedSlide, RenderError> {
+        let mut alone = element.clone();
+        let frame = alone.frame_mut();
+        frame.x = 0;
+        frame.y = 0;
+        let size = SlideSize {
+            width: frame.width.max(1),
+            height: frame.height.max(1),
+        };
+        let slide = Slide {
+            elements: vec![alone],
+            ..Slide::default()
+        };
+        self.render_on(&slide, size, width, height, false)
+    }
+
+    fn render_on(
+        &mut self,
+        slide: &Slide,
+        slide_size: SlideSize,
+        width: u32,
+        height: u32,
+        black: bool,
+    ) -> Result<RenderedSlide, RenderError> {
         let mut pixmap = tiny_skia::Pixmap::new(width, height)
             .ok_or(RenderError::InvalidSize { width, height })?;
-        pixmap.fill(tiny_skia::Color::BLACK);
+        if black {
+            pixmap.fill(tiny_skia::Color::BLACK);
+        }
 
         let placement = Placement::fit(slide_size, width, height);
         let slide_clip = Clip {
@@ -2012,6 +2050,32 @@ mod tests {
             elements: vec![Element::Image(image)],
             ..Slide::default()
         }
+    }
+
+    #[test]
+    fn an_element_can_be_drawn_alone_on_transparent() {
+        let mut rectangle = Rectangle::new_on(SIZE);
+        rectangle.fill = model::Color::rgb(255, 0, 0);
+        let image = SlideRenderer::new()
+            .render_element(&Element::Rectangle(rectangle), 40, 20)
+            .expect("draws");
+        assert_eq!((image.width, image.height), (40, 20));
+        assert_eq!(
+            pixel(&image, 20, 10),
+            [255, 0, 0, 255],
+            "it fills the image"
+        );
+        let mut outlined = Rectangle::new_on(SIZE);
+        outlined.fill = model::Color::transparent();
+        outlined.stroke_width = 100;
+        let image = SlideRenderer::new()
+            .render_element(&Element::Rectangle(outlined), 400, 300)
+            .expect("draws");
+        assert_eq!(
+            pixel(&image, 200, 150)[3],
+            0,
+            "transparent inside, not black"
+        );
     }
 
     #[test]
