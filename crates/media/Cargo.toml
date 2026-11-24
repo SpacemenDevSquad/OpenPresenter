@@ -1,0 +1,21 @@
+[package]
+name = "media"
+description = "Turns pictures people add into what OpenPresenter stores: WebP, animated GIF or SVG, without metadata."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+model.workspace = true
+image.workspace = true
+webp.workspace = true
+usvg.workspace = true
+gif.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
