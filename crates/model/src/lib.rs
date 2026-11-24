@@ -1524,6 +1524,9 @@ mod tests {
         let mut accented = TextBox::filling(SlideSize::default(), "Café");
         accented.style_range(4..5, |span, _| span.italic = Some(true));
         assert_eq!((accented.spans[0].start, accented.spans[0].end), (3, 5));
-        assert!(accented.style_at(5).italic, "the end has the last letter's style");
+        assert!(
+            accented.style_at(5).italic,
+            "the end has the last letter's style"
+        );
     }
 }
