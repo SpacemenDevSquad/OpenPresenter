@@ -38,3 +38,4 @@ Write an ADR when you:
 | [0016](0016-propresenter-import.md) | ProPresenter 7 import, song details and dropping files | Accepted (text-only import superseded by 0017) |
 | [0017](0017-styled-text-and-faithful-import.md) | Styled parts of text, vertical alignment and a faithful ProPresenter import | Accepted |
 | [0018](0018-typing-on-styled-text.md) | Typing on the styled text, and styling selected characters | Accepted |
+| [0019](0019-disabled-slides.md) | Disabled slides | Accepted |
