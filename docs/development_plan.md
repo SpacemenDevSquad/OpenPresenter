@@ -268,6 +268,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - *Added by the owner after trying real files* (ADR-0017): **layout and styling** come over (positions, fonts, sizes, colors, ALL CAPS, backgrounds, parts styled differently, vertical alignment; format 5, protocol 5), and **every label gets a color** (same-named groups, else violet / blue / red / green in turn, never matching a neighbor).
 - *Added by the owner:* **styling selected characters in the editor**, typing on the styled text itself (ADR-0018).
 - *Added by the owner:* **disabled slides** that never go live and are skipped, as in ProPresenter, kept on import (ADR-0019).
+- *Added by the owner:* **deck files (`.opd`)**: export from the library, import from the File menu or by dropping (ADR-0020).
 - **Library:** File → Import to Library → ProPresenter Library Folder… and ProPresenter Songs…; report what could not be imported
 - *Added by the owner:* **playlists:** File → Import Playlist → ProPresenter Playlist… opens a `.proplaylist` in place of the open playlist (headers become dividers)
 - *Added by the owner:* **drag and drop:** drop `.pro` files, library folders, `.proplaylist`, `.opp` or `.txt` files on the window and each is handled as its menu item would

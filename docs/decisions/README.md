@@ -39,3 +39,4 @@ Write an ADR when you:
 | [0017](0017-styled-text-and-faithful-import.md) | Styled parts of text, vertical alignment and a faithful ProPresenter import | Accepted |
 | [0018](0018-typing-on-styled-text.md) | Typing on the styled text, and styling selected characters | Accepted |
 | [0019](0019-disabled-slides.md) | Disabled slides | Accepted |
+| [0020](0020-deck-files.md) | Deck files (.opd) | Accepted |

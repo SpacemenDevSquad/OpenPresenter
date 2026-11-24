@@ -129,6 +129,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Drop ProPresenter songs, folders and playlists (and `.opp`, `.txt`) on the window to import them | P6 |
 | ✅ | Styled parts of a text box (mixed sizes, fonts, colors) and vertical alignment (ADR-0017) | P6 |
 | ✅ | Disable slides: never live, skipped by Next/Previous, dimmed; kept from ProPresenter (ADR-0019) | P6 |
+| ✅ | Export and import single decks (`.opd`): library right-click → Export…, File → Import to Library, drag & drop (ADR-0020) | P6 |
 | ⬜ | Text shadows, outlines around letters and line spacing (ProPresenter imports list them as missing) | Future |
 | ✅ | Type on the styled text and style selected characters: font, size, weight, italic, underline, strikethrough, color; ⌘B/⌘I/⌘U (ADR-0018) | P6 |
 | ✅ | Song details on decks: author, copyright, CCLI number (Deck tab) | P6 |
