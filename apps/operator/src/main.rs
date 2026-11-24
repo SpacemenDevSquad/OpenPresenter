@@ -411,9 +411,9 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_move_element(|element, x, y| {
         with_controller(|c| c.editor_move_element(index(element), x, y))
     });
-    editor.on_resize_element(|element, x, y, width, height, keep_aspect| {
+    editor.on_resize_element(|element, x, y, width, height, keep_aspect, edges| {
         with_controller(|c| {
-            c.editor_resize_element(index(element), x, y, width, height, keep_aspect)
+            c.editor_resize_element(index(element), (x, y, width, height), keep_aspect, edges)
         })
     });
     editor.on_finish_change(|| with_controller(|c| c.editor_finish_change()));

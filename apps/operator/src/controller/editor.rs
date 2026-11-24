@@ -331,27 +331,30 @@ impl Controller {
     }
 
     /// An element is being resized by a handle (only shown when one
-    /// element is selected).
+    /// element is selected) to `proposed` (`x`, `y`, `width`, `height`).
     ///
     /// With `keep_aspect` (Shift held), the element keeps the shape it had
-    /// when the drag started.
+    /// when the drag started. `edges` says which edges the handle moves
+    /// (1 left, 2 right, 4 top, 8 bottom).
     pub fn editor_resize_element(
         &mut self,
         index: usize,
-        x: i32,
-        y: i32,
-        width: i32,
-        height: i32,
+        proposed: (i32, i32, i32, i32),
         keep_aspect: bool,
+        edges: i32,
     ) {
+        let (x, y, width, height) = proposed;
         self.drag_step(&[index]);
-        let aspect = self
-            .drag_start_frame(index)
-            .map(|start| f64::from(start.width.max(1)) / f64::from(start.height.max(1)));
+        let start = self.drag_start_frame(index);
         if let Some(element) = self.editor_element_mut(index) {
             let frame = element.frame_mut();
-            let (x, y, width, height) = match aspect.filter(|_| keep_aspect) {
-                Some(aspect) => dragging::keep_aspect(*frame, (x, y, width, height), aspect),
+            let (x, y, width, height) = match start.filter(|_| keep_aspect) {
+                Some(start) => dragging::keep_aspect(
+                    start,
+                    *frame,
+                    (x, y, width, height),
+                    dragging::Edges::from_bits(edges),
+                ),
                 None => (x, y, width, height),
             };
             (frame.x, frame.width) = clamp_edge(frame.x, frame.width, x, width);

@@ -123,36 +123,79 @@ impl Controller {
     }
 }
 
-/// A resized frame (`x`, `y`, `width`, `height` proposed by a handle, from
-/// `current`) changed so it keeps `aspect` (width ÷ height): the side that
-/// changed most leads, and the opposite edges stay where they are.
+/// Which edges a resize handle moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Edges {
+    left: bool,
+    right: bool,
+    top: bool,
+    bottom: bool,
+}
+
+impl Edges {
+    /// From the window's numbers: 1 left, 2 right, 4 top, 8 bottom.
+    pub(super) fn from_bits(bits: i32) -> Self {
+        Self {
+            left: bits & 1 != 0,
+            right: bits & 2 != 0,
+            top: bits & 4 != 0,
+            bottom: bits & 8 != 0,
+        }
+    }
+}
+
+/// A frame resized by a handle so it keeps the shape `start` had when the
+/// drag started.
+///
+/// `proposed` (`x`, `y`, `width`, `height`) is where the handle puts the
+/// edges it moves: they follow the mouse. A side handle sets one side and
+/// the other follows; a corner follows whichever side the mouse has moved
+/// further *since the drag started* (measured from the current frame, the
+/// choice would flip back and forth as the frame changed, and the
+/// picture flickered between two sizes). Edges the handle doesn't move
+/// stay where `current` has them.
 pub(super) fn keep_aspect(
+    start: Frame,
     current: Frame,
     proposed: (i32, i32, i32, i32),
-    aspect: f64,
+    edges: Edges,
 ) -> (i32, i32, i32, i32) {
-    let (x, y, mut width, mut height) = proposed;
-    let (current_width, current_height) = (current.width as i32, current.height as i32);
-    let width_change = (width - current_width).abs() as f64 / current_width.max(1) as f64;
-    let height_change = (height - current_height).abs() as f64 / current_height.max(1) as f64;
-    let width_led =
-        width != current_width && (height == current_height || width_change >= height_change);
-    if width_led {
-        height = ((f64::from(width) / aspect).round() as i32).max(1);
-    } else {
-        width = ((f64::from(height) * aspect).round() as i32).max(1);
-    }
-    // A handle on the left or top moves that edge: the right or bottom
-    // edge stays put.
-    let x = if x != current.x {
-        current.x + current_width - width
-    } else {
-        x
+    let (_, _, width, height) = proposed;
+    let aspect = f64::from(start.width.max(1)) / f64::from(start.height.max(1));
+    let horizontal = edges.left || edges.right;
+    let vertical = edges.top || edges.bottom;
+    let width_leads = match (horizontal, vertical) {
+        (true, true) => {
+            let width_change =
+                f64::from((width - start.width as i32).abs()) / f64::from(start.width.max(1));
+            let height_change =
+                f64::from((height - start.height as i32).abs()) / f64::from(start.height.max(1));
+            width_change >= height_change
+        }
+        (true, false) => true,
+        _ => false,
     };
-    let y = if y != current.y {
-        current.y + current_height - height
+    let (width, height) = if width_leads {
+        (
+            width.max(1),
+            ((f64::from(width) / aspect).round() as i32).max(1),
+        )
     } else {
-        y
+        (
+            ((f64::from(height) * aspect).round() as i32).max(1),
+            height.max(1),
+        )
+    };
+    // The edge opposite a moving one stays put.
+    let x = if edges.left {
+        current.x + current.width as i32 - width
+    } else {
+        current.x
+    };
+    let y = if edges.top {
+        current.y + current.height as i32 - height
+    } else {
+        current.y
     };
     (x, y, width, height)
 }
@@ -168,31 +211,54 @@ mod tests {
         height: 200,
     };
 
+    fn edges(bits: i32) -> Edges {
+        Edges::from_bits(bits)
+    }
+
     #[test]
     fn corner_handles_keep_the_shape() {
         // Bottom-right, dragged mostly right: the height follows.
         assert_eq!(
-            keep_aspect(START, (100, 100, 500, 210), 2.0),
+            keep_aspect(START, START, (100, 100, 500, 210), edges(2 | 8)),
             (100, 100, 500, 250)
         );
         // Top-left, dragged mostly up: the width follows, and the bottom
         // right corner stays.
         assert_eq!(
-            keep_aspect(START, (90, 50, 410, 250), 2.0),
+            keep_aspect(START, START, (90, 50, 410, 250), edges(1 | 4)),
             (0, 50, 500, 250)
         );
     }
 
     #[test]
-    fn edge_handles_keep_the_shape() {
+    fn a_steady_mouse_gives_a_steady_size() {
+        // The flicker the owner saw: after one step the frame is taller
+        // than the mouse asked for, so the handle's next report has a
+        // height that doesn't match the mouse. The size must not change.
+        let first = keep_aspect(START, START, (100, 100, 600, 220), edges(2 | 8));
+        assert_eq!(first, (100, 100, 600, 300));
+        let current = Frame {
+            x: first.0,
+            y: first.1,
+            width: first.2 as u32,
+            height: first.3 as u32,
+        };
+        // Same mouse position: the right edge still at 700 (width 600); the
+        // bottom handle now 80 px below the mouse.
+        let again = keep_aspect(START, current, (100, 100, 600, 220), edges(2 | 8));
+        assert_eq!(again, first);
+    }
+
+    #[test]
+    fn side_handles_keep_the_shape() {
         // The right edge: taller with the width.
         assert_eq!(
-            keep_aspect(START, (100, 100, 600, 200), 2.0),
+            keep_aspect(START, START, (100, 100, 600, 200), edges(2)),
             (100, 100, 600, 300)
         );
         // The top edge: the bottom stays.
         assert_eq!(
-            keep_aspect(START, (100, 0, 400, 300), 2.0),
+            keep_aspect(START, START, (100, 0, 400, 300), edges(4)),
             (100, 0, 600, 300)
         );
     }
