@@ -1308,6 +1308,10 @@ export component SlideEditor inherits Rectangle {
                                     title: "Rectangle";
                                     activated => { Editor.add-element(1); }
                                 }
+                                MenuItem {
+                                    title: "Image…";
+                                    activated => { Editor.add-element(2); }
+                                }
                             }
                             ThemeButton {
                                 width: parent.width;

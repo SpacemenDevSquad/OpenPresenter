@@ -20,6 +20,7 @@ ipc.workspace = true
 presentation-file.workspace = true
 import-propresenter.workspace = true
 import-text.workspace = true
+media.workspace = true
 database.workspace = true
 slide-render.workspace = true
 # `unstable-winit-030`: files dropped on the window (ADR-0016).

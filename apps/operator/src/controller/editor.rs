@@ -371,6 +371,10 @@ impl Controller {
     /// ready to type into.
     pub fn editor_add_element(&mut self, kind: i32) {
         self.end_typing();
+        if kind == 2 {
+            self.editor_add_image();
+            return;
+        }
         let size = self.editor_slide_size();
         let element = match kind {
             0 => {
@@ -389,6 +393,69 @@ impl Controller {
         let index = slide.elements.len() - 1;
         self.editor.selected = vec![index];
         self.editor.typing = is_text.then_some(index);
+        self.editor_slide_changed(true);
+        self.show_editor_selection();
+        self.show_editor_toolbar();
+    }
+
+    /// "+ Add Element" → Image…: a picture is chosen, converted on another
+    /// thread (a large photo takes a moment), stored, and put in the middle
+    /// of the slide (ADR-0023).
+    fn editor_add_image(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Add a picture")
+            .add_filter("Pictures", media::EXTENSIONS)
+            .pick_file()
+        else {
+            return;
+        };
+        let slide = self.editor.slide;
+        let spawned = std::thread::Builder::new()
+            .name("add-picture".into())
+            .spawn(move || {
+                let result = media::import_file(&path);
+                let _ = slint::invoke_from_event_loop(move || {
+                    crate::with_controller(|controller| {
+                        controller.editor_image_ready(slide, result)
+                    });
+                });
+            });
+        if let Err(error) = spawned {
+            tracing::error!(%error, "couldn't start converting a picture");
+        }
+    }
+
+    /// A picture chosen with Add Element is converted: stores it and adds
+    /// it to the slide it was added to (if that is still being edited).
+    fn editor_image_ready(
+        &mut self,
+        slide: Option<usize>,
+        result: Result<model::StoredImage, media::MediaError>,
+    ) {
+        let image = match result {
+            Ok(image) => image,
+            Err(error) => {
+                super::show_error("Couldn't add the picture", &error.to_string());
+                return;
+            }
+        };
+        if self.editor.slide != slide {
+            return;
+        }
+        self.store_images(std::slice::from_ref(&image));
+        let size = self.editor_slide_size();
+        let element = Element::Image(model::ImageBox::new_on(
+            size,
+            image.id,
+            image.width,
+            image.height,
+        ));
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        slide.elements.push(element);
+        let index = slide.elements.len() - 1;
+        self.editor.selected = vec![index];
         self.editor_slide_changed(true);
         self.show_editor_selection();
         self.show_editor_toolbar();
