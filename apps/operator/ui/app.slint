@@ -15,7 +15,7 @@ import { ScrollView, Palette, LineEdit, CheckBox, ComboBox } from "std-widgets.s
 import { Theme, ThemeButton, IconButton, TabButton, TabLine, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow } from "library.slint";
 import { ColorField } from "color.slint";
-import { LabelField } from "fields.slint";
+import { LabelField, NumberField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { SlideEditor, Editor, EditorElement, SelectionRect } from "editor.slint";
 
@@ -104,6 +104,10 @@ export component AppWindow inherits Window {
     in-out property <int> deck-default-size-index: 0;
     // In seconds, as text.
     in-out property <string> deck-default-fade: "0.5";
+    // Text imports (ADR-0022): the most lines per slide of a song section,
+    // and whether songs start with a Title slide.
+    in-out property <string> deck-default-lines: "2";
+    in-out property <bool> deck-default-title-slide: true;
     // The sidebar's tab: 0 Library, 1 Playlist, 2 Reflow.
     in-out property <int> sidebar-tab: 0;
     // The Playlist entry being renamed in place, or -1.
@@ -245,6 +249,9 @@ export component AppWindow inherits Window {
     callback set-default-deck-size(int);
     // Seconds typed into the default fade time.
     callback set-default-deck-fade(string);
+    callback set-default-lines-per-slide(string);
+    callback step-default-lines-per-slide(int);
+    callback set-default-title-slide(bool);
     callback playlist-rename(int, string);
     callback playlist-move(int, int);
     callback new-deck();
@@ -301,11 +308,7 @@ export component AppWindow inherits Window {
                     title: "ProPresenter Songs…";
                     activated => { root.file-import-propresenter-songs(); }
                 }
-                // Placeholders: these imports come in later phases.
-                MenuItem {
-                    title: "SongSelect… (coming soon)";
-                    enabled: false;
-                }
+                // Placeholder: this import comes in a later phase.
                 MenuItem {
                     title: "PowerPoint… (coming soon)";
                     enabled: false;
@@ -1009,7 +1012,7 @@ export component AppWindow inherits Window {
                         color: Theme.text;
                     }
                     Text {
-                        text: "New decks (New Deck in the Playlist tab, Import Text to Library) start with these. Each deck can change them in the Edit tab's Deck tab; changing them here doesn't change existing decks.";
+                        text: "New decks (New Deck in the Playlist tab, and imports) start with these. Each deck can change them in the Edit tab's Deck tab; changing them here doesn't change existing decks.";
                         color: Theme.muted-text;
                         wrap: word-wrap;
                     }
@@ -1055,6 +1058,48 @@ export component AppWindow inherits Window {
                             text: "seconds (0 is a cut, up to 10)";
                             color: Theme.muted-text;
                             vertical-alignment: center;
+                        }
+                    }
+                    Rectangle { height: 10px; }
+                    Text {
+                        text: "Text imports";
+                        font-weight: 700;
+                        color: Theme.text;
+                    }
+                    Text {
+                        text: "Song lyrics with section headers (Verse 1, Chorus…), such as a CCLI SongSelect lyrics download, become labeled sections split into slides, with the song's details filled in.";
+                        color: Theme.muted-text;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        Text {
+                            text: "Lines per slide";
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            width: 120px;
+                        }
+                        NumberField {
+                            width: 100px;
+                            text <=> root.deck-default-lines;
+                            apply(text) => { root.set-default-lines-per-slide(text); }
+                            step(step) => { root.step-default-lines-per-slide(step); }
+                        }
+                        Text {
+                            text: "at most (1 to 8); a section is split evenly";
+                            color: Theme.muted-text;
+                            vertical-alignment: center;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        Rectangle { width: 120px; }
+                        CheckBox {
+                            text: "Start songs with a Title slide (title, authors, CCLI numbers)";
+                            checked <=> root.deck-default-title-slide;
+                            toggled => { root.set-default-title-slide(self.checked); }
                         }
                     }
                 }

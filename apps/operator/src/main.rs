@@ -272,6 +272,13 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
         with_controller(|c| c.set_default_deck_size(usize::try_from(preset).unwrap_or_default()))
     });
     ui.on_set_default_deck_fade(|text| with_controller(|c| c.set_default_deck_fade(&text)));
+    ui.on_set_default_lines_per_slide(|text| {
+        with_controller(|c| c.set_default_lines_per_slide(&text))
+    });
+    ui.on_step_default_lines_per_slide(|step| {
+        with_controller(|c| c.step_default_lines_per_slide(step))
+    });
+    ui.on_set_default_title_slide(|on| with_controller(|c| c.set_default_title_slide(on)));
     ui.on_playlist_rename(|index, title| {
         with_controller(|c| c.rename_item_to(usize::try_from(index).unwrap_or_default(), &title))
     });

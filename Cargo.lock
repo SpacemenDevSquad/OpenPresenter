@@ -3533,6 +3533,7 @@ dependencies = [
  "anyhow",
  "database",
  "import-propresenter",
+ "import-text",
  "ipc",
  "model",
  "objc2 0.5.3",

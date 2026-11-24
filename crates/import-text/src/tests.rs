@@ -204,3 +204,22 @@ fn real_sample_files_import_when_available() {
     }
     assert!(checked > 0, "no .txt files in the samples folder");
 }
+
+#[test]
+fn plain_text_files_are_titled_after_the_file_at_the_deck_size() {
+    let folder = std::env::temp_dir().join(format!("import-text-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("temp folder");
+    let path = folder.join("How Great Thou Art.txt");
+    std::fs::write(&path, "O Lord my God\n\nThen sings my soul").expect("writes");
+    let options = Options {
+        size: SlideSize::STANDARD,
+        lines_per_slide: 2,
+        title_slide: true,
+    };
+    let item = read_text_file(&path, &options).expect("imports");
+    assert_eq!(item.title, "How Great Thou Art");
+    assert_eq!(item.slides.len(), 2);
+    assert_eq!(item.slides[1].text(), "Then sings my soul");
+    assert_eq!(item.slides[1].elements[0].frame().width, 1296);
+    let _ = std::fs::remove_dir_all(folder);
+}

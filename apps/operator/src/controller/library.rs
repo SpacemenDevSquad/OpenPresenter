@@ -301,8 +301,10 @@ impl Controller {
     // Adding decks
     // ---------------------------------------------------------------------
 
-    /// File → Import Text to Library…: each text file becomes a library
-    /// deck (16:9, the default slide size), after choosing a category.
+    /// File → Import to Library → Text File…: each text file becomes a
+    /// library deck, after choosing a category. Song lyrics (a CCLI
+    /// SongSelect download, say) get sections, song details and a Title
+    /// slide (ADR-0022).
     pub fn file_import_text(&mut self) {
         let Some(paths) = rfd::FileDialog::new()
             .set_title("Import text files to the library")
@@ -319,8 +321,13 @@ impl Controller {
         let mut decks = Vec::new();
         // New decks start with the defaults from Settings → Deck.
         let defaults = self.deck_defaults();
+        let options = import_text::Options {
+            size: defaults.slide_size,
+            lines_per_slide: defaults.lines_per_slide,
+            title_slide: defaults.title_slide,
+        };
         for path in paths {
-            match presentation_file::import_text(&path, defaults.slide_size) {
+            match import_text::read_text_file(&path, &options) {
                 Ok(item) if item.slides.is_empty() => show_error(
                     "Nothing to import",
                     &format!("{} has no slides (it is empty).", path.display()),
@@ -331,7 +338,7 @@ impl Controller {
                     slide_size: defaults.slide_size,
                     slides: item.slides,
                     fade_ms: Some(defaults.fade_ms),
-                    info: Default::default(),
+                    info: item.info,
                 }),
                 Err(error) => show_error("Couldn't import the file", &error.to_string()),
             }
