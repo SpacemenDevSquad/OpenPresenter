@@ -499,6 +499,31 @@ impl TextBox {
             (span.start..span.end).contains(&offset)
                 || (offset == self.text.len() && span.end == offset && span.start < span.end)
         });
+        self.resolved(span)
+    }
+
+    /// The styles used in `range` (bytes): one per differently styled
+    /// piece of text it touches, so a toolbar can show "Multiple" where
+    /// they differ. An empty range gives the style at its position.
+    pub fn styles_in(&self, range: std::ops::Range<usize>) -> Vec<TextStyle> {
+        if range.start >= range.end {
+            return vec![self.style_at(range.start)];
+        }
+        let styles: Vec<TextStyle> = self
+            .pieces()
+            .into_iter()
+            .filter(|(piece, _)| piece.start < range.end && piece.end > range.start)
+            .map(|(_, span)| self.resolved(span))
+            .collect();
+        if styles.is_empty() {
+            vec![self.style.clone()]
+        } else {
+            styles
+        }
+    }
+
+    /// The box's style with `span`'s settings on top.
+    fn resolved(&self, span: Option<&TextSpan>) -> TextStyle {
         let mut style = self.style.clone();
         if let Some(span) = span {
             if let Some(family) = &span.font_family {
@@ -1528,5 +1553,23 @@ mod tests {
             accented.style_at(5).italic,
             "the end has the last letter's style"
         );
+    }
+
+    #[test]
+    fn the_styles_in_a_range_tell_where_settings_differ() {
+        let mut text_box = TextBox::filling(SlideSize::default(), "Title\nby Author");
+        text_box.style_range(6..15, |span, _| span.font_size = Some(30));
+        let sizes = |range| {
+            text_box
+                .styles_in(range)
+                .iter()
+                .map(|style| style.font_size)
+                .collect::<Vec<_>>()
+        };
+        let base = text_box.style.font_size;
+        assert_eq!(sizes(0..15), [base, 30], "the whole box has two sizes");
+        assert_eq!(sizes(0..3), [base]);
+        assert_eq!(sizes(7..9), [30]);
+        assert_eq!(sizes(8..8), [30], "an empty range: the style there");
     }
 }
