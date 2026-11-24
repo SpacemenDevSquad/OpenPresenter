@@ -59,14 +59,13 @@ impl Controller {
     /// Reads `paths` (`.pro` files) on another thread, then asks for a
     /// category and adds them to the library.
     pub(super) fn import_propresenter_songs(&mut self, paths: Vec<PathBuf>) {
-        let size = self.deck_defaults().slide_size;
         let ui = self.ui.clone();
         tracing::info!(count = paths.len(), "importing ProPresenter songs");
         std::thread::spawn(move || {
             let mut decks = Vec::new();
             let mut problems = Vec::new();
             // Read as one import, so songs can share their groups' colors.
-            for (_, song) in import_propresenter::read_song_files(&paths, size) {
+            for (_, song) in import_propresenter::read_song_files(&paths) {
                 match song {
                     Ok(song) if song.item.slides.is_empty() => {
                         problems.push(format!(
@@ -125,8 +124,7 @@ impl Controller {
     /// caller has already offered to save unsaved changes.
     pub(super) fn open_propresenter_playlist(&mut self, path: &Path) {
         let defaults = self.deck_defaults();
-        let mut playlist = match import_propresenter::read_playlist_file(path, defaults.slide_size)
-        {
+        let mut playlist = match import_propresenter::read_playlist_file(path) {
             Ok(playlist) => playlist,
             Err(error) => {
                 show_error("Couldn't import the playlist", &error.to_string());

@@ -147,6 +147,88 @@ pub struct PresentationSlide {
 pub struct Slide {
     #[prost(message, repeated, tag = "1")]
     pub elements: Vec<SlideElement>,
+    #[prost(bool, tag = "4")]
+    pub draws_background_color: bool,
+    #[prost(message, optional, tag = "5")]
+    pub background_color: Option<Color>,
+    /// The slide's size in ProPresenter (usually 1920 × 1080).
+    #[prost(message, optional, tag = "6")]
+    pub size: Option<Size>,
+}
+
+/// `rv.data.Graphics.Rect`.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct Rect {
+    #[prost(message, optional, tag = "1")]
+    pub origin: Option<Point>,
+    #[prost(message, optional, tag = "2")]
+    pub size: Option<Size>,
+}
+
+/// `rv.data.Graphics.Point`.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct Point {
+    #[prost(double, tag = "1")]
+    pub x: f64,
+    #[prost(double, tag = "2")]
+    pub y: f64,
+}
+
+/// `rv.data.Graphics.Size`.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct Size {
+    #[prost(double, tag = "1")]
+    pub width: f64,
+    #[prost(double, tag = "2")]
+    pub height: f64,
+}
+
+/// `rv.data.Graphics.EdgeInsets`.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct EdgeInsets {
+    #[prost(double, tag = "1")]
+    pub left: f64,
+    #[prost(double, tag = "2")]
+    pub right: f64,
+    #[prost(double, tag = "3")]
+    pub top: f64,
+    #[prost(double, tag = "4")]
+    pub bottom: f64,
+}
+
+/// `rv.data.Graphics.Fill`: a solid color, or a gradient or media (only
+/// noticed, to report).
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct Fill {
+    #[prost(message, optional, tag = "1")]
+    pub color: Option<Color>,
+    #[prost(message, optional, tag = "2")]
+    pub gradient: Option<Empty>,
+    #[prost(message, optional, tag = "3")]
+    pub media: Option<Empty>,
+    #[prost(bool, tag = "4")]
+    pub enable: bool,
+}
+
+/// `rv.data.Graphics.Stroke`: an outline.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct Stroke {
+    /// 0 solid, 1 square dashes, 2 short dashes, 3 long dashes.
+    #[prost(int32, tag = "1")]
+    pub style: i32,
+    #[prost(double, tag = "2")]
+    pub width: f64,
+    #[prost(message, optional, tag = "3")]
+    pub color: Option<Color>,
+    #[prost(bool, tag = "5")]
+    pub enable: bool,
+}
+
+/// `rv.data.Graphics.Shadow`: only whether it is on.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct Shadow {
+    #[prost(bool, tag = "7")]
+    pub enable: bool,
 }
 
 /// `rv.data.Slide.Element`.
@@ -156,20 +238,103 @@ pub struct SlideElement {
     pub element: Option<GraphicsElement>,
 }
 
-/// `rv.data.Graphics.Element`.
+/// `rv.data.Graphics.Element`: a box on a slide.
 #[derive(Clone, PartialEq, prost::Message)]
 pub struct GraphicsElement {
     #[prost(string, tag = "2")]
     pub name: String,
+    /// Where it is, in slide units (see [`Slide::size`]).
+    #[prost(message, optional, tag = "3")]
+    pub bounds: Option<Rect>,
+    /// Degrees.
+    #[prost(double, tag = "4")]
+    pub rotation: f64,
+    /// 0.0–1.0.
+    #[prost(double, tag = "5")]
+    pub opacity: f64,
+    /// Background.
+    #[prost(message, optional, tag = "9")]
+    pub fill: Option<Fill>,
+    /// Outline.
+    #[prost(message, optional, tag = "10")]
+    pub stroke: Option<Stroke>,
+    #[prost(message, optional, tag = "11")]
+    pub shadow: Option<Shadow>,
     #[prost(message, optional, tag = "13")]
     pub text: Option<Text>,
+    #[prost(bool, tag = "16")]
+    pub hidden: bool,
 }
 
-/// `rv.data.Graphics.Text`: the text as an RTF document.
+/// `rv.data.Graphics.Text`: the text as an RTF document, and how it sits
+/// in its box.
 #[derive(Clone, PartialEq, prost::Message)]
 pub struct Text {
+    /// The style typed text gets; the RTF holds what the text looks like.
+    #[prost(message, optional, tag = "3")]
+    pub attributes: Option<Attributes>,
+    #[prost(message, optional, tag = "4")]
+    pub shadow: Option<Shadow>,
     #[prost(bytes = "vec", tag = "5")]
     pub rtf_data: Vec<u8>,
+    /// 0 top, 1 middle, 2 bottom.
+    #[prost(int32, tag = "6")]
+    pub vertical_alignment: i32,
+    /// 0 none, 1 grow the box, 2 shrink the text to fit, 3 grow it to
+    /// fill, 4 both.
+    #[prost(int32, tag = "7")]
+    pub scale_behavior: i32,
+    #[prost(message, optional, tag = "8")]
+    pub margins: Option<EdgeInsets>,
+}
+
+/// `rv.data.Graphics.Text.Attributes`.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct Attributes {
+    #[prost(message, optional, tag = "1")]
+    pub font: Option<Font>,
+    /// 0 none, 1 all caps, 2 small caps, 3 title case, 4 start case.
+    #[prost(int32, tag = "2")]
+    pub capitalization: i32,
+    #[prost(message, optional, tag = "3")]
+    pub text_solid_fill: Option<Color>,
+    #[prost(message, optional, tag = "6")]
+    pub paragraph_style: Option<Paragraph>,
+    /// An outline around the letters.
+    #[prost(double, tag = "11")]
+    pub stroke_width: f64,
+}
+
+/// `rv.data.Graphics.Text.Attributes.Font`.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct Font {
+    /// PostScript name, e.g. "HelveticaNeue-Bold".
+    #[prost(string, tag = "1")]
+    pub name: String,
+    #[prost(double, tag = "2")]
+    pub size: f64,
+    #[prost(bool, tag = "4")]
+    pub italic: bool,
+    #[prost(bool, tag = "8")]
+    pub bold: bool,
+    /// Family name, e.g. "Helvetica Neue".
+    #[prost(string, tag = "9")]
+    pub family: String,
+    /// Face name, e.g. "Bold".
+    #[prost(string, tag = "10")]
+    pub face: String,
+}
+
+/// `rv.data.Graphics.Text.Attributes.Paragraph`.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct Paragraph {
+    /// 0 left, 1 right, 2 center, 3 justified, 4 natural (left).
+    #[prost(int32, tag = "1")]
+    pub alignment: i32,
+    #[prost(double, tag = "5")]
+    pub line_height_multiple: f64,
+    #[prost(double, tag = "8")]
+    pub line_spacing: f64,
 }
 
 /// `rv.data.PlaylistDocument`: a whole playlist file.

@@ -22,10 +22,11 @@
 //! - Used by the operator only.
 
 mod colors;
+mod convert;
 mod proto;
 mod rtf;
 
-use model::{Color, DeckInfo, Item, Presentation, Slide, SlideLabel, SlideSize};
+use model::{Color, DeckInfo, Item, Presentation, SlideLabel, SlideSize};
 use prost::Message;
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
@@ -73,25 +74,23 @@ pub struct Playlist {
     pub problems: Vec<String>,
 }
 
-/// Reads a ProPresenter 7 song from a `.pro` file. Its slides are made for
-/// slides of `size`; the file's name is used if the song has none.
-pub fn read_song_file(path: &Path, size: SlideSize) -> Result<Song, ImportError> {
+/// Reads a ProPresenter 7 song from a `.pro` file. The deck gets the slide
+/// size of ProPresenter's shape (see `convert::deck_size`); the file's name
+/// is used if the song has none.
+pub fn read_song_file(path: &Path) -> Result<Song, ImportError> {
     let bytes = read(path)?;
-    read_song(&bytes, &file_stem(path), size, None)
+    read_song(&bytes, &file_stem(path), None)
 }
 
 /// Reads several `.pro` files as one import: a group with no color in one
 /// song can take its color from a group with the same name in another (see
 /// the `colors` module). Each file's result is returned in order.
-pub fn read_song_files(
-    paths: &[PathBuf],
-    size: SlideSize,
-) -> Vec<(PathBuf, Result<Song, ImportError>)> {
+pub fn read_song_files(paths: &[PathBuf]) -> Vec<(PathBuf, Result<Song, ImportError>)> {
     let mut results: Vec<(PathBuf, Result<Song, ImportError>)> = paths
         .iter()
         .map(|path| {
-            let song = read(path)
-                .and_then(|bytes| read_song_uncolored(&bytes, &file_stem(path), size, None));
+            let song =
+                read(path).and_then(|bytes| read_song_uncolored(&bytes, &file_stem(path), None));
             (path.clone(), song)
         })
         .collect();
@@ -127,10 +126,9 @@ fn color_songs(songs: &mut [&mut Song]) {
 pub fn read_song(
     bytes: &[u8],
     fallback_title: &str,
-    size: SlideSize,
     arrangement: Option<&str>,
 ) -> Result<Song, ImportError> {
-    let mut song = read_song_uncolored(bytes, fallback_title, size, arrangement)?;
+    let mut song = read_song_uncolored(bytes, fallback_title, arrangement)?;
     color_songs(&mut [&mut song]);
     Ok(song)
 }
@@ -139,7 +137,6 @@ pub fn read_song(
 fn read_song_uncolored(
     bytes: &[u8],
     fallback_title: &str,
-    size: SlideSize,
     arrangement: Option<&str>,
 ) -> Result<Song, ImportError> {
     let presentation = proto::Presentation::decode(bytes)
@@ -152,19 +149,18 @@ fn read_song_uncolored(
         name => name.to_string(),
     };
 
+    // Slides keep ProPresenter's layout, on the deck size of the same shape.
+    let source = convert::source_size(&presentation);
+    let deck_size = convert::deck_size(source);
+    let mut unsupported = convert::Unsupported::default();
     let mut slides = Vec::new();
     let mut uncolored = Vec::new();
     let mut with_media = 0;
     for (group, cue) in cue_order(&presentation, arrangement) {
-        let (text, has_media) = cue_text(cue);
+        let (mut slide, has_media) = convert::convert_cue(cue, source, deck_size, &mut unsupported);
         if has_media {
             with_media += 1;
         }
-        let mut slide = if text.is_empty() {
-            Slide::blank(size)
-        } else {
-            Slide::from_text(text, size)
-        };
         slide.label = group.and_then(label_of);
         if group.is_some_and(|group| group.color.is_none()) && slide.label.is_some() {
             uncolored.push(slides.len());
@@ -179,7 +175,14 @@ fn read_song_uncolored(
             plural(with_media, "slide")
         ));
     }
-    let mut item = Item::deck(title, size, slides);
+    let kinds = unsupported.kinds();
+    if !kinds.is_empty() {
+        problems.push(format!(
+            "“{title}”: some styling isn't imported yet: {}.",
+            kinds.join(", ")
+        ));
+    }
+    let mut item = Item::deck(title, deck_size, slides);
     item.info = info_of(presentation.ccli.as_ref());
     Ok(Song {
         item,
@@ -225,14 +228,13 @@ pub fn is_playlist_file(path: &Path) -> bool {
     has_extension(path, "proplaylist")
 }
 
-/// Reads a ProPresenter 7 playlist. Its songs' slides are made for slides
-/// of `size`.
+/// Reads a ProPresenter 7 playlist.
 ///
 /// A `.proplaylist` file (File → Export in ProPresenter) is a zip archive
 /// with the playlist and copies of its songs; songs are found in it by file
 /// name. A playlist file from ProPresenter's own folders isn't zipped; its
 /// songs are read from where the playlist says they are on this computer.
-pub fn read_playlist_file(path: &Path, size: SlideSize) -> Result<Playlist, ImportError> {
+pub fn read_playlist_file(path: &Path) -> Result<Playlist, ImportError> {
     let bytes = read(path)?;
     let name = file_stem(path);
     let mut songs = SongSource::OnDisk;
@@ -251,7 +253,7 @@ pub fn read_playlist_file(path: &Path, size: SlideSize) -> Result<Playlist, Impo
     let root = document
         .root_node
         .ok_or_else(|| ImportError::NotAPlaylist(name.clone()))?;
-    Ok(convert_playlist(&root, &name, size, &songs))
+    Ok(convert_playlist(&root, &name, &songs))
 }
 
 // ---------------------------------------------------------------------------
@@ -304,36 +306,6 @@ fn cue_order<'a>(
                 .map(move |cue| (group.group.as_ref(), cue))
         })
         .collect()
-}
-
-/// A cue's text (its text boxes, one after another) and whether it has
-/// media.
-fn cue_text(cue: &proto::Cue) -> (String, bool) {
-    let mut texts = Vec::new();
-    let mut has_media = false;
-    for action in &cue.actions {
-        has_media |= action.media.is_some();
-        let elements = action
-            .slide
-            .as_ref()
-            .and_then(|slide| slide.presentation.as_ref())
-            .and_then(|slide| slide.base_slide.as_ref())
-            .map(|slide| slide.elements.as_slice())
-            .unwrap_or_default();
-        for element in elements {
-            if let Some(text) = element
-                .element
-                .as_ref()
-                .and_then(|element| element.text.as_ref())
-            {
-                let text = rtf::to_text(&text.rtf_data);
-                if !text.is_empty() {
-                    texts.push(text);
-                }
-            }
-        }
-    }
-    (texts.join("\n"), has_media)
 }
 
 /// A group as a slide label; none for a group without a name. A group
@@ -435,12 +407,7 @@ fn read_archive(archive: &mut zip::ZipArchive<Cursor<&Vec<u8>>>) -> Option<(Vec<
     data.map(|(_, data)| (data, songs))
 }
 
-fn convert_playlist(
-    root: &proto::Playlist,
-    file_name: &str,
-    size: SlideSize,
-    songs: &SongSource,
-) -> Playlist {
+fn convert_playlist(root: &proto::Playlist, file_name: &str, songs: &SongSource) -> Playlist {
     // A playlist file holds one playlist, possibly inside folders.
     let mut lists = Vec::new();
     collect_playlists(root, &mut lists);
@@ -459,14 +426,7 @@ fn convert_playlist(
             items.push(Item::divider(list.name.trim(), SlideLabel::DEFAULT_COLOR));
         }
         for entry in list.items.iter().flat_map(|items| &items.items) {
-            convert_entry(
-                entry,
-                size,
-                songs,
-                &mut items,
-                &mut problems,
-                &mut uncolored,
-            );
+            convert_entry(entry, songs, &mut items, &mut problems, &mut uncolored);
         }
     }
     colors::fill(&mut items, &uncolored);
@@ -493,7 +453,6 @@ fn collect_playlists<'a>(playlist: &'a proto::Playlist, lists: &mut Vec<&'a prot
 
 fn convert_entry(
     entry: &proto::PlaylistItem,
-    size: SlideSize,
     songs: &SongSource,
     items: &mut Vec<Item>,
     problems: &mut Vec<String>,
@@ -514,7 +473,7 @@ fn convert_entry(
         match find_song(path, songs) {
             Some(bytes) => {
                 let fallback = path.and_then(url_file_stem).unwrap_or_else(|| name.to_string());
-                match read_song_uncolored(&bytes, &fallback, size, arrangement) {
+                match read_song_uncolored(&bytes, &fallback, arrangement) {
                     Ok(song) => {
                         items.push(song.item);
                         uncolored.push(song.uncolored);
@@ -529,8 +488,28 @@ fn convert_entry(
         }
     } else if let Some(cue) = &entry.cue {
         // A single slide placed in the playlist: a deck with that slide.
-        let (text, has_media) = cue_text(cue);
-        if text.is_empty() {
+        let source = cue
+            .actions
+            .iter()
+            .find_map(|action| {
+                action
+                    .slide
+                    .as_ref()?
+                    .presentation
+                    .as_ref()?
+                    .base_slide
+                    .as_ref()?
+                    .size
+                    .as_ref()
+            })
+            .map_or(SlideSize::WIDESCREEN, |size| SlideSize {
+                width: size.width.round().max(1.0) as u32,
+                height: size.height.round().max(1.0) as u32,
+            });
+        let deck_size = convert::deck_size(source);
+        let mut unsupported = convert::Unsupported::default();
+        let (slide, has_media) = convert::convert_cue(cue, source, deck_size, &mut unsupported);
+        if slide.text().trim().is_empty() {
             problems.push(format!(
                 "“{name}” is a slide with no text{}; it was left out.",
                 if has_media {
@@ -540,7 +519,7 @@ fn convert_entry(
                 }
             ));
         } else {
-            items.push(Item::deck(name, size, vec![Slide::from_text(text, size)]));
+            items.push(Item::deck(name, deck_size, vec![slide]));
         }
     } else if let Some(linked) = entry
         .placeholder
@@ -553,7 +532,7 @@ fn convert_entry(
                 .and_then(|planning_center| planning_center.linked_data.as_deref())
         })
     {
-        convert_entry(linked, size, songs, items, problems, uncolored);
+        convert_entry(linked, songs, items, problems, uncolored);
     } else if entry.placeholder.is_some() || entry.planning_center.is_some() {
         problems.push(format!(
             "“{name}” is an empty placeholder or Planning Center entry; it was left out."

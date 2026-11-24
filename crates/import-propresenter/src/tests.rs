@@ -3,6 +3,7 @@
 //! would, and import them.
 
 use super::*;
+use model::Slide;
 use std::io::Write;
 
 const SIZE: SlideSize = SlideSize::WIDESCREEN;
@@ -30,9 +31,12 @@ fn text_action(text: &str) -> proto::Action {
                             name: "Lyrics".into(),
                             text: Some(proto::Text {
                                 rtf_data: rtf(text),
+                                ..Default::default()
                             }),
+                            ..Default::default()
                         }),
                     }],
+                    ..Default::default()
                 }),
             }),
         }),
@@ -138,7 +142,7 @@ fn labels(item: &Item) -> Vec<String> {
 #[test]
 fn a_song_follows_its_chosen_arrangement() {
     let bytes = amazing_grace().encode_to_vec();
-    let song = read_song(&bytes, "file", SIZE, None).expect("reads");
+    let song = read_song(&bytes, "file", None).expect("reads");
     assert_eq!(song.item.title, "Amazing Grace");
     assert_eq!(
         labels(&song.item),
@@ -157,7 +161,7 @@ fn a_song_follows_its_chosen_arrangement() {
 #[test]
 fn a_playlist_entry_can_choose_another_arrangement() {
     let bytes = amazing_grace().encode_to_vec();
-    let song = read_song(&bytes, "file", SIZE, Some("plain")).expect("reads");
+    let song = read_song(&bytes, "file", Some("plain")).expect("reads");
     assert_eq!(labels(&song.item), ["Verse 1", "Verse 1", "Verse 2"]);
 }
 
@@ -166,7 +170,7 @@ fn without_an_arrangement_each_group_comes_once_in_order() {
     let mut presentation = amazing_grace();
     presentation.arrangements.clear();
     presentation.selected_arrangement = None;
-    let song = read_song(&presentation.encode_to_vec(), "file", SIZE, None).expect("reads");
+    let song = read_song(&presentation.encode_to_vec(), "file", None).expect("reads");
     assert_eq!(
         labels(&song.item),
         ["Verse 1", "Verse 1", "Chorus", "Verse 2"]
@@ -174,14 +178,14 @@ fn without_an_arrangement_each_group_comes_once_in_order() {
 
     // No groups at all: the slides in the order they're stored.
     presentation.cue_groups.clear();
-    let song = read_song(&presentation.encode_to_vec(), "file", SIZE, None).expect("reads");
+    let song = read_song(&presentation.encode_to_vec(), "file", None).expect("reads");
     assert_eq!(song.item.slides.len(), 4);
     assert_eq!(labels(&song.item), ["", "", "", ""]);
 }
 
 #[test]
 fn song_details_are_kept() {
-    let song = read_song(&amazing_grace().encode_to_vec(), "file", SIZE, None).expect("reads");
+    let song = read_song(&amazing_grace().encode_to_vec(), "file", None).expect("reads");
     assert_eq!(
         song.item.info,
         DeckInfo {
@@ -199,7 +203,7 @@ fn media_is_reported_and_its_slide_kept_blank() {
         media: Some(proto::Empty {}),
         slide: None,
     }];
-    let song = read_song(&presentation.encode_to_vec(), "file", SIZE, None).expect("reads");
+    let song = read_song(&presentation.encode_to_vec(), "file", None).expect("reads");
     assert_eq!(texts(&song.item)[2], "");
     assert_eq!(song.problems.len(), 1);
     assert!(song.problems[0].contains("2 slides had pictures, video or audio"));
@@ -208,10 +212,10 @@ fn media_is_reported_and_its_slide_kept_blank() {
 #[test]
 fn other_files_are_not_songs() {
     assert!(matches!(
-        read_song(b"Amazing grace, how sweet the sound", "notes", SIZE, None),
+        read_song(b"Amazing grace, how sweet the sound", "notes", None),
         Err(ImportError::NotASong(name)) if name == "notes"
     ));
-    assert!(read_song(b"", "empty", SIZE, None).is_err());
+    assert!(read_song(b"", "empty", None).is_err());
 }
 
 #[test]
@@ -221,7 +225,6 @@ fn a_song_without_a_name_is_named_after_its_file() {
     let song = read_song(
         &presentation.encode_to_vec(),
         "Amazing Grace (Chris Tomlin)",
-        SIZE,
         None,
     )
     .expect("reads");
@@ -374,7 +377,7 @@ fn reads_an_exported_proplaylist_archive() {
         .expect("writes");
     archive.finish().expect("finishes");
 
-    let playlist = read_playlist_file(&path, SIZE).expect("reads");
+    let playlist = read_playlist_file(&path).expect("reads");
     check_sunday(&playlist);
     let _ = std::fs::remove_dir_all(folder);
 }
@@ -396,7 +399,7 @@ fn reads_an_unzipped_playlist_with_songs_on_disk() {
     let path = folder.join("Sunday Service");
     std::fs::write(&path, playlist_document(entries).encode_to_vec()).expect("writes");
 
-    let playlist = read_playlist_file(&path, SIZE).expect("reads");
+    let playlist = read_playlist_file(&path).expect("reads");
     check_sunday(&playlist);
     let _ = std::fs::remove_dir_all(folder);
 }
@@ -407,7 +410,7 @@ fn other_files_are_not_playlists() {
     let path = folder.join("notes.proplaylist");
     std::fs::write(&path, b"PK but not really a zip").expect("writes");
     assert!(matches!(
-        read_playlist_file(&path, SIZE),
+        read_playlist_file(&path),
         Err(ImportError::NotAPlaylist(_))
     ));
     let _ = std::fs::remove_dir_all(folder);
@@ -442,7 +445,7 @@ fn the_year_isnt_repeated_when_the_publisher_line_has_it() {
     let ccli = presentation.ccli.as_mut().expect("has CCLI details");
     ccli.copyright_year = 2022;
     ccli.publisher = "2022 Sunday Morning Songs".into();
-    let song = read_song(&presentation.encode_to_vec(), "file", SIZE, None).expect("reads");
+    let song = read_song(&presentation.encode_to_vec(), "file", None).expect("reads");
     assert_eq!(song.item.info.copyright, "2022 Sunday Morning Songs");
 }
 
@@ -458,7 +461,7 @@ fn real_sample_files_import_when_available() {
     let folder = PathBuf::from(folder);
     let mut checked = 0;
     for path in find_songs(&folder) {
-        let song = read_song_file(&path, SIZE).expect("each song imports");
+        let song = read_song_file(&path).expect("each song imports");
         assert!(
             !song.item.slides.is_empty(),
             "{} has slides",
@@ -469,7 +472,7 @@ fn real_sample_files_import_when_available() {
     let entries = std::fs::read_dir(&folder).expect("the samples folder exists");
     for path in entries.flatten().map(|entry| entry.path()) {
         if is_playlist_file(&path) {
-            let playlist = read_playlist_file(&path, SIZE).expect("each playlist imports");
+            let playlist = read_playlist_file(&path).expect("each playlist imports");
             assert!(
                 playlist.problems.is_empty(),
                 "{}: {:?}",
