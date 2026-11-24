@@ -1,0 +1,17 @@
+[package]
+name = "import-text"
+description = "Imports plain-text lyrics, including CCLI SongSelect lyric downloads, as OpenPresenter decks."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+model.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

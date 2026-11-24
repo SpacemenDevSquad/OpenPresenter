@@ -2518,6 +2518,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "import-text"
+version = "0.0.1"
+dependencies = [
+ "model",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "indexmap"
 version = "2.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
