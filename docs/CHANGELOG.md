@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Pictures on slides** (ADR-0023): + Add Element → Image… adds a picture (PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG; HEIC on macOS). Pictures are stored as WebP (lossy quality 85, or lossless when smaller), animated GIF (shown still until Phase 9) or SVG, without metadata, and shrunk to fit 4K. They travel inside `.opp`, `.opd` and `.oplib` files and live in the library database only while something uses them.
 
 - **Circles:** + Add Element → Circle adds a circle (stretch it into an oval) with the same fill and outline settings as a rectangle. The Add Element menu lists shapes (Rectangle, Circle), then content (Text Box, Image…).
-- **Size fields:** with pictures or shapes selected, the toolbar's Size section has Width and Height and a small lock beside its title (on by default) that keeps each one's shape when one side is typed or stepped, and when it is resized with its handles (as if Shift were held).
+- **Size fields:** with pictures or shapes selected, the toolbar's Size section has Width and Height and a small lock beside its title (on by default) that keeps each one's shape when one side is typed or stepped, and when it is resized with its handles (as if Shift were held). The fields follow along while a handle is dragged.
 - **Smoother editing:** a dragged element moves with the mouse without redrawing the slide (no more lag behind its frame). **Shift** while resizing keeps an element's shape. **Pictures dropped** on the Edit tab go onto the slide. An unsupported dropped file just says "Unsupported file type".
 
 ### Fixed — Phase 8

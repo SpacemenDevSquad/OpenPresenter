@@ -380,6 +380,7 @@ impl Controller {
             (frame.x, frame.width) = clamp_edge(frame.x, frame.width, x, width);
             (frame.y, frame.height) = clamp_edge(frame.y, frame.height, y, height);
             self.editor_slide_changed(false);
+            self.show_size_fields();
         }
     }
 
@@ -877,6 +878,37 @@ impl Controller {
             self.editor_slide_changed(true);
         }
         self.show_editor_toolbar();
+    }
+
+    /// Shows the Size section and its Width and Height for the selection:
+    /// only for pictures and shapes (text boxes size themselves on the
+    /// slide). Also called on every step of a resize, so the fields follow
+    /// the mouse; it only reads the selected frames.
+    fn show_size_fields(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let editor = ui.global::<Editor>();
+        let selected = self.selected_elements();
+        let shapes: Vec<model::Frame> = selected
+            .iter()
+            .filter_map(|(_, element)| match element {
+                Element::Text(_) => None,
+                _ => Some(*element.frame()),
+            })
+            .collect();
+        let size_shown = !selected.is_empty() && shapes.len() == selected.len();
+        editor.set_size_shown(size_shown);
+        if size_shown {
+            // Empty shows the field's "Multiple" hint.
+            let text = |size: Option<u32>| size.map(|size| size.to_string()).unwrap_or_default();
+            editor.set_element_width_text(
+                text(common(shapes.iter().map(|frame| frame.width))).into(),
+            );
+            editor.set_element_height_text(
+                text(common(shapes.iter().map(|frame| frame.height))).into(),
+            );
+        }
     }
 
     /// True while the Size section's lock is on (it is on by default).
@@ -1485,27 +1517,7 @@ impl Controller {
                 .iter()
                 .any(|(_, element)| !matches!(element, Element::Ellipse(_))),
         );
-        // Pictures and shapes have a Size section (text boxes size
-        // themselves on the slide).
-        let shapes: Vec<model::Frame> = selected
-            .iter()
-            .filter_map(|(_, element)| match element {
-                Element::Text(_) => None,
-                _ => Some(*element.frame()),
-            })
-            .collect();
-        let size_shown = !selected.is_empty() && shapes.len() == selected.len();
-        editor.set_size_shown(size_shown);
-        if size_shown {
-            // Empty shows the field's "Multiple" hint.
-            let text = |size: Option<u32>| size.map(|size| size.to_string()).unwrap_or_default();
-            editor.set_element_width_text(
-                text(common(shapes.iter().map(|frame| frame.width))).into(),
-            );
-            editor.set_element_height_text(
-                text(common(shapes.iter().map(|frame| frame.height))).into(),
-            );
-        }
+        self.show_size_fields();
 
         if kind == 0 {
             // Every style used: while typing with text selected, the
