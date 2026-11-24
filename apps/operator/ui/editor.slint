@@ -17,31 +17,8 @@ import { ScrollView, LineEdit, ComboBox, CheckBox, ListView } from "std-widgets.
 import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, TabButton, TabLine } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
-import { LabelField } from "fields.slint";
+import { LabelField, NumberField } from "fields.slint";
 
-// The bundled fonts (crates/slide-render/fonts), so the box being typed in
-// uses the same font as the drawn slide. This is a second copy of them in
-// the operator; the owner chose it over Slint's unstable runtime font API.
-import "../../../crates/slide-render/fonts/noto-sans/NotoSans.ttf";
-import "../../../crates/slide-render/fonts/noto-sans/NotoSans-Italic.ttf";
-import "../../../crates/slide-render/fonts/noto-serif/NotoSerif.ttf";
-import "../../../crates/slide-render/fonts/noto-serif/NotoSerif-Italic.ttf";
-import "../../../crates/slide-render/fonts/montserrat/Montserrat.ttf";
-import "../../../crates/slide-render/fonts/montserrat/Montserrat-Italic.ttf";
-import "../../../crates/slide-render/fonts/open-sans/OpenSans.ttf";
-import "../../../crates/slide-render/fonts/open-sans/OpenSans-Italic.ttf";
-import "../../../crates/slide-render/fonts/source-sans-3/SourceSans3.ttf";
-import "../../../crates/slide-render/fonts/source-sans-3/SourceSans3-Italic.ttf";
-import "../../../crates/slide-render/fonts/raleway/Raleway.ttf";
-import "../../../crates/slide-render/fonts/raleway/Raleway-Italic.ttf";
-import "../../../crates/slide-render/fonts/oswald/Oswald.ttf";
-import "../../../crates/slide-render/fonts/bebas-neue/BebasNeue-Regular.ttf";
-import "../../../crates/slide-render/fonts/playfair-display/PlayfairDisplay.ttf";
-import "../../../crates/slide-render/fonts/playfair-display/PlayfairDisplay-Italic.ttf";
-import "../../../crates/slide-render/fonts/lora/Lora.ttf";
-import "../../../crates/slide-render/fonts/lora/Lora-Italic.ttf";
-import "../../../crates/slide-render/fonts/bitter/Bitter.ttf";
-import "../../../crates/slide-render/fonts/bitter/Bitter-Italic.ttf";
 
 // Part of the selection while typing, in slide pixels.
 export struct SelectionRect {
@@ -286,88 +263,6 @@ component Handle inherits Rectangle {
 
 // An alignment button with the usual word-processor icon: four lines
 // lined up left, centered, right, or stretched to both sides (justify).
-// Up and down arrows beside a number field, like a spin box's. They don't
-// take the keys (text selected while typing stays selected).
-component StepArrows inherits VerticalLayout {
-    in property <bool> enabled: true;
-    callback up();
-    callback down();
-    width: 22px;
-    spacing: 2px;
-    for arrow in 2: Rectangle {
-        border-radius: 4px;
-        background: touch.has-hover && root.enabled ? Theme.surface-raised : transparent;
-        Path {
-            width: 10px;
-            height: 6px;
-            viewbox-width: 10;
-            viewbox-height: 6;
-            commands: arrow == 0 ? "M 1 5 L 5 1 L 9 5" : "M 1 1 L 5 5 L 9 1";
-            stroke: root.enabled ? Theme.muted-text : Theme.line;
-            stroke-width: 1.5px;
-            fill: transparent;
-        }
-        touch := TouchArea {
-            enabled: root.enabled;
-            clicked => {
-                if (arrow == 0) {
-                    root.up();
-                } else {
-                    root.down();
-                }
-            }
-        }
-        if root.enabled: Tooltip { text: @markdown("\{arrow == 0 ? "Larger" : "Smaller"}"); }
-    }
-}
-
-// A number field with up/down arrows at its side. What's typed is applied
-// on Enter or when the field is left (not on every digit); the arrows step
-// it (the controller decides by how much). Empty shows "Multiple": the
-// selected elements differ.
-component NumberField inherits HorizontalLayout {
-    in-out property <string> text;
-    in property <bool> enabled: true;
-    in property <InputType> input-type: number;
-    callback apply(string);
-    callback step(int);
-    // The first key typed since the last apply: what it will apply to is
-    // decided now, not when the field is left (by then the selection may
-    // be gone).
-    callback started-typing();
-    spacing: 6px;
-    // Typed since the last apply. Leaving the field applies only then, so
-    // Enter and a click elsewhere don't apply twice.
-    property <bool> typed;
-    LineEdit {
-        input-type: root.input-type;
-        enabled: root.enabled;
-        placeholder-text: "Multiple";
-        text <=> root.text;
-        edited => {
-            if (!root.typed) {
-                root.typed = true;
-                root.started-typing();
-            }
-        }
-        accepted(text) => {
-            root.typed = false;
-            root.apply(text);
-        }
-        changed has-focus => {
-            if (!self.has-focus && root.typed) {
-                root.typed = false;
-                root.apply(self.text);
-            }
-        }
-    }
-    StepArrows {
-        enabled: root.enabled;
-        up => { root.step(1); }
-        down => { root.step(-1); }
-    }
-}
-
 // Where text sits top to bottom: an edge of the box and two lines of text
 // at the top, in the middle or at the bottom.
 component VerticalAlignButton inherits Rectangle {

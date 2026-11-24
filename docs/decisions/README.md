@@ -41,3 +41,4 @@ Write an ADR when you:
 | [0019](0019-disabled-slides.md) | Disabled slides | Accepted |
 | [0020](0020-deck-files.md) | Deck files (.opd) | Accepted |
 | [0021](0021-shared-fonts-folder.md) | One shared fonts folder | Accepted |
+| [0022](0022-song-aware-text-import.md) | A song-aware text import (SongSelect lyrics) | Accepted |

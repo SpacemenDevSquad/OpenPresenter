@@ -36,3 +36,85 @@ export component LabelField inherits Rectangle {
         vertical-alignment: center;
     }
 }
+
+// Up and down arrows beside a number field, like a spin box's. They don't
+// take the keys (text selected while typing stays selected).
+export component StepArrows inherits VerticalLayout {
+    in property <bool> enabled: true;
+    callback up();
+    callback down();
+    width: 22px;
+    spacing: 2px;
+    for arrow in 2: Rectangle {
+        border-radius: 4px;
+        background: touch.has-hover && root.enabled ? Theme.surface-raised : transparent;
+        Path {
+            width: 10px;
+            height: 6px;
+            viewbox-width: 10;
+            viewbox-height: 6;
+            commands: arrow == 0 ? "M 1 5 L 5 1 L 9 5" : "M 1 1 L 5 5 L 9 1";
+            stroke: root.enabled ? Theme.muted-text : Theme.line;
+            stroke-width: 1.5px;
+            fill: transparent;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            clicked => {
+                if (arrow == 0) {
+                    root.up();
+                } else {
+                    root.down();
+                }
+            }
+        }
+        if root.enabled: Tooltip { text: @markdown("\{arrow == 0 ? "Larger" : "Smaller"}"); }
+    }
+}
+
+// A number field with up/down arrows at its side. What's typed is applied
+// on Enter or when the field is left (not on every digit); the arrows step
+// it (the controller decides by how much). Empty shows "Multiple": the
+// selected elements differ.
+export component NumberField inherits HorizontalLayout {
+    in-out property <string> text;
+    in property <bool> enabled: true;
+    in property <InputType> input-type: number;
+    callback apply(string);
+    callback step(int);
+    // The first key typed since the last apply: what it will apply to is
+    // decided now, not when the field is left (by then the selection may
+    // be gone).
+    callback started-typing();
+    spacing: 6px;
+    // Typed since the last apply. Leaving the field applies only then, so
+    // Enter and a click elsewhere don't apply twice.
+    property <bool> typed;
+    LineEdit {
+        input-type: root.input-type;
+        enabled: root.enabled;
+        placeholder-text: "Multiple";
+        text <=> root.text;
+        edited => {
+            if (!root.typed) {
+                root.typed = true;
+                root.started-typing();
+            }
+        }
+        accepted(text) => {
+            root.typed = false;
+            root.apply(text);
+        }
+        changed has-focus => {
+            if (!self.has-focus && root.typed) {
+                root.typed = false;
+                root.apply(self.text);
+            }
+        }
+    }
+    StepArrows {
+        enabled: root.enabled;
+        up => { root.step(1); }
+        down => { root.step(-1); }
+    }
+}

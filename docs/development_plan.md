@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 7 — SongSelect import**
+## Current phase: **Phase 8 — Themes & backgrounds**
 
 ---
 
@@ -288,20 +288,27 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 ---
 
-## Phase 7 — SongSelect import
+## Phase 7 — Text import (SongSelect lyrics)
 
-**Goal:** Songs downloaded from SongSelect can be added in seconds.
+**Goal:** Songs downloaded from SongSelect (and any lyrics text) can be added in seconds.
+
+*Re-planned by the owner at the start of the phase (ADR-0022): SongSelect downloads lyrics as a `.txt` file, so instead of a SongSelect import the text import gets better, and the "SongSelect…" menu placeholder goes.*
 
 **In scope**
-- `import-songselect` crate: plain-text lyrics, ChordPro (strip chords for display), `.usr`
-- Drag-and-drop import into the library
-- Snapshot tests using real sample files (provided at the start of this phase)
+- `import-text` crate: song lyrics become a titled deck with sections (Title, Verse 1, Chorus…) as labeled, colored slides; the CCLI footer fills in the song details; plain text imports as before
+- Settings → Deck: lines per slide (1–8, default 2) and a Title slide (on by default)
+- File → Import to Library → Text File… and drag-and-drop use it
+- Tests on a SongSelect-style public-domain file, and on the owner's real downloads (not committed) via `OPENPRESENTER_TEXT_SAMPLES`
 
-**Out of scope:** Connecting to SongSelect online (CCLI's API partner program is closed).
+**Out of scope:** Connecting to SongSelect online (CCLI's API partner program is closed); ChordPro and `.usr` files (Future); repeating choruses (the file's order is kept).
 
 **Done when**
-- [ ] All three formats import with sections and metadata intact
-- [ ] Tagged `v0.7.0`
+- [x] A SongSelect lyrics download imports with its title, sections, slides and CCLI details. *The owner's real download, through the importer and in the app.*
+- [x] Lines per slide and the Title slide setting change what imports make
+- [x] Plain text without headers imports one slide per block, as before. *Automated.*
+- [x] Tagged `v0.7.0` (pre-release, tagged by the owner when this phase is merged)
+
+*Also in this phase: the font picker reads the bundled fonts from the shared folder too, instead of a second copy in the operator (ADR-0021 update). The owner tried the phase on macOS (M1 Pro); pre-release testing was on macOS only (see Releases and testing).*
 
 ---
 

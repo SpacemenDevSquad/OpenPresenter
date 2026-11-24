@@ -134,9 +134,9 @@ The core of the app: content on screens, smoothly.
 | ✅ | Type on the styled text and style selected characters: font, size, weight, italic, underline, strikethrough, color; ⌘B/⌘I/⌘U (ADR-0018) | P6 |
 | ✅ | Song details on decks: author, copyright, CCLI number (Deck tab) | P6 |
 | ✅ | Import ProPresenter playlists (`.proplaylist`; headers become dividers) | P6 |
-| ⬜ | Import SongSelect lyric files (plain text) | P7 |
-| ⬜ | Import SongSelect ChordPro files (chords stripped for display, kept in the file) | P7 |
-| ⬜ | Import SongSelect `.usr` files | P7 |
+| ✅ | Import song lyrics text, such as SongSelect lyric downloads: title, labeled sections split into slides (lines per slide setting), CCLI details, optional Title slide (ADR-0022) | P7 |
+| ⬜ | Import SongSelect ChordPro files (chords stripped for display, kept in the file) | Future |
+| ⬜ | Import SongSelect `.usr` files | Future |
 | ⬜ | Drag and drop files into the library to import them | P7 |
 | ⬜ | Import from OpenLP / OpenSong / EasyWorship | Future |
 

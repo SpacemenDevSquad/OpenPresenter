@@ -26,7 +26,7 @@
 //! Deck files (`.opd`, ADR-0020) hold one library deck to share: magic
 //! `OPENPDCK`, a [`model::LibraryDeck`] as the data.
 //!
-//! Also imports plain-text slides (a blank line starts a new slide).
+//! (Text imports are in the `import-text` crate, ADR-0022.)
 //!
 //! ## Boundaries
 //!
@@ -319,20 +319,6 @@ pub fn item_from_text(title: impl Into<String>, text: &str, size: SlideSize) -> 
     Item::deck(title, size, model::slides_from_text(text, size))
 }
 
-/// Reads a plain-text file as a new item with slides of `size`, titled after
-/// the file name.
-pub fn import_text(path: &Path, size: SlideSize) -> Result<Item, FileError> {
-    let text = std::fs::read_to_string(path).map_err(|source| FileError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    let title = path
-        .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "Imported slides".to_string());
-    Ok(item_from_text(title, &text, size))
-}
-
 fn compress(data: &[u8]) -> std::io::Result<Vec<u8>> {
     let mut compressed = Vec::new();
     {
@@ -583,20 +569,6 @@ mod tests {
         save(&path, &sample()).expect("saves");
         assert_eq!(load(&path).expect("loads"), sample());
         assert!(!folder.join("service.opp.saving").exists());
-        let _ = std::fs::remove_dir_all(folder);
-    }
-
-    #[test]
-    fn imports_text_titled_after_the_file() {
-        let folder = std::env::temp_dir().join(format!("opp-import-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).expect("temp folder");
-        let path = folder.join("How Great Thou Art.txt");
-        std::fs::write(&path, "O Lord my God\n\nThen sings my soul").expect("writes");
-        let item = import_text(&path, SlideSize::STANDARD).expect("imports");
-        assert_eq!(item.title, "How Great Thou Art");
-        assert_eq!(item.slides.len(), 2);
-        assert_eq!(item.slides[1].text(), "Then sings my soul");
-        assert_eq!(item.slides[1].elements[0].frame().width, 1296);
         let _ = std::fs::remove_dir_all(folder);
     }
 
