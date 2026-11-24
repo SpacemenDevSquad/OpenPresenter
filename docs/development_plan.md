@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 8 — Themes & backgrounds**
+## Current phase: **Phase 8 — Images, props, themes, PowerPoint and screens**
 
 ---
 
@@ -318,6 +318,16 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 *Re-planned by the owner at the start of the phase. The phase has five parts, done in this order; each is designed with the owner when it starts, before any code.*
 
+**Progress**
+
+| Part | Status |
+|---|---|
+| 1. Images | Built (ADR-0023); the owner is testing it |
+| 2. Props | Not started: to be designed with the owner |
+| 3. Import themes | Not started: to be designed with the owner |
+| 4. PowerPoint import | Not started: to be designed with the owner |
+| 5. Per-screen looks | Not started: to be designed with the owner |
+
 **In scope**
 1. **Images** (designed with the owner, ADR-0023):
    - Pictures are **image elements** on slides (no separate background picture).
@@ -327,12 +337,14 @@ Testing every platform by hand for every phase isn't practical for a one-develop
    - **HEIC** (iPhone photos) uses the computer's own decoder (macOS now; Windows and Linux later).
    - Animated GIFs are **stored whole but shown still** until Phase 9 adds playback.
    - Pictures are **inside** `.opp`, `.opd` and `.oplib` files (self-contained) and in the library database, where they are **removed when nothing uses them** (a playlist's pictures leave once it is closed, unless its decks were added to the library).
-2. **Props (overlays):** like ProPresenter's props, ready-made overlays that can be put on screen and taken off quickly, over whatever is showing.
-3. **Import themes:** the user designs how imported text (and PowerPoint) slides should look, and imports use it.
+   - Built: the editor's **+ Add Element → Image…**; the `media` crate (conversion); pictures in the renderer; `.opp`/`.opd`/`.oplib` format 6, protocol 6 and database schema 7. Slides name pictures; the output engine reads them from the database, never over the connection.
+   - Still to do in this part: measure slides with large pictures against the performance budgets.
+2. **Props (overlays):** like ProPresenter's props, ready-made overlays that can be thrown on screen and taken off quickly, over whatever is showing.
+3. **Import themes:** the user creates the format their `.txt` files and PowerPoints are imported as (how imported slides look), and imports use it.
 4. **PowerPoint import:** `.pptx` files become decks (replacing the "PowerPoint… (coming soon)" menu placeholder).
-5. **Per-screen looks:** each screen shows its own view of the show (for example the front projector, a back/confidence screen, a lobby TV).
+5. **Per-screen looks:** customize what each projector or screen shows: a custom view for the front projector, the back projector, a lobby TV, and so on.
 
-**Out of scope:** Video (Phase 9), live cameras, gradient backgrounds and text shadows/outlines (Future unless the owner adds them).
+**Out of scope:** Video and animated GIF playback (Phase 9), live cameras, background pictures behind slides (pictures are elements), gradient backgrounds and text shadows/outlines (Future unless the owner adds them), HEIC on Windows and Linux (Future).
 
 **Done when**
 - [ ] Pictures can be added to slides (converted to WebP, or kept as SVG or animated GIF, without metadata), saved in files and the library, removed from the database when unused, and shown on screen; slides with pictures still meet all performance budgets
@@ -355,6 +367,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - Hardware decoding per platform (VideoToolbox / D3D11 / VA-API) with software fallback
 - Decoded frames uploaded to wgpu textures as a compositor layer
 - Looping video backgrounds behind lyrics; foreground video items in playlists
+- Animated GIFs play on screen (stored whole since Phase 8, shown still until now)
 - Transport: play, pause, scrub, loop, end behavior; audio routed to a chosen device
 - Media bin with thumbnails; low-frame-rate preview in the operator window
 - Developer setup docs for GStreamer
