@@ -6,7 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Changed — Phase 8 (planning)
+### Added — Phase 8: Images, props, themes, PowerPoint and screens (in progress)
+- **Pictures on slides** (ADR-0023): + Add Element → Image… adds a picture (PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG; HEIC on macOS). Pictures are stored as WebP (lossy quality 85, or lossless when smaller), animated GIF (shown still until Phase 9) or SVG, without metadata, and shrunk to fit 4K. They travel inside `.opp`, `.opd` and `.oplib` files and live in the library database only while something uses them.
+
+### Changed — Phase 8
+- **`.opp`/`.oplib`/`.opd` format 6, protocol version 6, database schema 7** (pictures). Format-5 files aren't converted before 1.0; the library is upgraded in place.
 - Phase 8 is re-planned by the owner: images, props (overlays), import themes, PowerPoint import, and per-screen looks.
 
 ## [0.7.0] — 2026-11-24 — Phase 7: Text import (pre-release)

@@ -48,7 +48,9 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature | Phase |
 |---|---|---|
-| ⬜ | Images: every common image type on slides, saved with presentations and the library, shown on screen | P8 |
+| ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and (on macOS) HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; unused ones removed (ADR-0023) | P8 |
+| ⬜ | Animated GIFs play on screen (shown still until then) | P9 |
+| ⬜ | HEIC pictures on Windows and Linux | Future |
 | ⬜ | Gradient backgrounds | Future |
 | ⬜ | Video playback (MP4/H.264, H.265, ProRes where the platform supports it) | P9 |
 | ⬜ | Hardware video decoding (VideoToolbox / D3D11 / VA-API) | P9 |
