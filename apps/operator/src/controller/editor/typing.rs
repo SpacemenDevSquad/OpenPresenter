@@ -16,10 +16,26 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
-/// Presses closer together than this (in time and in slide pixels) count
-/// as a double or triple click.
+/// Presses closer together than this (in time, and in pixels of the
+/// editor's image) count as a double or triple click.
 const MULTI_CLICK_TIME: Duration = Duration::from_millis(500);
-const MULTI_CLICK_DISTANCE: f32 = 15.0;
+const MULTI_CLICK_PIXELS: f32 = 6.0;
+
+/// The last press on the text being typed.
+#[derive(Debug, Clone)]
+pub(in crate::controller) struct Press {
+    at: Instant,
+    x: f32,
+    y: f32,
+    /// 1, 2 or 3: a click, double-click or triple-click.
+    clicks: u8,
+    /// What the press selected (the caret, a word or a line); a drag keeps
+    /// it selected.
+    origin: Range<usize>,
+    /// The mouse was dragged after the press (so it doesn't count toward
+    /// a double click).
+    dragged: bool,
+}
 
 /// Keys the editor moves the caret for itself (the field's own lines
 /// differ from the drawn ones).
@@ -85,49 +101,83 @@ impl Controller {
     /// A press on the text being typed, at slide position (`x`, `y`): as
     /// in other apps, one click places the caret (with Shift, selects up
     /// to there), a double-click selects the word and a triple-click the
-    /// line (the text between line breaks).
+    /// line (the text between line breaks). Only clicks that weren't drags,
+    /// close together in time and place, count as double or triple.
     pub fn editor_caret_press(&mut self, x: f32, y: f32, extend: bool) {
         let Some(offset) = self.hit_text(x, y) else {
             return;
         };
-        let now = Instant::now();
-        let clicks = match self.editor.last_press {
-            Some((when, last_x, last_y, clicks))
-                if !extend
-                    && now.duration_since(when) <= MULTI_CLICK_TIME
-                    && (x - last_x).abs() <= MULTI_CLICK_DISTANCE
-                    && (y - last_y).abs() <= MULTI_CLICK_DISTANCE =>
-            {
-                (clicks % 3) + 1
-            }
-            _ => 1,
-        };
-        self.editor.last_press = Some((now, x, y, clicks));
         let Some(text) = self.typed_box().map(|text_box| text_box.text.clone()) else {
             return;
         };
+        let now = Instant::now();
+        let near = self.multi_click_distance();
+        let clicks = match &self.editor.last_press {
+            Some(press)
+                if !extend
+                    && !press.dragged
+                    && now.duration_since(press.at) <= MULTI_CLICK_TIME
+                    && (x - press.x).abs() <= near
+                    && (y - press.y).abs() <= near =>
+            {
+                (press.clicks % 3) + 1
+            }
+            _ => 1,
+        };
+        let origin = match clicks {
+            2 => word_at(&text, offset),
+            3 => line_at(&text, offset),
+            _ if extend => self.editor.caret.1..self.editor.caret.1,
+            _ => offset..offset,
+        };
         match clicks {
-            2 => {
-                let word = word_at(&text, offset);
-                self.set_caret(word.end, word.start);
-            }
-            3 => {
-                let line = line_at(&text, offset);
-                self.set_caret(line.end, line.start);
-            }
-            _ => {
-                let anchor = if extend { self.editor.caret.1 } else { offset };
-                self.set_caret(offset, anchor);
-            }
+            2 | 3 => self.set_caret(origin.end, origin.start),
+            _ => self.set_caret(offset, origin.start),
+        }
+        self.editor.last_press = Some(Press {
+            at: now,
+            x,
+            y,
+            clicks,
+            origin,
+            dragged: false,
+        });
+    }
+
+    /// Dragging over the text being typed (the mouse has moved a few
+    /// pixels since the press): selects from the press to (`x`, `y`), by
+    /// whole words after a double-click and whole lines after a
+    /// triple-click, always keeping what the press selected.
+    pub fn editor_caret_drag(&mut self, x: f32, y: f32) {
+        let Some(offset) = self.hit_text(x, y) else {
+            return;
+        };
+        let Some(text) = self.typed_box().map(|text_box| text_box.text.clone()) else {
+            return;
+        };
+        let Some(press) = &mut self.editor.last_press else {
+            return;
+        };
+        press.dragged = true;
+        let origin = press.origin.clone();
+        let unit = match press.clicks {
+            2 => word_at(&text, offset),
+            3 => line_at(&text, offset),
+            _ => offset..offset,
+        };
+        if offset < origin.start {
+            self.set_caret(unit.start, origin.end);
+        } else {
+            self.set_caret(unit.end.max(origin.end), origin.start);
         }
     }
 
-    /// Dragging over the text being typed: selects from where the press
-    /// was to (`x`, `y`).
-    pub fn editor_caret_drag(&mut self, x: f32, y: f32) {
-        if let Some(offset) = self.hit_text(x, y) {
-            self.set_caret(offset, self.editor.caret.1);
-        }
+    /// How close (slide pixels) presses must be to count as one double or
+    /// triple click: a few pixels on screen.
+    fn multi_click_distance(&self) -> f32 {
+        let slide_width = self.editor_slide_size().width.max(1) as f32;
+        let canvas_width = self.editor.canvas.0.max(1) as f32;
+        MULTI_CLICK_PIXELS * slide_width / canvas_width
     }
 
     /// ⌘B, ⌘I or ⌘U while typing: toggles bold, italic or underline for

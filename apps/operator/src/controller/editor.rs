@@ -92,9 +92,9 @@ pub(super) struct EditorState {
     caret: (usize, usize),
     /// While typing: where the caret can stand in the drawn text.
     geometry: Option<slide_render::TextGeometry>,
-    /// The last press on the typed text (when, where, how many clicks in
-    /// a row), to recognize double and triple clicks.
-    last_press: Option<(std::time::Instant, f32, f32, u8)>,
+    /// The last press on the typed text, to recognize double and triple
+    /// clicks and drag by words or lines.
+    last_press: Option<typing::Press>,
     /// The size of the slide on screen, in physical pixels.
     canvas: (u32, u32),
     /// Increases with every drawing request; older drawings are ignored.

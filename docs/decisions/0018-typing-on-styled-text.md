@@ -56,8 +56,11 @@ No format change: this edits the styled parts from ADR-0017.
 
 ## Update (2026-11-24, after the owner's testing)
 
-- **The size field** applies on Enter or when it's left, not on every keystroke, and has − / + buttons that don't take the keys. The invisible typing field reports its caret only while it has the keys, and gets the editor's caret and selection back when it gets them again. Before, clicking into the size field cleared the selection.
+- **The size field** applies on Enter or when it's left, not on every keystroke, and has up/down arrows (like a spin box's) that don't take the keys. The invisible typing field reports its caret only while it has the keys, and gets the editor's caret and selection back when it gets them again. Before, clicking into the size field cleared the selection.
 - **A size for a whole box** now makes all of it that size, as the other settings do. This replaces ADR-0017's "a new font size scales the parts with it".
 - **"Multiple":** where a box (or the selected text) mixes fonts, sizes, weights, I/U/S or colors, the toolbar says so. The same goes for the background and outline colors of several elements.
 - **Clicks:** a double-click selects a word and a triple-click a line (the text between line breaks), as in other apps.
+  - Only clicks that weren't drags, within half a second and a few screen pixels, count.
+  - A drag starts only after the mouse moves 3 pixels, so a click's wobble doesn't shrink what it selected.
+  - Dragging after a double- or triple-click extends by whole words or lines.
 

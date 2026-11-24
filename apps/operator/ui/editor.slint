@@ -278,6 +278,41 @@ component Handle inherits Rectangle {
 
 // An alignment button with the usual word-processor icon: four lines
 // lined up left, centered, right, or stretched to both sides (justify).
+// Up and down arrows beside a number field, like a spin box's. They don't
+// take the keys (text selected while typing stays selected).
+component StepArrows inherits VerticalLayout {
+    in property <bool> enabled: true;
+    callback up();
+    callback down();
+    width: 22px;
+    spacing: 2px;
+    for arrow in 2: Rectangle {
+        border-radius: 4px;
+        background: touch.has-hover && root.enabled ? Theme.surface-raised : transparent;
+        Path {
+            width: 10px;
+            height: 6px;
+            viewbox-width: 10;
+            viewbox-height: 6;
+            commands: arrow == 0 ? "M 1 5 L 5 1 L 9 5" : "M 1 1 L 5 5 L 9 1";
+            stroke: root.enabled ? Theme.muted-text : Theme.line;
+            stroke-width: 1.5px;
+            fill: transparent;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            clicked => {
+                if (arrow == 0) {
+                    root.up();
+                } else {
+                    root.down();
+                }
+            }
+        }
+        if root.enabled: Tooltip { text: @markdown("\{arrow == 0 ? "Larger" : "Smaller"}"); }
+    }
+}
+
 // Where text sits top to bottom: an edge of the box and two lines of text
 // at the top, in the middle or at the bottom.
 component VerticalAlignButton inherits Rectangle {
@@ -949,12 +984,20 @@ export component SlideEditor inherits Rectangle {
                                 property <float> slide-y: element.y + self.mouse-y / 1px / canvas.scale;
                                 pointer-event(event) => {
                                     if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                                        self.dragging = false;
                                         Editor.caret-press(self.slide-x, self.slide-y, event.modifiers.shift);
                                         typing-field.focus();
                                     }
                                 }
+                                // A drag starts once the mouse has moved a few pixels, so a
+                                // click's little wobble doesn't change what it selected.
+                                property <bool> dragging;
                                 moved => {
-                                    if (self.pressed) {
+                                    if (self.pressed && !self.dragging
+                                            && (Math.abs(self.mouse-x - self.pressed-x) > 3px || Math.abs(self.mouse-y - self.pressed-y) > 3px)) {
+                                        self.dragging = true;
+                                    }
+                                    if (self.pressed && self.dragging) {
                                         Editor.caret-drag(self.slide-x, self.slide-y);
                                     }
                                 }
@@ -1489,9 +1532,9 @@ export component SlideEditor inherits Rectangle {
                                 FieldRow {
                                     label: "Size";
                                     // Applied on Enter or when the field is
-                                    // left (not on every digit). − and + don't
-                                    // take the keys, so text selected while
-                                    // typing stays selected.
+                                    // left (not on every digit). The arrows
+                                    // don't take the keys, so text selected
+                                    // while typing stays selected.
                                     HorizontalLayout {
                                         spacing: 6px;
                                         LineEdit {
@@ -1506,23 +1549,10 @@ export component SlideEditor inherits Rectangle {
                                                 }
                                             }
                                         }
-                                        IconButton {
-                                            icon: "−";
-                                            tooltip: "Smaller";
-                                            clicked => {
-                                                if (!Editor.autosize) {
-                                                    Editor.step-font-size(-1);
-                                                }
-                                            }
-                                        }
-                                        IconButton {
-                                            icon: "+";
-                                            tooltip: "Larger";
-                                            clicked => {
-                                                if (!Editor.autosize) {
-                                                    Editor.step-font-size(1);
-                                                }
-                                            }
+                                        StepArrows {
+                                            enabled: !Editor.autosize;
+                                            up => { Editor.step-font-size(1); }
+                                            down => { Editor.step-font-size(-1); }
                                         }
                                     }
                                 }
