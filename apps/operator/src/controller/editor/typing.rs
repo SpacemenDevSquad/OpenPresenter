@@ -14,6 +14,12 @@ use crate::{Editor, SelectionRect};
 use model::{Element, TextBox};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::ops::Range;
+use std::time::{Duration, Instant};
+
+/// Presses closer together than this (in time and in slide pixels) count
+/// as a double or triple click.
+const MULTI_CLICK_TIME: Duration = Duration::from_millis(500);
+const MULTI_CLICK_DISTANCE: f32 = 15.0;
 
 /// Keys the editor moves the caret for itself (the field's own lines
 /// differ from the drawn ones).
@@ -38,6 +44,13 @@ impl Controller {
         let caret = (at(cursor), at(anchor));
         if caret != self.editor.caret {
             self.editor.caret = caret;
+            // Where the field's caret goes back to when it gets the keys
+            // again (after the size field had them, for example).
+            if let Some(ui) = self.ui.upgrade() {
+                let editor = ui.global::<Editor>();
+                editor.set_caret_request_cursor(i32::try_from(caret.0).unwrap_or(i32::MAX));
+                editor.set_caret_request_anchor(i32::try_from(caret.1).unwrap_or(i32::MAX));
+            }
             self.show_caret();
             self.show_editor_toolbar();
         }
@@ -69,12 +82,43 @@ impl Controller {
         self.set_caret(target, if extend { anchor } else { target });
     }
 
-    /// A press on the text being typed, at slide position (`x`, `y`):
-    /// places the caret there, or with Shift selects up to there.
+    /// A press on the text being typed, at slide position (`x`, `y`): as
+    /// in other apps, one click places the caret (with Shift, selects up
+    /// to there), a double-click selects the word and a triple-click the
+    /// line (the text between line breaks).
     pub fn editor_caret_press(&mut self, x: f32, y: f32, extend: bool) {
-        if let Some(offset) = self.hit_text(x, y) {
-            let anchor = if extend { self.editor.caret.1 } else { offset };
-            self.set_caret(offset, anchor);
+        let Some(offset) = self.hit_text(x, y) else {
+            return;
+        };
+        let now = Instant::now();
+        let clicks = match self.editor.last_press {
+            Some((when, last_x, last_y, clicks))
+                if !extend
+                    && now.duration_since(when) <= MULTI_CLICK_TIME
+                    && (x - last_x).abs() <= MULTI_CLICK_DISTANCE
+                    && (y - last_y).abs() <= MULTI_CLICK_DISTANCE =>
+            {
+                (clicks % 3) + 1
+            }
+            _ => 1,
+        };
+        self.editor.last_press = Some((now, x, y, clicks));
+        let Some(text) = self.typed_box().map(|text_box| text_box.text.clone()) else {
+            return;
+        };
+        match clicks {
+            2 => {
+                let word = word_at(&text, offset);
+                self.set_caret(word.end, word.start);
+            }
+            3 => {
+                let line = line_at(&text, offset);
+                self.set_caret(line.end, line.start);
+            }
+            _ => {
+                let anchor = if extend { self.editor.caret.1 } else { offset };
+                self.set_caret(offset, anchor);
+            }
         }
     }
 
@@ -84,18 +128,6 @@ impl Controller {
         if let Some(offset) = self.hit_text(x, y) {
             self.set_caret(offset, self.editor.caret.1);
         }
-    }
-
-    /// A double-click on the text being typed: selects the word there.
-    pub fn editor_select_word(&mut self, x: f32, y: f32) {
-        let Some(offset) = self.hit_text(x, y) else {
-            return;
-        };
-        let Some(text) = self.typed_box().map(|text_box| text_box.text.clone()) else {
-            return;
-        };
-        let range = word_at(&text, offset);
-        self.set_caret(range.end, range.start);
     }
 
     /// ⌘B, ⌘I or ⌘U while typing: toggles bold, italic or underline for
@@ -215,6 +247,17 @@ fn word_at(text: &str, offset: usize) -> Range<usize> {
     start..end
 }
 
+/// The line around byte `offset`: the text between the line breaks before
+/// and after it.
+fn line_at(text: &str, offset: usize) -> Range<usize> {
+    let offset = char_floor(text, offset);
+    let start = text[..offset].rfind('\n').map_or(0, |index| index + 1);
+    let end = text[offset..]
+        .find('\n')
+        .map_or(text.len(), |index| offset + index);
+    start..end
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,6 +270,14 @@ mod tests {
         assert_eq!(&text[word_at(text, 13)], "grace", "at its end");
         assert_eq!(word_at(text, 14), 14..14, "a space between words");
         assert_eq!(&"it’s here"[word_at("it’s here", 1)], "it’s");
+    }
+
+    #[test]
+    fn a_triple_click_selects_the_line() {
+        let text = "Amazing grace\nhow sweet the sound\nThat saved";
+        assert_eq!(&text[line_at(text, 20)], "how sweet the sound");
+        assert_eq!(&text[line_at(text, 2)], "Amazing grace");
+        assert_eq!(&text[line_at(text, text.len())], "That saved");
     }
 
     #[test]

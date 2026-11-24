@@ -118,7 +118,12 @@ export global Editor {
     in property <string> font-family;
     in property <bool> font-missing;
     // With Autosize on, the size it chose (and the field is disabled).
-    in-out property <int> font-size;
+    // The size, as text; empty when the selection's sizes differ.
+    in-out property <string> font-size-text;
+    // The colors differ across the selection (the hex box says "Multiple").
+    in property <bool> text-color-mixed;
+    in property <bool> fill-mixed;
+    in property <bool> stroke-color-mixed;
     in-out property <bool> autosize;
     // 0 = 100 (thin) … 8 = 900 (black).
     in-out property <int> weight-index;
@@ -193,7 +198,6 @@ export global Editor {
     callback caret-key(int, bool);
     callback caret-press(float, float, bool);
     callback caret-drag(float, float);
-    callback select-word(float, float);
     callback style-shortcut(int);
     // Where to draw the caret (slide pixels) and the selection.
     in property <bool> caret-shown;
@@ -213,7 +217,9 @@ export global Editor {
     callback reorder(int);
     callback search-fonts(string);
     callback set-font(string);
-    callback set-font-size(int);
+    // The size field: typed (applied on Enter or leaving it), or − / +.
+    callback set-font-size-text(string);
+    callback step-font-size(int);
     callback set-autosize(bool);
     callback set-weight(int);
     callback set-italic(bool);
@@ -410,7 +416,7 @@ component WeightPicker inherits Rectangle {
         padding-right: 10px;
         spacing: 6px;
         Text {
-            text: Editor.weight-index < 0 ? "Mixed" : root.names[Editor.weight-index];
+            text: Editor.weight-index < 0 ? "Multiple" : root.names[Editor.weight-index];
             color: Theme.text;
             vertical-alignment: center;
             overflow: elide;
@@ -487,7 +493,7 @@ component FontPicker inherits Rectangle {
         spacing: 6px;
         Text {
             text: Editor.font-family;
-            font-family: Editor.font-family == "Mixed" ? "" : Editor.font-family;
+            font-family: Editor.font-family == "Multiple" ? "" : Editor.font-family;
             color: Editor.font-missing ? Theme.live : Theme.text;
             vertical-alignment: center;
             overflow: elide;
@@ -952,7 +958,6 @@ export component SlideEditor inherits Rectangle {
                                         Editor.caret-drag(self.slide-x, self.slide-y);
                                     }
                                 }
-                                double-clicked => { Editor.select-word(self.slide-x, self.slide-y); }
                             }
                             FocusScope {
                                 // Keys whose meaning depends on the drawn lines.
@@ -1015,11 +1020,23 @@ export component SlideEditor inherits Rectangle {
                                         Editor.text-edited(index, self.text);
                                         Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
                                     }
+                                    // Only while it has the keys: losing them (to the size field,
+                                    // say) clears its own selection, which the editor must keep.
                                     changed cursor-position-byte-offset => {
-                                        Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+                                        if (self.has-focus) {
+                                            Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+                                        }
                                     }
                                     changed anchor-position-byte-offset => {
-                                        Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+                                        if (self.has-focus) {
+                                            Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+                                        }
+                                    }
+                                    // Getting the keys back: the editor's caret and selection again.
+                                    changed has-focus => {
+                                        if (self.has-focus) {
+                                            self.set-selection-offsets(Editor.caret-request-anchor, Editor.caret-request-cursor);
+                                        }
                                     }
                                     property <int> request: Editor.caret-request;
                                     changed request => {
@@ -1429,6 +1446,7 @@ export component SlideEditor inherits Rectangle {
                                     label: "Color";
                                     ColorField {
                                         color: Editor.text-color;
+                                        mixed: Editor.text-color-mixed;
                                         hex <=> Editor.text-color-hex;
                                         picked(color) => { Editor.set-color(0, color); }
                                         hex-typed(text) => { Editor.set-color-hex(0, text); }
@@ -1470,12 +1488,42 @@ export component SlideEditor inherits Rectangle {
                                 }
                                 FieldRow {
                                     label: "Size";
-                                    SpinBox {
-                                        minimum: 1;
-                                        maximum: 2000;
-                                        enabled: !Editor.autosize;
-                                        value <=> Editor.font-size;
-                                        edited(value) => { Editor.set-font-size(value); }
+                                    // Applied on Enter or when the field is
+                                    // left (not on every digit). − and + don't
+                                    // take the keys, so text selected while
+                                    // typing stays selected.
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        LineEdit {
+                                            input-type: number;
+                                            enabled: !Editor.autosize;
+                                            placeholder-text: "Multiple";
+                                            text <=> Editor.font-size-text;
+                                            accepted(text) => { Editor.set-font-size-text(text); }
+                                            changed has-focus => {
+                                                if (!self.has-focus) {
+                                                    Editor.set-font-size-text(self.text);
+                                                }
+                                            }
+                                        }
+                                        IconButton {
+                                            icon: "−";
+                                            tooltip: "Smaller";
+                                            clicked => {
+                                                if (!Editor.autosize) {
+                                                    Editor.step-font-size(-1);
+                                                }
+                                            }
+                                        }
+                                        IconButton {
+                                            icon: "+";
+                                            tooltip: "Larger";
+                                            clicked => {
+                                                if (!Editor.autosize) {
+                                                    Editor.step-font-size(1);
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                                 FieldRow {
@@ -1498,6 +1546,7 @@ export component SlideEditor inherits Rectangle {
                                     label: "Color";
                                     ColorField {
                                         color: Editor.fill-color;
+                                        mixed: Editor.fill-mixed;
                                         hex <=> Editor.fill-hex;
                                         picked(color) => { Editor.set-color(1, color); }
                                         hex-typed(text) => { Editor.set-color-hex(1, text); }
@@ -1541,6 +1590,7 @@ export component SlideEditor inherits Rectangle {
                                     label: "Color";
                                     ColorField {
                                         color: Editor.stroke-color;
+                                        mixed: Editor.stroke-color-mixed;
                                         hex <=> Editor.stroke-hex;
                                         picked(color) => { Editor.set-color(2, color); }
                                         hex-typed(text) => { Editor.set-color-hex(2, text); }

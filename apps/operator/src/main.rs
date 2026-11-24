@@ -419,7 +419,8 @@ fn wire_editor(ui: &AppWindow) {
     });
     editor.on_search_fonts(|query| with_controller(|c| c.editor_search_fonts(&query)));
     editor.on_set_font(|family| with_controller(|c| c.editor_set_font(&family)));
-    editor.on_set_font_size(|size| with_controller(|c| c.editor_set_font_size(size)));
+    editor.on_set_font_size_text(|text| with_controller(|c| c.editor_set_font_size_text(&text)));
+    editor.on_step_font_size(|step| with_controller(|c| c.editor_step_font_size(step)));
     editor.on_set_autosize(|on| with_controller(|c| c.editor_set_autosize(on)));
     editor.on_set_weight(|weight| with_controller(|c| c.editor_set_weight(weight)));
     editor.on_set_italic(|on| with_controller(|c| c.editor_set_italic(on)));
@@ -432,7 +433,6 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_caret_key(|key, extend| with_controller(|c| c.editor_caret_key(key, extend)));
     editor.on_caret_press(|x, y, extend| with_controller(|c| c.editor_caret_press(x, y, extend)));
     editor.on_caret_drag(|x, y| with_controller(|c| c.editor_caret_drag(x, y)));
-    editor.on_select_word(|x, y| with_controller(|c| c.editor_select_word(x, y)));
     editor.on_style_shortcut(|shortcut| with_controller(|c| c.editor_style_shortcut(shortcut)));
     editor.on_set_vertical_alignment(|alignment| {
         with_controller(|c| c.editor_set_vertical_alignment(alignment))

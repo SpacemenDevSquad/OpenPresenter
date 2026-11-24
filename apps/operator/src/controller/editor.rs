@@ -92,6 +92,9 @@ pub(super) struct EditorState {
     caret: (usize, usize),
     /// While typing: where the caret can stand in the drawn text.
     geometry: Option<slide_render::TextGeometry>,
+    /// The last press on the typed text (when, where, how many clicks in
+    /// a row), to recognize double and triple clicks.
+    last_press: Option<(std::time::Instant, f32, f32, u8)>,
     /// The size of the slide on screen, in physical pixels.
     canvas: (u32, u32),
     /// Increases with every drawing request; older drawings are ignored.
@@ -119,6 +122,7 @@ impl Default for EditorState {
             typing: None,
             caret: (0, 0),
             geometry: None,
+            last_press: None,
             canvas: (0, 0),
             serial: 0,
             fitted: Vec::new(),
@@ -443,25 +447,41 @@ impl Controller {
         );
     }
 
-    /// The font size field changed.
-    /// Styled parts of other sizes grow or shrink with the box, keeping
-    /// their ratio (a smaller author line stays smaller).
+    /// A font size was chosen: for the selected characters while typing
+    /// with text selected, otherwise for the whole of every selected box
+    /// (every part the same size, like the toolbar's other settings).
     pub fn editor_set_font_size(&mut self, size: i32) {
         let size = size.clamp(1, 10_000) as u32;
-        if self.text_selection().is_some() {
-            self.change_text(|_| {}, |span, _| span.font_size = Some(size));
-            return;
+        self.change_text(
+            |text_box| {
+                text_box.style.font_size = size;
+                text_box.clear_spans(|span| span.font_size = None);
+            },
+            |span, _| span.font_size = Some(size),
+        );
+    }
+
+    /// The size field was left or Enter was pressed in it. Anything that
+    /// isn't a size puts the field back.
+    pub fn editor_set_font_size_text(&mut self, text: &str) {
+        match text.trim().parse::<i32>() {
+            Ok(size) if size > 0 => self.editor_set_font_size(size),
+            _ => self.show_editor_toolbar(),
         }
-        self.change_text_boxes(|text_box| {
-            let old = text_box.style.font_size.max(1);
-            for span in &mut text_box.spans {
-                if let Some(span_size) = &mut span.font_size {
-                    *span_size = ((u64::from(*span_size) * u64::from(size)) / u64::from(old))
-                        .clamp(1, 10_000) as u32;
-                }
-            }
-            text_box.style.font_size = size;
+    }
+
+    /// The size field's − (−1) or + (+1). Nothing while the sizes differ.
+    pub fn editor_step_font_size(&mut self, step: i32) {
+        let size = self.ui.upgrade().and_then(|ui| {
+            ui.global::<Editor>()
+                .get_font_size_text()
+                .trim()
+                .parse::<i32>()
+                .ok()
         });
+        if let Some(size) = size {
+            self.editor_set_font_size((size + step).max(1));
+        }
     }
 
     /// "Autosize" was ticked or unticked. Turning it off keeps the size it
@@ -1122,14 +1142,19 @@ impl Controller {
         editor.set_selected_kind(kind);
 
         if kind == 0 {
-            // While typing with text selected, the toolbar shows (and
-            // changes) the selected text's style.
+            // Every style used: while typing with text selected, the
+            // selected text's (the toolbar changes only it); otherwise
+            // every styled part of every selected box. A setting that
+            // differs shows as "Multiple".
             let selection = self.text_selection();
-            let style = |text: &(usize, &TextBox)| match &selection {
-                Some((index, range)) if *index == text.0 => text.1.style_at(range.start),
-                _ => text.1.style.clone(),
-            };
-            let family = common(texts.iter().map(|text| style(text).font_family));
+            let styles: Vec<TextStyle> = texts
+                .iter()
+                .flat_map(|(index, text_box)| match &selection {
+                    Some((typed, range)) if typed == index => text_box.styles_in(range.clone()),
+                    _ => text_box.styles_in(0..text_box.text.len()),
+                })
+                .collect();
+            let family = common(styles.iter().map(|style| style.font_family.clone()));
             match &family {
                 Some(family) => {
                     editor.set_font_family(family.clone().into());
@@ -1137,11 +1162,11 @@ impl Controller {
                 }
                 None => {
                     mixed.push("font");
-                    editor.set_font_family("Mixed".into());
+                    editor.set_font_family(MULTIPLE.into());
                     editor.set_font_missing(false);
                 }
             }
-            let autosize = common(texts.iter().map(|text| style(text).autosize));
+            let autosize = common(texts.iter().map(|text| text.1.style.autosize));
             let shown_size = |(index, text_box): &(usize, &TextBox)| {
                 if text_box.style.autosize {
                     self.editor
@@ -1154,16 +1179,21 @@ impl Controller {
                     text_box.style.font_size
                 }
             };
-            let size = common(texts.iter().map(shown_size));
+            let size = if texts.iter().any(|text| text.1.style.autosize) {
+                common(texts.iter().map(shown_size))
+            } else {
+                common(styles.iter().map(|style| style.font_size))
+            };
             if size.is_none() {
                 mixed.push("size");
             }
-            editor.set_font_size(size.unwrap_or_else(|| shown_size(&texts[0])) as i32);
+            // Empty shows the field's "Multiple" hint.
+            editor.set_font_size_text(size.map(|size| size.to_string()).unwrap_or_default().into());
             if autosize.is_none() {
                 mixed.push("autosize");
             }
             editor.set_autosize(autosize.unwrap_or(false));
-            let weight = common(texts.iter().map(|text| style(text).weight));
+            let weight = common(styles.iter().map(|style| style.weight));
             if weight.is_none() {
                 mixed.push("weight");
             }
@@ -1189,38 +1219,39 @@ impl Controller {
             };
             editor.set_italic(flag(
                 "italic",
-                common(texts.iter().map(|text| style(text).italic)),
+                common(styles.iter().map(|style| style.italic)),
                 &mut mixed,
             ));
             editor.set_underline(flag(
                 "underline",
-                common(texts.iter().map(|text| style(text).underline)),
+                common(styles.iter().map(|style| style.underline)),
                 &mut mixed,
             ));
             editor.set_strikethrough(flag(
                 "strikethrough",
-                common(texts.iter().map(|text| style(text).strikethrough)),
+                common(styles.iter().map(|style| style.strikethrough)),
                 &mut mixed,
             ));
             editor.set_all_caps(flag(
                 "all caps",
-                common(texts.iter().map(|text| style(text).all_caps)),
+                common(texts.iter().map(|text| text.1.style.all_caps)),
                 &mut mixed,
             ));
-            let alignment = common(texts.iter().map(|text| style(text).alignment));
+            let alignment = common(texts.iter().map(|text| text.1.style.alignment));
             if alignment.is_none() {
                 mixed.push("alignment");
             }
             editor.set_alignment(alignment.map_or(-1, alignment_index));
-            let vertical = common(texts.iter().map(|text| style(text).vertical_alignment));
+            let vertical = common(texts.iter().map(|text| text.1.style.vertical_alignment));
             if vertical.is_none() {
                 mixed.push("vertical alignment");
             }
             editor.set_vertical_alignment(vertical.map_or(-1, vertical_alignment_index));
-            let color = common(texts.iter().map(|text| style(text).color));
+            let color = common(styles.iter().map(|style| style.color));
             if color.is_none() {
                 mixed.push("text color");
             }
+            editor.set_text_color_mixed(color.is_none());
             show_color(color, |color, hex| {
                 editor.set_text_color(color);
                 editor.set_text_color_hex(hex);
@@ -1236,6 +1267,7 @@ impl Controller {
             if fill.is_none() {
                 mixed.push("fill");
             }
+            editor.set_fill_mixed(fill.is_none());
             show_color(fill, |color, hex| {
                 editor.set_fill_color(color);
                 editor.set_fill_hex(hex);
@@ -1258,6 +1290,7 @@ impl Controller {
             if stroke_color.is_none() {
                 mixed.push("outline color");
             }
+            editor.set_stroke_color_mixed(stroke_color.is_none());
             show_color(stroke_color, |color, hex| {
                 editor.set_stroke_color(color);
                 editor.set_stroke_hex(hex);
@@ -1413,6 +1446,9 @@ impl Controller {
 }
 
 /// The value every item has, or `None` if they differ (or there are none).
+/// What a field shows when the selection's values differ.
+const MULTIPLE: &str = "Multiple";
+
 fn common<T: PartialEq>(mut values: impl Iterator<Item = T>) -> Option<T> {
     let first = values.next()?;
     values.all(|value| value == first).then_some(first)
