@@ -441,6 +441,79 @@ impl TextBox {
         self.spans.retain(|span| !span.is_plain());
     }
 
+    /// Changes the style of the text in `range` (bytes) only, such as making
+    /// one word bold (ADR-0018). `change` gets the part's span (empty where
+    /// the text had none) and the box's style. Afterwards spans that repeat
+    /// the box's style are tidied away and neighbors that look the same are
+    /// joined. An end inside a character is moved to that character's
+    /// start.
+    pub fn style_range(
+        &mut self,
+        range: std::ops::Range<usize>,
+        change: impl Fn(&mut TextSpan, &TextStyle),
+    ) {
+        let floor = |offset: usize| {
+            let mut offset = offset.min(self.text.len());
+            while !self.text.is_char_boundary(offset) {
+                offset -= 1;
+            }
+            offset
+        };
+        let (start, end) = (floor(range.start), floor(range.end));
+        if start >= end {
+            return;
+        }
+        // Every piece of the text with its own copy of its span, split at
+        // the range's ends.
+        let mut pieces: Vec<TextSpan> = Vec::new();
+        for (piece, span) in self.pieces() {
+            let mut cuts = vec![piece.start];
+            cuts.extend(
+                [start, end]
+                    .into_iter()
+                    .filter(|cut| piece.contains(cut) && *cut > piece.start),
+            );
+            cuts.push(piece.end);
+            for window in cuts.windows(2) {
+                let mut part = span.cloned().unwrap_or_default();
+                part.start = window[0];
+                part.end = window[1];
+                if part.start < part.end {
+                    pieces.push(part);
+                }
+            }
+        }
+        for part in &mut pieces {
+            if part.start >= start && part.end <= end {
+                change(part, &self.style);
+            }
+        }
+        self.spans = tidy_spans(pieces, &self.style);
+    }
+
+    /// The style of the text at byte `offset`: the box's style with the
+    /// span there (if any) on top. At the very end of the text, the style
+    /// of its last character.
+    pub fn style_at(&self, offset: usize) -> TextStyle {
+        let span = self.spans.iter().find(|span| {
+            (span.start..span.end).contains(&offset)
+                || (offset == self.text.len() && span.end == offset && span.start < span.end)
+        });
+        let mut style = self.style.clone();
+        if let Some(span) = span {
+            if let Some(family) = &span.font_family {
+                family.clone_into(&mut style.font_family);
+            }
+            style.font_size = span.font_size.unwrap_or(style.font_size);
+            style.weight = span.weight.unwrap_or(style.weight);
+            style.italic = span.italic.unwrap_or(style.italic);
+            style.underline = span.underline.unwrap_or(style.underline);
+            style.strikethrough = span.strikethrough.unwrap_or(style.strikethrough);
+            style.color = span.color.unwrap_or(style.color);
+        }
+        style
+    }
+
     /// The text as drawn: in capitals if the style says so.
     pub fn shown_text(&self) -> std::borrow::Cow<'_, str> {
         if self.style.all_caps {
@@ -449,6 +522,55 @@ impl TextBox {
             std::borrow::Cow::Borrowed(&self.text)
         }
     }
+}
+
+/// Spans from consecutive parts of a text: settings equal to the box's
+/// `style` are dropped, parts that change nothing are left out, and
+/// neighbors that look the same are joined.
+fn tidy_spans(parts: Vec<TextSpan>, style: &TextStyle) -> Vec<TextSpan> {
+    let mut spans: Vec<TextSpan> = Vec::new();
+    for mut part in parts {
+        if part.font_family.as_deref() == Some(style.font_family.as_str()) {
+            part.font_family = None;
+        }
+        if part.font_size == Some(style.font_size) {
+            part.font_size = None;
+        }
+        if part.weight == Some(style.weight) {
+            part.weight = None;
+        }
+        if part.italic == Some(style.italic) {
+            part.italic = None;
+        }
+        if part.underline == Some(style.underline) {
+            part.underline = None;
+        }
+        if part.strikethrough == Some(style.strikethrough) {
+            part.strikethrough = None;
+        }
+        if part.color == Some(style.color) {
+            part.color = None;
+        }
+        if part.is_plain() {
+            continue;
+        }
+        let same_look = |a: &TextSpan, b: &TextSpan| {
+            TextSpan {
+                start: 0,
+                end: 0,
+                ..a.clone()
+            } == TextSpan {
+                start: 0,
+                end: 0,
+                ..b.clone()
+            }
+        };
+        match spans.last_mut() {
+            Some(last) if last.end == part.start && same_look(last, &part) => last.end = part.end,
+            _ => spans.push(part),
+        }
+    }
+    spans
 }
 
 /// Length in bytes of the longest common start of `a` and `b`, on a
@@ -1363,5 +1485,45 @@ mod tests {
             panic!("a text box");
         };
         assert_eq!(text_box.spans[0].font_size, Some(10));
+    }
+
+    #[test]
+    fn a_range_can_be_styled_on_its_own() {
+        let mut text_box = TextBox::filling(SlideSize::default(), "Make this bold please");
+        text_box.style_range(5..9, |span, _| span.weight = Some(700));
+        assert_eq!(text_box.spans.len(), 1);
+        assert_eq!((text_box.spans[0].start, text_box.spans[0].end), (5, 9));
+        assert_eq!(text_box.style_at(6).weight, 700);
+        assert_eq!(text_box.style_at(2).weight, 400);
+        // Overlapping a styled part splits it; joining looks the same again.
+        text_box.style_range(7..14, |span, _| span.italic = Some(true));
+        assert_eq!(
+            text_box
+                .spans
+                .iter()
+                .map(|span| (span.start, span.end))
+                .collect::<Vec<_>>(),
+            [(5, 7), (7, 9), (9, 14)]
+        );
+        // Back to the box's style: the parts are tidied away.
+        text_box.style_range(0..21, |span, style| {
+            span.weight = Some(style.weight);
+            span.italic = Some(style.italic);
+        });
+        assert!(text_box.spans.is_empty());
+    }
+
+    #[test]
+    fn neighbors_that_look_the_same_are_joined() {
+        let mut text_box = TextBox::filling(SlideSize::default(), "one two three");
+        text_box.style_range(0..3, |span, _| span.font_size = Some(30));
+        text_box.style_range(3..7, |span, _| span.font_size = Some(30));
+        assert_eq!(text_box.spans.len(), 1);
+        assert_eq!((text_box.spans[0].start, text_box.spans[0].end), (0, 7));
+        // "é" is bytes 3..5: a start inside it moves to its start.
+        let mut accented = TextBox::filling(SlideSize::default(), "Café");
+        accented.style_range(4..5, |span, _| span.italic = Some(true));
+        assert_eq!((accented.spans[0].start, accented.spans[0].end), (3, 5));
+        assert!(accented.style_at(5).italic, "the end has the last letter's style");
     }
 }
