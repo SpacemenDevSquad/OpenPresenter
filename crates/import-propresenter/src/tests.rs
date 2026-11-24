@@ -433,3 +433,56 @@ fn urls_are_decoded() {
         Some(PathBuf::from("C:/Users/me/Song.pro"))
     );
 }
+
+#[test]
+fn the_year_isnt_repeated_when_the_publisher_line_has_it() {
+    // Real ProPresenter files store the year both on its own and at the
+    // start of the publisher line.
+    let mut presentation = amazing_grace();
+    let ccli = presentation.ccli.as_mut().expect("has CCLI details");
+    ccli.copyright_year = 2022;
+    ccli.publisher = "2022 Sunday Morning Songs".into();
+    let song = read_song(&presentation.encode_to_vec(), "file", SIZE, None).expect("reads");
+    assert_eq!(song.item.info.copyright, "2022 Sunday Morning Songs");
+}
+
+/// Real ProPresenter files that can't be committed (they're copyrighted):
+/// set `OPENPRESENTER_PROPRESENTER_SAMPLES` to a folder of `.pro` and
+/// `.proplaylist` files to check that each imports without errors, missing
+/// songs or empty decks. Skipped when the variable isn't set (as in CI).
+#[test]
+fn real_sample_files_import_when_available() {
+    let Some(folder) = std::env::var_os("OPENPRESENTER_PROPRESENTER_SAMPLES") else {
+        return;
+    };
+    let folder = PathBuf::from(folder);
+    let mut checked = 0;
+    for path in find_songs(&folder) {
+        let song = read_song_file(&path, SIZE).expect("each song imports");
+        assert!(
+            !song.item.slides.is_empty(),
+            "{} has slides",
+            path.display()
+        );
+        checked += 1;
+    }
+    let entries = std::fs::read_dir(&folder).expect("the samples folder exists");
+    for path in entries.flatten().map(|entry| entry.path()) {
+        if is_playlist_file(&path) {
+            let playlist = read_playlist_file(&path, SIZE).expect("each playlist imports");
+            assert!(
+                playlist.problems.is_empty(),
+                "{}: {:?}",
+                path.display(),
+                playlist.problems
+            );
+            assert!(!playlist.presentation.items.is_empty());
+            checked += 1;
+        }
+    }
+    assert!(
+        checked > 0,
+        "no .pro or .proplaylist files in {}",
+        folder.display()
+    );
+}

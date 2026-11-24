@@ -279,6 +279,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - [ ] Dropping songs, a library folder or a playlist on the window imports them
 - [ ] Tagged `v0.6.0`
 
+*2026-11-24: the owner's sample song and playlist (8 real songs, 4 headers; copyrighted, so kept off the repository) import through `import-propresenter` with all text, groups, colors, arrangements and headers, and nothing reported missing. To repeat: set `OPENPRESENTER_PROPRESENTER_SAMPLES` to a folder of `.pro`/`.proplaylist` files and run `cargo test -p import-propresenter`. Not yet tried through the app.*
+
 ---
 
 ## Phase 7 — SongSelect import

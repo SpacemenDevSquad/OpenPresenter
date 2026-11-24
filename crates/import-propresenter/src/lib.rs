@@ -304,8 +304,12 @@ fn info_of(ccli: Option<&proto::Ccli>) -> DeckInfo {
         "" => ccli.artist_credits.trim(),
         author => author,
     };
-    let year = (ccli.copyright_year > 0).then(|| ccli.copyright_year.to_string());
-    let copyright = [year.as_deref().unwrap_or(""), ccli.publisher.trim()]
+    let publisher = ccli.publisher.trim();
+    // ProPresenter usually starts the publisher line with the year already.
+    let year = (ccli.copyright_year > 0)
+        .then(|| ccli.copyright_year.to_string())
+        .filter(|year| !publisher.contains(year.as_str()));
+    let copyright = [year.as_deref().unwrap_or(""), publisher]
         .iter()
         .filter(|part| !part.is_empty())
         .copied()
