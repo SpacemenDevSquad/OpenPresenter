@@ -110,6 +110,10 @@ pub struct Cue {
     pub name: String,
     #[prost(message, repeated, tag = "10")]
     pub actions: Vec<Action>,
+    /// ProPresenter writes `true` for every enabled slide; a disabled one
+    /// leaves it out (so it reads as `false`).
+    #[prost(bool, tag = "12")]
+    pub is_enabled: bool,
 }
 
 /// `rv.data.Action`. Only the slide and media kinds are read (they are

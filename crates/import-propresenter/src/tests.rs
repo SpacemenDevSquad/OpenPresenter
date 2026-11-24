@@ -48,6 +48,7 @@ fn cue(id: &str, text: &str) -> proto::Cue {
         uuid: uuid(id),
         name: String::new(),
         actions: vec![text_action(text)],
+        is_enabled: true,
     }
 }
 
@@ -488,4 +489,26 @@ fn real_sample_files_import_when_available() {
         "no .pro or .proplaylist files in {}",
         folder.display()
     );
+}
+
+#[test]
+fn disabled_slides_stay_disabled() {
+    let mut presentation = amazing_grace();
+    presentation.cues[1].is_enabled = false;
+    let song = read_song(&presentation.encode_to_vec(), "file", None).expect("reads");
+    let disabled: Vec<bool> = song
+        .item
+        .slides
+        .iter()
+        .map(|slide| slide.disabled)
+        .collect();
+    // Cue "b" is the second slide of Verse 1.
+    assert_eq!(disabled, [false, true, false, false, false]);
+
+    // Software that never writes the flag: everything is enabled.
+    for cue in &mut presentation.cues {
+        cue.is_enabled = false;
+    }
+    let song = read_song(&presentation.encode_to_vec(), "file", None).expect("reads");
+    assert!(song.item.slides.iter().all(|slide| !slide.disabled));
 }

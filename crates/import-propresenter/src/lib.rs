@@ -156,12 +156,17 @@ fn read_song_uncolored(
     let mut slides = Vec::new();
     let mut uncolored = Vec::new();
     let mut with_media = 0;
+    // Disabled slides stay disabled (ADR-0019). A song where no slide says
+    // it is enabled comes from software that doesn't write the flag: all
+    // of its slides are enabled.
+    let writes_enabled = presentation.cues.iter().any(|cue| cue.is_enabled);
     for (group, cue) in cue_order(&presentation, arrangement) {
         let (mut slide, has_media) = convert::convert_cue(cue, source, deck_size, &mut unsupported);
         if has_media {
             with_media += 1;
         }
         slide.label = group.and_then(label_of);
+        slide.disabled = writes_enabled && !cue.is_enabled;
         if group.is_some_and(|group| group.color.is_none()) && slide.label.is_some() {
             uncolored.push(slides.len());
         }

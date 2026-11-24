@@ -140,7 +140,7 @@ pub(crate) fn convert_cue(
     } else {
         Slide {
             elements,
-            label: None,
+            ..Slide::default()
         }
         .scaled(source, deck)
     };
