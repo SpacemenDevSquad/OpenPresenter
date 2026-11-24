@@ -8,24 +8,17 @@
 //! 1. the color of a group with the same name elsewhere in the same song;
 //! 2. else the color of a group with the same name elsewhere in the same
 //!    import (another song of the playlist or library import);
-//! 3. else one of [`PRESETS`], in turn (violet, blue, red, green, then
-//!    again). A section never gets the same color as a section right next
-//!    to it, as long as a preset is left that differs from both neighbors.
+//! 3. else one of [`model::SlideLabel::PRESET_COLORS`], in turn (violet,
+//!    blue, red, green, then again). A section never gets the same color as
+//!    a section right next to it, as long as a preset is left that differs
+//!    from both neighbors (see [`model::assign_preset_colors`]).
 
 use model::{Color, Item, title_key};
 use std::collections::HashMap;
 
-/// The colors given in turn to labels with no color (the owner's choice).
-pub const PRESETS: [Color; 4] = [
-    // Violet: the same as `SlideLabel::DEFAULT_COLOR`.
-    Color::rgba(0x8B, 0x5C, 0xF6, 0xFF),
-    // Blue.
-    Color::rgba(0x3B, 0x82, 0xF6, 0xFF),
-    // Red.
-    Color::rgba(0xEF, 0x44, 0x44, 0xFF),
-    // Green.
-    Color::rgba(0x22, 0xC5, 0x5E, 0xFF),
-];
+/// The colors given in turn to labels with no color.
+#[cfg(test)]
+const PRESETS: [Color; 4] = model::SlideLabel::PRESET_COLORS;
 
 /// Colors the labels listed in `uncolored` (for each deck in `decks`, the
 /// numbers of its slides whose label has no color yet).
@@ -97,68 +90,10 @@ pub(crate) fn fill(decks: &mut [Item], uncolored: &[Vec<usize>]) {
     }
 }
 
-/// Gives each name in `names` a preset, in turn, avoiding the colors of
-/// the sections next to its sections.
+/// Gives each name in `names` a preset, in turn (see
+/// [`model::assign_preset_colors`]).
 fn assign_presets(deck: &mut Item, names: &[String]) {
-    let mut next = 0;
-    for (index, name) in names.iter().enumerate() {
-        // Names after this one have no color yet, so they don't count.
-        let neighbors = neighbor_colors(deck, name, &names[index + 1..]);
-        let choice = (0..PRESETS.len())
-            .map(|step| (next + step) % PRESETS.len())
-            .find(|index| !neighbors.contains(&PRESETS[*index]))
-            .unwrap_or(next % PRESETS.len());
-        for slide in &mut deck.slides {
-            if let Some(label) = &mut slide.label
-                && title_key(&label.name) == *name
-            {
-                label.color = PRESETS[choice];
-            }
-        }
-        next = choice + 1;
-    }
-}
-
-/// The colors of the sections right before and after each section named
-/// `name`, except sections named in `uncolored`. A slide without a label
-/// separates sections, so it isn't a neighbor and neither is what comes
-/// after it.
-fn neighbor_colors(deck: &Item, name: &str, uncolored: &[String]) -> Vec<Color> {
-    // Sections as (name, color), with `None` for unlabeled slides.
-    let mut sections: Vec<Option<(String, Color)>> = Vec::new();
-    for slide in &deck.slides {
-        let section = slide
-            .label
-            .as_ref()
-            .map(|label| (title_key(&label.name), label.color));
-        let same_as_last = match (sections.last(), &section) {
-            (Some(Some((last, _))), Some((current, _))) => last == current,
-            _ => false,
-        };
-        if !same_as_last {
-            sections.push(section);
-        }
-    }
-    let mut colors = Vec::new();
-    for (index, section) in sections.iter().enumerate() {
-        if section
-            .as_ref()
-            .is_some_and(|(section_name, _)| section_name == name)
-        {
-            for neighbor in [index.checked_sub(1), Some(index + 1)]
-                .into_iter()
-                .flatten()
-            {
-                if let Some(Some((neighbor_name, color))) = sections.get(neighbor)
-                    && neighbor_name != name
-                    && !uncolored.contains(neighbor_name)
-                {
-                    colors.push(*color);
-                }
-            }
-        }
-    }
-    colors
+    model::assign_preset_colors(&mut deck.slides, names);
 }
 
 #[cfg(test)]
