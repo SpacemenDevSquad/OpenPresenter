@@ -53,3 +53,11 @@ No format change: this edits the styled parts from ADR-0017.
   - While an input method is composing (before a character is committed), the composition isn't drawn.
   - At a wrapped line's end, the caret shows at the end of the upper line.
   - Paragraph alignment and line spacing stay per box.
+
+## Update (2026-11-24, after the owner's testing)
+
+- **The size field** applies on Enter or when it's left, not on every keystroke, and has − / + buttons that don't take the keys. The invisible typing field reports its caret only while it has the keys, and gets the editor's caret and selection back when it gets them again. Before, clicking into the size field cleared the selection.
+- **A size for a whole box** now makes all of it that size, as the other settings do. This replaces ADR-0017's "a new font size scales the parts with it".
+- **"Multiple":** where a box (or the selected text) mixes fonts, sizes, weights, I/U/S or colors, the toolbar says so. The same goes for the background and outline colors of several elements.
+- **Clicks:** a double-click selects a word and a triple-click a line (the text between line breaks), as in other apps.
+
