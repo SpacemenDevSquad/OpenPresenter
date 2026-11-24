@@ -288,19 +288,24 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 ---
 
-## Phase 7 — SongSelect import
+## Phase 7 — Text import (SongSelect lyrics)
 
-**Goal:** Songs downloaded from SongSelect can be added in seconds.
+**Goal:** Songs downloaded from SongSelect (and any lyrics text) can be added in seconds.
+
+*Re-planned by the owner at the start of the phase (ADR-0022): SongSelect downloads lyrics as a `.txt` file, so instead of a SongSelect import the text import gets better, and the "SongSelect…" menu placeholder goes.*
 
 **In scope**
-- `import-songselect` crate: plain-text lyrics, ChordPro (strip chords for display), `.usr`
-- Drag-and-drop import into the library
-- Snapshot tests using real sample files (provided at the start of this phase)
+- `import-text` crate: song lyrics become a titled deck with sections (Title, Verse 1, Chorus…) as labeled, colored slides; the CCLI footer fills in the song details; plain text imports as before
+- Settings → Deck: lines per slide (1–8, default 2) and a Title slide (on by default)
+- File → Import to Library → Text File… and drag-and-drop use it
+- Tests on a SongSelect-style public-domain file, and on the owner's real downloads (not committed) via `OPENPRESENTER_TEXT_SAMPLES`
 
-**Out of scope:** Connecting to SongSelect online (CCLI's API partner program is closed).
+**Out of scope:** Connecting to SongSelect online (CCLI's API partner program is closed); ChordPro and `.usr` files (Future); repeating choruses (the file's order is kept).
 
 **Done when**
-- [ ] All three formats import with sections and metadata intact
+- [ ] A SongSelect lyrics download imports with its title, sections, slides and CCLI details
+- [ ] Lines per slide and the Title slide setting change what imports make
+- [ ] Plain text without headers imports one slide per block, as before
 - [ ] Tagged `v0.7.0`
 
 ---

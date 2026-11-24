@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added — Phase 7: Text import (in progress)
+- **Song-aware text import** (ADR-0022): song lyrics such as a CCLI SongSelect download become a titled deck with labeled, colored sections (Verse 1, Chorus…) split into slides, the authors, copyright and CCLI number filled in, and a Title slide. Other text imports as before.
+- **Settings → Deck:** "Lines per slide" (1–8, default 2) and "Start songs with a Title slide" (on by default) for text imports.
+
+### Removed
+- File → Import to Library → SongSelect… (coming soon): SongSelect's lyrics download is a text file, which the text import handles.
+
 ## [0.6.0] — 2026-11-24 — Phase 6: ProPresenter import (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built, with real ProPresenter files. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
