@@ -628,6 +628,45 @@ impl Controller {
         self.change_outline(|outline| outline.corner_radius = radius);
     }
 
+    /// The outline width field was left or Enter was pressed in it.
+    /// Anything that isn't a width puts the field back.
+    pub fn editor_set_stroke_width_text(&mut self, text: &str) {
+        match parse_count(text) {
+            Some(width) => self.editor_set_stroke_width(width),
+            None => self.show_editor_toolbar(),
+        }
+    }
+
+    /// The outline width field's arrows. Nothing while the widths differ.
+    pub fn editor_step_stroke_width(&mut self, step: i32) {
+        let width = self
+            .ui
+            .upgrade()
+            .and_then(|ui| parse_count(&ui.global::<Editor>().get_stroke_width_text()));
+        if let Some(width) = width {
+            self.editor_set_stroke_width((width + step).max(0));
+        }
+    }
+
+    /// The corner radius field was left or Enter was pressed in it.
+    pub fn editor_set_corner_radius_text(&mut self, text: &str) {
+        match parse_count(text) {
+            Some(radius) => self.editor_set_corner_radius(radius),
+            None => self.show_editor_toolbar(),
+        }
+    }
+
+    /// The corner radius field's arrows. Nothing while the radii differ.
+    pub fn editor_step_corner_radius(&mut self, step: i32) {
+        let radius = self
+            .ui
+            .upgrade()
+            .and_then(|ui| parse_count(&ui.global::<Editor>().get_corner_radius_text()));
+        if let Some(radius) = radius {
+            self.editor_set_corner_radius((radius + step).max(0));
+        }
+    }
+
     /// The Deck tab's slide size ([`SlideSize::PRESETS`] index): the
     /// edited deck's slides are scaled to it.
     pub fn editor_set_slide_size(&mut self, preset: usize) {
@@ -676,6 +715,19 @@ impl Controller {
             self.save_edits();
         }
         self.show_editor_deck();
+    }
+
+    /// The fade field's arrows: a tenth of a second down (-1) or up (1),
+    /// between 0 and the longest fade.
+    pub fn editor_step_deck_fade(&mut self, step: i32) {
+        let current = match (&self.viewing, self.editor_deck_index()) {
+            (Some((_, deck)), _) => deck.fade_ms,
+            (None, Some(item)) => self.presentation.items[item].fade_ms,
+            (None, None) => return,
+        }
+        .unwrap_or(model::DEFAULT_FADE_MS);
+        let fade = stepped_fade(current, step);
+        self.editor_set_deck_fade(&super::deck_defaults::format_seconds(fade));
     }
 
     /// A song detail was typed into the Deck tab: 0 author, 1 copyright,
@@ -1276,7 +1328,13 @@ impl Controller {
             if width.is_none() {
                 mixed.push("outline width");
             }
-            editor.set_stroke_width(width.unwrap_or(outlines[0].stroke_width) as i32);
+            // Empty shows the field's "Multiple" hint.
+            editor.set_stroke_width_text(
+                width
+                    .map(|width| width.to_string())
+                    .unwrap_or_default()
+                    .into(),
+            );
             let style = common(outlines.iter().map(|outline| outline.stroke_style));
             if style.is_none() {
                 mixed.push("outline style");
@@ -1299,7 +1357,12 @@ impl Controller {
             if radius.is_none() {
                 mixed.push("corner radius");
             }
-            editor.set_corner_radius(radius.unwrap_or(outlines[0].corner_radius) as i32);
+            editor.set_corner_radius_text(
+                radius
+                    .map(|radius| radius.to_string())
+                    .unwrap_or_default()
+                    .into(),
+            );
         }
 
         editor.set_mixed_note(if mixed.is_empty() {
@@ -1446,6 +1509,18 @@ impl Controller {
 }
 
 /// The value every item has, or `None` if they differ (or there are none).
+/// A fade of `milliseconds` stepped by `step` tenths of a second (from the
+/// nearest tenth), kept between none and the longest fade.
+fn stepped_fade(milliseconds: u32, step: i32) -> u32 {
+    let tenths = i64::from((milliseconds + 50) / 100) + i64::from(step);
+    (tenths * 100).clamp(0, i64::from(model::MAX_FADE_MS)) as u32
+}
+
+/// A whole number of 0 or more typed into a field.
+fn parse_count(text: &str) -> Option<i32> {
+    text.trim().parse::<i32>().ok().filter(|count| *count >= 0)
+}
+
 /// What a field shows when the selection's values differ.
 const MULTIPLE: &str = "Multiple";
 
@@ -1583,6 +1658,18 @@ mod tests {
         assert_eq!(clamp_edge(100, 200, 100, 5), (100, 20));
         // Dragging the start edge too far: the far edge (300) stays.
         assert_eq!(clamp_edge(100, 200, 295, 5), (280, 20));
+    }
+
+    #[test]
+    fn number_fields_step_and_parse() {
+        assert_eq!(stepped_fade(500, 1), 600);
+        assert_eq!(stepped_fade(500, -1), 400);
+        assert_eq!(stepped_fade(540, 1), 600, "from the nearest tenth");
+        assert_eq!(stepped_fade(0, -1), 0);
+        assert_eq!(stepped_fade(model::MAX_FADE_MS, 1), model::MAX_FADE_MS);
+        assert_eq!(parse_count(" 12 "), Some(12));
+        assert_eq!(parse_count("-3"), None);
+        assert_eq!(parse_count(""), None, "empty: Multiple, nothing typed");
     }
 
     #[test]

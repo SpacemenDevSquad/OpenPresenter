@@ -13,7 +13,7 @@
 // global. Positions are in slide pixels; `canvas.scale` turns them into
 // window pixels (ADR-0009, ADR-0010).
 
-import { ScrollView, LineEdit, ComboBox, CheckBox, SpinBox, ListView } from "std-widgets.slint";
+import { ScrollView, LineEdit, ComboBox, CheckBox, ListView } from "std-widgets.slint";
 import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, TabButton, TabLine } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
@@ -147,12 +147,13 @@ export global Editor {
     // Rectangles:
     in property <color> fill-color;
     in-out property <string> fill-hex;
-    in-out property <int> stroke-width;
+    // Empty when the selected elements differ ("Multiple").
+    in-out property <string> stroke-width-text;
     // 0 solid, 1 dashed, 2 dotted.
     in-out property <int> stroke-style-index;
     in property <color> stroke-color;
     in-out property <string> stroke-hex;
-    in-out property <int> corner-radius;
+    in-out property <string> corner-radius-text;
 
     // True when the slide list was clicked last (shortcuts act on the
     // slide), false when the slide itself was (they act on the element).
@@ -230,9 +231,14 @@ export global Editor {
     // Colors: 0 text, 1 fill, 2 outline.
     callback set-color(int, color);
     callback set-color-hex(int, string);
-    callback set-stroke-width(int);
+    // Number fields: typed (applied on Enter or leaving), or stepped by
+    // their arrows (-1 down, 1 up).
+    callback set-stroke-width-text(string);
+    callback step-stroke-width(int);
     callback set-stroke-style(int);
-    callback set-corner-radius(int);
+    callback set-corner-radius-text(string);
+    callback step-corner-radius(int);
+    callback step-deck-fade(int);
     callback set-slide-size(int);
     callback set-all-caps(bool);
     // The slide label field: its text (applied on Enter or when left), and
@@ -310,6 +316,36 @@ component StepArrows inherits VerticalLayout {
             }
         }
         if root.enabled: Tooltip { text: @markdown("\{arrow == 0 ? "Larger" : "Smaller"}"); }
+    }
+}
+
+// A number field with up/down arrows at its side. What's typed is applied
+// on Enter or when the field is left (not on every digit); the arrows step
+// it (the controller decides by how much). Empty shows "Multiple": the
+// selected elements differ.
+component NumberField inherits HorizontalLayout {
+    in-out property <string> text;
+    in property <bool> enabled: true;
+    in property <InputType> input-type: number;
+    callback apply(string);
+    callback step(int);
+    spacing: 6px;
+    LineEdit {
+        input-type: root.input-type;
+        enabled: root.enabled;
+        placeholder-text: "Multiple";
+        text <=> root.text;
+        accepted(text) => { root.apply(text); }
+        changed has-focus => {
+            if (!self.has-focus) {
+                root.apply(self.text);
+            }
+        }
+    }
+    StepArrows {
+        enabled: root.enabled;
+        up => { root.step(1); }
+        down => { root.step(-1); }
     }
 }
 
@@ -1235,17 +1271,13 @@ export component SlideEditor inherits Rectangle {
                         }
                         FieldRow {
                             label: "Fade (s)";
-                            LineEdit {
+                            // The arrows step by a tenth of a second.
+                            NumberField {
                                 input-type: decimal;
                                 enabled: Editor.current-slide >= 0;
                                 text <=> Editor.deck-fade;
-                                // Applied on Enter or when the field is left.
-                                accepted(text) => { Editor.set-deck-fade(text); }
-                                changed has-focus => {
-                                    if (!self.has-focus) {
-                                        Editor.set-deck-fade(self.text);
-                                    }
-                                }
+                                apply(text) => { Editor.set-deck-fade(text); }
+                                step(step) => { Editor.step-deck-fade(step); }
                             }
                         }
                         Text {
@@ -1531,29 +1563,13 @@ export component SlideEditor inherits Rectangle {
                                 }
                                 FieldRow {
                                     label: "Size";
-                                    // Applied on Enter or when the field is
-                                    // left (not on every digit). The arrows
-                                    // don't take the keys, so text selected
-                                    // while typing stays selected.
-                                    HorizontalLayout {
-                                        spacing: 6px;
-                                        LineEdit {
-                                            input-type: number;
-                                            enabled: !Editor.autosize;
-                                            placeholder-text: "Multiple";
-                                            text <=> Editor.font-size-text;
-                                            accepted(text) => { Editor.set-font-size-text(text); }
-                                            changed has-focus => {
-                                                if (!self.has-focus) {
-                                                    Editor.set-font-size-text(self.text);
-                                                }
-                                            }
-                                        }
-                                        StepArrows {
-                                            enabled: !Editor.autosize;
-                                            up => { Editor.step-font-size(1); }
-                                            down => { Editor.step-font-size(-1); }
-                                        }
+                                    // The arrows don't take the keys, so text selected while
+                                    // typing stays selected.
+                                    NumberField {
+                                        enabled: !Editor.autosize;
+                                        text <=> Editor.font-size-text;
+                                        apply(text) => { Editor.set-font-size-text(text); }
+                                        step(step) => { Editor.step-font-size(step); }
                                     }
                                 }
                                 FieldRow {
@@ -1584,11 +1600,10 @@ export component SlideEditor inherits Rectangle {
                                 }
                                 FieldRow {
                                     label: "Corners";
-                                    SpinBox {
-                                        minimum: 0;
-                                        maximum: 2000;
-                                        value <=> Editor.corner-radius;
-                                        edited(value) => { Editor.set-corner-radius(value); }
+                                    NumberField {
+                                        text <=> Editor.corner-radius-text;
+                                        apply(text) => { Editor.set-corner-radius-text(text); }
+                                        step(step) => { Editor.step-corner-radius(step); }
                                     }
                                 }
                             }
@@ -1601,11 +1616,10 @@ export component SlideEditor inherits Rectangle {
                                 title: "OUTLINE";
                                 FieldRow {
                                     label: "Width";
-                                    SpinBox {
-                                        minimum: 0;
-                                        maximum: 500;
-                                        value <=> Editor.stroke-width;
-                                        edited(value) => { Editor.set-stroke-width(value); }
+                                    NumberField {
+                                        text <=> Editor.stroke-width-text;
+                                        apply(text) => { Editor.set-stroke-width-text(text); }
+                                        step(step) => { Editor.step-stroke-width(step); }
                                     }
                                 }
                                 FieldRow {

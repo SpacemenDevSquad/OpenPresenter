@@ -396,6 +396,7 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_set_slide_label_color(|color| with_controller(|c| c.editor_set_label_color(color)));
     editor.on_set_slide_label_hex(|hex| with_controller(|c| c.editor_set_label_hex(&hex)));
     editor.on_set_deck_fade(|text| with_controller(|c| c.editor_set_deck_fade(&text)));
+    editor.on_step_deck_fade(|step| with_controller(|c| c.editor_step_deck_fade(step)));
     editor
         .on_set_deck_info(|field, text| with_controller(|c| c.editor_set_deck_info(field, &text)));
     editor.on_move_element(|element, x, y| {
@@ -447,9 +448,15 @@ fn wire_editor(ui: &AppWindow) {
             with_controller(|c| c.editor_set_color_hex(target, &hex));
         }
     });
-    editor.on_set_stroke_width(|width| with_controller(|c| c.editor_set_stroke_width(width)));
+    editor.on_set_stroke_width_text(|text| {
+        with_controller(|c| c.editor_set_stroke_width_text(&text))
+    });
+    editor.on_step_stroke_width(|step| with_controller(|c| c.editor_step_stroke_width(step)));
     editor.on_set_stroke_style(|style| with_controller(|c| c.editor_set_stroke_style(style)));
-    editor.on_set_corner_radius(|radius| with_controller(|c| c.editor_set_corner_radius(radius)));
+    editor.on_set_corner_radius_text(|text| {
+        with_controller(|c| c.editor_set_corner_radius_text(&text))
+    });
+    editor.on_step_corner_radius(|step| with_controller(|c| c.editor_step_corner_radius(step)));
     editor.on_set_slide_size(|preset| with_controller(|c| c.editor_set_slide_size(index(preset))));
 }
 
