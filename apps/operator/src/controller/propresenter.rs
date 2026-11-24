@@ -65,8 +65,9 @@ impl Controller {
         std::thread::spawn(move || {
             let mut decks = Vec::new();
             let mut problems = Vec::new();
-            for path in &paths {
-                match import_propresenter::read_song_file(path, size) {
+            // Read as one import, so songs can share their groups' colors.
+            for (_, song) in import_propresenter::read_song_files(&paths, size) {
+                match song {
                     Ok(song) if song.item.slides.is_empty() => {
                         problems.push(format!(
                             "“{}” has no slides; it was left out.",
