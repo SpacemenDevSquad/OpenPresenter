@@ -265,6 +265,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 - `import-propresenter` crate using `prost` and the MIT-licensed community `.proto` definitions (the few messages we read are written out by hand, with attribution; no `protoc`)
 - Extract slide text from embedded RTF (plain text + line breaks), groups as slide labels, the arrangement's slide order, metadata (title, author, copyright, CCLI number). Song details are kept on decks (format 4, protocol 4, database schema 6) and editable in the Deck tab.
+- *Added by the owner after trying real files* (ADR-0017): **layout and styling** come over (positions, fonts, sizes, colors, ALL CAPS, backgrounds, parts styled differently, vertical alignment; format 5, protocol 5), and **every label gets a color** (same-named groups, else violet / blue / red / green in turn, never matching a neighbor).
 - **Library:** File → Import to Library → ProPresenter Library Folder… and ProPresenter Songs…; report what could not be imported
 - *Added by the owner:* **playlists:** File → Import Playlist → ProPresenter Playlist… opens a `.proplaylist` in place of the open playlist (headers become dividers)
 - *Added by the owner:* **drag and drop:** drop `.pro` files, library folders, `.proplaylist`, `.opp` or `.txt` files on the window and each is handled as its menu item would

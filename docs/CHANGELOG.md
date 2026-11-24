@@ -11,9 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **File → Import Playlist → ProPresenter Playlist…** opens a `.proplaylist` in place of the open playlist; headers become dividers.
 - **Drop files on the window:** ProPresenter songs and folders, `.proplaylist`, `.opp` and `.txt` files are each handled as their menu item would.
 - **Song details** on decks (author, copyright, CCLI number), in the editor's Deck tab.
+- **ProPresenter imports keep the layout and styling** (ADR-0017): each text box's position, font, size, color, weight, italic, underline, strikethrough, alignment, ALL CAPS, background and outline, and parts styled differently (a smaller author line). Decks take ProPresenter's slide shape. Shadows, letter outlines, line spacing and rotation are listed as not imported yet.
+- **Every imported label has a color:** a group without one takes the color of a same-named group in the song or import, else the next of violet, blue, red, green, never matching the section next to it.
+- **Styled parts of text boxes** (a box can mix sizes, fonts and colors) and **vertical alignment** (Top / Middle / Bottom, in the editor's Layout section).
 
 ### Changed
-- **`.opp`/`.oplib` format 4, protocol version 4 and database schema 6** (song details). Format-3 files aren't converted before 1.0; the library is upgraded in place.
+- **`.opp`/`.oplib` format 5, protocol version 5 and database schema 6** (song details, styled parts, vertical alignment). Older files aren't converted before 1.0; the library is upgraded in place.
 
 ## [0.5.0] — 2026-11-23 — Phase 5: Polishing and UX Design (pre-release)
 
