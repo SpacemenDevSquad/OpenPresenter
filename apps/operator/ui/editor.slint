@@ -13,7 +13,7 @@
 // global. Positions are in slide pixels; `canvas.scale` turns them into
 // window pixels (ADR-0009, ADR-0010).
 
-import { ScrollView, LineEdit, ComboBox, CheckBox, SpinBox, ListView } from "std-widgets.slint";
+import { ScrollView, LineEdit, ComboBox, CheckBox, ListView } from "std-widgets.slint";
 import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, TabButton, TabLine } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
@@ -43,6 +43,14 @@ import "../../../crates/slide-render/fonts/lora/Lora-Italic.ttf";
 import "../../../crates/slide-render/fonts/bitter/Bitter.ttf";
 import "../../../crates/slide-render/fonts/bitter/Bitter-Italic.ttf";
 
+// Part of the selection while typing, in slide pixels.
+export struct SelectionRect {
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+}
+
 // One element of the slide being edited.
 export struct EditorElement {
     // 0 text box, 1 rectangle.
@@ -63,6 +71,8 @@ export struct EditorElement {
     color: color,
     // 0 left, 1 center, 2 right, 3 justify.
     alignment: int,
+    // 0 top, 1 middle, 2 bottom.
+    vertical-alignment: int,
     // Part of the selection.
     selected: bool,
 }
@@ -94,6 +104,10 @@ export global Editor {
     in property <string> deck-title;
     // Its fade time in seconds, as text.
     in-out property <string> deck-fade: "0.5";
+    // Its song details (ADR-0016); the CCLI number as text ("" for none).
+    in-out property <string> deck-author;
+    in-out property <string> deck-copyright;
+    in-out property <string> deck-ccli;
     // The text box being typed into, or -1.
     in property <int> typing: -1;
 
@@ -104,7 +118,12 @@ export global Editor {
     in property <string> font-family;
     in property <bool> font-missing;
     // With Autosize on, the size it chose (and the field is disabled).
-    in-out property <int> font-size;
+    // The size, as text; empty when the selection's sizes differ.
+    in-out property <string> font-size-text;
+    // The colors differ across the selection (the hex box says "Multiple").
+    in property <bool> text-color-mixed;
+    in property <bool> fill-mixed;
+    in property <bool> stroke-color-mixed;
     in-out property <bool> autosize;
     // 0 = 100 (thin) … 8 = 900 (black).
     in-out property <int> weight-index;
@@ -116,6 +135,8 @@ export global Editor {
     in property <bool> strikethrough;
     in-out property <bool> all-caps;
     in property <int> alignment;
+    // 0 top, 1 middle, 2 bottom; -1 when the selection differs.
+    in property <int> vertical-alignment: 1;
     in property <color> text-color;
     in-out property <string> text-color-hex;
     // Fonts matching the search: bundled first, then the system's.
@@ -126,12 +147,13 @@ export global Editor {
     // Rectangles:
     in property <color> fill-color;
     in-out property <string> fill-hex;
-    in-out property <int> stroke-width;
+    // Empty when the selected elements differ ("Multiple").
+    in-out property <string> stroke-width-text;
     // 0 solid, 1 dashed, 2 dotted.
     in-out property <int> stroke-style-index;
     in property <color> stroke-color;
     in-out property <string> stroke-hex;
-    in-out property <int> corner-radius;
+    in-out property <string> corner-radius-text;
 
     // True when the slide list was clicked last (shortcuts act on the
     // slide), false when the slide itself was (they act on the element).
@@ -168,6 +190,26 @@ export global Editor {
     callback finish-change();
     callback start-typing(int);
     callback text-edited(int, string);
+    // Typing on the styled text (ADR-0018). The invisible field reports its
+    // caret (cursor, anchor); the editor moves it for Up/Down and line
+    // starts and ends (0 up, 1 down, 2 line start, 3 line end; Shift
+    // extends), for presses and drags at slide positions, and for a
+    // double-click (select the word). 0 bold, 1 italic, 2 underline toggle.
+    callback caret-changed(int, int);
+    callback caret-key(int, bool);
+    callback caret-press(float, float, bool);
+    callback caret-drag(float, float);
+    callback style-shortcut(int);
+    // Where to draw the caret (slide pixels) and the selection.
+    in property <bool> caret-shown;
+    in property <float> caret-x;
+    in property <float> caret-y;
+    in property <float> caret-height;
+    in property <[SelectionRect]> selection-rects;
+    // Bumped to move the invisible field's caret to the requested place.
+    in property <int> caret-request;
+    in property <int> caret-request-cursor;
+    in property <int> caret-request-anchor;
     callback stop-typing();
     // 0 text box, 1 rectangle.
     callback add-element(int);
@@ -176,19 +218,29 @@ export global Editor {
     callback reorder(int);
     callback search-fonts(string);
     callback set-font(string);
-    callback set-font-size(int);
+    // The size field: typed (applied on Enter or leaving it), or − / +.
+    callback set-font-size-text(string);
+    // Typing into the size field began: it applies to what is selected now.
+    callback font-size-typing();
+    callback step-font-size(int);
     callback set-autosize(bool);
     callback set-weight(int);
     callback set-italic(bool);
     callback set-underline(bool);
     callback set-strikethrough(bool);
     callback set-alignment(int);
+    callback set-vertical-alignment(int);
     // Colors: 0 text, 1 fill, 2 outline.
     callback set-color(int, color);
     callback set-color-hex(int, string);
-    callback set-stroke-width(int);
+    // Number fields: typed (applied on Enter or leaving), or stepped by
+    // their arrows (-1 down, 1 up).
+    callback set-stroke-width-text(string);
+    callback step-stroke-width(int);
     callback set-stroke-style(int);
-    callback set-corner-radius(int);
+    callback set-corner-radius-text(string);
+    callback step-corner-radius(int);
+    callback step-deck-fade(int);
     callback set-slide-size(int);
     callback set-all-caps(bool);
     // The slide label field: its text (applied on Enter or when left), and
@@ -198,6 +250,8 @@ export global Editor {
     callback set-slide-label-hex(string);
     // Seconds typed into the Deck tab's fade time.
     callback set-deck-fade(string);
+    // A song detail was typed: 0 author, 1 copyright, 2 CCLI number.
+    callback set-deck-info(int, string);
 }
 
 // A resize handle on the selected element. Reports how far it was dragged,
@@ -232,6 +286,118 @@ component Handle inherits Rectangle {
 
 // An alignment button with the usual word-processor icon: four lines
 // lined up left, centered, right, or stretched to both sides (justify).
+// Up and down arrows beside a number field, like a spin box's. They don't
+// take the keys (text selected while typing stays selected).
+component StepArrows inherits VerticalLayout {
+    in property <bool> enabled: true;
+    callback up();
+    callback down();
+    width: 22px;
+    spacing: 2px;
+    for arrow in 2: Rectangle {
+        border-radius: 4px;
+        background: touch.has-hover && root.enabled ? Theme.surface-raised : transparent;
+        Path {
+            width: 10px;
+            height: 6px;
+            viewbox-width: 10;
+            viewbox-height: 6;
+            commands: arrow == 0 ? "M 1 5 L 5 1 L 9 5" : "M 1 1 L 5 5 L 9 1";
+            stroke: root.enabled ? Theme.muted-text : Theme.line;
+            stroke-width: 1.5px;
+            fill: transparent;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            clicked => {
+                if (arrow == 0) {
+                    root.up();
+                } else {
+                    root.down();
+                }
+            }
+        }
+        if root.enabled: Tooltip { text: @markdown("\{arrow == 0 ? "Larger" : "Smaller"}"); }
+    }
+}
+
+// A number field with up/down arrows at its side. What's typed is applied
+// on Enter or when the field is left (not on every digit); the arrows step
+// it (the controller decides by how much). Empty shows "Multiple": the
+// selected elements differ.
+component NumberField inherits HorizontalLayout {
+    in-out property <string> text;
+    in property <bool> enabled: true;
+    in property <InputType> input-type: number;
+    callback apply(string);
+    callback step(int);
+    // The first key typed since the last apply: what it will apply to is
+    // decided now, not when the field is left (by then the selection may
+    // be gone).
+    callback started-typing();
+    spacing: 6px;
+    // Typed since the last apply. Leaving the field applies only then, so
+    // Enter and a click elsewhere don't apply twice.
+    property <bool> typed;
+    LineEdit {
+        input-type: root.input-type;
+        enabled: root.enabled;
+        placeholder-text: "Multiple";
+        text <=> root.text;
+        edited => {
+            if (!root.typed) {
+                root.typed = true;
+                root.started-typing();
+            }
+        }
+        accepted(text) => {
+            root.typed = false;
+            root.apply(text);
+        }
+        changed has-focus => {
+            if (!self.has-focus && root.typed) {
+                root.typed = false;
+                root.apply(self.text);
+            }
+        }
+    }
+    StepArrows {
+        enabled: root.enabled;
+        up => { root.step(1); }
+        down => { root.step(-1); }
+    }
+}
+
+// Where text sits top to bottom: an edge of the box and two lines of text
+// at the top, in the middle or at the bottom.
+component VerticalAlignButton inherits Rectangle {
+    // 0 top, 1 middle, 2 bottom.
+    in property <int> kind;
+    in property <string> tooltip;
+    in property <bool> active;
+    callback clicked();
+    width: 34px;
+    height: 30px;
+    border-radius: 6px;
+    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    border-width: 1px;
+    border-color: root.active ? Theme.accent-violet : Theme.line;
+    Path {
+        width: 16px;
+        height: 16px;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        commands: root.kind == 0 ? "M 1 1.5 L 15 1.5 M 4 5.5 L 12 5.5 M 4 9 L 12 9"
+            : root.kind == 1 ? "M 1 1.5 L 15 1.5 M 1 14.5 L 15 14.5 M 4 6.25 L 12 6.25 M 4 9.75 L 12 9.75"
+            : "M 1 14.5 L 15 14.5 M 4 7 L 12 7 M 4 10.5 L 12 10.5";
+        stroke: root.active ? Theme.text : Theme.muted-text;
+        stroke-width: 2px;
+        fill: transparent;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
+}
+
 component AlignButton inherits Rectangle {
     // 0 left, 1 center, 2 right, 3 justify.
     in property <int> kind;
@@ -340,7 +506,7 @@ component WeightPicker inherits Rectangle {
         padding-right: 10px;
         spacing: 6px;
         Text {
-            text: Editor.weight-index < 0 ? "Mixed" : root.names[Editor.weight-index];
+            text: Editor.weight-index < 0 ? "Multiple" : root.names[Editor.weight-index];
             color: Theme.text;
             vertical-alignment: center;
             overflow: elide;
@@ -417,7 +583,7 @@ component FontPicker inherits Rectangle {
         spacing: 6px;
         Text {
             text: Editor.font-family;
-            font-family: Editor.font-family == "Mixed" ? "" : Editor.font-family;
+            font-family: Editor.font-family == "Multiple" ? "" : Editor.font-family;
             color: Editor.font-missing ? Theme.live : Theme.text;
             vertical-alignment: center;
             overflow: elide;
@@ -595,6 +761,7 @@ export component SlideEditor inherits Rectangle {
                                 overflow: elide;
                             }
                             for slide[position] in item.slides: SlideMenu {
+                                disabled: slide.disabled;
                                 // Thumbnails are drawn 16:9.
                                 height: (parent.width) * 9 / 16;
                                 index: slide.index;
@@ -777,6 +944,37 @@ export component SlideEditor inherits Rectangle {
                         source: Editor.image;
                     }
 
+                    // While typing: the selection and a blinking caret, on
+                    // the drawn text (ADR-0018).
+                    if Editor.typing >= 0: Rectangle {
+                        width: parent.width;
+                        height: parent.height;
+                        for rect in Editor.selection-rects: Rectangle {
+                            x: rect.x * canvas.scale * 1px;
+                            y: rect.y * canvas.scale * 1px;
+                            width: rect.width * canvas.scale * 1px;
+                            height: rect.height * canvas.scale * 1px;
+                            background: #8B5CF670;
+                        }
+                        caret := Rectangle {
+                            property <bool> blink-on: true;
+                            x: Editor.caret-x * canvas.scale * 1px - 1px;
+                            y: Editor.caret-y * canvas.scale * 1px;
+                            width: 2px;
+                            height: Math.max(8px, Editor.caret-height * canvas.scale * 1px);
+                            background: Theme.accent-violet;
+                            visible: Editor.caret-shown && self.blink-on && Editor.selection-rects.length == 0;
+                            // Shown at once whenever it moves.
+                            changed x => { self.blink-on = true; }
+                            changed y => { self.blink-on = true; }
+                        }
+                        Timer {
+                            interval: 530ms;
+                            running: Editor.caret-shown;
+                            triggered => { caret.blink-on = !caret.blink-on; }
+                        }
+                    }
+
                     for element[index] in Editor.elements: Rectangle {
                         x: element.x * canvas.scale * 1px;
                         y: element.y * canvas.scale * 1px;
@@ -830,25 +1028,121 @@ export component SlideEditor inherits Rectangle {
                             }
                         }
 
-                        if Editor.typing == index: TextInput {
+                        // Typing (ADR-0018): the image shows the styled text;
+                        // an invisible field takes the keys, and the caret and
+                        // selection are drawn below from where the text is.
+                        if Editor.typing == index: Rectangle {
                             width: parent.width;
                             height: parent.height;
-                            text: element.text;
-                            font-family: element.font-family;
-                            font-size: Math.max(1, element.font-size * canvas.scale) * 1px;
-                            font-weight: element.weight;
-                            font-italic: element.italic;
-                            color: element.color;
-                            // Slint can't justify while typing: justified
-                            // text is typed left-aligned.
-                            horizontal-alignment: element.alignment == 1 ? TextHorizontalAlignment.center
-                                : element.alignment == 2 ? TextHorizontalAlignment.right
-                                : TextHorizontalAlignment.left;
-                            vertical-alignment: center;
-                            wrap: word-wrap;
-                            single-line: false;
-                            init => { self.focus(); }
-                            edited => { Editor.text-edited(index, self.text); }
+                            TouchArea {
+                                mouse-cursor: text;
+                                property <float> slide-x: element.x + self.mouse-x / 1px / canvas.scale;
+                                property <float> slide-y: element.y + self.mouse-y / 1px / canvas.scale;
+                                pointer-event(event) => {
+                                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                                        self.dragging = false;
+                                        Editor.caret-press(self.slide-x, self.slide-y, event.modifiers.shift);
+                                        typing-field.focus();
+                                    }
+                                }
+                                // A drag starts once the mouse has moved a few pixels, so a
+                                // click's little wobble doesn't change what it selected.
+                                property <bool> dragging;
+                                moved => {
+                                    if (self.pressed && !self.dragging
+                                            && (Math.abs(self.mouse-x - self.pressed-x) > 3px || Math.abs(self.mouse-y - self.pressed-y) > 3px)) {
+                                        self.dragging = true;
+                                    }
+                                    if (self.pressed && self.dragging) {
+                                        Editor.caret-drag(self.slide-x, self.slide-y);
+                                    }
+                                }
+                            }
+                            FocusScope {
+                                // Keys whose meaning depends on the drawn lines.
+                                // ⌘ is Ctrl on Windows and Linux.
+                                capture-key-pressed(event) => {
+                                    if (event.text == Key.Escape) {
+                                        Editor.stop-typing();
+                                        keys.focus();
+                                        return accept;
+                                    }
+                                    if (event.text == Key.UpArrow) {
+                                        Editor.caret-key(0, event.modifiers.shift);
+                                        return accept;
+                                    }
+                                    if (event.text == Key.DownArrow) {
+                                        Editor.caret-key(1, event.modifiers.shift);
+                                        return accept;
+                                    }
+                                    if (event.text == Key.Home || (event.modifiers.control && event.text == Key.LeftArrow)) {
+                                        Editor.caret-key(2, event.modifiers.shift);
+                                        return accept;
+                                    }
+                                    if (event.text == Key.End || (event.modifiers.control && event.text == Key.RightArrow)) {
+                                        Editor.caret-key(3, event.modifiers.shift);
+                                        return accept;
+                                    }
+                                    if (event.modifiers.control && (event.text == "b" || event.text == "B")) {
+                                        Editor.style-shortcut(0);
+                                        return accept;
+                                    }
+                                    if (event.modifiers.control && (event.text == "i" || event.text == "I")) {
+                                        Editor.style-shortcut(1);
+                                        return accept;
+                                    }
+                                    if (event.modifiers.control && (event.text == "u" || event.text == "U")) {
+                                        Editor.style-shortcut(2);
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                                typing-field := TextInput {
+                                    // See-through and tiny, at the caret, so an
+                                    // input method's window opens next to it.
+                                    x: (Editor.caret-x - element.x) * canvas.scale * 1px;
+                                    y: (Editor.caret-y - element.y) * canvas.scale * 1px;
+                                    width: 1px;
+                                    height: 1px;
+                                    text: element.text;
+                                    color: transparent;
+                                    selection-background-color: transparent;
+                                    selection-foreground-color: transparent;
+                                    text-cursor-width: 0px;
+                                    single-line: false;
+                                    wrap: no-wrap;
+                                    init => {
+                                        self.focus();
+                                        self.set-selection-offsets(Editor.caret-request-anchor, Editor.caret-request-cursor);
+                                    }
+                                    edited => {
+                                        Editor.text-edited(index, self.text);
+                                        Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+                                    }
+                                    // Only while it has the keys: losing them (to the size field,
+                                    // say) clears its own selection, which the editor must keep.
+                                    changed cursor-position-byte-offset => {
+                                        if (self.has-focus) {
+                                            Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+                                        }
+                                    }
+                                    changed anchor-position-byte-offset => {
+                                        if (self.has-focus) {
+                                            Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+                                        }
+                                    }
+                                    // Getting the keys back: the editor's caret and selection again.
+                                    changed has-focus => {
+                                        if (self.has-focus) {
+                                            self.set-selection-offsets(Editor.caret-request-anchor, Editor.caret-request-cursor);
+                                        }
+                                    }
+                                    property <int> request: Editor.caret-request;
+                                    changed request => {
+                                        self.set-selection-offsets(Editor.caret-request-anchor, Editor.caret-request-cursor);
+                                    }
+                                }
+                            }
                         }
 
                         if element.selected && Editor.selected-count == 1 && Editor.typing != index: Rectangle {
@@ -997,21 +1291,70 @@ export component SlideEditor inherits Rectangle {
                         }
                         FieldRow {
                             label: "Fade (s)";
-                            LineEdit {
+                            // The arrows step by a tenth of a second.
+                            NumberField {
                                 input-type: decimal;
                                 enabled: Editor.current-slide >= 0;
                                 text <=> Editor.deck-fade;
-                                // Applied on Enter or when the field is left.
-                                accepted(text) => { Editor.set-deck-fade(text); }
+                                apply(text) => { Editor.set-deck-fade(text); }
+                                step(step) => { Editor.step-deck-fade(step); }
+                            }
+                        }
+                        Text {
+                            text: "How long the fade into each of this deck's slides takes, in seconds (0 is a cut, up to 10). New decks start with the defaults from Settings → Deck.";
+                            color: Theme.muted-text;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                    }
+                    Divider {}
+                    Section {
+                        title: "SONG DETAILS";
+                        FieldRow {
+                            label: "Author";
+                            LineEdit {
+                                enabled: Editor.current-slide >= 0;
+                                placeholder-text: "John Newton";
+                                text <=> Editor.deck-author;
+                                accepted(text) => { Editor.set-deck-info(0, text); }
                                 changed has-focus => {
                                     if (!self.has-focus) {
-                                        Editor.set-deck-fade(self.text);
+                                        Editor.set-deck-info(0, self.text);
+                                    }
+                                }
+                            }
+                        }
+                        FieldRow {
+                            label: "Copyright";
+                            LineEdit {
+                                enabled: Editor.current-slide >= 0;
+                                placeholder-text: "Public Domain";
+                                text <=> Editor.deck-copyright;
+                                accepted(text) => { Editor.set-deck-info(1, text); }
+                                changed has-focus => {
+                                    if (!self.has-focus) {
+                                        Editor.set-deck-info(1, self.text);
+                                    }
+                                }
+                            }
+                        }
+                        FieldRow {
+                            label: "CCLI #";
+                            LineEdit {
+                                input-type: number;
+                                enabled: Editor.current-slide >= 0;
+                                placeholder-text: "22025";
+                                text <=> Editor.deck-ccli;
+                                accepted(text) => { Editor.set-deck-info(2, text); }
+                                changed has-focus => {
+                                    if (!self.has-focus) {
+                                        Editor.set-deck-info(2, self.text);
                                     }
                                 }
                             }
                         }
                         Text {
-                            text: "How long the fade into each of this deck's slides takes, in seconds (0 is a cut, up to 10). New decks start with the defaults from Settings → Deck.";
+                            text: "Kept with the deck (ProPresenter imports fill them in). Not shown on screen.";
                             color: Theme.muted-text;
                             font-size: 11px;
                             wrap: word-wrap;
@@ -1198,6 +1541,7 @@ export component SlideEditor inherits Rectangle {
                                     label: "Color";
                                     ColorField {
                                         color: Editor.text-color;
+                                        mixed: Editor.text-color-mixed;
                                         hex <=> Editor.text-color-hex;
                                         picked(color) => { Editor.set-color(0, color); }
                                         hex-typed(text) => { Editor.set-color-hex(0, text); }
@@ -1225,13 +1569,28 @@ export component SlideEditor inherits Rectangle {
                                     }
                                 }
                                 FieldRow {
+                                    label: "Vertical";
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        alignment: start;
+                                        for kind in 3: VerticalAlignButton {
+                                            kind: kind;
+                                            tooltip: ["Top", "Middle", "Bottom"][kind];
+                                            active: Editor.vertical-alignment == kind;
+                                            clicked => { Editor.set-vertical-alignment(kind); }
+                                        }
+                                    }
+                                }
+                                FieldRow {
                                     label: "Size";
-                                    SpinBox {
-                                        minimum: 1;
-                                        maximum: 2000;
+                                    // The arrows don't take the keys, so text selected while
+                                    // typing stays selected.
+                                    NumberField {
                                         enabled: !Editor.autosize;
-                                        value <=> Editor.font-size;
-                                        edited(value) => { Editor.set-font-size(value); }
+                                        text <=> Editor.font-size-text;
+                                        started-typing => { Editor.font-size-typing(); }
+                                        apply(text) => { Editor.set-font-size-text(text); }
+                                        step(step) => { Editor.step-font-size(step); }
                                     }
                                 }
                                 FieldRow {
@@ -1254,6 +1613,7 @@ export component SlideEditor inherits Rectangle {
                                     label: "Color";
                                     ColorField {
                                         color: Editor.fill-color;
+                                        mixed: Editor.fill-mixed;
                                         hex <=> Editor.fill-hex;
                                         picked(color) => { Editor.set-color(1, color); }
                                         hex-typed(text) => { Editor.set-color-hex(1, text); }
@@ -1261,11 +1621,10 @@ export component SlideEditor inherits Rectangle {
                                 }
                                 FieldRow {
                                     label: "Corners";
-                                    SpinBox {
-                                        minimum: 0;
-                                        maximum: 2000;
-                                        value <=> Editor.corner-radius;
-                                        edited(value) => { Editor.set-corner-radius(value); }
+                                    NumberField {
+                                        text <=> Editor.corner-radius-text;
+                                        apply(text) => { Editor.set-corner-radius-text(text); }
+                                        step(step) => { Editor.step-corner-radius(step); }
                                     }
                                 }
                             }
@@ -1278,11 +1637,10 @@ export component SlideEditor inherits Rectangle {
                                 title: "OUTLINE";
                                 FieldRow {
                                     label: "Width";
-                                    SpinBox {
-                                        minimum: 0;
-                                        maximum: 500;
-                                        value <=> Editor.stroke-width;
-                                        edited(value) => { Editor.set-stroke-width(value); }
+                                    NumberField {
+                                        text <=> Editor.stroke-width-text;
+                                        apply(text) => { Editor.set-stroke-width-text(text); }
+                                        step(step) => { Editor.step-stroke-width(step); }
                                     }
                                 }
                                 FieldRow {
@@ -1297,6 +1655,7 @@ export component SlideEditor inherits Rectangle {
                                     label: "Color";
                                     ColorField {
                                         color: Editor.stroke-color;
+                                        mixed: Editor.stroke-color-mixed;
                                         hex <=> Editor.stroke-hex;
                                         picked(color) => { Editor.set-color(2, color); }
                                         hex-typed(text) => { Editor.set-color-hex(2, text); }

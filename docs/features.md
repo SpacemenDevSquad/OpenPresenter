@@ -124,9 +124,16 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature | Phase |
 |---|---|---|
-| ⬜ | Import ProPresenter 7 `.pro` presentations (text, sections, arrangements, metadata) | P6 |
-| ⬜ | Import a whole ProPresenter library folder in one go | P6 |
-| ⬜ | Import ProPresenter playlists | Future |
+| ✅ | Import ProPresenter 7 `.pro` presentations: text with its layout and styling, groups as colored labels, arrangements, author/copyright/CCLI (ADR-0016, ADR-0017) | P6 |
+| ✅ | Import a whole ProPresenter library folder in one go | P6 |
+| ✅ | Drop ProPresenter songs, folders and playlists (and `.opp`, `.txt`) on the window to import them | P6 |
+| ✅ | Styled parts of a text box (mixed sizes, fonts, colors) and vertical alignment (ADR-0017) | P6 |
+| ✅ | Disable slides: never live, skipped by Next/Previous, dimmed; kept from ProPresenter (ADR-0019) | P6 |
+| ✅ | Export and import single decks (`.opd`): library right-click → Export…, File → Import to Library, drag & drop (ADR-0020) | P6 |
+| ⬜ | Text shadows, outlines around letters and line spacing (ProPresenter imports list them as missing) | Future |
+| ✅ | Type on the styled text and style selected characters: font, size, weight, italic, underline, strikethrough, color; ⌘B/⌘I/⌘U (ADR-0018) | P6 |
+| ✅ | Song details on decks: author, copyright, CCLI number (Deck tab) | P6 |
+| ✅ | Import ProPresenter playlists (`.proplaylist`; headers become dividers) | P6 |
 | ⬜ | Import SongSelect lyric files (plain text) | P7 |
 | ⬜ | Import SongSelect ChordPro files (chords stripped for display, kept in the file) | P7 |
 | ⬜ | Import SongSelect `.usr` files | P7 |

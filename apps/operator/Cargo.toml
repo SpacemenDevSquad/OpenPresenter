@@ -18,9 +18,11 @@ model.workspace = true
 protocol.workspace = true
 ipc.workspace = true
 presentation-file.workspace = true
+import-propresenter.workspace = true
 database.workspace = true
 slide-render.workspace = true
-slint.workspace = true
+# `unstable-winit-030`: files dropped on the window (ADR-0016).
+slint = { workspace = true, features = ["unstable-winit-030"] }
 rfd.workspace = true
 anyhow.workspace = true
 tracing.workspace = true

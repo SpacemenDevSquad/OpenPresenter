@@ -211,7 +211,20 @@ pub enum TextAlignment {
     Justify,
 }
 
-/// How a text box's text looks. It applies to the whole box.
+/// Where a text box's lines sit from top to bottom.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum VerticalAlignment {
+    /// At the top of the box.
+    Top,
+    /// Centered top to bottom.
+    #[default]
+    Middle,
+    /// At the bottom of the box.
+    Bottom,
+}
+
+/// How a text box's text looks. It applies to the whole box, except where
+/// one of the box's [`TextSpan`]s says otherwise.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TextStyle {
     /// Font family name, such as "Noto Sans". A family that isn't
@@ -233,11 +246,58 @@ pub struct TextStyle {
     pub strikethrough: bool,
     /// Text color.
     pub color: Color,
-    /// Line alignment. Text is always centered top to bottom.
+    /// Line alignment across the box.
     pub alignment: TextAlignment,
     /// Show the text in capitals (what's typed is kept as typed).
     #[serde(default)]
     pub all_caps: bool,
+    /// Where the lines sit from top to bottom (ADR-0017).
+    #[serde(default)]
+    pub vertical_alignment: VerticalAlignment,
+}
+
+/// Part of a text box's text that looks different from the rest of the box
+/// (ADR-0017), such as a smaller author line under a song title. Each
+/// setting that is `None` follows the box's [`TextStyle`].
+///
+/// `start..end` is a byte range of [`TextBox::text`]. Ranges that don't
+/// fall on character boundaries, overlap an earlier span or reach past the
+/// text are ignored when drawing.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct TextSpan {
+    /// First byte of the part.
+    pub start: usize,
+    /// One past its last byte.
+    pub end: usize,
+    /// Font family.
+    pub font_family: Option<String>,
+    /// Font size in slide pixels. With Autosize, sizes keep their ratio to
+    /// the box's size.
+    pub font_size: Option<u32>,
+    /// Font weight, 100–900.
+    pub weight: Option<u16>,
+    /// Italic.
+    pub italic: Option<bool>,
+    /// Underlined.
+    pub underline: Option<bool>,
+    /// Struck through.
+    pub strikethrough: Option<bool>,
+    /// Text color (its opacity is ignored: the box's color sets the
+    /// opacity of all its text).
+    pub color: Option<Color>,
+}
+
+impl TextSpan {
+    /// True when the span changes nothing.
+    pub fn is_plain(&self) -> bool {
+        self.font_family.is_none()
+            && self.font_size.is_none()
+            && self.weight.is_none()
+            && self.italic.is_none()
+            && self.underline.is_none()
+            && self.strikethrough.is_none()
+            && self.color.is_none()
+    }
 }
 
 impl TextStyle {
@@ -255,6 +315,7 @@ impl TextStyle {
             color: Color::WHITE,
             alignment: TextAlignment::Center,
             all_caps: false,
+            vertical_alignment: VerticalAlignment::Middle,
         }
     }
 }
@@ -284,6 +345,10 @@ pub struct TextBox {
     /// Corner radius of the background and outline, in slide pixels.
     #[serde(default)]
     pub corner_radius: u32,
+    /// Parts of the text styled differently from the box, in order
+    /// (ADR-0017). Usually empty.
+    #[serde(default)]
+    pub spans: Vec<TextSpan>,
 }
 
 impl TextBox {
@@ -306,7 +371,172 @@ impl TextBox {
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,
             corner_radius: 0,
+            spans: Vec::new(),
         }
+    }
+
+    /// The text split into consecutive pieces that cover all of it, each
+    /// with the span that styles it (`None`: the box's style). Spans that
+    /// are out of order, overlapping, empty, past the end of the text or
+    /// not on character boundaries are skipped.
+    pub fn pieces(&self) -> Vec<(std::ops::Range<usize>, Option<&TextSpan>)> {
+        let text = &self.text;
+        let mut pieces = Vec::new();
+        let mut position = 0;
+        for span in &self.spans {
+            let valid = span.start >= position
+                && span.start < span.end
+                && span.end <= text.len()
+                && text.is_char_boundary(span.start)
+                && text.is_char_boundary(span.end);
+            if !valid {
+                continue;
+            }
+            if span.start > position {
+                pieces.push((position..span.start, None));
+            }
+            pieces.push((span.start..span.end, Some(span)));
+            position = span.end;
+        }
+        if position < text.len() || pieces.is_empty() {
+            pieces.push((position..text.len(), None));
+        }
+        pieces
+    }
+
+    /// Replaces the text, moving the spans with it: text typed before or
+    /// after a span shifts it, text typed inside it becomes part of it, and
+    /// a span whose text was deleted is dropped.
+    pub fn set_text(&mut self, text: String) {
+        let old = &self.text;
+        // The changed part: everything between the common start and end.
+        let prefix = common_prefix(old, &text);
+        let suffix = common_suffix(&old[prefix..], &text[prefix..]);
+        let old_changed_end = old.len() - suffix;
+        let new_changed_end = text.len() - suffix;
+        let moved = |offset: usize, is_end: bool| {
+            if offset < prefix || (offset == prefix && !is_end) {
+                offset
+            } else if offset >= old_changed_end {
+                offset - old_changed_end + new_changed_end
+            } else {
+                // Inside the change: the end follows the typed text.
+                if is_end { new_changed_end } else { prefix }
+            }
+        };
+        for span in &mut self.spans {
+            span.start = moved(span.start, false);
+            span.end = moved(span.end, true);
+        }
+        self.spans.retain(|span| span.start < span.end);
+        self.text = text;
+    }
+
+    /// Clears one setting from every span (the toolbar restyles the whole
+    /// box), dropping spans that no longer change anything.
+    pub fn clear_spans(&mut self, clear: impl Fn(&mut TextSpan)) {
+        for span in &mut self.spans {
+            clear(span);
+        }
+        self.spans.retain(|span| !span.is_plain());
+    }
+
+    /// Changes the style of the text in `range` (bytes) only, such as making
+    /// one word bold (ADR-0018). `change` gets the part's span (empty where
+    /// the text had none) and the box's style. Afterwards spans that repeat
+    /// the box's style are tidied away and neighbors that look the same are
+    /// joined. An end inside a character is moved to that character's
+    /// start.
+    pub fn style_range(
+        &mut self,
+        range: std::ops::Range<usize>,
+        change: impl Fn(&mut TextSpan, &TextStyle),
+    ) {
+        let floor = |offset: usize| {
+            let mut offset = offset.min(self.text.len());
+            while !self.text.is_char_boundary(offset) {
+                offset -= 1;
+            }
+            offset
+        };
+        let (start, end) = (floor(range.start), floor(range.end));
+        if start >= end {
+            return;
+        }
+        // Every piece of the text with its own copy of its span, split at
+        // the range's ends.
+        let mut pieces: Vec<TextSpan> = Vec::new();
+        for (piece, span) in self.pieces() {
+            let mut cuts = vec![piece.start];
+            cuts.extend(
+                [start, end]
+                    .into_iter()
+                    .filter(|cut| piece.contains(cut) && *cut > piece.start),
+            );
+            cuts.push(piece.end);
+            for window in cuts.windows(2) {
+                let mut part = span.cloned().unwrap_or_default();
+                part.start = window[0];
+                part.end = window[1];
+                if part.start < part.end {
+                    pieces.push(part);
+                }
+            }
+        }
+        for part in &mut pieces {
+            if part.start >= start && part.end <= end {
+                change(part, &self.style);
+            }
+        }
+        self.spans = tidy_spans(pieces, &self.style);
+    }
+
+    /// The style of the text at byte `offset`: the box's style with the
+    /// span there (if any) on top. At the very end of the text, the style
+    /// of its last character.
+    pub fn style_at(&self, offset: usize) -> TextStyle {
+        let span = self.spans.iter().find(|span| {
+            (span.start..span.end).contains(&offset)
+                || (offset == self.text.len() && span.end == offset && span.start < span.end)
+        });
+        self.resolved(span)
+    }
+
+    /// The styles used in `range` (bytes): one per differently styled
+    /// piece of text it touches, so a toolbar can show "Multiple" where
+    /// they differ. An empty range gives the style at its position.
+    pub fn styles_in(&self, range: std::ops::Range<usize>) -> Vec<TextStyle> {
+        if range.start >= range.end {
+            return vec![self.style_at(range.start)];
+        }
+        let styles: Vec<TextStyle> = self
+            .pieces()
+            .into_iter()
+            .filter(|(piece, _)| piece.start < range.end && piece.end > range.start)
+            .map(|(_, span)| self.resolved(span))
+            .collect();
+        if styles.is_empty() {
+            vec![self.style.clone()]
+        } else {
+            styles
+        }
+    }
+
+    /// The box's style with `span`'s settings on top.
+    fn resolved(&self, span: Option<&TextSpan>) -> TextStyle {
+        let mut style = self.style.clone();
+        if let Some(span) = span {
+            if let Some(family) = &span.font_family {
+                family.clone_into(&mut style.font_family);
+            }
+            style.font_size = span.font_size.unwrap_or(style.font_size);
+            style.weight = span.weight.unwrap_or(style.weight);
+            style.italic = span.italic.unwrap_or(style.italic);
+            style.underline = span.underline.unwrap_or(style.underline);
+            style.strikethrough = span.strikethrough.unwrap_or(style.strikethrough);
+            style.color = span.color.unwrap_or(style.color);
+        }
+        style
     }
 
     /// The text as drawn: in capitals if the style says so.
@@ -317,6 +547,75 @@ impl TextBox {
             std::borrow::Cow::Borrowed(&self.text)
         }
     }
+}
+
+/// Spans from consecutive parts of a text: settings equal to the box's
+/// `style` are dropped, parts that change nothing are left out, and
+/// neighbors that look the same are joined.
+fn tidy_spans(parts: Vec<TextSpan>, style: &TextStyle) -> Vec<TextSpan> {
+    let mut spans: Vec<TextSpan> = Vec::new();
+    for mut part in parts {
+        if part.font_family.as_deref() == Some(style.font_family.as_str()) {
+            part.font_family = None;
+        }
+        if part.font_size == Some(style.font_size) {
+            part.font_size = None;
+        }
+        if part.weight == Some(style.weight) {
+            part.weight = None;
+        }
+        if part.italic == Some(style.italic) {
+            part.italic = None;
+        }
+        if part.underline == Some(style.underline) {
+            part.underline = None;
+        }
+        if part.strikethrough == Some(style.strikethrough) {
+            part.strikethrough = None;
+        }
+        if part.color == Some(style.color) {
+            part.color = None;
+        }
+        if part.is_plain() {
+            continue;
+        }
+        let same_look = |a: &TextSpan, b: &TextSpan| {
+            TextSpan {
+                start: 0,
+                end: 0,
+                ..a.clone()
+            } == TextSpan {
+                start: 0,
+                end: 0,
+                ..b.clone()
+            }
+        };
+        match spans.last_mut() {
+            Some(last) if last.end == part.start && same_look(last, &part) => last.end = part.end,
+            _ => spans.push(part),
+        }
+    }
+    spans
+}
+
+/// Length in bytes of the longest common start of `a` and `b`, on a
+/// character boundary.
+fn common_prefix(a: &str, b: &str) -> usize {
+    a.char_indices()
+        .zip(b.chars())
+        .find(|((_, from_a), from_b)| from_a != from_b)
+        .map_or_else(|| a.len().min(b.len()), |((index, _), _)| index)
+}
+
+/// Length in bytes of the longest common end of `a` and `b`, on a character
+/// boundary.
+fn common_suffix(a: &str, b: &str) -> usize {
+    a.chars()
+        .rev()
+        .zip(b.chars().rev())
+        .take_while(|(from_a, from_b)| from_a == from_b)
+        .map(|(c, _)| c.len_utf8())
+        .sum()
 }
 
 /// How a rectangle's outline is drawn.
@@ -465,6 +764,14 @@ impl Element {
                 },
                 stroke_width: by(text_box.stroke_width),
                 corner_radius: by(text_box.corner_radius),
+                spans: text_box
+                    .spans
+                    .iter()
+                    .map(|span| TextSpan {
+                        font_size: span.font_size.map(|size| by(size).max(1)),
+                        ..span.clone()
+                    })
+                    .collect(),
                 ..text_box.clone()
             }),
             Self::Rectangle(rectangle) => Self::Rectangle(Rectangle {
@@ -489,6 +796,10 @@ pub struct Slide {
     /// only in the operator window, never on screen (ADR-0015).
     #[serde(default)]
     pub label: Option<SlideLabel>,
+    /// Disabled (ADR-0019): it never goes live; Next and Previous skip it.
+    /// It can still be edited, and shows dimmed in the operator window.
+    #[serde(default)]
+    pub disabled: bool,
 }
 
 /// A slide's section label and color. Consecutive slides of a deck with the
@@ -531,6 +842,7 @@ impl Slide {
         Self {
             elements: vec![Element::Text(TextBox::filling(size, text))],
             label: None,
+            disabled: false,
         }
     }
 
@@ -570,6 +882,7 @@ impl Slide {
                 .map(|element| element.scaled(scale_x, scale_y, scale))
                 .collect(),
             label: self.label.clone(),
+            disabled: self.disabled,
         }
     }
 }
@@ -589,6 +902,29 @@ pub struct Item {
     /// How long the fade into one of this deck's slides takes, in
     /// milliseconds; `None` for [`DEFAULT_FADE_MS`].
     pub fade_ms: Option<u32>,
+    /// The song's author, copyright and CCLI number (empty for most decks
+    /// that aren't songs).
+    pub info: DeckInfo,
+}
+
+/// Song details kept with a deck (ADR-0016): who wrote it, its copyright
+/// line and its CCLI song number. Never shown on the projector yet; CCLI
+/// reporting and lyric footers can use them later.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct DeckInfo {
+    /// Author(s), as one line, e.g. "John Newton".
+    pub author: String,
+    /// The copyright line, e.g. "Public Domain" or "2004 worshiptogether.com songs".
+    pub copyright: String,
+    /// The CCLI song number, or `None`.
+    pub ccli_number: Option<u32>,
+}
+
+impl DeckInfo {
+    /// True when nothing is filled in.
+    pub fn is_empty(&self) -> bool {
+        self.author.is_empty() && self.copyright.is_empty() && self.ccli_number.is_none()
+    }
 }
 
 /// What an [`Item`] is.
@@ -615,6 +951,7 @@ impl Item {
             kind: ItemKind::Deck,
             slide_size,
             fade_ms: None,
+            info: DeckInfo::default(),
         }
     }
 
@@ -626,6 +963,7 @@ impl Item {
             kind: ItemKind::Divider { color },
             slide_size: SlideSize::default(),
             fade_ms: None,
+            info: DeckInfo::default(),
         }
     }
 
@@ -686,6 +1024,8 @@ pub struct LibraryDeck {
     pub slides: Vec<Slide>,
     /// The deck's fade time in milliseconds, or `None` for the default.
     pub fade_ms: Option<u32>,
+    /// Author, copyright and CCLI number.
+    pub info: DeckInfo,
 }
 
 impl LibraryDeck {
@@ -698,6 +1038,7 @@ impl LibraryDeck {
             slides: self.slides.clone(),
             slide_size: self.slide_size,
             fade_ms: self.fade_ms,
+            info: self.info.clone(),
         }
     }
 
@@ -710,6 +1051,7 @@ impl LibraryDeck {
             slide_size: item.slide_size,
             slides: item.slides.clone(),
             fade_ms: item.fade_ms,
+            info: item.info.clone(),
         })
     }
 }
@@ -929,6 +1271,11 @@ mod tests {
             slide_size: size,
             slides: vec![Slide::from_text("Line", size)],
             fade_ms: Some(1200),
+            info: DeckInfo {
+                author: "Author".into(),
+                copyright: String::new(),
+                ccli_number: Some(1),
+            },
         };
         let item = deck.to_item();
         assert_eq!(item.slide_size, size);
@@ -938,6 +1285,7 @@ mod tests {
         assert_eq!(back.category, None);
         assert_eq!(back.slides, deck.slides);
         assert_eq!(back.fade_ms, Some(1200));
+        assert_eq!(back.info, deck.info);
         assert!(LibraryDeck::from_item(&Item::divider("x", Color::WHITE)).is_none());
     }
 
@@ -1085,5 +1433,149 @@ mod tests {
         };
         assert_eq!((scaled.stroke_width, scaled.corner_radius), (8, 30));
         assert_eq!(scaled.frame.width, 576);
+    }
+
+    fn spanned(text: &str, spans: &[(usize, usize)]) -> TextBox {
+        let mut text_box = TextBox::filling(SlideSize::default(), text);
+        text_box.spans = spans
+            .iter()
+            .map(|(start, end)| TextSpan {
+                start: *start,
+                end: *end,
+                font_size: Some(20),
+                ..Default::default()
+            })
+            .collect();
+        text_box
+    }
+
+    fn ranges(text_box: &TextBox) -> Vec<(usize, usize, bool)> {
+        text_box
+            .pieces()
+            .into_iter()
+            .map(|(range, span)| (range.start, range.end, span.is_some()))
+            .collect()
+    }
+
+    #[test]
+    fn pieces_cover_the_text_and_skip_broken_spans() {
+        // "Title\nby Author": the author line is a span.
+        let text_box = spanned("Title\nby Author", &[(6, 15)]);
+        assert_eq!(ranges(&text_box), [(0, 6, false), (6, 15, true)]);
+        // "é" is two bytes (3..5). Overlapping, empty, out-of-order and
+        // past-the-end spans are skipped, and so is one that starts inside
+        // a character.
+        let text_box = spanned("Café au lait", &[(0, 5), (2, 6), (7, 7), (4, 5), (8, 99)]);
+        assert_eq!(ranges(&text_box), [(0, 5, true), (5, 13, false)]);
+        let text_box = spanned("Café au lait", &[(4, 9)]);
+        assert_eq!(ranges(&text_box), [(0, 13, false)]);
+        assert_eq!(ranges(&spanned("", &[])), [(0, 0, false)]);
+    }
+
+    #[test]
+    fn spans_move_with_typed_text() {
+        let mut text_box = spanned("Title\nby Author", &[(6, 15)]);
+        // Typed before the span: it shifts.
+        text_box.set_text("The Title\nby Author".into());
+        assert_eq!((text_box.spans[0].start, text_box.spans[0].end), (10, 19));
+        // Typed inside it: it grows.
+        text_box.set_text("The Title\nby The Author".into());
+        assert_eq!((text_box.spans[0].start, text_box.spans[0].end), (10, 23));
+        // Typed right at its end: it grows too, as in a word processor.
+        text_box.set_text("The Title\nby The Author!".into());
+        assert_eq!((text_box.spans[0].start, text_box.spans[0].end), (10, 24));
+        // All its text deleted (the "!" joined it above): it goes.
+        text_box.set_text("The Title\n".into());
+        assert!(text_box.spans.is_empty());
+    }
+
+    #[test]
+    fn restyling_the_box_clears_that_setting_from_its_spans() {
+        let mut text_box = spanned("Title\nby Author", &[(6, 15)]);
+        text_box.spans[0].italic = Some(true);
+        text_box.clear_spans(|span| span.font_size = None);
+        assert_eq!(text_box.spans.len(), 1, "still italic");
+        text_box.clear_spans(|span| span.italic = None);
+        assert!(text_box.spans.is_empty());
+    }
+
+    #[test]
+    fn span_sizes_scale_with_the_slide() {
+        let slide = Slide {
+            elements: vec![Element::Text(spanned("Title\nby Author", &[(6, 15)]))],
+            ..Slide::default()
+        };
+        let scaled = slide.scaled(
+            SlideSize::WIDESCREEN,
+            SlideSize {
+                width: SlideSize::WIDESCREEN.width / 2,
+                height: SlideSize::WIDESCREEN.height / 2,
+            },
+        );
+        let Element::Text(text_box) = &scaled.elements[0] else {
+            panic!("a text box");
+        };
+        assert_eq!(text_box.spans[0].font_size, Some(10));
+    }
+
+    #[test]
+    fn a_range_can_be_styled_on_its_own() {
+        let mut text_box = TextBox::filling(SlideSize::default(), "Make this bold please");
+        text_box.style_range(5..9, |span, _| span.weight = Some(700));
+        assert_eq!(text_box.spans.len(), 1);
+        assert_eq!((text_box.spans[0].start, text_box.spans[0].end), (5, 9));
+        assert_eq!(text_box.style_at(6).weight, 700);
+        assert_eq!(text_box.style_at(2).weight, 400);
+        // Overlapping a styled part splits it; joining looks the same again.
+        text_box.style_range(7..14, |span, _| span.italic = Some(true));
+        assert_eq!(
+            text_box
+                .spans
+                .iter()
+                .map(|span| (span.start, span.end))
+                .collect::<Vec<_>>(),
+            [(5, 7), (7, 9), (9, 14)]
+        );
+        // Back to the box's style: the parts are tidied away.
+        text_box.style_range(0..21, |span, style| {
+            span.weight = Some(style.weight);
+            span.italic = Some(style.italic);
+        });
+        assert!(text_box.spans.is_empty());
+    }
+
+    #[test]
+    fn neighbors_that_look_the_same_are_joined() {
+        let mut text_box = TextBox::filling(SlideSize::default(), "one two three");
+        text_box.style_range(0..3, |span, _| span.font_size = Some(30));
+        text_box.style_range(3..7, |span, _| span.font_size = Some(30));
+        assert_eq!(text_box.spans.len(), 1);
+        assert_eq!((text_box.spans[0].start, text_box.spans[0].end), (0, 7));
+        // "é" is bytes 3..5: a start inside it moves to its start.
+        let mut accented = TextBox::filling(SlideSize::default(), "Café");
+        accented.style_range(4..5, |span, _| span.italic = Some(true));
+        assert_eq!((accented.spans[0].start, accented.spans[0].end), (3, 5));
+        assert!(
+            accented.style_at(5).italic,
+            "the end has the last letter's style"
+        );
+    }
+
+    #[test]
+    fn the_styles_in_a_range_tell_where_settings_differ() {
+        let mut text_box = TextBox::filling(SlideSize::default(), "Title\nby Author");
+        text_box.style_range(6..15, |span, _| span.font_size = Some(30));
+        let sizes = |range| {
+            text_box
+                .styles_in(range)
+                .iter()
+                .map(|style| style.font_size)
+                .collect::<Vec<_>>()
+        };
+        let base = text_box.style.font_size;
+        assert_eq!(sizes(0..15), [base, 30], "the whole box has two sizes");
+        assert_eq!(sizes(0..3), [base]);
+        assert_eq!(sizes(7..9), [30]);
+        assert_eq!(sizes(8..8), [30], "an empty range: the style there");
     }
 }

@@ -14,11 +14,17 @@
 //!
 //! Format 2 (ADR-0009, v0.4.0) has slides made of styled text boxes and a
 //! slide size per deck. Format 3 (ADR-0015) adds section labels to slides.
+//! Format 4 (ADR-0016) adds song details to decks: author, copyright and
+//! CCLI number. Format 5 (ADR-0017, ADR-0019) adds styled parts of text
+//! boxes, vertical alignment and disabled slides.
 //! Until OpenPresenter 1.0, files of an older format are not converted:
 //! they give [`FileError::OlderVersion`].
 //!
 //! Library files (`.oplib`, ADR-0008) use the same container with their own
 //! magic, `OPENPLIB`, and a [`model::Library`] as the data.
+//!
+//! Deck files (`.opd`, ADR-0020) hold one library deck to share: magic
+//! `OPENPDCK`, a [`model::LibraryDeck`] as the data.
 //!
 //! Also imports plain-text slides (a blank line starts a new slide).
 //!
@@ -28,7 +34,7 @@
 //! - Used by the operator only. The output engine never opens files
 //!   (ADR-0005).
 
-use model::{Item, Library, Presentation, SlideSize};
+use model::{Item, Library, LibraryDeck, Presentation, SlideSize};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::io::{Read, Write};
@@ -39,16 +45,23 @@ pub const EXTENSION: &str = "opp";
 
 /// The format version this build reads and writes, for both `.opp` and
 /// `.oplib` files.
-pub const FORMAT_VERSION: u16 = 3;
+pub const FORMAT_VERSION: u16 = 5;
 
 /// File extension of library files, without the dot.
 pub const LIBRARY_EXTENSION: &str = "oplib";
+
+/// File extension of deck files (one library deck, ADR-0020), without the
+/// dot.
+pub const DECK_EXTENSION: &str = "opd";
 
 /// First bytes of every `.opp` file.
 const MAGIC: &[u8; 8] = b"OPENPRES";
 
 /// First bytes of every `.oplib` file (ADR-0008).
 const LIBRARY_MAGIC: &[u8; 8] = b"OPENPLIB";
+
+/// First bytes of every `.opd` file (ADR-0020).
+const DECK_MAGIC: &[u8; 8] = b"OPENPDCK";
 
 /// Size of the fixed header before the section table.
 const HEADER_SIZE: usize = 12;
@@ -93,6 +106,9 @@ pub enum FileError {
     /// The file doesn't start like an `.oplib` file.
     #[error("this is not an OpenPresenter library (.oplib) file")]
     NotALibrary,
+    /// The file doesn't start like an `.opd` file.
+    #[error("this is not an OpenPresenter deck (.opd) file")]
+    NotADeck,
     /// The file was saved by a newer OpenPresenter.
     #[error(
         "this file was saved by a newer OpenPresenter (file format {found}); \
@@ -159,6 +175,27 @@ pub fn save_library(path: &Path, library: &Library) -> Result<(), FileError> {
 /// Opens a `.oplib` library file.
 pub fn load_library(path: &Path) -> Result<Library, FileError> {
     decode_library(&read_file(path)?)
+}
+
+/// Encodes one library deck as the bytes of a `.opd` file (ADR-0020): its
+/// title, category, slide size, fade, song details and slides.
+pub fn encode_deck(deck: &LibraryDeck) -> Result<Vec<u8>, FileError> {
+    encode_container(DECK_MAGIC, deck)
+}
+
+/// Reads a deck from the bytes of a `.opd` file.
+pub fn decode_deck(bytes: &[u8]) -> Result<LibraryDeck, FileError> {
+    decode_container(DECK_MAGIC, bytes, FileError::NotADeck)
+}
+
+/// Exports a deck to a `.opd` file, atomically like [`save`].
+pub fn save_deck(path: &Path, deck: &LibraryDeck) -> Result<(), FileError> {
+    write_atomically(path, &encode_deck(deck)?)
+}
+
+/// Opens a `.opd` deck file.
+pub fn load_deck(path: &Path) -> Result<LibraryDeck, FileError> {
+    decode_deck(&read_file(path)?)
 }
 
 /// Writes the container from ADR-0006: header, one data section (postcard,
@@ -376,7 +413,7 @@ mod tests {
                 width: 600,
                 height: 120,
             },
-            text: "Church name".into(),
+            text: "Church name\nest. 1890".into(),
             style: model::TextStyle {
                 font_family: "Montserrat".into(),
                 font_size: 48,
@@ -388,30 +425,47 @@ mod tests {
                 color: Color::rgb(0x8B, 0x5C, 0xF6),
                 alignment: TextAlignment::Justify,
                 all_caps: true,
+                vertical_alignment: model::VerticalAlignment::Bottom,
             },
             fill: Color::rgba(0, 0, 0, 0x80),
             stroke_width: 3,
             stroke_style: StrokeStyle::Dotted,
             stroke_color: Color::WHITE,
             corner_radius: 12,
+            spans: vec![model::TextSpan {
+                start: 12,
+                end: 21,
+                font_size: Some(24),
+                italic: Some(false),
+                color: Some(Color::WHITE),
+                ..Default::default()
+            }],
         }));
         slide.label = Some(model::SlideLabel {
             name: "Welcome".into(),
             color: Color::rgb(0x2E, 0xA0, 0x43),
         });
+        slide.disabled = true;
         slide
     }
 
-    /// The presentation stored in `tests/fixtures/amazing-grace-v3.opp`.
+    /// The presentation stored in `tests/fixtures/amazing-grace-v5.opp`.
     fn sample() -> Presentation {
         let size = SlideSize::STANDARD;
         let mut welcome = Item::deck("Welcome", size, vec![styled_slide(size)]);
         welcome.fade_ms = Some(1500);
+        let mut amazing_grace =
+            item_from_text("amazing-grace", AMAZING_GRACE, SlideSize::WIDESCREEN);
+        amazing_grace.info = model::DeckInfo {
+            author: "John Newton".into(),
+            copyright: "Public Domain".into(),
+            ccli_number: Some(22025),
+        };
         Presentation {
             items: vec![
                 welcome,
                 Item::divider("Sermon", Color::rgba(0x8B, 0x5C, 0xF6, 0xC0)),
-                item_from_text("amazing-grace", AMAZING_GRACE, SlideSize::WIDESCREEN),
+                amazing_grace,
             ],
         }
     }
@@ -431,7 +485,7 @@ mod tests {
     fn header_matches_adr_0006() {
         let bytes = encode(&sample()).expect("encodes");
         assert_eq!(&bytes[..8], b"OPENPRES");
-        assert_eq!(read_u16(&bytes, 8), 3, "format version");
+        assert_eq!(read_u16(&bytes, 8), 5, "format version");
         assert_eq!(read_u16(&bytes, 10), 1, "one section");
         assert_eq!(read_u16(&bytes, 12), KIND_DATA);
         assert_eq!(read_u16(&bytes, 14), ENCODING_BROTLI);
@@ -454,11 +508,11 @@ mod tests {
     }
 
     /// Files saved today must open in later versions (once 1.0 is out).
-    /// The fixture was written by format version 2 and is never regenerated.
+    /// The fixture was written by format version 5 and is never regenerated.
     #[test]
-    fn opens_the_version_3_fixture() {
+    fn opens_the_version_5_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v3.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v5.opp");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(decode(&bytes).expect("decodes"), sample());
     }
@@ -475,10 +529,10 @@ mod tests {
     #[test]
     fn rejects_newer_versions() {
         let mut bytes = encode(&sample()).expect("encodes");
-        bytes[8..10].copy_from_slice(&4u16.to_le_bytes());
+        bytes[8..10].copy_from_slice(&6u16.to_le_bytes());
         assert!(matches!(
             decode(&bytes),
-            Err(FileError::NewerVersion { found: 4 })
+            Err(FileError::NewerVersion { found: 6 })
         ));
     }
 
@@ -546,7 +600,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(folder);
     }
 
-    /// The library stored in `tests/fixtures/library-v3.oplib`.
+    /// The library stored in `tests/fixtures/library-v5.oplib`.
     fn sample_library() -> Library {
         Library {
             categories: vec!["Hymns".into(), "Empty".into()],
@@ -557,6 +611,11 @@ mod tests {
                     slide_size: SlideSize::WIDESCREEN,
                     slides: model::slides_from_text(AMAZING_GRACE, SlideSize::WIDESCREEN),
                     fade_ms: None,
+                    info: model::DeckInfo {
+                        author: "John Newton".into(),
+                        copyright: String::new(),
+                        ccli_number: None,
+                    },
                 },
                 model::LibraryDeck {
                     title: "Welcome".into(),
@@ -564,6 +623,7 @@ mod tests {
                     slide_size: SlideSize::WIDE,
                     slides: vec![styled_slide(SlideSize::WIDE)],
                     fade_ms: Some(0),
+                    info: model::DeckInfo::default(),
                 },
             ],
         }
@@ -591,16 +651,57 @@ mod tests {
     /// Library files exported today must import in later versions (once
     /// 1.0 is out).
     #[test]
-    fn opens_the_version_3_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v3.oplib");
+    fn decks_round_trip_and_are_not_confused_with_other_files() {
+        let deck = sample_library().decks[0].clone();
+        let bytes = encode_deck(&deck).expect("encodes");
+        assert_eq!(&bytes[..8], b"OPENPDCK");
+        assert_eq!(decode_deck(&bytes).expect("decodes"), deck);
+        assert!(matches!(
+            decode_deck(&encode_library(&sample_library()).expect("encodes")),
+            Err(FileError::NotADeck)
+        ));
+        assert!(matches!(
+            decode_library(&bytes),
+            Err(FileError::NotALibrary)
+        ));
+        assert!(matches!(decode(&bytes), Err(FileError::NotAPresentation)));
+    }
+
+    #[test]
+    fn opens_the_version_5_deck_fixture() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v5.opd");
+        let bytes = std::fs::read(path).expect("fixture is committed");
+        assert_eq!(
+            decode_deck(&bytes).expect("decodes"),
+            sample_library().decks[0]
+        );
+    }
+
+    #[test]
+    #[ignore = "writes tests/fixtures; run by hand for a new format version"]
+    fn write_version_5_deck_fixture() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v5.opd");
+        assert!(!path.exists(), "fixtures must never be overwritten");
+        std::fs::write(
+            path,
+            encode_deck(&sample_library().decks[0]).expect("encodes"),
+        )
+        .expect("writes");
+    }
+
+    #[test]
+    fn opens_the_version_5_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v5.oplib");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(decode_library(&bytes).expect("decodes"), sample_library());
     }
 
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_3_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v3.oplib");
+    fn write_version_5_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v5.oplib");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(path, encode_library(&sample_library()).expect("encodes")).expect("writes");
     }
@@ -609,9 +710,9 @@ mod tests {
     /// introduced (with a new file name); never overwrite an old fixture.
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_3_fixture() {
+    fn write_version_5_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v3.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v5.opp");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(path, encode(&sample()).expect("encodes")).expect("writes");
     }

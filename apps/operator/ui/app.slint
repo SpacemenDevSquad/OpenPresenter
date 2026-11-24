@@ -17,9 +17,9 @@ import { LibrarySidebar, LibraryRow, PlaylistRow } from "library.slint";
 import { ColorField } from "color.slint";
 import { LabelField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
-import { SlideEditor, Editor, EditorElement } from "editor.slint";
+import { SlideEditor, Editor, EditorElement, SelectionRect } from "editor.slint";
 
-export { LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement }
+export { LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect }
 
 export struct DisplayData {
     label: string,
@@ -162,7 +162,16 @@ export component AppWindow inherits Window {
     callback file-save();
     callback file-save-as();
     callback file-import-text();
+    // File → Import to Library → ProPresenter Library Folder… / Songs…, and
+    // File → Import Playlist → ProPresenter Playlist… (ADR-0016).
+    callback file-import-propresenter-folder();
+    callback file-import-propresenter-songs();
+    callback file-import-propresenter-playlist();
+    // File → Import to Library → OpenPresenter Deck… (ADR-0020).
+    callback file-import-deck();
     callback quit-requested();
+    // How many slides are selected in the grid.
+    in property <int> selected-slide-count;
     // A slide in the grid was clicked: its number, Shift, ⌘ (Ctrl).
     callback slide-clicked(int, bool, bool);
     // ⌘C, ⌘V, ⌘D and Delete in the Show tab, on the selected slides.
@@ -188,6 +197,7 @@ export component AppWindow inherits Window {
     callback library-open-deck(int);
     callback library-rename-deck(int);
     callback library-duplicate-deck(int);
+    callback library-export-deck(int);
     callback playlist-duplicate(int);
     callback library-change-category(int);
     callback library-delete-deck(int);
@@ -279,6 +289,18 @@ export component AppWindow inherits Window {
                     shortcut: @keys(Control + I);
                     activated => { root.file-import-text(); }
                 }
+                MenuItem {
+                    title: "OpenPresenter Deck…";
+                    activated => { root.file-import-deck(); }
+                }
+                MenuItem {
+                    title: "ProPresenter Library Folder…";
+                    activated => { root.file-import-propresenter-folder(); }
+                }
+                MenuItem {
+                    title: "ProPresenter Songs…";
+                    activated => { root.file-import-propresenter-songs(); }
+                }
                 // Placeholders: these imports come in later phases.
                 MenuItem {
                     title: "SongSelect… (coming soon)";
@@ -287,6 +309,13 @@ export component AppWindow inherits Window {
                 MenuItem {
                     title: "PowerPoint… (coming soon)";
                     enabled: false;
+                }
+            }
+            Menu {
+                title: "Import Playlist";
+                MenuItem {
+                    title: "ProPresenter Playlist…";
+                    activated => { root.file-import-propresenter-playlist(); }
                 }
             }
             MenuSeparator {}
@@ -512,6 +541,7 @@ export component AppWindow inherits Window {
                     open-deck(id) => { root.library-open-deck(id); }
                     rename-deck(id) => { root.library-rename-deck(id); }
                     duplicate-deck(id) => { root.library-duplicate-deck(id); }
+                    export-deck(id) => { root.library-export-deck(id); }
                     playlist-duplicate(index) => { root.playlist-duplicate(index); keys.focus(); }
                     change-category(id) => { root.library-change-category(id); }
                     delete-deck(id) => { root.library-delete-deck(id); }
@@ -721,6 +751,8 @@ export component AppWindow inherits Window {
                                         // Left click goes live; right-click
                                         // adds, copies, pastes or deletes.
                                         for slide[position] in item.slides: SlideMenu {
+                                            disabled: slide.disabled;
+                                            several: slide.selected && root.selected-slide-count > 1;
                                             x: Math.mod(position, grid.columns) * (grid.card-width + grid.gap);
                                             y: Math.floor(position / grid.columns) * (grid.card-height + grid.gap);
                                             width: grid.card-width;

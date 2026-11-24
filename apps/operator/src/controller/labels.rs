@@ -197,7 +197,7 @@ impl Controller {
         }
     }
 
-    fn shown_slide_mut(&mut self, index: usize) -> Option<&mut Slide> {
+    pub(super) fn shown_slide_mut(&mut self, index: usize) -> Option<&mut Slide> {
         match &mut self.viewing {
             Some((_, deck)) => deck.slides.get_mut(index),
             None => {

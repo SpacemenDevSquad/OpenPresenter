@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 5, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 6, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -29,11 +29,13 @@
 //!   keeping every row.
 //! - 5: decks have a fade time (ADR-0013); existing decks get none (the
 //!   default).
+//! - 6: decks have an author, copyright and CCLI number (ADR-0016);
+//!   existing decks get none.
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
 
-use model::{LibraryDeck, Slide, SlideSize, title_key};
+use model::{DeckInfo, LibraryDeck, Slide, SlideSize, title_key};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -42,7 +44,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 5;
+pub const SCHEMA_VERSION: u32 = 6;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -259,6 +261,16 @@ impl Database {
                 "BEGIN;
                  ALTER TABLE decks ADD COLUMN fade_ms INTEGER;
                  PRAGMA user_version = 5;
+                 COMMIT;",
+            )?;
+        }
+        if version < 6 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE decks ADD COLUMN author TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE decks ADD COLUMN copyright TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE decks ADD COLUMN ccli_number INTEGER;
+                 PRAGMA user_version = 6;
                  COMMIT;",
             )?;
         }
@@ -580,8 +592,9 @@ impl Database {
                     self.connection.execute(
                         "UPDATE decks SET title = ?1, category_id = ?2, slides = ?3,
                                 lyrics = ?4, modified = ?5, slide_width = ?6,
-                                slide_height = ?7, fade_ms = ?8
-                         WHERE id = ?9",
+                                slide_height = ?7, fade_ms = ?8, author = ?9,
+                                copyright = ?10, ccli_number = ?11
+                         WHERE id = ?12",
                         params![
                             title,
                             category_id,
@@ -591,6 +604,9 @@ impl Database {
                             deck.slide_size.width,
                             deck.slide_size.height,
                             deck.fade_ms,
+                            deck.info.author,
+                            deck.info.copyright,
+                            deck.info.ccli_number,
                             existing
                         ],
                     )?;
@@ -601,8 +617,9 @@ impl Database {
         }
         self.connection.execute(
             "INSERT INTO decks(title, title_key, category_id, slides, lyrics, modified,
-                               slide_width, slide_height, fade_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                               slide_width, slide_height, fade_ms, author, copyright,
+                               ccli_number)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 title,
                 title_key(&title),
@@ -612,7 +629,10 @@ impl Database {
                 now,
                 deck.slide_size.width,
                 deck.slide_size.height,
-                deck.fade_ms
+                deck.fade_ms,
+                deck.info.author,
+                deck.info.copyright,
+                deck.info.ccli_number
             ],
         )?;
         Ok(Added::New(self.connection.last_insert_rowid()))
@@ -635,7 +655,8 @@ impl Database {
             .connection
             .query_row(
                 "SELECT decks.title, categories.name, decks.slides,
-                        decks.slide_width, decks.slide_height, decks.fade_ms
+                        decks.slide_width, decks.slide_height, decks.fade_ms,
+                        decks.author, decks.copyright, decks.ccli_number
                  FROM decks LEFT JOIN categories ON categories.id = decks.category_id
                  WHERE decks.id = ?1",
                 [id],
@@ -649,11 +670,16 @@ impl Database {
                             height: row.get(4)?,
                         },
                         row.get::<_, Option<u32>>(5)?,
+                        DeckInfo {
+                            author: row.get(6)?,
+                            copyright: row.get(7)?,
+                            ccli_number: row.get(8)?,
+                        },
                     ))
                 },
             )
             .optional()?;
-        let Some((title, category, slides, slide_size, fade_ms)) = row else {
+        let Some((title, category, slides, slide_size, fade_ms, info)) = row else {
             return Ok(None);
         };
         Ok(Some(LibraryDeck {
@@ -662,17 +688,19 @@ impl Database {
             slide_size,
             slides: serde_json::from_str::<Vec<Slide>>(&slides)?,
             fade_ms,
+            info,
         }))
     }
 
-    /// Saves an edited deck's slides, slide size and fade time (the slide
-    /// editor saves library decks directly, ADR-0009). Its title and
-    /// category aren't changed.
+    /// Saves an edited deck's slides, slide size, fade time and song details
+    /// (the slide editor saves library decks directly, ADR-0009). Its title
+    /// and category aren't changed.
     pub fn save_deck(&self, id: DeckId, deck: &LibraryDeck) -> Result<(), DbError> {
         self.connection.execute(
             "UPDATE decks SET slides = ?1, lyrics = ?2, slide_width = ?3, slide_height = ?4,
-                              fade_ms = ?5, modified = ?6
-             WHERE id = ?7",
+                              fade_ms = ?5, modified = ?6, author = ?7, copyright = ?8,
+                              ccli_number = ?9
+             WHERE id = ?10",
             params![
                 serde_json::to_string(&deck.slides)?,
                 lyrics_of(&deck.slides),
@@ -680,6 +708,9 @@ impl Database {
                 deck.slide_size.height,
                 deck.fade_ms,
                 unix_time(),
+                deck.info.author,
+                deck.info.copyright,
+                deck.info.ccli_number,
                 id
             ],
         )?;
@@ -876,6 +907,7 @@ mod tests {
                 .map(|text| Slide::from_text(*text, SlideSize::default()))
                 .collect(),
             fade_ms: None,
+            info: DeckInfo::default(),
         }
     }
 
@@ -1228,6 +1260,7 @@ mod tests {
                             slide_size: SlideSize::default(),
                             slides,
                             fade_ms: None,
+                            info: DeckInfo::default(),
                         },
                         OnSameTitle::KeepBoth,
                     )?;
@@ -1304,12 +1337,19 @@ mod tests {
                     slide_size: SlideSize::STANDARD,
                     slides: vec![slide.clone()],
                     fade_ms: Some(800),
+                    info: DeckInfo {
+                        author: "John Newton".into(),
+                        copyright: "Public Domain".into(),
+                        ccli_number: Some(22025),
+                    },
                 },
             )
             .expect("saves");
         let stored = database.deck(id).expect("reads").expect("exists");
         assert_eq!(stored.slide_size, SlideSize::STANDARD);
         assert_eq!(stored.fade_ms, Some(800));
+        assert_eq!(stored.info.author, "John Newton");
+        assert_eq!(stored.info.ccli_number, Some(22025));
         assert_eq!(stored.title, "Deck", "the title isn't changed");
         assert_eq!(stored.slides, vec![slide]);
         assert_eq!(

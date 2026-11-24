@@ -150,6 +150,8 @@ export component ColorField inherits HorizontalLayout {
     in property <color> color;
     // Its hex code: set from Rust, and typed into.
     in-out property <string> hex;
+    // The selected elements' colors differ: the hex box says so.
+    in property <bool> mixed;
     // A color was picked on the wheel.
     callback picked(color);
     // The hex box changed (Rust applies it once it is a whole color).
@@ -181,7 +183,7 @@ export component ColorField inherits HorizontalLayout {
         // Narrow enough to fit beside the swatch in the editor's toolbar.
         min-width: 40px;
         horizontal-stretch: 1;
-        placeholder-text: "#RRGGBB";
+        placeholder-text: root.mixed ? "Multiple" : "#RRGGBB";
         text <=> root.hex;
         edited(text) => { root.hex-typed(text); }
     }

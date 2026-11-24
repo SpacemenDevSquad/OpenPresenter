@@ -16,10 +16,12 @@ use crate::previews::{self, Drawn, Purpose};
 use crate::{Editor, EditorElement};
 use model::{
     Color, Element, Outline, Rectangle, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox,
-    TextStyle,
+    TextStyle, VerticalAlignment,
 };
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
+
+mod typing;
 
 /// The smallest an element can be resized to, in slide pixels.
 const MIN_ELEMENT_SIZE: i32 = 20;
@@ -85,6 +87,17 @@ pub(super) struct EditorState {
     selected: Vec<usize>,
     /// The text box being typed into.
     typing: Option<usize>,
+    /// While typing: the caret and where the selection starts, as byte
+    /// offsets of the text (equal when nothing is selected).
+    caret: (usize, usize),
+    /// While typing: where the caret can stand in the drawn text.
+    geometry: Option<slide_render::TextGeometry>,
+    /// The last press on the typed text, to recognize double and triple
+    /// clicks and drag by words or lines.
+    last_press: Option<typing::Press>,
+    /// While the size field is being typed into: what it applies to, as
+    /// selected when typing into it began.
+    size_target: Option<SizeTarget>,
     /// The size of the slide on screen, in physical pixels.
     canvas: (u32, u32),
     /// Increases with every drawing request; older drawings are ignored.
@@ -103,6 +116,15 @@ pub(super) struct EditorState {
     font_query: String,
 }
 
+/// What a size typed into the size field applies to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SizeTarget {
+    /// Selected text (box, bytes) while typing in that box.
+    Text(usize, std::ops::Range<usize>),
+    /// The whole of these text boxes.
+    Boxes(Vec<usize>),
+}
+
 impl Default for EditorState {
     fn default() -> Self {
         Self {
@@ -110,6 +132,10 @@ impl Default for EditorState {
             source: None,
             selected: Vec::new(),
             typing: None,
+            caret: (0, 0),
+            geometry: None,
+            last_press: None,
+            size_target: None,
             canvas: (0, 0),
             serial: 0,
             fitted: Vec::new(),
@@ -303,16 +329,20 @@ impl Controller {
         }
         self.editor.selected = vec![index];
         self.editor.typing = Some(index);
+        self.editor.geometry = None;
         self.show_editor_selection();
-        self.show_editor_toolbar();
-        // Redraw without its text: the text field shows it instead.
+        // The caret starts at the end of the text; the drawing that follows
+        // brings where it can stand (ADR-0018).
+        let end = self.typed_box().map_or(0, |text_box| text_box.text.len());
+        self.set_caret(end, end);
         self.request_editor_image();
     }
 
     /// The text being typed changed.
     pub fn editor_text_edited(&mut self, index: usize, text: &str) {
         if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
-            text.clone_into(&mut text_box.text);
+            // Styled parts move with the typed text (ADR-0017).
+            text_box.set_text(text.to_string());
             self.editor_slide_changed(false);
         }
     }
@@ -407,18 +437,94 @@ impl Controller {
     /// nearest one it does, so the text never falls back to another font.
     pub fn editor_set_font(&mut self, family: &str) {
         let weights = self.font_weights(family);
-        self.change_text_style(|style| {
-            family.clone_into(&mut style.font_family);
-            if let Some(weights) = &weights {
-                style.weight = slide_render::nearest_weight(weights, style.weight);
-            }
+        let nearest = |weight: u16| {
+            weights.as_ref().map_or(weight, |weights| {
+                slide_render::nearest_weight(weights, weight)
+            })
+        };
+        self.change_text(
+            |text_box| {
+                let style = &mut text_box.style;
+                family.clone_into(&mut style.font_family);
+                style.weight = nearest(style.weight);
+                // Without a selection, the font of the whole box.
+                text_box.clear_spans(|span| {
+                    span.font_family = None;
+                    span.weight = None;
+                });
+            },
+            |span, style| {
+                span.font_family = Some(family.to_string());
+                span.weight = Some(nearest(span.weight.unwrap_or(style.weight)));
+            },
+        );
+    }
+
+    /// A font size was chosen: for the selected characters while typing
+    /// with text selected, otherwise for the whole of every selected box
+    /// (every part the same size, like the toolbar's other settings).
+    pub fn editor_set_font_size(&mut self, size: i32) {
+        let size = size.clamp(1, 10_000) as u32;
+        self.change_text(
+            |text_box| {
+                text_box.style.font_size = size;
+                text_box.clear_spans(|span| span.font_size = None);
+            },
+            |span, _| span.font_size = Some(size),
+        );
+    }
+
+    /// Typing into the size field began: the size goes to the text
+    /// selected now, even if the selection is gone by the time the field
+    /// is left (a click on the slide ends typing first).
+    pub fn editor_font_size_typing(&mut self) {
+        self.editor.size_target = Some(match self.text_selection() {
+            Some((index, range)) => SizeTarget::Text(index, range),
+            None => SizeTarget::Boxes(self.editor.selected.clone()),
         });
     }
 
-    /// The font size field changed.
-    pub fn editor_set_font_size(&mut self, size: i32) {
-        let size = size.clamp(1, 10_000) as u32;
-        self.change_text_style(|style| style.font_size = size);
+    /// The size field was left or Enter was pressed in it. Anything that
+    /// isn't a size puts the field back.
+    pub fn editor_set_font_size_text(&mut self, text: &str) {
+        let target = self.editor.size_target.take();
+        let size = match text.trim().parse::<i32>() {
+            Ok(size) if size > 0 => size.clamp(1, 10_000) as u32,
+            _ => {
+                self.show_editor_toolbar();
+                return;
+            }
+        };
+        match target {
+            // Selected text when typing began (it may be gone now).
+            Some(SizeTarget::Text(index, range)) => {
+                if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
+                    text_box.style_range(range, |span, _| span.font_size = Some(size));
+                    self.editor_slide_changed(true);
+                }
+                self.show_editor_toolbar();
+            }
+            // No text was selected: the whole of the boxes selected then.
+            Some(SizeTarget::Boxes(indices)) => self.change_text_boxes_at(&indices, |text_box| {
+                text_box.style.font_size = size;
+                text_box.clear_spans(|span| span.font_size = None);
+            }),
+            None => self.editor_set_font_size(size as i32),
+        }
+    }
+
+    /// The size field's − (−1) or + (+1). Nothing while the sizes differ.
+    pub fn editor_step_font_size(&mut self, step: i32) {
+        let size = self.ui.upgrade().and_then(|ui| {
+            ui.global::<Editor>()
+                .get_font_size_text()
+                .trim()
+                .parse::<i32>()
+                .ok()
+        });
+        if let Some(size) = size {
+            self.editor_set_font_size((size + step).max(1));
+        }
     }
 
     /// "Autosize" was ticked or unticked. Turning it off keeps the size it
@@ -446,22 +552,46 @@ impl Controller {
     /// A weight was chosen (100–900).
     pub fn editor_set_weight(&mut self, weight: i32) {
         let weight = weight.clamp(100, 900) as u16;
-        self.change_text_style(|style| style.weight = weight);
+        self.change_text(
+            |text_box| {
+                text_box.style.weight = weight;
+                text_box.clear_spans(|span| span.weight = None);
+            },
+            |span, _| span.weight = Some(weight),
+        );
     }
 
     /// The I button.
     pub fn editor_set_italic(&mut self, on: bool) {
-        self.change_text_style(|style| style.italic = on);
+        self.change_text(
+            |text_box| {
+                text_box.style.italic = on;
+                text_box.clear_spans(|span| span.italic = None);
+            },
+            |span, _| span.italic = Some(on),
+        );
     }
 
     /// The U button.
     pub fn editor_set_underline(&mut self, on: bool) {
-        self.change_text_style(|style| style.underline = on);
+        self.change_text(
+            |text_box| {
+                text_box.style.underline = on;
+                text_box.clear_spans(|span| span.underline = None);
+            },
+            |span, _| span.underline = Some(on),
+        );
     }
 
     /// The S button.
     pub fn editor_set_strikethrough(&mut self, on: bool) {
-        self.change_text_style(|style| style.strikethrough = on);
+        self.change_text(
+            |text_box| {
+                text_box.style.strikethrough = on;
+                text_box.clear_spans(|span| span.strikethrough = None);
+            },
+            |span, _| span.strikethrough = Some(on),
+        );
     }
 
     /// The "All caps" checkbox.
@@ -478,6 +608,16 @@ impl Controller {
             _ => TextAlignment::Center,
         };
         self.change_text_style(|style| style.alignment = alignment);
+    }
+
+    /// Top (0), middle (1) or bottom (2) of the box.
+    pub fn editor_set_vertical_alignment(&mut self, alignment: i32) {
+        let alignment = match alignment {
+            0 => VerticalAlignment::Top,
+            2 => VerticalAlignment::Bottom,
+            _ => VerticalAlignment::Middle,
+        };
+        self.change_text_style(|style| style.vertical_alignment = alignment);
     }
 
     /// A color picked on the color wheel.
@@ -497,7 +637,13 @@ impl Controller {
 
     fn apply_color(&mut self, target: ColorTarget, color: Color) {
         match target {
-            ColorTarget::Text => self.change_text_style(|style| style.color = color),
+            ColorTarget::Text => self.change_text(
+                |text_box| {
+                    text_box.style.color = color;
+                    text_box.clear_spans(|span| span.color = None);
+                },
+                |span, _| span.color = Some(color),
+            ),
             ColorTarget::Fill => self.change_outline(|outline| outline.fill = color),
             ColorTarget::Stroke => self.change_outline(|outline| outline.stroke_color = color),
         }
@@ -523,6 +669,45 @@ impl Controller {
     pub fn editor_set_corner_radius(&mut self, radius: i32) {
         let radius = radius.clamp(0, 10_000) as u32;
         self.change_outline(|outline| outline.corner_radius = radius);
+    }
+
+    /// The outline width field was left or Enter was pressed in it.
+    /// Anything that isn't a width puts the field back.
+    pub fn editor_set_stroke_width_text(&mut self, text: &str) {
+        match parse_count(text) {
+            Some(width) => self.editor_set_stroke_width(width),
+            None => self.show_editor_toolbar(),
+        }
+    }
+
+    /// The outline width field's arrows. Nothing while the widths differ.
+    pub fn editor_step_stroke_width(&mut self, step: i32) {
+        let width = self
+            .ui
+            .upgrade()
+            .and_then(|ui| parse_count(&ui.global::<Editor>().get_stroke_width_text()));
+        if let Some(width) = width {
+            self.editor_set_stroke_width((width + step).max(0));
+        }
+    }
+
+    /// The corner radius field was left or Enter was pressed in it.
+    pub fn editor_set_corner_radius_text(&mut self, text: &str) {
+        match parse_count(text) {
+            Some(radius) => self.editor_set_corner_radius(radius),
+            None => self.show_editor_toolbar(),
+        }
+    }
+
+    /// The corner radius field's arrows. Nothing while the radii differ.
+    pub fn editor_step_corner_radius(&mut self, step: i32) {
+        let radius = self
+            .ui
+            .upgrade()
+            .and_then(|ui| parse_count(&ui.global::<Editor>().get_corner_radius_text()));
+        if let Some(radius) = radius {
+            self.editor_set_corner_radius((radius + step).max(0));
+        }
     }
 
     /// The Deck tab's slide size ([`SlideSize::PRESETS`] index): the
@@ -575,6 +760,49 @@ impl Controller {
         self.show_editor_deck();
     }
 
+    /// The fade field's arrows: a tenth of a second down (-1) or up (1),
+    /// between 0 and the longest fade.
+    pub fn editor_step_deck_fade(&mut self, step: i32) {
+        let current = match (&self.viewing, self.editor_deck_index()) {
+            (Some((_, deck)), _) => deck.fade_ms,
+            (None, Some(item)) => self.presentation.items[item].fade_ms,
+            (None, None) => return,
+        }
+        .unwrap_or(model::DEFAULT_FADE_MS);
+        let fade = stepped_fade(current, step);
+        self.editor_set_deck_fade(&super::deck_defaults::format_seconds(fade));
+    }
+
+    /// A song detail was typed into the Deck tab: 0 author, 1 copyright,
+    /// 2 CCLI number (anything that isn't a number clears it).
+    pub fn editor_set_deck_info(&mut self, field: i32, text: &str) {
+        let text = text.trim();
+        let Some(info) = self.editor_deck_info_mut() else {
+            return;
+        };
+        let mut changed = info.clone();
+        match field {
+            0 => changed.author = text.to_string(),
+            1 => changed.copyright = text.to_string(),
+            2 => changed.ccli_number = text.parse().ok().filter(|number| *number > 0),
+            _ => return,
+        }
+        if *info != changed {
+            *info = changed;
+            self.save_edits();
+        }
+        self.show_editor_deck();
+    }
+
+    /// The edited deck's song details, to change them.
+    fn editor_deck_info_mut(&mut self) -> Option<&mut model::DeckInfo> {
+        let item = self.editor_deck_index();
+        match &mut self.viewing {
+            Some((_, deck)) => Some(&mut deck.info),
+            None => Some(&mut self.presentation.items.get_mut(item?)?.info),
+        }
+    }
+
     // ---------------------------------------------------------------------
     // Drawing finished
     // ---------------------------------------------------------------------
@@ -585,6 +813,12 @@ impl Controller {
             return;
         }
         self.editor.fitted = drawn.fitted_sizes;
+        if let Some((index, geometry)) = drawn.geometry
+            && Some(index) == self.editor.typing
+        {
+            self.editor.geometry = Some(geometry);
+            self.show_caret();
+        }
         if let Some(ui) = self.ui.upgrade() {
             let editor = ui.global::<Editor>();
             editor.set_image(to_slint_image(&drawn.image));
@@ -757,7 +991,7 @@ impl Controller {
             },
             slide,
             slide_size: size,
-            hidden_box: None,
+            caret_box: None,
             width: THUMBNAIL_SIZE.0,
             height: THUMBNAIL_SIZE.1,
         });
@@ -781,7 +1015,7 @@ impl Controller {
             },
             slide,
             slide_size: self.editor_slide_size(),
-            hidden_box: self.editor.typing,
+            caret_box: self.editor.typing,
             width,
             height,
         });
@@ -790,20 +1024,52 @@ impl Controller {
     /// Ends typing, saving what was typed.
     fn end_typing(&mut self) {
         if self.editor.typing.take().is_some() {
+            self.editor.geometry = None;
+            self.show_caret();
             self.editor_slide_changed(true);
         }
     }
 
     /// Changes the style of every selected text box and saves at once.
     fn change_text_style(&mut self, change: impl Fn(&mut TextStyle)) {
+        self.change_text_boxes(|text_box| change(&mut text_box.style));
+    }
+
+    /// Changes a text setting: for the selected characters while typing
+    /// with text selected (`part`, ADR-0018), otherwise for the whole of
+    /// every selected text box (`whole`). Saves at once.
+    fn change_text(
+        &mut self,
+        whole: impl Fn(&mut TextBox),
+        part: impl Fn(&mut model::TextSpan, &TextStyle),
+    ) {
+        let Some((index, range)) = self.text_selection() else {
+            self.change_text_boxes(whole);
+            return;
+        };
+        if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
+            text_box.style_range(range, part);
+            self.editor_slide_changed(true);
+            self.show_editor_toolbar();
+        }
+    }
+
+    /// Changes every selected text box and saves at once.
+    fn change_text_boxes(&mut self, change: impl Fn(&mut TextBox)) {
         let selected = self.editor.selected.clone();
+        self.change_text_boxes_at(&selected, change);
+    }
+
+    /// Changes the text boxes at `indices` and saves at once.
+    fn change_text_boxes_at(&mut self, indices: &[usize], change: impl Fn(&mut TextBox)) {
+        let selected = indices.to_vec();
         let Some(slide) = self.editor_slide_mut() else {
             return;
         };
         let mut changed = false;
         for index in selected {
             if let Some(Element::Text(text_box)) = slide.elements.get_mut(index) {
-                change(&mut text_box.style);
+                change(text_box);
                 changed = true;
             }
         }
@@ -898,6 +1164,7 @@ impl Controller {
             row.italic = style.italic;
             row.color = to_slint_color(style.color);
             row.alignment = alignment_index(style.alignment);
+            row.vertical_alignment = vertical_alignment_index(style.vertical_alignment);
         }
         row
     }
@@ -908,14 +1175,37 @@ impl Controller {
             return;
         };
         let editor = ui.global::<Editor>();
-        let (title, size, fade) = match (&self.viewing, self.editor_deck_index()) {
-            (Some((_, deck)), _) => (deck.title.clone(), deck.slide_size, deck.fade_ms),
+        let (title, size, fade, info) = match (&self.viewing, self.editor_deck_index()) {
+            (Some((_, deck)), _) => (
+                deck.title.clone(),
+                deck.slide_size,
+                deck.fade_ms,
+                deck.info.clone(),
+            ),
             (None, Some(item)) => {
                 let item = &self.presentation.items[item];
-                (item.title.clone(), item.slide_size, item.fade_ms)
+                (
+                    item.title.clone(),
+                    item.slide_size,
+                    item.fade_ms,
+                    item.info.clone(),
+                )
             }
-            (None, None) => (String::new(), SlideSize::default(), None),
+            (None, None) => (
+                String::new(),
+                SlideSize::default(),
+                None,
+                model::DeckInfo::default(),
+            ),
         };
+        editor.set_deck_author(info.author.into());
+        editor.set_deck_copyright(info.copyright.into());
+        editor.set_deck_ccli(
+            info.ccli_number
+                .map(|number| number.to_string())
+                .unwrap_or_default()
+                .into(),
+        );
         editor.set_deck_title(title.into());
         editor.set_slide_size_index(super::deck_defaults::preset_index(size));
         let fade = fade
@@ -953,8 +1243,19 @@ impl Controller {
         editor.set_selected_kind(kind);
 
         if kind == 0 {
-            let style = |text: &(usize, &TextBox)| text.1.style.clone();
-            let family = common(texts.iter().map(|text| style(text).font_family));
+            // Every style used: while typing with text selected, the
+            // selected text's (the toolbar changes only it); otherwise
+            // every styled part of every selected box. A setting that
+            // differs shows as "Multiple".
+            let selection = self.text_selection();
+            let styles: Vec<TextStyle> = texts
+                .iter()
+                .flat_map(|(index, text_box)| match &selection {
+                    Some((typed, range)) if typed == index => text_box.styles_in(range.clone()),
+                    _ => text_box.styles_in(0..text_box.text.len()),
+                })
+                .collect();
+            let family = common(styles.iter().map(|style| style.font_family.clone()));
             match &family {
                 Some(family) => {
                     editor.set_font_family(family.clone().into());
@@ -962,11 +1263,11 @@ impl Controller {
                 }
                 None => {
                     mixed.push("font");
-                    editor.set_font_family("Mixed".into());
+                    editor.set_font_family(MULTIPLE.into());
                     editor.set_font_missing(false);
                 }
             }
-            let autosize = common(texts.iter().map(|text| style(text).autosize));
+            let autosize = common(texts.iter().map(|text| text.1.style.autosize));
             let shown_size = |(index, text_box): &(usize, &TextBox)| {
                 if text_box.style.autosize {
                     self.editor
@@ -979,16 +1280,21 @@ impl Controller {
                     text_box.style.font_size
                 }
             };
-            let size = common(texts.iter().map(shown_size));
+            let size = if texts.iter().any(|text| text.1.style.autosize) {
+                common(texts.iter().map(shown_size))
+            } else {
+                common(styles.iter().map(|style| style.font_size))
+            };
             if size.is_none() {
                 mixed.push("size");
             }
-            editor.set_font_size(size.unwrap_or_else(|| shown_size(&texts[0])) as i32);
+            // Empty shows the field's "Multiple" hint.
+            editor.set_font_size_text(size.map(|size| size.to_string()).unwrap_or_default().into());
             if autosize.is_none() {
                 mixed.push("autosize");
             }
             editor.set_autosize(autosize.unwrap_or(false));
-            let weight = common(texts.iter().map(|text| style(text).weight));
+            let weight = common(styles.iter().map(|style| style.weight));
             if weight.is_none() {
                 mixed.push("weight");
             }
@@ -1014,33 +1320,39 @@ impl Controller {
             };
             editor.set_italic(flag(
                 "italic",
-                common(texts.iter().map(|text| style(text).italic)),
+                common(styles.iter().map(|style| style.italic)),
                 &mut mixed,
             ));
             editor.set_underline(flag(
                 "underline",
-                common(texts.iter().map(|text| style(text).underline)),
+                common(styles.iter().map(|style| style.underline)),
                 &mut mixed,
             ));
             editor.set_strikethrough(flag(
                 "strikethrough",
-                common(texts.iter().map(|text| style(text).strikethrough)),
+                common(styles.iter().map(|style| style.strikethrough)),
                 &mut mixed,
             ));
             editor.set_all_caps(flag(
                 "all caps",
-                common(texts.iter().map(|text| style(text).all_caps)),
+                common(texts.iter().map(|text| text.1.style.all_caps)),
                 &mut mixed,
             ));
-            let alignment = common(texts.iter().map(|text| style(text).alignment));
+            let alignment = common(texts.iter().map(|text| text.1.style.alignment));
             if alignment.is_none() {
                 mixed.push("alignment");
             }
             editor.set_alignment(alignment.map_or(-1, alignment_index));
-            let color = common(texts.iter().map(|text| style(text).color));
+            let vertical = common(texts.iter().map(|text| text.1.style.vertical_alignment));
+            if vertical.is_none() {
+                mixed.push("vertical alignment");
+            }
+            editor.set_vertical_alignment(vertical.map_or(-1, vertical_alignment_index));
+            let color = common(styles.iter().map(|style| style.color));
             if color.is_none() {
                 mixed.push("text color");
             }
+            editor.set_text_color_mixed(color.is_none());
             show_color(color, |color, hex| {
                 editor.set_text_color(color);
                 editor.set_text_color_hex(hex);
@@ -1056,6 +1368,7 @@ impl Controller {
             if fill.is_none() {
                 mixed.push("fill");
             }
+            editor.set_fill_mixed(fill.is_none());
             show_color(fill, |color, hex| {
                 editor.set_fill_color(color);
                 editor.set_fill_hex(hex);
@@ -1064,7 +1377,13 @@ impl Controller {
             if width.is_none() {
                 mixed.push("outline width");
             }
-            editor.set_stroke_width(width.unwrap_or(outlines[0].stroke_width) as i32);
+            // Empty shows the field's "Multiple" hint.
+            editor.set_stroke_width_text(
+                width
+                    .map(|width| width.to_string())
+                    .unwrap_or_default()
+                    .into(),
+            );
             let style = common(outlines.iter().map(|outline| outline.stroke_style));
             if style.is_none() {
                 mixed.push("outline style");
@@ -1078,6 +1397,7 @@ impl Controller {
             if stroke_color.is_none() {
                 mixed.push("outline color");
             }
+            editor.set_stroke_color_mixed(stroke_color.is_none());
             show_color(stroke_color, |color, hex| {
                 editor.set_stroke_color(color);
                 editor.set_stroke_hex(hex);
@@ -1086,7 +1406,12 @@ impl Controller {
             if radius.is_none() {
                 mixed.push("corner radius");
             }
-            editor.set_corner_radius(radius.unwrap_or(outlines[0].corner_radius) as i32);
+            editor.set_corner_radius_text(
+                radius
+                    .map(|radius| radius.to_string())
+                    .unwrap_or_default()
+                    .into(),
+            );
         }
 
         editor.set_mixed_note(if mixed.is_empty() {
@@ -1233,6 +1558,21 @@ impl Controller {
 }
 
 /// The value every item has, or `None` if they differ (or there are none).
+/// A fade of `milliseconds` stepped by `step` tenths of a second (from the
+/// nearest tenth), kept between none and the longest fade.
+fn stepped_fade(milliseconds: u32, step: i32) -> u32 {
+    let tenths = i64::from((milliseconds + 50) / 100) + i64::from(step);
+    (tenths * 100).clamp(0, i64::from(model::MAX_FADE_MS)) as u32
+}
+
+/// A whole number of 0 or more typed into a field.
+fn parse_count(text: &str) -> Option<i32> {
+    text.trim().parse::<i32>().ok().filter(|count| *count >= 0)
+}
+
+/// What a field shows when the selection's values differ.
+const MULTIPLE: &str = "Multiple";
+
 fn common<T: PartialEq>(mut values: impl Iterator<Item = T>) -> Option<T> {
     let first = values.next()?;
     values.all(|value| value == first).then_some(first)
@@ -1341,6 +1681,14 @@ fn alignment_index(alignment: TextAlignment) -> i32 {
     }
 }
 
+fn vertical_alignment_index(alignment: VerticalAlignment) -> i32 {
+    match alignment {
+        VerticalAlignment::Top => 0,
+        VerticalAlignment::Middle => 1,
+        VerticalAlignment::Bottom => 2,
+    }
+}
+
 /// A model color as a Slint color.
 pub(super) fn to_slint_color(color: Color) -> slint::Color {
     slint::Color::from_argb_u8(color.alpha, color.red, color.green, color.blue)
@@ -1362,11 +1710,33 @@ mod tests {
     }
 
     #[test]
+    fn number_fields_step_and_parse() {
+        assert_eq!(stepped_fade(500, 1), 600);
+        assert_eq!(stepped_fade(500, -1), 400);
+        assert_eq!(stepped_fade(540, 1), 600, "from the nearest tenth");
+        assert_eq!(stepped_fade(0, -1), 0);
+        assert_eq!(stepped_fade(model::MAX_FADE_MS, 1), model::MAX_FADE_MS);
+        assert_eq!(parse_count(" 12 "), Some(12));
+        assert_eq!(parse_count("-3"), None);
+        assert_eq!(parse_count(""), None, "empty: Multiple, nothing typed");
+    }
+
+    #[test]
     fn alignment_indexes_match_the_toolbar() {
         assert_eq!(alignment_index(TextAlignment::Left), 0);
         assert_eq!(alignment_index(TextAlignment::Center), 1);
         assert_eq!(alignment_index(TextAlignment::Right), 2);
         assert_eq!(alignment_index(TextAlignment::Justify), 3);
+        for (index, alignment) in [
+            VerticalAlignment::Top,
+            VerticalAlignment::Middle,
+            VerticalAlignment::Bottom,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(vertical_alignment_index(alignment), index as i32);
+        }
     }
 
     fn rectangles(count: usize) -> Vec<Element> {

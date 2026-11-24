@@ -18,6 +18,7 @@
 
 mod connection;
 mod controller;
+mod drops;
 #[cfg(target_os = "macos")]
 mod macos;
 mod previews;
@@ -41,7 +42,7 @@ mod ui {
 }
 use ui::{
     AppWindow, CategoryRow, ConnectionState, DisplayData, Editor, EditorElement, ItemData,
-    LibraryRow, PlaylistRow, SlideData,
+    LibraryRow, PlaylistRow, SelectionRect, SlideData,
 };
 
 use anyhow::Context;
@@ -77,6 +78,20 @@ pub(crate) fn with_controller(action: impl FnOnce(&mut Controller)) {
             action(controller);
         }
     });
+}
+
+/// Runs `action` with the controller unless it is already in use (for
+/// example while it shows a dialog). Returns false if it was in use.
+pub(crate) fn try_with_controller(action: impl FnOnce(&mut Controller)) -> bool {
+    CONTROLLER.with(|cell| match cell.try_borrow_mut() {
+        Ok(mut controller) => {
+            if let Some(controller) = controller.as_mut() {
+                action(controller);
+            }
+            true
+        }
+        Err(_) => false,
+    })
 }
 
 fn main() -> ExitCode {
@@ -194,6 +209,15 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
         })
     });
     ui.on_file_import_text(|| with_controller(|c| c.file_import_text()));
+    ui.on_file_import_propresenter_folder(|| {
+        with_controller(|c| c.file_import_propresenter_folder())
+    });
+    ui.on_file_import_propresenter_songs(|| {
+        with_controller(|c| c.file_import_propresenter_songs())
+    });
+    ui.on_file_import_propresenter_playlist(|| {
+        with_controller(|c| c.file_import_propresenter_playlist())
+    });
     ui.on_library_toggle(|| with_controller(|c| c.toggle_library()));
     ui.on_library_searched(|query| with_controller(|c| c.library_searched(&query)));
     ui.on_library_filter_changed(|index| {
@@ -203,6 +227,8 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_library_open_deck(|id| with_controller(|c| c.open_library_deck(i64::from(id))));
     ui.on_library_rename_deck(|id| with_controller(|c| c.rename_library_deck(i64::from(id))));
     ui.on_library_duplicate_deck(|id| with_controller(|c| c.duplicate_library_deck(i64::from(id))));
+    ui.on_library_export_deck(|id| with_controller(|c| c.export_library_deck(i64::from(id))));
+    ui.on_file_import_deck(|| with_controller(|c| c.file_import_deck()));
     ui.on_playlist_duplicate(|index| {
         with_controller(|c| c.duplicate_playlist_item(usize::try_from(index).unwrap_or_default()))
     });
@@ -297,6 +323,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
             let _ = slint::quit_event_loop();
         }
     });
+    drops::watch(ui.window());
     ui.window().on_close_requested(|| {
         let mut quit = false;
         with_controller(|c| quit = c.quit());
@@ -371,6 +398,9 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_set_slide_label_color(|color| with_controller(|c| c.editor_set_label_color(color)));
     editor.on_set_slide_label_hex(|hex| with_controller(|c| c.editor_set_label_hex(&hex)));
     editor.on_set_deck_fade(|text| with_controller(|c| c.editor_set_deck_fade(&text)));
+    editor.on_step_deck_fade(|step| with_controller(|c| c.editor_step_deck_fade(step)));
+    editor
+        .on_set_deck_info(|field, text| with_controller(|c| c.editor_set_deck_info(field, &text)));
     editor.on_move_element(|element, x, y| {
         with_controller(|c| c.editor_move_element(index(element), x, y))
     });
@@ -392,13 +422,25 @@ fn wire_editor(ui: &AppWindow) {
     });
     editor.on_search_fonts(|query| with_controller(|c| c.editor_search_fonts(&query)));
     editor.on_set_font(|family| with_controller(|c| c.editor_set_font(&family)));
-    editor.on_set_font_size(|size| with_controller(|c| c.editor_set_font_size(size)));
+    editor.on_set_font_size_text(|text| with_controller(|c| c.editor_set_font_size_text(&text)));
+    editor.on_font_size_typing(|| with_controller(|c| c.editor_font_size_typing()));
+    editor.on_step_font_size(|step| with_controller(|c| c.editor_step_font_size(step)));
     editor.on_set_autosize(|on| with_controller(|c| c.editor_set_autosize(on)));
     editor.on_set_weight(|weight| with_controller(|c| c.editor_set_weight(weight)));
     editor.on_set_italic(|on| with_controller(|c| c.editor_set_italic(on)));
     editor.on_set_underline(|on| with_controller(|c| c.editor_set_underline(on)));
     editor.on_set_strikethrough(|on| with_controller(|c| c.editor_set_strikethrough(on)));
     editor.on_set_alignment(|alignment| with_controller(|c| c.editor_set_alignment(alignment)));
+    editor.on_caret_changed(|cursor, anchor| {
+        with_controller(|c| c.editor_caret_changed(cursor, anchor))
+    });
+    editor.on_caret_key(|key, extend| with_controller(|c| c.editor_caret_key(key, extend)));
+    editor.on_caret_press(|x, y, extend| with_controller(|c| c.editor_caret_press(x, y, extend)));
+    editor.on_caret_drag(|x, y| with_controller(|c| c.editor_caret_drag(x, y)));
+    editor.on_style_shortcut(|shortcut| with_controller(|c| c.editor_style_shortcut(shortcut)));
+    editor.on_set_vertical_alignment(|alignment| {
+        with_controller(|c| c.editor_set_vertical_alignment(alignment))
+    });
     editor.on_set_color(|target, color| {
         if let Some(target) = ColorTarget::from_index(target) {
             with_controller(|c| c.editor_set_color(target, color));
@@ -409,9 +451,15 @@ fn wire_editor(ui: &AppWindow) {
             with_controller(|c| c.editor_set_color_hex(target, &hex));
         }
     });
-    editor.on_set_stroke_width(|width| with_controller(|c| c.editor_set_stroke_width(width)));
+    editor.on_set_stroke_width_text(|text| {
+        with_controller(|c| c.editor_set_stroke_width_text(&text))
+    });
+    editor.on_step_stroke_width(|step| with_controller(|c| c.editor_step_stroke_width(step)));
     editor.on_set_stroke_style(|style| with_controller(|c| c.editor_set_stroke_style(style)));
-    editor.on_set_corner_radius(|radius| with_controller(|c| c.editor_set_corner_radius(radius)));
+    editor.on_set_corner_radius_text(|text| {
+        with_controller(|c| c.editor_set_corner_radius_text(&text))
+    });
+    editor.on_step_corner_radius(|step| with_controller(|c| c.editor_step_corner_radius(step)));
     editor.on_set_slide_size(|preset| with_controller(|c| c.editor_set_slide_size(index(preset))));
 }
 

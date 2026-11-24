@@ -212,6 +212,67 @@ impl Controller {
         );
     }
 
+    /// Right-click → Export…: saves the deck as a `.opd` file (ADR-0020),
+    /// named after it.
+    pub fn export_library_deck(&mut self, id: DeckId) {
+        let Some(deck) = self.read_deck(id) else {
+            return;
+        };
+        let Some(mut path) = rfd::FileDialog::new()
+            .set_title("Export deck")
+            .add_filter("OpenPresenter deck", &[presentation_file::DECK_EXTENSION])
+            .set_file_name(format!(
+                "{}.{}",
+                file_name_safe(&deck.title),
+                presentation_file::DECK_EXTENSION
+            ))
+            .save_file()
+        else {
+            return;
+        };
+        if path
+            .extension()
+            .is_none_or(|extension| extension != presentation_file::DECK_EXTENSION)
+        {
+            path.set_extension(presentation_file::DECK_EXTENSION);
+        }
+        match presentation_file::save_deck(&path, &deck) {
+            Ok(()) => {
+                tracing::info!(file = %path.display(), title = %deck.title, "exported a deck")
+            }
+            Err(error) => show_error("Couldn't export the deck", &error.to_string()),
+        }
+    }
+
+    /// File → Import to Library → OpenPresenter Deck…: adds `.opd` files to
+    /// the library, after choosing a category.
+    pub fn file_import_deck(&mut self) {
+        let Some(paths) = rfd::FileDialog::new()
+            .set_title("Import OpenPresenter decks")
+            .add_filter("OpenPresenter deck", &[presentation_file::DECK_EXTENSION])
+            .pick_files()
+        else {
+            return;
+        };
+        self.import_deck_files(paths);
+    }
+
+    /// Adds `.opd` files to the library, after choosing a category (Overwrite
+    /// / Keep both / Skip for titles that exist).
+    pub(super) fn import_deck_files(&mut self, paths: Vec<std::path::PathBuf>) {
+        let mut decks = Vec::new();
+        for path in paths {
+            match presentation_file::load_deck(&path) {
+                Ok(deck) => decks.push(deck),
+                Err(error) => show_error(
+                    "Couldn't import the deck",
+                    &format!("{}: {error}", path.display()),
+                ),
+            }
+        }
+        self.ask_category_and_add(decks);
+    }
+
     /// Right-click → Delete….
     pub fn delete_library_deck(&mut self, id: DeckId) {
         let Some(deck) = self.read_deck(id) else {
@@ -250,6 +311,11 @@ impl Controller {
         else {
             return;
         };
+        self.import_text_files(paths);
+    }
+
+    /// Imports text files as library decks, after choosing a category.
+    pub(super) fn import_text_files(&mut self, paths: Vec<std::path::PathBuf>) {
         let mut decks = Vec::new();
         // New decks start with the defaults from Settings → Deck.
         let defaults = self.deck_defaults();
@@ -265,6 +331,7 @@ impl Controller {
                     slide_size: defaults.slide_size,
                     slides: item.slides,
                     fade_ms: Some(defaults.fade_ms),
+                    info: Default::default(),
                 }),
                 Err(error) => show_error("Couldn't import the file", &error.to_string()),
             }
@@ -288,7 +355,7 @@ impl Controller {
         }
     }
 
-    fn ask_category_and_add(&mut self, decks: Vec<LibraryDeck>) {
+    pub(super) fn ask_category_and_add(&mut self, decks: Vec<LibraryDeck>) {
         if decks.is_empty() || self.database().is_none() {
             if let Err(message) = &self.database {
                 show_error("The library isn't available", message);
@@ -858,9 +925,30 @@ pub(super) fn plural(count: u32, noun: &str) -> String {
     }
 }
 
+/// `title` as a file name: characters that file systems refuse become
+/// dashes.
+fn file_name_safe(title: &str) -> String {
+    let name: String = title
+        .trim()
+        .chars()
+        .map(|c| {
+            if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() {
+                '-'
+            } else {
+                c
+            }
+        })
+        .collect();
+    if name.is_empty() {
+        "Deck".to_string()
+    } else {
+        name
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::plural;
+    use super::{file_name_safe, plural};
 
     #[test]
     fn plurals() {
@@ -869,5 +957,15 @@ mod tests {
         assert_eq!(plural(2, "category"), "2 categories");
         assert_eq!(plural(1, "category"), "1 category");
         assert_eq!(plural(5, "match"), "5 matches");
+    }
+
+    #[test]
+    fn deck_titles_become_safe_file_names() {
+        assert_eq!(file_name_safe("Amazing Grace"), "Amazing Grace");
+        assert_eq!(
+            file_name_safe("Psalm 90 / Satisfy: Us?"),
+            "Psalm 90 - Satisfy- Us-"
+        );
+        assert_eq!(file_name_safe("  "), "Deck");
     }
 }

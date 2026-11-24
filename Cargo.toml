@@ -26,6 +26,7 @@ slide-render = { path = "crates/slide-render" }
 database = { path = "crates/database" }
 ipc = { path = "crates/ipc" }
 presentation-file = { path = "crates/presentation-file" }
+import-propresenter = { path = "crates/import-propresenter" }
 
 # Text layout and drawing (slide-render). No fontconfig: we only use our
 # bundled font, so there is no system font scan at startup. See ADR-0002.
@@ -62,6 +63,16 @@ rfd = "0.18"
 # .opp presentation files (ADR-0006)
 postcard = { version = "1", default-features = false, features = ["use-std"] }
 brotli = "9"
+
+# ProPresenter 7 import (ADR-0016): its files are protocol buffers, and a
+# .proplaylist is a zip archive. Only reading is needed; no protoc at build
+# time (the few messages we read are written out by hand).
+prost = { version = "0.14", default-features = false, features = ["std", "derive"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+# zip's inflate backend: miniz_oxide, which Slint already brings in. (zip's
+# zlib-rs backend would switch flate2's backend for the whole workspace and
+# change the bytes of PNGs that other crates write.)
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 # The local database (ADR-0008). `bundled` compiles SQLite (with full-text
 # search) into the app, so every OS gets the same version.
@@ -102,3 +113,7 @@ undocumented_unsafe_blocks = "warn"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+# Leave out the symbol names (they only help read crash reports): about
+# 6 MB smaller, nothing changes for users. Installers that want readable
+# crash reports keep the symbols aside (Phase 12).
+strip = true
