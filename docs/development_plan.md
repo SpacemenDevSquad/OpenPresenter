@@ -14,7 +14,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 6 — ProPresenter import**
+## Current phase: **Phase 7 — SongSelect import**
 
 ---
 
@@ -271,19 +271,20 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - *Added by the owner:* **deck files (`.opd`)**: export from the library, import from the File menu or by dropping (ADR-0020).
 - **Library:** File → Import to Library → ProPresenter Library Folder… and ProPresenter Songs…; report what could not be imported
 - *Added by the owner:* **playlists:** File → Import Playlist → ProPresenter Playlist… opens a `.proplaylist` in place of the open playlist (headers become dividers)
-- *Added by the owner:* **drag and drop:** drop `.pro` files, library folders, `.proplaylist`, `.opp` or `.txt` files on the window and each is handled as its menu item would
-- Snapshot tests using real sample `.pro` and `.proplaylist` files (provided by the project owner later in this phase)
+- *Added by the owner:* **drag and drop:** drop `.pro` files, library folders, `.proplaylist`, `.opp`, `.opd` or `.txt` files on the window and each is handled as its menu item would
+- Tests against real sample `.pro` and `.proplaylist` files: the owner's samples are copyrighted, so they stay off the repository and run when `OPENPRESENTER_PROPRESENTER_SAMPLES` names their folder; the committed tests build ProPresenter files in code
+- *Added by the owner:* the bundled fonts are **one folder shared by both programs** (ADR-0021), and release builds **strip symbols**
 
-**Out of scope:** Importing ProPresenter styling and media.
+**Out of scope:** Importing ProPresenter media, shadows, letter outlines and line spacing (reported when found).
 
 **Done when**
-- [ ] The church's real library imports with every song's text intact
-- [ ] A real ProPresenter playlist imports with its songs, in order, with headers as dividers
-- [ ] Unsupported content is reported clearly, never silently dropped. *Automated with files made in code; to confirm with real files.*
-- [ ] Dropping songs, a library folder or a playlist on the window imports them
-- [ ] Tagged `v0.6.0`
+- [x] The church's real library imports with every song's text intact. *The owner's 8 sample songs, through the importer and in the app.*
+- [x] A real ProPresenter playlist imports with its songs, in order, with headers as dividers
+- [x] Unsupported content is reported clearly, never silently dropped. *Automated with files made in code; the owner's files had nothing unsupported.*
+- [x] Dropping songs, a library folder or a playlist on the window imports them. *Tried by the owner on macOS.*
+- [x] Tagged `v0.6.0` (pre-release, tagged by the owner when this phase is merged)
 
-*2026-11-24: the owner's sample song and playlist (8 real songs, 4 headers; copyrighted, so kept off the repository) import through `import-propresenter` with all text, groups, colors, arrangements and headers, and nothing reported missing. To repeat: set `OPENPRESENTER_PROPRESENTER_SAMPLES` to a folder of `.pro`/`.proplaylist` files and run `cargo test -p import-propresenter`. Not yet tried through the app.*
+*The owner's sample song and playlist (8 real songs, 4 headers; copyrighted, so kept off the repository) import with all text, styling, groups, colors, arrangements and headers, and nothing reported missing. To repeat: set `OPENPRESENTER_PROPRESENTER_SAMPLES` to a folder of `.pro`/`.proplaylist` files and run `cargo test -p import-propresenter`. The owner tried every Phase 6 feature by hand on macOS (M1 Pro); pre-release testing was on macOS only (see Releases and testing).*
 
 ---
 

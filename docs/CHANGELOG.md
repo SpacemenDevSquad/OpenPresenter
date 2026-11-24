@@ -6,23 +6,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Added — Phase 6: ProPresenter import (in progress)
-- **File → Import to Library → ProPresenter Library Folder… / ProPresenter Songs…** import ProPresenter 7 songs: text, groups as slide labels (with colors), the arrangement's slide order, and author, copyright and CCLI number. What can't be imported (media, missing songs) is listed (ADR-0016).
-- **File → Import Playlist → ProPresenter Playlist…** opens a `.proplaylist` in place of the open playlist; headers become dividers.
-- **Drop files on the window:** ProPresenter songs and folders, `.proplaylist`, `.opp` and `.txt` files are each handled as their menu item would.
+## [0.6.0] — 2026-11-24 — Phase 6: ProPresenter import (pre-release)
+
+Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built, with real ProPresenter files. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+### Added
+- **ProPresenter import** (ADR-0016, ADR-0017):
+  - **Library:** File → Import to Library → ProPresenter Library Folder… / ProPresenter Songs….
+  - **Playlists:** File → Import Playlist → ProPresenter Playlist… opens a `.proplaylist` in place of the open playlist, with headers as dividers.
+  - **What comes over:** each slide's text with its layout and styling (positions, fonts, sizes, colors, ALL CAPS, backgrounds and outlines, parts styled differently), groups as colored slide labels, the arrangement's order, author/copyright/CCLI number, and disabled slides.
+  - **Decks** take ProPresenter's slide shape.
+  - **Not imported, and listed:** media, shadows, letter outlines and line spacing.
+- **Every imported label has a color:** a group without one takes the color of a same-named group in the song or import, else violet, blue, red and green in turn, never matching the section next to it.
+- **Drop files on the window** (ADR-0016): ProPresenter songs and folders, `.proplaylist`, `.opp`, `.opd` and `.txt` files are each handled as their menu item would.
+- **Deck files (`.opd`)** (ADR-0020): right-click a library deck → Export…; File → Import to Library → OpenPresenter Deck…, or drop them on the window.
 - **Song details** on decks (author, copyright, CCLI number), in the editor's Deck tab.
-- **ProPresenter imports keep the layout and styling** (ADR-0017): each text box's position, font, size, color, weight, italic, underline, strikethrough, alignment, ALL CAPS, background and outline, and parts styled differently (a smaller author line). Decks take ProPresenter's slide shape. Shadows, letter outlines, line spacing and rotation are listed as not imported yet.
-- The editor's number fields (Size, outline Width, Corners and the Deck tab's Fade) share one style: typed values apply on Enter or when the field is left, up/down arrows at the side step them (Fade by 0.1 s), and they say "Multiple" when the selected elements differ.
-- Release builds leave out symbol names (`strip = true`): the programs are 31.2 MB and 9.0 MB on Apple Silicon.
-- The bundled fonts are one folder both programs share instead of a copy inside each (ADR-0021): the app is about 10 MB smaller (about 50 MB installed on Apple Silicon).
-- **Deck files (`.opd`)** (ADR-0020): right-click a library deck → Export…; File → Import to Library → OpenPresenter Deck… (or drop `.opd` files on the window) adds them to the library.
-- **Disabled slides** (ADR-0019): right-click → Disable Slide(s) / Enable Slide(s). Disabled slides are dimmed with a crossed-out eye, can't be clicked live, and Next/Previous skip them. ProPresenter's disabled slides import disabled.
-- **Every imported label has a color:** a group without one takes the color of a same-named group in the song or import, else the next of violet, blue, red, green, never matching the section next to it.
-- **Styled parts of text boxes** (a box can mix sizes, fonts and colors) and **vertical alignment** (Top / Middle / Bottom, in the editor's Layout section).
-- **Type on the styled text** (ADR-0018): while typing, the box looks exactly as it will on screen, with a caret and selection drawn on it. Select characters (drag, Shift-click, double-click a word) and the toolbar's font, size, weight, I/U/S and color change only them; ⌘B, ⌘I and ⌘U toggle bold, italic and underline; a double-click selects a word, a triple-click a line. With nothing selected, the toolbar styles the whole box, and fields show "Multiple" where its text mixes fonts, sizes or colors.
+- **Styled text** (ADR-0017, ADR-0018):
+  - **Mixed styles:** a text box can mix sizes, fonts, weights and colors.
+  - **Typing:** you type on the text as it will look on screen, with a drawn caret and selection.
+  - **Selecting:** drag or Shift-click; a double-click selects a word, a triple-click a line.
+  - **Styling the selection:** the toolbar's font, size, weight, I/U/S and color change only the selected characters, and ⌘B/⌘I/⌘U toggle bold, italic and underline.
+  - **"Multiple":** fields say so where the selection mixes styles.
+- **Vertical alignment** (Top / Middle / Bottom) in the editor's Layout section.
+- **Disabled slides** (ADR-0019): right-click → Disable Slide(s) / Enable Slide(s). They are dimmed with a crossed-out eye, can't go live, and Next/Previous skip them.
+- **Number fields:** Size, outline Width, Corners and Fade apply typed values on Enter or when the field is left, have up/down arrows (Fade steps by 0.1 s), and say "Multiple" when the selected elements differ.
 
 ### Changed
-- **`.opp`/`.oplib` format 5, protocol version 5 and database schema 6** (song details, styled parts, vertical alignment). Older files aren't converted before 1.0; the library is upgraded in place.
+- **`.opp`/`.oplib` format 5, protocol version 5 and database schema 6** (song details, styled parts, vertical alignment, disabled slides). Older files aren't converted before 1.0; the library is upgraded in place.
+- **App size:** the bundled fonts are one folder shared by both programs (ADR-0021), and release builds strip symbol names. The app is about 50 MB installed on Apple Silicon (it was about 65 MB).
+- A whole box's font size makes all of its text that size, as the other toolbar settings do.
 
 ## [0.5.0] — 2026-11-23 — Phase 5: Polishing and UX Design (pre-release)
 
