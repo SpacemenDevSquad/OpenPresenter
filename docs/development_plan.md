@@ -374,7 +374,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Goal:** A build the church can install and use on Sunday.
 
 **In scope**
-- Packaging: signed + notarized universal macOS app, Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled
+- Packaging: signed + notarized universal macOS app, Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021)
 - The app's name and logo everywhere: the macOS menu bar says "OpenPresenter" (not the program's file name) and the Dock, the window and the Windows/Linux taskbar show `logo.svg` (deferred here from Phase 5 by the owner: it comes with the app bundle)
 - Release pipeline in CI
 - Local crash logs; first-launch setup (library folder, displays)

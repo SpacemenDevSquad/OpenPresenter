@@ -40,3 +40,4 @@ Write an ADR when you:
 | [0018](0018-typing-on-styled-text.md) | Typing on the styled text, and styling selected characters | Accepted |
 | [0019](0019-disabled-slides.md) | Disabled slides | Accepted |
 | [0020](0020-deck-files.md) | Deck files (.opd) | Accepted |
+| [0021](0021-shared-fonts-folder.md) | One shared fonts folder | Accepted |
