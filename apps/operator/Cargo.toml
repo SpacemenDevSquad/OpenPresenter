@@ -23,7 +23,9 @@ import-text.workspace = true
 database.workspace = true
 slide-render.workspace = true
 # `unstable-winit-030`: files dropped on the window (ADR-0016).
-slint = { workspace = true, features = ["unstable-winit-030"] }
+# `unstable-fontique-012`: the bundled fonts for the font picker, from the
+# shared fonts folder instead of a second copy (ADR-0021).
+slint = { workspace = true, features = ["unstable-winit-030", "unstable-fontique-012"] }
 rfd.workspace = true
 anyhow.workspace = true
 tracing.workspace = true

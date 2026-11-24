@@ -19,29 +19,6 @@ import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
 
-// The bundled fonts (crates/slide-render/fonts), so the box being typed in
-// uses the same font as the drawn slide. This is a second copy of them in
-// the operator; the owner chose it over Slint's unstable runtime font API.
-import "../../../crates/slide-render/fonts/noto-sans/NotoSans.ttf";
-import "../../../crates/slide-render/fonts/noto-sans/NotoSans-Italic.ttf";
-import "../../../crates/slide-render/fonts/noto-serif/NotoSerif.ttf";
-import "../../../crates/slide-render/fonts/noto-serif/NotoSerif-Italic.ttf";
-import "../../../crates/slide-render/fonts/montserrat/Montserrat.ttf";
-import "../../../crates/slide-render/fonts/montserrat/Montserrat-Italic.ttf";
-import "../../../crates/slide-render/fonts/open-sans/OpenSans.ttf";
-import "../../../crates/slide-render/fonts/open-sans/OpenSans-Italic.ttf";
-import "../../../crates/slide-render/fonts/source-sans-3/SourceSans3.ttf";
-import "../../../crates/slide-render/fonts/source-sans-3/SourceSans3-Italic.ttf";
-import "../../../crates/slide-render/fonts/raleway/Raleway.ttf";
-import "../../../crates/slide-render/fonts/raleway/Raleway-Italic.ttf";
-import "../../../crates/slide-render/fonts/oswald/Oswald.ttf";
-import "../../../crates/slide-render/fonts/bebas-neue/BebasNeue-Regular.ttf";
-import "../../../crates/slide-render/fonts/playfair-display/PlayfairDisplay.ttf";
-import "../../../crates/slide-render/fonts/playfair-display/PlayfairDisplay-Italic.ttf";
-import "../../../crates/slide-render/fonts/lora/Lora.ttf";
-import "../../../crates/slide-render/fonts/lora/Lora-Italic.ttf";
-import "../../../crates/slide-render/fonts/bitter/Bitter.ttf";
-import "../../../crates/slide-render/fonts/bitter/Bitter-Italic.ttf";
 
 // Part of the selection while typing, in slide pixels.
 export struct SelectionRect {

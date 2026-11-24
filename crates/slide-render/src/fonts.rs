@@ -75,6 +75,20 @@ pub fn bundled_fonts_dir() -> Option<PathBuf> {
         .find(|folder| folder.join(BUNDLED_FONT_FILES[0]).is_file())
 }
 
+/// The bundled font files, from the shared fonts folder (empty if it
+/// isn't found). The operator gives them to its own UI toolkit, so the
+/// font picker shows each family in itself (ADR-0021).
+pub fn bundled_font_files() -> Vec<PathBuf> {
+    bundled_fonts_dir()
+        .map(|folder| {
+            BUNDLED_FONT_FILES
+                .iter()
+                .map(|file| folder.join(file))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Adds the bundled fonts to `database`. They are mapped from their files,
 /// not copied, so this is quick and both programs share one copy on disk
 /// (and in the system's file cache). Returns false if the fonts folder

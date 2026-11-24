@@ -45,7 +45,9 @@ use model::{
 
 mod fonts;
 
-pub use fonts::{BUNDLED_FAMILIES, DEFAULT_FAMILY, bundled_fonts_dir, is_bundled};
+pub use fonts::{
+    BUNDLED_FAMILIES, DEFAULT_FAMILY, bundled_font_files, bundled_fonts_dir, is_bundled,
+};
 
 /// Autosize keeps typed lines unwrapped unless wrapping allows text more
 /// than twice as large.

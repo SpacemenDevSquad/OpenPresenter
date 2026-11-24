@@ -162,12 +162,25 @@ impl Controller {
                 .name("system-fonts".into())
                 .spawn(move || {
                     let families = slide_render::font_families();
+                    // The bundled fonts for the font picker, read from the
+                    // shared fonts folder here, off the UI thread (ADR-0021).
+                    let bundled: Vec<Vec<u8>> = slide_render::bundled_font_files()
+                        .iter()
+                        .filter_map(|path| match std::fs::read(path) {
+                            Ok(bytes) => Some(bytes),
+                            Err(error) => {
+                                tracing::warn!(file = %path.display(), %error, "couldn't read a bundled font");
+                                None
+                            }
+                        })
+                        .collect();
                     tracing::debug!(
                         families = families.len(),
                         elapsed_ms = started.elapsed().as_millis() as u64,
                         "listed fonts and their weights"
                     );
                     let _ = slint::invoke_from_event_loop(move || {
+                        register_ui_fonts(bundled);
                         crate::with_controller(|controller| controller.fonts_listed(families));
                     });
                 });
@@ -1686,6 +1699,17 @@ fn vertical_alignment_index(alignment: VerticalAlignment) -> i32 {
         VerticalAlignment::Top => 0,
         VerticalAlignment::Middle => 1,
         VerticalAlignment::Bottom => 2,
+    }
+}
+
+/// Gives the bundled fonts to Slint, so the font picker shows each family
+/// in itself. Must run on the UI thread (Slint's font collection belongs
+/// to it).
+fn register_ui_fonts(fonts: Vec<Vec<u8>>) {
+    use slint::fontique_012::fontique::Blob;
+    let mut collection = slint::fontique_012::shared_collection();
+    for bytes in fonts {
+        collection.register_fonts(Blob::new(std::sync::Arc::new(bytes)), None);
     }
 }
 
