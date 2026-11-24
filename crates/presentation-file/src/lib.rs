@@ -15,7 +15,8 @@
 //! Format 2 (ADR-0009, v0.4.0) has slides made of styled text boxes and a
 //! slide size per deck. Format 3 (ADR-0015) adds section labels to slides.
 //! Format 4 (ADR-0016) adds song details to decks: author, copyright and
-//! CCLI number.
+//! CCLI number. Format 5 (ADR-0017) adds styled parts of text boxes and
+//! vertical alignment.
 //! Until OpenPresenter 1.0, files of an older format are not converted:
 //! they give [`FileError::OlderVersion`].
 //!
@@ -41,7 +42,7 @@ pub const EXTENSION: &str = "opp";
 
 /// The format version this build reads and writes, for both `.opp` and
 /// `.oplib` files.
-pub const FORMAT_VERSION: u16 = 4;
+pub const FORMAT_VERSION: u16 = 5;
 
 /// File extension of library files, without the dot.
 pub const LIBRARY_EXTENSION: &str = "oplib";
@@ -378,7 +379,7 @@ mod tests {
                 width: 600,
                 height: 120,
             },
-            text: "Church name".into(),
+            text: "Church name\nest. 1890".into(),
             style: model::TextStyle {
                 font_family: "Montserrat".into(),
                 font_size: 48,
@@ -390,12 +391,21 @@ mod tests {
                 color: Color::rgb(0x8B, 0x5C, 0xF6),
                 alignment: TextAlignment::Justify,
                 all_caps: true,
+                vertical_alignment: model::VerticalAlignment::Bottom,
             },
             fill: Color::rgba(0, 0, 0, 0x80),
             stroke_width: 3,
             stroke_style: StrokeStyle::Dotted,
             stroke_color: Color::WHITE,
             corner_radius: 12,
+            spans: vec![model::TextSpan {
+                start: 12,
+                end: 21,
+                font_size: Some(24),
+                italic: Some(false),
+                color: Some(Color::WHITE),
+                ..Default::default()
+            }],
         }));
         slide.label = Some(model::SlideLabel {
             name: "Welcome".into(),
@@ -404,7 +414,7 @@ mod tests {
         slide
     }
 
-    /// The presentation stored in `tests/fixtures/amazing-grace-v4.opp`.
+    /// The presentation stored in `tests/fixtures/amazing-grace-v5.opp`.
     fn sample() -> Presentation {
         let size = SlideSize::STANDARD;
         let mut welcome = Item::deck("Welcome", size, vec![styled_slide(size)]);
@@ -440,7 +450,7 @@ mod tests {
     fn header_matches_adr_0006() {
         let bytes = encode(&sample()).expect("encodes");
         assert_eq!(&bytes[..8], b"OPENPRES");
-        assert_eq!(read_u16(&bytes, 8), 4, "format version");
+        assert_eq!(read_u16(&bytes, 8), 5, "format version");
         assert_eq!(read_u16(&bytes, 10), 1, "one section");
         assert_eq!(read_u16(&bytes, 12), KIND_DATA);
         assert_eq!(read_u16(&bytes, 14), ENCODING_BROTLI);
@@ -463,11 +473,11 @@ mod tests {
     }
 
     /// Files saved today must open in later versions (once 1.0 is out).
-    /// The fixture was written by format version 4 and is never regenerated.
+    /// The fixture was written by format version 5 and is never regenerated.
     #[test]
-    fn opens_the_version_4_fixture() {
+    fn opens_the_version_5_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v4.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v5.opp");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(decode(&bytes).expect("decodes"), sample());
     }
@@ -484,10 +494,10 @@ mod tests {
     #[test]
     fn rejects_newer_versions() {
         let mut bytes = encode(&sample()).expect("encodes");
-        bytes[8..10].copy_from_slice(&5u16.to_le_bytes());
+        bytes[8..10].copy_from_slice(&6u16.to_le_bytes());
         assert!(matches!(
             decode(&bytes),
-            Err(FileError::NewerVersion { found: 5 })
+            Err(FileError::NewerVersion { found: 6 })
         ));
     }
 
@@ -555,7 +565,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(folder);
     }
 
-    /// The library stored in `tests/fixtures/library-v4.oplib`.
+    /// The library stored in `tests/fixtures/library-v5.oplib`.
     fn sample_library() -> Library {
         Library {
             categories: vec!["Hymns".into(), "Empty".into()],
@@ -606,16 +616,16 @@ mod tests {
     /// Library files exported today must import in later versions (once
     /// 1.0 is out).
     #[test]
-    fn opens_the_version_4_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v4.oplib");
+    fn opens_the_version_5_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v5.oplib");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(decode_library(&bytes).expect("decodes"), sample_library());
     }
 
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_4_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v4.oplib");
+    fn write_version_5_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v5.oplib");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(path, encode_library(&sample_library()).expect("encodes")).expect("writes");
     }
@@ -624,9 +634,9 @@ mod tests {
     /// introduced (with a new file name); never overwrite an old fixture.
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_4_fixture() {
+    fn write_version_5_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v4.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v5.opp");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(path, encode(&sample()).expect("encodes")).expect("writes");
     }
