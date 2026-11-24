@@ -23,6 +23,9 @@
 //! Library files (`.oplib`, ADR-0008) use the same container with their own
 //! magic, `OPENPLIB`, and a [`model::Library`] as the data.
 //!
+//! Deck files (`.opd`, ADR-0020) hold one library deck to share: magic
+//! `OPENPDCK`, a [`model::LibraryDeck`] as the data.
+//!
 //! Also imports plain-text slides (a blank line starts a new slide).
 //!
 //! ## Boundaries
@@ -31,7 +34,7 @@
 //! - Used by the operator only. The output engine never opens files
 //!   (ADR-0005).
 
-use model::{Item, Library, Presentation, SlideSize};
+use model::{Item, Library, LibraryDeck, Presentation, SlideSize};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::io::{Read, Write};
@@ -47,11 +50,18 @@ pub const FORMAT_VERSION: u16 = 5;
 /// File extension of library files, without the dot.
 pub const LIBRARY_EXTENSION: &str = "oplib";
 
+/// File extension of deck files (one library deck, ADR-0020), without the
+/// dot.
+pub const DECK_EXTENSION: &str = "opd";
+
 /// First bytes of every `.opp` file.
 const MAGIC: &[u8; 8] = b"OPENPRES";
 
 /// First bytes of every `.oplib` file (ADR-0008).
 const LIBRARY_MAGIC: &[u8; 8] = b"OPENPLIB";
+
+/// First bytes of every `.opd` file (ADR-0020).
+const DECK_MAGIC: &[u8; 8] = b"OPENPDCK";
 
 /// Size of the fixed header before the section table.
 const HEADER_SIZE: usize = 12;
@@ -96,6 +106,9 @@ pub enum FileError {
     /// The file doesn't start like an `.oplib` file.
     #[error("this is not an OpenPresenter library (.oplib) file")]
     NotALibrary,
+    /// The file doesn't start like an `.opd` file.
+    #[error("this is not an OpenPresenter deck (.opd) file")]
+    NotADeck,
     /// The file was saved by a newer OpenPresenter.
     #[error(
         "this file was saved by a newer OpenPresenter (file format {found}); \
@@ -162,6 +175,27 @@ pub fn save_library(path: &Path, library: &Library) -> Result<(), FileError> {
 /// Opens a `.oplib` library file.
 pub fn load_library(path: &Path) -> Result<Library, FileError> {
     decode_library(&read_file(path)?)
+}
+
+/// Encodes one library deck as the bytes of a `.opd` file (ADR-0020): its
+/// title, category, slide size, fade, song details and slides.
+pub fn encode_deck(deck: &LibraryDeck) -> Result<Vec<u8>, FileError> {
+    encode_container(DECK_MAGIC, deck)
+}
+
+/// Reads a deck from the bytes of a `.opd` file.
+pub fn decode_deck(bytes: &[u8]) -> Result<LibraryDeck, FileError> {
+    decode_container(DECK_MAGIC, bytes, FileError::NotADeck)
+}
+
+/// Exports a deck to a `.opd` file, atomically like [`save`].
+pub fn save_deck(path: &Path, deck: &LibraryDeck) -> Result<(), FileError> {
+    write_atomically(path, &encode_deck(deck)?)
+}
+
+/// Opens a `.opd` deck file.
+pub fn load_deck(path: &Path) -> Result<LibraryDeck, FileError> {
+    decode_deck(&read_file(path)?)
 }
 
 /// Writes the container from ADR-0006: header, one data section (postcard,
@@ -616,6 +650,47 @@ mod tests {
 
     /// Library files exported today must import in later versions (once
     /// 1.0 is out).
+    #[test]
+    fn decks_round_trip_and_are_not_confused_with_other_files() {
+        let deck = sample_library().decks[0].clone();
+        let bytes = encode_deck(&deck).expect("encodes");
+        assert_eq!(&bytes[..8], b"OPENPDCK");
+        assert_eq!(decode_deck(&bytes).expect("decodes"), deck);
+        assert!(matches!(
+            decode_deck(&encode_library(&sample_library()).expect("encodes")),
+            Err(FileError::NotADeck)
+        ));
+        assert!(matches!(
+            decode_library(&bytes),
+            Err(FileError::NotALibrary)
+        ));
+        assert!(matches!(decode(&bytes), Err(FileError::NotAPresentation)));
+    }
+
+    #[test]
+    fn opens_the_version_5_deck_fixture() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v5.opd");
+        let bytes = std::fs::read(path).expect("fixture is committed");
+        assert_eq!(
+            decode_deck(&bytes).expect("decodes"),
+            sample_library().decks[0]
+        );
+    }
+
+    #[test]
+    #[ignore = "writes tests/fixtures; run by hand for a new format version"]
+    fn write_version_5_deck_fixture() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v5.opd");
+        assert!(!path.exists(), "fixtures must never be overwritten");
+        std::fs::write(
+            path,
+            encode_deck(&sample_library().decks[0]).expect("encodes"),
+        )
+        .expect("writes");
+    }
+
     #[test]
     fn opens_the_version_5_library_fixture() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v5.oplib");
