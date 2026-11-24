@@ -168,6 +168,8 @@ export component AppWindow inherits Window {
     callback file-import-propresenter-songs();
     callback file-import-propresenter-playlist();
     callback quit-requested();
+    // How many slides are selected in the grid.
+    in property <int> selected-slide-count;
     // A slide in the grid was clicked: its number, Shift, ⌘ (Ctrl).
     callback slide-clicked(int, bool, bool);
     // ⌘C, ⌘V, ⌘D and Delete in the Show tab, on the selected slides.
@@ -741,6 +743,8 @@ export component AppWindow inherits Window {
                                         // Left click goes live; right-click
                                         // adds, copies, pastes or deletes.
                                         for slide[position] in item.slides: SlideMenu {
+                                            disabled: slide.disabled;
+                                            several: slide.selected && root.selected-slide-count > 1;
                                             x: Math.mod(position, grid.columns) * (grid.card-width + grid.gap);
                                             y: Math.floor(position / grid.columns) * (grid.card-height + grid.gap);
                                             width: grid.card-width;

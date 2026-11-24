@@ -35,6 +35,9 @@ pub enum SlideAction {
     SetLabel,
     /// Remove Label.
     RemoveLabel,
+    /// Disable it (and the other selected slides), or enable them if it is
+    /// disabled (ADR-0019).
+    ToggleDisabled,
 }
 
 impl SlideAction {
@@ -48,6 +51,7 @@ impl SlideAction {
             4 => Some(Self::Delete),
             5 => Some(Self::SetLabel),
             6 => Some(Self::RemoveLabel),
+            7 => Some(Self::ToggleDisabled),
             _ => None,
         }
     }
@@ -339,6 +343,7 @@ mod tests {
         assert_eq!(SlideAction::from_index(4), Some(SlideAction::Delete));
         assert_eq!(SlideAction::from_index(5), Some(SlideAction::SetLabel));
         assert_eq!(SlideAction::from_index(6), Some(SlideAction::RemoveLabel));
-        assert_eq!(SlideAction::from_index(7), None);
+        assert_eq!(SlideAction::from_index(7), Some(SlideAction::ToggleDisabled));
+        assert_eq!(SlideAction::from_index(8), None);
     }
 }

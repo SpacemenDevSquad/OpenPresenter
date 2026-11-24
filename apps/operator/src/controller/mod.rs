@@ -672,6 +672,7 @@ impl Controller {
                             .map(|label| label.name.clone())
                             .unwrap_or_default()
                             .into(),
+                        disabled: slide.disabled,
                     };
                     self.previews.request(previews::Job {
                         purpose: Purpose::Thumbnail {

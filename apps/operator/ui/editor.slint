@@ -761,6 +761,7 @@ export component SlideEditor inherits Rectangle {
                                 overflow: elide;
                             }
                             for slide[position] in item.slides: SlideMenu {
+                                disabled: slide.disabled;
                                 // Thumbnails are drawn 16:9.
                                 height: (parent.width) * 9 / 16;
                                 index: slide.index;

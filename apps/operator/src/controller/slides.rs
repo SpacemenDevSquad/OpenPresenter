@@ -57,7 +57,10 @@ impl Controller {
         } else {
             self.slide_selection.clear();
             self.selection_anchor = Some(index);
-            self.go_to(index);
+            // A disabled slide never goes live (ADR-0019).
+            if !self.shown_slide_disabled(index) {
+                self.go_to(index);
+            }
         }
         self.show_slide_selection();
     }
@@ -70,6 +73,50 @@ impl Controller {
         } else {
             vec![index]
         }
+    }
+
+    /// Disables (or enables) the slides at `indices` of what the grid shows
+    /// (ADR-0019), and saves. A live slide that gets disabled stays on
+    /// screen until the next move.
+    pub(super) fn set_slides_disabled(&mut self, indices: &[usize], disabled: bool) {
+        let mut changed = false;
+        for &index in indices {
+            if let Some(slide) = self.shown_slide_mut(index)
+                && slide.disabled != disabled
+            {
+                slide.disabled = disabled;
+                changed = true;
+            }
+        }
+        if !changed {
+            return;
+        }
+        tracing::info!(
+            count = indices.len(),
+            disabled,
+            "slides disabled or enabled"
+        );
+        match &self.viewing {
+            Some(_) => {
+                self.save_viewed_deck();
+                self.show_grid();
+            }
+            None => {
+                self.mark_presentation_edited();
+                self.send_presentation(true);
+                self.show_title();
+                self.presentation_changed();
+            }
+        }
+    }
+
+    /// Whether slide `index` of what the grid shows is disabled.
+    pub(super) fn shown_slide_disabled(&self, index: usize) -> bool {
+        self.shown_items
+            .iter()
+            .flat_map(|item| &item.slides)
+            .nth(index)
+            .is_some_and(|slide| slide.disabled)
     }
 
     /// Marks the selected slides in the grid.
@@ -86,6 +133,12 @@ impl Controller {
                 data.selected = selected;
                 model.set_row_data(row, data);
             }
+        }
+        if let Some(ui) = self.ui.upgrade() {
+            // The right-click menu says "Slides" when several are selected.
+            ui.set_selected_slide_count(
+                i32::try_from(self.slide_selection.len()).unwrap_or(i32::MAX),
+            );
         }
     }
 
@@ -161,6 +214,12 @@ impl Controller {
             SlideAction::Delete => self.delete_slides(&targets),
             SlideAction::SetLabel => self.open_label_dialog(targets),
             SlideAction::RemoveLabel => self.set_slide_labels(&targets, None),
+            SlideAction::ToggleDisabled => {
+                // The right-clicked slide decides: enable all if it is
+                // disabled, otherwise disable all.
+                let disable = !index.is_some_and(|index| self.shown_slide_disabled(index));
+                self.set_slides_disabled(&targets, disable);
+            }
         }
     }
 

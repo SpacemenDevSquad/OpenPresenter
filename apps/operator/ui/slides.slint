@@ -16,6 +16,8 @@ export struct SlideData {
     label-color: color,
     // The label's text on a section's first slide, otherwise "".
     label: string,
+    // Disabled (ADR-0019): dimmed, with a crossed-out eye; never goes live.
+    disabled: bool,
 }
 
 export struct ItemData {
@@ -28,10 +30,15 @@ export struct ItemData {
 
 // What a slide's right-click menu (and the editor's shortcuts) can do.
 // 0 add a blank slide after, 1 duplicate, 2 copy, 3 paste after, 4 delete,
-// 5 set label, 6 remove label.
+// 5 set label, 6 remove label, 7 disable or enable.
 export component SlideMenu inherits ContextMenuArea {
     // The slide's number across the playlist.
     in property <int> index;
+    // Whether this slide is disabled: the menu offers to enable it (and
+    // the other selected slides) or to disable it.
+    in property <bool> disabled;
+    // Several slides are selected, this one among them.
+    in property <bool> several;
     callback action(int, int);
     Menu {
         MenuItem {
@@ -59,6 +66,11 @@ export component SlideMenu inherits ContextMenuArea {
         MenuItem {
             title: "Remove Label";
             activated => { root.action(6, root.index); }
+        }
+        MenuSeparator {}
+        MenuItem {
+            title: (root.disabled ? "Enable " : "Disable ") + (root.several ? "Slides" : "Slide");
+            activated => { root.action(7, root.index); }
         }
         MenuSeparator {}
         MenuItem {
@@ -103,7 +115,7 @@ export component SlideCard inherits Rectangle {
     callback drag-ended(bool);
     // Drawn faded while it is being dragged.
     in property <bool> dragged;
-    opacity: root.dragged ? 0.45 : 1;
+    opacity: root.dragged ? 0.45 : root.slide.disabled ? 0.35 : 1;
     background: black;
     border-radius: 5px;
     border-width: root.live || root.selected ? 3px : touch.has-hover ? 2px : 1px;
@@ -163,6 +175,25 @@ export component SlideCard inherits Rectangle {
         border-radius: 3px;
         border-width: 3px;
         border-color: Theme.accent-violet;
+    }
+    // Disabled: a crossed-out eye in the corner.
+    if root.slide.disabled: Rectangle {
+        x: 5px;
+        y: 5px;
+        width: 22px;
+        height: 16px;
+        border-radius: 3px;
+        background: #000000B0;
+        Path {
+            width: 16px;
+            height: 12px;
+            viewbox-width: 16;
+            viewbox-height: 12;
+            commands: "M 1 6 Q 8 -1 15 6 Q 8 13 1 6 Z M 6 6 A 2 2 0 1 0 10 6 A 2 2 0 1 0 6 6 M 2 11.5 L 14 0.5";
+            stroke: white;
+            stroke-width: 1.3px;
+            fill: transparent;
+        }
     }
     if root.live: Rectangle {
         x: parent.width - self.width - 6px;
