@@ -426,6 +426,9 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_set_underline(|on| with_controller(|c| c.editor_set_underline(on)));
     editor.on_set_strikethrough(|on| with_controller(|c| c.editor_set_strikethrough(on)));
     editor.on_set_alignment(|alignment| with_controller(|c| c.editor_set_alignment(alignment)));
+    editor.on_set_vertical_alignment(|alignment| {
+        with_controller(|c| c.editor_set_vertical_alignment(alignment))
+    });
     editor.on_set_color(|target, color| {
         if let Some(target) = ColorTarget::from_index(target) {
             with_controller(|c| c.editor_set_color(target, color));

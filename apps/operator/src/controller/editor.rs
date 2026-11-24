@@ -16,7 +16,7 @@ use crate::previews::{self, Drawn, Purpose};
 use crate::{Editor, EditorElement};
 use model::{
     Color, Element, Outline, Rectangle, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox,
-    TextStyle,
+    TextStyle, VerticalAlignment,
 };
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
@@ -312,7 +312,8 @@ impl Controller {
     /// The text being typed changed.
     pub fn editor_text_edited(&mut self, index: usize, text: &str) {
         if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
-            text.clone_into(&mut text_box.text);
+            // Styled parts move with the typed text (ADR-0017).
+            text_box.set_text(text.to_string());
             self.editor_slide_changed(false);
         }
     }
@@ -407,18 +408,35 @@ impl Controller {
     /// nearest one it does, so the text never falls back to another font.
     pub fn editor_set_font(&mut self, family: &str) {
         let weights = self.font_weights(family);
-        self.change_text_style(|style| {
+        self.change_text_boxes(|text_box| {
+            let style = &mut text_box.style;
             family.clone_into(&mut style.font_family);
             if let Some(weights) = &weights {
                 style.weight = slide_render::nearest_weight(weights, style.weight);
             }
+            // The toolbar sets the font of the whole box.
+            text_box.clear_spans(|span| {
+                span.font_family = None;
+                span.weight = None;
+            });
         });
     }
 
     /// The font size field changed.
+    /// Styled parts of other sizes grow or shrink with the box, keeping
+    /// their ratio (a smaller author line stays smaller).
     pub fn editor_set_font_size(&mut self, size: i32) {
         let size = size.clamp(1, 10_000) as u32;
-        self.change_text_style(|style| style.font_size = size);
+        self.change_text_boxes(|text_box| {
+            let old = text_box.style.font_size.max(1);
+            for span in &mut text_box.spans {
+                if let Some(span_size) = &mut span.font_size {
+                    *span_size = ((u64::from(*span_size) * u64::from(size)) / u64::from(old))
+                        .clamp(1, 10_000) as u32;
+                }
+            }
+            text_box.style.font_size = size;
+        });
     }
 
     /// "Autosize" was ticked or unticked. Turning it off keeps the size it
@@ -446,22 +464,34 @@ impl Controller {
     /// A weight was chosen (100–900).
     pub fn editor_set_weight(&mut self, weight: i32) {
         let weight = weight.clamp(100, 900) as u16;
-        self.change_text_style(|style| style.weight = weight);
+        self.change_text_boxes(|text_box| {
+            text_box.style.weight = weight;
+            text_box.clear_spans(|span| span.weight = None);
+        });
     }
 
     /// The I button.
     pub fn editor_set_italic(&mut self, on: bool) {
-        self.change_text_style(|style| style.italic = on);
+        self.change_text_boxes(|text_box| {
+            text_box.style.italic = on;
+            text_box.clear_spans(|span| span.italic = None);
+        });
     }
 
     /// The U button.
     pub fn editor_set_underline(&mut self, on: bool) {
-        self.change_text_style(|style| style.underline = on);
+        self.change_text_boxes(|text_box| {
+            text_box.style.underline = on;
+            text_box.clear_spans(|span| span.underline = None);
+        });
     }
 
     /// The S button.
     pub fn editor_set_strikethrough(&mut self, on: bool) {
-        self.change_text_style(|style| style.strikethrough = on);
+        self.change_text_boxes(|text_box| {
+            text_box.style.strikethrough = on;
+            text_box.clear_spans(|span| span.strikethrough = None);
+        });
     }
 
     /// The "All caps" checkbox.
@@ -478,6 +508,16 @@ impl Controller {
             _ => TextAlignment::Center,
         };
         self.change_text_style(|style| style.alignment = alignment);
+    }
+
+    /// Top (0), middle (1) or bottom (2) of the box.
+    pub fn editor_set_vertical_alignment(&mut self, alignment: i32) {
+        let alignment = match alignment {
+            0 => VerticalAlignment::Top,
+            2 => VerticalAlignment::Bottom,
+            _ => VerticalAlignment::Middle,
+        };
+        self.change_text_style(|style| style.vertical_alignment = alignment);
     }
 
     /// A color picked on the color wheel.
@@ -497,7 +537,10 @@ impl Controller {
 
     fn apply_color(&mut self, target: ColorTarget, color: Color) {
         match target {
-            ColorTarget::Text => self.change_text_style(|style| style.color = color),
+            ColorTarget::Text => self.change_text_boxes(|text_box| {
+                text_box.style.color = color;
+                text_box.clear_spans(|span| span.color = None);
+            }),
             ColorTarget::Fill => self.change_outline(|outline| outline.fill = color),
             ColorTarget::Stroke => self.change_outline(|outline| outline.stroke_color = color),
         }
@@ -826,6 +869,11 @@ impl Controller {
 
     /// Changes the style of every selected text box and saves at once.
     fn change_text_style(&mut self, change: impl Fn(&mut TextStyle)) {
+        self.change_text_boxes(|text_box| change(&mut text_box.style));
+    }
+
+    /// Changes every selected text box and saves at once.
+    fn change_text_boxes(&mut self, change: impl Fn(&mut TextBox)) {
         let selected = self.editor.selected.clone();
         let Some(slide) = self.editor_slide_mut() else {
             return;
@@ -833,7 +881,7 @@ impl Controller {
         let mut changed = false;
         for index in selected {
             if let Some(Element::Text(text_box)) = slide.elements.get_mut(index) {
-                change(&mut text_box.style);
+                change(text_box);
                 changed = true;
             }
         }
@@ -928,6 +976,7 @@ impl Controller {
             row.italic = style.italic;
             row.color = to_slint_color(style.color);
             row.alignment = alignment_index(style.alignment);
+            row.vertical_alignment = vertical_alignment_index(style.vertical_alignment);
         }
         row
     }
@@ -1090,6 +1139,11 @@ impl Controller {
                 mixed.push("alignment");
             }
             editor.set_alignment(alignment.map_or(-1, alignment_index));
+            let vertical = common(texts.iter().map(|text| style(text).vertical_alignment));
+            if vertical.is_none() {
+                mixed.push("vertical alignment");
+            }
+            editor.set_vertical_alignment(vertical.map_or(-1, vertical_alignment_index));
             let color = common(texts.iter().map(|text| style(text).color));
             if color.is_none() {
                 mixed.push("text color");
@@ -1394,6 +1448,14 @@ fn alignment_index(alignment: TextAlignment) -> i32 {
     }
 }
 
+fn vertical_alignment_index(alignment: VerticalAlignment) -> i32 {
+    match alignment {
+        VerticalAlignment::Top => 0,
+        VerticalAlignment::Middle => 1,
+        VerticalAlignment::Bottom => 2,
+    }
+}
+
 /// A model color as a Slint color.
 pub(super) fn to_slint_color(color: Color) -> slint::Color {
     slint::Color::from_argb_u8(color.alpha, color.red, color.green, color.blue)
@@ -1420,6 +1482,16 @@ mod tests {
         assert_eq!(alignment_index(TextAlignment::Center), 1);
         assert_eq!(alignment_index(TextAlignment::Right), 2);
         assert_eq!(alignment_index(TextAlignment::Justify), 3);
+        for (index, alignment) in [
+            VerticalAlignment::Top,
+            VerticalAlignment::Middle,
+            VerticalAlignment::Bottom,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(vertical_alignment_index(alignment), index as i32);
+        }
     }
 
     fn rectangles(count: usize) -> Vec<Element> {

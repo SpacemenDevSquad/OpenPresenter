@@ -63,6 +63,8 @@ export struct EditorElement {
     color: color,
     // 0 left, 1 center, 2 right, 3 justify.
     alignment: int,
+    // 0 top, 1 middle, 2 bottom.
+    vertical-alignment: int,
     // Part of the selection.
     selected: bool,
 }
@@ -120,6 +122,8 @@ export global Editor {
     in property <bool> strikethrough;
     in-out property <bool> all-caps;
     in property <int> alignment;
+    // 0 top, 1 middle, 2 bottom; -1 when the selection differs.
+    in property <int> vertical-alignment: 1;
     in property <color> text-color;
     in-out property <string> text-color-hex;
     // Fonts matching the search: bundled first, then the system's.
@@ -187,6 +191,7 @@ export global Editor {
     callback set-underline(bool);
     callback set-strikethrough(bool);
     callback set-alignment(int);
+    callback set-vertical-alignment(int);
     // Colors: 0 text, 1 fill, 2 outline.
     callback set-color(int, color);
     callback set-color-hex(int, string);
@@ -238,6 +243,36 @@ component Handle inherits Rectangle {
 
 // An alignment button with the usual word-processor icon: four lines
 // lined up left, centered, right, or stretched to both sides (justify).
+// Where text sits top to bottom: an edge of the box and two lines of text
+// at the top, in the middle or at the bottom.
+component VerticalAlignButton inherits Rectangle {
+    // 0 top, 1 middle, 2 bottom.
+    in property <int> kind;
+    in property <string> tooltip;
+    in property <bool> active;
+    callback clicked();
+    width: 34px;
+    height: 30px;
+    border-radius: 6px;
+    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    border-width: 1px;
+    border-color: root.active ? Theme.accent-violet : Theme.line;
+    Path {
+        width: 16px;
+        height: 16px;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        commands: root.kind == 0 ? "M 1 1.5 L 15 1.5 M 4 5.5 L 12 5.5 M 4 9 L 12 9"
+            : root.kind == 1 ? "M 1 1.5 L 15 1.5 M 1 14.5 L 15 14.5 M 4 6.25 L 12 6.25 M 4 9.75 L 12 9.75"
+            : "M 1 14.5 L 15 14.5 M 4 7 L 12 7 M 4 10.5 L 12 10.5";
+        stroke: root.active ? Theme.text : Theme.muted-text;
+        stroke-width: 2px;
+        fill: transparent;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
+}
+
 component AlignButton inherits Rectangle {
     // 0 left, 1 center, 2 right, 3 justify.
     in property <int> kind;
@@ -850,7 +885,9 @@ export component SlideEditor inherits Rectangle {
                             horizontal-alignment: element.alignment == 1 ? TextHorizontalAlignment.center
                                 : element.alignment == 2 ? TextHorizontalAlignment.right
                                 : TextHorizontalAlignment.left;
-                            vertical-alignment: center;
+                            vertical-alignment: element.vertical-alignment == 0 ? TextVerticalAlignment.top
+                                : element.vertical-alignment == 2 ? TextVerticalAlignment.bottom
+                                : TextVerticalAlignment.center;
                             wrap: word-wrap;
                             single-line: false;
                             init => { self.focus(); }
@@ -1280,6 +1317,19 @@ export component SlideEditor inherits Rectangle {
                                             tooltip: ["Align Left", "Center", "Align Right", "Justify"][kind];
                                             active: Editor.alignment == kind;
                                             clicked => { Editor.set-alignment(kind); }
+                                        }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Vertical";
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        alignment: start;
+                                        for kind in 3: VerticalAlignButton {
+                                            kind: kind;
+                                            tooltip: ["Top", "Middle", "Bottom"][kind];
+                                            active: Editor.vertical-alignment == kind;
+                                            clicked => { Editor.set-vertical-alignment(kind); }
                                         }
                                     }
                                 }
