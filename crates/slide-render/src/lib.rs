@@ -27,7 +27,8 @@
 //!   frame (solid, dashed or dotted, with rounded corners).
 //! - **Autosize:** the largest whole size at which the text fits its box,
 //!   preferring to keep typed lines unwrapped (ADR-0010).
-//! - **Fonts:** a set of OFL fonts is compiled in ([`BUNDLED_FAMILIES`]).
+//! - **Fonts:** a set of OFL fonts ([`BUNDLED_FAMILIES`]) is read from one
+//!   fonts folder shared with the other program ([`bundled_fonts_dir`]).
 //!   System fonts are loaded only when a slide asks for a family that isn't
 //!   bundled, once per renderer. A family that can't be found is drawn in
 //!   [`DEFAULT_FAMILY`]. Slides that only use bundled fonts look identical
@@ -41,11 +42,10 @@ use model::{
     Element, Outline, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox, TextSpan, TextStyle,
     VerticalAlignment,
 };
-use std::sync::Arc;
 
 mod fonts;
 
-pub use fonts::{BUNDLED_FAMILIES, DEFAULT_FAMILY, is_bundled};
+pub use fonts::{BUNDLED_FAMILIES, DEFAULT_FAMILY, bundled_fonts_dir, is_bundled};
 
 /// Autosize keeps typed lines unwrapped unless wrapping allows text more
 /// than twice as large.
@@ -158,15 +158,18 @@ impl SlideRenderer {
     /// later, only if a slide needs one.
     pub fn new() -> Self {
         let mut database = fontdb::Database::new();
-        for font in fonts::BUNDLED_FONTS {
-            database.load_font_source(fontdb::Source::Binary(Arc::new(*font)));
+        // Without the bundled fonts, the computer's own fonts stand in, so
+        // slides still show text.
+        let bundled = fonts::load_bundled(&mut database);
+        if !bundled {
+            database.load_system_fonts();
         }
         database.set_sans_serif_family(DEFAULT_FAMILY);
         // A fixed locale keeps line breaking identical on every machine.
         let font_system = FontSystem::new_with_locale_and_db("en-US".to_string(), database);
         Self {
             font_system,
-            system_fonts_loaded: false,
+            system_fonts_loaded: !bundled,
         }
     }
 
@@ -608,9 +611,7 @@ pub struct FontFamily {
 /// call it off the UI thread.
 pub fn font_families() -> Vec<FontFamily> {
     let mut database = fontdb::Database::new();
-    for font in fonts::BUNDLED_FONTS {
-        database.load_font_source(fontdb::Source::Binary(Arc::new(*font)));
-    }
+    fonts::load_bundled(&mut database);
     database.load_system_fonts();
     let faces: Vec<(String, fontdb::ID, fontdb::Weight)> = database
         .faces()
