@@ -98,10 +98,17 @@ impl Controller {
     /// Only an installed app can be chosen (ADR-0033): choosing one that
     /// isn't offers to install it, and the box goes back to what it was.
     pub fn set_powerpoint_engine(&mut self, index: i32) {
+        // The entry's name, not its place: an app may have been installed
+        // since the box was filled, which changes the list ("No target"
+        // goes).
+        let chosen = self.ui.upgrade().and_then(|ui| {
+            use slint::Model;
+            let name = ui
+                .get_powerpoint_engines()
+                .row_data(usize::try_from(index).ok()?)?;
+            engine_named(&name)
+        });
         let installed = installed_engines();
-        let chosen = usize::try_from(index)
-            .ok()
-            .and_then(|index| engine_at(installed, index));
         if let Some(engine) = chosen {
             let is_installed = match engine {
                 import_pptx::Engine::PowerPoint => installed.0,
@@ -202,16 +209,12 @@ fn engine_choices(
     )
 }
 
-/// The app at entry `index` of the Drawn by box ([`engine_choices`]);
+/// The app an entry of the Drawn by box names ([`engine_choices`]);
 /// `None` for "No target".
-fn engine_at(
-    (powerpoint, libre_office): (bool, bool),
-    index: usize,
-) -> Option<import_pptx::Engine> {
-    let first_app = usize::from(!powerpoint && !libre_office);
-    match index.checked_sub(first_app)? {
-        0 => Some(import_pptx::Engine::PowerPoint),
-        1 => Some(import_pptx::Engine::LibreOffice),
+fn engine_named(name: &str) -> Option<import_pptx::Engine> {
+    match name {
+        "PowerPoint" => Some(import_pptx::Engine::PowerPoint),
+        "LibreOffice" => Some(import_pptx::Engine::LibreOffice),
         _ => None,
     }
 }
@@ -318,10 +321,15 @@ mod tests {
             engine_choices((false, false), PowerPoint),
             (vec!["No target", "PowerPoint", "LibreOffice"], 0)
         );
-        // Entries back to apps.
-        assert_eq!(engine_at((true, true), 1), Some(LibreOffice));
-        assert_eq!(engine_at((false, false), 0), None, "No target isn't an app");
-        assert_eq!(engine_at((false, false), 1), Some(PowerPoint));
-        assert_eq!(engine_at((false, false), 2), Some(LibreOffice));
+        // By name: the same whichever list showed them.
+        for installed in [(true, true), (true, false), (false, true), (false, false)] {
+            let (choices, _) = engine_choices(installed, PowerPoint);
+            let apps: Vec<_> = choices
+                .iter()
+                .filter_map(|name| engine_named(name))
+                .collect();
+            assert_eq!(apps, [PowerPoint, LibreOffice], "{installed:?}");
+        }
+        assert_eq!(engine_named("No target"), None, "No target isn't an app");
     }
 }

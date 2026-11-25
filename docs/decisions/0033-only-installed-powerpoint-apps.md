@@ -23,7 +23,7 @@ ADR-0031 let the user choose PowerPoint or LibreOffice in Settings → Deck even
   - Choosing "No target" changes nothing.
 - The note beside the box says which apps are installed.
 - An import still uses the other app if the saved one has been uninstalled since (ADR-0031), and with neither installed it shows ADR-0030's error.
-- The box's logic is two small functions (`engine_choices`, `engine_at`) with tests.
+- The box's logic is two small functions (`engine_choices`, `engine_named`) with tests. A chosen entry is read by its name, not its place: an app installed while the page is open changes the list, since "No target" goes away.
 
 ## Consequences
 
