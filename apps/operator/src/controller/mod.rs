@@ -26,6 +26,7 @@ mod playback;
 mod playlist;
 mod powerpoint;
 mod propresenter;
+mod recent;
 mod saving;
 mod slides;
 mod themes;
@@ -218,6 +219,7 @@ impl Controller {
         controller.attach_editor();
         controller.attach_designs();
         controller.restart_autosave();
+        controller.show_recent_files();
         controller
     }
 
@@ -270,6 +272,8 @@ impl Controller {
             self.adopt(&state.name, state.presentation);
             self.live = state.live;
             self.show_live();
+        } else if first_connection && self.reopen_last_file() {
+            // The playlist open when OpenPresenter quit (ADR-0051).
         } else if !self.presentation.items.is_empty() {
             // The output engine restarted (it crashed): give it the
             // presentation and the live slide back.
@@ -526,6 +530,7 @@ impl Controller {
                 // them from there (ADR-0023).
                 self.store_images(&images);
                 self.file = Some(path.to_path_buf());
+                self.remember_recent(path);
                 self.replace_presentation(presentation);
                 self.send_presentation(false);
                 self.presentation_changed();
@@ -584,6 +589,8 @@ impl Controller {
                 self.file = Some(path.to_path_buf());
                 self.unsaved = false;
                 if renamed {
+                    // A new file: it joins the recent files (ADR-0051).
+                    self.remember_recent(path);
                     self.send_presentation(true);
                 }
                 self.show_title();
@@ -605,6 +612,7 @@ impl Controller {
         // A normal quit closes the output engine too (ADR-0005), and the
         // open playlist's pictures leave the database (ADR-0023).
         self.link.shutdown();
+        self.remember_last_file();
         self.delete_copies_on_quit();
         self.presentation = Presentation::default();
         self.presentation_history.reset(Presentation::default());

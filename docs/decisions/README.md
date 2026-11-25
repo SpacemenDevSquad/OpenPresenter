@@ -69,3 +69,5 @@ Write an ADR when you:
 | [0047](0047-settings-pages-and-devices-coming-back.md) | Settings in two categories; noticing sound devices coming back | Accepted |
 | [0048](0048-max-imported-video-resolution.md) | A maximum resolution for imported videos | Accepted |
 | [0049](0049-autosaving.md) | Autosaving | Accepted |
+| [0050](0050-videos-in-library-files.md) | Videos in library files | Accepted |
+| [0051](0051-recent-files.md) | Recent files, and reopening the last file | Accepted |
