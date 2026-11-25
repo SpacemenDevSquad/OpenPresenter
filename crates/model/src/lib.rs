@@ -236,6 +236,14 @@ pub struct TextStyle {
     /// Size the text automatically to fill the box: as large as it can be
     /// while still fitting.
     pub autosize: bool,
+    /// With Autosize: never smaller than this (slide pixels), even if the
+    /// text then doesn't fit (ADR-0028). `None`: no limit.
+    #[serde(default)]
+    pub autosize_min: Option<u32>,
+    /// With Autosize: never larger than this (slide pixels). `None`: no
+    /// limit.
+    #[serde(default)]
+    pub autosize_max: Option<u32>,
     /// Font weight, 100 (thin) to 900 (black); 400 is regular, 700 bold.
     pub weight: u16,
     /// Italic.
@@ -308,6 +316,8 @@ impl TextStyle {
             font_family: DEFAULT_FONT_FAMILY.to_string(),
             font_size: ((f64::from(size.height) * DEFAULT_FONT_FRACTION).round() as u32).max(1),
             autosize: false,
+            autosize_min: None,
+            autosize_max: None,
             weight: 400,
             italic: false,
             underline: false,

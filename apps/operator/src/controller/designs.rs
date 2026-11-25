@@ -35,6 +35,8 @@ pub(super) struct DesignsState {
     model: Rc<VecModel<DesignData>>,
     /// Bumped when the list shown changes, so late thumbnails are ignored.
     version: u64,
+    /// A copied prop or theme, to paste into either list.
+    clipboard: Option<Design>,
 }
 
 impl Default for DesignsState {
@@ -46,6 +48,7 @@ impl Default for DesignsState {
             history: History::default(),
             model: Rc::new(VecModel::default()),
             version: 0,
+            clipboard: None,
         }
     }
 }
@@ -71,14 +74,47 @@ impl Controller {
         let Some(kind) = self.design_kind() else {
             return;
         };
-        self.editor_end_typing();
         let name = next_name(
             kind,
             self.design_list()
                 .iter()
                 .map(|(_, design)| design.name.as_str()),
         );
-        let design = Design::new(name);
+        self.insert_design(Design::new(name));
+    }
+
+    /// Adds a copy of `design` to the list shown, named `Name [1]` (or the
+    /// next free number). Props have no import box (ADR-0026), so a theme
+    /// pasted as a prop loses it.
+    fn add_design_copy(&mut self, mut design: Design) {
+        let Some(kind) = self.design_kind() else {
+            return;
+        };
+        let names: Vec<String> = self
+            .design_list()
+            .iter()
+            .map(|(_, design)| design.name.clone())
+            .collect();
+        design.name =
+            model::duplicate_title(&design.name, |name| names.iter().any(|taken| taken == name));
+        if kind == DesignKind::Prop {
+            for element in &mut design.slide.elements {
+                if let model::Element::Text(text_box) = element
+                    && text_box.import_lines.is_some()
+                {
+                    text_box.set_import_lines(None);
+                }
+            }
+        }
+        self.insert_design(design);
+    }
+
+    /// Adds `design` to the end of the list shown and edits it.
+    fn insert_design(&mut self, design: Design) {
+        let Some(kind) = self.design_kind() else {
+            return;
+        };
+        self.editor_end_typing();
         let Some(database) = self.database() else {
             return;
         };
@@ -94,6 +130,33 @@ impl Controller {
                 &format!("Couldn't add the {}", noun(kind)),
                 &error.to_string(),
             ),
+        }
+    }
+
+    /// A design's right-click menu → Copy.
+    pub fn copy_design(&mut self, index: usize) {
+        let Some((_, design)) = self.design_list().get(index) else {
+            return;
+        };
+        self.designs.clipboard = Some(design.clone());
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<Editor>().set_can_paste_design(true);
+        }
+    }
+
+    /// Right-click → Paste: adds a copy of the copied prop or theme to the
+    /// end of the list shown, and edits it.
+    pub fn paste_design(&mut self) {
+        if let Some(design) = self.designs.clipboard.clone() {
+            self.add_design_copy(design);
+        }
+    }
+
+    /// Right-click → Duplicate: adds a copy of the design to the end of the
+    /// list, and edits it.
+    pub fn duplicate_design(&mut self, index: usize) {
+        if let Some((_, design)) = self.design_list().get(index).cloned() {
+            self.add_design_copy(design);
         }
     }
 
@@ -321,7 +384,9 @@ impl Controller {
     /// Pictures the designs' undo history uses (the designs themselves
     /// keep theirs in the database).
     pub(super) fn design_images_in_use(&self) -> Vec<ImageId> {
-        model::images_used(self.designs.history.states().map(|design| &design.slide))
+        let states = self.designs.history.states();
+        let copied = self.designs.clipboard.iter();
+        model::images_used(states.chain(copied).map(|design| &design.slide))
     }
 
     /// A design's thumbnail was drawn.

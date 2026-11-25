@@ -30,7 +30,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
 | ✅ | Remember display assignments between launches | P2 |
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0007) | P3 |
-| ✅ | Text styling per text box: font, size or Autosize (fill the box), color with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0009, ADR-0010, ADR-0013) | P4 |
+| ✅ | Text styling per text box: font, size or Autosize (fill the box, with optional Min and Max sizes, ADR-0028), color with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0009, ADR-0010, ADR-0013) | P4 |
 | ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans | P4 |
 | ✅ | An aspect ratio (16:9, 16:10, 4:3) and fade time per deck; other screen shapes get black bars (ADR-0013) | P4 |
 | ✅ | Settings → Deck: the aspect ratio and fade time new decks start with | P4 |

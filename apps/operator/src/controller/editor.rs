@@ -754,6 +754,55 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
+    /// Autosize's Min (`side` 0) or Max (1) field was left or Enter was
+    /// pressed in it (ADR-0028). Empty means no limit; anything else that
+    /// isn't a size puts the field back.
+    pub fn editor_set_autosize_limit_text(&mut self, side: i32, text: &str) {
+        let text = text.trim();
+        if text.is_empty() {
+            self.set_autosize_limit(side, |_, _| None);
+            return;
+        }
+        match text.parse::<u32>() {
+            Ok(size) if size > 0 => self.set_autosize_limit(side, |_, _| Some(size)),
+            _ => self.show_editor_toolbar(),
+        }
+    }
+
+    /// The Min or Max field's arrows: from the box's limit, or from the
+    /// size it is drawn at when it has none.
+    pub fn editor_step_autosize_limit(&mut self, side: i32, step: i32) {
+        self.set_autosize_limit(side, |limit, fitted| {
+            let from = limit.unwrap_or(fitted).max(1) as i32;
+            Some((from + step).max(1) as u32)
+        });
+    }
+
+    /// Sets every selected text box's Min or Max to `limit(current,
+    /// fitted size)`.
+    fn set_autosize_limit(&mut self, side: i32, limit: impl Fn(Option<u32>, u32) -> Option<u32>) {
+        let fitted = self.editor.fitted.clone();
+        let selected = self.editor.selected.clone();
+        if let Some(slide) = self.editor_slide_mut() {
+            for index in selected {
+                if let Some(Element::Text(text_box)) = slide.elements.get_mut(index) {
+                    let size = fitted
+                        .get(index)
+                        .copied()
+                        .unwrap_or(text_box.style.font_size);
+                    let style = &mut text_box.style;
+                    if side == 0 {
+                        style.autosize_min = limit(style.autosize_min, size);
+                    } else {
+                        style.autosize_max = limit(style.autosize_max, size);
+                    }
+                }
+            }
+        }
+        self.editor_slide_changed(true);
+        self.show_editor_toolbar();
+    }
+
     /// A weight was chosen (100–900).
     pub fn editor_set_weight(&mut self, weight: i32) {
         let weight = weight.clamp(100, 900) as u16;
@@ -1333,13 +1382,16 @@ impl Controller {
             return;
         }
         self.end_typing();
+        let theme = self.editing_theme();
         let Some(slide) = self.editor_slide_mut() else {
             return;
         };
+        // Only a theme has an import box, and only one (ADR-0026): pasted
+        // boxes stop being one unless the theme has none yet.
+        let free = theme && !has_import_box(&slide.elements);
         let first = slide.elements.len();
-        slide
-            .elements
-            .extend(elements.iter().map(super::slides::offset_copy));
+        let copies = elements.iter().map(super::slides::offset_copy);
+        slide.elements.extend(with_one_import_box(copies, free));
         let count = slide.elements.len();
         self.editor.selected = (first..count).collect();
         self.editor_slide_changed(true);
@@ -1726,6 +1778,28 @@ impl Controller {
                 mixed.push("autosize");
             }
             editor.set_autosize(autosize.unwrap_or(false));
+            // Autosize's smallest and largest sizes (ADR-0028): empty shows
+            // "None" (no limit), or "Multiple" when the boxes differ.
+            for (side, limit) in [
+                common(texts.iter().map(|text| text.1.style.autosize_min)),
+                common(texts.iter().map(|text| text.1.style.autosize_max)),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let text: slint::SharedString = limit
+                    .flatten()
+                    .map(|size| size.to_string())
+                    .unwrap_or_default()
+                    .into();
+                if side == 0 {
+                    editor.set_autosize_min_text(text);
+                    editor.set_autosize_min_mixed(limit.is_none());
+                } else {
+                    editor.set_autosize_max_text(text);
+                    editor.set_autosize_max_mixed(limit.is_none());
+                }
+            }
             let weight = common(styles.iter().map(|style| style.weight));
             if weight.is_none() {
                 mixed.push("weight");
@@ -2056,6 +2130,32 @@ fn resized(
     }
 }
 
+/// `elements` with at most one import box: the first, if `free` (pasting
+/// into a theme that has none); the others become ordinary text boxes.
+fn with_one_import_box(elements: impl Iterator<Item = Element>, mut free: bool) -> Vec<Element> {
+    elements
+        .map(|mut element| {
+            if let Element::Text(text_box) = &mut element
+                && text_box.import_lines.is_some()
+            {
+                if free {
+                    free = false;
+                } else {
+                    text_box.set_import_lines(None);
+                }
+            }
+            element
+        })
+        .collect()
+}
+
+/// True if one of `elements` is a theme's import box.
+fn has_import_box(elements: &[Element]) -> bool {
+    elements.iter().any(
+        |element| matches!(element, Element::Text(text_box) if text_box.import_lines.is_some()),
+    )
+}
+
 /// A whole number of 0 or more typed into a field.
 fn parse_count(text: &str) -> Option<i32> {
     text.trim().parse::<i32>().ok().filter(|count| *count >= 0)
@@ -2229,6 +2329,25 @@ mod tests {
             (1, 1),
             "never smaller than 1"
         );
+    }
+
+    /// Regression: pasting a theme's import box made a second one.
+    #[test]
+    fn pasting_keeps_one_import_box() {
+        let import_box = || {
+            let mut text_box = TextBox::filling(SlideSize::default(), "");
+            text_box.set_import_lines(Some(3));
+            Element::Text(text_box)
+        };
+        let is_import_box = |element: &Element| matches!(element, Element::Text(text_box) if text_box.import_lines.is_some());
+        // Into a theme that already has one: the copy is an ordinary box.
+        let pasted = with_one_import_box([import_box()].into_iter(), false);
+        assert!(!is_import_box(&pasted[0]));
+        // Into a theme without one: the first copy stays one.
+        let pasted = with_one_import_box([import_box(), import_box()].into_iter(), true);
+        assert!(is_import_box(&pasted[0]));
+        assert!(!is_import_box(&pasted[1]));
+        assert!(has_import_box(&pasted));
     }
 
     /// Regression: stepping a wide shape's width one pixel at a time never

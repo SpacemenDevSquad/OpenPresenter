@@ -80,6 +80,8 @@ export component NumberField inherits HorizontalLayout {
     in-out property <string> text;
     in property <bool> enabled: true;
     in property <InputType> input-type: number;
+    // What an empty field says.
+    in property <string> placeholder: "Multiple";
     callback apply(string);
     callback step(int);
     // The first key typed since the last apply: what it will apply to is
@@ -93,7 +95,7 @@ export component NumberField inherits HorizontalLayout {
     LineEdit {
         input-type: root.input-type;
         enabled: root.enabled;
-        placeholder-text: "Multiple";
+        placeholder-text: root.placeholder;
         text <=> root.text;
         edited => {
             if (!root.typed) {

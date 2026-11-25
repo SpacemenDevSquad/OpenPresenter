@@ -525,8 +525,44 @@ impl SlideRenderer {
         box_width: f32,
         box_height: f32,
     ) -> (f32, Buffer) {
-        // A line can't be taller than the box.
-        let max_size = ((box_height / LINE_HEIGHT_SCALE).floor() as u32).max(1);
+        // A line can't be taller than the box, nor larger than the box's
+        // largest size; nor smaller than its smallest (ADR-0028), even if
+        // the text then doesn't fit.
+        let style = &text_box.style;
+        let mut max_size = ((box_height / LINE_HEIGHT_SCALE).floor() as u32).max(1);
+        if let Some(largest) = style.autosize_max {
+            max_size = max_size.min(largest.max(1));
+        }
+        let min_size = style.autosize_min.unwrap_or(1).max(1);
+        if min_size >= max_size {
+            let size = min_size as f32;
+            return (
+                size,
+                self.layout(text_box, family, size, box_width, Wrap::Word),
+            );
+        }
+        let (size, buffer) =
+            self.autosize_within(text_box, family, box_width, box_height, max_size);
+        if size < min_size as f32 {
+            let size = min_size as f32;
+            return (
+                size,
+                self.layout(text_box, family, size, box_width, Wrap::Word),
+            );
+        }
+        (size, buffer)
+    }
+
+    /// The largest size in `1..=max_size` at which the text fits the box
+    /// (see [`Self::autosize`]).
+    fn autosize_within(
+        &mut self,
+        text_box: &TextBox,
+        family: &str,
+        box_width: f32,
+        box_height: f32,
+        max_size: u32,
+    ) -> (f32, Buffer) {
         let unwrapped =
             self.largest_fitting_size(text_box, family, box_width, box_height, max_size, false);
         let wrapped =
@@ -1489,6 +1525,38 @@ mod tests {
                      I once was lost but now am found\nWas blind but now I see\n";
         let long = fitted_size(&verse.repeat(2));
         assert!(long < short / 3, "long {long}, short {short}");
+    }
+
+    #[test]
+    fn autosize_stays_between_its_smallest_and_largest_size() {
+        let fitted = |text: &str, min: Option<u32>, max: Option<u32>| {
+            let slide = styled(text, |style| {
+                style.autosize = true;
+                style.autosize_min = min;
+                style.autosize_max = max;
+            });
+            SlideRenderer::new().fitted_font_sizes(&slide)[0]
+        };
+        let short = fitted("Hi", None, None);
+        assert_eq!(fitted("Hi", None, Some(100)), 100, "capped by the largest");
+        assert_eq!(
+            fitted("Hi", Some(50), None),
+            short,
+            "the smallest doesn't shrink it"
+        );
+        let long = "Many words on many lines\n".repeat(40);
+        let free = fitted(&long, None, None);
+        assert!(free < 40, "{free}");
+        assert_eq!(
+            fitted(&long, Some(60), None),
+            60,
+            "never below the smallest"
+        );
+        assert_eq!(
+            fitted("Hi", Some(90), Some(80)),
+            90,
+            "the smallest wins a mix-up"
+        );
     }
 
     #[test]

@@ -118,6 +118,11 @@ export global Editor {
     callback select-design(int);
     callback delete-design(int);
     callback rename-design(string);
+    // A prop or theme has been copied.
+    in property <bool> can-paste-design;
+    callback copy-design(int);
+    callback paste-design();
+    callback duplicate-design(int);
     callback set-design-size(int);
     // A theme's text box: the Config section (ADR-0026), shown with one
     // text box selected while editing a theme.
@@ -153,6 +158,12 @@ export global Editor {
     in property <bool> fill-mixed;
     in property <bool> stroke-color-mixed;
     in-out property <bool> autosize;
+    // Autosize's smallest and largest sizes (ADR-0028): empty is no limit.
+    in-out property <string> autosize-min-text;
+    in-out property <string> autosize-max-text;
+    // The selected boxes' limits differ.
+    in property <bool> autosize-min-mixed;
+    in property <bool> autosize-max-mixed;
     // 0 = 100 (thin) … 8 = 900 (black).
     in-out property <int> weight-index;
     // Which of the nine weights the selected font(s) have; the others are
@@ -255,6 +266,9 @@ export global Editor {
     callback font-size-typing();
     callback step-font-size(int);
     callback set-autosize(bool);
+    // 0 Min, 1 Max.
+    callback set-autosize-limit-text(int, string);
+    callback step-autosize-limit(int, int);
     callback set-weight(int);
     callback set-italic(bool);
     callback set-underline(bool);
@@ -656,11 +670,28 @@ component DesignCard inherits VerticalLayout {
     in property <string> noun;
     in property <bool> selected;
     callback clicked();
+    callback copy();
+    callback paste();
+    callback duplicate();
     callback delete();
     spacing: 4px;
     ContextMenuArea {
         height: self.width * 9 / 16;
         Menu {
+            MenuItem {
+                title: "Copy";
+                activated => { root.copy(); }
+            }
+            MenuItem {
+                title: "Paste";
+                enabled: Editor.can-paste-design;
+                activated => { root.paste(); }
+            }
+            MenuItem {
+                title: "Duplicate";
+                activated => { root.duplicate(); }
+            }
+            MenuSeparator { }
             MenuItem {
                 title: "Delete " + root.noun;
                 activated => { root.delete(); }
@@ -765,19 +796,34 @@ component OverlaysSidebar inherits Rectangle {
                 font-size: 11px;
                 wrap: word-wrap;
             }
-            ScrollView {
-                VerticalLayout {
-                    spacing: 10px;
-                    alignment: start;
-                    for design[index] in Editor.designs: DesignCard {
-                        design: design;
-                        noun: root.noun;
-                        selected: index == Editor.current-design;
-                        clicked => {
-                            Editor.select-design(index);
-                            root.refocus();
+            // Right-click the list's empty space to paste (a card has its
+            // own menu).
+            ContextMenuArea {
+                vertical-stretch: 1;
+                Menu {
+                    MenuItem {
+                        title: "Paste";
+                        enabled: Editor.can-paste-design;
+                        activated => { Editor.paste-design(); }
+                    }
+                }
+                ScrollView {
+                    VerticalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        for design[index] in Editor.designs: DesignCard {
+                            design: design;
+                            noun: root.noun;
+                            selected: index == Editor.current-design;
+                            clicked => {
+                                Editor.select-design(index);
+                                root.refocus();
+                            }
+                            copy => { Editor.copy-design(index); }
+                            paste => { Editor.paste-design(); }
+                            duplicate => { Editor.duplicate-design(index); }
+                            delete => { Editor.delete-design(index); }
                         }
-                        delete => { Editor.delete-design(index); }
                     }
                 }
             }
@@ -1806,6 +1852,25 @@ export component SlideEditor inherits Rectangle {
                                         text: "Autosize";
                                         checked <=> Editor.autosize;
                                         toggled => { Editor.set-autosize(self.checked); }
+                                    }
+                                }
+                                // Only with Autosize on: its smallest and largest sizes.
+                                if Editor.autosize: FieldRow {
+                                    label: "Min";
+                                    NumberField {
+                                        placeholder: Editor.autosize-min-mixed ? "Multiple" : "None";
+                                        text <=> Editor.autosize-min-text;
+                                        apply(text) => { Editor.set-autosize-limit-text(0, text); }
+                                        step(step) => { Editor.step-autosize-limit(0, step); }
+                                    }
+                                }
+                                if Editor.autosize: FieldRow {
+                                    label: "Max";
+                                    NumberField {
+                                        placeholder: Editor.autosize-max-mixed ? "Multiple" : "None";
+                                        text <=> Editor.autosize-max-text;
+                                        apply(text) => { Editor.set-autosize-limit-text(1, text); }
+                                        step(step) => { Editor.step-autosize-limit(1, step); }
                                     }
                                 }
                             }

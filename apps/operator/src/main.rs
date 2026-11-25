@@ -372,7 +372,16 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_add_design(|| with_controller(|c| c.add_design()));
     editor.on_select_design(|design| with_controller(|c| c.select_design(index(design))));
     editor.on_delete_design(|design| with_controller(|c| c.delete_design(index(design))));
+    editor.on_copy_design(|design| with_controller(|c| c.copy_design(index(design))));
+    editor.on_paste_design(|| with_controller(|c| c.paste_design()));
+    editor.on_duplicate_design(|design| with_controller(|c| c.duplicate_design(index(design))));
     editor.on_rename_design(|name| with_controller(|c| c.rename_design(&name)));
+    editor.on_set_autosize_limit_text(|side, text| {
+        with_controller(|c| c.editor_set_autosize_limit_text(side, &text))
+    });
+    editor.on_step_autosize_limit(|side, step| {
+        with_controller(|c| c.editor_step_autosize_limit(side, step))
+    });
     editor.on_set_import_box(|on| with_controller(|c| c.editor_set_import_box(on)));
     editor.on_set_import_lines_text(|text| {
         with_controller(|c| c.editor_set_import_lines_text(&text))
