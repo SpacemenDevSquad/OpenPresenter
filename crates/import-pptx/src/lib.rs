@@ -23,6 +23,7 @@
 mod convert;
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use convert::{Converter, Engine};
 
@@ -81,17 +82,27 @@ pub enum PptxError {
     /// The file has no slides.
     #[error("the file has no slides")]
     Empty,
+    /// The import was cancelled.
+    #[error("cancelled")]
+    Cancelled,
 }
 
 /// Draws every slide of the PowerPoint file at `path`, with the
 /// `preferred` app if it is installed, else the other one
 /// ([`Converter::find_preferring`]).
-pub fn import_file(path: &Path, preferred: Engine) -> Result<Slides, PptxError> {
+///
+/// Setting `cancel` (from another thread) stops the app and the drawing,
+/// and returns [`PptxError::Cancelled`].
+pub fn import_file(
+    path: &Path,
+    preferred: Engine,
+    cancel: &AtomicBool,
+) -> Result<Slides, PptxError> {
     let converter = Converter::find_preferring(preferred).ok_or(PptxError::NoConverter)?;
     tracing::info!(app = converter.name(), file = %path.display(), "converting a PowerPoint file");
     let started = std::time::Instant::now();
-    let pdf = converter.to_pdf(path)?;
-    let slides = draw_pdf(pdf)?;
+    let pdf = converter.to_pdf(path, cancel)?;
+    let slides = draw_pdf(pdf, cancel)?;
     tracing::info!(
         slides = slides.len(),
         elapsed_ms = started.elapsed().as_millis() as u64,
@@ -112,7 +123,8 @@ fn title_of(path: &Path) -> String {
 }
 
 /// Draws every page of a PDF at [`SLIDE_WIDTH`] pixels across, on white.
-pub fn draw_pdf(pdf: Vec<u8>) -> Result<Vec<SlidePicture>, PptxError> {
+/// Setting `cancel` stops between pages.
+pub fn draw_pdf(pdf: Vec<u8>, cancel: &AtomicBool) -> Result<Vec<SlidePicture>, PptxError> {
     use hayro::hayro_interpret::InterpreterSettings;
     use hayro::hayro_syntax::Pdf;
     let pdf =
@@ -122,6 +134,9 @@ pub fn draw_pdf(pdf: Vec<u8>) -> Result<Vec<SlidePicture>, PptxError> {
     let render = hayro::RenderSettings::default();
     let mut slides = Vec::new();
     for page in pdf.pages().iter() {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(PptxError::Cancelled);
+        }
         let (page_width, _) = page.render_dimensions();
         if page_width <= 0.0 {
             continue;

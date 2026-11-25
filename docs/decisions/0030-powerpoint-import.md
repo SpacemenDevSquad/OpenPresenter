@@ -1,6 +1,6 @@
 # 0030 — PowerPoint import: one picture per slide, drawn by PowerPoint or LibreOffice
 
-- **Status:** Accepted (Settings → Deck can now choose PowerPoint or LibreOffice: ADR-0031)
+- **Status:** Accepted (Settings → Deck can now choose PowerPoint or LibreOffice: ADR-0031; on macOS PowerPoint now works in OpenPresenter's own temporary folder, and imports can be cancelled: ADR-0032)
 - **Date:** 2026-11-24
 - **Phase:** 8 (part 4)
 

@@ -152,6 +152,11 @@ export component AppWindow inherits Window {
     in-out property <string> new-category-name;
     // Choose a theme for text files being imported (ADR-0026, ADR-0027):
     // a dropdown ("No theme" first) and a preview of a middle slide.
+    // A slow import is running (PowerPoint, ADR-0032): a window with a
+    // spinner, what is being imported, and Cancel.
+    in property <bool> importing-open;
+    in property <string> importing-text;
+    callback importing-cancel();
     in property <bool> theme-dialog-open;
     // Its words: importing, or applying a theme to slides (ADR-0029).
     in property <string> theme-dialog-title;
@@ -446,7 +451,7 @@ export component AppWindow inherits Window {
             if (root.current-tab != 0 || root.add-dialog-open || root.trial-display != ""
                 || root.category-dialog-open || root.conflict-dialog-open
                 || root.confirm-dialog-open || root.name-dialog-open || root.divider-dialog-open
-                || root.label-dialog-open || root.theme-dialog-open) {
+                || root.label-dialog-open || root.theme-dialog-open || root.importing-open) {
                 return reject;
             }
             // ⌘ on macOS, Ctrl elsewhere.
@@ -1372,6 +1377,40 @@ export component AppWindow inherits Window {
                     text: root.category-dialog-ok;
                     primary: true;
                     clicked => { root.category-dialog-answer(true); }
+                }
+            }
+        }
+
+        // ----- a slow import is running (ADR-0032) -----
+        if root.importing-open: Dialog {
+            card-width: 360px;
+            HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+                // A spinning arc: it only animates while this is open.
+                Path {
+                    width: 28px;
+                    height: 28px;
+                    viewbox-width: 28;
+                    viewbox-height: 28;
+                    commands: "M 14 3 A 11 11 0 1 1 3 14";
+                    stroke: Theme.accent-violet;
+                    stroke-width: 3px;
+                    fill: transparent;
+                    transform-origin: { x: self.width / 2, y: self.height / 2 };
+                    transform-rotation: Math.mod(animation-tick() / 1ms * 0.36, 360) * 1deg;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    DialogTitle { text: "Importing…"; }
+                }
+            }
+            DialogText { text: root.importing-text; }
+            HorizontalLayout {
+                alignment: end;
+                ThemeButton {
+                    text: "Cancel";
+                    clicked => { root.importing-cancel(); }
                 }
             }
         }

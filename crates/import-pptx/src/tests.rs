@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::atomic::AtomicBool;
 
 /// A small PDF with `pages` pages of `width` x `height` points, each with
 /// a red square in the top-left quarter. Written by hand (with a correct
@@ -61,7 +62,7 @@ fn pixel(slide: &SlidePicture, x: u32, y: u32) -> [u8; 4] {
 #[test]
 fn each_page_becomes_a_full_hd_wide_slide() {
     // 16:9 slides, as PowerPoint saves them (960 x 540 points).
-    let slides = draw_pdf(pdf(3, 960, 540)).expect("draws");
+    let slides = draw_pdf(pdf(3, 960, 540), &AtomicBool::new(false)).expect("draws");
     assert_eq!(slides.len(), 3);
     for slide in &slides {
         assert_eq!((slide.width, slide.height), (1920, 1080));
@@ -81,14 +82,43 @@ fn each_page_becomes_a_full_hd_wide_slide() {
 
 #[test]
 fn a_four_by_three_slide_keeps_its_shape() {
-    let slides = draw_pdf(pdf(1, 720, 540)).expect("draws");
+    let slides = draw_pdf(pdf(1, 720, 540), &AtomicBool::new(false)).expect("draws");
     assert_eq!((slides[0].width, slides[0].height), (1920, 1440));
+}
+
+#[test]
+fn cancelling_stops_the_drawing() {
+    assert!(matches!(
+        draw_pdf(pdf(2, 960, 540), &AtomicBool::new(true)),
+        Err(PptxError::Cancelled)
+    ));
+}
+
+#[test]
+fn cancelling_stops_the_app() {
+    // A program that would run for a minute stops at once.
+    let command = if cfg!(target_os = "windows") {
+        let mut command = std::process::Command::new("powershell");
+        command.args(["-NoProfile", "-Command", "Start-Sleep 60"]);
+        command
+    } else {
+        let mut command = std::process::Command::new("sleep");
+        command.arg("60");
+        command
+    };
+    let cancel = AtomicBool::new(true);
+    let started = std::time::Instant::now();
+    assert!(matches!(
+        convert::run(command, "Test", &cancel),
+        Err(PptxError::Cancelled)
+    ));
+    assert!(started.elapsed().as_secs() < 5);
 }
 
 #[test]
 fn something_that_isnt_a_pdf_is_refused() {
     assert!(matches!(
-        draw_pdf(b"not a pdf".to_vec()),
+        draw_pdf(b"not a pdf".to_vec(), &AtomicBool::new(false)),
         Err(PptxError::Pdf(_))
     ));
 }
@@ -133,7 +163,7 @@ fn real_powerpoint_files_convert_when_available() {
             continue;
         }
         let started = std::time::Instant::now();
-        let slides = import_file(&path, engine).expect("converts");
+        let slides = import_file(&path, engine, &AtomicBool::new(false)).expect("converts");
         let first = &slides.slides[0];
         let colors: std::collections::HashSet<[u8; 4]> = first
             .rgba

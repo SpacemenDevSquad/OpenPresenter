@@ -93,6 +93,9 @@ pub struct Controller {
     adding: Option<library::AddQueue>,
     /// The slide editor (Edit tab).
     editor: editor::EditorState,
+    /// A PowerPoint import running in the background, and its cancel flag
+    /// (ADR-0032).
+    powerpoint_import: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Increases with every import preview the theme dialog asks for
     /// (ADR-0027); older ones are ignored.
     import_preview: u64,
@@ -171,6 +174,7 @@ impl Controller {
             dialog: None,
             adding: None,
             editor: editor::EditorState::default(),
+            powerpoint_import: None,
             import_preview: 0,
             designs: designs::DesignsState::default(),
             presentation_history: history::History::default(),

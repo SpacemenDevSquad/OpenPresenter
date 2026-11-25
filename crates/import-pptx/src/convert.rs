@@ -3,6 +3,7 @@
 use crate::PptxError;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Which app the user prefers for drawing PowerPoint slides (Settings →
 /// Deck, ADR-0031).
@@ -59,12 +60,13 @@ impl Converter {
         }
     }
 
-    /// The file at `path` as PDF bytes, one page per slide.
-    pub(crate) fn to_pdf(&self, path: &Path) -> Result<Vec<u8>, PptxError> {
+    /// The file at `path` as PDF bytes, one page per slide. Setting
+    /// `cancel` stops the app and returns [`PptxError::Cancelled`].
+    pub(crate) fn to_pdf(&self, path: &Path, cancel: &AtomicBool) -> Result<Vec<u8>, PptxError> {
         let folder = TempFolder::new()?;
         match self {
-            Self::PowerPoint => powerpoint::to_pdf(path, &folder),
-            Self::LibreOffice(soffice) => libre_office_to_pdf(soffice, path, &folder),
+            Self::PowerPoint => powerpoint::to_pdf(path, &folder, cancel),
+            Self::LibreOffice(soffice) => libre_office_to_pdf(soffice, path, &folder, cancel),
         }
     }
 }
@@ -74,12 +76,9 @@ impl Converter {
 pub(crate) struct TempFolder(PathBuf);
 
 impl TempFolder {
+    /// A new folder in the system's temporary folder.
     fn new() -> Result<Self, PptxError> {
-        Self::inside(&std::env::temp_dir())
-    }
-
-    /// A new folder inside `parent`.
-    pub(crate) fn inside(parent: &Path) -> Result<Self, PptxError> {
+        let parent = std::env::temp_dir();
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_nanos());
@@ -118,6 +117,48 @@ pub(crate) fn failure(output: &std::process::Output) -> String {
     } else {
         text
     }
+}
+
+/// Runs `command` (the app doing the conversion) to the end, checking
+/// `cancel` ten times a second: when it is set, the program is stopped and
+/// [`PptxError::Cancelled`] returned.
+pub(crate) fn run(
+    mut command: Command,
+    app: &'static str,
+    cancel: &AtomicBool,
+) -> Result<std::process::Output, PptxError> {
+    let mut child = command
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|error| PptxError::Convert {
+            app,
+            reason: error.to_string(),
+        })?;
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(PptxError::Cancelled);
+        }
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(100)),
+            Err(error) => {
+                return Err(PptxError::Convert {
+                    app,
+                    reason: error.to_string(),
+                });
+            }
+        }
+    }
+    child
+        .wait_with_output()
+        .map_err(|error| PptxError::Convert {
+            app,
+            reason: error.to_string(),
+        })
 }
 
 // ---------------------------------------------------------------------------
@@ -159,9 +200,11 @@ fn libre_office_to_pdf(
     soffice: &Path,
     path: &Path,
     folder: &TempFolder,
+    cancel: &AtomicBool,
 ) -> Result<Vec<u8>, PptxError> {
     let profile = folder.path().join("profile");
-    let output = Command::new(soffice)
+    let mut command = Command::new(soffice);
+    command
         .arg(format!("-env:UserInstallation={}", file_url(&profile)))
         .args([
             "--headless",
@@ -171,12 +214,8 @@ fn libre_office_to_pdf(
             "--outdir",
         ])
         .arg(folder.path())
-        .arg(path)
-        .output()
-        .map_err(|error| PptxError::Convert {
-            app: "LibreOffice",
-            reason: error.to_string(),
-        })?;
+        .arg(path);
+    let output = run(command, "LibreOffice", cancel)?;
     let stem = path.file_stem().unwrap_or_default();
     let pdf = folder.path().join(stem).with_extension("pdf");
     if !output.status.success() || !pdf.is_file() {
@@ -213,14 +252,18 @@ fn file_url(path: &Path) -> String {
 
 #[cfg(target_os = "macos")]
 mod powerpoint {
-    //! PowerPoint on macOS, scripted with AppleScript. It is sandboxed: it
-    //! can only read and write its own folder, so the file is copied there
-    //! and the PDF saved there. (Its "save as PNG" does nothing when
-    //! scripted, so it saves a PDF.)
+    //! PowerPoint on macOS, scripted with AppleScript. It is sandboxed, and
+    //! macOS doesn't let other apps into its own folder, but its sandbox
+    //! lets it read and write files named `~$…` anywhere (how Office keeps
+    //! its lock files). So the file is copied into OpenPresenter's own
+    //! temporary folder as `~$slides.pptx`, and saved there as
+    //! `~$slides.pdf`. (Its "save as PNG" does nothing when scripted, so
+    //! it saves a PDF.)
 
-    use super::{TempFolder, failure, read};
+    use super::{TempFolder, failure, read, run};
     use crate::PptxError;
     use std::path::{Path, PathBuf};
+    use std::sync::atomic::AtomicBool;
 
     const APP: &str = "Microsoft PowerPoint.app";
 
@@ -255,35 +298,21 @@ end run
         folders
     }
 
-    pub(super) fn to_pdf(path: &Path, _folder: &TempFolder) -> Result<Vec<u8>, PptxError> {
-        let container = std::env::var_os("HOME")
-            .map(|home| {
-                PathBuf::from(home).join("Library/Containers/com.microsoft.Powerpoint/Data/tmp")
-            })
-            .ok_or_else(|| PptxError::Convert {
-                app: "PowerPoint",
-                reason: "the home folder isn't known".into(),
-            })?;
-        let folder = TempFolder::inside(&container)?;
-        let input = folder
-            .path()
-            .join("slides.pptx")
-            .with_extension(path.extension().unwrap_or_else(|| "pptx".as_ref()));
+    pub(super) fn to_pdf(
+        path: &Path,
+        folder: &TempFolder,
+        cancel: &AtomicBool,
+    ) -> Result<Vec<u8>, PptxError> {
+        let extension = path.extension().unwrap_or_else(|| "pptx".as_ref());
+        let input = folder.path().join("~$slides").with_extension(extension);
         std::fs::copy(path, &input).map_err(|source| PptxError::Io {
             path: input.clone(),
             source,
         })?;
-        let pdf = folder.path().join("slides.pdf");
-        let output = std::process::Command::new("/usr/bin/osascript")
-            .arg("-e")
-            .arg(SCRIPT)
-            .arg(&input)
-            .arg(&pdf)
-            .output()
-            .map_err(|error| PptxError::Convert {
-                app: "PowerPoint",
-                reason: error.to_string(),
-            })?;
+        let pdf = folder.path().join("~$slides.pdf");
+        let mut command = std::process::Command::new("/usr/bin/osascript");
+        command.arg("-e").arg(SCRIPT).arg(&input).arg(&pdf);
+        let output = run(command, "PowerPoint", cancel)?;
         if !output.status.success() || !pdf.is_file() {
             return Err(PptxError::Convert {
                 app: "PowerPoint",
@@ -299,10 +328,11 @@ mod powerpoint {
     //! PowerPoint on Windows, scripted through its COM interface from
     //! PowerShell, without showing a window.
 
-    use super::{TempFolder, failure, read};
+    use super::{TempFolder, failure, read, run};
     use crate::PptxError;
     use std::os::windows::process::CommandExt;
     use std::path::Path;
+    use std::sync::atomic::AtomicBool;
 
     /// Keeps PowerShell's console window from flashing up.
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -325,22 +355,23 @@ mod powerpoint {
             .is_ok_and(|output| output.status.success())
     }
 
-    pub(super) fn to_pdf(path: &Path, folder: &TempFolder) -> Result<Vec<u8>, PptxError> {
+    pub(super) fn to_pdf(
+        path: &Path,
+        folder: &TempFolder,
+        cancel: &AtomicBool,
+    ) -> Result<Vec<u8>, PptxError> {
         let input = std::path::absolute(path).map_err(|source| PptxError::Io {
             path: path.to_path_buf(),
             source,
         })?;
         let pdf = folder.path().join("slides.pdf");
-        let output = std::process::Command::new("powershell")
+        let mut command = std::process::Command::new("powershell");
+        command
             .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
             .env("OPENPRESENTER_IN", &input)
             .env("OPENPRESENTER_OUT", &pdf)
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()
-            .map_err(|error| PptxError::Convert {
-                app: "PowerPoint",
-                reason: error.to_string(),
-            })?;
+            .creation_flags(CREATE_NO_WINDOW);
+        let output = run(command, "PowerPoint", cancel)?;
         if !output.status.success() || !pdf.is_file() {
             return Err(PptxError::Convert {
                 app: "PowerPoint",
@@ -358,12 +389,17 @@ mod powerpoint {
     use super::TempFolder;
     use crate::PptxError;
     use std::path::Path;
+    use std::sync::atomic::AtomicBool;
 
     pub(super) fn installed() -> bool {
         false
     }
 
-    pub(super) fn to_pdf(_path: &Path, _folder: &TempFolder) -> Result<Vec<u8>, PptxError> {
+    pub(super) fn to_pdf(
+        _path: &Path,
+        _folder: &TempFolder,
+        _cancel: &AtomicBool,
+    ) -> Result<Vec<u8>, PptxError> {
         Err(PptxError::NoConverter)
     }
 }

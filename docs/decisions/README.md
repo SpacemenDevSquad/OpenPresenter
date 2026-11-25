@@ -51,3 +51,4 @@ Write an ADR when you:
 | [0029](0029-apply-theme-and-select-all.md) | Applying a theme to slides, and Select All | Accepted |
 | [0030](0030-powerpoint-import.md) | PowerPoint import: one picture per slide, drawn by PowerPoint or LibreOffice | Accepted (the app can be chosen: 0031) |
 | [0031](0031-powerpoint-engine-setting.md) | Choosing the app that draws PowerPoint slides | Accepted |
+| [0032](0032-powerpoint-sandbox-and-importing-window.md) | PowerPoint's sandbox on macOS, and an Importing window with Cancel | Accepted |

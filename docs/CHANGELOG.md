@@ -13,7 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - **Props** are ready-made overlays such as a logo or a lower third. **Themes** will set how imported songs and PowerPoints look (imports don't use them yet).
   - **+** adds one: a single slide edited with the same editor and toolbar as the Edit tab, with a Name and an Aspect ratio in place of the deck settings. Right-click to delete.
   - Both are kept in the library database. Putting props on screen comes with the Macros phase.
-- **PowerPoint import** (ADR-0030): File → Import to Library → PowerPoint… (or drop `.pptx`/`.ppt` files) turns each slide into a picture and the file into a library deck. Microsoft PowerPoint or LibreOffice must be installed to draw the slides; without either, a message offers links to both. New dependency: `hayro` (draws the slides' PDF pages). **Settings → Deck → Drawn by** chooses PowerPoint or LibreOffice (the other is used if the chosen one isn't installed, ADR-0031).
+- **PowerPoint import** (ADR-0030): File → Import to Library → PowerPoint… (or drop `.pptx`/`.ppt` files) turns each slide into a picture and the file into a library deck. Microsoft PowerPoint or LibreOffice must be installed to draw the slides; without either, a message offers links to both. New dependency: `hayro` (draws the slides' PDF pages). **Settings → Deck → Drawn by** chooses PowerPoint or LibreOffice (the other is used if the chosen one isn't installed, ADR-0031). While it converts, an **Importing…** window with a spinner and **Cancel** shows (ADR-0032).
 - **Apply Theme…** (ADR-0029): right-click a slide (or the selected slides) in the Show tab to give them a theme's look, with a preview and a warning that everything but the text is removed. Undo brings them back.
 - **⌘A / Ctrl+A** (ADR-0029): selects every slide in the Show tab (playlist or open deck), or every element on the slide in the editor.
 - **Autosize Min and Max** (ADR-0028): with Autosize on, a text box can have a smallest and largest size (empty is no limit). Text never goes below Min, even if it then overflows.
@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Smoother editing:** a dragged element moves with the mouse without redrawing the slide (no more lag behind its frame). **Shift** while resizing keeps an element's shape. **Pictures dropped** on the Edit tab go onto the slide. An unsupported dropped file just says "Unsupported file type".
 
 ### Fixed — Phase 8
+- PowerPoint imports through Microsoft PowerPoint on macOS failed with "Operation not permitted" when run from the app: it now works in OpenPresenter's own temporary folder (ADR-0032).
 - Pasting or duplicating a theme's import box no longer makes a second one: the copy becomes an ordinary text box.
 - With the Size lock on, stepping a wide rectangle's width now changes its height too (each step rounded from the last, so the height never moved).
 

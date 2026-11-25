@@ -5,6 +5,8 @@
 use super::{Controller, show_error};
 use model::{Element, ImageBox, LibraryDeck, Slide, SlideSize, StoredImage};
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Where to get the apps that can draw PowerPoint slides.
 const POWERPOINT_URL: &str = "https://www.microsoft.com/microsoft-365/powerpoint";
@@ -30,6 +32,13 @@ impl Controller {
         if paths.is_empty() {
             return;
         }
+        if self.powerpoint_import.is_some() {
+            show_error(
+                "Already importing",
+                "Wait for the PowerPoint files being imported, or cancel them, then try again.",
+            );
+            return;
+        }
         let defaults = self.deck_defaults();
         let engine = defaults.powerpoint_engine;
         if import_pptx::Converter::find_preferring(engine).is_none() {
@@ -37,6 +46,12 @@ impl Controller {
             return;
         }
         let fade = defaults.fade_ms;
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.powerpoint_import = Some(cancel.clone());
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_importing_text(importing_text(&paths).into());
+            ui.set_importing_open(true);
+        }
         let ui = self.ui.clone();
         let spawned = std::thread::Builder::new()
             .name("powerpoint-import".into())
@@ -45,36 +60,66 @@ impl Controller {
                 let mut images = Vec::new();
                 let mut problems = Vec::new();
                 for path in paths {
-                    match powerpoint_deck(&path, engine, fade) {
+                    if cancel.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    match powerpoint_deck(&path, engine, fade, &cancel) {
                         Ok((deck, deck_images)) => {
                             decks.push(deck);
                             images.extend(deck_images);
                         }
+                        Err(import_pptx::PptxError::Cancelled) => break,
                         Err(error) => {
                             let name = path.file_name().unwrap_or_default().to_string_lossy();
                             problems.push(format!("{name}: {error}"));
                         }
                     }
                 }
+                let cancelled = cancel.load(Ordering::Relaxed);
                 let _ = ui.upgrade_in_event_loop(move |_| {
                     crate::with_controller(|controller| {
-                        controller.powerpoint_read(decks, images, problems);
+                        controller.powerpoint_read(decks, images, problems, cancelled);
                     });
                 });
             });
         if let Err(error) = spawned {
+            self.powerpoint_import = None;
+            if let Some(ui) = self.ui.upgrade() {
+                ui.set_importing_open(false);
+            }
             show_error("Couldn't import the PowerPoint files", &error.to_string());
         }
     }
 
-    /// The files were converted: stores their pictures, then asks for a
-    /// category and adds the decks.
+    /// The importing window's Cancel: stops PowerPoint or LibreOffice and
+    /// imports nothing. The window closes at once; the import thread ends
+    /// within a moment.
+    pub fn importing_cancel(&mut self) {
+        if let Some(cancel) = &self.powerpoint_import {
+            cancel.store(true, Ordering::Relaxed);
+            tracing::info!("PowerPoint import cancelled");
+        }
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_importing_open(false);
+        }
+    }
+
+    /// The files were converted (or the import cancelled): stores their
+    /// pictures, then asks for a category and adds the decks.
     fn powerpoint_read(
         &mut self,
         decks: Vec<LibraryDeck>,
         images: Vec<StoredImage>,
         problems: Vec<String>,
+        cancelled: bool,
     ) {
+        self.powerpoint_import = None;
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_importing_open(false);
+        }
+        if cancelled {
+            return;
+        }
         if !problems.is_empty() {
             show_error(
                 "Some PowerPoint files weren't imported",
@@ -92,15 +137,23 @@ fn powerpoint_deck(
     path: &std::path::Path,
     engine: import_pptx::Engine,
     fade_ms: u32,
-) -> Result<(LibraryDeck, Vec<StoredImage>), String> {
-    let drawn = import_pptx::import_file(path, engine).map_err(|error| error.to_string())?;
+    cancel: &AtomicBool,
+) -> Result<(LibraryDeck, Vec<StoredImage>), import_pptx::PptxError> {
+    let drawn = import_pptx::import_file(path, engine, cancel)?;
     let first = &drawn.slides[0];
     let size = deck_size(first.width, first.height);
     let mut slides = Vec::new();
     let mut images = Vec::new();
     for picture in drawn.slides {
-        let stored = media::import_rgba(picture.width, picture.height, picture.rgba)
-            .map_err(|error| error.to_string())?;
+        if cancel.load(Ordering::Relaxed) {
+            return Err(import_pptx::PptxError::Cancelled);
+        }
+        let stored =
+            media::import_rgba(picture.width, picture.height, picture.rgba).map_err(|error| {
+                import_pptx::PptxError::Pdf(format!(
+                    "the slide picture couldn't be stored: {error}"
+                ))
+            })?;
         let mut slide = Slide::default();
         slide
             .elements
@@ -119,6 +172,20 @@ fn powerpoint_deck(
         },
         images,
     ))
+}
+
+/// What the importing window says.
+fn importing_text(paths: &[PathBuf]) -> String {
+    match paths {
+        [path] => format!(
+            "{}: PowerPoint or LibreOffice is turning each slide into a picture.",
+            path.file_name().unwrap_or_default().to_string_lossy()
+        ),
+        _ => format!(
+            "{} PowerPoint files: PowerPoint or LibreOffice is turning each slide into a picture.",
+            paths.len()
+        ),
+    }
 }
 
 /// The slide size whose shape is closest to a `width` x `height` slide
