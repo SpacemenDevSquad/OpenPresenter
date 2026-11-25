@@ -213,7 +213,7 @@ fn offer_converters() {
         .set_title("PowerPoint or LibreOffice is needed")
         .set_description(
             "OpenPresenter turns each PowerPoint slide into a picture using Microsoft PowerPoint \
-             or the free LibreOffice. Please install one of them, then import again.",
+             or LibreOffice. Please install one of them, then import again.",
         )
         .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
             get_powerpoint.clone(),
