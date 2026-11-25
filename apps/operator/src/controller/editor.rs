@@ -145,6 +145,17 @@ struct ShapeSize {
     last: (u32, u32),
 }
 
+/// Where a video being converted will go (ADR-0037): a slide of what was
+/// being edited when it was added.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct EditorPlace {
+    overlays: bool,
+    source: Option<database::DeckId>,
+    /// In the Overlays tab: the section and the design.
+    design: Option<(usize, usize)>,
+    slide: usize,
+}
+
 /// What a size typed into the size field applies to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum SizeTarget {
@@ -543,77 +554,74 @@ impl Controller {
     }
 
     /// Adds video files to the slide being edited (Add Element → Video, or
-    /// videos dropped on the window in the Edit tab). Each is read and
-    /// copied into the media folder on another thread (big files take a
-    /// moment), then placed on the slide it was added to.
+    /// videos dropped on the window in the Edit tab). They are converted
+    /// one at a time in the background (ADR-0037), then placed on the slide
+    /// they were added to.
     pub(in crate::controller) fn editor_add_videos(&mut self, paths: Vec<std::path::PathBuf>) {
         self.end_typing();
-        let slide = self.editor.slide;
-        let folder = match database::media_folder() {
-            Ok(folder) => folder,
-            Err(error) => {
-                super::show_error("Couldn't add the video", &error.to_string());
-                return;
-            }
+        let Some(place) = self.editor_place() else {
+            return;
         };
-        for path in paths {
-            let folder = folder.clone();
-            let spawned = std::thread::Builder::new()
-                .name("add-video".into())
-                .spawn(move || {
-                    let result = media::import_video(&path, &folder);
-                    let _ = slint::invoke_from_event_loop(move || {
-                        crate::with_controller(|controller| {
-                            controller.editor_video_ready(slide, result);
-                        });
-                    });
-                });
-            if let Err(error) = spawned {
-                tracing::error!(%error, "couldn't start adding a video");
-            }
-        }
+        self.queue_videos(paths, place);
     }
 
-    /// A video was copied into the media folder: records it and adds it to
-    /// the slide it was added to (if that is still being edited).
-    fn editor_video_ready(
+    /// Where a video being added will go: the slide being edited, in what
+    /// is being edited now.
+    fn editor_place(&self) -> Option<EditorPlace> {
+        Some(EditorPlace {
+            overlays: self.editor.overlays_mode,
+            source: self.editor.source,
+            design: if self.editor.overlays_mode {
+                self.design_place()
+            } else {
+                None
+            },
+            slide: self.editor.slide?,
+        })
+    }
+
+    /// Puts a converted video on the slide it was added to (`place`), if
+    /// that deck (or design) is still the one being edited, even if another
+    /// of its slides is shown now. Returns false if it couldn't be placed.
+    pub(super) fn editor_put_video(
         &mut self,
-        slide: Option<usize>,
-        result: Result<model::StoredMedia, media::MediaError>,
-    ) {
-        let video = match result {
-            Ok(video) => video,
-            Err(error) => {
-                super::show_error("Couldn't add the video", &error.to_string());
-                return;
-            }
+        place: &EditorPlace,
+        video: &model::StoredMedia,
+    ) -> bool {
+        let Some(here) = self.editor_place() else {
+            return false;
         };
-        if let Some(database) = self.database()
-            && let Err(error) = database.put_media(&video)
+        if (here.overlays, here.source, here.design) != (place.overlays, place.source, place.design)
         {
-            super::show_error("Couldn't add the video", &error.to_string());
-            return;
+            return false;
         }
-        if self.editor.slide != slide {
-            // Its file goes again with the next clean-up.
-            return;
-        }
+        let shown = self.editor.slide;
+        // The slide it was added to, briefly, so it is saved like any
+        // change to it.
+        self.editor.slide = Some(place.slide);
         let size = self.editor_slide_size();
         let element = Element::Video(model::VideoBox::new_on(
             size,
-            video.id,
+            video.id.clone(),
             video.width,
             video.height,
         ));
         let Some(slide) = self.editor_slide_mut() else {
-            return;
+            self.editor.slide = shown;
+            return false;
         };
         slide.elements.push(element);
         let index = slide.elements.len() - 1;
-        self.editor.selected = vec![index];
         self.editor_slide_changed(true);
-        self.show_editor_selection();
-        self.show_editor_toolbar();
+        self.editor.slide = shown;
+        if shown == Some(place.slide) {
+            self.editor.selected = vec![index];
+            self.show_editor_selection();
+            self.show_editor_toolbar();
+        } else {
+            self.editor_refresh();
+        }
+        true
     }
 
     fn editor_add_image(&mut self) {

@@ -829,6 +829,9 @@ pub struct StoredMedia {
     pub duration_ms: u64,
     /// The file's name in the media folder (its id and extension).
     pub file: String,
+    /// The fingerprint of the file it was made from (before converting),
+    /// so adding the same file again finds it instead of converting again.
+    pub source: MediaId,
 }
 
 /// A stored image: its bytes and what they are.

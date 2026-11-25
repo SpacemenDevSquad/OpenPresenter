@@ -333,6 +333,13 @@ impl Controller {
             .map(|(_, design)| design)
     }
 
+    /// The Overlays tab's section and the design being edited in it, to
+    /// tell designs apart.
+    pub(super) fn design_place(&self) -> Option<(usize, usize)> {
+        let kind = self.design_kind()?;
+        Some((self.designs.section, *self.designs.current.get(&kind)?))
+    }
+
     /// True while a theme is being edited (its text boxes have the Config
     /// section, ADR-0026).
     pub(super) fn editing_theme(&self) -> bool {

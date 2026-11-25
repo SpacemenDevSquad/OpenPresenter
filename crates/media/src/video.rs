@@ -1,12 +1,24 @@
-//! Adding a video (ADR-0037): reading its size and length with GStreamer,
-//! naming it by a fingerprint of its bytes, and copying it once into the
-//! media folder. Converting to H.264 comes in a later step of Phase 9; for
-//! now the file is kept as it is.
+//! Adding a video (ADR-0037): every video is stored as **H.264 MP4**
+//! (sound as AAC), without metadata, at most 4K, named by a fingerprint of
+//! the stored file and kept once in the media folder.
+//!
+//! - A video that already is H.264 (sound AAC or none) and fits 4K is only
+//!   **rewritten** into MP4: fast, and no quality is lost.
+//! - Anything else is **converted** with the computer's own encoder
+//!   (VideoToolbox, Media Foundation, VA-API…); nothing like x264 is
+//!   bundled. A computer without one is told to convert the video first,
+//!   for example with HandBrake.
+//!
+//! Both go through GStreamer, on the caller's (background) thread, and
+//! report their progress.
 
 use crate::MediaError;
+use gstreamer as gst;
+use gstreamer::prelude::*;
+use gstreamer_pbutils::prelude::DiscovererStreamInfoExt;
 use model::{MediaHasher, MediaId, StoredMedia};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// File extensions the Add Video dialog offers.
 pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "m4v", "mov", "webm", "mkv", "avi"];
@@ -14,60 +26,112 @@ pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "m4v", "mov", "webm", "mkv", "avi
 /// How long reading a video's details may take before giving up.
 const DISCOVER_TIMEOUT_SECONDS: u64 = 15;
 
-/// Adds the video at `path`: reads its size and length, works out its name,
-/// and copies it into `media_folder` as `<name>.<extension>` (unless a copy
-/// is there already). Slow for big files (it reads them whole): call it
-/// off the UI thread.
-pub fn import_video(path: &Path, media_folder: &Path) -> Result<StoredMedia, MediaError> {
-    let (width, height, duration_ms) = probe(path)?;
-    let id = fingerprint(path)?;
-    let extension = path
-        .extension()
-        .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
-        .filter(|extension| !extension.is_empty())
-        .unwrap_or_else(|| "video".into());
-    let file = format!("{}.{extension}", id.as_str());
-    let destination = media_folder.join(&file);
-    if !destination.exists() {
-        std::fs::create_dir_all(media_folder).map_err(|source| MediaError::Io {
-            path: media_folder.to_path_buf(),
-            source,
-        })?;
-        // Copied under a temporary name first, so a half-copied file is
-        // never taken for the video.
-        let partial = media_folder.join(format!("{file}.partial"));
-        std::fs::copy(path, &partial)
-            .and_then(|_| std::fs::rename(&partial, &destination))
-            .map_err(|source| {
-                let _ = std::fs::remove_file(&partial);
-                MediaError::Io {
-                    path: destination.clone(),
-                    source,
-                }
-            })?;
-    }
-    Ok(StoredMedia {
-        id,
-        width,
-        height,
-        duration_ms,
-        file,
-    })
+/// The largest video kept, either way round: 4K (as for pictures).
+const LONG_SIDE: u32 = 3840;
+const SHORT_SIDE: u32 = 2160;
+
+/// The computer's own H.264 encoders, best first (ADR-0037).
+#[cfg(target_os = "macos")]
+const VIDEO_ENCODERS: &[&str] = &["vtenc_h264_hw", "vtenc_h264"];
+#[cfg(target_os = "windows")]
+const VIDEO_ENCODERS: &[&str] = &["mfh264enc", "nvh264enc", "qsvh264enc", "amfh264enc"];
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+const VIDEO_ENCODERS: &[&str] = &["vah264enc", "vaapih264enc", "v4l2h264enc"];
+
+/// AAC encoders for the sound, best first.
+#[cfg(target_os = "macos")]
+const AUDIO_ENCODERS: &[&str] = &["atenc"];
+#[cfg(target_os = "windows")]
+const AUDIO_ENCODERS: &[&str] = &["mfaacenc"];
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+const AUDIO_ENCODERS: &[&str] = &["avenc_aac", "fdkaacenc", "voaacenc"];
+
+/// What a video file holds, as far as storing it is concerned.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Probe {
+    width: u32,
+    height: u32,
+    duration_ms: u64,
+    /// The video is H.264 already.
+    h264: bool,
+    /// Its sound: `None` for none, `Some(true)` if it is AAC already.
+    audio: Option<bool>,
 }
 
-/// The video's width, height and length (milliseconds), from GStreamer.
-fn probe(path: &Path) -> Result<(u32, u32, u64), MediaError> {
-    gstreamer::init().map_err(|error| MediaError::Convert(error.to_string()))?;
-    let absolute = std::path::absolute(path).map_err(|source| MediaError::Io {
-        path: path.to_path_buf(),
+/// Adds the video at `path`: stores it as H.264 MP4 in `media_folder`
+/// (`<name>.mp4`) and returns what was stored. `known` looks up a video
+/// already made from the same file (by the file's fingerprint): if it is
+/// found and its file is there, nothing is converted again. `progress` is
+/// called with 0.0 to 1.0 as it goes. Slow (it reads, and may convert, the
+/// whole file): call it off the UI thread.
+pub fn import_video(
+    path: &Path,
+    media_folder: &Path,
+    known: impl Fn(&MediaId) -> Option<StoredMedia>,
+    progress: impl Fn(f32),
+) -> Result<StoredMedia, MediaError> {
+    let probe = probe(path)?;
+    let source = fingerprint(path)?;
+    if let Some(stored) = known(&source)
+        && media_folder.join(&stored.file).is_file()
+    {
+        progress(1.0);
+        return Ok(stored);
+    }
+    std::fs::create_dir_all(media_folder).map_err(|source| MediaError::Io {
+        path: media_folder.to_path_buf(),
         source,
     })?;
-    let uri = gstreamer::glib::filename_to_uri(&absolute, None)
-        .map_err(|error| MediaError::NotAVideo(error.to_string()))?;
-    let discoverer = gstreamer_pbutils::Discoverer::new(gstreamer::ClockTime::from_seconds(
-        DISCOVER_TIMEOUT_SECONDS,
-    ))
-    .map_err(|error| MediaError::Convert(error.to_string()))?;
+    // Written under a temporary name, so a half-written file is never taken
+    // for a video.
+    let partial = media_folder.join(format!(
+        ".converting-{}-{}.mp4",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos())
+    ));
+    let result = (|| {
+        let pipeline = if probe.h264 && probe.audio != Some(false) && fits_4k(&probe) {
+            rewrite_pipeline(&probe)
+        } else {
+            convert_pipeline(&probe)?
+        };
+        run(&pipeline, path, &partial, probe.duration_ms, &progress)?;
+        let id = fingerprint(&partial)?;
+        let file = format!("{}.mp4", id.as_str());
+        let destination = media_folder.join(&file);
+        if destination.exists() {
+            let _ = std::fs::remove_file(&partial);
+        } else {
+            std::fs::rename(&partial, &destination).map_err(|source| MediaError::Io {
+                path: destination.clone(),
+                source,
+            })?;
+        }
+        let stored = self::probe(&destination)?;
+        Ok(StoredMedia {
+            id,
+            width: stored.width,
+            height: stored.height,
+            duration_ms: stored.duration_ms,
+            file,
+            source,
+        })
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&partial);
+    }
+    result
+}
+
+/// The video's size, length and codecs, from GStreamer.
+fn probe(path: &Path) -> Result<Probe, MediaError> {
+    gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
+    let uri = file_uri(path)?;
+    let discoverer =
+        gstreamer_pbutils::Discoverer::new(gst::ClockTime::from_seconds(DISCOVER_TIMEOUT_SECONDS))
+            .map_err(|error| MediaError::Convert(error.to_string()))?;
     let info = discoverer
         .discover_uri(&uri)
         .map_err(|error| MediaError::NotAVideo(error.to_string()))?;
@@ -76,14 +140,185 @@ fn probe(path: &Path) -> Result<(u32, u32, u64), MediaError> {
         .into_iter()
         .next()
         .ok_or_else(|| MediaError::NotAVideo("it has no video".into()))?;
-    let duration_ms = info.duration().map_or(0, |duration| duration.mseconds());
-    Ok((stream.width(), stream.height(), duration_ms))
+    let codec = |caps: Option<gst::Caps>| {
+        caps.and_then(|caps| {
+            caps.structure(0)
+                .map(|structure| structure.name().to_string())
+        })
+        .unwrap_or_default()
+    };
+    let audio = info.audio_streams().into_iter().next().map(|audio| {
+        DiscovererStreamInfoExt::caps(&audio).is_some_and(|caps| {
+            caps.structure(0).is_some_and(|structure| {
+                structure.name() == "audio/mpeg"
+                    && structure.get::<i32>("mpegversion").ok() == Some(4)
+            })
+        })
+    });
+    Ok(Probe {
+        width: stream.width(),
+        height: stream.height(),
+        duration_ms: info.duration().map_or(0, |duration| duration.mseconds()),
+        h264: codec(DiscovererStreamInfoExt::caps(&stream)) == "video/x-h264",
+        audio,
+    })
 }
 
-/// The video's name: a fingerprint of the whole file, read in pieces.
+fn file_uri(path: &Path) -> Result<String, MediaError> {
+    let absolute = std::path::absolute(path).map_err(|source| MediaError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    gst::glib::filename_to_uri(&absolute, None)
+        .map(|uri| uri.to_string())
+        .map_err(|error| MediaError::NotAVideo(error.to_string()))
+}
+
+fn fits_4k(probe: &Probe) -> bool {
+    stored_size(probe.width, probe.height) == (probe.width, probe.height)
+}
+
+/// The size a video is stored at: shrunk (never enlarged) to fit 4K either
+/// way round, keeping its shape, with even sides (H.264 needs them).
+fn stored_size(width: u32, height: u32) -> (u32, u32) {
+    let (max_width, max_height) = if width >= height {
+        (LONG_SIDE, SHORT_SIDE)
+    } else {
+        (SHORT_SIDE, LONG_SIDE)
+    };
+    if width <= max_width && height <= max_height {
+        return (width, height);
+    }
+    let scale =
+        (f64::from(max_width) / f64::from(width)).min(f64::from(max_height) / f64::from(height));
+    let even = |side: u32| ((f64::from(side) * scale / 2.0).round() as u32 * 2).max(2);
+    (even(width), even(height))
+}
+
+/// Rewrites an H.264 video (and AAC sound) into MP4 as it is.
+fn rewrite_pipeline(probe: &Probe) -> String {
+    let mut description = String::from(
+        "filesrc name=source ! parsebin name=parse \
+         parse. ! video/x-h264 ! h264parse ! queue ! mux.",
+    );
+    if probe.audio.is_some() {
+        description.push_str(" parse. ! audio/mpeg ! aacparse ! queue ! mux.");
+    }
+    description.push_str(" mp4mux name=mux faststart=true ! filesink name=sink");
+    description
+}
+
+/// Converts a video to H.264 (and its sound to AAC) with the computer's
+/// own encoders, shrunk to fit 4K.
+fn convert_pipeline(probe: &Probe) -> Result<String, MediaError> {
+    fn first_available(names: &[&'static str]) -> Option<&'static str> {
+        names
+            .iter()
+            .copied()
+            .find(|name| gst::ElementFactory::find(name).is_some())
+    }
+    let video_encoder = first_available(VIDEO_ENCODERS).ok_or_else(|| {
+        MediaError::Convert(
+            "this computer has no H.264 video encoder OpenPresenter can use. Convert the \
+             video to H.264 MP4 first, for example with HandBrake"
+                .into(),
+        )
+    })?;
+    let (width, height) = stored_size(probe.width, probe.height);
+    let mut description = format!(
+        "filesrc name=source ! decodebin name=decode \
+         decode. ! queue ! videoconvert ! videoscale ! video/x-raw,width={width},height={height} \
+         ! {video_encoder} ! h264parse ! queue ! mux."
+    );
+    if probe.audio.is_some() {
+        let audio_encoder = first_available(AUDIO_ENCODERS).ok_or_else(|| {
+            MediaError::Convert(
+                "this computer has no AAC sound encoder OpenPresenter can use. Convert the \
+                 video to H.264 MP4 first, for example with HandBrake"
+                    .into(),
+            )
+        })?;
+        description.push_str(&format!(
+            " decode. ! queue ! audioconvert ! audioresample ! {audio_encoder} ! aacparse ! queue ! mux."
+        ));
+    }
+    description.push_str(" mp4mux name=mux faststart=true ! filesink name=sink");
+    Ok(description)
+}
+
+/// Runs a storing pipeline from `input` to `output`, reporting progress
+/// (from the position against `duration_ms`), until it ends or fails.
+fn run(
+    description: &str,
+    input: &Path,
+    output: &Path,
+    duration_ms: u64,
+    progress: &impl Fn(f32),
+) -> Result<(), MediaError> {
+    let failed = |what: &dyn std::fmt::Display| MediaError::Convert(what.to_string());
+    let pipeline = gst::parse::launch(description)
+        .map_err(|error| failed(&error))?
+        .downcast::<gst::Pipeline>()
+        .map_err(|_| failed(&"not a pipeline"))?;
+    let element = |name: &str| {
+        pipeline
+            .by_name(name)
+            .ok_or_else(|| failed(&format!("the {name} is missing")))
+    };
+    element("source")?.set_property("location", path_text(input));
+    element("sink")?.set_property("location", path_text(output));
+    // No metadata (camera, location, editor) is copied: the writer keeps
+    // only tags set on it, and none are.
+    // A fixed creation date (instead of "now") makes the stored file, and
+    // so its name, depend only on the video: adding it again finds it.
+    if let Ok(setter) = element("mux")?.dynamic_cast::<gst::TagSetter>() {
+        setter.set_tag_merge_mode(gst::TagMergeMode::KeepAll);
+        if let Ok(date) = gst::DateTime::new(0.0, 2000, 1, 1, 0, 0, 0.0) {
+            setter.add_tag::<gst::tags::DateTime>(&date, gst::TagMergeMode::Replace);
+        }
+    }
+    pipeline
+        .set_state(gst::State::Playing)
+        .map_err(|error| failed(&error))?;
+    let bus = pipeline
+        .bus()
+        .ok_or_else(|| failed(&"the pipeline has no bus"))?;
+    let outcome = loop {
+        if let Some(message) = bus.timed_pop(gst::ClockTime::from_mseconds(200)) {
+            match message.view() {
+                gst::MessageView::Eos(_) => break Ok(()),
+                gst::MessageView::Error(error) => {
+                    break Err(failed(&format!(
+                        "{} ({})",
+                        error.error(),
+                        error.debug().unwrap_or_default()
+                    )));
+                }
+                _ => {}
+            }
+        }
+        if duration_ms > 0
+            && let Some(position) = pipeline.query_position::<gst::ClockTime>()
+        {
+            progress((position.mseconds() as f32 / duration_ms as f32).clamp(0.0, 1.0));
+        }
+    };
+    let _ = pipeline.set_state(gst::State::Null);
+    if outcome.is_ok() {
+        progress(1.0);
+    }
+    outcome
+}
+
+fn path_text(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+/// The video's name: a fingerprint of the whole stored file, read in
+/// pieces.
 fn fingerprint(path: &Path) -> Result<MediaId, MediaError> {
     let io = |source| MediaError::Io {
-        path: path.to_path_buf(),
+        path: PathBuf::from(path),
         source,
     };
     let mut file = std::fs::File::open(path).map_err(io)?;
@@ -97,4 +332,140 @@ fn fingerprint(path: &Path) -> Result<MediaId, MediaError> {
         hasher.update(&buffer[..read]);
     }
     Ok(hasher.finish())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn big_videos_shrink_to_4k_with_even_sides() {
+        assert_eq!(stored_size(1920, 1080), (1920, 1080), "never enlarged");
+        assert_eq!(stored_size(3840, 2160), (3840, 2160));
+        assert_eq!(stored_size(7680, 4320), (3840, 2160));
+        assert_eq!(stored_size(2160, 3840), (2160, 3840), "portrait 4K fits");
+        assert_eq!(stored_size(4096, 2160), (3840, 2026));
+        let (width, height) = stored_size(5001, 3001);
+        assert!(width % 2 == 0 && height % 2 == 0 && width <= 3840 && height <= 2160);
+    }
+
+    /// Makes a short WebM (VP8 picture, Vorbis sound) with GStreamer's
+    /// test sources, or `None` if this computer can't.
+    fn test_webm(folder: &Path, seconds: u32) -> Option<PathBuf> {
+        gst::init().ok()?;
+        for name in [
+            "videotestsrc",
+            "vp8enc",
+            "audiotestsrc",
+            "vorbisenc",
+            "webmmux",
+        ] {
+            gst::ElementFactory::find(name)?;
+        }
+        let path = folder.join("test.webm");
+        let frames = seconds * 30;
+        let description = format!(
+            "videotestsrc num-buffers={frames} ! video/x-raw,width=640,height=360,framerate=30/1 \
+             ! vp8enc deadline=1 ! queue ! mux. \
+             audiotestsrc num-buffers={} ! audioconvert ! vorbisenc ! queue ! mux. \
+             webmmux name=mux ! filesink location={}",
+            seconds * 44100 / 1024,
+            path.display()
+        );
+        let pipeline = gst::parse::launch(&description).ok()?;
+        pipeline.set_state(gst::State::Playing).ok()?;
+        let bus = pipeline.bus()?;
+        let done = bus.timed_pop_filtered(
+            gst::ClockTime::from_seconds(60),
+            &[gst::MessageType::Eos, gst::MessageType::Error],
+        );
+        let _ = pipeline.set_state(gst::State::Null);
+        matches!(
+            done.map(|message| message.type_()),
+            Some(gst::MessageType::Eos)
+        )
+        .then_some(path)
+    }
+
+    #[test]
+    fn a_webm_is_converted_to_h264_mp4_and_found_again() {
+        let folder = std::env::temp_dir().join(format!("media-convert-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("temp folder");
+        let Some(webm) = test_webm(&folder, 2) else {
+            let _ = std::fs::remove_dir_all(&folder);
+            return;
+        };
+        if VIDEO_ENCODERS
+            .iter()
+            .all(|name| gst::ElementFactory::find(name).is_none())
+        {
+            let _ = std::fs::remove_dir_all(&folder);
+            return; // No encoder here (CI): nothing to check.
+        }
+        let media = folder.join("media");
+        let steps = std::cell::RefCell::new(Vec::new());
+        let stored = import_video(
+            &webm,
+            &media,
+            |_| None,
+            |done| steps.borrow_mut().push(done),
+        )
+        .expect("converts");
+        assert!(stored.file.ends_with(".mp4"));
+        assert_eq!((stored.width, stored.height), (640, 360));
+        assert!(stored.duration_ms > 1500, "{}", stored.duration_ms);
+        let kept = probe(&media.join(&stored.file)).expect("reads back");
+        assert!(kept.h264, "the stored video is H.264");
+        assert_eq!(kept.audio, Some(true), "its sound is AAC");
+        assert_eq!(steps.borrow().last(), Some(&1.0), "progress ends at 100%");
+        // Adding the same file again finds the stored video by the file's
+        // fingerprint, without converting again.
+        let known = stored.clone();
+        let again = import_video(
+            &webm,
+            &media,
+            |source| (*source == known.source).then(|| known.clone()),
+            |_| {},
+        )
+        .expect("finds it");
+        assert_eq!(again, stored);
+        let files = std::fs::read_dir(&media).expect("reads").count();
+        assert_eq!(files, 1, "stored once, nothing half-written left");
+        // An H.264 MP4 (a copy of the stored one) is only rewritten.
+        let mp4 = folder.join("already.mp4");
+        std::fs::copy(media.join(&stored.file), &mp4).expect("copies");
+        assert!(probe(&mp4).expect("reads").h264);
+        let rewritten = import_video(&mp4, &media, |_| None, |_| {}).expect("rewrites");
+        let kept = probe(&media.join(&rewritten.file)).expect("reads back");
+        assert!(kept.h264 && kept.audio == Some(true));
+        assert_eq!((rewritten.width, rewritten.height), (640, 360));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn h264_is_rewritten_and_everything_else_converted() {
+        let h264 = Probe {
+            width: 1920,
+            height: 1080,
+            duration_ms: 1000,
+            h264: true,
+            audio: Some(true),
+        };
+        let rewrite = rewrite_pipeline(&h264);
+        assert!(rewrite.contains("parsebin") && !rewrite.contains("decodebin"));
+        assert!(rewrite.contains("aacparse"), "the AAC sound is kept");
+        let silent = Probe {
+            audio: None,
+            ..h264.clone()
+        };
+        assert!(!rewrite_pipeline(&silent).contains("audio"));
+        // Converting needs an encoder; where one exists, sound is AAC.
+        if let Ok(convert) = convert_pipeline(&Probe {
+            h264: false,
+            ..h264
+        }) {
+            assert!(convert.contains("decodebin") && convert.contains("aacparse"));
+            assert!(!convert.contains("x264"), "never a bundled encoder");
+        }
+    }
 }

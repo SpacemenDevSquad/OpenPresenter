@@ -57,3 +57,4 @@ Write an ADR when you:
 | [0035](0035-what-a-screen-shows.md) | What a screen shows: Hide slide, slide text in text boxes, class names | Accepted (the Text field is now Content: 0036) |
 | [0036](0036-screen-fade-time.md) | A screen's own fade time | Accepted |
 | [0037](0037-video-and-audio-files.md) | Video and audio: H.264 MP4, a media folder, GStreamer in both apps | Accepted |
+| [0038](0038-converting-videos.md) | Converting videos in the background, and the output status | Accepted |

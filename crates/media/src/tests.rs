@@ -215,7 +215,7 @@ fn something_that_isnt_a_video_is_refused() {
     let path = folder.join("notes.mp4");
     std::fs::write(&path, b"not really a video").expect("writes");
     assert!(matches!(
-        import_video(&path, &folder.join("media")),
+        import_video(&path, &folder.join("media"), |_| None, |_| {}),
         Err(MediaError::NotAVideo(_))
     ));
     assert!(!folder.join("media").exists(), "nothing was copied");
@@ -247,7 +247,7 @@ fn real_videos_import_when_available() {
             continue;
         }
         let started = std::time::Instant::now();
-        let stored = import_video(&path, &media).expect("imports");
+        let stored = import_video(&path, &media, |_| None, |_| {}).expect("imports");
         eprintln!(
             "{}x{}, {} s, {} in {:.1} s",
             stored.width,
@@ -257,8 +257,16 @@ fn real_videos_import_when_available() {
             started.elapsed().as_secs_f32()
         );
         assert!(media.join(&stored.file).is_file());
-        // The same video again is recognized, not copied twice.
-        assert_eq!(import_video(&path, &media).expect("imports").id, stored.id);
+        // The same video again is recognized, not converted twice.
+        let known = stored.clone();
+        let again = import_video(
+            &path,
+            &media,
+            |source| (*source == known.source).then(|| known.clone()),
+            |_| {},
+        )
+        .expect("imports");
+        assert_eq!(again.id, stored.id);
         imported += 1;
     }
     let _ = std::fs::remove_dir_all(&media);

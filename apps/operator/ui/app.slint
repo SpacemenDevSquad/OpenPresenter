@@ -88,6 +88,13 @@ export component AppWindow inherits Window {
     in property <string> preview-label;
     in property <float> preview-aspect: 16 / 9;
     in property <[DisplayData]> added-displays;
+    // True while the output shows on at least one display.
+    in property <bool> outputs-showing;
+    // Videos converting in the background (ADR-0037): progress of the one
+    // converting now (0 to 1), and the details shown on hover.
+    in property <bool> converting;
+    in property <float> converting-progress;
+    in property <string> converting-details;
     // Settings → Displays: "Default", then every screen from the Overlays
     // tab (ADR-0034).
     in property <[string]> screen-names: ["Default"];
@@ -563,19 +570,45 @@ export component AppWindow inherits Window {
                     x: parent.width - self.width - 16px;
                     spacing: 6px;
                     alignment: end;
+                    // Videos converting in the background: hover for details.
+                    if root.converting: Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: 90px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Theme.surface-raised;
+                        Rectangle {
+                            x: 0;
+                            width: parent.width * Math.clamp(root.converting-progress, 0, 1);
+                            border-radius: 3px;
+                            background: Theme.accent-violet;
+                        }
+                        // A taller area than the thin bar, so it is easy to
+                        // point at.
+                        TouchArea {
+                            y: -8px;
+                            height: parent.height + 16px;
+                        }
+                        Tooltip { text: @markdown("\{root.converting-details}"); }
+                    }
+                    if root.converting: Rectangle { width: 8px; }
                     Rectangle {
                         y: (parent.height - self.height) / 2;
                         width: 9px;
                         height: 9px;
                         border-radius: 4.5px;
-                        background: root.connection == ConnectionState.connected ? Theme.accent-blue
+                        // Green while showing on a display; blue when
+                        // connected but showing nowhere.
+                        background: root.connection == ConnectionState.connected
+                            ? (root.outputs-showing ? Theme.ok : Theme.accent-blue)
                             : root.connection == ConnectionState.failed ? Theme.live : #E0A100;
                     }
                     Text {
                         vertical-alignment: center;
                         font-size: 12px;
                         color: Theme.muted-text;
-                        text: root.connection == ConnectionState.connected ? "Output connected"
+                        text: root.connection == ConnectionState.connected
+                            ? (root.outputs-showing ? "Output connected" : "Output disconnected")
                             : root.connection == ConnectionState.connecting ? "Starting output…"
                             : root.connection == ConnectionState.reconnecting ? "Reconnecting to output…"
                             : "Output problem: " + root.connection-detail;

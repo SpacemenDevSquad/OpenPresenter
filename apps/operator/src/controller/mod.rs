@@ -26,6 +26,7 @@ mod powerpoint;
 mod propresenter;
 mod slides;
 mod themes;
+mod videos;
 
 use crate::connection::{Link, LinkEvent};
 use crate::previews::{self, Drawn, Previews, Purpose};
@@ -93,6 +94,8 @@ pub struct Controller {
     adding: Option<library::AddQueue>,
     /// The slide editor (Edit tab).
     editor: editor::EditorState,
+    /// Videos being converted in the background (ADR-0037).
+    conversions: videos::Conversions,
     /// The screen each display uses, as last sent to the output engine
     /// (ADR-0035); the output preview draws the same.
     display_screens: Vec<protocol::DisplayScreen>,
@@ -178,6 +181,7 @@ impl Controller {
             adding: None,
             editor: editor::EditorState::default(),
             display_screens: Vec::new(),
+            conversions: videos::Conversions::default(),
             powerpoint_import: None,
             import_preview: 0,
             designs: designs::DesignsState::default(),
@@ -928,6 +932,9 @@ impl Controller {
             .map(row)
             .collect();
         ui.set_added_displays(ModelRc::new(VecModel::from(added)));
+        // The status beside the tabs: green while the output shows on a
+        // display, blue ("Output disconnected") when it shows on none.
+        ui.set_outputs_showing(self.displays.iter().any(|display| display.has_output));
         ui.set_available_displays(ModelRc::new(VecModel::from(available)));
 
         // A display on trial opens the confirmation dialog; when the trial
