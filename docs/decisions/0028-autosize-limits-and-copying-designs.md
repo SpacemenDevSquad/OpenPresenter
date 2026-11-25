@@ -1,6 +1,6 @@
 # 0028 — Autosize limits, one import box when pasting, and copying props and themes
 
-- **Status:** Accepted
+- **Status:** Accepted (updated: props and themes don't paste into each other, see Update)
 - **Date:** 2026-11-24
 - **Phase:** 8
 
@@ -33,3 +33,7 @@ The owner asked for three changes:
 ## Consequences
 
 - Format and protocol 9 (older files aren't converted before 1.0).
+
+## Update (same day)
+
+The owner decided **props and themes stay separate**: a copied prop pastes only into Props, and a copied theme only into Themes. The clipboard remembers which kind was copied, and Paste is grayed out in the other list. Pasting a theme into Props, and stripping its import box, no longer happens.

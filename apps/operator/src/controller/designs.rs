@@ -35,8 +35,9 @@ pub(super) struct DesignsState {
     model: Rc<VecModel<DesignData>>,
     /// Bumped when the list shown changes, so late thumbnails are ignored.
     version: u64,
-    /// A copied prop or theme, to paste into either list.
-    clipboard: Option<Design>,
+    /// A copied prop or theme, and which it is: it pastes only into its
+    /// own list (props and themes stay separate).
+    clipboard: Option<(DesignKind, Design)>,
 }
 
 impl Default for DesignsState {
@@ -84,12 +85,8 @@ impl Controller {
     }
 
     /// Adds a copy of `design` to the list shown, named `Name [1]` (or the
-    /// next free number). Props have no import box (ADR-0026), so a theme
-    /// pasted as a prop loses it.
+    /// next free number).
     fn add_design_copy(&mut self, mut design: Design) {
-        let Some(kind) = self.design_kind() else {
-            return;
-        };
         let names: Vec<String> = self
             .design_list()
             .iter()
@@ -97,15 +94,6 @@ impl Controller {
             .collect();
         design.name =
             model::duplicate_title(&design.name, |name| names.iter().any(|taken| taken == name));
-        if kind == DesignKind::Prop {
-            for element in &mut design.slide.elements {
-                if let model::Element::Text(text_box) = element
-                    && text_box.import_lines.is_some()
-                {
-                    text_box.set_import_lines(None);
-                }
-            }
-        }
         self.insert_design(design);
     }
 
@@ -135,19 +123,26 @@ impl Controller {
 
     /// A design's right-click menu → Copy.
     pub fn copy_design(&mut self, index: usize) {
+        let Some(kind) = self.design_kind() else {
+            return;
+        };
         let Some((_, design)) = self.design_list().get(index) else {
             return;
         };
-        self.designs.clipboard = Some(design.clone());
-        if let Some(ui) = self.ui.upgrade() {
-            ui.global::<Editor>().set_can_paste_design(true);
-        }
+        self.designs.clipboard = Some((kind, design.clone()));
+        self.show_can_paste_design();
     }
 
-    /// Right-click → Paste: adds a copy of the copied prop or theme to the
-    /// end of the list shown, and edits it.
+    /// Right-click → Paste: adds a copy of the copied prop (in Props) or
+    /// theme (in Themes) to the end of the list, and edits it. A prop
+    /// doesn't paste into Themes, nor a theme into Props.
     pub fn paste_design(&mut self) {
-        if let Some(design) = self.designs.clipboard.clone() {
+        let Some(kind) = self.design_kind() else {
+            return;
+        };
+        if let Some((copied, design)) = self.designs.clipboard.clone()
+            && copied == kind
+        {
             self.add_design_copy(design);
         }
     }
@@ -279,6 +274,7 @@ impl Controller {
             ui.global::<Editor>()
                 .set_overlay_section(self.designs.section as i32);
         }
+        self.show_can_paste_design();
         let Some(kind) = self.design_kind() else {
             self.show_designs();
             self.show_current_design();
@@ -385,7 +381,7 @@ impl Controller {
     /// keep theirs in the database).
     pub(super) fn design_images_in_use(&self) -> Vec<ImageId> {
         let states = self.designs.history.states();
-        let copied = self.designs.clipboard.iter();
+        let copied = self.designs.clipboard.iter().map(|(_, design)| design);
         model::images_used(states.chain(copied).map(|design| &design.slide))
     }
 
@@ -409,6 +405,18 @@ impl Controller {
     // ---------------------------------------------------------------------
     // Inside
     // ---------------------------------------------------------------------
+
+    /// Paste is offered only when what was copied belongs in the list
+    /// shown.
+    fn show_can_paste_design(&self) {
+        let can_paste = matches!(
+            (&self.designs.clipboard, self.design_kind()),
+            (Some((copied, _)), Some(kind)) if *copied == kind
+        );
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<Editor>().set_can_paste_design(can_paste);
+        }
+    }
 
     /// The kind of design the sidebar shows (none in Screens).
     fn design_kind(&self) -> Option<DesignKind> {
