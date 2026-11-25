@@ -207,3 +207,60 @@ fn real_sample_pictures_import_when_available() {
     }
     assert!(imported > 0, "no pictures imported");
 }
+
+#[test]
+fn something_that_isnt_a_video_is_refused() {
+    let folder = std::env::temp_dir().join(format!("media-video-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("temp folder");
+    let path = folder.join("notes.mp4");
+    std::fs::write(&path, b"not really a video").expect("writes");
+    assert!(matches!(
+        import_video(&path, &folder.join("media")),
+        Err(MediaError::NotAVideo(_))
+    ));
+    assert!(!folder.join("media").exists(), "nothing was copied");
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+/// Real videos are big and often private: set `OPENPRESENTER_VIDEO_SAMPLES`
+/// to a folder of them to add each to a temporary media folder (deleted
+/// afterwards). Skipped when the variable isn't set (as in CI).
+#[test]
+fn real_videos_import_when_available() {
+    let Some(samples) = std::env::var_os("OPENPRESENTER_VIDEO_SAMPLES") else {
+        return;
+    };
+    let media = std::env::temp_dir().join(format!("media-videos-{}", std::process::id()));
+    let mut imported = 0;
+    for entry in std::fs::read_dir(samples)
+        .expect("the folder exists")
+        .flatten()
+    {
+        let path = entry.path();
+        let is_video = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| {
+                VIDEO_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
+            });
+        if !is_video {
+            continue;
+        }
+        let started = std::time::Instant::now();
+        let stored = import_video(&path, &media).expect("imports");
+        eprintln!(
+            "{}x{}, {} s, {} in {:.1} s",
+            stored.width,
+            stored.height,
+            stored.duration_ms / 1000,
+            stored.file,
+            started.elapsed().as_secs_f32()
+        );
+        assert!(media.join(&stored.file).is_file());
+        // The same video again is recognized, not copied twice.
+        assert_eq!(import_video(&path, &media).expect("imports").id, stored.id);
+        imported += 1;
+    }
+    let _ = std::fs::remove_dir_all(&media);
+    assert!(imported > 0, "no videos in the folder");
+}

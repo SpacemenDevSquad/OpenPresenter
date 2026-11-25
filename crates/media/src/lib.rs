@@ -20,8 +20,15 @@
 //!   database.
 //! - Used by the operator only (the output engine only draws stored
 //!   pictures, in `slide-render`).
+//! - **Videos** (ADR-0037, [`import_video`]): read with GStreamer (on a
+//!   background thread), named by a fingerprint and copied into the media
+//!   folder. This crate is the one place outside the output engine that
+//!   uses GStreamer (CLAUDE.md, Rule 3).
 
 mod heic;
+mod video;
+
+pub use video::{VIDEO_EXTENSIONS, import_video};
 
 use model::{ImageId, ImageKind, StoredImage};
 use std::io::Cursor;
@@ -68,6 +75,9 @@ pub enum MediaError {
     /// The picture couldn't be converted.
     #[error("the picture couldn't be converted: {0}")]
     Convert(String),
+    /// The file isn't a video OpenPresenter can read (ADR-0037).
+    #[error("this isn't a video OpenPresenter can read ({0})")]
+    NotAVideo(String),
 }
 
 /// Reads and converts a picture file.

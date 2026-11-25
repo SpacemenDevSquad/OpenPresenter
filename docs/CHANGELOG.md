@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added — Phase 9: Video, audio and autosaving (in progress)
+- **Videos on slides** (ADR-0037): + Add Element → Video (or drop a video on the Edit tab) adds a video. It is copied once into OpenPresenter's **media folder** (named by a fingerprint, removed when nothing uses it) and plays on the output with **GStreamer**, between the slide's other elements (lyrics over a motion background), with its **sound on the default output**. The editor, thumbnails and preview show a placeholder, as does the output when the file is missing. Converting to H.264, exporting playlists with videos, playback controls and choosing the sound device come next.
+
+### Changed — Phase 9
+- **`.opp`/`.oplib`/`.opd` format 11, protocol version 12, database schema 13** (videos).
+- Developers need **GStreamer** installed (see the README); CI installs it on every OS.
+
 ## [0.8.0] — 2026-11-24 — Phase 8: Images, props, themes, PowerPoint and screens (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built, with their own pictures, a real SongSelect download and their own PowerPoint (through both PowerPoint and LibreOffice). CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.

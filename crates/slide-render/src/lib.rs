@@ -105,6 +105,20 @@ impl std::fmt::Debug for RenderedSlide {
     }
 }
 
+/// A slide with a video, drawn for playing it ([`SlideRenderer::render_layers`]).
+#[derive(Debug, Clone)]
+pub struct VideoLayers {
+    /// Everything under the video, on black.
+    pub below: RenderedSlide,
+    /// Everything over the video, on transparency (premultiplied).
+    pub above: RenderedSlide,
+    /// Where the video goes in the image, in pixels: left, top, width,
+    /// height.
+    pub rect: [f32; 4],
+    /// The video element.
+    pub video: model::VideoBox,
+}
+
 /// Where a slide lands in an image: scaled to fit, centered.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placement {
@@ -200,6 +214,68 @@ impl SlideRenderer {
         self.render_on(slide, slide_size, width, height, true)
     }
 
+    /// The slide in two images for playing its video (ADR-0037): `below`,
+    /// everything under the first video (on black, with the video's own
+    /// background), and `above`, everything over it (with the video's
+    /// outline, on transparency). The output engine puts the video's frames
+    /// between them. `None` if the slide has no video.
+    pub fn render_layers(
+        &mut self,
+        slide: &Slide,
+        slide_size: SlideSize,
+        width: u32,
+        height: u32,
+    ) -> Result<Option<VideoLayers>, RenderError> {
+        let Some((position, video)) =
+            slide
+                .elements
+                .iter()
+                .enumerate()
+                .find_map(|(position, element)| match element {
+                    Element::Video(video) => Some((position, video.clone())),
+                    _ => None,
+                })
+        else {
+            return Ok(None);
+        };
+        let shape = |fill, stroke_width| {
+            Element::Rectangle(model::Rectangle {
+                frame: video.frame,
+                fill,
+                stroke_width,
+                stroke_style: video.stroke_style,
+                stroke_color: video.stroke_color,
+                corner_radius: video.corner_radius,
+                class: String::new(),
+            })
+        };
+        let mut below = Slide {
+            elements: slide.elements[..position].to_vec(),
+            ..slide.clone()
+        };
+        below.elements.push(shape(video.fill, 0));
+        let mut above = Slide {
+            elements: vec![shape(model::Color::transparent(), video.stroke_width)],
+            ..slide.clone()
+        };
+        above
+            .elements
+            .extend(slide.elements[position + 1..].iter().cloned());
+        let placement = Placement::fit(slide_size, width, height);
+        let scale = placement.scale;
+        Ok(Some(VideoLayers {
+            below: self.render_on(&below, slide_size, width, height, true)?,
+            above: self.render_on(&above, slide_size, width, height, false)?,
+            rect: [
+                placement.left + video.frame.x as f32 * scale,
+                placement.top + video.frame.y as f32 * scale,
+                video.frame.width as f32 * scale,
+                video.frame.height as f32 * scale,
+            ],
+            video,
+        }))
+    }
+
     /// Draws one element alone, filling a `width` x `height` image, on a
     /// transparent background. The slide editor moves this image while an
     /// element is dragged, so it follows the mouse without redrawing the
@@ -253,6 +329,13 @@ impl SlideRenderer {
             // picture goes between them: on its background, under its
             // outline.
             let outline = element.outline();
+            // A video is drawn as a placeholder here: the output engine
+            // plays it between `render_layers`'s two images (ADR-0037).
+            if let Element::Video(video) = element {
+                let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                draw_video_placeholder(video, outline, placement, mask.as_ref(), &mut pixmap);
+                continue;
+            }
             if let Element::Image(image) = element {
                 let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
                 let background = Outline {
@@ -329,7 +412,10 @@ impl SlideRenderer {
                     size as u32
                 }
                 Element::Text(text_box) => text_box.style.font_size,
-                Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) => 0,
+                Element::Rectangle(_)
+                | Element::Image(_)
+                | Element::Ellipse(_)
+                | Element::Video(_) => 0,
             })
             .collect()
     }
@@ -1139,6 +1225,50 @@ fn clip_mask(clip: Clip, width: u32, height: u32) -> Option<tiny_skia::Mask> {
         tiny_skia::Transform::identity(),
     );
     Some(mask)
+}
+
+/// A video where it can't play (the editor, thumbnails, a missing file):
+/// its background, a dark box with a play sign, then its outline.
+fn draw_video_placeholder(
+    video: &model::VideoBox,
+    outline: Outline,
+    placement: Placement,
+    mask: Option<&tiny_skia::Mask>,
+    pixmap: &mut tiny_skia::Pixmap,
+) {
+    let box_color = Outline {
+        fill: model::Color::rgb(0x1E, 0x1E, 0x24),
+        stroke_width: 0,
+        ..outline
+    };
+    draw_outline(video.frame, box_color, false, placement, mask, pixmap);
+    // The play sign: a triangle, a third of the box's shorter side.
+    let scale = placement.scale;
+    let left = placement.left + video.frame.x as f32 * scale;
+    let top = placement.top + video.frame.y as f32 * scale;
+    let width = video.frame.width as f32 * scale;
+    let height = video.frame.height as f32 * scale;
+    let side = width.min(height) / 3.0;
+    let (center_x, center_y) = (left + width / 2.0, top + height / 2.0);
+    let mut path = tiny_skia::PathBuilder::new();
+    path.move_to(center_x - side * 0.4, center_y - side / 2.0);
+    path.line_to(center_x + side * 0.55, center_y);
+    path.line_to(center_x - side * 0.4, center_y + side / 2.0);
+    path.close();
+    if let Some(path) = path.finish() {
+        pixmap.fill_path(
+            &path,
+            &paint(model::Color::rgba(0xFF, 0xFF, 0xFF, 0xB0)),
+            tiny_skia::FillRule::Winding,
+            tiny_skia::Transform::identity(),
+            mask,
+        );
+    }
+    let line = Outline {
+        fill: model::Color::transparent(),
+        ..outline
+    };
+    draw_outline(video.frame, line, false, placement, mask, pixmap);
 }
 
 /// Draws an element's background (fill), then its outline inside `frame`:
@@ -2262,6 +2392,85 @@ mod tests {
         assert_eq!(pixel(&image, 50, 50)[3], 0, "empty inside");
         assert_eq!(pixel(&image, 3, 3)[3], 0, "empty outside");
         assert_eq!(pixel(&image, 50, 1)[3], 255, "the ring at the edge");
+    }
+
+    /// A slide: a red rectangle, a video on the left half, then a green
+    /// square on top of the video.
+    fn video_slide() -> Slide {
+        let media = model::MediaId::from_hex(&"ab".repeat(16)).expect("hex");
+        let mut video = model::VideoBox::new_on(SIZE, media, 16, 9);
+        video.frame = model::Frame {
+            x: 0,
+            y: 0,
+            width: SIZE.width / 2,
+            height: SIZE.height,
+        };
+        let mut red = Rectangle::new_on(SIZE);
+        red.frame = model::Frame {
+            x: 0,
+            y: 0,
+            width: SIZE.width,
+            height: SIZE.height,
+        };
+        red.fill = model::Color::rgb(255, 0, 0);
+        let mut green = Rectangle::new_on(SIZE);
+        green.frame = model::Frame {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 100,
+        };
+        green.fill = model::Color::rgb(0, 255, 0);
+        Slide {
+            elements: vec![
+                Element::Rectangle(red),
+                Element::Video(video),
+                Element::Rectangle(green),
+            ],
+            ..Slide::default()
+        }
+    }
+
+    #[test]
+    fn a_video_is_a_placeholder_where_it_cant_play() {
+        let image = render_slide(&video_slide());
+        // The dark box covers the red behind it; the play sign is white-ish.
+        let middle_of_video = pixel(&image, WIDTH / 4, HEIGHT / 2);
+        assert!(
+            middle_of_video[0] > 150 && middle_of_video[1] > 150,
+            "{middle_of_video:?}"
+        );
+        let corner_of_video = pixel(&image, WIDTH / 2 - 20, HEIGHT - 20);
+        assert_eq!(corner_of_video, [0x1E, 0x1E, 0x24, 255], "the dark box");
+        assert_eq!(pixel(&image, WIDTH * 3 / 4, HEIGHT / 2), [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn a_video_slide_splits_into_layers_around_the_video() {
+        let layers = SlideRenderer::new()
+            .render_layers(&video_slide(), SIZE, WIDTH, HEIGHT)
+            .expect("draws")
+            .expect("has a video");
+        // Below: the red rectangle everywhere, no placeholder.
+        assert_eq!(
+            pixel(&layers.below, WIDTH / 4, HEIGHT / 2),
+            [255, 0, 0, 255]
+        );
+        // Above: only the green square, the rest see-through.
+        assert_eq!(pixel(&layers.above, 2, 2), [0, 255, 0, 255]);
+        assert_eq!(pixel(&layers.above, WIDTH / 4, HEIGHT / 2)[3], 0);
+        let [left, top, width, height] = layers.rect;
+        assert_eq!((left, top), (0.0, 0.0));
+        assert!((width - WIDTH as f32 / 2.0).abs() < 1.0, "{width}");
+        assert!((height - HEIGHT as f32).abs() < 1.0, "{height}");
+        // No video: no layers.
+        let plain = Slide::from_text("Hello", SIZE);
+        assert!(
+            SlideRenderer::new()
+                .render_layers(&plain, SIZE, WIDTH, HEIGHT)
+                .expect("draws")
+                .is_none()
+        );
     }
 
     #[test]

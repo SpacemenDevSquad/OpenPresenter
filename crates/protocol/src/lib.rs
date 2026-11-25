@@ -50,6 +50,8 @@
 //!   with class names and text boxes showing another slide's text
 //!   (ADR-0035).
 //! - 11: Phase 8. A screen can override the fade time (ADR-0036).
+//! - 12: Phase 9. Slides can show videos, named by fingerprint; the files
+//!   are in the shared media folder (ADR-0037).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -61,7 +63,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 11;
+pub const PROTOCOL_VERSION: u32 = 12;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

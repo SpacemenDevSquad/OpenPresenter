@@ -68,7 +68,9 @@ const OVERLAY_FONT_SIZE: f32 = 22.0;
 #[derive(Debug)]
 pub enum UserEvent {
     /// A slide finished drawing in the background.
-    SlideFinished(prerender::Finished),
+    SlideFinished(Box<prerender::Finished>),
+    /// The playing video has a new picture (ADR-0037).
+    VideoFrame,
     /// A client connected, sent a command or left.
     Client(ClientEvent),
 }
@@ -84,7 +86,30 @@ enum Content {
     Black,
 }
 
-/// A slide image: presentation version, slide index, size.
+/// A slide's image on the GPU.
+enum SlideImage {
+    /// One image.
+    Plain(wgpu::TextureView),
+    /// A slide with a video (ADR-0037): the layers under and over it, where
+    /// it goes (pixels: left, top, width, height), and what to play.
+    Video {
+        below: wgpu::TextureView,
+        above: wgpu::TextureView,
+        rect: [f32; 4],
+        file: std::path::PathBuf,
+        size: (u32, u32),
+        looping: bool,
+    },
+}
+
+/// The video being played (ADR-0037): one decoder for every output, its
+/// pictures in one texture.
+struct Playing {
+    file: std::path::PathBuf,
+    player: crate::video::Player,
+    texture: crate::gpu::VideoTexture,
+}
+
 /// A slide image: presentation version, slide, size and look (which of
 /// `Running::looks` it is drawn with; `None` for the default look).
 type ImageKey = (u64, usize, (u32, u32), Option<usize>);
@@ -129,6 +154,9 @@ struct Output {
     pointer_position: Option<(f32, f32)>,
     /// Frame-time statistics, only with `--debug`.
     stats: Option<FrameStats>,
+    /// While it shows a slide with a playing video: which image, and what
+    /// draws the video into it (ADR-0037).
+    composer: Option<(ImageKey, crate::gpu::Composer)>,
 }
 
 /// The red ring along a display's edges (see `ring`).
@@ -202,7 +230,11 @@ struct Running {
     /// default look.
     look_of: HashMap<String, usize>,
     /// Uploaded slide images.
-    textures: HashMap<ImageKey, wgpu::TextureView>,
+    textures: HashMap<ImageKey, SlideImage>,
+    /// The video being played, if the slide on screen has one (ADR-0037).
+    playing: Option<Playing>,
+    /// Wakes the window thread when the video has a new picture.
+    proxy: EventLoopProxy<UserEvent>,
     /// Images requested from the drawing thread and not yet received.
     pending: HashSet<ImageKey>,
     /// What every output shows, or is fading to.
@@ -239,7 +271,7 @@ impl App {
         let prerenderer = Prerenderer::start(move |finished| {
             // Fails only if the event loop has already closed; then nobody
             // needs the slide.
-            let _ = proxy.send_event(UserEvent::SlideFinished(finished));
+            let _ = proxy.send_event(UserEvent::SlideFinished(Box::new(finished)));
         })?;
         let mut running = Running {
             gpu: None,
@@ -264,6 +296,8 @@ impl App {
             looks: Vec::new(),
             look_of: HashMap::new(),
             textures: HashMap::new(),
+            playing: None,
+            proxy: self.proxy.clone(),
             pending: HashSet::new(),
             shown: Content::Black,
             transition: None,
@@ -321,7 +355,8 @@ impl ApplicationHandler<UserEvent> for App {
             return;
         };
         match event {
-            UserEvent::SlideFinished(finished) => running.slide_finished(finished),
+            UserEvent::SlideFinished(finished) => running.slide_finished(*finished),
+            UserEvent::VideoFrame => running.video_frame(),
             UserEvent::Client(event) => {
                 if running.client_event(event) == Outcome::Shutdown {
                     tracing::info!("shutting down at the operator's request");
@@ -952,6 +987,7 @@ impl Running {
             missed_frame: false,
             pointer_until: None,
             pointer_position: None,
+            composer: None,
             stats: self
                 .label_renderer
                 .is_some()
@@ -1139,7 +1175,18 @@ impl Running {
                     && self.wanted_images().contains(&key)
                     && !self.textures.contains_key(&key)
                 {
-                    self.textures.insert(key, gpu.upload(&image));
+                    let image = match image {
+                        prerender::Drawn::Plain(image) => SlideImage::Plain(gpu.upload(&image)),
+                        prerender::Drawn::Video { layers, file, size } => SlideImage::Video {
+                            below: gpu.upload(&layers.below),
+                            above: gpu.upload(&layers.above),
+                            rect: layers.rect,
+                            file,
+                            size,
+                            looping: layers.video.looping,
+                        },
+                    };
+                    self.textures.insert(key, image);
                 }
             }
             Err(error) => {
@@ -1149,21 +1196,139 @@ impl Running {
         self.update(Instant::now());
     }
 
-    /// The image of `content` at `size` in `look`, if it's ready.
-    fn image(
-        &self,
-        content: Content,
-        (size, look): ((u32, u32), Option<usize>),
-    ) -> Option<wgpu::TextureView> {
+    /// The key of `content`'s image for output `output`, or `None` for
+    /// black.
+    fn key_of(&self, content: Content, output: &Output) -> Option<ImageKey> {
         match content {
-            Content::Black => self.gpu.as_ref().map(Gpu::black),
+            Content::Black => None,
             Content::Slide {
                 presentation_version,
                 index,
-            } => self
-                .textures
-                .get(&(presentation_version, index, size, look))
-                .cloned(),
+            } => {
+                let (size, look) = self.view_of(output);
+                Some((presentation_version, index, size, look))
+            }
+        }
+    }
+
+    /// True if `content`'s image for output `output` is ready.
+    fn ready(&self, content: Content, output: &Output) -> bool {
+        self.key_of(content, output)
+            .is_none_or(|key| self.textures.contains_key(&key))
+    }
+
+    /// The image of `content` for output `index`, if it's ready. For a slide
+    /// with a playing video, the output's composer draws the video's
+    /// current picture into it (ADR-0037).
+    fn output_image(&mut self, content: Content, index: usize) -> Option<wgpu::TextureView> {
+        let gpu = self.gpu.as_ref()?;
+        let Some(key) = self.key_of(content, &self.outputs[index]) else {
+            return Some(gpu.black());
+        };
+        match self.textures.get(&key)? {
+            SlideImage::Plain(view) => Some(view.clone()),
+            SlideImage::Video {
+                below, above, rect, ..
+            } => {
+                let output = &mut self.outputs[index];
+                let current = output
+                    .composer
+                    .as_ref()
+                    .is_some_and(|(shown, _)| *shown == key);
+                if !current {
+                    // The video couldn't start (logged): the slide shows
+                    // without it, with the video's background.
+                    let Some(playing) = self.playing.as_ref() else {
+                        return Some(below.clone());
+                    };
+                    let composer =
+                        output
+                            .surface
+                            .composer(gpu, below, &playing.texture, above, *rect);
+                    output.composer = Some((key, composer));
+                }
+                let (_, composer) = output.composer.as_ref()?;
+                composer.compose(gpu);
+                Some(composer.view())
+            }
+        }
+    }
+
+    /// Plays the video of the slide that should be on screen, if it has
+    /// one, and stops any other (ADR-0037). The sound goes to the default
+    /// output.
+    fn play_target_video(&mut self, target: Content) {
+        let wanted = self.outputs.iter().find_map(|output| {
+            let key = self.key_of(target, output)?;
+            match self.textures.get(&key)? {
+                SlideImage::Video {
+                    file,
+                    size,
+                    looping,
+                    ..
+                } => Some((file.clone(), *size, *looping)),
+                SlideImage::Plain(_) => None,
+            }
+        });
+        let Some((file, size, looping)) = wanted else {
+            if self.playing.take().is_some() {
+                tracing::info!("video stopped");
+                for output in &mut self.outputs {
+                    output.composer = None;
+                }
+            }
+            return;
+        };
+        if self
+            .playing
+            .as_ref()
+            .is_some_and(|playing| playing.file == file)
+        {
+            return;
+        }
+        let Some(gpu) = &self.gpu else {
+            return;
+        };
+        // The old video stops first (its sound too).
+        self.playing = None;
+        for output in &mut self.outputs {
+            output.composer = None;
+        }
+        let proxy = self.proxy.clone();
+        match crate::video::Player::start(&file, looping, move || {
+            let _ = proxy.send_event(UserEvent::VideoFrame);
+        }) {
+            Ok(player) => {
+                tracing::info!(file = %file.display(), looping, "video playing");
+                self.playing = Some(Playing {
+                    file,
+                    player,
+                    texture: gpu.video_texture(size.0, size.1),
+                });
+            }
+            Err(error) => {
+                tracing::error!(%error, file = %file.display(), "couldn't play the video")
+            }
+        }
+    }
+
+    /// The video has a new picture: copies it to the GPU once, draws it into
+    /// every output showing the video, and asks those windows to redraw.
+    fn video_frame(&mut self) {
+        let (Some(gpu), Some(playing)) = (&self.gpu, &self.playing) else {
+            return;
+        };
+        let Some(frame) = playing.player.take_frame() else {
+            return;
+        };
+        frame.with_pixels(|width, height, stride, pixels| {
+            gpu.write_video_frame(&playing.texture, width, height, stride, pixels);
+        });
+        for output in &self.outputs {
+            if let Some((_, composer)) = &output.composer {
+                composer.compose(gpu);
+                output.window().request_redraw();
+            }
         }
     }
 
@@ -1173,17 +1338,15 @@ impl Running {
     fn update(&mut self, now: Instant) {
         let target = self.target_content();
 
-        if target != self.shown
-            && self
-                .outputs
-                .iter()
-                .all(|output| self.image(target, self.view_of(output)).is_some())
-        {
+        if target != self.shown && self.outputs.iter().all(|output| self.ready(target, output)) {
+            self.play_target_video(target);
             for index in 0..self.outputs.len() {
-                let view = self.view_of(&self.outputs[index]);
                 let fading_amount = Some(self.fade_amount(&self.outputs[index].label, now))
                     .filter(|amount| *amount < 1.0);
-                let (Some(image), Some(gpu)) = (self.image(target, view), &self.gpu) else {
+                let Some(image) = self.output_image(target, index) else {
+                    continue;
+                };
+                let Some(gpu) = &self.gpu else {
                     continue;
                 };
                 let output = &mut self.outputs[index];
@@ -1214,8 +1377,10 @@ impl Running {
             if self.outputs[index].showing == Some(self.shown) {
                 continue;
             }
-            let view = self.view_of(&self.outputs[index]);
-            let (Some(image), Some(gpu)) = (self.image(self.shown, view), &self.gpu) else {
+            let Some(image) = self.output_image(self.shown, index) else {
+                continue;
+            };
+            let Some(gpu) = &self.gpu else {
                 continue;
             };
             let output = &mut self.outputs[index];

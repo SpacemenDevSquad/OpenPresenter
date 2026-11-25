@@ -76,6 +76,14 @@ webp = { version = "0.3", default-features = false }
 # Rewriting animated GIFs without their metadata (already built for `image`).
 gif = "0.14"
 
+# Video and audio (ADR-0037): GStreamer, in the output engine (playback)
+# and the media crate (reading, thumbnails, converting). Developers need
+# GStreamer installed (see the README).
+gstreamer = "0.25"
+gstreamer-app = "0.25"
+gstreamer-video = "0.25"
+gstreamer-pbutils = "0.25"
+
 # PowerPoint import (ADR-0030): PowerPoint or LibreOffice turns the file
 # into a PDF, and hayro (pure Rust) draws each page as a slide picture.
 hayro = "0.9"

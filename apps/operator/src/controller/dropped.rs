@@ -30,6 +30,7 @@ enum Dropped {
     Deck,
     Picture,
     PowerPoint,
+    Video,
     ProPresenterPlaylist,
     Presentation,
     Other,
@@ -56,6 +57,8 @@ fn kind_of(path: &Path) -> Dropped {
         Dropped::Picture
     } else if import_pptx::EXTENSIONS.iter().any(|kind| extension(kind)) {
         Dropped::PowerPoint
+    } else if media::VIDEO_EXTENSIONS.iter().any(|kind| extension(kind)) {
+        Dropped::Video
     } else {
         Dropped::Other
     }
@@ -69,6 +72,7 @@ impl Controller {
         let mut decks = Vec::new();
         let mut pictures = Vec::new();
         let mut powerpoints = Vec::new();
+        let mut videos = Vec::new();
         let mut to_open: Vec<(PathBuf, Dropped)> = Vec::new();
         let mut others = Vec::new();
         for path in paths {
@@ -79,6 +83,7 @@ impl Controller {
                 Dropped::Deck => decks.push(path),
                 Dropped::Picture => pictures.push(path),
                 Dropped::PowerPoint => powerpoints.push(path),
+                Dropped::Video => videos.push(path),
                 kind @ (Dropped::ProPresenterPlaylist | Dropped::Presentation) => {
                     to_open.push((path, kind));
                 }
@@ -120,6 +125,20 @@ impl Controller {
                 show_error(
                     "Pictures go on slides",
                     "Drop them on a slide in the Edit tab, or on a prop or theme in the Overlays tab.",
+                );
+            }
+        }
+        if !videos.is_empty() {
+            let editing = self
+                .ui
+                .upgrade()
+                .is_some_and(|ui| matches!(ui.get_current_tab(), EDIT_TAB | OVERLAYS_TAB));
+            if editing && self.editor_current_slide().is_some() {
+                self.editor_add_videos(videos);
+            } else {
+                show_error(
+                    "Videos go on slides",
+                    "Drop them on a slide in the Edit tab, or on a prop or screen in the Overlays tab.",
                 );
             }
         }

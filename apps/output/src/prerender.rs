@@ -5,7 +5,8 @@
 //! [`SlideRenderer`] and sends finished images back through the event loop.
 
 use model::{Slide, SlideSize};
-use slide_render::{RenderedSlide, SlideRenderer};
+use slide_render::{RenderedSlide, SlideRenderer, VideoLayers};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
@@ -45,9 +46,28 @@ pub struct Finished {
     /// The request this answers.
     pub request: Request,
     /// The image, or the error message.
-    pub result: Result<RenderedSlide, slide_render::RenderError>,
+    pub result: Result<Drawn, slide_render::RenderError>,
     /// How long drawing took (for logging).
     pub elapsed: Duration,
+}
+
+/// What a slide was drawn as.
+#[derive(Debug)]
+pub enum Drawn {
+    /// One image.
+    Plain(RenderedSlide),
+    /// A slide with a video whose file is in the media folder (ADR-0037):
+    /// the layers under and over it, and the file to play between them.
+    /// A video whose file is missing is drawn [`Drawn::Plain`], with its
+    /// placeholder.
+    Video {
+        /// The images around the video, and where it goes.
+        layers: VideoLayers,
+        /// The video file.
+        file: PathBuf,
+        /// The video's size in pixels, as recorded when it was added.
+        size: (u32, u32),
+    },
 }
 
 /// Handle to the drawing thread. Dropping it stops the thread once it has
@@ -72,6 +92,7 @@ impl Prerenderer {
             .spawn(move || {
                 let mut renderer = SlideRenderer::new();
                 renderer.set_image_source(database_images());
+                let video_file = database_media();
                 for request in receiver {
                     if request.generation < thread_generation.load(Ordering::Relaxed) {
                         continue;
@@ -83,12 +104,31 @@ impl Prerenderer {
                     let view = request.screen.as_ref().map(|screen| {
                         screen.screen_view(&request.slides, request.slide_index, request.slide_size)
                     });
-                    let result = renderer.render(
-                        view.as_ref().unwrap_or(slide),
-                        request.slide_size,
-                        request.width,
-                        request.height,
-                    );
+                    let shown = view.as_ref().unwrap_or(slide);
+                    let file = shown
+                        .elements
+                        .iter()
+                        .find_map(model::Element::video)
+                        .and_then(&video_file);
+                    let (size, width, height) = (request.slide_size, request.width, request.height);
+                    let result =
+                        match file {
+                            Some(file) => renderer
+                                .render_layers(shown, size, width, height)
+                                .and_then(|layers| match layers {
+                                    Some(layers) => Ok(Drawn::Video {
+                                        layers,
+                                        file: file.0,
+                                        size: file.1,
+                                    }),
+                                    None => renderer
+                                        .render(shown, size, width, height)
+                                        .map(Drawn::Plain),
+                                }),
+                            None => renderer
+                                .render(shown, size, width, height)
+                                .map(Drawn::Plain),
+                        };
                     deliver(Finished {
                         request,
                         result,
@@ -132,6 +172,30 @@ fn database_images() -> Box<dyn slide_render::ImageSource> {
     Box::new(move |id: &model::ImageId| database.as_ref()?.image(id).ok().flatten())
 }
 
+/// Where a video's file is in the media folder (ADR-0037) and its size, if
+/// it is recorded and the file is there. The thread opens its own
+/// connection.
+fn database_media() -> impl Fn(&model::MediaId) -> Option<(PathBuf, (u32, u32))> {
+    let database = database::default_path()
+        .and_then(|path| database::Database::open(&path))
+        .map_err(|error| tracing::warn!(%error, "videos can't be found in the database"))
+        .ok();
+    let folder = database::media_folder().ok();
+    move |id: &model::MediaId| {
+        let media = database.as_ref()?.media(id).ok().flatten()?;
+        let file = folder.as_ref()?.join(media.file);
+        if file.is_file() {
+            Some((file, (media.width, media.height)))
+        } else {
+            tracing::warn!(
+                video = id.as_str(),
+                "a video's file is missing; its placeholder is shown"
+            );
+            None
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -166,7 +230,9 @@ mod tests {
         let second = receiver.recv().expect("second result");
         assert_eq!(first.request.slide_index, 1);
         assert_eq!(second.request.slide_index, 0);
-        let image = first.result.expect("drawn");
+        let Drawn::Plain(image) = first.result.expect("drawn") else {
+            panic!("a slide without a video is one image");
+        };
         assert_eq!((image.width, image.height), (64, 36));
         assert_eq!(first.request.generation, 7);
     }

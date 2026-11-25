@@ -815,6 +815,22 @@ pub enum ImageKind {
     Svg,
 }
 
+/// A video kept in the media folder (ADR-0037): what the database records
+/// about it. The bytes stay in the file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredMedia {
+    /// Its name (a fingerprint of the file).
+    pub id: MediaId,
+    /// Width in pixels.
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+    /// Length in milliseconds (0 if unknown).
+    pub duration_ms: u64,
+    /// The file's name in the media folder (its id and extension).
+    pub file: String,
+}
+
 /// A stored image: its bytes and what they are.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredImage {
@@ -924,6 +940,99 @@ pub enum Element {
     Image(ImageBox),
     /// An ellipse (the editor's "Circle").
     Ellipse(Ellipse),
+    /// A video (ADR-0037).
+    Video(VideoBox),
+}
+
+/// A video file's name: a fingerprint of its bytes, as 32 hexadecimal
+/// digits, like [`ImageId`] (ADR-0037). The file itself lives in the
+/// media folder, named after it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct MediaId(String);
+
+impl MediaId {
+    /// A name read back from storage; `None` unless it is 32 hexadecimal
+    /// digits.
+    pub fn from_hex(text: &str) -> Option<Self> {
+        (text.len() == 32 && text.chars().all(|c| c.is_ascii_hexdigit()))
+            .then(|| Self(text.to_ascii_lowercase()))
+    }
+
+    /// The name as text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Works out a [`MediaId`] from a file's bytes, fed in pieces (videos are
+/// too big to hold at once): the same 128-bit FNV-1a as [`ImageId::of`].
+#[derive(Debug, Clone)]
+pub struct MediaHasher(u128);
+
+impl Default for MediaHasher {
+    fn default() -> Self {
+        Self(0x6c62272e07bb014262b821756295c58d)
+    }
+}
+
+impl MediaHasher {
+    /// Adds the next piece of the file.
+    pub fn update(&mut self, bytes: &[u8]) {
+        const PRIME: u128 = 0x0000000001000000000000000000013b;
+        for byte in bytes {
+            self.0 = (self.0 ^ u128::from(*byte)).wrapping_mul(PRIME);
+        }
+    }
+
+    /// The name of everything added.
+    pub fn finish(&self) -> MediaId {
+        MediaId(format!("{:032x}", self.0))
+    }
+}
+
+/// A video on a slide (ADR-0037), stretched to its frame, with the
+/// background and outline every element has.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct VideoBox {
+    /// Where the video is.
+    pub frame: Frame,
+    /// Which video file.
+    pub media: MediaId,
+    /// Start again at the end (motion backgrounds); otherwise the last
+    /// frame stays.
+    pub looping: bool,
+    /// Background color behind the video.
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline color.
+    pub stroke_color: Color,
+    /// Corner radius in slide pixels.
+    pub corner_radius: u32,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    pub class: String,
+}
+
+impl VideoBox {
+    /// A video of `width` x `height` pixels, centered on a slide of `size`
+    /// and as large as fits in 60% of it, keeping its shape, like a new
+    /// picture.
+    pub fn new_on(size: SlideSize, media: MediaId, width: u32, height: u32) -> Self {
+        let picture = ImageBox::new_on(size, ImageId(String::new()), width, height);
+        Self {
+            frame: picture.frame,
+            media,
+            looping: false,
+            fill: Color::transparent(),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            corner_radius: 0,
+            class: String::new(),
+        }
+    }
 }
 
 impl Element {
@@ -933,6 +1042,7 @@ impl Element {
             Self::Text(text_box) => &text_box.frame,
             Self::Rectangle(rectangle) => &rectangle.frame,
             Self::Image(image) => &image.frame,
+            Self::Video(video) => &video.frame,
             Self::Ellipse(ellipse) => &ellipse.frame,
         }
     }
@@ -943,6 +1053,7 @@ impl Element {
             Self::Text(text_box) => &mut text_box.frame,
             Self::Rectangle(rectangle) => &mut rectangle.frame,
             Self::Image(image) => &mut image.frame,
+            Self::Video(video) => &mut video.frame,
             Self::Ellipse(ellipse) => &mut ellipse.frame,
         }
     }
@@ -970,6 +1081,13 @@ impl Element {
                 stroke_style: image.stroke_style,
                 stroke_color: image.stroke_color,
                 corner_radius: image.corner_radius,
+            },
+            Self::Video(video) => Outline {
+                fill: video.fill,
+                stroke_width: video.stroke_width,
+                stroke_style: video.stroke_style,
+                stroke_color: video.stroke_color,
+                corner_radius: video.corner_radius,
             },
             Self::Ellipse(ellipse) => Outline {
                 fill: ellipse.fill,
@@ -1011,6 +1129,13 @@ impl Element {
                 image.stroke_style = stroke_style;
                 image.stroke_color = stroke_color;
                 image.corner_radius = corner_radius;
+            }
+            Self::Video(video) => {
+                video.fill = fill;
+                video.stroke_width = stroke_width;
+                video.stroke_style = stroke_style;
+                video.stroke_color = stroke_color;
+                video.corner_radius = corner_radius;
             }
             // An ellipse has no corners.
             Self::Ellipse(ellipse) => {
@@ -1057,6 +1182,12 @@ impl Element {
                 corner_radius: by(image.corner_radius),
                 ..image.clone()
             }),
+            Self::Video(video) => Self::Video(VideoBox {
+                frame: video.frame.scaled(scale_x, scale_y),
+                stroke_width: by(video.stroke_width),
+                corner_radius: by(video.corner_radius),
+                ..video.clone()
+            }),
             Self::Ellipse(ellipse) => Self::Ellipse(Ellipse {
                 frame: ellipse.frame.scaled(scale_x, scale_y),
                 stroke_width: by(ellipse.stroke_width),
@@ -1072,6 +1203,7 @@ impl Element {
             Self::Rectangle(rectangle) => &rectangle.class,
             Self::Image(image) => &image.class,
             Self::Ellipse(ellipse) => &ellipse.class,
+            Self::Video(video) => &video.class,
         }
     }
 
@@ -1082,6 +1214,7 @@ impl Element {
             Self::Rectangle(rectangle) => rectangle.class = class,
             Self::Image(image) => image.class = class,
             Self::Ellipse(ellipse) => ellipse.class = class,
+            Self::Video(video) => video.class = class,
         }
     }
 
@@ -1089,7 +1222,15 @@ impl Element {
     pub fn image(&self) -> Option<&ImageId> {
         match self {
             Self::Image(image) => Some(&image.image),
-            Self::Text(_) | Self::Rectangle(_) | Self::Ellipse(_) => None,
+            Self::Text(_) | Self::Rectangle(_) | Self::Ellipse(_) | Self::Video(_) => None,
+        }
+    }
+
+    /// The video this element plays, if it is one.
+    pub fn video(&self) -> Option<&MediaId> {
+        match self {
+            Self::Video(video) => Some(&video.media),
+            _ => None,
         }
     }
 }
@@ -1107,10 +1248,23 @@ pub fn images_used<'a>(slides: impl IntoIterator<Item = &'a Slide>) -> Vec<Image
     images
 }
 
+/// Every video used on `slides` (each once, in order of first use).
+pub fn media_used<'a>(slides: impl IntoIterator<Item = &'a Slide>) -> Vec<MediaId> {
+    let mut media: Vec<MediaId> = Vec::new();
+    for slide in slides {
+        for video in slide.elements.iter().filter_map(Element::video) {
+            if !media.contains(video) {
+                media.push(video.clone());
+            }
+        }
+    }
+    media
+}
+
 /// One slide: what is shown on screen at a time.
 ///
 /// A slide is a list of [`Element`]s on black, drawn in order: later
-/// elements are on top. Video comes in a later phase.
+/// elements are on top, including videos (ADR-0037).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct Slide {
     /// The slide's elements, back to front.
@@ -1183,7 +1337,9 @@ impl Slide {
     pub fn text_boxes(&self) -> impl Iterator<Item = &TextBox> {
         self.elements.iter().filter_map(|element| match element {
             Element::Text(text_box) => Some(text_box),
-            Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) => None,
+            Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) | Element::Video(_) => {
+                None
+            }
         })
     }
 
@@ -1796,6 +1952,28 @@ mod tests {
             view.text_boxes()
                 .all(|text_box| text_box.text_source.is_none())
         );
+    }
+
+    #[test]
+    fn video_names_match_picture_names_and_are_listed_once() {
+        let mut hasher = MediaHasher::default();
+        hasher.update(b"some ");
+        hasher.update(b"video bytes");
+        let id = hasher.finish();
+        assert_eq!(id.as_str(), ImageId::of(b"some video bytes").as_str());
+        assert_eq!(MediaId::from_hex(id.as_str()), Some(id.clone()));
+        let size = SlideSize::default();
+        let mut slide = Slide::default();
+        for _ in 0..2 {
+            slide.elements.push(Element::Video(VideoBox::new_on(
+                size,
+                id.clone(),
+                1920,
+                1080,
+            )));
+        }
+        assert_eq!(media_used([&slide]), [id]);
+        assert!(images_used([&slide]).is_empty());
     }
 
     #[test]

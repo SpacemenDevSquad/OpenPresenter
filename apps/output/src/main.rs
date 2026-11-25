@@ -35,6 +35,7 @@ mod prerender;
 mod ring;
 mod server;
 mod show;
+mod video;
 
 use anyhow::Context;
 use std::process::ExitCode;

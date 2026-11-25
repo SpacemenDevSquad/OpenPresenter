@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 12, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 13, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -43,12 +43,16 @@
 //!   operator; a display without a row uses the default look).
 //! - 11: screens have a Hide slide setting (ADR-0035).
 //! - 12: screens can override the fade time (ADR-0036).
+//! - 13: videos (ADR-0037): a `media` table (the files are in the media
+//!   folder, [`media_folder`]). The `*_images` tables list every file a
+//!   deck or design uses, pictures and videos alike.
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
 
 use model::{
-    DeckInfo, Design, ImageId, ImageKind, LibraryDeck, Slide, SlideSize, StoredImage, title_key,
+    DeckInfo, Design, ImageId, ImageKind, LibraryDeck, MediaId, Slide, SlideSize, StoredImage,
+    StoredMedia, title_key,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use std::path::{Path, PathBuf};
@@ -58,7 +62,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 12;
+pub const SCHEMA_VERSION: u32 = 13;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -102,6 +106,15 @@ pub enum DbError {
 pub fn default_path() -> Result<PathBuf, DbError> {
     settings_folder()
         .map(|folder| folder.join(FILE_NAME))
+        .ok_or(DbError::NoSettingsFolder)
+}
+
+/// The media folder (ADR-0037): video files, each once, named by
+/// fingerprint, next to the database. Both apps read it; the operator
+/// writes it.
+pub fn media_folder() -> Result<PathBuf, DbError> {
+    settings_folder()
+        .map(|folder| folder.join("media"))
         .ok_or(DbError::NoSettingsFolder)
 }
 
@@ -436,6 +449,21 @@ impl Database {
                 "BEGIN;
                  ALTER TABLE screens ADD COLUMN fade_ms INTEGER;
                  PRAGMA user_version = 12;
+                 COMMIT;",
+            )?;
+        }
+        if version < 13 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 CREATE TABLE media (
+                     id TEXT PRIMARY KEY,
+                     kind TEXT NOT NULL,
+                     width INTEGER NOT NULL,
+                     height INTEGER NOT NULL,
+                     duration_ms INTEGER NOT NULL,
+                     file TEXT NOT NULL
+                 );
+                 PRAGMA user_version = 13;
                  COMMIT;",
             )?;
         }
@@ -1174,10 +1202,10 @@ impl Database {
         let table = kind.images_table();
         self.connection
             .execute(&format!("DELETE FROM {table} WHERE design_id = ?1"), [id])?;
-        for image in model::images_used(std::slice::from_ref(slide)) {
+        for file in files_used(std::slice::from_ref(slide)) {
             self.connection.execute(
                 &format!("INSERT OR IGNORE INTO {table} (design_id, image_id) VALUES (?1, ?2)"),
-                params![id, image.as_str()],
+                params![id, file],
             )?;
         }
         Ok(())
@@ -1188,10 +1216,10 @@ impl Database {
     fn set_deck_images(&self, id: DeckId, slides: &[Slide]) -> Result<(), DbError> {
         self.connection
             .execute("DELETE FROM deck_images WHERE deck_id = ?1", [id])?;
-        for image in model::images_used(slides) {
+        for file in files_used(slides) {
             self.connection.execute(
                 "INSERT OR IGNORE INTO deck_images (deck_id, image_id) VALUES (?1, ?2)",
-                params![id, image.as_str()],
+                params![id, file],
             )?;
         }
         Ok(())
@@ -1269,6 +1297,70 @@ impl Database {
         Ok(removed)
     }
 
+    /// Records a video kept in the media folder (ADR-0037). A video already
+    /// recorded (same name) is left as it is.
+    pub fn put_media(&self, media: &StoredMedia) -> Result<(), DbError> {
+        self.connection.execute(
+            "INSERT OR IGNORE INTO media (id, kind, width, height, duration_ms, file)
+             VALUES (?1, 'video', ?2, ?3, ?4, ?5)",
+            params![
+                media.id.as_str(),
+                media.width,
+                media.height,
+                i64::try_from(media.duration_ms).unwrap_or(i64::MAX),
+                media.file
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// A recorded video, if it is there.
+    pub fn media(&self, id: &MediaId) -> Result<Option<StoredMedia>, DbError> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT width, height, duration_ms, file FROM media WHERE id = ?1",
+                [id.as_str()],
+                |row| {
+                    Ok(StoredMedia {
+                        id: id.clone(),
+                        width: row.get(0)?,
+                        height: row.get(1)?,
+                        duration_ms: u64::try_from(row.get::<_, i64>(2)?).unwrap_or(0),
+                        file: row.get(3)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    /// Forgets every video that no library deck, prop, theme or screen
+    /// uses and that isn't in `in_use` (what the operator has open), as
+    /// [`Database::remove_unused_images`] does for pictures. Returns their
+    /// file names, for the caller to delete from the media folder.
+    pub fn remove_unused_media(&self, in_use: &[MediaId]) -> Result<Vec<String>, DbError> {
+        let stored: Vec<(String, String)> = self
+            .connection
+            .prepare(
+                "SELECT id, file FROM media
+                 WHERE id NOT IN (SELECT image_id FROM deck_images)
+                   AND id NOT IN (SELECT image_id FROM prop_images)
+                   AND id NOT IN (SELECT image_id FROM theme_images)
+                   AND id NOT IN (SELECT image_id FROM screen_images)",
+            )?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let mut removed = Vec::new();
+        for (id, file) in stored {
+            if !in_use.iter().any(|used| used.as_str() == id) {
+                self.connection
+                    .execute("DELETE FROM media WHERE id = ?1", [&id])?;
+                removed.push(file);
+            }
+        }
+        Ok(removed)
+    }
+
     /// How many pictures are stored.
     pub fn image_count(&self) -> Result<u32, DbError> {
         Ok(self
@@ -1339,6 +1431,18 @@ fn kind_of(name: &str) -> Option<ImageKind> {
         "svg" => Some(ImageKind::Svg),
         _ => None,
     }
+}
+
+/// The names of every picture and video `slides` use, as the `*_images`
+/// tables record them.
+fn files_used(slides: &[Slide]) -> Vec<String> {
+    let pictures = model::images_used(slides)
+        .into_iter()
+        .map(|id| id.as_str().to_string());
+    let videos = model::media_used(slides)
+        .into_iter()
+        .map(|id| id.as_str().to_string());
+    pictures.chain(videos).collect()
 }
 
 #[cfg(test)]
@@ -1835,7 +1939,8 @@ mod tests {
         // without slide sizes.
         let raw = Connection::open(&path).expect("opens raw");
         raw.execute_batch(
-            "DROP TABLE display_screens;
+            "DROP TABLE media;
+             DROP TABLE display_screens;
              DROP TABLE screen_images;
              DROP TABLE screens;
              DROP TABLE theme_images;
@@ -2114,7 +2219,8 @@ mod tests {
         database
             .connection
             .execute_batch(
-                "DROP TABLE display_screens;
+                "DROP TABLE media;
+                 DROP TABLE display_screens;
                  DROP TABLE screen_images;
                  DROP TABLE screens;
                  DROP TABLE theme_images;
@@ -2180,6 +2286,57 @@ mod tests {
             .delete_design(DesignKind::Screen, lobby)
             .expect("deletes");
         assert!(database.display_screens().expect("reads").is_empty());
+    }
+
+    #[test]
+    fn videos_are_kept_while_used_and_their_files_handed_back() {
+        let database = Database::open_in_memory().expect("opens");
+        let id = MediaId::from_hex(&"cd".repeat(16)).expect("hex");
+        let video = StoredMedia {
+            id: id.clone(),
+            width: 1920,
+            height: 1080,
+            duration_ms: 30_000,
+            file: format!("{}.mp4", id.as_str()),
+        };
+        database.put_media(&video).expect("records");
+        assert_eq!(database.media(&id).expect("reads"), Some(video.clone()));
+        let mut deck = deck("Welcome", None, &["Hello"]);
+        deck.slides[0]
+            .elements
+            .push(model::Element::Video(model::VideoBox::new_on(
+                SlideSize::default(),
+                id.clone(),
+                1920,
+                1080,
+            )));
+        let Added::New(deck_id) = database
+            .add_deck(&deck, OnSameTitle::KeepBoth)
+            .expect("adds")
+        else {
+            panic!("a new deck");
+        };
+        assert!(
+            database
+                .remove_unused_media(&[])
+                .expect("cleans")
+                .is_empty(),
+            "the deck uses it"
+        );
+        database.delete_deck(deck_id).expect("deletes");
+        assert!(
+            database
+                .remove_unused_media(std::slice::from_ref(&id))
+                .expect("cleans")
+                .is_empty(),
+            "the open playlist uses it"
+        );
+        assert_eq!(
+            database.remove_unused_media(&[]).expect("cleans"),
+            [video.file],
+            "the file to delete"
+        );
+        assert_eq!(database.media(&id).expect("reads"), None);
     }
 
     #[test]
