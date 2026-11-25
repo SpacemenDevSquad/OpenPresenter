@@ -831,6 +831,25 @@ impl ImageBox {
             corner_radius: 0,
         }
     }
+
+    /// A picture filling a whole slide of `size` (a PowerPoint slide,
+    /// ADR-0030).
+    pub fn filling(size: SlideSize, image: ImageId) -> Self {
+        Self {
+            frame: Frame {
+                x: 0,
+                y: 0,
+                width: size.width,
+                height: size.height,
+            },
+            image,
+            fill: Color::transparent(),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            corner_radius: 0,
+        }
+    }
 }
 
 /// The background and outline settings every element has.

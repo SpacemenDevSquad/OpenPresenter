@@ -62,6 +62,19 @@ fn flat_graphics_are_kept_lossless_when_smaller() {
 }
 
 #[test]
+fn raw_pixels_are_stored_as_webp() {
+    let picture = photo(200, 100);
+    let rgba = image::DynamicImage::from(picture).to_rgba8().into_raw();
+    let stored = import_rgba(200, 100, rgba).expect("stores");
+    assert_eq!(stored.kind, ImageKind::WebP);
+    assert_eq!((stored.width, stored.height), (200, 100));
+    assert!(matches!(
+        import_rgba(200, 100, vec![0; 10]),
+        Err(MediaError::Convert(_))
+    ));
+}
+
+#[test]
 fn big_pictures_shrink_to_fit_4k() {
     let jpeg = encoded(&photo(4200, 300).into(), image::ImageFormat::Jpeg);
     let stored = import(&jpeg).expect("imports");

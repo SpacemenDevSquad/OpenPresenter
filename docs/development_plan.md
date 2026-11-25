@@ -16,7 +16,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ## Current phase: **Phase 8 — Images, props, themes, PowerPoint and screens**
 
-Now on part 4, **PowerPoint import** (parts 1 to 3 are done).
+Now on part 4, **PowerPoint import** (parts 1 to 3 are done). It is built and being tried by the owner.
 
 ---
 
@@ -326,8 +326,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 |---|---|
 | 1. Images | Done (ADR-0023), tried by the owner on macOS; slides with large pictures are measured with the phase's other performance numbers before tagging |
 | 2. Props | Done for this phase (ADR-0024, ADR-0025, ADR-0028); putting them on screen comes with Phase 11 (Macros) |
-| 3. Import themes | Done for `.txt` imports and Apply Theme (ADR-0025 to ADR-0029), tried by the owner on macOS; PowerPoint imports use themes in part 4 |
-| 4. PowerPoint import | **In progress:** being designed with the owner |
+| 3. Import themes | Done for `.txt` imports and Apply Theme (ADR-0025 to ADR-0029), tried by the owner on macOS; PowerPoint imports don't use themes (owner's decision) |
+| 4. PowerPoint import | **Built** (ADR-0030), being tried by the owner on macOS |
 | 5. Per-screen looks | Not started: to be designed with the owner |
 
 **In scope**
@@ -346,13 +346,16 @@ Testing every platform by hand for every phase isn't practical for a one-develop
    - Built (ADR-0024, ADR-0025): the **Overlays tab** (⌘3) between Edit and Settings, laid out like the Edit tab, with Props, Themes and Screens in its left sidebar (screens say "coming soon"). **+** adds a prop: one slide, edited with the same editor and toolbar, with its own name and aspect ratio, kept in the library database (schema 8).
    - Built (ADR-0028): right-click a prop to **Copy, Paste, Duplicate** or delete it. Props and themes stay separate: a prop pastes only into Props.
    - Putting props on screen (over whatever is showing) is designed in **Phase 11 (Macros)**, as the owner decided.
-3. **Import themes:** the user creates the format their `.txt` files and PowerPoints are imported as (how imported slides look), and imports use it.
+3. **Import themes:** the user creates the format their `.txt` files are imported as (how imported slides look), and imports use it. (PowerPoint imports don't use themes: the owner decided they become pictures, ADR-0030.)
    - Built (ADR-0025): themes are made in the Overlays tab's **Themes** list exactly like props (one slide, name, aspect ratio, kept in the library database, schema 9).
    - Built (ADR-0026): a theme's text box can **receive text input from import** (its **Config** section), holding a set number of **Lines**. Only one box per theme can, and pasting or duplicating it never makes a second one (ADR-0028). Each imported slide copies the theme with the song's lines in that box, in its style.
    - Built (ADR-0027): the import box shows **"Text" once per line** and can't be typed into. Settings → Deck **Lines per slide is removed**: the theme's box decides (2 lines with no theme). Importing `.txt` songs offers the themes in a **dropdown** (No theme first) with a **preview** of a middle slide in the chosen theme.
    - Built (ADR-0028): themes can be copied, pasted and duplicated like props (only within Themes).
    - Built (ADR-0029): right-click slides → **Apply Theme…** gives existing slides a theme's look (keeping only their text, label and disabled state), with a preview and a warning; ⌘Z undoes it.
-4. **PowerPoint import:** `.pptx` files become decks (replacing the "PowerPoint… (coming soon)" menu placeholder).
+4. **PowerPoint import** (designed with the owner, ADR-0030): `.pptx` files become decks, **one picture per slide**; the contents can't be edited in OpenPresenter. No themes.
+   - The slides are drawn by **Microsoft PowerPoint** if installed (macOS, Windows), else **LibreOffice** (any OS). Each saves the file as a PDF, and `hayro` draws each page 1920 pixels across. Without either app, an error offers **Get PowerPoint** and **Get LibreOffice** buttons.
+   - Built: the `import-pptx` crate; File → Import to Library → **PowerPoint…** and dropped `.pptx`/`.ppt` files; pictures stored as WebP; the deck takes the slides' aspect ratio.
+   - Tested on macOS with PowerPoint and the owner's own file (not committed). The Windows PowerPoint and LibreOffice paths compile for every OS but haven't been run yet.
 5. **Per-screen looks:** customize what each projector or screen shows: a custom view for the front projector, the back projector, a lobby TV, and so on.
 
 **Also built in this phase:** **Autosize Min and Max** sizes for text boxes (ADR-0028), and **⌘A** to select every slide (Show) or element (editor) (ADR-0029). Versions now: `.opp`/`.opd`/`.oplib` **format 9**, **protocol 9**, database **schema 9**.
@@ -363,7 +366,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - [x] Pictures can be added to slides (converted to WebP, or kept as SVG or animated GIF, without metadata), saved in files and the library, removed from the database when unused, and shown on screen
 - [ ] Slides with pictures still meet all performance budgets (measured before tagging)
 - [x] Props can be made and edited in the Overlays tab, kept in the library (putting them on screen moves to Phase 11)
-- [ ] Text and PowerPoint imports follow an import theme the user made (`.txt` imports do; PowerPoint comes with part 4)
+- [x] Text imports follow an import theme the user made (PowerPoint imports are pictures instead, ADR-0030)
 - [ ] PowerPoint files import as decks
 - [ ] Each screen can show its own look
 - [ ] Tagged `v0.8.0`

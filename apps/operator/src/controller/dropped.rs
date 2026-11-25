@@ -29,6 +29,7 @@ enum Dropped {
     Text,
     Deck,
     Picture,
+    PowerPoint,
     ProPresenterPlaylist,
     Presentation,
     Other,
@@ -53,6 +54,8 @@ fn kind_of(path: &Path) -> Dropped {
         Dropped::Deck
     } else if media::EXTENSIONS.iter().any(|picture| extension(picture)) {
         Dropped::Picture
+    } else if import_pptx::EXTENSIONS.iter().any(|kind| extension(kind)) {
+        Dropped::PowerPoint
     } else {
         Dropped::Other
     }
@@ -65,6 +68,7 @@ impl Controller {
         let mut texts = Vec::new();
         let mut decks = Vec::new();
         let mut pictures = Vec::new();
+        let mut powerpoints = Vec::new();
         let mut to_open: Vec<(PathBuf, Dropped)> = Vec::new();
         let mut others = Vec::new();
         for path in paths {
@@ -74,6 +78,7 @@ impl Controller {
                 Dropped::Text => texts.push(path),
                 Dropped::Deck => decks.push(path),
                 Dropped::Picture => pictures.push(path),
+                Dropped::PowerPoint => powerpoints.push(path),
                 kind @ (Dropped::ProPresenterPlaylist | Dropped::Presentation) => {
                     to_open.push((path, kind));
                 }
@@ -97,6 +102,9 @@ impl Controller {
         }
         if !texts.is_empty() {
             self.import_text_files(texts);
+        }
+        if !powerpoints.is_empty() {
+            self.import_powerpoint_files(powerpoints);
         }
         if !decks.is_empty() {
             self.import_deck_files(decks);

@@ -49,3 +49,4 @@ Write an ADR when you:
 | [0027](0027-theme-lines-and-import-preview.md) | The theme decides the lines; a locked import box; a previewed theme choice | Accepted |
 | [0028](0028-autosize-limits-and-copying-designs.md) | Autosize limits, one import box when pasting, and copying props and themes | Accepted |
 | [0029](0029-apply-theme-and-select-all.md) | Applying a theme to slides, and Select All | Accepted |
+| [0030](0030-powerpoint-import.md) | PowerPoint import: one picture per slide, drawn by PowerPoint or LibreOffice | Accepted |

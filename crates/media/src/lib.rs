@@ -127,9 +127,21 @@ fn still(bytes: &[u8]) -> Result<StoredImage, MediaError> {
     let mut picture = image::DynamicImage::from_decoder(decoder)
         .map_err(|error| MediaError::NotAPicture(error.to_string()))?;
     picture.apply_orientation(orientation);
-    let picture = fit_4k(picture);
-    let (width, height) = (picture.width(), picture.height());
-    let rgba = picture.to_rgba8();
+    webp_of(fit_4k(picture).to_rgba8())
+}
+
+/// Stores a picture given as straight RGBA pixels (`width * height * 4`
+/// bytes), such as a drawn PowerPoint slide (ADR-0030): shrunk to fit 4K
+/// and encoded as WebP like any other still picture.
+pub fn import_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Result<StoredImage, MediaError> {
+    let picture = image::RgbaImage::from_raw(width, height, rgba)
+        .ok_or_else(|| MediaError::Convert("the pixels don't match the size".into()))?;
+    webp_of(fit_4k(picture.into()).to_rgba8())
+}
+
+/// A still picture as WebP: lossy, or lossless when smaller.
+fn webp_of(rgba: image::RgbaImage) -> Result<StoredImage, MediaError> {
+    let (width, height) = rgba.dimensions();
     let opaque = rgba.pixels().all(|pixel| pixel[3] == 255);
 
     let lossy = encode_webp(&rgba, opaque, false)?;

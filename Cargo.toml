@@ -29,6 +29,7 @@ presentation-file = { path = "crates/presentation-file" }
 import-propresenter = { path = "crates/import-propresenter" }
 import-text = { path = "crates/import-text" }
 media = { path = "crates/media" }
+import-pptx = { path = "crates/import-pptx" }
 
 # Text layout and drawing (slide-render). No fontconfig: we only use our
 # bundled font, so there is no system font scan at startup. See ADR-0002.
@@ -75,14 +76,20 @@ webp = { version = "0.3", default-features = false }
 # Rewriting animated GIFs without their metadata (already built for `image`).
 gif = "0.14"
 
+# PowerPoint import (ADR-0030): PowerPoint or LibreOffice turns the file
+# into a PDF, and hayro (pure Rust) draws each page as a slide picture.
+hayro = "0.9"
+
 # ProPresenter 7 import (ADR-0016): its files are protocol buffers, and a
 # .proplaylist is a zip archive. Only reading is needed; no protoc at build
 # time (the few messages we read are written out by hand).
 prost = { version = "0.14", default-features = false, features = ["std", "derive"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
-# zip's inflate backend: miniz_oxide, which Slint already brings in. (zip's
-# zlib-rs backend would switch flate2's backend for the whole workspace and
-# change the bytes of PNGs that other crates write.)
+# zip's inflate backend: miniz_oxide, which Slint already brings in. Since
+# the PowerPoint import, hayro also turns on flate2's (pure Rust) zlib-rs
+# backend, which flate2 then uses for the whole workspace: PNGs are written
+# with different bytes (the same pixels), so the slide-render snapshots
+# were re-encoded once (ADR-0030).
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 # The local database (ADR-0008). `bundled` compiles SQLite (with full-text

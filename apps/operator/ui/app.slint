@@ -187,6 +187,7 @@ export component AppWindow inherits Window {
     // File → Import Playlist → ProPresenter Playlist… (ADR-0016).
     callback file-import-propresenter-folder();
     callback file-import-propresenter-songs();
+    callback file-import-powerpoint();
     callback file-import-propresenter-playlist();
     // File → Import to Library → OpenPresenter Deck… (ADR-0020).
     callback file-import-deck();
@@ -324,10 +325,9 @@ export component AppWindow inherits Window {
                     title: "ProPresenter Songs…";
                     activated => { root.file-import-propresenter-songs(); }
                 }
-                // Placeholder: this import comes in a later phase.
                 MenuItem {
-                    title: "PowerPoint… (coming soon)";
-                    enabled: false;
+                    title: "PowerPoint…";
+                    activated => { root.file-import-powerpoint(); }
                 }
             }
             Menu {

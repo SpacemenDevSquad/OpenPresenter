@@ -213,6 +213,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_file_import_propresenter_folder(|| {
         with_controller(|c| c.file_import_propresenter_folder())
     });
+    ui.on_file_import_powerpoint(|| with_controller(|c| c.file_import_powerpoint()));
     ui.on_file_import_propresenter_songs(|| {
         with_controller(|c| c.file_import_propresenter_songs())
     });

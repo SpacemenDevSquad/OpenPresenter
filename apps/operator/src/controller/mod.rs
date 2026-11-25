@@ -22,6 +22,7 @@ pub use playlist::SlideAction;
 mod designs;
 mod library;
 mod playlist;
+mod powerpoint;
 mod propresenter;
 mod slides;
 mod themes;
