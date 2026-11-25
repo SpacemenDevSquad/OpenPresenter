@@ -16,7 +16,7 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ## Current phase: **Phase 8 — Images, props, themes, PowerPoint and screens**
 
-Parts 1 to 4 are done (images, props, import themes, PowerPoint import). Next: part 5, **per-screen looks**, to be designed with the owner.
+Parts 1 to 4 are done (images, props, import themes, PowerPoint import). Now on part 5, **per-screen looks**: screens are set up (ADR-0034); what they do is designed next with the owner.
 
 ---
 
@@ -328,7 +328,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 | 2. Props | Done for this phase (ADR-0024, ADR-0025, ADR-0028); putting them on screen comes with Phase 11 (Macros) |
 | 3. Import themes | Done for `.txt` imports and Apply Theme (ADR-0025 to ADR-0029), tried by the owner on macOS; PowerPoint imports don't use themes (owner's decision) |
 | 4. PowerPoint import | Done (ADR-0030 to ADR-0033), tried by the owner on macOS with both PowerPoint and LibreOffice |
-| 5. Per-screen looks | **Next:** to be designed with the owner |
+| 5. Per-screen looks | **In progress:** screens are made in the Overlays tab and chosen per display (ADR-0034); what a screen does to its display comes next, with the owner |
 
 **In scope**
 1. **Images** (designed with the owner, ADR-0023):
@@ -359,6 +359,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
    - Built (ADR-0032): an **Importing…** window with a spinner and **Cancel** (which stops PowerPoint or LibreOffice and imports nothing); on macOS, PowerPoint works in OpenPresenter's own temporary folder, since macOS doesn't let the app into PowerPoint's.
    - Tested on macOS with the owner's own file (not committed) through both PowerPoint (13 slides, 5 to 37 s depending on whether PowerPoint is already open) and LibreOffice (about 16 s), dropped into the app and through the menu, including Cancel and the missing-app messages. The Windows PowerPoint path compiles but hasn't been run yet (checked with the other platforms before the public release).
 5. **Per-screen looks:** customize what each projector or screen shows: a custom view for the front projector, the back projector, a lobby TV, and so on.
+   - Built (ADR-0034): **Screens** in the Overlays tab, made like themes (one slide, name, aspect ratio, copy/paste/duplicate, kept in the library database, schema 10), and a **Screen** dropdown on each display in **Settings → Displays** (Default, or a screen). Choosing one doesn't change the output yet.
+   - Next, with the owner: what a screen does to its display (a filter or a different look).
 
 **Also built in this phase:** **Autosize Min and Max** sizes for text boxes (ADR-0028), and **⌘A** to select every slide (Show) or element (editor) (ADR-0029). Versions now: `.opp`/`.opd`/`.oplib` **format 9**, **protocol 9**, database **schema 9**.
 

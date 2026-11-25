@@ -31,6 +31,8 @@ export struct DisplayData {
     // False for an added display that isn't plugged in: shown in red with
     // a [DISCONNECTED] tag.
     connected: bool,
+    // Its screen (ADR-0034): an index into `screen-names` (0 Default).
+    screen: int,
 }
 
 export struct CategoryRow {
@@ -86,6 +88,9 @@ export component AppWindow inherits Window {
     in property <string> preview-label;
     in property <float> preview-aspect: 16 / 9;
     in property <[DisplayData]> added-displays;
+    // Settings → Displays: "Default", then every screen from the Overlays
+    // tab (ADR-0034).
+    in property <[string]> screen-names: ["Default"];
     in property <[DisplayData]> available-displays;
     // The display on trial (empty if none) and seconds left to confirm it.
     in property <string> trial-display;
@@ -222,6 +227,10 @@ export component AppWindow inherits Window {
     callback highlight-display(string);
     callback add-display(string);
     callback remove-display(string);
+    // A display's screen was chosen (an index into `screen-names`).
+    callback set-display-screen(string, int);
+    // The Settings → Displays page opened.
+    callback displays-settings-shown();
     callback keep-trial-display();
     callback revert-trial-display();
 
@@ -980,6 +989,7 @@ export component AppWindow inherits Window {
                     padding: 22px;
                     spacing: 8px;
                     alignment: start;
+                    init => { root.displays-settings-shown(); }
                     HorizontalLayout {
                         Text {
                             text: "Displays";
@@ -1041,6 +1051,24 @@ export component AppWindow inherits Window {
                                 }
                             }
                             Rectangle { horizontal-stretch: 1; }
+                            // Its look: the default, or a screen (ADR-0034).
+                            VerticalLayout {
+                                alignment: center;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text {
+                                        text: "Screen";
+                                        color: Theme.muted-text;
+                                        vertical-alignment: center;
+                                    }
+                                    ComboBox {
+                                        width: 170px;
+                                        model: root.screen-names;
+                                        current-index: display.screen;
+                                        selected => { root.set-display-screen(display.label, self.current-index); }
+                                    }
+                                }
+                            }
                             ThemeButton {
                                 text: "Remove";
                                 clicked => { root.remove-display(display.label); }

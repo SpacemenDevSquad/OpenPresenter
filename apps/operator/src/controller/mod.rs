@@ -803,11 +803,67 @@ impl Controller {
         self.show_preview();
     }
 
+    /// The Settings → Displays page opened: shows the displays again, with
+    /// the screens as they are now in the Overlays tab.
+    pub fn displays_settings_shown(&mut self) {
+        self.show_displays();
+    }
+
+    /// A display's screen was chosen in Settings → Displays: `index` 0 is
+    /// the default look, then the screens in Overlays order (ADR-0034).
+    pub fn set_display_screen(&mut self, label: &str, index: usize) {
+        let (screens, _) = self.display_screens();
+        let screen = index
+            .checked_sub(1)
+            .and_then(|index| screens.get(index))
+            .map(|(id, _)| *id);
+        if let Some(database) = self.database()
+            && let Err(error) = database.set_display_screen(label, screen)
+        {
+            show_error("Couldn't save the display's screen", &error.to_string());
+        }
+        self.show_displays();
+    }
+
+    /// The screens (id and name, in Overlays order) and the screen each
+    /// display uses, from the database.
+    fn display_screens(
+        &self,
+    ) -> (
+        Vec<(database::DesignId, String)>,
+        std::collections::HashMap<String, database::DesignId>,
+    ) {
+        let Some(database) = self.database() else {
+            return Default::default();
+        };
+        let screens = database
+            .design_names(database::DesignKind::Screen)
+            .unwrap_or_default();
+        let chosen = database.display_screens().unwrap_or_default();
+        (screens, chosen)
+    }
+
     fn show_displays(&mut self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
+        // Each display's screen (ADR-0034): "Default", then the screens.
+        let (screens, chosen) = self.display_screens();
+        let mut names = vec![slint::SharedString::from("Default")];
+        names.extend(
+            screens
+                .iter()
+                .map(|(_, name)| slint::SharedString::from(name.as_str())),
+        );
+        ui.set_screen_names(ModelRc::new(VecModel::from(names)));
+        let screen_of = |label: &str| {
+            chosen
+                .get(label)
+                .and_then(|id| screens.iter().position(|(screen, _)| screen == id))
+                .map_or(0, |index| index as i32 + 1)
+        };
         let row = |display: &DisplayInfo| DisplayData {
+            screen: screen_of(&display.label),
             label: display.label.clone().into(),
             details: describe(display).into(),
             status: if display.on_trial {

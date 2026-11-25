@@ -727,7 +727,7 @@ component DesignCard inherits VerticalLayout {
 // The Overlays tab's left sidebar: Props, Themes and Screens.
 component OverlaysSidebar inherits Rectangle {
     // What one design in the section is called.
-    property <string> noun: Editor.overlay-section == 0 ? "Prop" : "Theme";
+    property <string> noun: ["Prop", "Theme", "Screen"][Editor.overlay-section];
     callback refocus();
     background: Theme.surface;
     VerticalLayout {
@@ -772,12 +772,12 @@ component OverlaysSidebar inherits Rectangle {
                 }
             }
         }
-        if Editor.overlay-section <= 1: VerticalLayout {
+        VerticalLayout {
             padding: 12px;
             spacing: 8px;
             HorizontalLayout {
                 SectionTitle {
-                    text: Editor.overlay-section == 0 ? "PROPS" : "THEMES";
+                    text: ["PROPS", "THEMES", "SCREENS"][Editor.overlay-section];
                     vertical-alignment: center;
                 }
                 Rectangle { horizontal-stretch: 1; }
@@ -791,9 +791,11 @@ component OverlaysSidebar inherits Rectangle {
                 }
             }
             if Editor.designs.length == 0: Text {
-                text: Editor.overlay-section == 0
-                    ? "Props are overlays, such as a logo or a lower third, shown over whatever is on screen. Add one with +."
-                    : "Themes set how imported songs look: give one a text box that receives imported text (Config). Add one with +.";
+                text: [
+                    "Props are overlays, such as a logo or a lower third, shown over whatever is on screen. Add one with +.",
+                    "Themes set how imported songs look: give one a text box that receives imported text (Config). Add one with +.",
+                    "Screens give a display its own look. Choose a display's screen in Settings → Displays. Add one with +."
+                ][Editor.overlay-section];
                 color: Theme.muted-text;
                 font-size: 11px;
                 wrap: word-wrap;
@@ -828,15 +830,6 @@ component OverlaysSidebar inherits Rectangle {
                         }
                     }
                 }
-            }
-        }
-        if Editor.overlay-section == 2: VerticalLayout {
-            padding: 12px;
-            alignment: start;
-            Text {
-                text: "Screens are coming soon: what each projector and screen shows.";
-                color: Theme.muted-text;
-                wrap: word-wrap;
             }
         }
     }
@@ -1571,7 +1564,7 @@ export component SlideEditor inherits Rectangle {
                         // ----- the prop's or theme's name and shape (Overlays tab) -----
                         if root.overlays-mode && Editor.current-design >= 0: VerticalLayout {
                             Section {
-                                title: Editor.overlay-section == 0 ? "PROP" : "THEME";
+                                title: ["PROP", "THEME", "SCREEN"][Editor.overlay-section];
                                 FieldRow {
                                     label: "Name";
                                     LabelField {

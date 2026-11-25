@@ -37,7 +37,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Text outline and shadow | P8 |
 | ⬜ | Embed system fonts in `.opp` files, so a presentation looks the same on another computer | Future |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |
-| ⬜ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view | P8 |
+| 🚧 | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0034); what they do comes next | P8 |
 | ⬜ | Macros: user-programmed actions in the Show sidebar, including clear and black | P11 |
 | ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) | Future |
 | ⬜ | Alpha-keyed output for livestream lower thirds | Future |

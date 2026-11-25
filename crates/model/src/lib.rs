@@ -1337,6 +1337,11 @@ impl Design {
 /// third, shown over whatever is on screen.
 pub type Prop = Design;
 
+/// A screen (ADR-0034): a look for what a display shows, chosen per
+/// display in Settings → Displays. For now a design like a prop; what it
+/// does to the output comes later.
+pub type Screen = Design;
+
 /// A theme (ADR-0025): how imported songs and PowerPoints will look. For
 /// now a design like a prop; what imports take from it comes later.
 pub type Theme = Design;

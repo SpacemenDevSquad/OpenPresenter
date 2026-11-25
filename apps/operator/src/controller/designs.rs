@@ -1,6 +1,6 @@
-//! The Overlays tab: props (ADR-0024) and themes (ADR-0025), each made as
-//! one slide and kept in the library database, edited with the slide
-//! editor. Screens are coming soon.
+//! The Overlays tab: props (ADR-0024), themes (ADR-0025) and screens
+//! (ADR-0034), each made as one slide and kept in the library database,
+//! edited with the slide editor.
 //!
 //! The Overlays tab uses the same editor as the Edit tab (`editor`
 //! submodule): while it is open, the editor's slide is the selected
@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 /// The Overlays tab's left-sidebar tabs, in order.
-const SECTIONS: [Option<DesignKind>; 3] = [Some(DesignKind::Prop), Some(DesignKind::Theme), None];
+const SECTIONS: [DesignKind; 3] = [DesignKind::Prop, DesignKind::Theme, DesignKind::Screen];
 
 /// The props and themes, and which one is being edited.
 pub(super) struct DesignsState {
@@ -313,7 +313,7 @@ impl Controller {
         self.show_current_design();
     }
 
-    /// The design being edited (none in Screens).
+    /// The design being edited.
     pub(super) fn current_design(&self) -> Option<&Design> {
         let index = *self.designs.current.get(&self.design_kind()?)?;
         self.design_list().get(index).map(|(_, design)| design)
@@ -338,7 +338,7 @@ impl Controller {
     /// What the editor says it is editing.
     pub(super) fn design_title(&self) -> String {
         match (self.design_kind(), self.current_design()) {
-            (None, _) => "Screens are coming soon.".into(),
+            (None, _) => String::new(),
             (Some(kind), None) => format!("No {} yet: add one with +.", noun(kind)),
             (Some(kind), Some(design)) => format!(
                 "{}: {}. Changes are saved straight away.",
@@ -418,9 +418,9 @@ impl Controller {
         }
     }
 
-    /// The kind of design the sidebar shows (none in Screens).
+    /// The kind of design the sidebar shows.
     fn design_kind(&self) -> Option<DesignKind> {
-        SECTIONS.get(self.designs.section).copied().flatten()
+        SECTIONS.get(self.designs.section).copied()
     }
 
     fn design_list(&self) -> &[(DesignId, Design)] {
@@ -524,6 +524,7 @@ fn noun(kind: DesignKind) -> &'static str {
     match kind {
         DesignKind::Prop => "prop",
         DesignKind::Theme => "theme",
+        DesignKind::Screen => "screen",
     }
 }
 
