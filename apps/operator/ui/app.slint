@@ -1245,39 +1245,53 @@ export component AppWindow inherits Window {
                                     }
                                 }
                             }
-                            if root.categories.length == 0: Text {
-                                text: "No categories yet.";
-                                color: Theme.muted-text;
-                            }
-                            for category in root.categories: VerticalLayout {
-                                HorizontalLayout {
-                                    spacing: 10px;
-                                    padding-top: 6px;
-                                    padding-bottom: 6px;
-                                    VerticalLayout {
-                                        alignment: center;
-                                        Text {
-                                            text: category.name;
-                                            color: Theme.text;
-                                            font-weight: 700;
-                                        }
-                                        Text {
-                                            text: category.details;
+                            // In a box of its own: adding categories doesn't
+                            // stretch the page; past ~6 rows it scrolls.
+                            Rectangle {
+                                height: Math.min(300px, category-list.preferred-height + 2px);
+                                border-width: 1px;
+                                border-color: Theme.line;
+                                border-radius: 6px;
+                                ScrollView {
+                                    category-list := VerticalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        if root.categories.length == 0: Text {
+                                            text: "No categories yet.";
                                             color: Theme.muted-text;
-                                            font-size: 12px;
                                         }
-                                    }
-                                    Rectangle { horizontal-stretch: 1; }
-                                    ThemeButton {
-                                        text: "Rename…";
-                                        clicked => { root.category-rename(category.id); }
-                                    }
-                                    ThemeButton {
-                                        text: "Delete…";
-                                        clicked => { root.category-delete(category.id); }
+                                        for category in root.categories: VerticalLayout {
+                                            HorizontalLayout {
+                                                spacing: 10px;
+                                                padding-top: 6px;
+                                                padding-bottom: 6px;
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    Text {
+                                                        text: category.name;
+                                                        color: Theme.text;
+                                                        font-weight: 700;
+                                                    }
+                                                    Text {
+                                                        text: category.details;
+                                                        color: Theme.muted-text;
+                                                        font-size: 12px;
+                                                    }
+                                                }
+                                                Rectangle { horizontal-stretch: 1; }
+                                                ThemeButton {
+                                                    text: "Rename…";
+                                                    clicked => { root.category-rename(category.id); }
+                                                }
+                                                ThemeButton {
+                                                    text: "Delete…";
+                                                    clicked => { root.category-delete(category.id); }
+                                                }
+                                            }
+                                            Rectangle { height: 1px; background: Theme.line; }
+                                        }
                                     }
                                 }
-                                Rectangle { height: 1px; background: Theme.line; }
                             }
                         }
                         Rectangle { height: 1px; background: Theme.line; }
@@ -1472,6 +1486,11 @@ export component AppWindow inherits Window {
                                     selected(name) => { root.set-audio-output(self.current-index, name); }
                                 }
                             }
+                            Text {
+                                text: "Where the audience hears slide audio.";
+                                color: Theme.muted-text;
+                                wrap: word-wrap;
+                            }
                             Rectangle { height: 10px; }
                             Text {
                                 text: "Audio Monitoring";
@@ -1486,6 +1505,11 @@ export component AppWindow inherits Window {
                                     current-index <=> root.audio-monitor-index;
                                     selected(name) => { root.set-audio-monitor(self.current-index, name); }
                                 }
+                            }
+                            Text {
+                                text: "Where you hear the Playback window's preview.";
+                                color: Theme.muted-text;
+                                wrap: word-wrap;
                             }
                         }
                         Rectangle { height: 1px; background: Theme.line; }
