@@ -50,6 +50,9 @@ pub(super) struct Conversions {
     /// Waiting copies of converted videos, deleted once their video isn't
     /// live (the output keeps playing the copy until then, ADR-0040).
     old_copies: Vec<(model::MediaId, String)>,
+    /// Videos being copied in (their copies may be landing in the
+    /// `converting` folder).
+    adding: usize,
 }
 
 impl Controller {
@@ -264,6 +267,7 @@ impl Controller {
         };
         let convert = self.video_conversion();
         for path in paths {
+            self.conversions.adding += 1;
             let folder = folder.clone();
             let place = place.clone();
             let name = file_name(&path);
@@ -289,6 +293,7 @@ impl Controller {
                     });
                 });
             if let Err(error) = spawned {
+                self.conversions.adding -= 1;
                 tracing::error!(%error, "couldn't start adding a video");
             }
         }
@@ -303,6 +308,7 @@ impl Controller {
         result: Result<StoredMedia, media::MediaError>,
         poster: Option<model::StoredImage>,
     ) {
+        self.conversions.adding = self.conversions.adding.saturating_sub(1);
         let video = match result {
             Ok(video) => video,
             Err(error) => {
@@ -363,6 +369,8 @@ impl Controller {
             }
         }
         self.make_missing_posters();
+        // Nothing left waiting: no converting folder either.
+        self.wipe_converting_folder();
     }
 
     /// Makes posters (ADR-0044) for videos without one, in the background
@@ -532,6 +540,7 @@ impl Controller {
     /// closes.
     pub(super) fn delete_old_copies(&mut self) {
         if self.conversions.old_copies.is_empty() {
+            self.wipe_converting_folder();
             return;
         }
         let mut keep = self.live_videos();
@@ -547,6 +556,45 @@ impl Controller {
             media::remove_waiting_copy(&folder, file);
             false
         });
+        self.wipe_converting_folder();
+    }
+
+    /// Removes the media folder's `converting` folder with everything in
+    /// it (stray files too, such as Finder's `.DS_Store`) once nothing
+    /// needs it: no video being added, waiting, converting, or kept
+    /// playing from its copy.
+    fn wipe_converting_folder(&self) {
+        let conversions = &self.conversions;
+        let idle = conversions.adding == 0
+            && conversions.current.is_none()
+            && conversions.queue.is_empty()
+            && conversions.old_copies.is_empty();
+        if !idle {
+            return;
+        }
+        let Ok(folder) = database::media_folder() else {
+            return;
+        };
+        let converting = folder.join(media::CONVERTING_FOLDER);
+        if converting.exists() {
+            match std::fs::remove_dir_all(&converting) {
+                Ok(()) => tracing::info!("removed the empty converting folder"),
+                Err(error) => tracing::warn!(%error, "couldn't remove the converting folder"),
+            }
+        }
+    }
+
+    /// Quitting: the output engine closes too, so converted videos' copies
+    /// kept for the screen go now, and the `converting` folder with them
+    /// if nothing else waits there. (A conversion cut short keeps its copy:
+    /// it starts again next time.)
+    pub(super) fn delete_copies_on_quit(&mut self) {
+        if let Ok(folder) = database::media_folder() {
+            for (_, file) in self.conversions.old_copies.drain(..) {
+                media::remove_waiting_copy(&folder, &file);
+            }
+        }
+        self.wipe_converting_folder();
     }
 
     /// The videos on screen now: on the live slide, or on a display's

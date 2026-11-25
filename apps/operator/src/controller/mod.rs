@@ -597,6 +597,7 @@ impl Controller {
         // A normal quit closes the output engine too (ADR-0005), and the
         // open playlist's pictures leave the database (ADR-0023).
         self.link.shutdown();
+        self.delete_copies_on_quit();
         self.presentation = Presentation::default();
         self.presentation_history.reset(Presentation::default());
         self.viewing = None;
