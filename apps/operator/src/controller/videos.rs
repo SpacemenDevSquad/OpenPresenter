@@ -652,6 +652,9 @@ impl Controller {
                         controller.conversions.adding =
                             controller.conversions.adding.saturating_sub(1);
                         controller.wipe_converting_folder();
+                        // The video folder grew: Settings → Video shows
+                        // its new size.
+                        controller.show_video_settings();
                     });
                 });
             });
@@ -690,6 +693,7 @@ impl Controller {
             tracing::warn!(%error, "couldn't store an imported video's poster");
         }
         tracing::info!(file = media.file, "imported a video");
+        self.show_video_settings();
         self.link.send(Command::MediaChanged {
             media: media.id.clone(),
         });

@@ -1466,18 +1466,15 @@ export component AppWindow inherits Window {
                                     color: Theme.text;
                                     vertical-alignment: center;
                                 }
-                                // A box of its own: the field fills exactly this
-                                // width, so "seconds" comes after it.
-                                Rectangle {
-                                    width: 130px;
-                                    NumberField {
-                                        width: parent.width;
-                                        height: parent.height;
-                                        enabled: root.autosave-on;
-                                        text <=> root.autosave-seconds;
-                                        apply(text) => { root.set-autosave-seconds(text); }
-                                        step(step) => { root.step-autosave-seconds(step); }
-                                    }
+                                // No width of its own: the row gives the field the
+                                // width it needs (a fixed one smaller than that
+                                // made it spill over "seconds").
+                                NumberField {
+                                    horizontal-stretch: 0;
+                                    enabled: root.autosave-on;
+                                    text <=> root.autosave-seconds;
+                                    apply(text) => { root.set-autosave-seconds(text); }
+                                    step(step) => { root.step-autosave-seconds(step); }
                                 }
                                 Text {
                                     text: "seconds";
