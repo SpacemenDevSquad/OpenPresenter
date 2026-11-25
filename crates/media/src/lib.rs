@@ -41,8 +41,8 @@ pub use audio::{AudioDevice, audio_devices};
 pub use preview::{PreviewEvent, PreviewFrame, VideoPreview, video_poster};
 
 pub use video::{
-    CONVERTING_FOLDER, VIDEO_EXTENSIONS, add_video, convert_video, remove_waiting_copy,
-    tidy_media_folder,
+    CONVERTING_FOLDER, MaxResolution, VIDEO_EXTENSIONS, add_video, convert_video,
+    remove_waiting_copy, tidy_media_folder,
 };
 
 use model::{ImageId, ImageKind, StoredImage};

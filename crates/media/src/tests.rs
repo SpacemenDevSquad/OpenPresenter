@@ -240,7 +240,8 @@ fn real_videos_convert_when_available() {
         let path = entry.path();
         let started = std::time::Instant::now();
         let added = add_video(&path, &media, true, |_| None).expect("adds");
-        let stored = convert_video(&added, &media, |_| {}).expect("converts");
+        let stored =
+            convert_video(&added, &media, crate::MaxResolution::UHD, |_| {}).expect("converts");
         eprintln!(
             "{}x{}, {} s, {} in {:.1} s",
             stored.width,

@@ -67,3 +67,4 @@ Write an ADR when you:
 | [0045](0045-video-volume-and-play-sign.md) | Video volume, and the play sign on posters | Accepted |
 | [0046](0046-audio-output-and-monitoring.md) | Settings → Audio: Audio Output and Audio Monitoring | Accepted |
 | [0047](0047-settings-pages-and-devices-coming-back.md) | Settings in two categories; noticing sound devices coming back | Accepted |
+| [0048](0048-max-imported-video-resolution.md) | A maximum resolution for imported videos | Accepted |

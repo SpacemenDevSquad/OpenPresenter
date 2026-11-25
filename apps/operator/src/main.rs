@@ -224,6 +224,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_set_debug_overlay(|on| with_controller(|c| c.set_debug_overlay(on)));
     ui.on_set_video_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
     ui.on_video_settings_shown(|| with_controller(|c| c.show_video_settings()));
+    ui.on_set_video_max(|on, index| with_controller(|c| c.set_max_resolution(on, index)));
     ui.on_audio_settings_shown(|| with_controller(|c| c.show_audio_settings()));
     ui.on_set_audio_output(|index, name| with_controller(|c| c.set_audio_output(index, &name)));
     ui.on_set_audio_monitor(|index, name| with_controller(|c| c.set_audio_monitor(index, &name)));

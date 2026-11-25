@@ -26,9 +26,46 @@ pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "m4v", "mov", "webm", "mkv", "avi
 /// How long reading a video's details may take before giving up.
 const DISCOVER_TIMEOUT_SECONDS: u64 = 15;
 
-/// The largest video kept, either way round: 4K (as for pictures).
-const LONG_SIDE: u32 = 3840;
-const SHORT_SIDE: u32 = 2160;
+/// The largest a stored video can be (Settings → Video → Set max imported
+/// video resolution, ADR-0048), by its shorter side: 2160 lines (4K, the
+/// largest kept, as for pictures), 1440, 1080, 720 or 480. Either way
+/// round: a 1080 limit keeps landscape videos within 1920 × 1080 and
+/// portrait ones within 1080 × 1920.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MaxResolution(u32);
+
+impl MaxResolution {
+    /// 4K: the largest any video is kept, and the limit unless the user
+    /// sets a smaller one.
+    pub const UHD: Self = Self(2160);
+
+    /// The limits offered, largest first.
+    pub const CHOICES: [Self; 5] = [Self(2160), Self(1440), Self(1080), Self(720), Self(480)];
+
+    /// The limit with this many lines (its shorter side), if offered.
+    pub fn from_lines(lines: u32) -> Option<Self> {
+        Self::CHOICES.into_iter().find(|choice| choice.0 == lines)
+    }
+
+    /// Its shorter side, in pixels: 2160, 1440, 1080, 720 or 480.
+    pub fn lines(self) -> u32 {
+        self.0
+    }
+
+    /// What it is called: "4K (2160p)", "1080p"…
+    pub fn name(self) -> String {
+        match self.0 {
+            2160 => "4K (2160p)".into(),
+            lines => format!("{lines}p"),
+        }
+    }
+
+    /// Its longer and shorter sides (16:9; 480p is 854 × 480).
+    fn sides(self) -> (u32, u32) {
+        let long = (self.0 * 16).div_ceil(9);
+        (long + long % 2, self.0)
+    }
+}
 
 /// The computer's own H.264 encoders, best first (ADR-0037).
 #[cfg(target_os = "macos")]
@@ -115,13 +152,15 @@ pub fn add_video(
 /// Converts a video waiting in the `converting` folder to H.264 MP4 as
 /// `<name>.mp4` (ADR-0038, ADR-0039), keeping its name. The waiting copy
 /// stays: it may be playing on screen. Delete it with
-/// [`remove_waiting_copy`] once it isn't (ADR-0040). `progress` is called
-/// with 0.0 to 1.0. If it can't be converted, the copy is kept as it was
+/// [`remove_waiting_copy`] once it isn't (ADR-0040). A video larger than
+/// `max` is shrunk to fit it (ADR-0048). `progress` is called with 0.0 to
+/// 1.0. If it can't be converted, the copy is kept as it was
 /// ([`MediaState::Unconvertible`]) and the error returned with it. Slow:
 /// call it off the UI thread.
 pub fn convert_video(
     media: &StoredMedia,
     media_folder: &Path,
+    max: MaxResolution,
     progress: impl Fn(f32),
 ) -> Result<StoredMedia, Box<(StoredMedia, MediaError)>> {
     let waiting = media_folder.join(&media.file);
@@ -132,10 +171,10 @@ pub fn convert_video(
     let partial = media_folder.join(format!(".{file}.partial"));
     let converted = (|| {
         let probe = probe(&waiting)?;
-        let pipeline = if probe.h264 && probe.audio != Some(false) && fits_4k(&probe) {
+        let pipeline = if probe.h264 && probe.audio != Some(false) && fits(&probe, max) {
             rewrite_pipeline(&probe)
         } else {
-            convert_pipeline(&probe)?
+            convert_pipeline(&probe, max)?
         };
         run(&pipeline, &waiting, &partial, probe.duration_ms, &progress)?;
         std::fs::rename(&partial, &destination).map_err(|source| MediaError::Io {
@@ -303,17 +342,18 @@ fn file_uri(path: &Path) -> Result<String, MediaError> {
         .map_err(|error| MediaError::NotAVideo(error.to_string()))
 }
 
-fn fits_4k(probe: &Probe) -> bool {
-    stored_size(probe.width, probe.height) == (probe.width, probe.height)
+fn fits(probe: &Probe, max: MaxResolution) -> bool {
+    stored_size(probe.width, probe.height, max) == (probe.width, probe.height)
 }
 
-/// The size a video is stored at: shrunk (never enlarged) to fit 4K either
-/// way round, keeping its shape, with even sides (H.264 needs them).
-fn stored_size(width: u32, height: u32) -> (u32, u32) {
+/// The size a video is stored at: shrunk (never enlarged) to fit `max`
+/// either way round, keeping its shape, with even sides (H.264 needs them).
+fn stored_size(width: u32, height: u32, max: MaxResolution) -> (u32, u32) {
+    let (long, short) = max.sides();
     let (max_width, max_height) = if width >= height {
-        (LONG_SIDE, SHORT_SIDE)
+        (long, short)
     } else {
-        (SHORT_SIDE, LONG_SIDE)
+        (short, long)
     };
     if width <= max_width && height <= max_height {
         return (width, height);
@@ -338,8 +378,8 @@ fn rewrite_pipeline(probe: &Probe) -> String {
 }
 
 /// Converts a video to H.264 (and its sound to AAC) with the computer's
-/// own encoders, shrunk to fit 4K.
-fn convert_pipeline(probe: &Probe) -> Result<String, MediaError> {
+/// own encoders, shrunk to fit `max`.
+fn convert_pipeline(probe: &Probe, max: MaxResolution) -> Result<String, MediaError> {
     gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
     fn first_available(names: &[&'static str]) -> Option<&'static str> {
         names
@@ -354,7 +394,7 @@ fn convert_pipeline(probe: &Probe) -> Result<String, MediaError> {
                 .into(),
         )
     })?;
-    let (width, height) = stored_size(probe.width, probe.height);
+    let (width, height) = stored_size(probe.width, probe.height, max);
     let mut description = format!(
         "filesrc name=source ! decodebin name=decode \
          decode. ! queue ! videoconvert ! videoscale ! video/x-raw,width={width},height={height} \
@@ -470,13 +510,38 @@ mod tests {
 
     #[test]
     fn big_videos_shrink_to_4k_with_even_sides() {
-        assert_eq!(stored_size(1920, 1080), (1920, 1080), "never enlarged");
-        assert_eq!(stored_size(3840, 2160), (3840, 2160));
-        assert_eq!(stored_size(7680, 4320), (3840, 2160));
-        assert_eq!(stored_size(2160, 3840), (2160, 3840), "portrait 4K fits");
-        assert_eq!(stored_size(4096, 2160), (3840, 2026));
-        let (width, height) = stored_size(5001, 3001);
+        let uhd = MaxResolution::UHD;
+        assert_eq!(stored_size(1920, 1080, uhd), (1920, 1080), "never enlarged");
+        assert_eq!(stored_size(3840, 2160, uhd), (3840, 2160));
+        assert_eq!(stored_size(7680, 4320, uhd), (3840, 2160));
+        assert_eq!(
+            stored_size(2160, 3840, uhd),
+            (2160, 3840),
+            "portrait 4K fits"
+        );
+        assert_eq!(stored_size(4096, 2160, uhd), (3840, 2026));
+        let (width, height) = stored_size(5001, 3001, uhd);
         assert!(width % 2 == 0 && height % 2 == 0 && width <= 3840 && height <= 2160);
+    }
+
+    #[test]
+    fn a_smaller_limit_shrinks_more_either_way_round() {
+        let limit = |lines| MaxResolution::from_lines(lines).expect("offered");
+        assert_eq!(limit(1080).sides(), (1920, 1080));
+        assert_eq!(limit(720).sides(), (1280, 720));
+        assert_eq!(limit(480).sides(), (854, 480));
+        assert_eq!(limit(1440).sides(), (2560, 1440));
+        assert_eq!(stored_size(3840, 2160, limit(1080)), (1920, 1080));
+        assert_eq!(stored_size(1080, 1920, limit(720)), (720, 1280), "portrait");
+        assert_eq!(
+            stored_size(1280, 720, limit(1080)),
+            (1280, 720),
+            "never enlarged"
+        );
+        assert_eq!(stored_size(1920, 800, limit(720)), (1280, 534));
+        assert_eq!(MaxResolution::from_lines(999), None);
+        assert_eq!(limit(2160).name(), "4K (2160p)");
+        assert_eq!(limit(720).name(), "720p");
     }
 
     /// Makes a short WebM (VP8 picture, Vorbis sound) with GStreamer's
@@ -563,8 +628,10 @@ mod tests {
         assert_eq!(again, added);
         // Converted: same name, H.264 with AAC, the waiting copy gone.
         let steps = std::cell::RefCell::new(Vec::new());
-        let converted =
-            convert_video(&added, &media, |done| steps.borrow_mut().push(done)).expect("converts");
+        let converted = convert_video(&added, &media, MaxResolution::UHD, |done| {
+            steps.borrow_mut().push(done)
+        })
+        .expect("converts");
         assert_eq!(converted.id, added.id);
         assert_eq!(converted.state, MediaState::Converted);
         assert_eq!(converted.file, format!("{}.mp4", added.id.as_str()));
@@ -591,7 +658,8 @@ mod tests {
         let mp4 = folder.join("already.mp4");
         std::fs::copy(media.join(&converted.file), &mp4).expect("copies");
         let waiting = add_video(&mp4, &media, true, |_| None).expect("adds");
-        let rewritten = convert_video(&waiting, &media, |_| {}).expect("rewrites");
+        let rewritten =
+            convert_video(&waiting, &media, MaxResolution::UHD, |_| {}).expect("rewrites");
         remove_waiting_copy(&media, &waiting.file);
         let kept = probe(&media.join(&rewritten.file)).expect("reads back");
         assert!(kept.h264 && kept.audio == Some(true));
@@ -658,7 +726,8 @@ mod tests {
             state: MediaState::Converting,
             name: "Broken.webm".into(),
         };
-        let (kept, _error) = *convert_video(&waiting, &media, |_| {}).expect_err("can't convert");
+        let (kept, _error) = *convert_video(&waiting, &media, MaxResolution::UHD, |_| {})
+            .expect_err("can't convert");
         assert_eq!(kept.state, MediaState::Unconvertible);
         assert_eq!(
             kept.file,
@@ -688,10 +757,13 @@ mod tests {
         };
         assert!(!rewrite_pipeline(&silent).contains("audio"));
         // Converting needs an encoder; where one exists, sound is AAC.
-        if let Ok(convert) = convert_pipeline(&Probe {
-            h264: false,
-            ..h264
-        }) {
+        if let Ok(convert) = convert_pipeline(
+            &Probe {
+                h264: false,
+                ..h264
+            },
+            MaxResolution::UHD,
+        ) {
             assert!(convert.contains("decodebin") && convert.contains("aacparse"));
             assert!(!convert.contains("x264"), "never a bundled encoder");
         }

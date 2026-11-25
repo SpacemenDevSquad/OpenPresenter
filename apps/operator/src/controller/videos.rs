@@ -22,6 +22,15 @@ use std::path::PathBuf;
 /// Settings key: "false" turns video conversion off (ADR-0039).
 const CONVERT_SETTING: &str = "video.convert";
 
+/// Settings keys (ADR-0048): "true" when imported videos are limited to a
+/// smaller resolution than 4K, and that limit's lines (1080, 720…), kept
+/// while the limit is off so turning it on again restores it.
+const MAX_RESOLUTION_ON_SETTING: &str = "video.max_resolution.on";
+const MAX_RESOLUTION_SETTING: &str = "video.max_resolution";
+
+/// The limit offered first when the box is ticked: 1080p.
+const DEFAULT_MAX_LINES: u32 = 1080;
+
 /// Settings key: "true" shows the output's frame-time overlay (ADR-0040).
 const DEBUG_OVERLAY_SETTING: &str = "debug.output_overlay";
 
@@ -66,11 +75,66 @@ impl Controller {
         self.show_video_settings();
     }
 
-    /// Shows the Video settings page's values: the switch, and how much
+    /// The chosen limit's lines, whether or not it is on.
+    fn max_resolution_choice(&self) -> media::MaxResolution {
+        self.database()
+            .and_then(|database| database.setting(MAX_RESOLUTION_SETTING).ok().flatten())
+            .and_then(|lines| lines.parse().ok())
+            .and_then(media::MaxResolution::from_lines)
+            .or_else(|| media::MaxResolution::from_lines(DEFAULT_MAX_LINES))
+            .unwrap_or(media::MaxResolution::UHD)
+    }
+
+    /// Whether imported videos are limited to the chosen resolution.
+    fn max_resolution_on(&self) -> bool {
+        self.database()
+            .and_then(|database| database.setting(MAX_RESOLUTION_ON_SETTING).ok().flatten())
+            .is_some_and(|value| value == "true")
+    }
+
+    /// The largest a video is converted to (ADR-0048): the chosen limit
+    /// when it is on, else 4K.
+    fn max_resolution(&self) -> media::MaxResolution {
+        if self.max_resolution_on() {
+            self.max_resolution_choice()
+        } else {
+            media::MaxResolution::UHD
+        }
+    }
+
+    /// Settings → Video → Set max imported video resolution, and its
+    /// dropdown (`index` into [`media::MaxResolution::CHOICES`]). Used by
+    /// conversions from the next one on.
+    pub fn set_max_resolution(&mut self, on: bool, index: i32) {
+        let choice = usize::try_from(index)
+            .ok()
+            .and_then(|index| media::MaxResolution::CHOICES.get(index).copied())
+            .unwrap_or_else(|| self.max_resolution_choice());
+        if let Some(database) = self.database() {
+            let saved = database
+                .set_setting(MAX_RESOLUTION_ON_SETTING, if on { "true" } else { "false" })
+                .and_then(|()| {
+                    database.set_setting(MAX_RESOLUTION_SETTING, &choice.lines().to_string())
+                });
+            if let Err(error) = saved {
+                tracing::warn!(%error, "couldn't save the video resolution limit");
+            }
+        }
+        self.show_video_settings();
+    }
+
+    /// Shows the Video settings page's values: the switches, and how much
     /// the video folder holds.
     pub fn show_video_settings(&self) {
         if let Some(ui) = self.ui.upgrade() {
             ui.set_video_conversion(self.video_conversion());
+            ui.set_video_max_on(self.max_resolution_on());
+            let choice = self.max_resolution_choice();
+            let index = media::MaxResolution::CHOICES
+                .iter()
+                .position(|known| *known == choice)
+                .unwrap_or(0);
+            ui.set_video_max_index(index as i32);
             let bytes = database::media_folder()
                 .map(|folder| folder_size(&folder))
                 .unwrap_or(0);
@@ -385,6 +449,7 @@ impl Controller {
             .cloned()
             .unwrap_or_else(|| "a video".into());
         self.conversions.current = Some((video.id.clone(), name, 0.0));
+        let max = self.max_resolution();
         let spawned = std::thread::Builder::new()
             .name("convert-video".into())
             .spawn(move || {
@@ -401,7 +466,7 @@ impl Controller {
                     }
                 };
                 let result =
-                    media::convert_video(&video, &folder, progress).map_err(|failed| *failed);
+                    media::convert_video(&video, &folder, max, progress).map_err(|failed| *failed);
                 let _ = slint::invoke_from_event_loop(move || {
                     crate::with_controller(|controller| {
                         controller.conversion_finished(video.file, result);
