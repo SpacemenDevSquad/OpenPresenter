@@ -314,6 +314,7 @@ fn convert_element(
         stroke_color,
         corner_radius: 0,
         spans,
+        import_lines: None,
     }))
 }
 

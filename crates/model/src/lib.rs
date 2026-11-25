@@ -349,6 +349,11 @@ pub struct TextBox {
     /// (ADR-0017). Usually empty.
     #[serde(default)]
     pub spans: Vec<TextSpan>,
+    /// On a theme (ADR-0026): this box receives the text of imported
+    /// songs, this many lines per slide. `None` on every other box. At
+    /// most one box of a theme has it.
+    #[serde(default)]
+    pub import_lines: Option<u32>,
 }
 
 impl TextBox {
@@ -372,6 +377,7 @@ impl TextBox {
             stroke_color: Color::WHITE,
             corner_radius: 0,
             spans: Vec::new(),
+            import_lines: None,
         }
     }
 
@@ -1236,6 +1242,35 @@ pub struct Design {
     pub slide: Slide,
 }
 
+impl Design {
+    /// The text box imported text goes into, and how many lines it holds
+    /// (ADR-0026). `None` if no box is set to receive it.
+    pub fn import_box(&self) -> Option<(usize, u32)> {
+        self.slide
+            .elements
+            .iter()
+            .enumerate()
+            .find_map(|(index, element)| match element {
+                Element::Text(text_box) => Some((index, text_box.import_lines?)),
+                _ => None,
+            })
+    }
+
+    /// A copy of the design's slide with `text` in its import box, styled
+    /// as that box is (ADR-0026). `None` if it has no import box.
+    pub fn slide_with_text(&self, text: &str) -> Option<Slide> {
+        let (index, _) = self.import_box()?;
+        let mut slide = self.slide.clone();
+        if let Some(Element::Text(text_box)) = slide.elements.get_mut(index) {
+            text_box.text = text.to_string();
+            // The box's own style applies to all of the new text.
+            text_box.spans.clear();
+            text_box.import_lines = None;
+        }
+        Some(slide)
+    }
+}
+
 /// A prop (ADR-0024): a ready-made overlay, such as a logo or a lower
 /// third, shown over whatever is on screen.
 pub type Prop = Design;
@@ -1446,6 +1481,54 @@ pub fn slides_from_text(text: &str, size: SlideSize) -> Vec<Slide> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A theme with a picture-like rectangle and an import box (the
+    /// second element) holding `lines` lines.
+    fn theme_with_import_box(lines: u32) -> Design {
+        let size = SlideSize::default();
+        let mut theme = Design::new("Worship");
+        theme
+            .slide
+            .elements
+            .push(Element::Rectangle(Rectangle::new_on(size)));
+        let mut text_box = TextBox::filling(size, "Sample lyrics");
+        text_box.style.color = Color::rgb(0xFF, 0xD7, 0x00);
+        text_box.spans.push(TextSpan {
+            start: 0,
+            end: 6,
+            italic: Some(true),
+            ..Default::default()
+        });
+        text_box.import_lines = Some(lines);
+        theme.slide.elements.push(Element::Text(text_box));
+        theme
+    }
+
+    #[test]
+    fn a_theme_finds_its_import_box() {
+        assert_eq!(theme_with_import_box(3).import_box(), Some((1, 3)));
+        assert_eq!(Design::new("Empty").import_box(), None);
+    }
+
+    #[test]
+    fn imported_text_takes_the_import_box_style() {
+        let theme = theme_with_import_box(2);
+        let slide = theme
+            .slide_with_text("Amazing grace\nHow sweet the sound")
+            .expect("has an import box");
+        assert_eq!(slide.elements.len(), 2, "the rest of the theme is kept");
+        let Element::Text(text_box) = &slide.elements[1] else {
+            panic!("the import box is a text box");
+        };
+        assert_eq!(text_box.text, "Amazing grace\nHow sweet the sound");
+        assert_eq!(text_box.style.color, Color::rgb(0xFF, 0xD7, 0x00));
+        assert!(
+            text_box.spans.is_empty(),
+            "the sample's styled parts are gone"
+        );
+        assert_eq!(text_box.import_lines, None, "slides aren't import boxes");
+        assert_eq!(Design::new("Empty").slide_with_text("words"), None);
+    }
 
     fn texts(input: &str) -> Vec<String> {
         slides_from_text(input, SlideSize::default())

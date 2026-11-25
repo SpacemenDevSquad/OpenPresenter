@@ -119,6 +119,15 @@ export global Editor {
     callback delete-design(int);
     callback rename-design(string);
     callback set-design-size(int);
+    // A theme's text box: the Config section (ADR-0026), shown with one
+    // text box selected while editing a theme.
+    in property <bool> import-config-shown;
+    // The box receives imported text, and how many lines it holds.
+    in-out property <bool> import-box;
+    in-out property <string> import-lines-text;
+    callback set-import-box(bool);
+    callback set-import-lines-text(string);
+    callback step-import-lines(int);
     // The edited deck (the Deck tab).
     in property <string> deck-title;
     // Its fade time in seconds, as text.
@@ -751,7 +760,7 @@ component OverlaysSidebar inherits Rectangle {
             if Editor.designs.length == 0: Text {
                 text: Editor.overlay-section == 0
                     ? "Props are overlays, such as a logo or a lower third, shown over whatever is on screen. Add one with +."
-                    : "Themes will set how imported songs and PowerPoints look. Add one with +.";
+                    : "Themes set how imported songs look: give one a text box that receives imported text (Config). Add one with +.";
                 color: Theme.muted-text;
                 font-size: 11px;
                 wrap: word-wrap;
@@ -1653,6 +1662,34 @@ export component SlideEditor inherits Rectangle {
                         }
 
                         // ----- font (text boxes) -----
+                        // ----- a theme's import box (ADR-0026) -----
+                        if Editor.import-config-shown: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "CONFIG";
+                                CheckBox {
+                                    text: "Receive text input from import";
+                                    checked <=> Editor.import-box;
+                                    toggled => { Editor.set-import-box(self.checked); }
+                                }
+                                if Editor.import-box: FieldRow {
+                                    label: "Lines";
+                                    NumberField {
+                                        text <=> Editor.import-lines-text;
+                                        apply(text) => { Editor.set-import-lines-text(text); }
+                                        step(step) => { Editor.step-import-lines(step); }
+                                    }
+                                }
+                                Text {
+                                    text: Editor.import-box
+                                        ? "Imported songs fill this box, this many lines per slide, in its style. Only one box of a theme can receive the text."
+                                        : "Imported songs can fill one text box of this theme, in its style.";
+                                    color: Theme.muted-text;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
                         if Editor.selected-kind == 0: VerticalLayout {
                             Divider { }
                             Section {

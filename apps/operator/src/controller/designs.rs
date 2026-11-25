@@ -270,6 +270,12 @@ impl Controller {
             .map(|(_, design)| design)
     }
 
+    /// True while a theme is being edited (its text boxes have the Config
+    /// section, ADR-0026).
+    pub(super) fn editing_theme(&self) -> bool {
+        self.design_kind() == Some(DesignKind::Theme) && self.current_design().is_some()
+    }
+
     /// What the editor says it is editing.
     pub(super) fn design_title(&self) -> String {
         match (self.design_kind(), self.current_design()) {

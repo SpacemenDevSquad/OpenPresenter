@@ -44,6 +44,7 @@
 //! - 6: Phase 8. Slides can show pictures, named by their fingerprint; the
 //!   pictures themselves are read from the shared database (ADR-0023).
 //! - 7: Phase 8. Slides can show circles (ellipses).
+//! - 8: Phase 8. Text boxes can be a theme's import box (ADR-0026).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -55,7 +56,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 7;
+pub const PROTOCOL_VERSION: u32 = 8;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

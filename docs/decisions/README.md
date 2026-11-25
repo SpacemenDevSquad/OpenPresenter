@@ -45,3 +45,4 @@ Write an ADR when you:
 | [0023](0023-images.md) | Pictures: three stored kinds, kept in the database, cleaned up | Accepted |
 | [0024](0024-props.md) | Props: one-slide overlays edited in a Props tab, kept in the database | Accepted (the tab is renamed Overlays, and props share a type with themes, in 0025) |
 | [0025](0025-themes-and-the-overlays-tab.md) | Themes, made like props, and the Overlays tab | Accepted |
+| [0026](0026-theme-import-box.md) | A theme's import box, and importing songs with a theme | Accepted |

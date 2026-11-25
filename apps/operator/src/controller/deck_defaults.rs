@@ -20,7 +20,7 @@ const TITLE_SLIDE_SETTING: &str = "deck.title_slide";
 
 /// Lines per slide for text imports: the default and the allowed range.
 const DEFAULT_LINES_PER_SLIDE: usize = 2;
-const MAX_LINES_PER_SLIDE: usize = 8;
+pub(super) const MAX_LINES_PER_SLIDE: usize = 8;
 
 /// What new decks start with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

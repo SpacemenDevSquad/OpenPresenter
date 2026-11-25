@@ -972,6 +972,61 @@ impl Controller {
             .is_none_or(|ui| ui.global::<Editor>().get_size_locked())
     }
 
+    /// The Config section's checkbox (ADR-0026): the selected text box
+    /// receives imported text, or no longer does. Only one box of a theme
+    /// can: turning it on turns it off on the others.
+    pub fn editor_set_import_box(&mut self, on: bool) {
+        let [index] = self.editor.selected[..] else {
+            return;
+        };
+        let lines = self.deck_defaults().lines_per_slide as u32;
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        for (position, element) in slide.elements.iter_mut().enumerate() {
+            if let Element::Text(text_box) = element {
+                text_box.import_lines = match (position == index, on) {
+                    (true, true) => text_box.import_lines.or(Some(lines)),
+                    _ => None,
+                };
+            }
+        }
+        self.editor_slide_changed(true);
+        self.show_editor_toolbar();
+    }
+
+    /// The Config section's Lines field was left or Enter was pressed in
+    /// it. Anything that isn't 1 to 8 puts the field back.
+    pub fn editor_set_import_lines_text(&mut self, text: &str) {
+        match parse_count(text) {
+            Some(lines) => self.set_import_lines(|_| lines),
+            None => self.show_editor_toolbar(),
+        }
+    }
+
+    /// The Lines field's arrows.
+    pub fn editor_step_import_lines(&mut self, step: i32) {
+        self.set_import_lines(|lines| lines + step);
+    }
+
+    fn set_import_lines(&mut self, lines: impl Fn(i32) -> i32) {
+        let [index] = self.editor.selected[..] else {
+            return;
+        };
+        if let Some(Element::Text(text_box)) = self.editor_element_mut(index)
+            && let Some(current) = text_box.import_lines
+        {
+            let new = lines(current as i32)
+                .clamp(1, super::deck_defaults::MAX_LINES_PER_SLIDE as i32)
+                as u32;
+            if new != current {
+                text_box.import_lines = Some(new);
+                self.editor_slide_changed(true);
+            }
+        }
+        self.show_editor_toolbar();
+    }
+
     /// The outline width field was left or Enter was pressed in it.
     /// Anything that isn't a width puts the field back.
     pub fn editor_set_stroke_width_text(&mut self, text: &str) {
@@ -1573,6 +1628,23 @@ impl Controller {
             2
         };
         editor.set_selected_kind(kind);
+        // A theme's text box: whether it receives imported text.
+        let import_box = match selected.as_slice() {
+            [(_, Element::Text(text_box))] if self.editor.overlays_mode && self.editing_theme() => {
+                Some(text_box.import_lines)
+            }
+            _ => None,
+        };
+        editor.set_import_config_shown(import_box.is_some());
+        if let Some(lines) = import_box {
+            editor.set_import_box(lines.is_some());
+            editor.set_import_lines_text(
+                lines
+                    .map(|lines| lines.to_string())
+                    .unwrap_or_default()
+                    .into(),
+            );
+        }
         // What the Delete button names.
         editor.set_selected_name(
             match selected.as_slice() {

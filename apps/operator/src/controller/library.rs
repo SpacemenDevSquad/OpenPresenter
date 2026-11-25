@@ -18,10 +18,17 @@ const SIDEBAR_OPEN_SETTING: &str = "library.sidebar_open";
 /// Setting: the category last chosen when adding decks ("" for none).
 const LAST_CATEGORY_SETTING: &str = "library.last_category";
 
+/// Settings key: the theme last chosen for a text import (its name; empty
+/// for none), offered first next time.
+const LAST_THEME_SETTING: &str = "import.last_theme";
+
 /// What an open library dialog is for.
 pub(super) enum Pending {
     /// Choosing a category for decks about to be added.
     CategoryForAdd(Vec<LibraryDeck>),
+    /// Choosing a theme for text files about to be imported (ADR-0026):
+    /// the files, and the themes offered (those with an import box).
+    ThemeForImport(Vec<std::path::PathBuf>, Vec<model::Theme>),
     /// Choosing a new category for one deck.
     CategoryForMove(DeckId),
     /// A same-title question about the queue's current deck.
@@ -324,9 +331,88 @@ impl Controller {
 
     /// Imports text files as library decks, after choosing a category.
     pub(super) fn import_text_files(&mut self, paths: Vec<std::path::PathBuf>) {
+        if paths.is_empty() {
+            return;
+        }
+        // With themes that can receive imported text, ask which to use
+        // (ADR-0026); otherwise import the usual way.
+        let themes: Vec<model::Theme> = self
+            .database()
+            .and_then(|database| database.designs(database::DesignKind::Theme).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(_, theme)| theme)
+            .filter(|theme| theme.import_box().is_some())
+            .collect();
+        if themes.is_empty() {
+            self.import_text_files_with(paths, None);
+            return;
+        }
+        let last = self
+            .database()
+            .and_then(|database| database.setting(LAST_THEME_SETTING).ok().flatten())
+            .unwrap_or_default();
+        let choice = themes
+            .iter()
+            .position(|theme| theme.name == last)
+            .map_or(-1, |index| index as i32);
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_theme_names(ModelRc::new(VecModel::from(
+                themes
+                    .iter()
+                    .map(|theme| slint::SharedString::from(theme.name.as_str()))
+                    .collect::<Vec<_>>(),
+            )));
+            ui.set_theme_choice(choice);
+            ui.set_theme_dialog_open(true);
+        }
+        self.dialog = Some(Pending::ThemeForImport(paths, themes));
+    }
+
+    /// The theme dialog was answered: imports the files with the chosen
+    /// theme (or none), or nothing if cancelled.
+    pub fn theme_dialog_answer(&mut self, ok: bool) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        ui.set_theme_dialog_open(false);
+        let Some(Pending::ThemeForImport(paths, themes)) = self.dialog.take() else {
+            return;
+        };
+        if !ok {
+            return;
+        }
+        let theme = usize::try_from(ui.get_theme_choice())
+            .ok()
+            .and_then(|index| themes.into_iter().nth(index));
+        if let Some(database) = self.database()
+            && let Err(error) = database.set_setting(
+                LAST_THEME_SETTING,
+                theme.as_ref().map_or("", |theme| theme.name.as_str()),
+            )
+        {
+            tracing::warn!(%error, "could not save the last import theme");
+        }
+        self.import_text_files_with(paths, theme);
+    }
+
+    /// Imports text files, with `theme`'s look if one was chosen: each
+    /// slide is a copy of the theme with the slide's text in its import
+    /// box, at most that box's number of lines (ADR-0026).
+    fn import_text_files_with(
+        &mut self,
+        paths: Vec<std::path::PathBuf>,
+        theme: Option<model::Theme>,
+    ) {
         let mut decks = Vec::new();
         // New decks start with the defaults from Settings → Deck.
-        let defaults = self.deck_defaults();
+        let mut defaults = self.deck_defaults();
+        if let Some(theme) = &theme {
+            defaults.slide_size = theme.slide_size;
+            if let Some((_, lines)) = theme.import_box() {
+                defaults.lines_per_slide = lines as usize;
+            }
+        }
         let options = import_text::Options {
             size: defaults.slide_size,
             lines_per_slide: defaults.lines_per_slide,
@@ -342,7 +428,10 @@ impl Controller {
                     title: item.title,
                     category: None,
                     slide_size: defaults.slide_size,
-                    slides: item.slides,
+                    slides: match &theme {
+                        Some(theme) => themed(theme, item.slides),
+                        None => item.slides,
+                    },
                     fade_ms: Some(defaults.fade_ms),
                     info: item.info,
                 }),
@@ -969,9 +1058,71 @@ fn file_name_safe(title: &str) -> String {
     }
 }
 
+/// `slides` in `theme`'s look: each a copy of the theme with the slide's
+/// text in its import box, keeping the slide's label and whether it is
+/// disabled (ADR-0026).
+fn themed(theme: &model::Theme, slides: Vec<model::Slide>) -> Vec<model::Slide> {
+    slides
+        .into_iter()
+        .map(|slide| match theme.slide_with_text(&slide.text()) {
+            Some(mut themed) => {
+                themed.label = slide.label;
+                themed.disabled = slide.disabled;
+                themed
+            }
+            None => slide,
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{file_name_safe, plural};
+
+    /// A song in SongSelect's layout (made up for the tests) imported with a theme:
+    /// every slide is the theme with the song's lines in its import box.
+    #[test]
+    fn a_text_import_takes_the_themes_look() {
+        use model::{Element, SlideSize, TextBox};
+        let size = SlideSize::STANDARD;
+        let mut theme = model::Theme::new("Worship");
+        theme.slide_size = size;
+        theme
+            .slide
+            .elements
+            .push(Element::Rectangle(model::Rectangle::new_on(size)));
+        let mut lyrics = TextBox::filling(size, "Sample");
+        lyrics.style.font_size = 50;
+        lyrics.import_lines = Some(4);
+        theme.slide.elements.push(Element::Text(lyrics));
+
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../crates/import-text/tests/fixtures/morning-light-songselect.txt");
+        let (_, lines) = theme.import_box().expect("has an import box");
+        let options = import_text::Options {
+            size: theme.slide_size,
+            lines_per_slide: lines as usize,
+            title_slide: false,
+        };
+        let item = import_text::read_text_file(&path, &options).expect("reads");
+        let slides = super::themed(&theme, item.slides.clone());
+        assert_eq!(slides.len(), 4, "one slide per 4-line verse");
+        for (slide, original) in slides.iter().zip(&item.slides) {
+            assert_eq!(slide.elements.len(), 2, "the theme's rectangle is kept");
+            let Element::Text(text_box) = &slide.elements[1] else {
+                panic!("the import box");
+            };
+            assert_eq!(text_box.text, original.text());
+            assert_eq!(text_box.style.font_size, 50, "the box's style");
+            assert_eq!(text_box.import_lines, None);
+            assert_eq!(slide.label, original.label, "sections are kept");
+        }
+        assert!(
+            slides[0]
+                .text()
+                .starts_with("The morning light comes over the hill")
+        );
+    }
 
     #[test]
     fn plurals() {

@@ -324,7 +324,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 |---|---|
 | 1. Images | Built (ADR-0023); the owner is testing it |
 | 2. Props | Built for this phase (ADR-0024); putting them on screen comes with Phase 11 (Macros) |
-| 3. Import themes | Started: themes are made in the Overlays tab like props (ADR-0025); what imports take from them is next, with the owner |
+| 3. Import themes | Built for text imports (ADR-0025, ADR-0026); the owner is testing it |
 | 4. PowerPoint import | Not started: to be designed with the owner |
 | 5. Per-screen looks | Not started: to be designed with the owner |
 
@@ -344,7 +344,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
    - Putting props on screen (over whatever is showing) is designed in **Phase 11 (Macros)**, as the owner decided.
 3. **Import themes:** the user creates the format their `.txt` files and PowerPoints are imported as (how imported slides look), and imports use it.
    - Built (ADR-0025): themes are made in the Overlays tab's **Themes** list exactly like props (one slide, name, aspect ratio, kept in the library database, schema 9).
-   - Next, with the owner: what an import takes from a theme.
+   - Built (ADR-0026): a theme's text box can **receive text input from import**, holding a set number of lines (one box per theme). Importing `.txt` songs asks which theme to use (or none); each slide copies the theme with the song's lines in that box. Format and protocol 8.
 4. **PowerPoint import:** `.pptx` files become decks (replacing the "PowerPoint… (coming soon)" menu placeholder).
 5. **Per-screen looks:** customize what each projector or screen shows: a custom view for the front projector, the back projector, a lobby TV, and so on.
 

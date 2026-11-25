@@ -147,6 +147,11 @@ export component AppWindow inherits Window {
     in property <[string]> category-names;
     in-out property <string> category-choice;
     in-out property <string> new-category-name;
+    // Choose a theme for text files being imported (ADR-0026). -1: none.
+    in property <bool> theme-dialog-open;
+    in property <[string]> theme-names;
+    in-out property <int> theme-choice: -1;
+    callback theme-dialog-answer(bool);
     // A deck with the same title exists.
     in property <bool> conflict-dialog-open;
     in property <string> conflict-title;
@@ -425,7 +430,7 @@ export component AppWindow inherits Window {
             if (root.current-tab != 0 || root.add-dialog-open || root.trial-display != ""
                 || root.category-dialog-open || root.conflict-dialog-open
                 || root.confirm-dialog-open || root.name-dialog-open || root.divider-dialog-open
-                || root.label-dialog-open) {
+                || root.label-dialog-open || root.theme-dialog-open) {
                 return reject;
             }
             // ⌘ on macOS, Ctrl elsewhere.
@@ -1331,6 +1336,41 @@ export component AppWindow inherits Window {
                     text: root.category-dialog-ok;
                     primary: true;
                     clicked => { root.category-dialog-answer(true); }
+                }
+            }
+        }
+
+        // ----- theme for a text import (ADR-0026) -----
+        if root.theme-dialog-open: Dialog {
+            DialogTitle { text: "Import with a theme?"; }
+            DialogText { text: "The songs' slides take the chosen theme's look. With no theme they are imported the usual way."; }
+            ScrollView {
+                height: Math.min(240px, (root.theme-names.length + 1) * 38px);
+                VerticalLayout {
+                    spacing: 4px;
+                    ChoiceRow {
+                        text: "No theme";
+                        chosen: root.theme-choice < 0;
+                        clicked => { root.theme-choice = -1; }
+                    }
+                    for name[index] in root.theme-names: ChoiceRow {
+                        text: name;
+                        chosen: root.theme-choice == index;
+                        clicked => { root.theme-choice = index; }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                ThemeButton {
+                    text: "Cancel";
+                    clicked => { root.theme-dialog-answer(false); }
+                }
+                ThemeButton {
+                    text: "Import";
+                    primary: true;
+                    clicked => { root.theme-dialog-answer(true); }
                 }
             }
         }

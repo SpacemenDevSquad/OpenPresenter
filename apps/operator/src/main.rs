@@ -319,6 +319,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_category_rename(|id| with_controller(|c| c.rename_category(i64::from(id))));
     ui.on_category_delete(|id| with_controller(|c| c.delete_category(i64::from(id))));
     ui.on_category_dialog_answer(|ok| with_controller(|c| c.category_dialog_answer(ok)));
+    ui.on_theme_dialog_answer(|ok| with_controller(|c| c.theme_dialog_answer(ok)));
     ui.on_conflict_answer(|choice| with_controller(|c| c.conflict_answer(choice)));
     ui.on_confirm_answer(|confirmed| with_controller(|c| c.confirm_answer(confirmed)));
     ui.on_name_dialog_answer(|ok| with_controller(|c| c.name_dialog_answer(ok)));
@@ -375,6 +376,11 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_select_design(|design| with_controller(|c| c.select_design(index(design))));
     editor.on_delete_design(|design| with_controller(|c| c.delete_design(index(design))));
     editor.on_rename_design(|name| with_controller(|c| c.rename_design(&name)));
+    editor.on_set_import_box(|on| with_controller(|c| c.editor_set_import_box(on)));
+    editor.on_set_import_lines_text(|text| {
+        with_controller(|c| c.editor_set_import_lines_text(&text))
+    });
+    editor.on_step_import_lines(|step| with_controller(|c| c.editor_step_import_lines(step)));
     editor.on_set_design_size(|preset| with_controller(|c| c.set_design_size(index(preset))));
     editor.on_select_slide(|slide| with_controller(|c| c.editor_select_slide(index(slide))));
     editor.on_cut(|| with_controller(|c| c.editor_cut()));

@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - **Props** are ready-made overlays such as a logo or a lower third. **Themes** will set how imported songs and PowerPoints look (imports don't use them yet).
   - **+** adds one: a single slide edited with the same editor and toolbar as the Edit tab, with a Name and an Aspect ratio in place of the deck settings. Right-click to delete.
   - Both are kept in the library database. Putting props on screen comes with the Macros phase.
+- **Importing songs with a theme** (ADR-0026): a theme's text box has a **Config** section, **Receive text input from import**, with how many **Lines** it holds (one box per theme). When `.txt` songs are imported and a theme has such a box, a dialog asks which theme to use (or none, the usual way). Each slide then copies the theme, with the song's lines in that box in its style.
 - **Circles:** + Add Element → Circle adds a circle (stretch it into an oval) with the same fill and outline settings as a rectangle. The Add Element menu lists shapes (Rectangle, Circle), then content (Text Box, Image).
 - **Size fields:** with pictures or shapes selected, the toolbar's Size section has Width and Height and a small lock beside its title (on by default) that keeps each one's shape when one side is typed or stepped, and when it is resized with its handles (as if Shift were held). The fields follow along while a handle is dragged.
 - **Smoother editing:** a dragged element moves with the mouse without redrawing the slide (no more lag behind its frame). **Shift** while resizing keeps an element's shape. **Pictures dropped** on the Edit tab go onto the slide. An unsupported dropped file just says "Unsupported file type".
@@ -21,7 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - With the Size lock on, stepping a wide rectangle's width now changes its height too (each step rounded from the last, so the height never moved).
 
 ### Changed — Phase 8
-- **`.opp`/`.oplib`/`.opd` format 7, protocol version 7, database schema 9** (pictures, then circles, props and themes). Older files aren't converted before 1.0; the library is upgraded in place.
+- **`.opp`/`.oplib`/`.opd` format 8, protocol version 8, database schema 9** (pictures, then circles, props, themes and theme import boxes). Older files aren't converted before 1.0; the library is upgraded in place.
 - Phase 8 is re-planned by the owner: images, props (overlays), import themes, PowerPoint import, and per-screen looks.
 
 ## [0.7.0] — 2026-11-24 — Phase 7: Text import (pre-release)
