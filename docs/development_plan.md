@@ -440,9 +440,11 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - Local crash logs; first-launch setup (library folder, displays)
 - User guide basics
 - A real Sunday service run on OpenPresenter
+- **A clean database for 1.0** (the owner's decision): delete every database upgrade step written during the pre-releases (`crates/database`, `migrate` and the `upgrade_to_version_*` steps and their tests) and make the current schema **version 1**, created in one step. Databases from the alpha pre-releases aren't upgraded: they may be refused or have their data wiped, which is fine before 1.0. From 1.0 on, every schema change gets an upgrade step that keeps the user's data.
 
 **Done when**
 - [ ] Public release testing done (see **Releases and testing**): every supported platform by hand, all budgets met on the reference hardware, and the church iMac Pro with its real projector
+- [ ] The database starts again at schema version 1, with no pre-release upgrade steps left
 - [ ] A volunteer installs and runs a service with no developer help
 - [ ] Tagged `v1.0.0`
 
