@@ -1236,7 +1236,7 @@ fn clip_mask(clip: Clip, width: u32, height: u32) -> Option<tiny_skia::Mask> {
 
 /// A video where it doesn't play (the editor, thumbnails, the preview):
 /// its poster (ADR-0044) on its background, or without a poster a gray box
-/// (so its shape shows on black) with a play sign; then its outline.
+/// (so its shape shows on black); a play sign; then its outline.
 fn draw_video_placeholder(
     video: &model::VideoBox,
     outline: Outline,
@@ -1254,24 +1254,25 @@ fn draw_video_placeholder(
         ..outline
     };
     draw_outline(video.frame, background, false, placement, mask, pixmap);
-    if images.draw_poster(
+    let has_poster = images.draw_poster(
         &video.media,
         video.frame,
         video.corner_radius,
         placement,
         mask,
         pixmap,
-    ) {
-        draw_outline(video.frame, line, false, placement, mask, pixmap);
-        return;
+    );
+    if !has_poster {
+        let box_color = Outline {
+            fill: model::Color::rgb(0x3A, 0x3A, 0x45),
+            stroke_width: 0,
+            ..outline
+        };
+        draw_outline(video.frame, box_color, false, placement, mask, pixmap);
     }
-    let box_color = Outline {
-        fill: model::Color::rgb(0x3A, 0x3A, 0x45),
-        stroke_width: 0,
-        ..outline
-    };
-    draw_outline(video.frame, box_color, false, placement, mask, pixmap);
-    // The play sign: a triangle, a third of the box's shorter side.
+    // The play sign, so a video doesn't look like a picture: a triangle, a
+    // third of the box's shorter side; on a poster, on a dark circle so it
+    // shows on bright pictures too.
     let scale = placement.scale;
     let left = placement.left + video.frame.x as f32 * scale;
     let top = placement.top + video.frame.y as f32 * scale;
@@ -1279,6 +1280,17 @@ fn draw_video_placeholder(
     let height = video.frame.height as f32 * scale;
     let side = width.min(height) / 3.0;
     let (center_x, center_y) = (left + width / 2.0, top + height / 2.0);
+    if has_poster
+        && let Some(circle) = tiny_skia::PathBuilder::from_circle(center_x, center_y, side * 0.75)
+    {
+        pixmap.fill_path(
+            &circle,
+            &paint(model::Color::rgba(0, 0, 0, 0x90)),
+            tiny_skia::FillRule::Winding,
+            tiny_skia::Transform::identity(),
+            mask,
+        );
+    }
     let mut path = tiny_skia::PathBuilder::new();
     path.move_to(center_x - side * 0.4, center_y - side / 2.0);
     path.line_to(center_x + side * 0.55, center_y);
@@ -2490,9 +2502,11 @@ mod tests {
         let image = renderer
             .render(&video_slide(), SIZE, WIDTH, HEIGHT)
             .expect("draws");
-        // The blue poster fills the video's box: no gray, no play sign.
-        assert_eq!(pixel(&image, WIDTH / 4, HEIGHT / 2), [0, 0, 255, 255]);
+        // The blue poster fills the video's box, no gray…
         assert_eq!(pixel(&image, WIDTH / 2 - 20, HEIGHT - 20), [0, 0, 255, 255]);
+        // …with the play sign in the middle, so it isn't taken for a picture.
+        let middle = pixel(&image, WIDTH / 4, HEIGHT / 2);
+        assert!(middle[0] > 150 && middle[1] > 150, "{middle:?}");
         assert_eq!(pixel(&image, WIDTH * 3 / 4, HEIGHT / 2), [255, 0, 0, 255]);
     }
 

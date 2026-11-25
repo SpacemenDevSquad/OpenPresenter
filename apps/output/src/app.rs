@@ -109,6 +109,8 @@ enum SlideImage {
         media: model::MediaId,
         /// How much its colors are multiplied by (ADR-0041).
         brightness: f32,
+        /// How much its sound is multiplied by (ADR-0045).
+        volume: f64,
     },
 }
 
@@ -1220,6 +1222,7 @@ impl Running {
                             state,
                             media: layers.video.media.clone(),
                             brightness: layers.video.brightness_factor(),
+                            volume: layers.video.volume_factor(),
                         },
                     };
                     self.textures.insert(key, image);
@@ -1312,6 +1315,7 @@ impl Running {
                     trim,
                     state,
                     media,
+                    volume,
                     ..
                 } => Some((
                     media.clone(),
@@ -1320,11 +1324,12 @@ impl Running {
                     *looping,
                     trim.clone(),
                     *state,
+                    *volume,
                 )),
                 SlideImage::Plain(_) => None,
             }
         });
-        let Some((media, file, size, looping, trim, state)) = wanted else {
+        let Some((media, file, size, looping, trim, state, volume)) = wanted else {
             if self.playing.take().is_some() {
                 tracing::info!("video stopped");
                 for output in &mut self.outputs {
@@ -1335,14 +1340,15 @@ impl Running {
         };
         // The same video keeps playing, even from its old copy if it was
         // converted meanwhile: never a switch on screen (ADR-0040). Only
-        // its Loop and Trim settings follow the slide (Trim from its next
-        // loop).
+        // its Loop, Trim and Volume settings follow the slide (Trim from its
+        // next loop).
         if let Some(playing) = &self.playing
             && playing.media == media
         {
             if let Some(player) = &playing.player {
                 player.set_looping(looping);
                 player.set_trim(trim.clone());
+                player.set_volume(volume);
             }
             return;
         }
@@ -1361,6 +1367,7 @@ impl Running {
                 path,
                 looping,
                 trim,
+                volume,
                 move || {
                     let _ = frames.send_event(UserEvent::VideoFrame);
                 },

@@ -183,6 +183,12 @@ impl VideoPreview {
     pub fn set_muted(&self, muted: bool) {
         self.pipeline.set_property("mute", muted);
     }
+
+    /// How loud it plays (ADR-0045): 1.0 as recorded, 0.0 silent, 2.0
+    /// twice as loud.
+    pub fn set_volume(&self, volume: f64) {
+        self.pipeline.set_property("volume", volume.clamp(0.0, 2.0));
+    }
 }
 
 impl Drop for VideoPreview {

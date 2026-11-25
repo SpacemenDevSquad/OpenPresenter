@@ -1074,6 +1074,10 @@ pub struct VideoBox {
     /// overlapping.
     #[serde(default)]
     pub skips: Vec<VideoSkip>,
+    /// How loud its sound plays, in percent (ADR-0045): 50 is as recorded,
+    /// 0 silent, 100 twice as loud.
+    #[serde(default = "VideoBox::natural_volume")]
+    pub volume: u32,
 }
 
 /// A part of a video that is skipped while it plays (ADR-0044), in
@@ -1131,6 +1135,19 @@ impl VideoBox {
         Self::NATURAL_BRIGHTNESS
     }
 
+    /// The volume a video plays at as recorded: 50%.
+    pub const NATURAL_VOLUME: u32 = 50;
+
+    fn natural_volume() -> u32 {
+        Self::NATURAL_VOLUME
+    }
+
+    /// How much its sound is multiplied by: 1.0 at 50%, 0.0 at 0%, 2.0 at
+    /// 100%.
+    pub fn volume_factor(&self) -> f64 {
+        f64::from(self.volume.min(100)) / f64::from(Self::NATURAL_VOLUME)
+    }
+
     /// How much its colors are multiplied by: 1.0 at 50%, 0.0 at 0%, 2.0
     /// at 100%.
     pub fn brightness_factor(&self) -> f32 {
@@ -1156,6 +1173,7 @@ impl VideoBox {
             start_ms: 0,
             end_ms: None,
             skips: Vec::new(),
+            volume: Self::NATURAL_VOLUME,
         }
     }
 
@@ -2150,6 +2168,11 @@ mod tests {
         assert_eq!(video.brightness_factor(), 2.0);
         assert_eq!((video.start_ms, video.end_ms), (0, None), "plays it all");
         assert_eq!(video.play_parts(), [(0, None)]);
+        assert_eq!(video.volume_factor(), 1.0, "as recorded");
+        video.volume = 0;
+        assert_eq!(video.volume_factor(), 0.0);
+        video.volume = 100;
+        assert_eq!(video.volume_factor(), 2.0);
         assert!(images_used([&slide]).is_empty());
     }
 

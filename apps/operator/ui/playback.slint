@@ -1,7 +1,8 @@
 // The Playback window (ADR-0042): how a video plays, chosen while watching
 // it. Below the picture: a timebar with a bar at the start and at the end
 // (drag them), the start and end times under its ends (type them), and at
-// the bottom Play, Mute, Loop, Cancel and Done.
+// the bottom Play, Add Skip, Remove Skip, Loop, the volume, Cancel and
+// Done.
 //
 // Skip sections (ADR-0044) are red on the timebar, with a bar at each end;
 // a click selects one (its times then show under the timebar, and Delete
@@ -10,7 +11,7 @@
 // Times are in milliseconds; Rust checks every change and sends back the
 // values and their text.
 
-import { LineEdit, CheckBox } from "std-widgets.slint";
+import { LineEdit, CheckBox, Slider } from "std-widgets.slint";
 import { Theme, ThemeButton } from "theme.slint";
 
 // A skip section on the timebar, in milliseconds.
@@ -213,7 +214,8 @@ export component PlaybackWindow inherits Window {
     in-out property <string> start-text;
     in-out property <string> end-text;
     in property <bool> playing;
-    in property <bool> muted;
+    // How loud, in percent: 50 as recorded (ADR-0045).
+    in-out property <float> volume: 50;
     in property <bool> looping;
     in property <[SkipData]> skips;
     in property <int> selected-skip: -1;
@@ -221,7 +223,7 @@ export component PlaybackWindow inherits Window {
     in-out property <string> skip-end-text;
 
     callback play-pause();
-    callback toggle-mute();
+    callback set-volume(int);
     callback set-looping(bool);
     callback seek(float);
     callback set-start(float);
@@ -347,16 +349,6 @@ export component PlaybackWindow inherits Window {
                 clicked => { root.play-pause(); }
             }
             ThemeButton {
-                width: 80px;
-                text: root.muted ? "Unmute" : "Mute";
-                clicked => { root.toggle-mute(); }
-            }
-            CheckBox {
-                text: "Loop";
-                checked: root.looping;
-                toggled => { root.set-looping(self.checked); }
-            }
-            ThemeButton {
                 text: "Add Skip";
                 clicked => {
                     keys.focus();
@@ -367,6 +359,35 @@ export component PlaybackWindow inherits Window {
                 text: "Remove Skip";
                 enabled: root.selected-skip >= 0;
                 clicked => { root.remove-skip(); }
+            }
+            CheckBox {
+                text: "Loop";
+                checked: root.looping;
+                toggled => { root.set-looping(self.checked); }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    text: "Volume";
+                    color: Theme.muted-text;
+                    vertical-alignment: center;
+                }
+                Slider {
+                    width: 120px;
+                    minimum: 0;
+                    maximum: 100;
+                    step: 1;
+                    value <=> root.volume;
+                    // Heard while dragging.
+                    changed(value) => { root.set-volume(Math.round(value)); }
+                }
+                Text {
+                    min-width: 38px;
+                    text: Math.round(root.volume) + "%";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
             Rectangle { }
             ThemeButton {

@@ -1,16 +1,16 @@
-//! The Playback window (ADR-0042, ADR-0043, ADR-0044): how a video plays,
-//! chosen while watching it.
+//! The Playback window (ADR-0042 to ADR-0045): how a video plays, chosen
+//! while watching it.
 //!
 //! The editor's VIDEO section → Playback… opens a separate window that
 //! plays the selected video (with its sound, through
-//! [`media::VideoPreview`]). A timebar shows the whole video, with a bar at
-//! the start and the end: drag them or type the times. **Skips** (red on
-//! the timebar) are parts left out: Add Skip adds one at the play line,
-//! their bars can be dragged, and a selected one's times typed or removed.
-//! The preview plays only what the slide will: between the bars, without
-//! the skips (and loops there with Loop ticked). Done saves the times,
-//! skips and Loop on the video element; Cancel or closing the window throws
-//! them away.
+//! [`media::VideoPreview`]) at the video's volume (ADR-0045). A timebar
+//! shows the whole video, with a bar at the start and the end: drag them or
+//! type the times. **Skips** (red on the timebar) are parts left out: Add
+//! Skip adds one at the play line, their bars can be dragged, and a
+//! selected one's times typed or removed. The preview plays only what the
+//! slide will: between the bars, without the skips (and loops there with
+//! Loop ticked). Done saves the times, skips, Loop and volume on the video
+//! element; Cancel or closing the window throws them away.
 //!
 //! The preview plays one part at a time, told where to stop; when a part
 //! ends, the next starts (a short jump in the preview; on the output it is
@@ -63,7 +63,8 @@ pub(super) struct PlaybackSession {
     skip_model: Rc<VecModel<SkipData>>,
     looping: bool,
     playing: bool,
-    muted: bool,
+    /// How loud, in percent: 50 as recorded (ADR-0045).
+    volume: u32,
     /// Where the part playing now stops.
     stop_ms: u64,
     /// Tells this window's preview reports from an earlier window's.
@@ -215,6 +216,7 @@ impl Controller {
         if let Some(preview) = &preview {
             // Show where it starts.
             preview.seek(start_ms, None);
+            preview.set_volume(volume_factor(video.volume));
         }
         let skip_model = Rc::new(VecModel::default());
         window.set_skips(ModelRc::from(skip_model.clone()));
@@ -233,7 +235,7 @@ impl Controller {
             skip_model,
             looping: video.looping,
             playing: false,
-            muted: false,
+            volume: video.volume.min(100),
             stop_ms: end_ms,
             serial,
         });
@@ -271,7 +273,7 @@ impl Controller {
         window.set_start(session.start_ms as f32);
         window.set_end(session.end_ms as f32);
         window.set_playing(session.playing);
-        window.set_muted(session.muted);
+        window.set_volume(session.volume as f32);
         window.set_looping(session.looping);
         let rows: Vec<SkipData> = session
             .skips
@@ -385,16 +387,16 @@ impl Controller {
         self.show_playback(false);
     }
 
-    /// Mute or Unmute.
-    pub fn playback_toggle_mute(&mut self) {
+    /// The volume slider (ADR-0045): `volume` percent, 50 as recorded.
+    /// Heard at once in the preview; saved with Done.
+    pub fn playback_set_volume(&mut self, volume: i32) {
         let Some(session) = &mut self.playback else {
             return;
         };
-        session.muted = !session.muted;
+        session.volume = volume.clamp(0, 100) as u32;
         if let Some(preview) = &session.preview {
-            preview.set_muted(session.muted);
+            preview.set_volume(volume_factor(session.volume));
         }
-        self.show_playback(false);
     }
 
     /// The Loop box.
@@ -606,7 +608,7 @@ impl Controller {
     }
 
     /// Done (`apply`), Cancel or the window's close button: closes the
-    /// window, saving the times, skips and Loop with Done. Its video's
+    /// window, saving the times, skips, Loop and volume with Done. Its video's
     /// waiting copy is deleted now if it was converted meanwhile and isn't
     /// live.
     pub fn playback_close(&mut self, apply: bool) {
@@ -630,6 +632,7 @@ impl Controller {
                     video.end_ms = end_ms;
                     video.skips = session.skips.clone();
                     video.looping = session.looping;
+                    video.volume = session.volume;
                 },
             );
             if !found {
@@ -686,8 +689,8 @@ fn connect(window: &PlaybackWindow) {
     window.on_play_pause(|| {
         with(|c| c.playback_play_pause());
     });
-    window.on_toggle_mute(|| {
-        with(|c| c.playback_toggle_mute());
+    window.on_set_volume(|volume| {
+        with(|c| c.playback_set_volume(volume));
     });
     window.on_set_looping(|looping| {
         with(|c| c.playback_set_looping(looping));
@@ -780,6 +783,12 @@ fn reporter(serial: u64) -> impl Fn(PreviewEvent) + Send + Sync + 'static {
             });
         }
     }
+}
+
+/// How much the sound is multiplied by at `volume` percent, as on the
+/// output ([`model::VideoBox::volume_factor`]).
+fn volume_factor(volume: u32) -> f64 {
+    f64::from(volume.min(100)) / f64::from(model::VideoBox::NATURAL_VOLUME)
 }
 
 /// The preview's picture size for a `width` x `height` video: its shape,

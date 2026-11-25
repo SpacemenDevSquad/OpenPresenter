@@ -18,13 +18,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A video whose file is gone says **"Video File Missing"**; a video that can't play shows a gray box in its shape behind the message.
 - **Playback** for videos (ADR-0042, ADR-0043): VIDEO → Playback… opens a window that plays the video with a timebar, only between its start and end bars; drag the bars or type the times, tick Loop, then Done. The video plays (and loops) only between them.
 - **Skip sections** (ADR-0044): Add Skip in the Playback window leaves a part of the video out (drag its red bars or type its times; Remove Skip or Delete). The output jumps over it seamlessly.
-- The editor shows a video's **poster** (its picture 1 second in) instead of a gray box, and its **file name** above Playback….
+- The editor shows a video's **poster** (its picture 1 second in, with a play sign) instead of a gray box, and its **file name** above Playback….
+- **Volume** for videos (ADR-0045): a slider in the Playback window; 50% is as recorded, 0% silent, 100% twice as loud. It takes effect on a live video at once.
 
 ### Fixed — Phase 9
 - Video slides were drawn darker than the video (the debug overlay's dark box was drawn behind them).
 
 ### Changed — Phase 9
-- **`.opp`/`.oplib`/`.opd` format 14, protocol version 17, database schema 16** (videos).
+- **`.opp`/`.oplib`/`.opd` format 15, protocol version 18, database schema 16** (videos).
 - Developers need **GStreamer** installed (see the README); CI installs it on every OS.
 
 ## [0.8.0] — 2026-11-24 — Phase 8: Images, props, themes, PowerPoint and screens (pre-release)

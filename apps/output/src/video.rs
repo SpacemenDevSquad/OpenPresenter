@@ -122,6 +122,7 @@ impl Player {
         path: &Path,
         looping: bool,
         trim: Trim,
+        volume: f64,
         wake: impl Fn() + Send + Sync + 'static,
         failed: impl Fn() + Send + 'static,
     ) -> anyhow::Result<Self> {
@@ -154,6 +155,7 @@ impl Player {
         let pipeline = gst::ElementFactory::make("playbin")
             .property("uri", uri.as_str())
             .property("video-sink", &sink)
+            .property("volume", volume.clamp(0.0, 2.0))
             .build()
             .context("GStreamer's playbin is missing")?;
         // A trimmed video waits, paused, until it can jump to its start.
@@ -285,6 +287,12 @@ impl Player {
         }
     }
 
+    /// Changes how loud it plays (ADR-0045): 1.0 as recorded, 0.0 silent,
+    /// 2.0 twice as loud. Applied at once.
+    pub fn set_volume(&self, volume: f64) {
+        self.pipeline.set_property("volume", volume.clamp(0.0, 2.0));
+    }
+
     /// The newest picture, if one arrived since the last call.
     pub fn take_frame(&self) -> Option<Frame> {
         self.latest
@@ -343,6 +351,7 @@ mod tests {
                     &path,
                     false,
                     trim.clone(),
+                    1.0,
                     move || {
                         let _ = wake.send(());
                     },
