@@ -322,9 +322,9 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 | Part | Status |
 |---|---|
-| 1. Images | Built (ADR-0023); the owner is testing it |
+| 1. Images | Done (ADR-0023), tried by the owner on macOS; only the performance check of large pictures is left |
 | 2. Props | Built for this phase (ADR-0024); putting them on screen comes with Phase 11 (Macros) |
-| 3. Import themes | Built for text imports (ADR-0025, ADR-0026); the owner is testing it |
+| 3. Import themes | Built for text imports (ADR-0025 to ADR-0027); being refined with the owner |
 | 4. PowerPoint import | Not started: to be designed with the owner |
 | 5. Per-screen looks | Not started: to be designed with the owner |
 
