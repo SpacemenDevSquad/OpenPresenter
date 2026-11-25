@@ -92,7 +92,7 @@ pub(super) struct EditorState {
     edit_slide: Option<usize>,
     /// The selected elements, in order (several with ⌘-click, Shift-click
     /// or by dragging a box around them).
-    selected: Vec<usize>,
+    pub(super) selected: Vec<usize>,
     /// The text box being typed into.
     typing: Option<usize>,
     /// While typing: the caret and where the selection starts, as byte
@@ -566,7 +566,7 @@ impl Controller {
 
     /// Where a video being added will go: the slide being edited, in what
     /// is being edited now.
-    fn editor_place(&self) -> Option<EditorPlace> {
+    pub(super) fn editor_place(&self) -> Option<EditorPlace> {
         Some(EditorPlace {
             overlays: self.editor.overlays_mode,
             source: self.editor.source,
@@ -621,6 +621,49 @@ impl Controller {
             self.editor_refresh();
         }
         true
+    }
+
+    /// Sets where the video `element` of the slide at `place` starts and
+    /// stops (the Trim window's Done, ADR-0042), if that slide is still
+    /// being edited and the element is still that video. Returns false if
+    /// it couldn't be found.
+    pub(super) fn editor_set_video_trim(
+        &mut self,
+        place: &EditorPlace,
+        element: usize,
+        media: &model::MediaId,
+        start_ms: u64,
+        end_ms: Option<u64>,
+    ) -> bool {
+        let Some(here) = self.editor_place() else {
+            return false;
+        };
+        if (here.overlays, here.source, here.design) != (place.overlays, place.source, place.design)
+        {
+            return false;
+        }
+        let shown = self.editor.slide;
+        // The slide it is on, briefly, so it is saved like any change to
+        // it.
+        self.editor.slide = Some(place.slide);
+        let mut found = false;
+        let mut changed = false;
+        if let Some(slide) = self.editor_slide_mut()
+            && let Some(Element::Video(video)) = slide.elements.get_mut(element)
+            && video.media == *media
+        {
+            found = true;
+            if (video.start_ms, video.end_ms) != (start_ms, end_ms) {
+                video.start_ms = start_ms;
+                video.end_ms = end_ms;
+                changed = true;
+            }
+        }
+        if changed {
+            self.editor_slide_changed(true);
+        }
+        self.editor.slide = shown;
+        found
     }
 
     fn editor_add_image(&mut self) {
@@ -1940,6 +1983,7 @@ impl Controller {
             editor.set_video_looping(videos.iter().all(|video| video.looping));
             // Several: the first one's (changing it sets them all).
             editor.set_video_brightness(videos[0].brightness as f32);
+            editor.set_video_trim_enabled(videos.len() == 1);
         }
         // What the Delete button names.
         editor.set_selected_name(
@@ -2236,7 +2280,7 @@ impl Controller {
     }
 
     /// The slide being edited.
-    fn editor_slide(&self) -> Option<&Slide> {
+    pub(super) fn editor_slide(&self) -> Option<&Slide> {
         let index = self.editor.slide?;
         if self.editor.overlays_mode {
             return self.current_design().map(|design| &design.slide);

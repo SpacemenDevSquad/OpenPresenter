@@ -410,6 +410,7 @@ fn wire_editor(ui: &AppWindow) {
         with_controller(|c| c.editor_set_video_brightness(brightness))
     });
     editor.on_set_video_looping(|on| with_controller(|c| c.editor_set_video_looping(on)));
+    editor.on_trim_video(|| with_controller(|c| c.trim_video()));
     editor.on_set_design_hide_slide(|on| with_controller(|c| c.set_design_hide_slide(on)));
     editor.on_set_text_source(|choice| with_controller(|c| c.editor_set_text_source(choice)));
     editor.on_set_element_class(|class| with_controller(|c| c.editor_set_element_class(&class)));

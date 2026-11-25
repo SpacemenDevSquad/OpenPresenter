@@ -1,0 +1,243 @@
+// The Trim window (ADR-0042): plays a video so the user can choose where it
+// starts and stops. Below the picture, a timebar with a bar at the start
+// and at the end (drag them, or type the times), and where it is playing.
+//
+// Times are in milliseconds; Rust checks every change and sends back the
+// values and their text.
+
+import { LineEdit } from "std-widgets.slint";
+import { Theme, ThemeButton } from "theme.slint";
+
+// A time field: applies on Enter or when left.
+component TimeField inherits HorizontalLayout {
+    in property <string> label;
+    in-out property <string> text;
+    callback apply(string);
+    property <bool> typed;
+    spacing: 8px;
+    Text {
+        text: root.label;
+        color: Theme.muted-text;
+        vertical-alignment: center;
+    }
+    LineEdit {
+        width: 110px;
+        text <=> root.text;
+        edited => { root.typed = true; }
+        accepted(text) => {
+            root.typed = false;
+            root.apply(text);
+        }
+        changed has-focus => {
+            if (!self.has-focus && root.typed) {
+                root.typed = false;
+                root.apply(self.text);
+            }
+        }
+    }
+}
+
+// The timebar: the trimmed part in the logo gradient, a bar at each end
+// and a line where it is playing. Clicking or dragging on it jumps there.
+component Timebar inherits Rectangle {
+    in property <float> duration;
+    in property <float> position;
+    in property <float> start;
+    in property <float> end;
+    callback seek(float);
+    callback set-start(float);
+    callback set-end(float);
+    height: 34px;
+    // The bars are this wide; their middles sit on the times.
+    property <length> bar-width: 8px;
+    property <length> usable: root.width - root.bar-width;
+    pure function x-of(time: float) -> length {
+        root.bar-width / 2 + (root.duration > 0 ? root.usable * Math.clamp(time / root.duration, 0, 1) : 0px)
+    }
+    pure function time-of(x: length) -> float {
+        root.usable > 0px ? Math.clamp((x - root.bar-width / 2) / root.usable, 0, 1) * root.duration : 0
+    }
+    // The track.
+    Rectangle {
+        x: root.bar-width / 2;
+        y: (root.height - self.height) / 2;
+        width: root.usable;
+        height: 6px;
+        border-radius: 3px;
+        background: Theme.surface-raised;
+    }
+    // The part that plays.
+    Rectangle {
+        x: root.x-of(root.start);
+        y: (root.height - self.height) / 2;
+        width: Math.max(0px, root.x-of(root.end) - root.x-of(root.start));
+        height: 6px;
+        background: Theme.accent;
+    }
+    seek-area := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.seek(root.time-of(self.mouse-x));
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.seek(root.time-of(self.mouse-x));
+            }
+        }
+    }
+    // Where it is playing.
+    Rectangle {
+        x: root.x-of(root.position) - 1px;
+        width: 2px;
+        height: root.height;
+        background: Theme.text;
+    }
+    start-bar := Rectangle {
+        x: root.x-of(root.start) - root.bar-width / 2;
+        width: root.bar-width;
+        height: root.height;
+        border-radius: 3px;
+        background: start-touch.pressed || start-touch.has-hover ? Theme.accent-hover : Theme.accent-blue;
+        start-touch := TouchArea {
+            mouse-cursor: ew-resize;
+            moved => {
+                if (self.pressed) {
+                    root.set-start(root.time-of(start-bar.x + self.mouse-x - self.pressed-x + root.bar-width / 2));
+                }
+            }
+        }
+    }
+    end-bar := Rectangle {
+        x: root.x-of(root.end) - root.bar-width / 2;
+        width: root.bar-width;
+        height: root.height;
+        border-radius: 3px;
+        background: end-touch.pressed || end-touch.has-hover ? Theme.accent-hover : Theme.accent-violet;
+        end-touch := TouchArea {
+            mouse-cursor: ew-resize;
+            moved => {
+                if (self.pressed) {
+                    root.set-end(root.time-of(end-bar.x + self.mouse-x - self.pressed-x + root.bar-width / 2));
+                }
+            }
+        }
+    }
+}
+
+export component TrimWindow inherits Window {
+    title: "Trim Video";
+    background: Theme.background;
+    preferred-width: 720px;
+    preferred-height: 560px;
+    min-width: 480px;
+    min-height: 420px;
+    default-font-size: 13px;
+
+    in property <image> frame;
+    // Shown over the picture instead of it ("" for none).
+    in property <string> message;
+    in property <float> duration;
+    in property <float> position;
+    in property <string> position-text;
+    in property <float> start;
+    in property <float> end;
+    in-out property <string> start-text;
+    in-out property <string> end-text;
+    in property <bool> playing;
+    in property <bool> muted;
+
+    callback play-pause();
+    callback toggle-mute();
+    callback seek(float);
+    callback set-start(float);
+    callback set-end(float);
+    callback set-start-text(string);
+    callback set-end-text(string);
+    // While playing: Rust reads where it is.
+    callback tick();
+    callback done();
+    callback cancel();
+
+    Timer {
+        interval: 50ms;
+        running: root.playing;
+        triggered => { root.tick(); }
+    }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        Rectangle {
+            vertical-stretch: 1;
+            background: black;
+            border-radius: 6px;
+            clip: true;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.frame;
+                image-fit: contain;
+            }
+            if root.message != "": Text {
+                text: root.message;
+                color: Theme.text;
+                font-size: 18px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        Timebar {
+            duration: root.duration;
+            position: root.position;
+            start: root.start;
+            end: root.end;
+            seek(time) => { root.seek(time); }
+            set-start(time) => { root.set-start(time); }
+            set-end(time) => { root.set-end(time); }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            ThemeButton {
+                width: 80px;
+                text: root.playing ? "Pause" : "Play";
+                clicked => { root.play-pause(); }
+            }
+            Text {
+                text: root.position-text;
+                color: Theme.muted-text;
+                vertical-alignment: center;
+            }
+            Rectangle { }
+            ThemeButton {
+                width: 80px;
+                text: root.muted ? "Unmute" : "Mute";
+                clicked => { root.toggle-mute(); }
+            }
+        }
+        HorizontalLayout {
+            spacing: 24px;
+            TimeField {
+                label: "Start";
+                text <=> root.start-text;
+                apply(text) => { root.set-start-text(text); }
+            }
+            TimeField {
+                label: "End";
+                text <=> root.end-text;
+                apply(text) => { root.set-end-text(text); }
+            }
+            Rectangle { }
+            ThemeButton {
+                text: "Cancel";
+                clicked => { root.cancel(); }
+            }
+            ThemeButton {
+                text: "Done";
+                primary: true;
+                clicked => { root.done(); }
+            }
+        }
+    }
+}

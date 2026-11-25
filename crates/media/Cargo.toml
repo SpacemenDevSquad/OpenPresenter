@@ -11,6 +11,8 @@ publish.workspace = true
 
 [dependencies]
 gstreamer.workspace = true
+gstreamer-app.workspace = true
+gstreamer-video.workspace = true
 gstreamer-pbutils.workspace = true
 model.workspace = true
 image.workspace = true

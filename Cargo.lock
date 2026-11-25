@@ -3451,7 +3451,9 @@ version = "0.0.1"
 dependencies = [
  "gif",
  "gstreamer",
+ "gstreamer-app",
  "gstreamer-pbutils",
+ "gstreamer-video",
  "image",
  "model",
  "thiserror 2.0.21",

@@ -102,6 +102,8 @@ enum SlideImage {
         file: Option<std::path::PathBuf>,
         size: (u32, u32),
         looping: bool,
+        /// The part that plays (ADR-0042).
+        trim: crate::video::Trim,
         state: model::MediaState,
         /// Which video.
         media: model::MediaId,
@@ -1212,6 +1214,10 @@ impl Running {
                             file,
                             size,
                             looping: layers.video.looping,
+                            trim: crate::video::Trim {
+                                start_ms: layers.video.start_ms,
+                                end_ms: layers.video.end_ms,
+                            },
                             state,
                             media: layers.video.media.clone(),
                             brightness: layers.video.brightness_factor(),
@@ -1304,14 +1310,15 @@ impl Running {
                     file,
                     size,
                     looping,
+                    trim,
                     state,
                     media,
                     ..
-                } => Some((media.clone(), file.clone(), *size, *looping, *state)),
+                } => Some((media.clone(), file.clone(), *size, *looping, *trim, *state)),
                 SlideImage::Plain(_) => None,
             }
         });
-        let Some((media, file, size, looping, state)) = wanted else {
+        let Some((media, file, size, looping, trim, state)) = wanted else {
             if self.playing.take().is_some() {
                 tracing::info!("video stopped");
                 for output in &mut self.outputs {
@@ -1322,12 +1329,14 @@ impl Running {
         };
         // The same video keeps playing, even from its old copy if it was
         // converted meanwhile: never a switch on screen (ADR-0040). Only
-        // its Loop setting follows the slide.
+        // its Loop and Trim settings follow the slide (Trim from its next
+        // loop).
         if let Some(playing) = &self.playing
             && playing.media == media
         {
             if let Some(player) = &playing.player {
                 player.set_looping(looping);
+                player.set_trim(trim);
             }
             return;
         }
@@ -1345,6 +1354,7 @@ impl Running {
             Some(path) => match crate::video::Player::start(
                 path,
                 looping,
+                trim,
                 move || {
                     let _ = frames.send_event(UserEvent::VideoFrame);
                 },
@@ -1395,9 +1405,7 @@ impl Running {
         let missing = playing.file.as_ref().is_none_or(|file| !file.is_file());
         let text = match playing.state {
             // The most useful thing to say first.
-            _ if missing => {
-                "Video File Missing\nIts file isn't in OpenPresenter's video folder. Add the video again."
-            }
+            _ if missing => "Video File Missing\nPlease add video",
             model::MediaState::Converting => {
                 "This video is still converting.\nIt will play here once it's ready."
             }

@@ -1059,6 +1059,14 @@ pub struct VideoBox {
     /// black, 100 twice as bright (for dim projectors).
     #[serde(default = "VideoBox::natural_brightness")]
     pub brightness: u32,
+    /// Where it starts playing, in milliseconds from the video's beginning
+    /// (ADR-0042). 0 plays from the beginning.
+    #[serde(default)]
+    pub start_ms: u64,
+    /// Where it stops (or loops back to `start_ms`), in milliseconds from
+    /// the video's beginning (ADR-0042). `None` plays to the end.
+    #[serde(default)]
+    pub end_ms: Option<u64>,
 }
 
 impl VideoBox {
@@ -1091,6 +1099,8 @@ impl VideoBox {
             corner_radius: 0,
             class: String::new(),
             brightness: Self::NATURAL_BRIGHTNESS,
+            start_ms: 0,
+            end_ms: None,
         }
     }
 }
@@ -2043,6 +2053,7 @@ mod tests {
         assert_eq!(video.brightness_factor(), 0.0);
         video.brightness = 100;
         assert_eq!(video.brightness_factor(), 2.0);
+        assert_eq!((video.start_ms, video.end_ms), (0, None), "plays it all");
         assert!(images_used([&slide]).is_empty());
     }
 

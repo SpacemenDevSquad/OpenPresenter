@@ -91,6 +91,9 @@ export global Editor {
     in property <bool> video-shown;
     in-out property <bool> video-looping;
     callback set-video-looping(bool);
+    // Exactly one video is selected: its Trim… button works (ADR-0042).
+    in property <bool> video-trim-enabled;
+    callback trim-video();
     // How bright the videos play, in percent: 50 as recorded (ADR-0041).
     in-out property <float> video-brightness: 50;
     callback set-video-brightness(int);
@@ -1986,13 +1989,10 @@ export component SlideEditor inherits Rectangle {
                                     checked <=> Editor.video-looping;
                                     toggled => { Editor.set-video-looping(self.checked); }
                                 }
-                                Text {
-                                    text: Editor.video-looping
-                                        ? "Starts again at the end, for motion backgrounds."
-                                        : "Plays once, then its last frame stays.";
-                                    color: Theme.muted-text;
-                                    font-size: 11px;
-                                    wrap: word-wrap;
+                                ThemeButton {
+                                    text: "Trim…";
+                                    enabled: Editor.video-trim-enabled;
+                                    clicked => { Editor.trim-video(); }
                                 }
                                 FieldRow {
                                     label: "Brightness";
@@ -2014,12 +2014,6 @@ export component SlideEditor inherits Rectangle {
                                             horizontal-alignment: right;
                                         }
                                     }
-                                }
-                                Text {
-                                    text: "50% is as recorded. Brighter helps on dim projectors.";
-                                    color: Theme.muted-text;
-                                    font-size: 11px;
-                                    wrap: word-wrap;
                                 }
                             }
                         }

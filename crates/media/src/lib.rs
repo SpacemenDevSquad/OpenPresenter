@@ -24,9 +24,15 @@
 //!   background thread), named by a fingerprint and copied into the media
 //!   folder. This crate is the one place outside the output engine that
 //!   uses GStreamer (CLAUDE.md, Rule 3).
+//! - **Trim preview** (ADR-0042, [`VideoPreview`]): plays a video with its
+//!   sound in the operator's Trim window, so the user can choose where it
+//!   starts and stops.
 
 mod heic;
+mod preview;
 mod video;
+
+pub use preview::{PreviewEvent, PreviewFrame, VideoPreview};
 
 pub use video::{
     CONVERTING_FOLDER, VIDEO_EXTENSIONS, add_video, convert_video, remove_waiting_copy,
