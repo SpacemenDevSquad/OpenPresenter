@@ -1,6 +1,6 @@
 # 0037 — Video and audio: H.264 MP4, a media folder, GStreamer in both apps
 
-- **Status:** Accepted
+- **Status:** Accepted (videos are no longer removed automatically; the user purges the video folder: ADR-0040)
 - **Date:** 2026-11-24
 - **Phase:** 9
 - **Builds on:** ADR-0023 (pictures)

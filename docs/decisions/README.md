@@ -58,4 +58,5 @@ Write an ADR when you:
 | [0036](0036-screen-fade-time.md) | A screen's own fade time | Accepted |
 | [0037](0037-video-and-audio-files.md) | Video and audio: H.264 MP4, a media folder, GStreamer in both apps | Accepted |
 | [0038](0038-converting-videos.md) | Converting videos in the background, and the output status | Accepted (naming and finding videos replaced by 0039) |
-| [0039](0039-videos-play-while-converting.md) | Videos play while they convert; a setting to turn conversion off | Accepted |
+| [0039](0039-videos-play-while-converting.md) | Videos play while they convert; a setting to turn conversion off | Accepted (no live switch: 0040) |
+| [0040](0040-video-safety-and-the-video-folder.md) | No switch on screen, tidy after a crash, and managing the video folder by hand | Accepted |

@@ -99,6 +99,7 @@ impl Show {
             | Command::HighlightDisplay { .. }
             | Command::SetScreens { .. }
             | Command::MediaChanged { .. }
+            | Command::SetDebugOverlay { .. }
             | Command::Shutdown => {}
         }
         self.live != before

@@ -10,10 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Videos on slides** (ADR-0037): + Add Element → Video (or drop a video on the Edit tab) adds a video. It is copied once into OpenPresenter's **media folder** (named by a fingerprint, removed when nothing uses it) and plays on the output with **GStreamer**, between the slide's other elements (lyrics over a motion background), with its **sound on the default output**. The editor, thumbnails and preview show a placeholder, as does the output when the file is missing. Exporting playlists with videos, playback controls and choosing the sound device come next.
 - **Videos play while they convert** (ADR-0039): an added video goes on its slide at once and plays from a temporary copy while it converts; when it is done, the copy is deleted and the slide plays the converted video. A video that can't play shows a message in its place (wait for it to finish converting, or turn conversion on). **Settings → Video** can turn conversion off (videos are then kept as they are).
 - **Videos are stored as H.264 MP4** (ADR-0038): H.264 videos are rewritten into MP4 without metadata; others are converted with the computer's own encoder, shrunk to 4K. They convert one at a time in the background while you keep working, with a **progress bar** beside the output's status (hover for details). Adding the same video again doesn't convert it twice.
-- **Output status:** a green dot and "Output connected" while the output shows on a display; a blue dot and "Output disconnected" when it shows on none.
+- **Output status:** a green dot and "Output connected" while the output shows on a display; a red dot and "Output disconnected" when it shows on none.
+- **The video folder** (ADR-0040): videos are never deleted on their own (a saved playlist may still use one); **Settings → Video** shows the folder's size, opens it and purges it. After a crash, leftovers are tidied away at startup and unfinished conversions start again. A live video keeps playing its original copy until its slide leaves the screen; the converted video is used from then on.
+- **Settings → Debug:** show the output's frame times (draw time and frames per second) on every display.
 
 ### Changed — Phase 9
-- **`.opp`/`.oplib`/`.opd` format 11, protocol version 13, database schema 15** (videos).
+- **`.opp`/`.oplib`/`.opd` format 11, protocol version 14, database schema 15** (videos).
 - Developers need **GStreamer** installed (see the README); CI installs it on every OS.
 
 ## [0.8.0] — 2026-11-24 — Phase 8: Images, props, themes, PowerPoint and screens (pre-release)

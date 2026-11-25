@@ -1,6 +1,6 @@
 # 0039 — Videos play while they convert; a setting to turn conversion off
 
-- **Status:** Accepted
+- **Status:** Accepted (a live video now keeps playing its copy until its slide leaves the screen: ADR-0040)
 - **Date:** 2026-11-25
 - **Phase:** 9 (step 2)
 - **Builds on:** ADR-0037, ADR-0038 (replaces how ADR-0038 names and finds videos)

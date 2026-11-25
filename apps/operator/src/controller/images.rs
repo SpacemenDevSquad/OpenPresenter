@@ -1,5 +1,5 @@
-//! Pictures in the library database (ADR-0023), and videos in the media
-//! folder (ADR-0037).
+//! Pictures in the library database (ADR-0023). (Videos aren't removed
+//! automatically: a saved playlist may still need one, ADR-0040.)
 //!
 //! The operator stores every picture it adds or opens in the database's
 //! `images` table; slides refer to them by name, and the output engine
@@ -11,7 +11,7 @@
 
 use super::Controller;
 use super::slides::Clipboard;
-use model::{ImageId, MediaId, Slide, StoredImage};
+use model::{ImageId, Slide, StoredImage};
 
 impl Controller {
     /// Stores pictures (from a file being opened or imported).
@@ -50,43 +50,23 @@ impl Controller {
             .collect()
     }
 
-    /// Removes the pictures and videos nothing uses any more: run when a
-    /// playlist is closed or replaced, library decks are deleted, and on
-    /// quit. Videos' files leave the media folder too (ADR-0037).
+    /// Removes the pictures nothing uses any more: run when a playlist is
+    /// closed or replaced, library decks are deleted, and on quit.
     pub(super) fn clean_up_images(&self) {
         let Some(database) = self.database() else {
             return;
         };
-        let (images, media) = self.files_in_use();
-        match database.remove_unused_images(&images) {
+        match database.remove_unused_images(&self.images_in_use()) {
             Ok(0) => {}
             Ok(removed) => tracing::info!(removed, "removed pictures nothing uses"),
             Err(error) => tracing::warn!(%error, "couldn't remove unused pictures"),
         }
-        match database.remove_unused_media(&media) {
-            Ok(files) => {
-                let folder = database::media_folder().ok();
-                for file in files {
-                    let Some(path) = folder.as_ref().map(|folder| folder.join(&file)) else {
-                        continue;
-                    };
-                    match std::fs::remove_file(&path) {
-                        Ok(()) => tracing::info!(file, "removed a video nothing uses"),
-                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                        Err(error) => {
-                            tracing::warn!(%error, file, "couldn't remove an unused video")
-                        }
-                    }
-                }
-            }
-            Err(error) => tracing::warn!(%error, "couldn't remove unused videos"),
-        }
     }
 
-    /// Every picture and video the operator has open: the playlist, the
-    /// viewed library deck, their undo history, the props', themes' and
-    /// screens' undo history, and the clipboards.
-    fn files_in_use(&self) -> (Vec<ImageId>, Vec<MediaId>) {
+    /// Every picture the operator has open: the playlist, the viewed
+    /// library deck, their undo history, the props', themes' and screens'
+    /// undo history, and the clipboards.
+    fn images_in_use(&self) -> Vec<ImageId> {
         let copied_elements = match &self.clipboard {
             Some(Clipboard::Elements(elements)) => Some(Slide {
                 elements: elements.clone(),
@@ -109,9 +89,6 @@ impl Controller {
             slides.extend(copied.iter().map(|(slide, _)| slide));
         }
         slides.extend(copied_elements.as_ref());
-        (
-            model::images_used(slides.iter().copied()),
-            model::media_used(slides),
-        )
+        model::images_used(slides)
     }
 }

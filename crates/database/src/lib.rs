@@ -1363,31 +1363,21 @@ impl Database {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// Forgets every video that no library deck, prop, theme or screen
-    /// uses and that isn't in `in_use` (what the operator has open), as
-    /// [`Database::remove_unused_images`] does for pictures. Returns their
-    /// file names, for the caller to delete from the media folder.
-    pub fn remove_unused_media(&self, in_use: &[MediaId]) -> Result<Vec<String>, DbError> {
+    /// Forgets every video (Settings → Video → Purge, ADR-0040) and
+    /// returns their names and files, for the caller to delete from the
+    /// media folder. Videos aren't removed automatically like pictures: a
+    /// saved playlist may still need one.
+    pub fn clear_media(&self) -> Result<Vec<(MediaId, String)>, DbError> {
         let stored: Vec<(String, String)> = self
             .connection
-            .prepare(
-                "SELECT id, file FROM media
-                 WHERE id NOT IN (SELECT image_id FROM deck_images)
-                   AND id NOT IN (SELECT image_id FROM prop_images)
-                   AND id NOT IN (SELECT image_id FROM theme_images)
-                   AND id NOT IN (SELECT image_id FROM screen_images)",
-            )?
+            .prepare("SELECT id, file FROM media")?
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect::<Result<_, _>>()?;
-        let mut removed = Vec::new();
-        for (id, file) in stored {
-            if !in_use.iter().any(|used| used.as_str() == id) {
-                self.connection
-                    .execute("DELETE FROM media WHERE id = ?1", [&id])?;
-                removed.push(file);
-            }
-        }
-        Ok(removed)
+        self.connection.execute("DELETE FROM media", [])?;
+        Ok(stored
+            .into_iter()
+            .filter_map(|(id, file)| Some((MediaId::from_hex(&id)?, file)))
+            .collect())
     }
 
     /// How many pictures are stored.
@@ -2330,7 +2320,7 @@ mod tests {
     }
 
     #[test]
-    fn videos_are_kept_while_used_and_their_files_handed_back() {
+    fn videos_are_recorded_updated_and_purged() {
         let database = Database::open_in_memory().expect("opens");
         let id = MediaId::from_hex(&"cd".repeat(16)).expect("hex");
         let video = StoredMedia {
@@ -2356,40 +2346,10 @@ mod tests {
         database.put_media(&video).expect("updates");
         assert_eq!(database.media(&id).expect("reads"), Some(video.clone()));
         assert!(database.media_converting().expect("reads").is_empty());
-        let mut deck = deck("Welcome", None, &["Hello"]);
-        deck.slides[0]
-            .elements
-            .push(model::Element::Video(model::VideoBox::new_on(
-                SlideSize::default(),
-                id.clone(),
-                1920,
-                1080,
-            )));
-        let Added::New(deck_id) = database
-            .add_deck(&deck, OnSameTitle::KeepBoth)
-            .expect("adds")
-        else {
-            panic!("a new deck");
-        };
-        assert!(
-            database
-                .remove_unused_media(&[])
-                .expect("cleans")
-                .is_empty(),
-            "the deck uses it"
-        );
-        database.delete_deck(deck_id).expect("deletes");
-        assert!(
-            database
-                .remove_unused_media(std::slice::from_ref(&id))
-                .expect("cleans")
-                .is_empty(),
-            "the open playlist uses it"
-        );
+        // Videos stay until purged (a saved playlist may need one).
         assert_eq!(
-            database.remove_unused_media(&[]).expect("cleans"),
-            [video.file],
-            "the file to delete"
+            database.clear_media().expect("purges"),
+            [(id.clone(), video.file)]
         );
         assert_eq!(database.media(&id).expect("reads"), None);
     }

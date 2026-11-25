@@ -219,6 +219,9 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
             c.set_display_screen(&label, usize::try_from(index).unwrap_or_default())
         })
     });
+    ui.on_open_video_folder(|| with_controller(|c| c.open_video_folder()));
+    ui.on_purge_videos(|| with_controller(|c| c.purge_videos()));
+    ui.on_set_debug_overlay(|on| with_controller(|c| c.set_debug_overlay(on)));
     ui.on_set_video_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
     ui.on_video_settings_shown(|| with_controller(|c| c.show_video_settings()));
     ui.on_deck_settings_shown(|| with_controller(|c| c.deck_settings_shown()));

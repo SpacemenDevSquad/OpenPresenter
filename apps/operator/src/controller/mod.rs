@@ -223,6 +223,8 @@ impl Controller {
             LinkEvent::Event(Event::LiveChanged(live)) => {
                 self.live = live;
                 self.show_live();
+                // Converted videos' copies go once off screen (ADR-0040).
+                self.delete_old_copies();
                 if std::mem::take(&mut self.follow_live) {
                     self.scroll_to_live();
                 }
@@ -269,6 +271,8 @@ impl Controller {
             self.live = state.live;
             self.show_live();
         }
+        // The overlay is the operator's setting (ADR-0040).
+        self.send_debug_overlay();
         // The output engine keeps no screens of its own (ADR-0035): send
         // them again even if they haven't changed here.
         self.display_screens.clear();

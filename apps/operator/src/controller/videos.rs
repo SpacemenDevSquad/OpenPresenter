@@ -5,9 +5,12 @@
 //! (Settings → Video, the default), the copy waits in the media folder's
 //! `converting` folder while it is converted to H.264 MP4 in the
 //! background, one video at a time, with a small progress bar beside the
-//! output's status. When it is done, the waiting copy is deleted and the
-//! output engine is told, so a live slide switches to the converted video.
-//! With conversion off, the video is kept as it was added.
+//! output's status. When it is done, the output engine is told. A live
+//! video keeps playing its copy until its slide leaves the screen; the
+//! copy is deleted then (ADR-0040). With conversion off, the video is kept
+//! as it was added. Videos are never removed automatically (a saved
+//! playlist may need one): Settings → Video shows the folder's size, opens
+//! it, and purges it.
 
 use super::Controller;
 use super::editor::EditorPlace;
@@ -18,6 +21,9 @@ use std::path::PathBuf;
 
 /// Settings key: "false" turns video conversion off (ADR-0039).
 const CONVERT_SETTING: &str = "video.convert";
+
+/// Settings key: "true" shows the output's frame-time overlay (ADR-0040).
+const DEBUG_OVERLAY_SETTING: &str = "debug.output_overlay";
 
 /// The videos being converted.
 #[derive(Default)]
@@ -32,6 +38,9 @@ pub(super) struct Conversions {
     total: usize,
     /// Display names of the files being converted, by video.
     names: std::collections::HashMap<model::MediaId, String>,
+    /// Waiting copies of converted videos, deleted once their video isn't
+    /// live (the output keeps playing the copy until then, ADR-0040).
+    old_copies: Vec<(model::MediaId, String)>,
 }
 
 impl Controller {
@@ -57,10 +66,120 @@ impl Controller {
         self.show_video_settings();
     }
 
-    /// Shows the Video settings page's values.
+    /// Shows the Video settings page's values: the switch, and how much
+    /// the video folder holds.
     pub fn show_video_settings(&self) {
         if let Some(ui) = self.ui.upgrade() {
             ui.set_video_conversion(self.video_conversion());
+            let bytes = database::media_folder()
+                .map(|folder| folder_size(&folder))
+                .unwrap_or(0);
+            ui.set_video_folder_size(format_size(bytes).into());
+        }
+    }
+
+    /// Settings → Video → Open Video Folder: shows it in Finder (or the
+    /// file manager).
+    pub fn open_video_folder(&mut self) {
+        let opened = database::media_folder()
+            .map_err(|error| error.to_string())
+            .and_then(|folder| {
+                std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+                super::powerpoint::open_link(&folder.to_string_lossy())
+                    .map_err(|error| error.to_string())
+            });
+        if let Err(error) = opened {
+            super::show_error("Couldn't open the video folder", &error);
+        }
+    }
+
+    /// Settings → Video → Purge Videos… (ADR-0040): after asking, deletes
+    /// every video. Videos aren't removed automatically, since a saved
+    /// playlist may still need one; slides that used a purged video show a
+    /// placeholder until it is added again.
+    pub fn purge_videos(&mut self) {
+        if self.conversions.current.is_some() || !self.conversions.queue.is_empty() {
+            super::show_error(
+                "Videos are converting",
+                "Wait until the videos being converted are done, then purge.",
+            );
+            return;
+        }
+        let answer = rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Warning)
+            .set_title("Purge all videos?")
+            .set_description(
+                "Every video in OpenPresenter's video folder is deleted. Slides, decks and saved \
+                 playlists that use one show a placeholder until it is added again.",
+            )
+            .set_buttons(rfd::MessageButtons::OkCancelCustom(
+                "Purge".into(),
+                "Cancel".into(),
+            ))
+            .show();
+        if !matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == "Purge") {
+            return;
+        }
+        let removed = match self.database().map(database::Database::clear_media) {
+            Some(Ok(removed)) => removed,
+            Some(Err(error)) => {
+                super::show_error("Couldn't purge the videos", &error.to_string());
+                return;
+            }
+            None => return,
+        };
+        if let Ok(folder) = database::media_folder() {
+            // Everything in the folder: recorded videos, waiting copies and
+            // leftovers alike.
+            if let Ok(entries) = std::fs::read_dir(&folder) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    let _ = if path.is_dir() {
+                        std::fs::remove_dir_all(&path)
+                    } else {
+                        std::fs::remove_file(&path)
+                    };
+                }
+            }
+        }
+        self.conversions.old_copies.clear();
+        tracing::info!(videos = removed.len(), "purged the video folder");
+        for (id, _) in removed {
+            self.link.send(Command::MediaChanged { media: id });
+        }
+        self.show_video_settings();
+    }
+
+    // ---------------------------------------------------------------------
+    // Settings → Debug
+    // ---------------------------------------------------------------------
+
+    /// Whether the output shows its frame-time overlay (off unless turned
+    /// on).
+    fn debug_overlay(&self) -> bool {
+        self.database()
+            .and_then(|database| database.setting(DEBUG_OVERLAY_SETTING).ok().flatten())
+            .is_some_and(|value| value == "true")
+    }
+
+    /// Settings → Debug → Show frame times on the displays.
+    pub fn set_debug_overlay(&mut self, on: bool) {
+        if let Some(database) = self.database()
+            && let Err(error) =
+                database.set_setting(DEBUG_OVERLAY_SETTING, if on { "true" } else { "false" })
+        {
+            tracing::warn!(%error, "couldn't save the debug overlay setting");
+        }
+        self.send_debug_overlay();
+    }
+
+    /// Tells the output engine whether to show the overlay (after
+    /// connecting, and when it changes), and shows the setting.
+    pub(super) fn send_debug_overlay(&self) {
+        let on = self.debug_overlay();
+        self.link.send(Command::SetDebugOverlay { on });
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_debug_overlay(on);
         }
     }
 
@@ -145,6 +264,16 @@ impl Controller {
     /// Carries on converting videos left waiting when OpenPresenter last
     /// quit (run once the output engine is connected).
     pub(super) fn resume_conversions(&mut self) {
+        // Leftovers of a crash or forced quit go first: half-written files,
+        // and copies and videos the database doesn't know (ADR-0040).
+        if let (Some(database), Ok(folder)) = (self.database(), database::media_folder()) {
+            let removed = media::tidy_media_folder(&folder, |id| {
+                database.media(id).ok().flatten().map(|video| video.file)
+            });
+            if removed > 0 {
+                tracing::info!(removed, "tidied the video folder");
+            }
+        }
         let waiting = self
             .database()
             .and_then(|database| database.media_converting().ok())
@@ -213,7 +342,9 @@ impl Controller {
                 };
                 let result = media::convert_video(&video, &folder, progress);
                 let _ = slint::invoke_from_event_loop(move || {
-                    crate::with_controller(|controller| controller.conversion_finished(result));
+                    crate::with_controller(|controller| {
+                        controller.conversion_finished(video.file, result);
+                    });
                 });
             });
         if let Err(error) = spawned {
@@ -233,8 +364,14 @@ impl Controller {
     /// the output engine, and starts the next.
     fn conversion_finished(
         &mut self,
+        waiting_copy: String,
         result: Result<StoredMedia, (StoredMedia, media::MediaError)>,
     ) {
+        if let Ok(video) = &result {
+            self.conversions
+                .old_copies
+                .push((video.id.clone(), waiting_copy));
+        }
         let name = self
             .conversions
             .current
@@ -257,8 +394,45 @@ impl Controller {
         };
         self.conversions.names.remove(&video.id);
         self.record_converted(&video);
+        self.delete_old_copies();
         self.convert_next();
         self.show_conversions();
+    }
+
+    /// Deletes the waiting copies of converted videos that aren't live now
+    /// (ADR-0040). A live one keeps playing from its copy until its slide
+    /// leaves the screen; this runs again whenever the live slide changes.
+    pub(super) fn delete_old_copies(&mut self) {
+        if self.conversions.old_copies.is_empty() {
+            return;
+        }
+        let live = self.live_videos();
+        let Ok(folder) = database::media_folder() else {
+            return;
+        };
+        self.conversions.old_copies.retain(|(id, file)| {
+            if live.contains(id) {
+                return true;
+            }
+            media::remove_waiting_copy(&folder, file);
+            false
+        });
+    }
+
+    /// The videos on screen now: on the live slide, or on a display's
+    /// screen while a slide is live.
+    fn live_videos(&self) -> Vec<model::MediaId> {
+        let Some(index) = self.live.slide else {
+            return Vec::new();
+        };
+        let mut slides: Vec<&model::Slide> =
+            self.presentation.slides().nth(index).into_iter().collect();
+        slides.extend(
+            self.display_screens
+                .iter()
+                .map(|chosen| &chosen.screen.slide),
+        );
+        model::media_used(slides)
     }
 
     /// Saves a video's new file and state, and tells the output engine. A
@@ -298,6 +472,40 @@ impl Controller {
     }
 }
 
+/// How many bytes the files in `folder` (and its folders) take.
+fn folder_size(folder: &std::path::Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .map(|entry| match entry.metadata() {
+            Ok(metadata) if metadata.is_dir() => folder_size(&entry.path()),
+            Ok(metadata) => metadata.len(),
+            Err(_) => 0,
+        })
+        .sum()
+}
+
+/// A size for people: "0 bytes", "820 KB", "1.4 GB".
+fn format_size(bytes: u64) -> String {
+    const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
+    if bytes < 1000 {
+        return format!("{bytes} bytes");
+    }
+    let mut size = bytes as f64 / 1000.0;
+    let mut unit = 0;
+    while size >= 1000.0 && unit < UNITS.len() - 1 {
+        size /= 1000.0;
+        unit += 1;
+    }
+    if size < 10.0 {
+        format!("{size:.1} {}", UNITS[unit])
+    } else {
+        format!("{size:.0} {}", UNITS[unit])
+    }
+}
+
 /// A connection of its own, for a background thread.
 fn own_database() -> Option<database::Database> {
     database::default_path()
@@ -324,6 +532,14 @@ fn conversion_details(name: &str, progress: f32, done: usize, total: usize) -> S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sizes_read_like_a_file_manager() {
+        assert_eq!(format_size(0), "0 bytes");
+        assert_eq!(format_size(820_000), "820 KB");
+        assert_eq!(format_size(1_400_000_000), "1.4 GB");
+        assert_eq!(format_size(942_181_344), "942 MB");
+    }
 
     #[test]
     fn the_details_say_how_far_it_is() {

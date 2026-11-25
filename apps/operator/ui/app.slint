@@ -95,10 +95,17 @@ export component AppWindow inherits Window {
     in property <bool> converting;
     in property <float> converting-progress;
     in property <string> converting-details;
-    // Settings → Video: convert added videos to H.264 MP4 (ADR-0039).
+    // Settings → Video: convert added videos to H.264 MP4 (ADR-0039); the
+    // video folder's size, opening it and purging it (ADR-0040).
     in-out property <bool> video-conversion: true;
+    in property <string> video-folder-size;
     callback set-video-conversion(bool);
     callback video-settings-shown();
+    callback open-video-folder();
+    callback purge-videos();
+    // Settings → Debug: the output's frame-time overlay (ADR-0040).
+    in-out property <bool> debug-overlay;
+    callback set-debug-overlay(bool);
     // Settings → Displays: "Default", then every screen from the Overlays
     // tab (ADR-0034).
     in property <[string]> screen-names: ["Default"];
@@ -601,10 +608,10 @@ export component AppWindow inherits Window {
                         width: 9px;
                         height: 9px;
                         border-radius: 4.5px;
-                        // Green while showing on a display; blue when
+                        // Green while showing on a display; red when
                         // connected but showing nowhere.
                         background: root.connection == ConnectionState.connected
-                            ? (root.outputs-showing ? Theme.ok : Theme.accent-blue)
+                            ? (root.outputs-showing ? Theme.ok : Theme.live)
                             : root.connection == ConnectionState.failed ? Theme.live : #E0A100;
                     }
                     Text {
@@ -1023,6 +1030,11 @@ export component AppWindow inherits Window {
                             active: root.settings-page == 3;
                             clicked => { root.settings-page = 3; }
                         }
+                        SidebarEntry {
+                            text: "Debug";
+                            active: root.settings-page == 4;
+                            clicked => { root.settings-page = 4; }
+                        }
                     }
                 }
 
@@ -1260,6 +1272,53 @@ export component AppWindow inherits Window {
                     }
                     Text {
                         text: "Added videos are converted in the background with this computer's own encoder, without their metadata, so they play smoothly on any computer. A video plays from its original copy until it is converted. Turned off, videos are kept as they are; ones this computer can't play then show a message instead.";
+                        color: Theme.muted-text;
+                        wrap: word-wrap;
+                    }
+                    Rectangle { height: 10px; }
+                    Text {
+                        text: "Video folder";
+                        font-weight: 700;
+                        color: Theme.text;
+                    }
+                    Text {
+                        text: "Videos take " + root.video-folder-size + ". They are never deleted on their own, since a saved playlist may still use one; purge them here when they are no longer needed.";
+                        color: Theme.muted-text;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        ThemeButton {
+                            text: "Open Video Folder";
+                            clicked => { root.open-video-folder(); }
+                        }
+                        ThemeButton {
+                            text: "Purge Videos…";
+                            danger: true;
+                            clicked => { root.purge-videos(); }
+                        }
+                    }
+                }
+
+                // Debug (ADR-0040)
+                if root.settings-page == 4: VerticalLayout {
+                    padding: 22px;
+                    spacing: 10px;
+                    alignment: start;
+                    Text {
+                        text: "Debug";
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: Theme.text;
+                    }
+                    CheckBox {
+                        text: "Show frame times on the displays";
+                        checked <=> root.debug-overlay;
+                        toggled => { root.set-debug-overlay(self.checked); }
+                    }
+                    Text {
+                        text: "Each display shows, in its top-left corner, how long its frames take to draw and how many it shows per second (updated every second while it changes, for example while a video plays).";
                         color: Theme.muted-text;
                         wrap: word-wrap;
                     }

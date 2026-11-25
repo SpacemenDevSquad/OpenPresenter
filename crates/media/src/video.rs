@@ -105,8 +105,9 @@ pub fn add_video(
 }
 
 /// Converts a video waiting in the `converting` folder to H.264 MP4 as
-/// `<name>.mp4` (ADR-0038, ADR-0039), keeping its name, then deletes the
-/// waiting copy (and the folder once it is empty). `progress` is called
+/// `<name>.mp4` (ADR-0038, ADR-0039), keeping its name. The waiting copy
+/// stays: it may be playing on screen. Delete it with
+/// [`remove_waiting_copy`] once it isn't (ADR-0040). `progress` is called
 /// with 0.0 to 1.0. If it can't be converted, the copy is kept as it was
 /// ([`MediaState::Unconvertible`]) and the error returned with it. Slow:
 /// call it off the UI thread.
@@ -144,12 +145,7 @@ pub fn convert_video(
         })
     })();
     match converted {
-        Ok(stored) => {
-            let _ = std::fs::remove_file(&waiting);
-            // Only removed once empty (another video may be waiting).
-            let _ = std::fs::remove_dir(media_folder.join(CONVERTING_FOLDER));
-            Ok(stored)
-        }
+        Ok(stored) => Ok(stored),
         Err(error) => {
             let _ = std::fs::remove_file(&partial);
             // Kept as it was, out of the waiting folder.
@@ -173,6 +169,61 @@ pub fn convert_video(
             ))
         }
     }
+}
+
+/// Deletes a converted video's waiting copy (`file`, relative to the media
+/// folder), and the `converting` folder once it is empty (ADR-0040).
+pub fn remove_waiting_copy(media_folder: &Path, file: &str) {
+    match std::fs::remove_file(media_folder.join(file)) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => tracing::warn!(%error, file, "couldn't delete a converted video's copy"),
+    }
+    // Only removed once empty (another video may be waiting).
+    let _ = std::fs::remove_dir(media_folder.join(CONVERTING_FOLDER));
+}
+
+/// Tidies the media folder at startup (ADR-0040), after a crash or a forced
+/// quit: deletes half-written files, waiting copies and videos the
+/// database doesn't know (`recorded` answers, for a video's name, the file
+/// it is recorded with), and the `converting` folder once it is empty.
+/// Returns how many files were deleted. Only call it while nothing is being
+/// added or converted.
+pub fn tidy_media_folder(
+    media_folder: &Path,
+    recorded: impl Fn(&MediaId) -> Option<String>,
+) -> usize {
+    let mut deleted = 0;
+    let mut tidy = |folder: &Path, prefix: &str| {
+        let Ok(entries) = std::fs::read_dir(folder) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let half_written = name.ends_with(".partial");
+            let known = name
+                .split('.')
+                .next()
+                .and_then(MediaId::from_hex)
+                .and_then(|id| recorded(&id))
+                .is_some_and(|file| file == format!("{prefix}{name}"));
+            if (half_written || !known) && std::fs::remove_file(&path).is_ok() {
+                tracing::info!(file = name, "removed a leftover video file");
+                deleted += 1;
+            }
+        }
+    };
+    tidy(
+        &media_folder.join(CONVERTING_FOLDER),
+        &format!("{CONVERTING_FOLDER}/"),
+    );
+    tidy(media_folder, "");
+    let _ = std::fs::remove_dir(media_folder.join(CONVERTING_FOLDER));
+    deleted
 }
 
 /// Copies a file into the media folder, under a temporary name first (so a
@@ -499,6 +550,11 @@ mod tests {
         assert!(converted.duration_ms > 1500, "{}", converted.duration_ms);
         assert_eq!(steps.borrow().last(), Some(&1.0), "progress ends at 100%");
         assert!(
+            media.join(&added.file).is_file(),
+            "the copy stays while it may play"
+        );
+        remove_waiting_copy(&media, &added.file);
+        assert!(
             !media.join(CONVERTING_FOLDER).exists(),
             "the waiting folder is cleared"
         );
@@ -512,6 +568,7 @@ mod tests {
         std::fs::copy(media.join(&converted.file), &mp4).expect("copies");
         let waiting = add_video(&mp4, &media, true, |_| None).expect("adds");
         let rewritten = convert_video(&waiting, &media, |_| {}).expect("rewrites");
+        remove_waiting_copy(&media, &waiting.file);
         let kept = probe(&media.join(&rewritten.file)).expect("reads back");
         assert!(kept.h264 && kept.audio == Some(true));
         // Conversion off: copied as it is.
@@ -519,6 +576,44 @@ mod tests {
         assert_eq!(original.state, MediaState::Original);
         assert_eq!(original.file, format!("{}.webm", original.id.as_str()));
         let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn leftovers_are_tidied_away_and_recorded_videos_kept() {
+        let media = std::env::temp_dir().join(format!("media-tidy-{}", std::process::id()));
+        let converting = media.join(CONVERTING_FOLDER);
+        std::fs::create_dir_all(&converting).expect("temp folder");
+        let kept = "a1".repeat(16);
+        let waiting = "b2".repeat(16);
+        let orphan = "c3".repeat(16);
+        for file in [
+            format!("{kept}.mp4"),
+            format!(".{kept}.mp4.partial"),
+            format!("{orphan}.mov"),
+            "notes.txt".to_string(),
+        ] {
+            std::fs::write(media.join(file), b"x").expect("writes");
+        }
+        std::fs::write(converting.join(format!("{waiting}.webm")), b"x").expect("writes");
+        std::fs::write(converting.join(format!("{orphan}.webm")), b"x").expect("writes");
+        let recorded = |id: &MediaId| match id.as_str() {
+            id if id == kept => Some(format!("{kept}.mp4")),
+            id if id == waiting => Some(format!("{CONVERTING_FOLDER}/{waiting}.webm")),
+            _ => None,
+        };
+        assert_eq!(tidy_media_folder(&media, recorded), 4);
+        assert!(media.join(format!("{kept}.mp4")).is_file());
+        assert!(
+            converting.join(format!("{waiting}.webm")).is_file(),
+            "still waiting"
+        );
+        assert!(!converting.join(format!("{orphan}.webm")).exists());
+        assert!(!media.join(format!("{orphan}.mov")).exists());
+        // Nothing waiting any more: the converting folder goes too.
+        let none = |id: &MediaId| (id.as_str() == kept).then(|| format!("{kept}.mp4"));
+        tidy_media_folder(&media, none);
+        assert!(!converting.exists());
+        let _ = std::fs::remove_dir_all(&media);
     }
 
     #[test]

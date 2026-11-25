@@ -28,7 +28,10 @@
 mod heic;
 mod video;
 
-pub use video::{CONVERTING_FOLDER, VIDEO_EXTENSIONS, add_video, convert_video};
+pub use video::{
+    CONVERTING_FOLDER, VIDEO_EXTENSIONS, add_video, convert_video, remove_waiting_copy,
+    tidy_media_folder,
+};
 
 use model::{ImageId, ImageKind, StoredImage};
 use std::io::Cursor;

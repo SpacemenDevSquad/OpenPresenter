@@ -102,13 +102,17 @@ enum SlideImage {
         size: (u32, u32),
         looping: bool,
         state: model::MediaState,
+        /// Which video.
+        media: model::MediaId,
     },
 }
 
 /// The video being played (ADR-0037): one decoder for every output, its
 /// pictures in one texture.
 struct Playing {
-    file: std::path::PathBuf,
+    /// Which video. While its slide stays live it keeps playing the same
+    /// file, even if the video was converted meanwhile (ADR-0040).
+    media: model::MediaId,
     /// `None` once it failed: its texture then shows a message.
     player: Option<crate::video::Player>,
     texture: crate::gpu::VideoTexture,
@@ -630,6 +634,7 @@ impl Running {
             Command::RemoveDisplay { display } => self.remove_display(&display),
             Command::SetScreens { screens } => self.set_screens(screens),
             Command::MediaChanged { media } => self.media_changed(&media),
+            Command::SetDebugOverlay { on } => self.set_debug_overlay(on),
             Command::HighlightDisplay { display } => {
                 self.highlight = display;
                 // The ring is drawn by the next check, which has the event
@@ -1198,6 +1203,7 @@ impl Running {
                             size,
                             looping: layers.video.looping,
                             state,
+                            media: layers.video.media.clone(),
                         },
                     };
                     self.textures.insert(key, image);
@@ -1280,12 +1286,13 @@ impl Running {
                     size,
                     looping,
                     state,
+                    media,
                     ..
-                } => Some((file.clone(), *size, *looping, *state)),
+                } => Some((media.clone(), file.clone(), *size, *looping, *state)),
                 SlideImage::Plain(_) => None,
             }
         });
-        let Some((file, size, looping, state)) = wanted else {
+        let Some((media, file, size, looping, state)) = wanted else {
             if self.playing.take().is_some() {
                 tracing::info!("video stopped");
                 for output in &mut self.outputs {
@@ -1294,10 +1301,12 @@ impl Running {
             }
             return;
         };
+        // The same video keeps playing, even from its old copy if it was
+        // converted meanwhile: never a switch on screen (ADR-0040).
         if self
             .playing
             .as_ref()
-            .is_some_and(|playing| playing.file == file)
+            .is_some_and(|playing| playing.media == media)
         {
             return;
         }
@@ -1333,7 +1342,7 @@ impl Running {
         };
         let failed = player.is_none();
         self.playing = Some(Playing {
-            file,
+            media,
             player,
             texture: gpu.video_texture(size.0, size.1),
             state,
@@ -1388,6 +1397,24 @@ impl Running {
                 composer.compose(gpu);
                 output.window().request_redraw();
             }
+        }
+    }
+
+    /// Shows or hides the frame-time overlay on every output (Settings →
+    /// Debug, ADR-0040).
+    fn set_debug_overlay(&mut self, on: bool) {
+        if on {
+            self.label_renderer.get_or_insert_with(SlideRenderer::new);
+        } else {
+            self.label_renderer = None;
+        }
+        let now = Instant::now();
+        for output in &mut self.outputs {
+            output.stats = on.then(|| FrameStats::new(now));
+            if !on && let Some(gpu) = &self.gpu {
+                output.surface.set_badge(gpu, Corner::TopLeft, None);
+            }
+            output.window().request_redraw();
         }
     }
 
