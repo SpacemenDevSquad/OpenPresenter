@@ -33,6 +33,7 @@ During development, measure them on whatever hardware the developer has and note
 | Transitions | Steady 60 fps on reference hardware |
 | CPU/GPU when idle (nothing animating) | Near zero: render on demand only |
 | Memory (operator + output, typical library) | Target < 300 MB |
+| Installed app size (version 1) | < 100 MB (the owner's goal; checked when packaging) |
 
 **Reference hardware**
 - *Potato (Windows):* ~2015 Intel laptop, integrated graphics (Intel HD 5xx class), 8 GB RAM, Windows 10
@@ -384,6 +385,18 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Goal:** Play video and audio as backgrounds and as content, smoothly, on weak hardware; and never lose work to a crash or a forgotten Save.
 
 *Audio and autosaving were added by the owner at the end of Phase 8. Their details are designed with the owner when the phase starts, before any code.*
+
+**Decided with the owner** (ADR-0037): videos are **H.264 MP4**, converted automatically with **the computer's own encoder** (videos already H.264 are only rewritten without metadata), up to **4K**. They are kept once in a **media folder** next to the database (not in it), named by fingerprint, and removed when unused. Playlist files refer to them; **File → Export → Export playlist with videos** bundles them. A missing video shows a **placeholder**. **GStreamer** is used by the output engine (playback) and by the `media` crate in the operator (reading, thumbnails, converting). The app stays **under 100 MB**.
+
+**Steps**
+1. **Playing a video on a slide** (in progress): a video element; the media folder; the output engine plays it between the slide's under and over layers, with sound on the default output; a placeholder elsewhere and when the file is missing.
+2. Converting to H.264 in the background, with a progress bar in the top corner.
+3. File → Export → Export playlist with videos; opening a playlist whose videos are missing.
+4. Transport (play, pause, loop, end behavior) and choosing the sound device.
+5. Audio on its own (walk-in music), and animated GIFs playing.
+6. Autosaving.
+
+The steps are refined with the owner as they come.
 
 **In scope**
 - GStreamer integration (`gstreamer-rs`) in the output engine; ADR for bundling and setup

@@ -49,7 +49,7 @@ apps/operator        Operator UI: Slint.
 - Every control action (next slide, clear, etc.) is a `Command`. Future network remotes reuse the same protocol, so design commands as if a remote device could send them.
 - **Protocol changes are versioned.** Changing a `Command`/`Event` means bumping the protocol version and updating its docs.
 - Dependencies flow downward: apps → feature crates → `model`/`protocol`. `model` depends on nothing internal.
-- No crate other than `apps/operator` depends on Slint. No crate other than `apps/output` depends on winit/wgpu/GStreamer. *Exception (ADR-0016):* the operator reads dropped files through Slint's own winit hook (`unstable-winit-030`), in `apps/operator/src/drops.rs` only; it never depends on winit directly.
+- No crate other than `apps/operator` depends on Slint. No crate other than `apps/output` depends on winit/wgpu/GStreamer. *Exception (ADR-0016):* the operator reads dropped files through Slint's own winit hook (`unstable-winit-030`), in `apps/operator/src/drops.rs` only; it never depends on winit directly. *Exception (ADR-0037):* the `media` crate (used by the operator) uses GStreamer to read, thumbnail and convert video and audio, on background threads only; playback stays in the output engine.
 
 ## Rule 4: Hard "no"s
 

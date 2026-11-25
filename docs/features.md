@@ -52,7 +52,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Animated GIFs play on screen (shown still until then) | P9 |
 | ⬜ | HEIC pictures on Windows and Linux | Future |
 | ⬜ | Gradient backgrounds | Future |
-| ⬜ | Video playback (MP4/H.264, H.265, ProRes where the platform supports it) | P9 |
+| 🚧 | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output (ADR-0037) | P9 |
 | ⬜ | Hardware video decoding (VideoToolbox / D3D11 / VA-API) | P9 |
 | ⬜ | Looping video backgrounds behind lyrics | P9 |
 | ⬜ | Video as foreground content (announcement videos, countdowns) | P9 |
