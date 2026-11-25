@@ -91,11 +91,10 @@ fn play_part(
         flags,
         gst::SeekType::Set,
         Some(gst::ClockTime::from_mseconds(start_ms)),
-        if stop.is_some() {
-            gst::SeekType::Set
-        } else {
-            gst::SeekType::None
-        },
+        // Always set: without an end, to the video's end (`None`).
+        // Leaving it unset keeps an earlier stop, which may be before
+        // the new start.
+        gst::SeekType::Set,
         stop,
     )
 }

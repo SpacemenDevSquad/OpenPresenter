@@ -161,11 +161,10 @@ impl VideoPreview {
             gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE,
             gst::SeekType::Set,
             Some(gst::ClockTime::from_mseconds(ms)),
-            if stop.is_some() {
-                gst::SeekType::Set
-            } else {
-                gst::SeekType::None
-            },
+            // Always set: without an end, to the video's end (`None`).
+            // Leaving it unset keeps an earlier stop, which may be before
+            // the new start.
+            gst::SeekType::Set,
             stop,
         ) {
             tracing::debug!(%error, "couldn't jump in the preview");
