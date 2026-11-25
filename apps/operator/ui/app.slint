@@ -109,6 +109,10 @@ export component AppWindow inherits Window {
     // Text imports (ADR-0022): the most lines per slide of a song section,
     // and whether songs start with a Title slide.
     in-out property <bool> deck-default-title-slide: true;
+    // Settings → Deck: the app that draws PowerPoint slides (0 PowerPoint,
+    // 1 LibreOffice), and which are installed (ADR-0031).
+    in-out property <int> powerpoint-engine: 0;
+    in property <string> powerpoint-engine-note;
     // The sidebar's tab: 0 Library, 1 Playlist, 2 Reflow.
     in-out property <int> sidebar-tab: 0;
     // The Playlist entry being renamed in place, or -1.
@@ -269,6 +273,9 @@ export component AppWindow inherits Window {
     // Seconds typed into the default fade time.
     callback set-default-deck-fade(string);
     callback set-default-title-slide(bool);
+    callback set-powerpoint-engine(int);
+    // The Settings → Deck page opened.
+    callback deck-settings-shown();
     callback playlist-rename(int, string);
     callback playlist-move(int, int);
     callback new-deck();
@@ -1041,6 +1048,7 @@ export component AppWindow inherits Window {
                     padding: 22px;
                     spacing: 10px;
                     alignment: start;
+                    init => { root.deck-settings-shown(); }
                     Text {
                         text: "Deck";
                         font-size: 18px;
@@ -1119,6 +1127,38 @@ export component AppWindow inherits Window {
                             text: "Start songs with a Title slide (title, authors, CCLI numbers)";
                             checked <=> root.deck-default-title-slide;
                             toggled => { root.set-default-title-slide(self.checked); }
+                        }
+                    }
+                    Rectangle { height: 10px; }
+                    Text {
+                        text: "PowerPoint imports";
+                        font-weight: 700;
+                        color: Theme.text;
+                    }
+                    Text {
+                        text: "Each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice. If the chosen app isn't installed, the other one is used.";
+                        color: Theme.muted-text;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        Text {
+                            text: "Drawn by";
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            width: 120px;
+                        }
+                        ComboBox {
+                            width: 180px;
+                            model: ["PowerPoint", "LibreOffice"];
+                            current-index <=> root.powerpoint-engine;
+                            selected => { root.set-powerpoint-engine(self.current-index); }
+                        }
+                        Text {
+                            text: root.powerpoint-engine-note;
+                            color: Theme.muted-text;
+                            vertical-alignment: center;
                         }
                     }
                 }

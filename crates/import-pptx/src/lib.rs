@@ -24,7 +24,7 @@ mod convert;
 
 use std::path::{Path, PathBuf};
 
-pub use convert::Converter;
+pub use convert::{Converter, Engine};
 
 /// Width of the slide pictures, in pixels (Full HD across; the height
 /// follows the slide's shape).
@@ -83,10 +83,11 @@ pub enum PptxError {
     Empty,
 }
 
-/// Draws every slide of the PowerPoint file at `path`, with the first app
-/// found ([`Converter::find`]).
-pub fn import_file(path: &Path) -> Result<Slides, PptxError> {
-    let converter = Converter::find().ok_or(PptxError::NoConverter)?;
+/// Draws every slide of the PowerPoint file at `path`, with the
+/// `preferred` app if it is installed, else the other one
+/// ([`Converter::find_preferring`]).
+pub fn import_file(path: &Path, preferred: Engine) -> Result<Slides, PptxError> {
+    let converter = Converter::find_preferring(preferred).ok_or(PptxError::NoConverter)?;
     tracing::info!(app = converter.name(), file = %path.display(), "converting a PowerPoint file");
     let started = std::time::Instant::now();
     let pdf = converter.to_pdf(path)?;

@@ -4,6 +4,17 @@ use crate::PptxError;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// Which app the user prefers for drawing PowerPoint slides (Settings →
+/// Deck, ADR-0031).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Engine {
+    /// Microsoft PowerPoint (the default).
+    #[default]
+    PowerPoint,
+    /// LibreOffice.
+    LibreOffice,
+}
+
 /// The app that turns PowerPoint files into PDFs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Converter {
@@ -18,10 +29,26 @@ pub enum Converter {
 impl Converter {
     /// PowerPoint if it is installed, else LibreOffice, else `None`.
     pub fn find() -> Option<Self> {
-        if powerpoint::installed() {
-            return Some(Self::PowerPoint);
+        Self::find_preferring(Engine::PowerPoint)
+    }
+
+    /// The `preferred` app if it is installed, else the other one, else
+    /// `None`.
+    pub fn find_preferring(preferred: Engine) -> Option<Self> {
+        let powerpoint = || powerpoint::installed().then_some(Self::PowerPoint);
+        let libre_office = || libre_office().map(Self::LibreOffice);
+        match preferred {
+            Engine::PowerPoint => powerpoint().or_else(libre_office),
+            Engine::LibreOffice => libre_office().or_else(powerpoint),
         }
-        libre_office().map(Self::LibreOffice)
+    }
+
+    /// Whether `engine` is installed on this computer.
+    pub fn installed(engine: Engine) -> bool {
+        match engine {
+            Engine::PowerPoint => powerpoint::installed(),
+            Engine::LibreOffice => libre_office().is_some(),
+        }
     }
 
     /// The app's name, for messages.

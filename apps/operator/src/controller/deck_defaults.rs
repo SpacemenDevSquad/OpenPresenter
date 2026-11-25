@@ -14,6 +14,10 @@ const SIZE_SETTING: &str = "deck.default_slide_size";
 /// Settings key: the default fade time in milliseconds.
 const FADE_SETTING: &str = "deck.default_fade_ms";
 
+/// Settings key: the app that draws PowerPoint slides ("powerpoint" or
+/// "libreoffice", ADR-0031).
+const POWERPOINT_ENGINE_SETTING: &str = "import.powerpoint_engine";
+
 /// Settings key: whether imported songs start with a Title slide.
 const TITLE_SLIDE_SETTING: &str = "deck.title_slide";
 
@@ -33,6 +37,8 @@ pub(super) struct DeckDefaults {
     pub fade_ms: u32,
     /// Text imports: start songs with a Title slide.
     pub title_slide: bool,
+    /// PowerPoint imports: the app preferred for drawing the slides.
+    pub powerpoint_engine: import_pptx::Engine,
 }
 
 impl Default for DeckDefaults {
@@ -41,6 +47,7 @@ impl Default for DeckDefaults {
             slide_size: SlideSize::default(),
             fade_ms: DEFAULT_FADE_MS,
             title_slide: true,
+            powerpoint_engine: import_pptx::Engine::default(),
         }
     }
 }
@@ -60,6 +67,10 @@ impl Controller {
                 .and_then(|text| text.parse().ok())
                 .map_or(DEFAULT_FADE_MS, |fade: u32| fade.min(MAX_FADE_MS)),
             title_slide: setting(TITLE_SLIDE_SETTING).is_none_or(|text| text != "false"),
+            powerpoint_engine: match setting(POWERPOINT_ENGINE_SETTING).as_deref() {
+                Some("libreoffice") => import_pptx::Engine::LibreOffice,
+                _ => import_pptx::Engine::PowerPoint,
+            },
         }
     }
 
@@ -81,6 +92,18 @@ impl Controller {
         self.show_deck_defaults();
     }
 
+    /// Settings → Deck: the app that draws PowerPoint slides was chosen
+    /// (0 PowerPoint, 1 LibreOffice).
+    pub fn set_powerpoint_engine(&mut self, index: i32) {
+        let value = if index == 1 {
+            "libreoffice"
+        } else {
+            "powerpoint"
+        };
+        self.save_setting(POWERPOINT_ENGINE_SETTING, value);
+        self.show_deck_defaults();
+    }
+
     /// Settings → Deck: "Title slide" was ticked or unticked.
     pub fn set_default_title_slide(&mut self, on: bool) {
         self.save_setting(TITLE_SLIDE_SETTING, if on { "true" } else { "false" });
@@ -96,6 +119,30 @@ impl Controller {
         ui.set_deck_default_size_index(preset_index(defaults.slide_size));
         ui.set_deck_default_fade(format_seconds(defaults.fade_ms).into());
         ui.set_deck_default_title_slide(defaults.title_slide);
+        let engine = defaults.powerpoint_engine;
+        ui.set_powerpoint_engine(i32::from(engine == import_pptx::Engine::LibreOffice));
+    }
+
+    /// The Settings → Deck page opened: says which PowerPoint apps are
+    /// installed. Looked up only then, never at startup (on Windows it
+    /// runs a program).
+    pub fn deck_settings_shown(&mut self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let installed = |engine| import_pptx::Converter::installed(engine);
+        ui.set_powerpoint_engine_note(
+            match (
+                installed(import_pptx::Engine::PowerPoint),
+                installed(import_pptx::Engine::LibreOffice),
+            ) {
+                (true, true) => "Both are installed.",
+                (true, false) => "LibreOffice isn't installed: PowerPoint is used.",
+                (false, true) => "PowerPoint isn't installed: LibreOffice is used.",
+                (false, false) => "Neither is installed: install one to import PowerPoint files.",
+            }
+            .into(),
+        );
     }
 
     fn save_setting(&self, key: &str, value: &str) {

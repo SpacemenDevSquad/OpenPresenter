@@ -104,12 +104,21 @@ fn the_title_is_the_file_name() {
 
 /// Real PowerPoint files are often private and can't be committed: set
 /// `OPENPRESENTER_PPTX_SAMPLES` to a folder of them to convert each with
-/// the installed app. Skipped when the variable isn't set (as in CI).
+/// the installed app (`OPENPRESENTER_PPTX_ENGINE=libreoffice` prefers
+/// LibreOffice). Skipped when the variable isn't set (as in CI).
 #[test]
 fn real_powerpoint_files_convert_when_available() {
     let Some(folder) = std::env::var_os("OPENPRESENTER_PPTX_SAMPLES") else {
         return;
     };
+    let engine = match std::env::var("OPENPRESENTER_PPTX_ENGINE").as_deref() {
+        Ok("libreoffice") => Engine::LibreOffice,
+        _ => Engine::PowerPoint,
+    };
+    eprintln!(
+        "using {:?}",
+        Converter::find_preferring(engine).map(|converter| converter.name())
+    );
     let mut converted = 0;
     for entry in std::fs::read_dir(folder)
         .expect("the folder exists")
@@ -124,7 +133,7 @@ fn real_powerpoint_files_convert_when_available() {
             continue;
         }
         let started = std::time::Instant::now();
-        let slides = import_file(&path).expect("converts");
+        let slides = import_file(&path, engine).expect("converts");
         let first = &slides.slides[0];
         let colors: std::collections::HashSet<[u8; 4]> = first
             .rgba

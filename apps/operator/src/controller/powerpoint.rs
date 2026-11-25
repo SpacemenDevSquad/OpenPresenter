@@ -30,11 +30,13 @@ impl Controller {
         if paths.is_empty() {
             return;
         }
-        if import_pptx::Converter::find().is_none() {
+        let defaults = self.deck_defaults();
+        let engine = defaults.powerpoint_engine;
+        if import_pptx::Converter::find_preferring(engine).is_none() {
             offer_converters();
             return;
         }
-        let fade = self.deck_defaults().fade_ms;
+        let fade = defaults.fade_ms;
         let ui = self.ui.clone();
         let spawned = std::thread::Builder::new()
             .name("powerpoint-import".into())
@@ -43,7 +45,7 @@ impl Controller {
                 let mut images = Vec::new();
                 let mut problems = Vec::new();
                 for path in paths {
-                    match powerpoint_deck(&path, fade) {
+                    match powerpoint_deck(&path, engine, fade) {
                         Ok((deck, deck_images)) => {
                             decks.push(deck);
                             images.extend(deck_images);
@@ -88,9 +90,10 @@ impl Controller {
 /// deck shaped like the slides. Returns the deck and its pictures.
 fn powerpoint_deck(
     path: &std::path::Path,
+    engine: import_pptx::Engine,
     fade_ms: u32,
 ) -> Result<(LibraryDeck, Vec<StoredImage>), String> {
-    let drawn = import_pptx::import_file(path).map_err(|error| error.to_string())?;
+    let drawn = import_pptx::import_file(path, engine).map_err(|error| error.to_string())?;
     let first = &drawn.slides[0];
     let size = deck_size(first.width, first.height);
     let mut slides = Vec::new();

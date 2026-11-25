@@ -1,6 +1,6 @@
 # 0030 — PowerPoint import: one picture per slide, drawn by PowerPoint or LibreOffice
 
-- **Status:** Accepted
+- **Status:** Accepted (Settings → Deck can now choose PowerPoint or LibreOffice: ADR-0031)
 - **Date:** 2026-11-24
 - **Phase:** 8 (part 4)
 
