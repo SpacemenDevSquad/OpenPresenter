@@ -13,7 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - **Props** are ready-made overlays such as a logo or a lower third. **Themes** will set how imported songs and PowerPoints look (imports don't use them yet).
   - **+** adds one: a single slide edited with the same editor and toolbar as the Edit tab, with a Name and an Aspect ratio in place of the deck settings. Right-click to delete.
   - Both are kept in the library database. Putting props on screen comes with the Macros phase.
-- **Screens** (ADR-0034): the Overlays tab's Screens list (made like themes), and a **Screen** dropdown on each display in Settings → Displays (Default, or a screen). For now a screen doesn't change what its display shows.
+- **Screens** (ADR-0034, ADR-0035): the Overlays tab's Screens list (made like themes), and a **Screen** dropdown on each display in Settings → Displays (Default, or a screen). A display with a screen shows the live slide with the screen's elements on top, or with **Hide slide content** only the screen's elements (for example the lyrics alone on a rear projector for the band). A screen's text box can show all the text of the **current, previous or next slide** (Config → Text), and each element of a screen can have a **class** name (for macros later). The Show tab's preview shows the display's screen.
 - **PowerPoint import** (ADR-0030): File → Import to Library → PowerPoint… (or drop `.pptx`/`.ppt` files) turns each slide into a picture and the file into a library deck. Microsoft PowerPoint or LibreOffice must be installed to draw the slides; without either, a message offers links to both. New dependency: `hayro` (draws the slides' PDF pages). **Settings → Deck → Drawn by** chooses PowerPoint or LibreOffice; only an installed app can be chosen (choosing one that isn't offers a link to install it), and with neither it says "No target" (ADR-0031, ADR-0033). While it converts, an **Importing…** window with a spinner and **Cancel** shows (ADR-0032).
 - **Apply Theme…** (ADR-0029): right-click a slide (or the selected slides) in the Show tab to give them a theme's look, with a preview and a warning that everything but the text is removed. Undo brings them back.
 - **⌘A / Ctrl+A** (ADR-0029): selects every slide in the Show tab (playlist or open deck), or every element on the slide in the editor.
@@ -31,7 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed — Phase 8
 - **Settings → Deck no longer has "Lines per slide"** (ADR-0027): the import theme's text box decides it; imports with no theme get 2 lines per slide.
-- **`.opp`/`.oplib`/`.opd` format 9, protocol version 9, database schema 10** (pictures, then circles, props, themes, theme import boxes, Autosize limits and screens). Older files aren't converted before 1.0; the library is upgraded in place.
+- **`.opp`/`.oplib`/`.opd` format 10, protocol version 10, database schema 11** (pictures, then circles, props, themes, theme import boxes, Autosize limits and screens). Older files aren't converted before 1.0; the library is upgraded in place.
 - Phase 8 is re-planned by the owner: images, props (overlays), import themes, PowerPoint import, and per-screen looks.
 
 ## [0.7.0] — 2026-11-24 — Phase 7: Text import (pre-release)

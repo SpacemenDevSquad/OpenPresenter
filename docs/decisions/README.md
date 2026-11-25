@@ -53,4 +53,5 @@ Write an ADR when you:
 | [0031](0031-powerpoint-engine-setting.md) | Choosing the app that draws PowerPoint slides | Accepted |
 | [0032](0032-powerpoint-sandbox-and-importing-window.md) | PowerPoint's sandbox on macOS, and an Importing window with Cancel | Accepted |
 | [0033](0033-only-installed-powerpoint-apps.md) | Only an installed app can be chosen to draw PowerPoint slides | Accepted |
-| [0034](0034-screens.md) | Screens: designs in the Overlays tab, chosen per display | Accepted (set up only) |
+| [0034](0034-screens.md) | Screens: designs in the Overlays tab, chosen per display | Accepted (what they show: 0035) |
+| [0035](0035-what-a-screen-shows.md) | What a screen shows: Hide slide, slide text in text boxes, class names | Accepted |

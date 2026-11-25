@@ -93,6 +93,9 @@ pub struct Controller {
     adding: Option<library::AddQueue>,
     /// The slide editor (Edit tab).
     editor: editor::EditorState,
+    /// The screen each display uses, as last sent to the output engine
+    /// (ADR-0035); the output preview draws the same.
+    display_screens: Vec<protocol::DisplayScreen>,
     /// A PowerPoint import running in the background, and its cancel flag
     /// (ADR-0032).
     powerpoint_import: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
@@ -174,6 +177,7 @@ impl Controller {
             dialog: None,
             adding: None,
             editor: editor::EditorState::default(),
+            display_screens: Vec::new(),
             powerpoint_import: None,
             import_preview: 0,
             designs: designs::DesignsState::default(),
@@ -261,11 +265,48 @@ impl Controller {
             self.live = state.live;
             self.show_live();
         }
+        // The output engine keeps no screens of its own (ADR-0035): send
+        // them again even if they haven't changed here.
+        self.display_screens.clear();
+        self.link.send(Command::SetScreens {
+            screens: Vec::new(),
+        });
+        self.send_screens();
         if first_connection {
             // Pictures left from a crash or forced quit go, now that what
             // is on screen is known (ADR-0023).
             self.clean_up_images();
         }
+    }
+
+    /// Sends each display's screen to the output engine (ADR-0035), from
+    /// the database: after connecting, and whenever a display's choice or
+    /// a screen changes. Also redraws the output preview.
+    pub(super) fn send_screens(&mut self) {
+        let Some(database) = self.database() else {
+            return;
+        };
+        let screens = database
+            .designs(database::DesignKind::Screen)
+            .unwrap_or_default();
+        let chosen = database.display_screens().unwrap_or_default();
+        let mut list: Vec<protocol::DisplayScreen> = chosen
+            .into_iter()
+            .filter_map(|(display, id)| {
+                let (_, screen) = screens.iter().find(|(screen, _)| *screen == id)?;
+                Some(protocol::DisplayScreen {
+                    display,
+                    screen: screen.clone(),
+                })
+            })
+            .collect();
+        list.sort_by(|a, b| a.display.cmp(&b.display));
+        if list == self.display_screens {
+            return;
+        }
+        self.display_screens = list.clone();
+        self.link.send(Command::SetScreens { screens: list });
+        self.show_preview();
     }
 
     /// Makes `presentation` the open one, saved as it is, with a fresh undo
@@ -823,6 +864,7 @@ impl Controller {
             show_error("Couldn't save the display's screen", &error.to_string());
         }
         self.show_displays();
+        self.send_screens();
     }
 
     /// The screens (id and name, in Overlays order) and the screen each
@@ -959,11 +1001,24 @@ impl Controller {
         {
             Some((slide, deck)) => {
                 let preview_height = (PREVIEW_WIDTH as u64 * height as u64 / width as u64).max(1);
+                // What this display shows: with its screen, if it has one
+                // (ADR-0035).
+                let screen = self
+                    .display_screens
+                    .iter()
+                    .find(|chosen| chosen.display == display.label);
+                let slide = match (screen, self.live.visible_slide()) {
+                    (Some(chosen), Some(index)) => {
+                        let slides: Vec<Slide> = self.presentation.slides().cloned().collect();
+                        chosen.screen.screen_view(&slides, index, deck.slide_size)
+                    }
+                    _ => Slide::clone(slide),
+                };
                 self.previews.request(previews::Job {
                     purpose: Purpose::OutputPreview {
                         serial: self.preview_serial,
                     },
-                    slide: Slide::clone(slide),
+                    slide,
                     slide_size: deck.slide_size,
                     caret_box: None,
                     width: PREVIEW_WIDTH,

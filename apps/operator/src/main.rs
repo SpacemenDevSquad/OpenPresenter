@@ -398,6 +398,9 @@ fn wire_editor(ui: &AppWindow) {
         with_controller(|c| c.editor_set_import_lines_text(&text))
     });
     editor.on_step_import_lines(|step| with_controller(|c| c.editor_step_import_lines(step)));
+    editor.on_set_design_hide_slide(|on| with_controller(|c| c.set_design_hide_slide(on)));
+    editor.on_set_text_source(|choice| with_controller(|c| c.editor_set_text_source(choice)));
+    editor.on_set_element_class(|class| with_controller(|c| c.editor_set_element_class(&class)));
     editor.on_set_design_size(|preset| with_controller(|c| c.set_design_size(index(preset))));
     editor.on_select_slide(|slide| with_controller(|c| c.editor_select_slide(index(slide))));
     editor.on_cut(|| with_controller(|c| c.editor_cut()));

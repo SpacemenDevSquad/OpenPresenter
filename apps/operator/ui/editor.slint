@@ -124,6 +124,18 @@ export global Editor {
     callback paste-design();
     callback duplicate-design(int);
     callback set-design-size(int);
+    // A screen's Hide slide setting (ADR-0035).
+    in-out property <bool> design-hide-slide;
+    callback set-design-hide-slide(bool);
+    // A screen's element (ADR-0035): the Config section with its class and,
+    // for a text box, which slide's text it shows (0 its own, 1 current,
+    // 2 previous, 3 next).
+    in property <bool> screen-config-shown;
+    in property <bool> text-source-shown;
+    in-out property <int> text-source;
+    in-out property <string> element-class;
+    callback set-text-source(int);
+    callback set-element-class(string);
     // A theme's text box: the Config section (ADR-0026), shown with one
     // text box selected while editing a theme.
     in property <bool> import-config-shown;
@@ -1582,6 +1594,23 @@ export component SlideEditor inherits Rectangle {
                                         selected => { Editor.set-design-size(self.current-index); }
                                     }
                                 }
+                                // Screens only (ADR-0035).
+                                if Editor.overlay-section == 2: FieldRow {
+                                    label: "";
+                                    CheckBox {
+                                        text: "Hide slide content";
+                                        checked <=> Editor.design-hide-slide;
+                                        toggled => { Editor.set-design-hide-slide(self.checked); }
+                                    }
+                                }
+                                if Editor.overlay-section == 2: Text {
+                                    text: Editor.design-hide-slide
+                                        ? "Displays using this screen show only its own elements, on black: for example the lyrics alone for the band."
+                                        : "Displays using this screen show the live slide with this screen's elements on top.";
+                                    color: Theme.muted-text;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
                             }
                             Divider { }
                             Rectangle { height: 16px; }
@@ -1707,6 +1736,42 @@ export component SlideEditor inherits Rectangle {
                         }
 
                         // ----- font (text boxes) -----
+                        // ----- a screen's element (ADR-0035) -----
+                        if Editor.screen-config-shown: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "CONFIG";
+                                if Editor.text-source-shown: FieldRow {
+                                    label: "Text";
+                                    ComboBox {
+                                        model: ["Its own text", "Current slide", "Previous slide", "Next slide"];
+                                        current-index <=> Editor.text-source;
+                                        selected => { Editor.set-text-source(self.current-index); }
+                                    }
+                                }
+                                if Editor.text-source-shown && Editor.text-source > 0: Text {
+                                    text: "Shows all the text of that slide (from every text box), in this box's style. It can't be typed into.";
+                                    color: Theme.muted-text;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                                FieldRow {
+                                    label: "Class";
+                                    LabelField {
+                                        text <=> Editor.element-class;
+                                        // Applied on Enter or when the field is left.
+                                        accepted(text) => { Editor.set-element-class(text); }
+                                        left(text) => { Editor.set-element-class(text); }
+                                    }
+                                }
+                                Text {
+                                    text: "A name for macros to find this element by (Phase 11).";
+                                    color: Theme.muted-text;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
                         // ----- a theme's import box (ADR-0026) -----
                         if Editor.import-config-shown: VerticalLayout {
                             Divider { }

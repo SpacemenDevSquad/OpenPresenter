@@ -364,6 +364,37 @@ pub struct TextBox {
     /// most one box of a theme has it.
     #[serde(default)]
     pub import_lines: Option<u32>,
+    /// On a screen (ADR-0035): this box shows the text of a slide (the
+    /// live one, or the one before or after it) instead of its own.
+    #[serde(default)]
+    pub text_source: Option<TextSource>,
+    /// The element's class name, for macros to find it (ADR-0035). Empty
+    /// for none.
+    #[serde(default)]
+    pub class: String,
+}
+
+/// Which slide's text a screen's text box shows (ADR-0035): all the text
+/// on that slide, from every text box, one after another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TextSource {
+    /// The live slide.
+    CurrentSlide,
+    /// The slide before the live one (disabled slides are skipped).
+    PreviousSlide,
+    /// The slide after the live one (disabled slides are skipped).
+    NextSlide,
+}
+
+impl TextSource {
+    /// What the box shows in the editor, where there is no live slide.
+    pub fn placeholder(self) -> &'static str {
+        match self {
+            Self::CurrentSlide => "Current slide",
+            Self::PreviousSlide => "Previous slide",
+            Self::NextSlide => "Next slide",
+        }
+    }
 }
 
 impl TextBox {
@@ -388,6 +419,8 @@ impl TextBox {
             corner_radius: 0,
             spans: Vec::new(),
             import_lines: None,
+            text_source: None,
+            class: String::new(),
         }
     }
 
@@ -680,6 +713,9 @@ pub struct Rectangle {
     pub stroke_color: Color,
     /// Corner radius in slide pixels; 0 for square corners.
     pub corner_radius: u32,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    #[serde(default)]
+    pub class: String,
 }
 
 impl Rectangle {
@@ -693,6 +729,7 @@ impl Rectangle {
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,
             corner_radius: 0,
+            class: String::new(),
         }
     }
 }
@@ -712,6 +749,9 @@ pub struct Ellipse {
     pub stroke_style: StrokeStyle,
     /// Outline color.
     pub stroke_color: Color,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    #[serde(default)]
+    pub class: String,
 }
 
 impl Ellipse {
@@ -725,6 +765,7 @@ impl Ellipse {
             stroke_width: 0,
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,
+            class: String::new(),
         }
     }
 }
@@ -808,6 +849,9 @@ pub struct ImageBox {
     pub stroke_color: Color,
     /// Corner radius in slide pixels: rounds the picture's corners too.
     pub corner_radius: u32,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    #[serde(default)]
+    pub class: String,
 }
 
 impl ImageBox {
@@ -829,6 +873,7 @@ impl ImageBox {
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,
             corner_radius: 0,
+            class: String::new(),
         }
     }
 
@@ -848,6 +893,7 @@ impl ImageBox {
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,
             corner_radius: 0,
+            class: String::new(),
         }
     }
 }
@@ -1016,6 +1062,26 @@ impl Element {
                 stroke_width: by(ellipse.stroke_width),
                 ..ellipse.clone()
             }),
+        }
+    }
+
+    /// The element's class name (ADR-0035); empty for none.
+    pub fn class(&self) -> &str {
+        match self {
+            Self::Text(text_box) => &text_box.class,
+            Self::Rectangle(rectangle) => &rectangle.class,
+            Self::Image(image) => &image.class,
+            Self::Ellipse(ellipse) => &ellipse.class,
+        }
+    }
+
+    /// Changes the element's class name.
+    pub fn set_class(&mut self, class: String) {
+        match self {
+            Self::Text(text_box) => text_box.class = class,
+            Self::Rectangle(rectangle) => rectangle.class = class,
+            Self::Image(image) => image.class = class,
+            Self::Ellipse(ellipse) => ellipse.class = class,
         }
     }
 
@@ -1287,6 +1353,11 @@ pub struct Design {
     pub slide_size: SlideSize,
     /// The design itself.
     pub slide: Slide,
+    /// On a screen (ADR-0035): the live slide isn't shown on displays
+    /// using it, only the screen's own elements (on black), such as the
+    /// lyrics alone for a band's confidence monitor.
+    #[serde(default)]
+    pub hide_slide: bool,
 }
 
 impl Design {
@@ -1353,8 +1424,53 @@ impl Design {
             name: name.into(),
             slide_size: SlideSize::default(),
             slide: Slide::default(),
+            hide_slide: false,
         }
     }
+
+    /// What a display using this screen shows while slide `index` of
+    /// `slides` is live, for slides of `size` (ADR-0035): the live slide
+    /// (unless [`hide_slide`](Self::hide_slide)), with the screen's
+    /// elements on top, scaled to `size`. A text box with a
+    /// [`TextSource`] shows that slide's text in its own style (empty if
+    /// there is no such slide).
+    pub fn screen_view(&self, slides: &[Slide], index: usize, size: SlideSize) -> Slide {
+        let mut view = match slides.get(index) {
+            Some(live) if !self.hide_slide => live.clone(),
+            _ => Slide::default(),
+        };
+        let screen = if self.slide_size == size {
+            self.slide.clone()
+        } else {
+            self.slide.scaled(self.slide_size, size)
+        };
+        for mut element in screen.elements {
+            if let Element::Text(text_box) = &mut element
+                && let Some(source) = text_box.text_source
+            {
+                text_box.text = source_text(slides, index, source);
+                text_box.spans.clear();
+                text_box.text_source = None;
+            }
+            view.elements.push(element);
+        }
+        view
+    }
+}
+
+/// All the text of the slide `source` names, relative to slide `index`.
+/// Previous and next skip disabled slides, as the show does.
+fn source_text(slides: &[Slide], index: usize, source: TextSource) -> String {
+    let enabled = |position: &usize| slides.get(*position).is_some_and(|slide| !slide.disabled);
+    let found = match source {
+        TextSource::CurrentSlide => Some(index),
+        TextSource::PreviousSlide => (0..index).rev().find(enabled),
+        TextSource::NextSlide => (index + 1..slides.len()).find(enabled),
+    };
+    found
+        .and_then(|position| slides.get(position))
+        .map(Slide::text)
+        .unwrap_or_default()
 }
 
 /// A deck in the library (ADR-0008).
@@ -1624,6 +1740,57 @@ mod tests {
             .applied_to(&slide, SlideSize::STANDARD)
             .expect("themed");
         assert_eq!(standard.elements[0].frame().width, 1440 * 2 / 5);
+    }
+
+    #[test]
+    fn a_screen_shows_the_live_slide_with_its_own_elements_on_top() {
+        let size = SlideSize::default();
+        let slides: Vec<Slide> = ["One\nlines", "Two", "Off", "Four"]
+            .iter()
+            .map(|text| {
+                let mut slide = Slide::from_text(*text, size);
+                slide
+                    .elements
+                    .push(Element::Rectangle(Rectangle::new_on(size)));
+                slide
+            })
+            .collect();
+        let mut slides = slides;
+        slides[2].disabled = true;
+        let mut screen = Design::new("Back");
+        for source in [
+            TextSource::PreviousSlide,
+            TextSource::CurrentSlide,
+            TextSource::NextSlide,
+        ] {
+            let mut text_box = TextBox::filling(size, "typed");
+            text_box.text_source = Some(source);
+            screen.slide.elements.push(Element::Text(text_box));
+        }
+        // Shown: the live slide's two elements, then the screen's three.
+        let view = screen.screen_view(&slides, 1, size);
+        assert_eq!(view.elements.len(), 5);
+        let texts: Vec<&str> = view
+            .text_boxes()
+            .map(|text_box| text_box.text.as_str())
+            .collect();
+        assert_eq!(
+            texts,
+            ["Two", "One\nlines", "Two", "Four"],
+            "next skips the disabled slide"
+        );
+        // Hidden: only the screen's elements; no slide before the first.
+        screen.hide_slide = true;
+        let view = screen.screen_view(&slides, 0, size);
+        let texts: Vec<&str> = view
+            .text_boxes()
+            .map(|text_box| text_box.text.as_str())
+            .collect();
+        assert_eq!(texts, ["", "One\nlines", "Two"]);
+        assert!(
+            view.text_boxes()
+                .all(|text_box| text_box.text_source.is_none())
+        );
     }
 
     #[test]

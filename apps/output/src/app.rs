@@ -85,7 +85,9 @@ enum Content {
 }
 
 /// A slide image: presentation version, slide index, size.
-type ImageKey = (u64, usize, (u32, u32));
+/// A slide image: presentation version, slide, size and look (which of
+/// `Running::looks` it is drawn with; `None` for the default look).
+type ImageKey = (u64, usize, (u32, u32), Option<usize>);
 
 /// A running crossfade, shared by every output.
 #[derive(Debug, Clone, Copy)]
@@ -191,6 +193,11 @@ struct Running {
     /// Bumped whenever the set of output sizes changes, so the drawing
     /// thread can skip requests for sizes no longer needed.
     generation: u64,
+    /// The screens displays use (ADR-0035), each once.
+    looks: Vec<Arc<model::Screen>>,
+    /// Which of `looks` each display (by label) uses; others show the
+    /// default look.
+    look_of: HashMap<String, usize>,
     /// Uploaded slide images.
     textures: HashMap<ImageKey, wgpu::TextureView>,
     /// Images requested from the drawing thread and not yet received.
@@ -251,6 +258,8 @@ impl App {
             show: Show::default(),
             prerenderer,
             generation: 0,
+            looks: Vec::new(),
+            look_of: HashMap::new(),
             textures: HashMap::new(),
             pending: HashSet::new(),
             shown: Content::Black,
@@ -574,6 +583,7 @@ impl Running {
             Command::AddDisplay { display } => self.add_display_on_trial(display),
             Command::ConfirmDisplay { display } => self.confirm_display(&display),
             Command::RemoveDisplay { display } => self.remove_display(&display),
+            Command::SetScreens { screens } => self.set_screens(screens),
             Command::HighlightDisplay { display } => {
                 self.highlight = display;
                 // The ring is drawn by the next check, which has the event
@@ -588,6 +598,43 @@ impl Running {
             }
         }
         Outcome::Continue
+    }
+
+    /// Each display's screen changed (ADR-0035): every image is drawn
+    /// again, and each output cuts to its new look once it is ready.
+    fn set_screens(&mut self, screens: Vec<protocol::DisplayScreen>) {
+        self.looks.clear();
+        self.look_of.clear();
+        for protocol::DisplayScreen { display, screen } in screens {
+            let look = match self.looks.iter().position(|look| **look == screen) {
+                Some(look) => look,
+                None => {
+                    self.looks.push(Arc::new(screen));
+                    self.looks.len() - 1
+                }
+            };
+            self.look_of.insert(display, look);
+        }
+        tracing::info!(
+            displays = self.look_of.len(),
+            screens = self.looks.len(),
+            "display screens changed"
+        );
+        self.textures.clear();
+        self.pending.clear();
+        self.generation += 1;
+        for output in &mut self.outputs {
+            output.showing = None;
+        }
+        self.update(Instant::now());
+    }
+
+    /// The size and look an output's images are drawn at.
+    fn view_of(&self, output: &Output) -> ((u32, u32), Option<usize>) {
+        (
+            output.surface.size(),
+            self.look_of.get(&output.label).copied(),
+        )
     }
 
     /// Loads a new presentation (nothing live), or with `keep_live` an
@@ -1053,6 +1100,7 @@ impl Running {
             request.presentation_version,
             request.slide_index,
             (request.width, request.height),
+            request.look,
         );
         if request.generation == self.generation {
             self.pending.remove(&key);
@@ -1080,8 +1128,12 @@ impl Running {
         self.update(Instant::now());
     }
 
-    /// The image of `content` at `size`, if it's ready.
-    fn image(&self, content: Content, size: (u32, u32)) -> Option<wgpu::TextureView> {
+    /// The image of `content` at `size` in `look`, if it's ready.
+    fn image(
+        &self,
+        content: Content,
+        (size, look): ((u32, u32), Option<usize>),
+    ) -> Option<wgpu::TextureView> {
         match content {
             Content::Black => self.gpu.as_ref().map(Gpu::black),
             Content::Slide {
@@ -1089,7 +1141,7 @@ impl Running {
                 index,
             } => self
                 .textures
-                .get(&(presentation_version, index, size))
+                .get(&(presentation_version, index, size, look))
                 .cloned(),
         }
     }
@@ -1104,15 +1156,15 @@ impl Running {
             && self
                 .outputs
                 .iter()
-                .all(|output| self.image(target, output.surface.size()).is_some())
+                .all(|output| self.image(target, self.view_of(output)).is_some())
         {
             let fading_amount = self
                 .transition
                 .map(|transition| transition.amount(now))
                 .filter(|amount| *amount < 1.0);
             for index in 0..self.outputs.len() {
-                let size = self.outputs[index].surface.size();
-                let (Some(image), Some(gpu)) = (self.image(target, size), &self.gpu) else {
+                let view = self.view_of(&self.outputs[index]);
+                let (Some(image), Some(gpu)) = (self.image(target, view), &self.gpu) else {
                     continue;
                 };
                 let output = &mut self.outputs[index];
@@ -1143,8 +1195,8 @@ impl Running {
             if self.outputs[index].showing == Some(self.shown) {
                 continue;
             }
-            let size = self.outputs[index].surface.size();
-            let (Some(image), Some(gpu)) = (self.image(self.shown, size), &self.gpu) else {
+            let view = self.view_of(&self.outputs[index]);
+            let (Some(image), Some(gpu)) = (self.image(self.shown, view), &self.gpu) else {
                 continue;
             };
             let output = &mut self.outputs[index];
@@ -1157,19 +1209,19 @@ impl Running {
     }
 
     /// Every slide image worth having right now: the live, next and previous
-    /// slides at each output size, most urgent first.
+    /// slides at each output's size and look, most urgent first.
     fn wanted_images(&self) -> Vec<ImageKey> {
-        let mut sizes: Vec<(u32, u32)> = Vec::new();
+        let mut views: Vec<((u32, u32), Option<usize>)> = Vec::new();
         for output in &self.outputs {
-            let size = output.surface.size();
-            if !sizes.contains(&size) {
-                sizes.push(size);
+            let view = self.view_of(output);
+            if !views.contains(&view) {
+                views.push(view);
             }
         }
         let mut wanted = Vec::new();
         for slide_index in self.show.slides_to_prepare() {
-            for size in &sizes {
-                wanted.push((self.presentation_version, slide_index, *size));
+            for (size, look) in &views {
+                wanted.push((self.presentation_version, slide_index, *size, *look));
             }
         }
         wanted
@@ -1181,7 +1233,7 @@ impl Running {
         self.textures.retain(|key, _| wanted.contains(key));
         for key in wanted {
             if !self.textures.contains_key(&key) && self.pending.insert(key) {
-                let (presentation_version, slide_index, (width, height)) = key;
+                let (presentation_version, slide_index, (width, height), look) = key;
                 self.prerenderer.request(prerender::Request {
                     slides: self.slides.clone(),
                     slide_size: self
@@ -1191,6 +1243,8 @@ impl Running {
                         .unwrap_or_default(),
                     presentation_version,
                     slide_index,
+                    screen: look.and_then(|look| self.looks.get(look).cloned()),
+                    look,
                     width,
                     height,
                     generation: self.generation,

@@ -315,6 +315,8 @@ fn convert_element(
         corner_radius: 0,
         spans,
         import_lines: None,
+        text_source: None,
+        class: String::new(),
     }))
 }
 

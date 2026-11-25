@@ -97,6 +97,7 @@ impl Show {
             | Command::ConfirmDisplay { .. }
             | Command::RemoveDisplay { .. }
             | Command::HighlightDisplay { .. }
+            | Command::SetScreens { .. }
             | Command::Shutdown => {}
         }
         self.live != before

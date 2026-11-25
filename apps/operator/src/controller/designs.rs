@@ -213,6 +213,10 @@ impl Controller {
         self.editor_design_changed();
         self.show_current_design();
         self.clean_up_images();
+        // Its displays went back to the default look.
+        if kind == DesignKind::Screen {
+            self.send_screens();
+        }
     }
 
     /// The Name field was left or Enter was pressed in it. An empty name
@@ -333,6 +337,25 @@ impl Controller {
     /// section, ADR-0026).
     pub(super) fn editing_theme(&self) -> bool {
         self.design_kind() == Some(DesignKind::Theme) && self.current_design().is_some()
+    }
+
+    /// True while a screen is being edited (its elements have the Config
+    /// section's text source and class, ADR-0035).
+    pub(super) fn editing_screen(&self) -> bool {
+        self.design_kind() == Some(DesignKind::Screen) && self.current_design().is_some()
+    }
+
+    /// The SCREEN section's Hide slide checkbox (ADR-0035).
+    pub fn set_design_hide_slide(&mut self, on: bool) {
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        if design.hide_slide == on {
+            return;
+        }
+        design.hide_slide = on;
+        self.save_design();
+        self.show_current_design();
     }
 
     /// What the editor says it is editing.
@@ -462,6 +485,10 @@ impl Controller {
             self.designs.model.set_row_data(index, data);
         }
         self.request_design_thumbnail(index, &design);
+        // Displays using this screen show the change (ADR-0035).
+        if kind == DesignKind::Screen {
+            self.send_screens();
+        }
     }
 
     /// Shows the current section's list (thumbnails follow as they are
@@ -516,6 +543,7 @@ impl Controller {
         editor.set_design_size_index(design.map_or(0, |design| {
             super::deck_defaults::preset_index(design.slide_size)
         }));
+        editor.set_design_hide_slide(design.is_some_and(|design| design.hide_slide));
     }
 }
 

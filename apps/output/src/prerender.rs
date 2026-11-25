@@ -24,6 +24,12 @@ pub struct Request {
     pub presentation_version: u64,
     /// Which slide.
     pub slide_index: usize,
+    /// The screen of the displays it is for (ADR-0035): what they show is
+    /// built from the slide with [`model::Design::screen_view`]. `None`
+    /// for the default look.
+    pub screen: Option<Arc<model::Screen>>,
+    /// Which of the output's screens that is (part of the image's key).
+    pub look: Option<usize>,
     /// Image width in pixels.
     pub width: u32,
     /// Image height in pixels.
@@ -74,8 +80,15 @@ impl Prerenderer {
                         continue;
                     };
                     let started = Instant::now();
-                    let result =
-                        renderer.render(slide, request.slide_size, request.width, request.height);
+                    let view = request.screen.as_ref().map(|screen| {
+                        screen.screen_view(&request.slides, request.slide_index, request.slide_size)
+                    });
+                    let result = renderer.render(
+                        view.as_ref().unwrap_or(slide),
+                        request.slide_size,
+                        request.width,
+                        request.height,
+                    );
                     deliver(Finished {
                         request,
                         result,
@@ -142,6 +155,8 @@ mod tests {
                 slide_size: SlideSize::default(),
                 presentation_version: 0,
                 slide_index,
+                screen: None,
+                look: None,
                 width: 64,
                 height: 36,
                 generation: 7,
@@ -176,6 +191,8 @@ mod tests {
                 slide_size: SlideSize::default(),
                 presentation_version: 0,
                 slide_index,
+                screen: None,
+                look: None,
                 width: 16,
                 height: 16,
                 generation,
@@ -202,6 +219,8 @@ mod tests {
                 slide_size: SlideSize::default(),
                 presentation_version: 0,
                 slide_index,
+                screen: None,
+                look: None,
                 width: 16,
                 height: 16,
                 generation: 0,

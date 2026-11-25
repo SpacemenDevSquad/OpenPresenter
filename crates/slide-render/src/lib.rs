@@ -2319,6 +2319,7 @@ mod tests {
             stroke_style: StrokeStyle::Dashed,
             stroke_color: model::Color::rgb(0x8B, 0x5C, 0xF6),
             corner_radius: 60,
+            class: String::new(),
         }));
         let mut title = TextBox {
             frame: Frame {
@@ -2365,6 +2366,7 @@ mod tests {
             stroke_style: StrokeStyle::Dotted,
             stroke_color: model::Color::WHITE,
             corner_radius: 30,
+            class: String::new(),
         }));
         let image = SlideRenderer::new()
             .render(&slide, size, WIDTH, HEIGHT)

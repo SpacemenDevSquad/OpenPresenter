@@ -1,6 +1,6 @@
 # 0034 — Screens: designs in the Overlays tab, chosen per display
 
-- **Status:** Accepted (set up only; what a screen does comes next)
+- **Status:** Accepted (what a screen shows: ADR-0035)
 - **Date:** 2026-11-24
 - **Phase:** 8 (part 5)
 - **Builds on:** ADR-0024, ADR-0025

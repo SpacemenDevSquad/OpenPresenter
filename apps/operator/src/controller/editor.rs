@@ -459,7 +459,8 @@ impl Controller {
         // into (ADR-0027).
         if !matches!(
             self.editor_element_mut(index),
-            Some(Element::Text(text_box)) if text_box.import_lines.is_none()
+            Some(Element::Text(text_box))
+                if text_box.import_lines.is_none() && text_box.text_source.is_none()
         ) {
             return;
         }
@@ -1033,6 +1034,51 @@ impl Controller {
         self.ui
             .upgrade()
             .is_none_or(|ui| ui.global::<Editor>().get_size_locked())
+    }
+
+    /// A screen's Config section → Text (ADR-0035): 0 the box's own text,
+    /// 1 the current slide's, 2 the previous slide's, 3 the next slide's.
+    /// A box showing a slide's text says which in the editor and can't be
+    /// typed into.
+    pub fn editor_set_text_source(&mut self, choice: i32) {
+        let [index] = self.editor.selected[..] else {
+            return;
+        };
+        let source = match choice {
+            1 => Some(model::TextSource::CurrentSlide),
+            2 => Some(model::TextSource::PreviousSlide),
+            3 => Some(model::TextSource::NextSlide),
+            _ => None,
+        };
+        self.end_typing();
+        if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
+            if text_box.text_source == source {
+                return;
+            }
+            text_box.text_source = source;
+            if let Some(source) = source {
+                text_box.text = source.placeholder().to_string();
+                text_box.spans.clear();
+            }
+            self.editor_slide_changed(true);
+        }
+        self.show_editor_toolbar();
+    }
+
+    /// A screen's Config section → Class (ADR-0035): the selected element's
+    /// class name, for macros. Spaces around it are dropped.
+    pub fn editor_set_element_class(&mut self, class: &str) {
+        let [index] = self.editor.selected[..] else {
+            return;
+        };
+        let class = class.trim().to_string();
+        if let Some(element) = self.editor_element_mut(index)
+            && element.class() != class
+        {
+            element.set_class(class);
+            self.editor_slide_changed(true);
+        }
+        self.show_editor_toolbar();
     }
 
     /// The Config section's checkbox (ADR-0026): the selected text box
@@ -1715,6 +1761,26 @@ impl Controller {
                     .unwrap_or_default()
                     .into(),
             );
+        }
+        // A screen's element: its text source (text boxes) and class.
+        let screen_element = match selected.as_slice() {
+            [(_, element)] if self.editor.overlays_mode && self.editing_screen() => Some(*element),
+            _ => None,
+        };
+        editor.set_screen_config_shown(screen_element.is_some());
+        if let Some(element) = screen_element {
+            editor.set_element_class(element.class().into());
+            let source = match element {
+                Element::Text(text_box) => Some(text_box.text_source),
+                _ => None,
+            };
+            editor.set_text_source_shown(source.is_some());
+            editor.set_text_source(match source.flatten() {
+                None => 0,
+                Some(model::TextSource::CurrentSlide) => 1,
+                Some(model::TextSource::PreviousSlide) => 2,
+                Some(model::TextSource::NextSlide) => 3,
+            });
         }
         // What the Delete button names.
         editor.set_selected_name(
