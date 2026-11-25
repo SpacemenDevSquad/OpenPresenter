@@ -323,8 +323,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 | Part | Status |
 |---|---|
 | 1. Images | Built (ADR-0023); the owner is testing it |
-| 2. Props | Not started: to be designed with the owner |
-| 3. Import themes | Not started: to be designed with the owner |
+| 2. Props | Built for this phase (ADR-0024); putting them on screen comes with Phase 11 (Macros) |
+| 3. Import themes | Started: themes are made in the Overlays tab like props (ADR-0025); what imports take from them is next, with the owner |
 | 4. PowerPoint import | Not started: to be designed with the owner |
 | 5. Per-screen looks | Not started: to be designed with the owner |
 
@@ -340,9 +340,11 @@ Testing every platform by hand for every phase isn't practical for a one-develop
    - Built: the editor's **+ Add Element → Image…**; the `media` crate (conversion); pictures in the renderer; `.opp`/`.opd`/`.oplib` format 6, protocol 6 and database schema 7 (format and protocol 7 with circles, added by the owner). Also built: **circles** (+ Add Element → Circle). Slides name pictures; the output engine reads them from the database, never over the connection.
    - Still to do in this part: measure slides with large pictures against the performance budgets.
 2. **Props (overlays):** like ProPresenter's props, ready-made overlays that can be thrown on screen and taken off quickly, over whatever is showing.
-   - Built (ADR-0024): the **Props tab** between Edit and Settings, laid out like the Edit tab, with Props, Themes and Screens in its left sidebar (themes and screens say "coming soon"). **+** adds a prop: one slide, edited with the same editor and toolbar, kept in the library database (schema 8).
-   - Still to do in this part: putting props on screen and taking them off.
+   - Built (ADR-0024, ADR-0025): the **Overlays tab** between Edit and Settings, laid out like the Edit tab, with Props, Themes and Screens in its left sidebar (screens say "coming soon"). **+** adds a prop: one slide, edited with the same editor and toolbar, with its own name and aspect ratio, kept in the library database.
+   - Putting props on screen (over whatever is showing) is designed in **Phase 11 (Macros)**, as the owner decided.
 3. **Import themes:** the user creates the format their `.txt` files and PowerPoints are imported as (how imported slides look), and imports use it.
+   - Built (ADR-0025): themes are made in the Overlays tab's **Themes** list exactly like props (one slide, name, aspect ratio, kept in the library database, schema 9).
+   - Next, with the owner: what an import takes from a theme.
 4. **PowerPoint import:** `.pptx` files become decks (replacing the "PowerPoint… (coming soon)" menu placeholder).
 5. **Per-screen looks:** customize what each projector or screen shows: a custom view for the front projector, the back projector, a lobby TV, and so on.
 
@@ -350,7 +352,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 **Done when**
 - [ ] Pictures can be added to slides (converted to WebP, or kept as SVG or animated GIF, without metadata), saved in files and the library, removed from the database when unused, and shown on screen; slides with pictures still meet all performance budgets
-- [ ] Props can be put on and taken off screen over the live slide
+- [ ] Props can be made and edited in the Overlays tab, kept in the library (putting them on screen moves to Phase 11)
 - [ ] Text and PowerPoint imports follow an import theme the user made
 - [ ] PowerPoint files import as decks
 - [ ] Each screen can show its own look
@@ -397,6 +399,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 ## Phase 11 — Macros
 
 **Goal:** Macros and commands the operator can trigger (the **Macros** area of the Show sidebar, a placeholder since Phase 3), including clear and black, which were taken out in Phase 3 to come back as macros.
+
+Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on screen.
 
 *To be designed with the owner at the start of the phase: what a macro can do, how one is made and triggered (buttons, keys, from slides), and how macros go through the protocol so future remotes can trigger them too.*
 

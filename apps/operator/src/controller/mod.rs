@@ -19,10 +19,10 @@ mod labels;
 
 pub use editor::{ColorTarget, Reorder};
 pub use playlist::SlideAction;
+mod designs;
 mod library;
 mod playlist;
 mod propresenter;
-mod props;
 mod slides;
 
 use crate::connection::{Link, LinkEvent};
@@ -91,8 +91,8 @@ pub struct Controller {
     adding: Option<library::AddQueue>,
     /// The slide editor (Edit tab).
     editor: editor::EditorState,
-    /// The Props tab's props (ADR-0024).
-    props: props::PropsState,
+    /// The Overlays tab's props and themes (ADR-0024, ADR-0025).
+    designs: designs::DesignsState,
     /// Undo history of the playlist.
     presentation_history: history::History<Presentation>,
     /// Undo history of the opened library deck.
@@ -166,7 +166,7 @@ impl Controller {
             dialog: None,
             adding: None,
             editor: editor::EditorState::default(),
-            props: props::PropsState::default(),
+            designs: designs::DesignsState::default(),
             presentation_history: history::History::default(),
             deck_history: history::History::default(),
             clipboard: None,
@@ -180,7 +180,7 @@ impl Controller {
             label_edit: None,
         };
         controller.attach_editor();
-        controller.attach_props();
+        controller.attach_designs();
         controller
     }
 
@@ -570,8 +570,8 @@ impl Controller {
             self.sprite_drawn(drag, index, &drawn.image);
             return;
         }
-        if let Purpose::Prop { version, index } = drawn.purpose {
-            self.prop_thumbnail_drawn(version, index, &drawn.image);
+        if let Purpose::Design { version, index } = drawn.purpose {
+            self.design_thumbnail_drawn(version, index, &drawn.image);
             return;
         }
         let Some(ui) = self.ui.upgrade() else {
@@ -598,7 +598,7 @@ impl Controller {
                     ui.set_has_preview(true);
                 }
             }
-            Purpose::Editor { .. } | Purpose::Sprite { .. } | Purpose::Prop { .. } => {}
+            Purpose::Editor { .. } | Purpose::Sprite { .. } | Purpose::Design { .. } => {}
         }
     }
 

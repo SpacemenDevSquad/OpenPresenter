@@ -99,8 +99,8 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Label sections and reorder arrangements | Future |
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides | P4 |
-| ⬜ | Import themes: the user designs how imported text and PowerPoint slides look | P8 |
-| 🚧 | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Props tab (ADR-0024); showing them on screen is next | P8 |
+| 🚧 | Import themes: the user designs how imported text and PowerPoint slides look. Themes are made in the Overlays tab (ADR-0025); imports don't use them yet | P8 |
+| 🚧 | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Overlays tab (ADR-0024); putting them on screen comes with macros | P8 / P11 |
 | ⬜ | PowerPoint (`.pptx`) import | P8 |
 | ⬜ | More shapes (ellipse, line) | Future |
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together | P5 |

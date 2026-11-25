@@ -83,10 +83,11 @@ pub(super) struct EditorState {
     /// The library deck being edited (`None`: the presentation). When this
     /// changes, editing starts again at the first slide.
     source: Option<database::DeckId>,
-    /// True since the Props tab was opened (until the Edit tab is): the
-    /// editor edits the selected prop's slide instead (ADR-0024).
-    props_mode: bool,
-    /// The Edit tab's slide while the Props tab uses the editor, to go
+    /// True since the Overlays tab was opened (until the Edit tab is): the
+    /// editor edits the selected prop's or theme's slide instead
+    /// (ADR-0024, ADR-0025).
+    overlays_mode: bool,
+    /// The Edit tab's slide while the Overlays tab uses the editor, to go
     /// back to.
     edit_slide: Option<usize>,
     /// The selected elements, in order (several with ⌘-click, Shift-click
@@ -153,15 +154,15 @@ enum SizeTarget {
     Boxes(Vec<usize>),
 }
 
-/// The Props tab's number in the window's tab bar.
-const PROPS_TAB: i32 = 2;
+/// The Overlays tab's number in the window's tab bar.
+const OVERLAYS_TAB: i32 = 2;
 
 impl Default for EditorState {
     fn default() -> Self {
         Self {
             slide: None,
             source: None,
-            props_mode: false,
+            overlays_mode: false,
             edit_slide: None,
             selected: Vec::new(),
             typing: None,
@@ -189,14 +190,14 @@ impl Controller {
     // From the UI
     // ---------------------------------------------------------------------
 
-    /// The Edit tab (`props` false) or the Props tab (true) was opened:
+    /// The Edit tab (`overlays` false) or the Overlays tab (true) was opened:
     /// they share the editor. Starts listing fonts and their weights
     /// (once).
-    pub fn editor_opened(&mut self, props: bool) {
-        if props != self.editor.props_mode {
+    pub fn editor_opened(&mut self, overlays: bool) {
+        if overlays != self.editor.overlays_mode {
             self.end_typing();
-            self.editor.props_mode = props;
-            self.editor.slide = if props {
+            self.editor.overlays_mode = overlays;
+            self.editor.slide = if overlays {
                 self.editor.edit_slide = self.editor.slide;
                 None
             } else {
@@ -205,8 +206,8 @@ impl Controller {
             self.editor.selected.clear();
             self.editor.typing = None;
         }
-        if props {
-            self.props_opened();
+        if overlays {
+            self.designs_opened();
         }
         if self.editor.font_families.is_none() && !self.editor.loading_fonts {
             self.editor.loading_fonts = true;
@@ -262,10 +263,10 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
-    /// Another prop is being edited (or none): starts again with nothing
+    /// Another prop or theme is being edited (or none): starts again with nothing
     /// selected.
-    pub(super) fn editor_prop_changed(&mut self) {
-        if !self.editor.props_mode {
+    pub(super) fn editor_design_changed(&mut self) {
+        if !self.editor.overlays_mode {
             return;
         }
         self.end_typing();
@@ -275,19 +276,19 @@ impl Controller {
         self.editor_refresh();
     }
 
-    /// True while the Props tab is open (the menus' Undo and Delete then
-    /// act on the prop).
-    pub(super) fn editing_props(&self) -> bool {
-        self.editor.props_mode
+    /// True while the Overlays tab is open (the menus' Undo and Delete then
+    /// act on the prop or theme).
+    pub(super) fn editing_overlays(&self) -> bool {
+        self.editor.overlays_mode
             && self
                 .ui
                 .upgrade()
-                .is_some_and(|ui| ui.get_current_tab() == PROPS_TAB)
+                .is_some_and(|ui| ui.get_current_tab() == OVERLAYS_TAB)
     }
 
     /// A slide was clicked in the editor's list.
     pub fn editor_select_slide(&mut self, index: usize) {
-        if self.editor.props_mode {
+        if self.editor.overlays_mode {
             return;
         }
         self.end_typing();
@@ -1142,12 +1143,9 @@ impl Controller {
     /// What is being edited may have changed (the grid was rebuilt): checks
     /// the slide and selection still exist and shows everything again.
     pub(super) fn editor_refresh(&mut self) {
-        if self.editor.props_mode {
-            self.editor.slide = self.current_prop().map(|_| 0);
-            self.editor_show_all(self.current_prop().map_or_else(
-                || "No prop yet: add one with +.".to_string(),
-                |prop| format!("Prop: {}. Changes are saved straight away.", prop.name),
-            ));
+        if self.editor.overlays_mode {
+            self.editor.slide = self.current_design().map(|_| 0);
+            self.editor_show_all(self.design_title());
             return;
         }
         let source = self.viewing.as_ref().map(|(id, _)| *id);
@@ -1220,8 +1218,8 @@ impl Controller {
     /// deck to the database; the presentation is marked unsaved and sent to
     /// the output engine.
     fn save_edits(&mut self) {
-        if self.editor.props_mode {
-            self.save_prop();
+        if self.editor.overlays_mode {
+            self.save_design();
             return;
         }
         match &self.viewing {
@@ -1287,8 +1285,8 @@ impl Controller {
     /// Copies the edited slide into the grid and asks for its thumbnail
     /// (and the output preview, if it's live).
     fn update_edited_thumbnail(&mut self) {
-        // A prop's thumbnail is redrawn when it is saved.
-        if self.editor.props_mode {
+        // A prop's or theme's thumbnail is redrawn when it is saved.
+        if self.editor.overlays_mode {
             return;
         }
         let Some(index) = self.editor.slide else {
@@ -1849,8 +1847,8 @@ impl Controller {
     /// The slide being edited.
     fn editor_slide(&self) -> Option<&Slide> {
         let index = self.editor.slide?;
-        if self.editor.props_mode {
-            return self.current_prop().map(|prop| &prop.slide);
+        if self.editor.overlays_mode {
+            return self.current_design().map(|design| &design.slide);
         }
         match &self.viewing {
             Some((_, deck)) => deck.slides.get(index),
@@ -1860,8 +1858,8 @@ impl Controller {
 
     fn editor_slide_mut(&mut self) -> Option<&mut Slide> {
         let index = self.editor.slide?;
-        if self.editor.props_mode {
-            return self.current_prop_mut().map(|prop| &mut prop.slide);
+        if self.editor.overlays_mode {
+            return self.current_design_mut().map(|design| &mut design.slide);
         }
         match &mut self.viewing {
             Some((_, deck)) => deck.slides.get_mut(index),
@@ -1876,10 +1874,10 @@ impl Controller {
 
     /// The size of the edited slide's deck.
     fn editor_slide_size(&self) -> SlideSize {
-        if self.editor.props_mode {
+        if self.editor.overlays_mode {
             return self
-                .current_prop()
-                .map(|prop| prop.slide_size)
+                .current_design()
+                .map(|design| design.slide_size)
                 .unwrap_or_default();
         }
         match &self.viewing {
@@ -1900,8 +1898,8 @@ impl Controller {
 
     /// The edited deck's slides, slide size and fade time, to change them.
     fn editor_deck_mut(&mut self) -> Option<(&mut Vec<Slide>, &mut SlideSize, &mut Option<u32>)> {
-        // A prop has no deck (its toolbar has no Deck tab).
-        if self.editor.props_mode {
+        // A prop or theme has no deck (its toolbar has no Deck tab).
+        if self.editor.overlays_mode {
             return None;
         }
         let item = self.editor_deck_index();

@@ -1,0 +1,488 @@
+//! The Overlays tab: props (ADR-0024) and themes (ADR-0025), each made as
+//! one slide and kept in the library database, edited with the slide
+//! editor. Screens are coming soon.
+//!
+//! The Overlays tab uses the same editor as the Edit tab (`editor`
+//! submodule): while it is open, the editor's slide is the selected
+//! design's slide, and changes are saved to the database straight away.
+
+use super::history::History;
+use super::{Controller, THUMBNAIL_SIZE, to_slint_image};
+use crate::previews::{self, Purpose};
+use crate::{DesignData, Editor};
+use database::{DesignId, DesignKind};
+use model::{Design, ImageId, SlideSize};
+use slide_render::RenderedSlide;
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use std::collections::HashMap;
+use std::rc::Rc;
+
+/// The Overlays tab's left-sidebar tabs, in order.
+const SECTIONS: [Option<DesignKind>; 3] = [Some(DesignKind::Prop), Some(DesignKind::Theme), None];
+
+/// The props and themes, and which one is being edited.
+pub(super) struct DesignsState {
+    /// The left sidebar's tab (an index into [`SECTIONS`]).
+    section: usize,
+    /// Each kind's designs in list order, once read from the database (the
+    /// first time its list is shown: startup does the minimum).
+    lists: HashMap<DesignKind, Vec<(DesignId, Design)>>,
+    /// Each kind's design being edited (its place in the list).
+    current: HashMap<DesignKind, usize>,
+    /// Undo history of the design being edited.
+    history: History<Design>,
+    /// The list the sidebar shows (the current section's).
+    model: Rc<VecModel<DesignData>>,
+    /// Bumped when the list shown changes, so late thumbnails are ignored.
+    version: u64,
+}
+
+impl Default for DesignsState {
+    fn default() -> Self {
+        Self {
+            section: 0,
+            lists: HashMap::new(),
+            current: HashMap::new(),
+            history: History::default(),
+            model: Rc::new(VecModel::default()),
+            version: 0,
+        }
+    }
+}
+
+impl Controller {
+    // ---------------------------------------------------------------------
+    // From the UI
+    // ---------------------------------------------------------------------
+
+    /// A tab in the Overlays sidebar was clicked: Props, Themes or Screens.
+    pub fn set_overlay_section(&mut self, section: usize) {
+        if section >= SECTIONS.len() || section == self.designs.section {
+            return;
+        }
+        self.editor_end_typing();
+        self.designs.section = section;
+        self.designs_opened();
+        self.editor_design_changed();
+    }
+
+    /// The sidebar's + button: adds an empty prop or theme and edits it.
+    pub fn add_design(&mut self) {
+        let Some(kind) = self.design_kind() else {
+            return;
+        };
+        self.editor_end_typing();
+        let name = next_name(
+            kind,
+            self.design_list()
+                .iter()
+                .map(|(_, design)| design.name.as_str()),
+        );
+        let design = Design::new(name);
+        let Some(database) = self.database() else {
+            return;
+        };
+        match database.add_design(kind, &design) {
+            Ok(id) => {
+                let list = self.designs.lists.entry(kind).or_default();
+                list.push((id, design));
+                let index = list.len() - 1;
+                self.show_designs();
+                self.select_design(index);
+            }
+            Err(error) => super::show_error(
+                &format!("Couldn't add the {}", noun(kind)),
+                &error.to_string(),
+            ),
+        }
+    }
+
+    /// A design was clicked in the list.
+    pub fn select_design(&mut self, index: usize) {
+        let Some(kind) = self.design_kind() else {
+            return;
+        };
+        self.editor_end_typing();
+        let Some((_, design)) = self.design_list().get(index) else {
+            return;
+        };
+        let design = design.clone();
+        self.designs.current.insert(kind, index);
+        self.designs.history.reset(design);
+        self.editor_design_changed();
+        self.show_current_design();
+    }
+
+    /// A design's right-click menu → Delete.
+    pub fn delete_design(&mut self, index: usize) {
+        let Some(kind) = self.design_kind() else {
+            return;
+        };
+        self.editor_end_typing();
+        let Some(&(id, _)) = self.design_list().get(index) else {
+            return;
+        };
+        let Some(database) = self.database() else {
+            return;
+        };
+        if let Err(error) = database.delete_design(kind, id) {
+            super::show_error(
+                &format!("Couldn't delete the {}", noun(kind)),
+                &error.to_string(),
+            );
+            return;
+        }
+        if let Some(list) = self.designs.lists.get_mut(&kind) {
+            list.remove(index);
+        }
+        let count = self.design_list().len();
+        match self.designs.current.get(&kind).copied() {
+            _ if count == 0 => {
+                self.designs.current.remove(&kind);
+            }
+            Some(current) if current > index => {
+                self.designs.current.insert(kind, current - 1);
+            }
+            Some(current) => {
+                self.designs.current.insert(kind, current.min(count - 1));
+            }
+            None => {}
+        }
+        if let Some(design) = self.current_design().cloned() {
+            self.designs.history.reset(design);
+        }
+        self.show_designs();
+        self.editor_design_changed();
+        self.show_current_design();
+        self.clean_up_images();
+    }
+
+    /// The Name field was left or Enter was pressed in it. An empty name
+    /// puts the old one back.
+    pub fn rename_design(&mut self, name: &str) {
+        let name = name.trim();
+        if name.is_empty() {
+            self.show_current_design();
+            return;
+        }
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        if design.name == name {
+            return;
+        }
+        design.name = name.to_string();
+        self.save_design();
+        self.editor_refresh();
+    }
+
+    /// The Aspect ratio box: resizes the design (its elements are scaled
+    /// to the new shape, as for a deck).
+    pub fn set_design_size(&mut self, preset: usize) {
+        let Some((_, size)) = SlideSize::PRESETS.get(preset).copied() else {
+            return;
+        };
+        self.editor_end_typing();
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        if design.slide_size == size {
+            return;
+        }
+        design.slide = design.slide.scaled(design.slide_size, size);
+        design.slide_size = size;
+        self.save_design();
+        self.editor_refresh();
+        self.show_current_design();
+    }
+
+    // ---------------------------------------------------------------------
+    // For the editor
+    // ---------------------------------------------------------------------
+
+    /// Gives the UI the designs list. Called once at startup, so the list
+    /// is attached whenever the Overlays tab is first shown.
+    pub(super) fn attach_designs(&self) {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<Editor>()
+                .set_designs(ModelRc::from(self.designs.model.clone()));
+        }
+    }
+
+    /// The Overlays tab opened, or its section changed: reads that kind's
+    /// designs the first time and selects the first one if none is.
+    pub(super) fn designs_opened(&mut self) {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<Editor>()
+                .set_overlay_section(self.designs.section as i32);
+        }
+        let Some(kind) = self.design_kind() else {
+            self.show_designs();
+            self.show_current_design();
+            return;
+        };
+        if !self.designs.lists.contains_key(&kind) {
+            let list = match self.database().map(|database| database.designs(kind)) {
+                Some(Ok(list)) => list,
+                Some(Err(error)) => {
+                    super::show_error(
+                        &format!("Couldn't read the {}s", noun(kind)),
+                        &error.to_string(),
+                    );
+                    Vec::new()
+                }
+                None => Vec::new(),
+            };
+            self.designs.lists.insert(kind, list);
+        }
+        let count = self.design_list().len();
+        match self.designs.current.get(&kind).copied() {
+            _ if count == 0 => {
+                self.designs.current.remove(&kind);
+            }
+            None => {
+                self.designs.current.insert(kind, 0);
+            }
+            Some(current) => {
+                self.designs.current.insert(kind, current.min(count - 1));
+            }
+        }
+        if let Some(design) = self.current_design().cloned() {
+            self.designs.history.reset(design);
+        }
+        self.show_designs();
+        self.show_current_design();
+    }
+
+    /// The design being edited (none in Screens).
+    pub(super) fn current_design(&self) -> Option<&Design> {
+        let index = *self.designs.current.get(&self.design_kind()?)?;
+        self.design_list().get(index).map(|(_, design)| design)
+    }
+
+    pub(super) fn current_design_mut(&mut self) -> Option<&mut Design> {
+        let kind = self.design_kind()?;
+        let index = *self.designs.current.get(&kind)?;
+        self.designs
+            .lists
+            .get_mut(&kind)?
+            .get_mut(index)
+            .map(|(_, design)| design)
+    }
+
+    /// What the editor says it is editing.
+    pub(super) fn design_title(&self) -> String {
+        match (self.design_kind(), self.current_design()) {
+            (None, _) => "Screens are coming soon.".into(),
+            (Some(kind), None) => format!("No {} yet: add one with +.", noun(kind)),
+            (Some(kind), Some(design)) => format!(
+                "{}: {}. Changes are saved straight away.",
+                capitalized(noun(kind)),
+                design.name
+            ),
+        }
+    }
+
+    /// Saves the edited design to the database (and records it for undo),
+    /// and redraws its thumbnail.
+    pub(super) fn save_design(&mut self) {
+        if let Some(design) = self.current_design().cloned() {
+            self.designs.history.commit(&design);
+        }
+        self.write_design();
+    }
+
+    /// ⌘Z in the Overlays tab.
+    pub(super) fn undo_design(&mut self) {
+        let Some(design) = self.current_design().cloned() else {
+            return;
+        };
+        if let Some(previous) = self.designs.history.undo(&design) {
+            self.restore_design(previous);
+        }
+    }
+
+    /// ⌘⇧Z in the Overlays tab.
+    pub(super) fn redo_design(&mut self) {
+        let Some(design) = self.current_design().cloned() else {
+            return;
+        };
+        if let Some(next) = self.designs.history.redo(&design) {
+            self.restore_design(next);
+        }
+    }
+
+    /// Pictures the designs' undo history uses (the designs themselves
+    /// keep theirs in the database).
+    pub(super) fn design_images_in_use(&self) -> Vec<ImageId> {
+        model::images_used(self.designs.history.states().map(|design| &design.slide))
+    }
+
+    /// A design's thumbnail was drawn.
+    pub(super) fn design_thumbnail_drawn(
+        &mut self,
+        version: u64,
+        index: usize,
+        image: &RenderedSlide,
+    ) {
+        if version != self.designs.version {
+            return;
+        }
+        if let Some(mut data) = self.designs.model.row_data(index) {
+            data.thumbnail = to_slint_image(image);
+            data.has_thumbnail = true;
+            self.designs.model.set_row_data(index, data);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Inside
+    // ---------------------------------------------------------------------
+
+    /// The kind of design the sidebar shows (none in Screens).
+    fn design_kind(&self) -> Option<DesignKind> {
+        SECTIONS.get(self.designs.section).copied().flatten()
+    }
+
+    fn design_list(&self) -> &[(DesignId, Design)] {
+        self.design_kind()
+            .and_then(|kind| self.designs.lists.get(&kind))
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+    }
+
+    fn restore_design(&mut self, design: Design) {
+        if let Some(current) = self.current_design_mut() {
+            *current = design;
+        }
+        self.write_design();
+        self.editor_design_changed();
+        self.show_current_design();
+    }
+
+    fn write_design(&mut self) {
+        let Some(kind) = self.design_kind() else {
+            return;
+        };
+        let Some(&index) = self.designs.current.get(&kind) else {
+            return;
+        };
+        let Some((id, design)) = self.design_list().get(index).cloned() else {
+            return;
+        };
+        if let Some(database) = self.database()
+            && let Err(error) = database.save_design(kind, id, &design)
+        {
+            super::show_error(
+                &format!("Couldn't save the {}", noun(kind)),
+                &error.to_string(),
+            );
+        }
+        if let Some(mut data) = self.designs.model.row_data(index) {
+            data.name = design.name.clone().into();
+            self.designs.model.set_row_data(index, data);
+        }
+        self.request_design_thumbnail(index, &design);
+    }
+
+    /// Shows the current section's list (thumbnails follow as they are
+    /// drawn).
+    fn show_designs(&mut self) {
+        self.designs.version += 1;
+        let list = self.design_list().to_vec();
+        self.designs.model.set_vec(
+            list.iter()
+                .map(|(_, design)| DesignData {
+                    name: design.name.clone().into(),
+                    ..DesignData::default()
+                })
+                .collect::<Vec<_>>(),
+        );
+        for (index, (_, design)) in list.iter().enumerate() {
+            self.request_design_thumbnail(index, design);
+        }
+    }
+
+    fn request_design_thumbnail(&self, index: usize, design: &Design) {
+        self.previews.request(previews::Job {
+            purpose: Purpose::Design {
+                version: self.designs.version,
+                index,
+            },
+            slide: design.slide.clone(),
+            slide_size: design.slide_size,
+            caret_box: None,
+            width: THUMBNAIL_SIZE.0,
+            height: THUMBNAIL_SIZE.1,
+        });
+    }
+
+    /// Shows which design is selected, its name and aspect ratio.
+    fn show_current_design(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let editor = ui.global::<Editor>();
+        let current = self
+            .design_kind()
+            .and_then(|kind| self.designs.current.get(&kind).copied());
+        editor.set_current_design(current.map_or(-1, |index| index as i32));
+        let design = self.current_design();
+        editor.set_design_name(
+            design
+                .map(|design| design.name.clone())
+                .unwrap_or_default()
+                .into(),
+        );
+        editor.set_design_size_index(design.map_or(0, |design| {
+            super::deck_defaults::preset_index(design.slide_size)
+        }));
+    }
+}
+
+/// What one design of `kind` is called.
+fn noun(kind: DesignKind) -> &'static str {
+    match kind {
+        DesignKind::Prop => "prop",
+        DesignKind::Theme => "theme",
+    }
+}
+
+fn capitalized(word: &str) -> String {
+    let mut characters = word.chars();
+    characters
+        .next()
+        .map(|first| first.to_uppercase().chain(characters).collect())
+        .unwrap_or_default()
+}
+
+/// "Prop N" (or "Theme N") with the first N not already used.
+fn next_name<'a>(kind: DesignKind, names: impl Iterator<Item = &'a str> + Clone) -> String {
+    let base = capitalized(noun(kind));
+    (1..)
+        .map(|number| format!("{base} {number}"))
+        .find(|name| !names.clone().any(|used| used == name))
+        .unwrap_or(base)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_designs_get_the_first_free_number() {
+        assert_eq!(next_name(DesignKind::Prop, [].into_iter()), "Prop 1");
+        assert_eq!(
+            next_name(DesignKind::Prop, ["Prop 1", "Logo"].into_iter()),
+            "Prop 2"
+        );
+        assert_eq!(
+            next_name(DesignKind::Theme, ["Prop 1"].into_iter()),
+            "Theme 1"
+        );
+        assert_eq!(
+            next_name(DesignKind::Theme, ["Theme 2"].into_iter()),
+            "Theme 1"
+        );
+    }
+}

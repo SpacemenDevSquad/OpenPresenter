@@ -43,4 +43,5 @@ Write an ADR when you:
 | [0021](0021-shared-fonts-folder.md) | One shared fonts folder | Accepted |
 | [0022](0022-song-aware-text-import.md) | A song-aware text import (SongSelect lyrics) | Accepted |
 | [0023](0023-images.md) | Pictures: three stored kinds, kept in the database, cleaned up | Accepted |
-| [0024](0024-props.md) | Props: one-slide overlays edited in a Props tab, kept in the database | Accepted |
+| [0024](0024-props.md) | Props: one-slide overlays edited in a Props tab, kept in the database | Accepted (the tab is renamed Overlays, and props share a type with themes, in 0025) |
+| [0025](0025-themes-and-the-overlays-tab.md) | Themes, made like props, and the Overlays tab | Accepted |

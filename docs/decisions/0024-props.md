@@ -1,6 +1,6 @@
 # 0024 — Props: one-slide overlays edited in a Props tab, kept in the database
 
-- **Status:** Accepted
+- **Status:** Accepted (the tab is renamed Overlays, props get an aspect ratio, and props share the `Design` type with themes: ADR-0025)
 - **Date:** 2026-11-24
 - **Phase:** 8
 

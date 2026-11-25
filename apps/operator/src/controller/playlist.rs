@@ -67,8 +67,8 @@ impl Controller {
     /// A slide's right-click menu in the editor's list, or its + (with no
     /// slide: `index` is negative). Acts on that one slide.
     pub fn editor_slide_action(&mut self, action: SlideAction, index: i32) {
-        // The Props tab has no slide list.
-        if self.editing_props() {
+        // The Overlays tab has no slide list.
+        if self.editing_overlays() {
             return;
         }
         let index = usize::try_from(index).ok();

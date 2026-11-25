@@ -41,8 +41,8 @@ mod ui {
     slint::include_modules!();
 }
 use ui::{
-    AppWindow, CategoryRow, ConnectionState, DisplayData, Editor, EditorElement, ItemData,
-    LibraryRow, PlaylistRow, PropData, SelectionRect, SlideData,
+    AppWindow, CategoryRow, ConnectionState, DesignData, DisplayData, Editor, EditorElement,
+    ItemData, LibraryRow, PlaylistRow, SelectionRect, SlideData,
 };
 
 use anyhow::Context;
@@ -367,11 +367,15 @@ fn wire_editor(ui: &AppWindow) {
         usize::try_from(value).unwrap_or_default()
     }
     let editor = ui.global::<Editor>();
-    editor.on_opened(|props| with_controller(|c| c.editor_opened(props)));
-    editor.on_add_prop(|| with_controller(|c| c.add_prop()));
-    editor.on_select_prop(|prop| with_controller(|c| c.select_prop(index(prop))));
-    editor.on_delete_prop(|prop| with_controller(|c| c.delete_prop(index(prop))));
-    editor.on_rename_prop(|name| with_controller(|c| c.rename_prop(&name)));
+    editor.on_opened(|overlays| with_controller(|c| c.editor_opened(overlays)));
+    editor.on_set_overlay_section(|section| {
+        with_controller(|c| c.set_overlay_section(index(section)))
+    });
+    editor.on_add_design(|| with_controller(|c| c.add_design()));
+    editor.on_select_design(|design| with_controller(|c| c.select_design(index(design))));
+    editor.on_delete_design(|design| with_controller(|c| c.delete_design(index(design))));
+    editor.on_rename_design(|name| with_controller(|c| c.rename_design(&name)));
+    editor.on_set_design_size(|preset| with_controller(|c| c.set_design_size(index(preset))));
     editor.on_select_slide(|slide| with_controller(|c| c.editor_select_slide(index(slide))));
     editor.on_cut(|| with_controller(|c| c.editor_cut()));
     editor.on_copy(|| with_controller(|c| c.editor_copy()));

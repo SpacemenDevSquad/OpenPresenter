@@ -5,8 +5,8 @@
 //             or keys to go live), and a right sidebar with an output
 //             preview and a Macros area.
 //   Edit      the slide editor (editor.slint, ADR-0009).
-//   Props     props, themes and screens, edited with the same slide editor
-//             (ADR-0024; themes and screens are coming soon).
+//   Overlays  props and themes, edited with the same slide editor
+//             (ADR-0024, ADR-0025; screens are coming soon).
 //   Settings  categories in a left sidebar: Displays (added displays, with
 //             "Add display…", a red ring on hover and a 15 s confirmation)
 //             and Library (categories, clear, export and import).
@@ -19,9 +19,9 @@ import { LibrarySidebar, LibraryRow, PlaylistRow } from "library.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
-import { SlideEditor, Editor, EditorElement, SelectionRect, PropData } from "editor.slint";
+import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData } from "editor.slint";
 
-export { LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, PropData }
+export { LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData }
 
 export struct DisplayData {
     label: string,
@@ -379,7 +379,7 @@ export component AppWindow inherits Window {
                 activated => { root.current-tab = 1; }
             }
             MenuItem {
-                title: "Props";
+                title: "Overlays";
                 shortcut: @keys(Control + "3");
                 activated => { root.current-tab = 2; }
             }
@@ -506,7 +506,7 @@ export component AppWindow inherits Window {
                     }
                     TabButton {
                         width: 104px;
-                        text: "Props";
+                        text: "Overlays";
                         active: root.current-tab == 2;
                         clicked => { root.current-tab = 2; }
                     }
@@ -909,9 +909,9 @@ export component AppWindow inherits Window {
                 items: root.items;
             }
 
-            // ----- Props (ADR-0024) -----
+            // ----- Overlays (ADR-0024, ADR-0025) -----
             if root.current-tab == 2: SlideEditor {
-                props-mode: true;
+                overlays-mode: true;
             }
 
             // ----- Settings -----

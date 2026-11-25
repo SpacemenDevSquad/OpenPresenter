@@ -1224,21 +1224,28 @@ impl Presentation {
     }
 }
 
-/// A prop (ADR-0024): a ready-made overlay, such as a logo or a lower
-/// third, designed as one slide in the Props tab and later shown over
-/// whatever is on screen. Props are kept in the library database.
+/// A one-slide design made in the Overlays tab and kept in the library
+/// database: a [`Prop`] or a [`Theme`].
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct Prop {
-    /// The prop's name, shown in the props list.
+pub struct Design {
+    /// The design's name, shown in its list.
     pub name: String,
-    /// The size the prop is designed at.
+    /// The size the design is made at.
     pub slide_size: SlideSize,
-    /// What the prop shows.
+    /// The design itself.
     pub slide: Slide,
 }
 
-impl Prop {
-    /// A new, empty prop named `name`, 16:9.
+/// A prop (ADR-0024): a ready-made overlay, such as a logo or a lower
+/// third, shown over whatever is on screen.
+pub type Prop = Design;
+
+/// A theme (ADR-0025): how imported songs and PowerPoints will look. For
+/// now a design like a prop; what imports take from it comes later.
+pub type Theme = Design;
+
+impl Design {
+    /// A new, empty design named `name`, 16:9.
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),

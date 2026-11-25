@@ -183,7 +183,7 @@ impl Controller {
             (4, 0) => self.show_paste(),
             (5, 0) => self.show_duplicate(),
             (6, 0) => self.show_delete(),
-            // The Edit and Props tabs share the editor.
+            // The Edit and Overlays tabs share the editor.
             (2, 1 | 2) => self.editor_cut(),
             (3, 1 | 2) => self.editor_copy(),
             (4, 1 | 2) => self.editor_paste(),
@@ -488,8 +488,8 @@ impl Controller {
     pub fn editor_paste(&mut self) {
         match self.clipboard.clone() {
             Some(Clipboard::Elements(elements)) => self.paste_elements(elements),
-            // A prop is one slide: copied slides don't go into it.
-            Some(Clipboard::Slides(..)) if self.editing_props() => {}
+            // A prop or theme is one slide: copied slides don't go into it.
+            Some(Clipboard::Slides(..)) if self.editing_overlays() => {}
             Some(Clipboard::Slides(..)) => self.paste_slides_after(self.editor_current_slide()),
             None => {}
         }
@@ -518,8 +518,8 @@ impl Controller {
             slint::ComponentHandle::global::<crate::Editor>(&ui).get_slides_focused()
         });
         let elements = self.editor_selected_elements();
-        // A prop is one slide: shortcuts act on its elements only.
-        if self.editing_props() {
+        // A prop or theme is one slide: shortcuts act on its elements only.
+        if self.editing_overlays() {
             return if elements.is_empty() {
                 EditorTarget::Nothing
             } else {
@@ -543,8 +543,8 @@ impl Controller {
     /// deck while one is open.
     pub fn undo(&mut self) {
         self.editor_end_typing();
-        if self.editing_props() {
-            self.undo_prop();
+        if self.editing_overlays() {
+            self.undo_design();
             return;
         }
         match &self.viewing {
@@ -564,8 +564,8 @@ impl Controller {
     /// ⌘⇧Z: redoes what was undone.
     pub fn redo(&mut self) {
         self.editor_end_typing();
-        if self.editing_props() {
-            self.redo_prop();
+        if self.editing_overlays() {
+            self.redo_design();
             return;
         }
         match &self.viewing {

@@ -77,7 +77,7 @@ impl Controller {
             slides.extend(&state.slides);
         }
         let mut in_use = model::images_used(slides);
-        in_use.extend(self.prop_images_in_use());
+        in_use.extend(self.design_images_in_use());
         match &self.clipboard {
             Some(Clipboard::Slides(copied)) => {
                 in_use.extend(model::images_used(copied.iter().map(|(slide, _)| slide)));
