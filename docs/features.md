@@ -59,7 +59,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Video transport: play, pause, scrub, loop, end behavior | P9 |
 | ⬜ | Audio from videos to a chosen output device | P9 |
 | ⬜ | Media bin: browse imported images and videos with thumbnails | P9 |
-| ⬜ | Audio-only playback (walk-in music) | Future |
+| ⬜ | Audio-only playback (walk-in music); details designed with the owner | P9 |
 | ⬜ | Live camera / capture card input | Future |
 
 ## 3. Deck library
@@ -121,6 +121,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Keyboard shortcuts for everything that matters live | P3 |
 | ✅ | Playlists / service order: decks and dividers in order (media items come with video) | P5 |
 | ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) | P3 |
+| ⬜ | Autosaving: the open playlist is saved automatically, and recovered after a crash; details designed with the owner | P9 |
 | ✅ | Move through a whole service with the keyboard alone; the Show grid follows the live slide | P5 |
 | ⬜ | Messages / announcements overlay | Future |
 | ⬜ | Countdown timers | Future |

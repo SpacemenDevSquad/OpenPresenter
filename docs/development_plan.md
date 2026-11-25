@@ -379,9 +379,11 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 ---
 
-## Phase 9 — Video
+## Phase 9 — Video, audio and autosaving
 
-**Goal:** Play video as backgrounds and as content, smoothly, on weak hardware.
+**Goal:** Play video and audio as backgrounds and as content, smoothly, on weak hardware; and never lose work to a crash or a forgotten Save.
+
+*Audio and autosaving were added by the owner at the end of Phase 8. Their details are designed with the owner when the phase starts, before any code.*
 
 **In scope**
 - GStreamer integration (`gstreamer-rs`) in the output engine; ADR for bundling and setup
@@ -392,11 +394,15 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - Transport: play, pause, scrub, loop, end behavior; audio routed to a chosen device
 - Media bin with thumbnails; low-frame-rate preview in the operator window
 - Developer setup docs for GStreamer
+- **Audio** (added by the owner): playing audio on its own as well as from videos, for example walk-in music before the service. Details to be designed with the owner: which formats, how audio items appear in the playlist, and how they are started, stopped, looped and faded.
+- **Autosaving** (added by the owner): the open playlist is saved automatically, so a crash or a forgotten Save doesn't lose work. Details to be designed with the owner: when it saves (after each change, every few minutes or on quit), whether it saves into the file itself or a recovery copy, and how a recovered playlist is offered after a crash. Saving happens off the UI and render threads (performance budgets).
 
 **Out of scope:** Live camera input, NDI.
 
 **Done when**
 - [ ] 1080p H.264 loops behind lyrics at 60 fps output, with crossfades, on the developer's hardware (reference hardware is confirmed for the public release)
+- [ ] Audio plays on its own (not only from videos), to a chosen output device
+- [ ] The open playlist is saved automatically, and work is recovered after a crash
 - [ ] Tagged `v0.9.0`
 
 ---
