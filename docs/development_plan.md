@@ -400,7 +400,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 3. File → Export → Export playlist with videos; opening a playlist whose videos are missing.
 4. Transport (play, pause, loop, end behavior) and choosing the sound device. *Choosing the sound device is built (ADR-0046), being tried by the owner:* **Settings → Audio** has **Audio Output** (where slides' sound plays; a playing video moves at once) and **Audio Monitoring** (where the Playback window's preview plays); a device that isn't plugged in plays nothing, and is used again within 2 seconds of coming back (ADR-0047). Protocol 19. Settings is now **Configuration** (one page to scroll through, its sections as jump points) and **Connections** (Displays). **Settings → Video → Set max imported video resolution** converts larger videos down to the chosen size (ADR-0048).
 5. Audio on its own (walk-in music), and animated GIFs playing.
-6. Autosaving.
+6. Autosaving — built (ADR-0049), being tried by the owner: **Settings → Configuration → Saving** autosaves the open playlist to its file every 15 seconds (on by default; 5 to 3600 seconds), only when it has unsaved changes and a file whose folder is there (never-saved playlists and disconnected drives are skipped), in the background.
 
 The steps are refined with the owner as they come.
 

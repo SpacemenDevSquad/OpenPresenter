@@ -26,6 +26,7 @@ mod playback;
 mod playlist;
 mod powerpoint;
 mod propresenter;
+mod saving;
 mod slides;
 mod themes;
 mod videos;
@@ -98,6 +99,10 @@ pub struct Controller {
     editor: editor::EditorState,
     /// Videos being converted in the background (ADR-0037).
     conversions: videos::Conversions,
+    /// Saves the playlist every few seconds (ADR-0049).
+    autosave_timer: slint::Timer,
+    /// An autosave is being written.
+    autosaving: bool,
     /// Settings → Audio's dropdowns as last shown (ADR-0046).
     audio_choices: audio::AudioChoices,
     /// The open Playback window (ADR-0042).
@@ -192,6 +197,8 @@ impl Controller {
             conversions: videos::Conversions::default(),
             playback: None,
             audio_choices: audio::AudioChoices::default(),
+            autosave_timer: slint::Timer::default(),
+            autosaving: false,
             playback_serial: 0,
             powerpoint_import: None,
             import_preview: 0,
@@ -210,6 +217,7 @@ impl Controller {
         };
         controller.attach_editor();
         controller.attach_designs();
+        controller.restart_autosave();
         controller
     }
 

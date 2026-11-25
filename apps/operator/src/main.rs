@@ -225,6 +225,10 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_set_video_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
     ui.on_video_settings_shown(|| with_controller(|c| c.show_video_settings()));
     ui.on_set_video_max(|on, index| with_controller(|c| c.set_max_resolution(on, index)));
+    ui.on_saving_settings_shown(|| with_controller(|c| c.show_saving_settings()));
+    ui.on_set_autosave(|on| with_controller(|c| c.set_autosave(on)));
+    ui.on_set_autosave_seconds(|text| with_controller(|c| c.set_autosave_seconds_text(&text)));
+    ui.on_step_autosave_seconds(|step| with_controller(|c| c.step_autosave_seconds(step)));
     ui.on_audio_settings_shown(|| with_controller(|c| c.show_audio_settings()));
     ui.on_set_audio_output(|index, name| with_controller(|c| c.set_audio_output(index, &name)));
     ui.on_set_audio_monitor(|index, name| with_controller(|c| c.set_audio_monitor(index, &name)));

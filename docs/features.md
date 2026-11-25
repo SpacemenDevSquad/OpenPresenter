@@ -121,7 +121,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Keyboard shortcuts for everything that matters live | P3 |
 | ✅ | Playlists / service order: decks and dividers in order (media items come with video) | P5 |
 | ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) | P3 |
-| ⬜ | Autosaving: the open playlist is saved automatically, and recovered after a crash; details designed with the owner | P9 |
+| ✅ | Autosaving: the open playlist is saved to its file every few seconds (Settings → Saving; on, every 15 s, by default), unless it has never been saved or its drive isn't connected (ADR-0049) | P9 |
 | ✅ | Move through a whole service with the keyboard alone; the Show grid follows the live slide | P5 |
 | ⬜ | Messages / announcements overlay | Future |
 | ⬜ | Countdown timers | Future |

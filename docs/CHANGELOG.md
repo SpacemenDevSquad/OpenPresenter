@@ -20,8 +20,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Skip sections** (ADR-0044): Add Skip in the Playback window leaves a part of the video out (drag its red bars or type its times; Remove Skip or Delete). The output jumps over it seamlessly.
 - The editor shows a video's **poster** (its picture 1 second in, with a play sign) instead of a gray box, and its **file name** above Playback….
 - **Settings → Audio** (ADR-0046): **Audio Output** chooses the sound device slides play through (a playing video moves there at once) and **Audio Monitoring** the one the Playback window plays through. A chosen device that isn't plugged in plays nothing until it is, and is used again within 2 seconds of coming back (ADR-0047).
+- **Autosave** (ADR-0049): Settings → Saving saves the open playlist to its file every 15 seconds (on by default; the time can be changed), in the background. Playlists never saved, or on a drive that isn't connected, aren't autosaved.
 - **Set max imported video resolution** (ADR-0048) in Settings → Video: videos added from then on are converted down to 1440p, 1080p, 720p or 480p if larger, for older computers.
-- **Settings** has two categories (ADR-0047): **Configuration**, one page to scroll through, with its sections (Library, Deck, Video, Audio, Debug) in the sidebar to jump to; and **Connections**, with Displays.
+- **Settings** has two categories (ADR-0047): **Configuration**, one page to scroll through, with its sections (Library, Deck, Saving, Video, Audio, Debug) in the sidebar to jump to; and **Connections**, with Displays.
 - **Volume** for videos (ADR-0045): a slider in the Playback window; 50% is as recorded, 0% silent, 100% twice as loud. It takes effect on a live video at once.
 
 ### Fixed — Phase 9
