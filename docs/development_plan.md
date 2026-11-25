@@ -323,8 +323,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 | Part | Status |
 |---|---|
 | 1. Images | Done (ADR-0023), tried by the owner on macOS; only the performance check of large pictures is left |
-| 2. Props | Built for this phase (ADR-0024); putting them on screen comes with Phase 11 (Macros) |
-| 3. Import themes | Built for text imports (ADR-0025 to ADR-0027); being refined with the owner |
+| 2. Props | Done for this phase (ADR-0024, ADR-0025, ADR-0028); putting them on screen comes with Phase 11 (Macros) |
+| 3. Import themes | Built for `.txt` imports (ADR-0025 to ADR-0028), being refined with the owner; PowerPoint imports use themes in part 4 |
 | 4. PowerPoint import | Not started: to be designed with the owner |
 | 5. Per-screen looks | Not started: to be designed with the owner |
 
@@ -337,23 +337,29 @@ Testing every platform by hand for every phase isn't practical for a one-develop
    - **HEIC** (iPhone photos) uses the computer's own decoder (macOS now; Windows and Linux later).
    - Animated GIFs are **stored whole but shown still** until Phase 9 adds playback.
    - Pictures are **inside** `.opp`, `.opd` and `.oplib` files (self-contained) and in the library database, where they are **removed when nothing uses them** (a playlist's pictures leave once it is closed, unless its decks were added to the library).
-   - Built: the editor's **+ Add Element → Image…**; the `media` crate (conversion); pictures in the renderer; `.opp`/`.opd`/`.oplib` format 6, protocol 6 and database schema 7 (format and protocol 7 with circles, added by the owner). Also built: **circles** (+ Add Element → Circle). Slides name pictures; the output engine reads them from the database, never over the connection.
+   - Built: the editor's **+ Add Element → Image**; the `media` crate (conversion); pictures in the renderer; database schema 7. Slides name pictures; the output engine reads them from the database, never over the connection.
+   - Added by the owner while testing: smooth dragging (no redraw while an element moves), **Shift** while resizing keeps the shape, pictures **dropped** on the Edit tab go onto the slide, **Width and Height** fields with a **shape lock** (on by default; it also keeps the shape when dragging handles, and the fields follow a resize live), **circles** (+ Add Element → Circle), and the Add Element menu sorted into shapes (Rectangle, Circle) and content (Text Box, Image).
    - Still to do in this part: measure slides with large pictures against the performance budgets.
 2. **Props (overlays):** like ProPresenter's props, ready-made overlays that can be thrown on screen and taken off quickly, over whatever is showing.
-   - Built (ADR-0024, ADR-0025): the **Overlays tab** between Edit and Settings, laid out like the Edit tab, with Props, Themes and Screens in its left sidebar (screens say "coming soon"). **+** adds a prop: one slide, edited with the same editor and toolbar, with its own name and aspect ratio, kept in the library database.
+   - Built (ADR-0024, ADR-0025): the **Overlays tab** (⌘3) between Edit and Settings, laid out like the Edit tab, with Props, Themes and Screens in its left sidebar (screens say "coming soon"). **+** adds a prop: one slide, edited with the same editor and toolbar, with its own name and aspect ratio, kept in the library database (schema 8).
+   - Built (ADR-0028): right-click a prop to **Copy, Paste, Duplicate** or delete it. Props and themes stay separate: a prop pastes only into Props.
    - Putting props on screen (over whatever is showing) is designed in **Phase 11 (Macros)**, as the owner decided.
 3. **Import themes:** the user creates the format their `.txt` files and PowerPoints are imported as (how imported slides look), and imports use it.
    - Built (ADR-0025): themes are made in the Overlays tab's **Themes** list exactly like props (one slide, name, aspect ratio, kept in the library database, schema 9).
-   - Built (ADR-0026): a theme's text box can **receive text input from import**, holding a set number of lines (one box per theme). Importing `.txt` songs asks which theme to use (or none); each slide copies the theme with the song's lines in that box. Format and protocol 8.
+   - Built (ADR-0026): a theme's text box can **receive text input from import** (its **Config** section), holding a set number of **Lines**. Only one box per theme can, and pasting or duplicating it never makes a second one (ADR-0028). Each imported slide copies the theme with the song's lines in that box, in its style.
+   - Built (ADR-0027): the import box shows **"Text" once per line** and can't be typed into. Settings → Deck **Lines per slide is removed**: the theme's box decides (2 lines with no theme). Importing `.txt` songs offers the themes in a **dropdown** (No theme first) with a **preview** of a middle slide in the chosen theme.
+   - Built (ADR-0028): themes can be copied, pasted and duplicated like props (only within Themes).
 4. **PowerPoint import:** `.pptx` files become decks (replacing the "PowerPoint… (coming soon)" menu placeholder).
 5. **Per-screen looks:** customize what each projector or screen shows: a custom view for the front projector, the back projector, a lobby TV, and so on.
+
+**Also built in this phase:** **Autosize Min and Max** sizes for text boxes (ADR-0028). Versions now: `.opp`/`.opd`/`.oplib` **format 9**, **protocol 9**, database **schema 9**.
 
 **Out of scope:** Video and animated GIF playback (Phase 9), live cameras, background pictures behind slides (pictures are elements), gradient backgrounds and text shadows/outlines (Future unless the owner adds them), HEIC on Windows and Linux (Future).
 
 **Done when**
 - [ ] Pictures can be added to slides (converted to WebP, or kept as SVG or animated GIF, without metadata), saved in files and the library, removed from the database when unused, and shown on screen; slides with pictures still meet all performance budgets
-- [ ] Props can be made and edited in the Overlays tab, kept in the library (putting them on screen moves to Phase 11)
-- [ ] Text and PowerPoint imports follow an import theme the user made
+- [x] Props can be made and edited in the Overlays tab, kept in the library (putting them on screen moves to Phase 11)
+- [ ] Text and PowerPoint imports follow an import theme the user made (`.txt` imports do; PowerPoint comes with part 4)
 - [ ] PowerPoint files import as decks
 - [ ] Each screen can show its own look
 - [ ] Tagged `v0.8.0`
