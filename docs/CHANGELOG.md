@@ -12,7 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Videos are stored as H.264 MP4** (ADR-0038): H.264 videos are rewritten into MP4 without metadata; others are converted with the computer's own encoder, shrunk to 4K. They convert one at a time in the background while you keep working, with a **progress bar** beside the output's status (hover for details). Adding the same video again doesn't convert it twice.
 - **Output status:** a green dot and "Output connected" while the output shows on a display; a red dot and "Output disconnected" when it shows on none.
 - **The video folder** (ADR-0040): videos are never deleted on their own (a saved playlist may still use one); **Settings → Video** shows the folder's size, opens it and purges it. After a crash, leftovers are tidied away at startup and unfinished conversions start again. A live video keeps playing its original copy until its slide leaves the screen; the converted video is used from then on.
-- **Settings → Debug:** show the output's frame times (draw time and frames per second) on every display.
+- **Settings → Debug:** show the output's frame times (draw time and frames per second) on every display, also while a video plays.
+- **Loop** for videos: the editor's VIDEO section (with only videos selected) makes them start again at their end, for motion backgrounds; it takes effect on a live video at once.
 
 ### Changed — Phase 9
 - **`.opp`/`.oplib`/`.opd` format 11, protocol version 14, database schema 15** (videos).

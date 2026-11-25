@@ -87,6 +87,10 @@ export global Editor {
     // "Multiple") and the lock that keeps each one's shape (on until
     // turned off).
     in property <bool> size-shown;
+    // Only videos are selected: the VIDEO section, with Loop (all loop).
+    in property <bool> video-shown;
+    in-out property <bool> video-looping;
+    callback set-video-looping(bool);
     // What the Delete button names for one element ("text box", "circle"…).
     in property <string> selected-name;
     // False when only circles are selected: they have no corners.
@@ -1965,6 +1969,27 @@ export component SlideEditor inherits Rectangle {
                                         apply(text) => { Editor.set-autosize-limit-text(1, text); }
                                         step(step) => { Editor.step-autosize-limit(1, step); }
                                     }
+                                }
+                            }
+                        }
+
+                        // ----- video (ADR-0037) -----
+                        if Editor.video-shown: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "VIDEO";
+                                CheckBox {
+                                    text: "Loop";
+                                    checked <=> Editor.video-looping;
+                                    toggled => { Editor.set-video-looping(self.checked); }
+                                }
+                                Text {
+                                    text: Editor.video-looping
+                                        ? "Starts again at the end, for motion backgrounds."
+                                        : "Plays once, then its last frame stays.";
+                                    color: Theme.muted-text;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
                                 }
                             }
                         }

@@ -155,6 +155,9 @@ struct Output {
     showing: Option<Content>,
     /// True if the last frame drawn was part of a crossfade.
     animating: bool,
+    /// True if the last frame drawn was part of a crossfade or a playing
+    /// video (for the overlay's frames per second).
+    moving: bool,
     /// True if a frame was skipped because the window wasn't visible, so it
     /// must be drawn when the window becomes visible.
     missed_frame: bool,
@@ -997,6 +1000,7 @@ impl Running {
             surface,
             showing: None,
             animating: false,
+            moving: false,
             missed_frame: false,
             pointer_until: None,
             pointer_position: None,
@@ -1302,12 +1306,14 @@ impl Running {
             return;
         };
         // The same video keeps playing, even from its old copy if it was
-        // converted meanwhile: never a switch on screen (ADR-0040).
-        if self
-            .playing
-            .as_ref()
-            .is_some_and(|playing| playing.media == media)
+        // converted meanwhile: never a switch on screen (ADR-0040). Only
+        // its Loop setting follows the slide.
+        if let Some(playing) = &self.playing
+            && playing.media == media
         {
+            if let Some(player) = &playing.player {
+                player.set_looping(looping);
+            }
             return;
         }
         let Some(gpu) = &self.gpu else {
@@ -1607,11 +1613,14 @@ impl Running {
         let outcome = output.surface.draw(gpu, amount);
         let finished = Instant::now();
         let animating = amount < 1.0;
+        // A playing video draws frame after frame too: they count towards
+        // the overlay's frames per second like a fade's.
+        let moving = animating || output.composer.is_some();
 
         if let FrameOutcome::Presented { waited } = outcome {
             if let Some(stats) = &mut output.stats {
                 let work = (finished - now).saturating_sub(waited);
-                stats.record(finished, work, output.animating);
+                stats.record(finished, work, output.moving);
             }
             if !self.startup_logged && matches!(output.showing, Some(Content::Slide { .. })) {
                 self.startup_logged = true;
@@ -1632,6 +1641,7 @@ impl Running {
             }
         }
         output.animating = animating;
+        output.moving = moving;
     }
 
     /// The OS says a window became visible: draw the frame it missed.

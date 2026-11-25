@@ -45,6 +45,8 @@ impl Frame {
 /// One playing video. Dropping it stops the video and its sound.
 pub struct Player {
     pipeline: gst::Element,
+    /// Start again at the end; can change while it plays.
+    looping: Arc<AtomicBool>,
     latest: Arc<Mutex<Option<gst::Sample>>>,
     stop: Arc<AtomicBool>,
     watcher: Option<JoinHandle<()>>,
@@ -98,6 +100,8 @@ impl Player {
 
         // Ends and errors arrive on the bus; a small thread watches it.
         let stop = Arc::new(AtomicBool::new(false));
+        let looping = Arc::new(AtomicBool::new(looping));
+        let looping_now = looping.clone();
         let bus = pipeline.bus().context("the player has no bus")?;
         let watched = pipeline.downgrade();
         let stopping = stop.clone();
@@ -109,7 +113,7 @@ impl Player {
                         continue;
                     };
                     match message.view() {
-                        gst::MessageView::Eos(_) if looping => {
+                        gst::MessageView::Eos(_) if looping_now.load(Ordering::Relaxed) => {
                             if let Some(pipeline) = watched.upgrade()
                                 && let Err(error) = pipeline.seek_simple(
                                     gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT,
@@ -139,10 +143,16 @@ impl Player {
             .context("couldn't start watching the video")?;
         Ok(Self {
             pipeline,
+            looping,
             latest,
             stop,
             watcher: Some(watcher),
         })
+    }
+
+    /// Turns looping on or off while it plays (the editor's Loop box).
+    pub fn set_looping(&self, looping: bool) {
+        self.looping.store(looping, Ordering::Relaxed);
     }
 
     /// The newest picture, if one arrived since the last call.

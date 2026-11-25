@@ -1133,6 +1133,27 @@ impl Controller {
             .is_none_or(|ui| ui.global::<Editor>().get_size_locked())
     }
 
+    /// The VIDEO section's Loop box: every selected video starts again at
+    /// its end (or plays once).
+    pub fn editor_set_video_looping(&mut self, looping: bool) {
+        let selected = self.editor.selected.clone();
+        let mut changed = false;
+        if let Some(slide) = self.editor_slide_mut() {
+            for index in selected {
+                if let Some(Element::Video(video)) = slide.elements.get_mut(index)
+                    && video.looping != looping
+                {
+                    video.looping = looping;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.editor_slide_changed(true);
+        }
+        self.show_editor_toolbar();
+    }
+
     /// A screen's Config section → Text (ADR-0035): 0 the box's own text,
     /// 1 the current slide's, 2 the previous slide's, 3 the next slide's.
     /// A box showing a slide's text says which in the editor and can't be
@@ -1882,6 +1903,19 @@ impl Controller {
                 Some(model::TextSource::PreviousSlide) => 2,
                 Some(model::TextSource::NextSlide) => 3,
             });
+        }
+        // Only videos: the VIDEO section, Loop ticked if they all loop.
+        let videos: Vec<&model::VideoBox> = selected
+            .iter()
+            .filter_map(|(_, element)| match element {
+                Element::Video(video) => Some(video),
+                _ => None,
+            })
+            .collect();
+        let video_shown = !videos.is_empty() && videos.len() == selected.len();
+        editor.set_video_shown(video_shown);
+        if video_shown {
+            editor.set_video_looping(videos.iter().all(|video| video.looping));
         }
         // What the Delete button names.
         editor.set_selected_name(
