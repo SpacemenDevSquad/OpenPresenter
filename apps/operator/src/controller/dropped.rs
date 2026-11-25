@@ -18,6 +18,8 @@ use std::path::{Path, PathBuf};
 
 /// The Edit tab's number in the window's tab bar.
 const EDIT_TAB: i32 = 1;
+/// The Props tab (it edits props with the same editor).
+const PROPS_TAB: i32 = 2;
 
 /// What a dropped file is.
 #[derive(Debug, PartialEq, Eq)]
@@ -103,13 +105,13 @@ impl Controller {
             let editing = self
                 .ui
                 .upgrade()
-                .is_some_and(|ui| ui.get_current_tab() == EDIT_TAB);
+                .is_some_and(|ui| matches!(ui.get_current_tab(), EDIT_TAB | PROPS_TAB));
             if editing && self.editor_current_slide().is_some() {
                 self.editor_add_pictures(pictures);
             } else {
                 show_error(
                     "Pictures go on slides",
-                    "Drop them on a slide in the Edit tab.",
+                    "Drop them on a slide in the Edit tab, or on a prop in the Props tab.",
                 );
             }
         }

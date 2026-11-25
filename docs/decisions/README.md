@@ -43,3 +43,4 @@ Write an ADR when you:
 | [0021](0021-shared-fonts-folder.md) | One shared fonts folder | Accepted |
 | [0022](0022-song-aware-text-import.md) | A song-aware text import (SongSelect lyrics) | Accepted |
 | [0023](0023-images.md) | Pictures: three stored kinds, kept in the database, cleaned up | Accepted |
+| [0024](0024-props.md) | Props: one-slide overlays edited in a Props tab, kept in the database | Accepted |

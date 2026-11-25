@@ -9,7 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added — Phase 8: Images, props, themes, PowerPoint and screens (in progress)
 - **Pictures on slides** (ADR-0023): + Add Element → Image… adds a picture (PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG; HEIC on macOS). Pictures are stored as WebP (lossy quality 85, or lossless when smaller), animated GIF (shown still until Phase 9) or SVG, without metadata, and shrunk to fit 4K. They travel inside `.opp`, `.opd` and `.oplib` files and live in the library database only while something uses them.
 
-- **Circles:** + Add Element → Circle adds a circle (stretch it into an oval) with the same fill and outline settings as a rectangle. The Add Element menu lists shapes (Rectangle, Circle), then content (Text Box, Image…).
+- **Props tab** (ADR-0024), between Edit and Settings (⌘3): make **props**, ready-made overlays such as a logo or a lower third. Its left sidebar has Props, Themes and Screens (themes and screens are coming soon); **+** adds a prop, which is one slide edited with the same editor and toolbar as the Edit tab, with a Name field in place of the deck settings. Props are kept in the library database. Putting them on screen comes next.
+- **Circles:** + Add Element → Circle adds a circle (stretch it into an oval) with the same fill and outline settings as a rectangle. The Add Element menu lists shapes (Rectangle, Circle), then content (Text Box, Image).
 - **Size fields:** with pictures or shapes selected, the toolbar's Size section has Width and Height and a small lock beside its title (on by default) that keeps each one's shape when one side is typed or stepped, and when it is resized with its handles (as if Shift were held). The fields follow along while a handle is dragged.
 - **Smoother editing:** a dragged element moves with the mouse without redrawing the slide (no more lag behind its frame). **Shift** while resizing keeps an element's shape. **Pictures dropped** on the Edit tab go onto the slide. An unsupported dropped file just says "Unsupported file type".
 
@@ -17,7 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - With the Size lock on, stepping a wide rectangle's width now changes its height too (each step rounded from the last, so the height never moved).
 
 ### Changed — Phase 8
-- **`.opp`/`.oplib`/`.opd` format 7, protocol version 7, database schema 7** (pictures, then circles). Older files aren't converted before 1.0; the library is upgraded in place.
+- **`.opp`/`.oplib`/`.opd` format 7, protocol version 7, database schema 8** (pictures, then circles and props). Older files aren't converted before 1.0; the library is upgraded in place.
 - Phase 8 is re-planned by the owner: images, props (overlays), import themes, PowerPoint import, and per-screen looks.
 
 ## [0.7.0] — 2026-11-24 — Phase 7: Text import (pre-release)

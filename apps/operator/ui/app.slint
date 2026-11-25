@@ -1,10 +1,12 @@
 // OpenPresenter operator window (ADR-0005, ADR-0007, ADR-0008).
 //
-// Three tabs:
+// Four tabs:
 //   Show      the library sidebar (left, collapsible), slide previews (click
 //             or keys to go live), and a right sidebar with an output
 //             preview and a Macros area.
 //   Edit      the slide editor (editor.slint, ADR-0009).
+//   Props     props, themes and screens, edited with the same slide editor
+//             (ADR-0024; themes and screens are coming soon).
 //   Settings  categories in a left sidebar: Displays (added displays, with
 //             "Add display…", a red ring on hover and a 15 s confirmation)
 //             and Library (categories, clear, export and import).
@@ -17,9 +19,9 @@ import { LibrarySidebar, LibraryRow, PlaylistRow } from "library.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
-import { SlideEditor, Editor, EditorElement, SelectionRect } from "editor.slint";
+import { SlideEditor, Editor, EditorElement, SelectionRect, PropData } from "editor.slint";
 
-export { LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect }
+export { LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, PropData }
 
 export struct DisplayData {
     label: string,
@@ -377,9 +379,14 @@ export component AppWindow inherits Window {
                 activated => { root.current-tab = 1; }
             }
             MenuItem {
-                title: "Settings";
+                title: "Props";
                 shortcut: @keys(Control + "3");
                 activated => { root.current-tab = 2; }
+            }
+            MenuItem {
+                title: "Settings";
+                shortcut: @keys(Control + "4");
+                activated => { root.current-tab = 3; }
             }
             MenuSeparator {}
             MenuItem {
@@ -499,9 +506,15 @@ export component AppWindow inherits Window {
                     }
                     TabButton {
                         width: 104px;
-                        text: "Settings";
+                        text: "Props";
                         active: root.current-tab == 2;
                         clicked => { root.current-tab = 2; }
+                    }
+                    TabButton {
+                        width: 104px;
+                        text: "Settings";
+                        active: root.current-tab == 3;
+                        clicked => { root.current-tab = 3; }
                     }
                 }
                 HorizontalLayout {
@@ -896,8 +909,13 @@ export component AppWindow inherits Window {
                 items: root.items;
             }
 
+            // ----- Props (ADR-0024) -----
+            if root.current-tab == 2: SlideEditor {
+                props-mode: true;
+            }
+
             // ----- Settings -----
-            if root.current-tab == 2: HorizontalLayout {
+            if root.current-tab == 3: HorizontalLayout {
                 // category sidebar (left)
                 Rectangle {
                     width: 200px;

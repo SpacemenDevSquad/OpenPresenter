@@ -42,7 +42,7 @@ mod ui {
 }
 use ui::{
     AppWindow, CategoryRow, ConnectionState, DisplayData, Editor, EditorElement, ItemData,
-    LibraryRow, PlaylistRow, SelectionRect, SlideData,
+    LibraryRow, PlaylistRow, PropData, SelectionRect, SlideData,
 };
 
 use anyhow::Context;
@@ -367,7 +367,11 @@ fn wire_editor(ui: &AppWindow) {
         usize::try_from(value).unwrap_or_default()
     }
     let editor = ui.global::<Editor>();
-    editor.on_opened(|| with_controller(|c| c.editor_opened()));
+    editor.on_opened(|props| with_controller(|c| c.editor_opened(props)));
+    editor.on_add_prop(|| with_controller(|c| c.add_prop()));
+    editor.on_select_prop(|prop| with_controller(|c| c.select_prop(index(prop))));
+    editor.on_delete_prop(|prop| with_controller(|c| c.delete_prop(index(prop))));
+    editor.on_rename_prop(|name| with_controller(|c| c.rename_prop(&name)));
     editor.on_select_slide(|slide| with_controller(|c| c.editor_select_slide(index(slide))));
     editor.on_cut(|| with_controller(|c| c.editor_cut()));
     editor.on_copy(|| with_controller(|c| c.editor_copy()));

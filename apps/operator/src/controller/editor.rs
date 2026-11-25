@@ -83,6 +83,12 @@ pub(super) struct EditorState {
     /// The library deck being edited (`None`: the presentation). When this
     /// changes, editing starts again at the first slide.
     source: Option<database::DeckId>,
+    /// True since the Props tab was opened (until the Edit tab is): the
+    /// editor edits the selected prop's slide instead (ADR-0024).
+    props_mode: bool,
+    /// The Edit tab's slide while the Props tab uses the editor, to go
+    /// back to.
+    edit_slide: Option<usize>,
     /// The selected elements, in order (several with ⌘-click, Shift-click
     /// or by dragging a box around them).
     selected: Vec<usize>,
@@ -147,11 +153,16 @@ enum SizeTarget {
     Boxes(Vec<usize>),
 }
 
+/// The Props tab's number in the window's tab bar.
+const PROPS_TAB: i32 = 2;
+
 impl Default for EditorState {
     fn default() -> Self {
         Self {
             slide: None,
             source: None,
+            props_mode: false,
+            edit_slide: None,
             selected: Vec::new(),
             typing: None,
             caret: (0, 0),
@@ -178,9 +189,25 @@ impl Controller {
     // From the UI
     // ---------------------------------------------------------------------
 
-    /// The Edit tab was opened. Starts listing fonts and their weights
+    /// The Edit tab (`props` false) or the Props tab (true) was opened:
+    /// they share the editor. Starts listing fonts and their weights
     /// (once).
-    pub fn editor_opened(&mut self) {
+    pub fn editor_opened(&mut self, props: bool) {
+        if props != self.editor.props_mode {
+            self.end_typing();
+            self.editor.props_mode = props;
+            self.editor.slide = if props {
+                self.editor.edit_slide = self.editor.slide;
+                None
+            } else {
+                self.editor.edit_slide.take()
+            };
+            self.editor.selected.clear();
+            self.editor.typing = None;
+        }
+        if props {
+            self.props_opened();
+        }
         if self.editor.font_families.is_none() && !self.editor.loading_fonts {
             self.editor.loading_fonts = true;
             let started = std::time::Instant::now();
@@ -235,8 +262,34 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
+    /// Another prop is being edited (or none): starts again with nothing
+    /// selected.
+    pub(super) fn editor_prop_changed(&mut self) {
+        if !self.editor.props_mode {
+            return;
+        }
+        self.end_typing();
+        self.editor.selected.clear();
+        self.editor.typing = None;
+        self.editor.slide = None;
+        self.editor_refresh();
+    }
+
+    /// True while the Props tab is open (the menus' Undo and Delete then
+    /// act on the prop).
+    pub(super) fn editing_props(&self) -> bool {
+        self.editor.props_mode
+            && self
+                .ui
+                .upgrade()
+                .is_some_and(|ui| ui.get_current_tab() == PROPS_TAB)
+    }
+
     /// A slide was clicked in the editor's list.
     pub fn editor_select_slide(&mut self, index: usize) {
+        if self.editor.props_mode {
+            return;
+        }
         self.end_typing();
         self.editor.slide = Some(index);
         self.editor.selected.clear();
@@ -1089,6 +1142,14 @@ impl Controller {
     /// What is being edited may have changed (the grid was rebuilt): checks
     /// the slide and selection still exist and shows everything again.
     pub(super) fn editor_refresh(&mut self) {
+        if self.editor.props_mode {
+            self.editor.slide = self.current_prop().map(|_| 0);
+            self.editor_show_all(self.current_prop().map_or_else(
+                || "No prop yet: add one with +.".to_string(),
+                |prop| format!("Prop: {}. Changes are saved straight away.", prop.name),
+            ));
+            return;
+        }
         let source = self.viewing.as_ref().map(|(id, _)| *id);
         if source != self.editor.source {
             self.editor.source = source;
@@ -1102,11 +1163,6 @@ impl Controller {
             (_, None) => Some(0),
             (_, Some(slide)) => Some(slide.min(count - 1)),
         };
-        let element_count = self.editor_slide().map_or(0, |slide| slide.elements.len());
-        self.editor.selected.retain(|index| *index < element_count);
-        self.editor.typing = self.editor.typing.filter(|index| *index < element_count);
-
-        let size = self.editor_slide_size();
         let title = match &self.viewing {
             Some((_, deck)) => format!(
                 "Library deck: {}. Changes are saved to the library.",
@@ -1114,6 +1170,17 @@ impl Controller {
             ),
             None => format!("Presentation: {}", self.file_display_name()),
         };
+        self.editor_show_all(title);
+    }
+
+    /// Checks the selection still exists and shows everything again, with
+    /// `title` saying what is being edited.
+    fn editor_show_all(&mut self, title: String) {
+        let element_count = self.editor_slide().map_or(0, |slide| slide.elements.len());
+        self.editor.selected.retain(|index| *index < element_count);
+        self.editor.typing = self.editor.typing.filter(|index| *index < element_count);
+
+        let size = self.editor_slide_size();
         if let Some(ui) = self.ui.upgrade() {
             let editor = ui.global::<Editor>();
             editor.set_title(title.into());
@@ -1153,6 +1220,10 @@ impl Controller {
     /// deck to the database; the presentation is marked unsaved and sent to
     /// the output engine.
     fn save_edits(&mut self) {
+        if self.editor.props_mode {
+            self.save_prop();
+            return;
+        }
         match &self.viewing {
             Some(_) => self.save_viewed_deck(),
             None => {
@@ -1216,6 +1287,10 @@ impl Controller {
     /// Copies the edited slide into the grid and asks for its thumbnail
     /// (and the output preview, if it's live).
     fn update_edited_thumbnail(&mut self) {
+        // A prop's thumbnail is redrawn when it is saved.
+        if self.editor.props_mode {
+            return;
+        }
         let Some(index) = self.editor.slide else {
             return;
         };
@@ -1774,6 +1849,9 @@ impl Controller {
     /// The slide being edited.
     fn editor_slide(&self) -> Option<&Slide> {
         let index = self.editor.slide?;
+        if self.editor.props_mode {
+            return self.current_prop().map(|prop| &prop.slide);
+        }
         match &self.viewing {
             Some((_, deck)) => deck.slides.get(index),
             None => self.presentation.slides().nth(index),
@@ -1782,6 +1860,9 @@ impl Controller {
 
     fn editor_slide_mut(&mut self) -> Option<&mut Slide> {
         let index = self.editor.slide?;
+        if self.editor.props_mode {
+            return self.current_prop_mut().map(|prop| &mut prop.slide);
+        }
         match &mut self.viewing {
             Some((_, deck)) => deck.slides.get_mut(index),
             None => self
@@ -1795,6 +1876,12 @@ impl Controller {
 
     /// The size of the edited slide's deck.
     fn editor_slide_size(&self) -> SlideSize {
+        if self.editor.props_mode {
+            return self
+                .current_prop()
+                .map(|prop| prop.slide_size)
+                .unwrap_or_default();
+        }
         match &self.viewing {
             Some((_, deck)) => deck.slide_size,
             None => self
@@ -1813,6 +1900,10 @@ impl Controller {
 
     /// The edited deck's slides, slide size and fade time, to change them.
     fn editor_deck_mut(&mut self) -> Option<(&mut Vec<Slide>, &mut SlideSize, &mut Option<u32>)> {
+        // A prop has no deck (its toolbar has no Deck tab).
+        if self.editor.props_mode {
+            return None;
+        }
         let item = self.editor_deck_index();
         match &mut self.viewing {
             Some((_, deck)) => Some((&mut deck.slides, &mut deck.slide_size, &mut deck.fade_ms)),

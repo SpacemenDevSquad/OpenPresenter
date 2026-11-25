@@ -1,4 +1,6 @@
-// The slide editor: the Edit tab (ADR-0009).
+// The slide editor: the Edit tab (ADR-0009), and the Props tab, which
+// uses it to edit props (ADR-0024): there the left sidebar lists props
+// (with Themes and Screens to come) instead of slides.
 //
 //   left    every slide of what is being edited (the presentation, or the
 //           library deck opened from the library); click one to edit it
@@ -19,6 +21,13 @@ import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
 
+
+// A prop in the Props tab's list.
+export struct PropData {
+    name: string,
+    thumbnail: image,
+    has-thumbnail: bool,
+}
 
 // Part of the selection while typing, in slide pixels.
 export struct SelectionRect {
@@ -94,6 +103,17 @@ export global Editor {
     in property <string> mixed-note;
     // The toolbar's tab: 0 Deck, 1 Slide.
     in-out property <int> toolbar-tab: 1;
+    // ----- the Props tab (ADR-0024) -----
+    in property <[PropData]> props;
+    // The prop being edited (-1: none).
+    in property <int> current-prop: -1;
+    in-out property <string> prop-name;
+    // The left sidebar's tab: 0 Props, 1 Themes, 2 Screens.
+    in-out property <int> props-section: 0;
+    callback add-prop();
+    callback select-prop(int);
+    callback delete-prop(int);
+    callback rename-prop(string);
     // The edited deck (the Deck tab).
     in property <string> deck-title;
     // Its fade time in seconds, as text.
@@ -153,7 +173,8 @@ export global Editor {
     // slide), false when the slide itself was (they act on the element).
     in-out property <bool> slides-focused;
 
-    callback opened();
+    // The Edit tab (false) or the Props tab (true) was opened.
+    callback opened(bool);
     callback select-slide(int);
     // ⌘C, ⌘V, ⌘D and Delete: on the selected element or the slide.
     callback cut();
@@ -614,8 +635,152 @@ component FontPicker inherits Rectangle {
     }
 }
 
+// A prop in the Props tab's list: its picture and name. Right-click to
+// delete it.
+component PropCard inherits VerticalLayout {
+    in property <PropData> prop;
+    in property <bool> selected;
+    callback clicked();
+    callback delete();
+    spacing: 4px;
+    ContextMenuArea {
+        height: self.width * 9 / 16;
+        Menu {
+            MenuItem {
+                title: "Delete Prop";
+                activated => { root.delete(); }
+            }
+        }
+        Rectangle {
+            background: black;
+            border-radius: 5px;
+            border-width: root.selected ? 3px : touch.has-hover ? 2px : 1px;
+            border-color: root.selected || touch.has-hover ? Theme.accent-violet : Theme.line;
+            clip: true;
+            if root.prop.has-thumbnail: Image {
+                x: 2px;
+                y: 2px;
+                width: parent.width - 4px;
+                height: parent.height - 4px;
+                source: root.prop.thumbnail;
+                image-fit: contain;
+            }
+            touch := TouchArea { clicked => { root.clicked(); } }
+        }
+    }
+    Text {
+        text: root.prop.name;
+        color: root.selected ? Theme.text : Theme.muted-text;
+        font-weight: root.selected ? 700 : 400;
+        overflow: elide;
+    }
+}
+
+// The Props tab's left sidebar: Props, Themes and Screens.
+component PropsSidebar inherits Rectangle {
+    callback refocus();
+    background: Theme.surface;
+    VerticalLayout {
+        // Props | Themes | Screens tabs on their line.
+        Rectangle {
+            height: 14px + 28px + 3px;
+            TabLine {
+                y: parent.height - self.height;
+            }
+            HorizontalLayout {
+                x: 8px;
+                width: parent.width - 16px;
+                y: parent.height - self.height;
+                height: 28px + 3px;
+                spacing: 3px;
+                TabButton {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    tab-height: 28px;
+                    font-size: 12px;
+                    text: "Props";
+                    active: Editor.props-section == 0;
+                    clicked => { Editor.props-section = 0; }
+                }
+                TabButton {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    tab-height: 28px;
+                    font-size: 12px;
+                    text: "Themes";
+                    active: Editor.props-section == 1;
+                    clicked => { Editor.props-section = 1; }
+                }
+                TabButton {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    tab-height: 28px;
+                    font-size: 12px;
+                    text: "Screens";
+                    active: Editor.props-section == 2;
+                    clicked => { Editor.props-section = 2; }
+                }
+            }
+        }
+        if Editor.props-section == 0: VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            HorizontalLayout {
+                SectionTitle {
+                    text: "PROPS";
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                IconButton {
+                    icon: "+";
+                    tooltip: "Add Prop";
+                    clicked => {
+                        Editor.add-prop();
+                        root.refocus();
+                    }
+                }
+            }
+            if Editor.props.length == 0: Text {
+                text: "Props are overlays, such as a logo or a lower third, shown over whatever is on screen. Add one with +.";
+                color: Theme.muted-text;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            ScrollView {
+                VerticalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    for prop[index] in Editor.props: PropCard {
+                        prop: prop;
+                        selected: index == Editor.current-prop;
+                        clicked => {
+                            Editor.select-prop(index);
+                            root.refocus();
+                        }
+                        delete => { Editor.delete-prop(index); }
+                    }
+                }
+            }
+        }
+        if Editor.props-section != 0: VerticalLayout {
+            padding: 12px;
+            alignment: start;
+            Text {
+                text: Editor.props-section == 1
+                    ? "Themes are coming soon: how imported songs and PowerPoints look."
+                    : "Screens are coming soon: what each projector and screen shows.";
+                color: Theme.muted-text;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
 export component SlideEditor inherits Rectangle {
     in property <[ItemData]> items;
+    // The Props tab: the left sidebar lists props, and the toolbar has no
+    // Deck tab or slide label (ADR-0024).
+    in property <bool> props-mode;
     // While a slide in the list is dragged: its number (else -1), the
     // pointer's height (window coordinates) and where it would land.
     property <int> dragging: -1;
@@ -623,11 +788,16 @@ export component SlideEditor inherits Rectangle {
     property <int> drop-item: -1;
     property <int> drop-slot: -1;
     background: Theme.background;
-    init => { Editor.opened(); }
+    init => { Editor.opened(root.props-mode); }
 
     HorizontalLayout {
-        // ----- slide list (left) -----
-        Rectangle {
+        // ----- props, themes and screens (left, Props tab) -----
+        if root.props-mode: PropsSidebar {
+            width: 220px;
+            refocus => { keys.focus(); }
+        }
+        // ----- slide list (left, Edit tab) -----
+        if !root.props-mode: Rectangle {
             width: 220px;
             background: Theme.surface;
             VerticalLayout {
@@ -1191,8 +1361,9 @@ export component SlideEditor inherits Rectangle {
             width: 300px;
             background: Theme.surface;
             VerticalLayout {
-                // Deck | Slide tabs on their line.
-                Rectangle {
+                // Deck | Slide tabs on their line (a prop has no deck).
+                if root.props-mode: Rectangle { height: 14px; }
+                if !root.props-mode: Rectangle {
                     height: 14px + 28px + 3px;
                     TabLine {
                         y: parent.height - self.height;
@@ -1223,7 +1394,7 @@ export component SlideEditor inherits Rectangle {
                 }
 
                 // ----- Deck tab: settings for the whole deck -----
-                if Editor.toolbar-tab == 0: VerticalLayout {
+                if Editor.toolbar-tab == 0 && !root.props-mode: VerticalLayout {
                     padding-left: 16px;
                     padding-right: 16px;
                     alignment: start;
@@ -1318,7 +1489,7 @@ export component SlideEditor inherits Rectangle {
                 }
 
                 // ----- Slide tab: adding and changing elements -----
-                if Editor.toolbar-tab == 1: ScrollView {
+                if Editor.toolbar-tab == 1 || root.props-mode: ScrollView {
                     vertical-stretch: 1;
                     // Never wider than the toolbar: no sideways scrolling.
                     content-width: self.visible-width;
@@ -1327,8 +1498,25 @@ export component SlideEditor inherits Rectangle {
                         padding-right: 16px;
                         alignment: start;
 
+                        // ----- the prop's name (Props tab) -----
+                        if root.props-mode && Editor.current-prop >= 0: VerticalLayout {
+                            Section {
+                                title: "PROP";
+                                FieldRow {
+                                    label: "Name";
+                                    LabelField {
+                                        text <=> Editor.prop-name;
+                                        // Applied on Enter or when the field is left.
+                                        accepted(text) => { Editor.rename-prop(text); }
+                                        left(text) => { Editor.rename-prop(text); }
+                                    }
+                                }
+                            }
+                            Divider { }
+                            Rectangle { height: 16px; }
+                        }
                         // ----- this slide's section label -----
-                        if Editor.current-slide >= 0: VerticalLayout {
+                        if Editor.current-slide >= 0 && !root.props-mode: VerticalLayout {
                             Section {
                                 title: "SLIDE LABEL";
                                 FieldRow {
@@ -1375,7 +1563,7 @@ export component SlideEditor inherits Rectangle {
                                     activated => { Editor.add-element(0); }
                                 }
                                 MenuItem {
-                                    title: "Image…";
+                                    title: "Image";
                                     activated => { Editor.add-element(2); }
                                 }
                             }

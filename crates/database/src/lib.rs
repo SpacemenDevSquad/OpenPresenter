@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 7, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 8, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -34,11 +34,15 @@
 //! - 7: pictures (ADR-0023): an `images` table (written by the operator,
 //!   read by the output engine) and `deck_images`, which pictures each
 //!   library deck uses, so unused pictures can be removed.
+//! - 8: props (ADR-0024): a `props` table (written by the operator) and
+//!   `prop_images`, which pictures each prop uses, so they are kept.
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
 
-use model::{DeckInfo, ImageId, ImageKind, LibraryDeck, Slide, SlideSize, StoredImage, title_key};
+use model::{
+    DeckInfo, ImageId, ImageKind, LibraryDeck, Prop, Slide, SlideSize, StoredImage, title_key,
+};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -47,7 +51,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 7;
+pub const SCHEMA_VERSION: u32 = 8;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -122,6 +126,9 @@ fn settings_folder() -> Option<PathBuf> {
 
 /// A deck's row id.
 pub type DeckId = i64;
+
+/// A prop's row id.
+pub type PropId = i64;
 
 /// A category's row id.
 pub type CategoryId = i64;
@@ -293,6 +300,26 @@ impl Database {
                      PRIMARY KEY (deck_id, image_id)
                  );
                  PRAGMA user_version = 7;
+                 COMMIT;",
+            )?;
+        }
+        if version < 8 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 CREATE TABLE props (
+                     id INTEGER PRIMARY KEY,
+                     position INTEGER NOT NULL,
+                     name TEXT NOT NULL,
+                     slide_width INTEGER NOT NULL,
+                     slide_height INTEGER NOT NULL,
+                     slide TEXT NOT NULL
+                 );
+                 CREATE TABLE prop_images (
+                     prop_id INTEGER NOT NULL REFERENCES props(id) ON DELETE CASCADE,
+                     image_id TEXT NOT NULL,
+                     PRIMARY KEY (prop_id, image_id)
+                 );
+                 PRAGMA user_version = 8;
                  COMMIT;",
             )?;
         }
@@ -872,6 +899,90 @@ impl Database {
         Ok(model::Library { categories, decks })
     }
 
+    /// Every prop, in the order they are listed (ADR-0024).
+    pub fn props(&self) -> Result<Vec<(PropId, Prop)>, DbError> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, name, slide_width, slide_height, slide FROM props ORDER BY position, id",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, PropId>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, u32>(2)?,
+                row.get::<_, u32>(3)?,
+                row.get::<_, String>(4)?,
+            ))
+        })?;
+        let mut props = Vec::new();
+        for row in rows {
+            let (id, name, width, height, slide) = row?;
+            props.push((
+                id,
+                Prop {
+                    name,
+                    slide_size: SlideSize { width, height },
+                    slide: serde_json::from_str(&slide)?,
+                },
+            ));
+        }
+        Ok(props)
+    }
+
+    /// Adds a prop at the end of the list.
+    pub fn add_prop(&self, prop: &Prop) -> Result<PropId, DbError> {
+        self.connection.execute(
+            "INSERT INTO props (position, name, slide_width, slide_height, slide)
+             VALUES ((SELECT COALESCE(MAX(position), -1) + 1 FROM props), ?1, ?2, ?3, ?4)",
+            params![
+                prop.name,
+                prop.slide_size.width,
+                prop.slide_size.height,
+                serde_json::to_string(&prop.slide)?
+            ],
+        )?;
+        let id = self.connection.last_insert_rowid();
+        self.set_prop_images(id, &prop.slide)?;
+        Ok(id)
+    }
+
+    /// Saves an edited prop.
+    pub fn save_prop(&self, id: PropId, prop: &Prop) -> Result<(), DbError> {
+        self.connection.execute(
+            "UPDATE props SET name = ?1, slide_width = ?2, slide_height = ?3, slide = ?4
+             WHERE id = ?5",
+            params![
+                prop.name,
+                prop.slide_size.width,
+                prop.slide_size.height,
+                serde_json::to_string(&prop.slide)?,
+                id
+            ],
+        )?;
+        self.set_prop_images(id, &prop.slide)?;
+        Ok(())
+    }
+
+    /// Deletes a prop. Its pictures are removed with the next
+    /// [`Database::remove_unused_images`] unless something else uses them.
+    pub fn delete_prop(&self, id: PropId) -> Result<(), DbError> {
+        self.connection
+            .execute("DELETE FROM props WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Records which pictures prop `id` uses, so they are kept.
+    fn set_prop_images(&self, id: PropId, slide: &Slide) -> Result<(), DbError> {
+        self.connection
+            .execute("DELETE FROM prop_images WHERE prop_id = ?1", [id])?;
+        for image in model::images_used(std::slice::from_ref(slide)) {
+            self.connection.execute(
+                "INSERT OR IGNORE INTO prop_images (prop_id, image_id) VALUES (?1, ?2)",
+                params![id, image.as_str()],
+            )?;
+        }
+        Ok(())
+    }
+
     /// Records which pictures deck `id` uses (ADR-0023), so pictures no
     /// deck uses can be removed.
     fn set_deck_images(&self, id: DeckId, slides: &[Slide]) -> Result<(), DbError> {
@@ -930,7 +1041,7 @@ impl Database {
         }))
     }
 
-    /// Removes every stored picture that no library deck uses and that
+    /// Removes every stored picture that no library deck or prop uses and that
     /// isn't in `in_use` (what the operator has open: the playlist, undo
     /// history, the clipboard). Returns how many were removed. This is how
     /// a playlist's pictures leave the database once it is closed, unless
@@ -938,7 +1049,11 @@ impl Database {
     pub fn remove_unused_images(&self, in_use: &[ImageId]) -> Result<usize, DbError> {
         let stored: Vec<String> = self
             .connection
-            .prepare("SELECT id FROM images WHERE id NOT IN (SELECT image_id FROM deck_images)")?
+            .prepare(
+                "SELECT id FROM images
+                 WHERE id NOT IN (SELECT image_id FROM deck_images)
+                   AND id NOT IN (SELECT image_id FROM prop_images)",
+            )?
             .query_map([], |row| row.get(0))?
             .collect::<Result<_, _>>()?;
         let mut removed = 0;
@@ -1517,7 +1632,9 @@ mod tests {
         // without slide sizes.
         let raw = Connection::open(&path).expect("opens raw");
         raw.execute_batch(
-            "DROP TABLE deck_images;
+            "DROP TABLE prop_images;
+             DROP TABLE props;
+             DROP TABLE deck_images;
              DROP TABLE images;
              DROP TABLE decks_search;
              DROP TABLE decks;
@@ -1728,6 +1845,44 @@ mod tests {
         assert!(database.image(&in_library.id).expect("reads").is_some());
         // Deleting the deck lets its picture go too.
         database.delete_deck(id).expect("deletes");
+        database.remove_unused_images(&[]).expect("cleans");
+        assert_eq!(database.image_count().expect("counts"), 0);
+    }
+
+    #[test]
+    fn props_are_kept_in_order_and_saved() {
+        let database = Database::open_in_memory().expect("opens");
+        let first = database.add_prop(&Prop::new("Logo")).expect("adds");
+        let second = database.add_prop(&Prop::new("Lower third")).expect("adds");
+        let names = |database: &Database| {
+            database
+                .props()
+                .expect("reads")
+                .into_iter()
+                .map(|(_, prop)| prop.name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&database), ["Logo", "Lower third"]);
+        let mut edited = Prop::new("Church logo");
+        edited.slide = Slide::from_text("Welcome", SlideSize::default());
+        database.save_prop(first, &edited).expect("saves");
+        let props = database.props().expect("reads");
+        assert_eq!(props[0], (first, edited));
+        database.delete_prop(second).expect("deletes");
+        assert_eq!(names(&database), ["Church logo"]);
+    }
+
+    #[test]
+    fn pictures_on_props_are_kept() {
+        let database = Database::open_in_memory().expect("opens");
+        let logo = picture(b"a logo");
+        database.put_image(&logo).expect("stores");
+        let mut prop = Prop::new("Logo");
+        prop.slide = deck_with_picture("Deck", &logo).slides.remove(0);
+        let id = database.add_prop(&prop).expect("adds");
+        database.remove_unused_images(&[]).expect("cleans");
+        assert!(database.image(&logo.id).expect("reads").is_some());
+        database.delete_prop(id).expect("deletes");
         database.remove_unused_images(&[]).expect("cleans");
         assert_eq!(database.image_count().expect("counts"), 0);
     }

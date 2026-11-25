@@ -183,11 +183,12 @@ impl Controller {
             (4, 0) => self.show_paste(),
             (5, 0) => self.show_duplicate(),
             (6, 0) => self.show_delete(),
-            (2, 1) => self.editor_cut(),
-            (3, 1) => self.editor_copy(),
-            (4, 1) => self.editor_paste(),
-            (5, 1) => self.editor_duplicate(),
-            (6, 1) => self.editor_delete(),
+            // The Edit and Props tabs share the editor.
+            (2, 1 | 2) => self.editor_cut(),
+            (3, 1 | 2) => self.editor_copy(),
+            (4, 1 | 2) => self.editor_paste(),
+            (5, 1 | 2) => self.editor_duplicate(),
+            (6, 1 | 2) => self.editor_delete(),
             _ => {}
         }
     }
@@ -487,6 +488,8 @@ impl Controller {
     pub fn editor_paste(&mut self) {
         match self.clipboard.clone() {
             Some(Clipboard::Elements(elements)) => self.paste_elements(elements),
+            // A prop is one slide: copied slides don't go into it.
+            Some(Clipboard::Slides(..)) if self.editing_props() => {}
             Some(Clipboard::Slides(..)) => self.paste_slides_after(self.editor_current_slide()),
             None => {}
         }
@@ -515,6 +518,14 @@ impl Controller {
             slint::ComponentHandle::global::<crate::Editor>(&ui).get_slides_focused()
         });
         let elements = self.editor_selected_elements();
+        // A prop is one slide: shortcuts act on its elements only.
+        if self.editing_props() {
+            return if elements.is_empty() {
+                EditorTarget::Nothing
+            } else {
+                EditorTarget::Elements(elements)
+            };
+        }
         if !slides_focused && !elements.is_empty() {
             return EditorTarget::Elements(elements);
         }
@@ -532,6 +543,10 @@ impl Controller {
     /// deck while one is open.
     pub fn undo(&mut self) {
         self.editor_end_typing();
+        if self.editing_props() {
+            self.undo_prop();
+            return;
+        }
         match &self.viewing {
             Some((_, deck)) => {
                 if let Some(previous) = self.deck_history.undo(deck) {
@@ -549,6 +564,10 @@ impl Controller {
     /// ⌘⇧Z: redoes what was undone.
     pub fn redo(&mut self) {
         self.editor_end_typing();
+        if self.editing_props() {
+            self.redo_prop();
+            return;
+        }
         match &self.viewing {
             Some((_, deck)) => {
                 if let Some(next) = self.deck_history.redo(deck) {

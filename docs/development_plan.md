@@ -340,6 +340,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
    - Built: the editor's **+ Add Element → Image…**; the `media` crate (conversion); pictures in the renderer; `.opp`/`.opd`/`.oplib` format 6, protocol 6 and database schema 7 (format and protocol 7 with circles, added by the owner). Also built: **circles** (+ Add Element → Circle). Slides name pictures; the output engine reads them from the database, never over the connection.
    - Still to do in this part: measure slides with large pictures against the performance budgets.
 2. **Props (overlays):** like ProPresenter's props, ready-made overlays that can be thrown on screen and taken off quickly, over whatever is showing.
+   - Built (ADR-0024): the **Props tab** between Edit and Settings, laid out like the Edit tab, with Props, Themes and Screens in its left sidebar (themes and screens say "coming soon"). **+** adds a prop: one slide, edited with the same editor and toolbar, kept in the library database (schema 8).
+   - Still to do in this part: putting props on screen and taking them off.
 3. **Import themes:** the user creates the format their `.txt` files and PowerPoints are imported as (how imported slides look), and imports use it.
 4. **PowerPoint import:** `.pptx` files become decks (replacing the "PowerPoint… (coming soon)" menu placeholder).
 5. **Per-screen looks:** customize what each projector or screen shows: a custom view for the front projector, the back projector, a lobby TV, and so on.

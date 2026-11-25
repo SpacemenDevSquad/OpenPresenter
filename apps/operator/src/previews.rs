@@ -33,6 +33,13 @@ pub enum Purpose {
         /// Increases with every request.
         serial: u64,
     },
+    /// A prop's image in the Props tab's list (ADR-0024).
+    Prop {
+        /// The props list's version (images of older lists are ignored).
+        version: u64,
+        /// The prop's place in the list.
+        index: usize,
+    },
     /// One element of the editor's slide drawn alone (transparent around
     /// it), which the editor moves while the element is dragged.
     Sprite {
@@ -185,7 +192,7 @@ impl Queues {
             // A newer image replaces an older one that wasn't drawn yet.
             Purpose::OutputPreview { .. } => self.preview = Some(job),
             Purpose::Editor { .. } => self.editor = Some(job),
-            Purpose::Thumbnail { .. } => self.thumbnails.push_back(job),
+            Purpose::Thumbnail { .. } | Purpose::Prop { .. } => self.thumbnails.push_back(job),
             Purpose::Sprite { .. } => self.sprites.push_back(job),
         }
     }
