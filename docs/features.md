@@ -57,7 +57,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Looping video backgrounds behind lyrics | P9 |
 | 🚧 | Video as foreground content (announcement videos, countdowns): videos play on slides, with a placeholder where they can't (ADR-0037), loop and brightness (ADR-0041), trim and skip sections in the Playback window (ADR-0042, ADR-0043, ADR-0044), posters in the editor, volume (ADR-0045); playback controls come next | P9 |
 | ⬜ | Video transport: play, pause, scrub, loop, end behavior | P9 |
-| ⬜ | Audio from videos to a chosen output device | P9 |
+| ✅ | Audio from videos to a chosen output device: Settings → Audio → Audio Output, and Audio Monitoring for the Playback window (ADR-0046) | P9 |
 | ⬜ | Media bin: browse imported images and videos with thumbnails | P9 |
 | ⬜ | Audio-only playback (walk-in music); details designed with the owner | P9 |
 | ⬜ | Live camera / capture card input | Future |

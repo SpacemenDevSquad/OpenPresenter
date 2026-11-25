@@ -100,6 +100,7 @@ impl Show {
             | Command::SetScreens { .. }
             | Command::MediaChanged { .. }
             | Command::SetDebugOverlay { .. }
+            | Command::SetAudioOutput { .. }
             | Command::Shutdown => {}
         }
         self.live != before

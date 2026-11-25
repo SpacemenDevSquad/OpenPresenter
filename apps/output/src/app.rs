@@ -73,6 +73,10 @@ pub enum UserEvent {
     VideoFrame,
     /// The playing video can't be played (ADR-0039).
     VideoFailed,
+    /// Sound devices were found, plugged in or out (ADR-0046).
+    AudioDevicesChanged,
+    /// The chosen sound device failed while a video played (ADR-0046).
+    AudioLost,
     /// A client connected, sent a command or left.
     Client(ClientEvent),
 }
@@ -128,6 +132,8 @@ struct Playing {
     texture: crate::gpu::VideoTexture,
     /// Converted yet, or kept as it was: what the message says.
     state: model::MediaState,
+    /// Where its sound goes (ADR-0046).
+    route: crate::audio::Route,
 }
 
 /// A slide image: presentation version, slide, size and look (which of
@@ -256,6 +262,8 @@ struct Running {
     textures: HashMap<ImageKey, SlideImage>,
     /// The video being played, if the slide on screen has one (ADR-0037).
     playing: Option<Playing>,
+    /// The sound device videos play through (ADR-0046).
+    audio: crate::audio::AudioOutput,
     /// Wakes the window thread when the video has a new picture.
     proxy: EventLoopProxy<UserEvent>,
     /// Images requested from the drawing thread and not yet received.
@@ -320,6 +328,7 @@ impl App {
             look_of: HashMap::new(),
             textures: HashMap::new(),
             playing: None,
+            audio: crate::audio::AudioOutput::default(),
             proxy: self.proxy.clone(),
             pending: HashSet::new(),
             shown: Content::Black,
@@ -381,6 +390,11 @@ impl ApplicationHandler<UserEvent> for App {
             UserEvent::SlideFinished(finished) => running.slide_finished(*finished),
             UserEvent::VideoFrame => running.video_frame(),
             UserEvent::VideoFailed => running.video_failed(),
+            UserEvent::AudioDevicesChanged => running.move_sound(false),
+            UserEvent::AudioLost => {
+                running.audio.lost();
+                running.move_sound(true);
+            }
             UserEvent::Client(event) => {
                 if running.client_event(event) == Outcome::Shutdown {
                     tracing::info!("shutting down at the operator's request");
@@ -648,6 +662,7 @@ impl Running {
             Command::SetScreens { screens } => self.set_screens(screens),
             Command::MediaChanged { media } => self.media_changed(&media),
             Command::SetDebugOverlay { on } => self.set_debug_overlay(on),
+            Command::SetAudioOutput { device } => self.set_audio_output(device),
             Command::HighlightDisplay { display } => {
                 self.highlight = display;
                 // The ring is drawn by the next check, which has the event
@@ -1360,32 +1375,19 @@ impl Running {
         for output in &mut self.outputs {
             output.composer = None;
         }
-        let frames = self.proxy.clone();
-        let failures = self.proxy.clone();
-        let player = match &file {
-            Some(path) => match crate::video::Player::start(
+        let route = self.audio.route();
+        let player = file.as_deref().and_then(|path| {
+            self.start_player(
                 path,
-                looping,
-                trim,
-                volume,
-                move || {
-                    let _ = frames.send_event(UserEvent::VideoFrame);
+                crate::video::PlaySettings {
+                    looping,
+                    trim,
+                    volume,
+                    from_ms: None,
+                    audio_sink: self.audio.sink(),
                 },
-                move || {
-                    let _ = failures.send_event(UserEvent::VideoFailed);
-                },
-            ) {
-                Ok(player) => {
-                    tracing::info!(file = %path.display(), looping, "video playing");
-                    Some(player)
-                }
-                Err(error) => {
-                    tracing::error!(%error, file = %path.display(), "couldn't play the video");
-                    None
-                }
-            },
-            None => None,
-        };
+            )
+        });
         let failed = player.is_none();
         self.playing = Some(Playing {
             media,
@@ -1393,9 +1395,90 @@ impl Running {
             player,
             texture: gpu.video_texture(size.0, size.1),
             state,
+            route,
         });
         if failed {
             self.show_video_message();
+        }
+    }
+
+    /// Starts a player for the file at `path`, or `None` (logged) if it
+    /// can't start.
+    fn start_player(
+        &self,
+        path: &std::path::Path,
+        settings: crate::video::PlaySettings,
+    ) -> Option<crate::video::Player> {
+        let frames = self.proxy.clone();
+        let failures = self.proxy.clone();
+        let lost = self.proxy.clone();
+        let looping = settings.looping;
+        match crate::video::Player::start(
+            path,
+            settings,
+            move || {
+                let _ = frames.send_event(UserEvent::VideoFrame);
+            },
+            move || {
+                let _ = failures.send_event(UserEvent::VideoFailed);
+            },
+            move || {
+                let _ = lost.send_event(UserEvent::AudioLost);
+            },
+        ) {
+            Ok(player) => {
+                tracing::info!(file = %path.display(), looping, "video playing");
+                Some(player)
+            }
+            Err(error) => {
+                tracing::error!(%error, file = %path.display(), "couldn't play the video");
+                None
+            }
+        }
+    }
+
+    /// Settings → Audio → Audio Output (ADR-0046): videos play their sound
+    /// through `device` (`None`: the default output), a playing one at once.
+    fn set_audio_output(&mut self, device: Option<String>) {
+        tracing::info!(?device, "sound device chosen");
+        let proxy = self.proxy.clone();
+        self.audio.choose(device, move || {
+            let _ = proxy.send_event(UserEvent::AudioDevicesChanged);
+        });
+        self.move_sound(false);
+    }
+
+    /// Moves a playing video's sound to where it should go now (another
+    /// device chosen, or the chosen one plugged in or out): it starts again
+    /// from where it was, with the new sound sink (a moment's stutter).
+    /// With `force`, even if the route looks the same (its device failed).
+    fn move_sound(&mut self, force: bool) {
+        let route = self.audio.route();
+        let Some(playing) = &self.playing else {
+            return;
+        };
+        if !force && playing.route == route {
+            return;
+        }
+        let (Some(old), Some(path)) = (&playing.player, playing.file.clone()) else {
+            return;
+        };
+        let settings = crate::video::PlaySettings {
+            audio_sink: self.audio.sink(),
+            ..old.settings_now()
+        };
+        // The old one lets go of its device first.
+        if let Some(playing) = &mut self.playing {
+            playing.player = None;
+        }
+        let player = self.start_player(&path, settings);
+        tracing::info!(?route, "the video's sound moved");
+        if let Some(playing) = &mut self.playing {
+            playing.player = player;
+            playing.route = route;
+            if playing.player.is_none() {
+                self.show_video_message();
+            }
         }
     }
 

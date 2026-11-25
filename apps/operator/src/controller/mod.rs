@@ -9,6 +9,7 @@
 //! output's events come back. The operator owns the presentation and its
 //! file.
 
+mod audio;
 mod deck_defaults;
 mod dropped;
 mod editor;
@@ -97,6 +98,8 @@ pub struct Controller {
     editor: editor::EditorState,
     /// Videos being converted in the background (ADR-0037).
     conversions: videos::Conversions,
+    /// Settings → Audio's dropdowns as last shown (ADR-0046).
+    audio_choices: audio::AudioChoices,
     /// The open Playback window (ADR-0042).
     playback: Option<playback::PlaybackSession>,
     /// Counts Playback windows opened, to ignore a closed one's reports.
@@ -188,6 +191,7 @@ impl Controller {
             display_screens: Vec::new(),
             conversions: videos::Conversions::default(),
             playback: None,
+            audio_choices: audio::AudioChoices::default(),
             playback_serial: 0,
             powerpoint_import: None,
             import_preview: 0,
@@ -280,6 +284,8 @@ impl Controller {
         }
         // The overlay is the operator's setting (ADR-0040).
         self.send_debug_overlay();
+        // So is the sound device slides play through (ADR-0046).
+        self.send_audio_output();
         // The output engine keeps no screens of its own (ADR-0035): send
         // them again even if they haven't changed here.
         self.display_screens.clear();

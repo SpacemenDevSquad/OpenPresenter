@@ -24,6 +24,7 @@
 //! - **keep-awake**: holds the "don't sleep the display" request.
 
 mod app;
+mod audio;
 mod cli;
 mod commands;
 mod displays;

@@ -65,3 +65,4 @@ Write an ADR when you:
 | [0043](0043-the-playback-window.md) | The Playback window: Loop moves in, the preview plays only the trimmed part | Accepted |
 | [0044](0044-video-skips-posters-and-names.md) | Skip sections, video posters and video names | Accepted |
 | [0045](0045-video-volume-and-play-sign.md) | Video volume, and the play sign on posters | Accepted |
+| [0046](0046-audio-output-and-monitoring.md) | Settings → Audio: Audio Output and Audio Monitoring | Accepted |

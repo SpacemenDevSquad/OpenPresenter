@@ -49,12 +49,16 @@ pub struct VideoPreview {
 
 impl VideoPreview {
     /// Opens the video at `path`, its pictures shrunk to `width` x
-    /// `height` (keep the video's shape). `report` is called on GStreamer's
-    /// threads.
+    /// `height` (keep the video's shape), its sound through sound device
+    /// `audio_device` ([`crate::AudioDevice::id`]; `None` for the default
+    /// output; silent if it isn't plugged in, ADR-0046). `report` is called
+    /// on GStreamer's threads. With a device chosen, lists the devices
+    /// first (40 to 150 ms).
     pub fn open(
         path: &Path,
         width: u32,
         height: u32,
+        audio_device: Option<&str>,
         report: impl Fn(PreviewEvent) + Send + Sync + 'static,
     ) -> Result<Self, MediaError> {
         gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
@@ -100,6 +104,9 @@ impl VideoPreview {
             .property("video-sink", &sink)
             .build()
             .map_err(|error| MediaError::Convert(error.to_string()))?;
+        if let Some(sink) = crate::audio::audio_sink(audio_device) {
+            pipeline.set_property("audio-sink", &sink);
+        }
         pipeline
             .set_state(gst::State::Paused)
             .map_err(|error| MediaError::NotAVideo(error.to_string()))?;
@@ -341,7 +348,7 @@ mod tests {
             let path = std::fs::canonicalize(entry.path()).expect("a real file");
             let (send, events) = mpsc::channel();
             let send = std::sync::Mutex::new(send);
-            let preview = VideoPreview::open(&path, 320, 180, move |event| {
+            let preview = VideoPreview::open(&path, 320, 180, None, move |event| {
                 let _ = send.lock().map(|send| send.send(event));
             })
             .expect("opens");

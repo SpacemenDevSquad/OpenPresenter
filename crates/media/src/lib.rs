@@ -25,13 +25,19 @@
 //!   folder. This crate is the one place outside the output engine that
 //!   uses GStreamer (CLAUDE.md, Rule 3).
 //! - **Playback preview** (ADR-0042, [`VideoPreview`]): plays a video with
-//!   its sound in the operator's Playback window, so the user can choose where it
-//!   starts and stops.
+//!   its sound in the operator's Playback window, so the user can choose
+//!   where it starts and stops; and **posters** ([`video_poster`],
+//!   ADR-0044): a picture from each video for the editor.
+//! - **Sound devices** ([`audio_devices`], ADR-0046): the list Settings →
+//!   Audio picks from; the preview plays through the chosen monitoring
+//!   device.
 
+mod audio;
 mod heic;
 mod preview;
 mod video;
 
+pub use audio::{AudioDevice, audio_devices};
 pub use preview::{PreviewEvent, PreviewFrame, VideoPreview, video_poster};
 
 pub use video::{

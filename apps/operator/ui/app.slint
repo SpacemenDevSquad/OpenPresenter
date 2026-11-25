@@ -104,6 +104,16 @@ export component AppWindow inherits Window {
     callback video-settings-shown();
     callback open-video-folder();
     callback purge-videos();
+    // Settings → Audio (ADR-0046): the sound devices slides play through
+    // and the Playback window's preview plays through ("System Default"
+    // first).
+    in property <[string]> audio-output-names: ["System Default"];
+    in-out property <int> audio-output-index;
+    in property <[string]> audio-monitor-names: ["System Default"];
+    in-out property <int> audio-monitor-index;
+    callback audio-settings-shown();
+    callback set-audio-output(int, string);
+    callback set-audio-monitor(int, string);
     // Settings → Debug: the output's frame-time overlay (ADR-0040).
     in-out property <bool> debug-overlay;
     callback set-debug-overlay(bool);
@@ -1032,6 +1042,11 @@ export component AppWindow inherits Window {
                             clicked => { root.settings-page = 3; }
                         }
                         SidebarEntry {
+                            text: "Audio";
+                            active: root.settings-page == 5;
+                            clicked => { root.settings-page = 5; }
+                        }
+                        SidebarEntry {
                             text: "Debug";
                             active: root.settings-page == 4;
                             clicked => { root.settings-page = 4; }
@@ -1298,6 +1313,49 @@ export component AppWindow inherits Window {
                             text: "Purge Videos…";
                             danger: true;
                             clicked => { root.purge-videos(); }
+                        }
+                    }
+                }
+
+                // Audio (ADR-0046)
+                if root.settings-page == 5: VerticalLayout {
+                    padding: 22px;
+                    spacing: 10px;
+                    alignment: start;
+                    init => { root.audio-settings-shown(); }
+                    Text {
+                        text: "Audio";
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: Theme.text;
+                    }
+                    Text {
+                        text: "Audio Output";
+                        font-weight: 700;
+                        color: Theme.text;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        ComboBox {
+                            min-width: 280px;
+                            model: root.audio-output-names;
+                            current-index <=> root.audio-output-index;
+                            selected(name) => { root.set-audio-output(self.current-index, name); }
+                        }
+                    }
+                    Rectangle { height: 10px; }
+                    Text {
+                        text: "Audio Monitoring";
+                        font-weight: 700;
+                        color: Theme.text;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        ComboBox {
+                            min-width: 280px;
+                            model: root.audio-monitor-names;
+                            current-index <=> root.audio-monitor-index;
+                            selected(name) => { root.set-audio-monitor(self.current-index, name); }
                         }
                     }
                 }

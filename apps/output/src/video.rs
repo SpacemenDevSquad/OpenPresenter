@@ -99,6 +99,41 @@ fn play_part(
     )
 }
 
+/// How a video plays.
+pub struct PlaySettings {
+    /// Start again at the end.
+    pub looping: bool,
+    /// The parts that play.
+    pub trim: Trim,
+    /// How loud (ADR-0045): 1.0 as recorded, 0.0 silent, 2.0 twice as loud.
+    pub volume: f64,
+    /// Where to start, in milliseconds from the video's beginning (when
+    /// it moves to another sound device while playing, ADR-0046); `None`
+    /// from the start of its first part.
+    pub from_ms: Option<u64>,
+    /// Where its sound goes ([`crate::audio::AudioOutput::sink`]); `None`
+    /// for the computer's default output.
+    pub audio_sink: Option<gst::Element>,
+}
+
+/// The first part to play from `from_ms` (or from the start), and the
+/// index of the part after it.
+fn first_part(
+    parts: &[(u64, Option<u64>)],
+    from_ms: Option<u64>,
+) -> Option<((u64, Option<u64>), usize)> {
+    let from_start = || parts.first().map(|&part| (part, 1));
+    let Some(at) = from_ms else {
+        return from_start();
+    };
+    parts
+        .iter()
+        .enumerate()
+        .find(|&(_, &(_, end))| end.is_none_or(|end| at < end))
+        .map(|(index, &(start, end))| ((at.max(start), end), index + 1))
+        .or_else(from_start)
+}
+
 /// One playing video. Dropping it stops the video and its sound.
 pub struct Player {
     pipeline: gst::Element,
@@ -113,18 +148,25 @@ pub struct Player {
 }
 
 impl Player {
-    /// Starts playing the `trim` parts of the file at `path`. `wake` is
-    /// called (on a GStreamer thread) whenever a new picture is ready, and
+    /// Starts playing the file at `path` as `settings` say. `wake` is
+    /// called (on a GStreamer thread) whenever a new picture is ready;
     /// `failed` once if the video can't be played (a format this computer
-    /// can't decode, a damaged file).
+    /// can't decode, a damaged file); `audio_lost` once if the chosen sound
+    /// device fails (unplugged), which stops it too.
     pub fn start(
         path: &Path,
-        looping: bool,
-        trim: Trim,
-        volume: f64,
+        settings: PlaySettings,
         wake: impl Fn() + Send + Sync + 'static,
         failed: impl Fn() + Send + 'static,
+        audio_lost: impl Fn() + Send + 'static,
     ) -> anyhow::Result<Self> {
+        let PlaySettings {
+            looping,
+            trim,
+            volume,
+            from_ms,
+            audio_sink,
+        } = settings;
         gst::init().context("couldn't start GStreamer")?;
         let uri = gst::glib::filename_to_uri(path, None).context("not a file path")?;
         let latest: Arc<Mutex<Option<gst::Sample>>> = Arc::new(Mutex::new(None));
@@ -157,8 +199,12 @@ impl Player {
             .property("volume", volume.clamp(0.0, 2.0))
             .build()
             .context("GStreamer's playbin is missing")?;
-        // A trimmed video waits, paused, until it can jump to its start.
-        let first_state = if trim.is_whole() {
+        if let Some(audio_sink) = &audio_sink {
+            pipeline.set_property("audio-sink", audio_sink);
+        }
+        // A trimmed video, or one carrying on from where it was, waits,
+        // paused, until it can jump there.
+        let first_state = if trim.is_whole() && from_ms.is_none() {
             gst::State::Playing
         } else {
             gst::State::Paused
@@ -199,11 +245,11 @@ impl Player {
                         // Everything skipped: it stays on its first picture.
                         (gst::MessageView::AsyncDone(_), Some(pipeline)) if waiting_to_start => {
                             waiting_to_start = false;
-                            if let Some(&first) = parts().first() {
+                            if let Some((first, after)) = first_part(&parts(), from_ms) {
                                 if let Err(error) = play_part(&pipeline, first, true) {
                                     tracing::warn!(%error, "couldn't jump to the video's start");
                                 }
-                                next_part = 1;
+                                next_part = after;
                                 if let Err(error) = pipeline.set_state(gst::State::Playing) {
                                     tracing::warn!(%error, "couldn't play the video");
                                 }
@@ -246,6 +292,21 @@ impl Player {
                                 tracing::warn!(%error, "couldn't loop the video");
                             }
                         }
+                        // The chosen sound device failed (unplugged): the
+                        // video starts again where it was, silent until the
+                        // device is back (ADR-0046).
+                        (gst::MessageView::Error(error), _)
+                            if audio_sink.as_ref().is_some_and(|sink| {
+                                error.src().is_some_and(|source| {
+                                    source == sink.upcast_ref::<gst::Object>()
+                                        || source.has_as_ancestor(sink)
+                                })
+                            }) =>
+                        {
+                            tracing::warn!(error = %error.error(), "the sound device failed");
+                            audio_lost();
+                            break;
+                        }
                         (gst::MessageView::Error(error), _) => {
                             tracing::error!(
                                 error = %error.error(),
@@ -270,6 +331,29 @@ impl Player {
             stop,
             watcher: Some(watcher),
         })
+    }
+
+    /// Where it is now, in milliseconds, if known.
+    pub fn position_ms(&self) -> Option<u64> {
+        self.pipeline
+            .query_position::<gst::ClockTime>()
+            .map(gst::ClockTime::mseconds)
+    }
+
+    /// Its settings now, to start it again elsewhere (another sound
+    /// device): from where it is, without a sound sink.
+    pub fn settings_now(&self) -> PlaySettings {
+        PlaySettings {
+            looping: self.looping.load(Ordering::Relaxed),
+            trim: self
+                .trim
+                .lock()
+                .map(|trim| trim.clone())
+                .unwrap_or_default(),
+            volume: self.pipeline.property::<f64>("volume"),
+            from_ms: self.position_ms(),
+            audio_sink: None,
+        }
     }
 
     /// Turns looping on or off while it plays (the editor's Loop box).
@@ -316,6 +400,23 @@ impl Drop for Player {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn carrying_on_starts_in_the_right_part() {
+        let parts = [(0, Some(500)), (1500, Some(2500)), (3000, None)];
+        assert_eq!(first_part(&parts, None), Some(((0, Some(500)), 1)));
+        assert_eq!(
+            first_part(&parts, Some(2000)),
+            Some(((2000, Some(2500)), 2))
+        );
+        assert_eq!(
+            first_part(&parts, Some(1000)),
+            Some(((1500, Some(2500)), 2)),
+            "in a skip: from the next part"
+        );
+        assert_eq!(first_part(&parts, Some(9000)), Some(((9000, None), 3)));
+        assert_eq!(first_part(&[], Some(1)), None);
+    }
     use std::sync::mpsc;
 
     /// Real videos are big and often private: set
@@ -348,12 +449,17 @@ mod tests {
                 let started = std::time::Instant::now();
                 let player = Player::start(
                     &path,
-                    false,
-                    trim.clone(),
-                    1.0,
+                    PlaySettings {
+                        looping: false,
+                        trim: trim.clone(),
+                        volume: 1.0,
+                        from_ms: None,
+                        audio_sink: None,
+                    },
                     move || {
                         let _ = wake.send(());
                     },
+                    || {},
                     || {},
                 )
                 .expect("starts");
@@ -395,6 +501,46 @@ mod tests {
                 );
                 drop(player);
             }
+            // Carrying on from 1.5 s into a silent sink, as when the sound
+            // device is unplugged (ADR-0046).
+            let (wake, woken) = mpsc::channel();
+            let silent = gst::ElementFactory::make("fakesink")
+                .property("sync", true)
+                .build()
+                .expect("fakesink");
+            let player = Player::start(
+                &path,
+                PlaySettings {
+                    looping: false,
+                    trim: Trim::default(),
+                    volume: 1.0,
+                    from_ms: Some(1500),
+                    audio_sink: Some(silent),
+                },
+                move || {
+                    let _ = wake.send(());
+                },
+                || {},
+                || {},
+            )
+            .expect("starts");
+            let first = loop {
+                woken
+                    .recv_timeout(std::time::Duration::from_secs(10))
+                    .expect("a picture arrives");
+                if let Some(time) = player
+                    .take_frame()
+                    .and_then(|frame| frame.sample.buffer().and_then(|buffer| buffer.pts()))
+                {
+                    break time.mseconds();
+                }
+            };
+            assert!(
+                first + 100 >= 1500,
+                "{}: started at {first} ms",
+                path.display()
+            );
+            drop(player);
             played += 1;
         }
         assert!(played > 0, "no videos in the folder");

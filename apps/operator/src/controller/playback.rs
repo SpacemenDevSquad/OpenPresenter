@@ -179,7 +179,14 @@ impl Controller {
             .map(|stored| preview_size(stored.width, stored.height))
             .unwrap_or(PREVIEW_SIZE);
         let preview = file.and_then(|file| {
-            match VideoPreview::open(&file, width, height, reporter(serial)) {
+            let monitoring = self.monitoring_device();
+            match VideoPreview::open(
+                &file,
+                width,
+                height,
+                monitoring.as_deref(),
+                reporter(serial),
+            ) {
                 Ok(preview) => Some(preview),
                 Err(error) => {
                     tracing::warn!(%error, file = %file.display(), "couldn't preview the video");
