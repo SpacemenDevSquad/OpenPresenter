@@ -187,6 +187,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_show_paste(|| with_controller(|c| c.show_paste()));
     ui.on_show_duplicate(|| with_controller(|c| c.show_duplicate()));
     ui.on_show_delete(|| with_controller(|c| c.show_delete()));
+    ui.on_show_select_all(|| with_controller(|c| c.show_select_all()));
     ui.on_next(|| with_controller(|c| c.next()));
     ui.on_previous(|| with_controller(|c| c.previous()));
     ui.on_preview_previous(|| with_controller(|c| c.cycle_preview(-1)));
@@ -390,6 +391,7 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_set_design_size(|preset| with_controller(|c| c.set_design_size(index(preset))));
     editor.on_select_slide(|slide| with_controller(|c| c.editor_select_slide(index(slide))));
     editor.on_cut(|| with_controller(|c| c.editor_cut()));
+    editor.on_select_all(|| with_controller(|c| c.editor_select_all()));
     editor.on_copy(|| with_controller(|c| c.editor_copy()));
     editor.on_paste(|| with_controller(|c| c.editor_paste()));
     editor.on_duplicate(|| with_controller(|c| c.editor_duplicate()));

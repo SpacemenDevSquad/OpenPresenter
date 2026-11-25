@@ -48,3 +48,4 @@ Write an ADR when you:
 | [0026](0026-theme-import-box.md) | A theme's import box, and importing songs with a theme | Accepted (refined by 0027) |
 | [0027](0027-theme-lines-and-import-preview.md) | The theme decides the lines; a locked import box; a previewed theme choice | Accepted |
 | [0028](0028-autosize-limits-and-copying-designs.md) | Autosize limits, one import box when pasting, and copying props and themes | Accepted |
+| [0029](0029-apply-theme-and-select-all.md) | Applying a theme to slides, and Select All | Accepted |

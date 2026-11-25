@@ -30,7 +30,7 @@ export struct ItemData {
 
 // What a slide's right-click menu (and the editor's shortcuts) can do.
 // 0 add a blank slide after, 1 duplicate, 2 copy, 3 paste after, 4 delete,
-// 5 set label, 6 remove label, 7 disable or enable.
+// 5 set label, 6 remove label, 7 disable or enable, 8 apply a theme.
 export component SlideMenu inherits ContextMenuArea {
     // The slide's number across the playlist.
     in property <int> index;
@@ -68,6 +68,10 @@ export component SlideMenu inherits ContextMenuArea {
             activated => { root.action(6, root.index); }
         }
         MenuSeparator {}
+        MenuItem {
+            title: "Apply Theme…";
+            activated => { root.action(8, root.index); }
+        }
         MenuItem {
             title: (root.disabled ? "Enable " : "Disable ") + (root.several ? "Slides" : "Slide");
             activated => { root.action(7, root.index); }

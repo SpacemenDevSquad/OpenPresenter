@@ -217,6 +217,8 @@ export global Editor {
     // The size of the slide on screen, in window pixels.
     callback canvas-resized(length, length);
     callback select-element(int);
+    // ⌘A: every element on the slide.
+    callback select-all();
     // ⌘-click or Shift-click: in or out of the selection.
     callback toggle-element(int);
     // A box dragged on the slide (slide pixels), and whether ⌘/Shift was
@@ -1035,6 +1037,10 @@ export component SlideEditor inherits Rectangle {
                     }
                     if (event.text == "d" || event.text == "D") {
                         Editor.duplicate();
+                        return accept;
+                    }
+                    if (event.text == "a" || event.text == "A") {
+                        Editor.select-all();
                         return accept;
                     }
                     return reject;

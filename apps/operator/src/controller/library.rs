@@ -18,13 +18,6 @@ const SIDEBAR_OPEN_SETTING: &str = "library.sidebar_open";
 /// Setting: the category last chosen when adding decks ("" for none).
 const LAST_CATEGORY_SETTING: &str = "library.last_category";
 
-/// Settings key: the theme last chosen for a text import (its name; empty
-/// for none), offered first next time.
-const LAST_THEME_SETTING: &str = "import.last_theme";
-
-/// Size of the theme dialog's preview (16:9; other shapes get bars).
-const IMPORT_PREVIEW_SIZE: (u32, u32) = (480, 270);
-
 /// What an open library dialog is for.
 pub(super) enum Pending {
     /// Choosing a category for decks about to be added.
@@ -32,6 +25,9 @@ pub(super) enum Pending {
     /// Choosing a theme for text files about to be imported (ADR-0026):
     /// the files, and the themes offered (those with an import box).
     ThemeForImport(Vec<std::path::PathBuf>, Vec<model::Theme>),
+    /// Choosing a theme to apply to slides of what the grid shows
+    /// (ADR-0029), and the themes offered.
+    ThemeForSlides(Vec<usize>, Vec<model::Theme>),
     /// Choosing a new category for one deck.
     CategoryForMove(DeckId),
     /// A same-title question about the queue's current deck.
@@ -332,146 +328,8 @@ impl Controller {
         self.import_text_files(paths);
     }
 
-    /// Imports text files as library decks, after choosing a category.
-    pub(super) fn import_text_files(&mut self, paths: Vec<std::path::PathBuf>) {
-        if paths.is_empty() {
-            return;
-        }
-        // With themes that can receive imported text, ask which to use,
-        // with a preview (ADR-0026, ADR-0027); otherwise import the usual
-        // way.
-        let themes: Vec<model::Theme> = self
-            .database()
-            .and_then(|database| database.designs(database::DesignKind::Theme).ok())
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(_, theme)| theme)
-            .filter(|theme| theme.import_box().is_some())
-            .collect();
-        if themes.is_empty() {
-            self.import_text_files_with(paths, None);
-            return;
-        }
-        let last = self
-            .database()
-            .and_then(|database| database.setting(LAST_THEME_SETTING).ok().flatten())
-            .unwrap_or_default();
-        // The dropdown lists "No theme" first, then the themes.
-        let choice = themes
-            .iter()
-            .position(|theme| theme.name == last)
-            .map_or(0, |index| index + 1);
-        if let Some(ui) = self.ui.upgrade() {
-            let mut names = vec![slint::SharedString::from("No theme")];
-            names.extend(
-                themes
-                    .iter()
-                    .map(|theme| slint::SharedString::from(theme.name.as_str())),
-            );
-            ui.set_theme_names(ModelRc::new(VecModel::from(names)));
-            ui.set_theme_choice(choice as i32);
-            ui.set_has_import_preview(false);
-            ui.set_theme_dialog_open(true);
-        }
-        self.dialog = Some(Pending::ThemeForImport(paths, themes));
-        self.show_import_preview(choice);
-    }
-
-    /// The theme dropdown changed: shows the preview in that theme.
-    pub fn theme_choice_changed(&mut self, choice: usize) {
-        self.show_import_preview(choice);
-    }
-
-    /// The theme dialog was answered: imports the files with the chosen
-    /// theme (or none), or nothing if cancelled.
-    pub fn theme_dialog_answer(&mut self, ok: bool) {
-        let Some(ui) = self.ui.upgrade() else {
-            return;
-        };
-        ui.set_theme_dialog_open(false);
-        let Some(Pending::ThemeForImport(paths, themes)) = self.dialog.take() else {
-            return;
-        };
-        if !ok {
-            return;
-        }
-        let theme = usize::try_from(ui.get_theme_choice())
-            .ok()
-            .and_then(|choice| choice.checked_sub(1))
-            .and_then(|index| themes.into_iter().nth(index));
-        if let Some(database) = self.database()
-            && let Err(error) = database.set_setting(
-                LAST_THEME_SETTING,
-                theme.as_ref().map_or("", |theme| theme.name.as_str()),
-            )
-        {
-            tracing::warn!(%error, "could not save the last import theme");
-        }
-        self.import_text_files_with(paths, theme);
-    }
-
-    /// The import preview was drawn.
-    pub(super) fn import_preview_drawn(
-        &mut self,
-        serial: u64,
-        image: &slide_render::RenderedSlide,
-    ) {
-        if serial != self.import_preview {
-            return;
-        }
-        if let Some(ui) = self.ui.upgrade() {
-            ui.set_import_preview(super::to_slint_image(image));
-            ui.set_has_import_preview(true);
-        }
-    }
-
-    /// Draws one of the middle slides of the first file being imported,
-    /// in dropdown choice `choice` (0: no theme), for the theme dialog.
-    fn show_import_preview(&mut self, choice: usize) {
-        let Some(Pending::ThemeForImport(paths, themes)) = &self.dialog else {
-            return;
-        };
-        let theme = choice.checked_sub(1).and_then(|index| themes.get(index));
-        let Some(path) = paths.first() else {
-            return;
-        };
-        let (caption, deck) = match self.text_deck(path, theme) {
-            Ok(deck) if !deck.slides.is_empty() => {
-                let middle = deck.slides.len() / 2;
-                let caption = format!(
-                    "{}: slide {} of {}",
-                    deck.title,
-                    middle + 1,
-                    deck.slides.len()
-                );
-                (caption, Some((deck, middle)))
-            }
-            Ok(_) => ("The file has no slides.".to_string(), None),
-            Err(error) => (error, None),
-        };
-        self.import_preview += 1;
-        if let Some(ui) = self.ui.upgrade() {
-            ui.set_import_preview_caption(caption.into());
-            if deck.is_none() {
-                ui.set_has_import_preview(false);
-            }
-        }
-        if let Some((deck, middle)) = deck {
-            self.previews.request(crate::previews::Job {
-                purpose: crate::previews::Purpose::ImportPreview {
-                    serial: self.import_preview,
-                },
-                slide: deck.slides[middle].clone(),
-                slide_size: deck.slide_size,
-                caret_box: None,
-                width: IMPORT_PREVIEW_SIZE.0,
-                height: IMPORT_PREVIEW_SIZE.1,
-            });
-        }
-    }
-
     /// Imports text files, with `theme`'s look if one was chosen.
-    fn import_text_files_with(
+    pub(super) fn import_text_files_with(
         &mut self,
         paths: Vec<std::path::PathBuf>,
         theme: Option<model::Theme>,
@@ -495,7 +353,7 @@ impl Controller {
     /// number of lines, at the theme's size (ADR-0026). Without one,
     /// slides get two lines (ADR-0027). Other settings come from Settings
     /// → Deck.
-    fn text_deck(
+    pub(super) fn text_deck(
         &self,
         path: &std::path::Path,
         theme: Option<&model::Theme>,
@@ -1148,14 +1006,7 @@ fn file_name_safe(title: &str) -> String {
 fn themed(theme: &model::Theme, slides: Vec<model::Slide>) -> Vec<model::Slide> {
     slides
         .into_iter()
-        .map(|slide| match theme.slide_with_text(&slide.text()) {
-            Some(mut themed) => {
-                themed.label = slide.label;
-                themed.disabled = slide.disabled;
-                themed
-            }
-            None => slide,
-        })
+        .map(|slide| theme.applied_to(&slide, theme.slide_size).unwrap_or(slide))
         .collect()
 }
 

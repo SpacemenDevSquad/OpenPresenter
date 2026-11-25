@@ -149,6 +149,12 @@ export component AppWindow inherits Window {
     // Choose a theme for text files being imported (ADR-0026, ADR-0027):
     // a dropdown ("No theme" first) and a preview of a middle slide.
     in property <bool> theme-dialog-open;
+    // Its words: importing, or applying a theme to slides (ADR-0029).
+    in property <string> theme-dialog-title;
+    in property <string> theme-dialog-message;
+    // Shown in red when not empty.
+    in property <string> theme-dialog-warning;
+    in property <string> theme-dialog-ok;
     in property <[string]> theme-names;
     in-out property <int> theme-choice: 0;
     in property <image> import-preview;
@@ -194,6 +200,7 @@ export component AppWindow inherits Window {
     callback show-paste();
     callback show-duplicate();
     callback show-delete();
+    callback show-select-all();
     callback next();
     callback previous();
     callback preview-previous();
@@ -468,6 +475,10 @@ export component AppWindow inherits Window {
             }
             if (event.modifiers.control && (event.text == "d" || event.text == "D")) {
                 root.show-duplicate();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "a" || event.text == "A")) {
+                root.show-select-all();
                 return accept;
             }
             if (event.text == Key.Delete || event.text == Key.Backspace) {
@@ -1328,8 +1339,14 @@ export component AppWindow inherits Window {
         // ----- theme for a text import (ADR-0026) -----
         if root.theme-dialog-open: Dialog {
             card-width: 520px;
-            DialogTitle { text: "Import with a theme?"; }
-            DialogText { text: "The songs' slides take the chosen theme's look. With no theme they are imported the usual way."; }
+            DialogTitle { text: root.theme-dialog-title; }
+            DialogText { text: root.theme-dialog-message; }
+            if root.theme-dialog-warning != "": Text {
+                text: root.theme-dialog-warning;
+                color: Theme.live;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
             ComboBox {
                 model: root.theme-names;
                 current-index <=> root.theme-choice;
@@ -1367,7 +1384,7 @@ export component AppWindow inherits Window {
                     clicked => { root.theme-dialog-answer(false); }
                 }
                 ThemeButton {
-                    text: "Import";
+                    text: root.theme-dialog-ok;
                     primary: true;
                     clicked => { root.theme-dialog-answer(true); }
                 }

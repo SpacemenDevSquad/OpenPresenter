@@ -24,6 +24,7 @@ mod library;
 mod playlist;
 mod propresenter;
 mod slides;
+mod themes;
 
 use crate::connection::{Link, LinkEvent};
 use crate::previews::{self, Drawn, Previews, Purpose};
@@ -575,7 +576,7 @@ impl Controller {
             return;
         }
         if let Purpose::ImportPreview { serial } = drawn.purpose {
-            self.import_preview_drawn(serial, &drawn.image);
+            self.theme_preview_drawn(serial, &drawn.image);
             return;
         }
         if let Purpose::Design { version, index } = drawn.purpose {
@@ -758,7 +759,7 @@ impl Controller {
 
     /// The slide size of slide `index` of what the grid shows: its deck's
     /// (ADR-0013). The default size if there is no such slide.
-    fn slide_size_at(&self, index: usize) -> SlideSize {
+    pub(super) fn slide_size_at(&self, index: usize) -> SlideSize {
         match &self.viewing {
             Some((_, deck)) => deck.slide_size,
             None => self

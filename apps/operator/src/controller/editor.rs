@@ -444,6 +444,15 @@ impl Controller {
         self.editor_slide_changed(true);
     }
 
+    /// ⌘A in the editor (not while typing, where it selects the text):
+    /// selects every element on the slide.
+    pub fn editor_select_all(&mut self) {
+        let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
+        self.editor.selected = (0..count).collect();
+        self.show_editor_selection();
+        self.show_editor_toolbar();
+    }
+
     /// A text box was double-clicked: type into it.
     pub fn editor_start_typing(&mut self, index: usize) {
         // A theme's import box shows "Text" placeholders and can't be typed

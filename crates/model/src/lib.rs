@@ -1297,6 +1297,21 @@ impl Design {
         }
         Some(slide)
     }
+
+    /// `slide` in this theme's look, for a deck of `size` (ADR-0026,
+    /// ADR-0029): a copy of the theme, scaled to `size` if its shape
+    /// differs, with the slide's text in the import box. The slide's label
+    /// and whether it is disabled are kept; its other elements are not.
+    /// `None` if the theme has no import box.
+    pub fn applied_to(&self, slide: &Slide, size: SlideSize) -> Option<Slide> {
+        let mut themed = self.slide_with_text(&slide.text())?;
+        if self.slide_size != size {
+            themed = themed.scaled(self.slide_size, size);
+        }
+        themed.label = slide.label.clone();
+        themed.disabled = slide.disabled;
+        Some(themed)
+    }
 }
 
 /// A prop (ADR-0024): a ready-made overlay, such as a logo or a lower
@@ -1549,6 +1564,42 @@ mod tests {
         text_box.set_import_lines(None);
         assert_eq!(text_box.import_lines, None);
         assert_eq!(text_box.text, "Text", "kept, to edit freely");
+    }
+
+    #[test]
+    fn a_theme_applied_to_a_slide_keeps_only_its_words() {
+        let theme = theme_with_import_box(2);
+        let mut slide = Slide::from_text("Line one\nLine two", SlideSize::default());
+        slide
+            .elements
+            .push(Element::Ellipse(Ellipse::new_on(SlideSize::default())));
+        slide.label = Some(SlideLabel {
+            name: "Chorus".into(),
+            color: SlideLabel::DEFAULT_COLOR,
+        });
+        slide.disabled = true;
+        let themed = theme
+            .applied_to(&slide, SlideSize::default())
+            .expect("themed");
+        assert_eq!(themed.text(), "Line one\nLine two");
+        assert!(
+            !themed
+                .elements
+                .iter()
+                .any(|element| matches!(element, Element::Ellipse(_))),
+            "the slide's other elements are gone"
+        );
+        assert!(
+            matches!(themed.elements[0], Element::Rectangle(_)),
+            "the theme's are there"
+        );
+        assert_eq!(themed.label, slide.label);
+        assert!(themed.disabled);
+        // A 4:3 deck: the 16:9 theme is scaled to fit.
+        let standard = theme
+            .applied_to(&slide, SlideSize::STANDARD)
+            .expect("themed");
+        assert_eq!(standard.elements[0].frame().width, 1440 * 2 / 5);
     }
 
     #[test]

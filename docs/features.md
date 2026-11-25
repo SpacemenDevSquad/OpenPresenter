@@ -99,7 +99,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Label sections and reorder arrangements | Future |
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides | P4 |
-| 🚧 | Import themes: the user designs how imported text and PowerPoint slides look. Themes are made in the Overlays tab (ADR-0025), and `.txt` song imports can use one: its import box receives the lyrics (ADR-0026). PowerPoint imports come with part 4 | P8 |
+| 🚧 | Import themes: the user designs how imported text and PowerPoint slides look. Themes are made in the Overlays tab (ADR-0025), and `.txt` song imports can use one: its import box receives the lyrics (ADR-0026). Existing slides can be given a theme with Apply Theme… (ADR-0029). PowerPoint imports come with part 4 | P8 |
 | 🚧 | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Overlays tab (ADR-0024); putting them on screen comes with macros | P8 / P11 |
 | ⬜ | PowerPoint (`.pptx`) import | P8 |
 | ⬜ | More shapes (ellipse, line) | Future |

@@ -38,6 +38,9 @@ pub enum SlideAction {
     /// Disable it (and the other selected slides), or enable them if it is
     /// disabled (ADR-0019).
     ToggleDisabled,
+    /// Apply Theme…: give it (and the other selected slides) a theme's
+    /// look, keeping only the text (ADR-0029).
+    ApplyTheme,
 }
 
 impl SlideAction {
@@ -52,6 +55,7 @@ impl SlideAction {
             5 => Some(Self::SetLabel),
             6 => Some(Self::RemoveLabel),
             7 => Some(Self::ToggleDisabled),
+            8 => Some(Self::ApplyTheme),
             _ => None,
         }
     }
@@ -80,6 +84,7 @@ impl Controller {
             (SlideAction::Delete, Some(index)) => self.delete_slides(&[index]),
             (SlideAction::SetLabel, Some(index)) => self.open_label_dialog(vec![index]),
             (SlideAction::RemoveLabel, Some(index)) => self.set_slide_labels(&[index], None),
+            (SlideAction::ApplyTheme, Some(index)) => self.open_apply_theme_dialog(vec![index]),
             _ => {}
         }
     }
@@ -351,6 +356,7 @@ mod tests {
             SlideAction::from_index(7),
             Some(SlideAction::ToggleDisabled)
         );
-        assert_eq!(SlideAction::from_index(8), None);
+        assert_eq!(SlideAction::from_index(8), Some(SlideAction::ApplyTheme));
+        assert_eq!(SlideAction::from_index(9), None);
     }
 }

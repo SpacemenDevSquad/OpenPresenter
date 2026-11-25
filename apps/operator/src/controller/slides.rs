@@ -193,6 +193,14 @@ impl Controller {
         }
     }
 
+    /// ⌘A in the Show tab: selects every slide shown (the playlist's, or
+    /// the open library deck's).
+    pub fn show_select_all(&mut self) {
+        let count: usize = self.shown_items.iter().map(|item| item.slides.len()).sum();
+        self.slide_selection = (0..count).collect();
+        self.show_slide_selection();
+    }
+
     /// Delete in the Show tab: deletes the selected slides.
     pub fn show_delete(&mut self) {
         let selection = self.slide_selection.clone();
@@ -215,6 +223,7 @@ impl Controller {
             SlideAction::Delete => self.delete_slides(&targets),
             SlideAction::SetLabel => self.open_label_dialog(targets),
             SlideAction::RemoveLabel => self.set_slide_labels(&targets, None),
+            SlideAction::ApplyTheme => self.open_apply_theme_dialog(targets),
             SlideAction::ToggleDisabled => {
                 // The right-clicked slide decides: enable all if it is
                 // disabled, otherwise disable all.

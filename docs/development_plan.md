@@ -349,10 +349,11 @@ Testing every platform by hand for every phase isn't practical for a one-develop
    - Built (ADR-0026): a theme's text box can **receive text input from import** (its **Config** section), holding a set number of **Lines**. Only one box per theme can, and pasting or duplicating it never makes a second one (ADR-0028). Each imported slide copies the theme with the song's lines in that box, in its style.
    - Built (ADR-0027): the import box shows **"Text" once per line** and can't be typed into. Settings → Deck **Lines per slide is removed**: the theme's box decides (2 lines with no theme). Importing `.txt` songs offers the themes in a **dropdown** (No theme first) with a **preview** of a middle slide in the chosen theme.
    - Built (ADR-0028): themes can be copied, pasted and duplicated like props (only within Themes).
+   - Built (ADR-0029): right-click slides → **Apply Theme…** gives existing slides a theme's look (keeping only their text, label and disabled state), with a preview and a warning; ⌘Z undoes it.
 4. **PowerPoint import:** `.pptx` files become decks (replacing the "PowerPoint… (coming soon)" menu placeholder).
 5. **Per-screen looks:** customize what each projector or screen shows: a custom view for the front projector, the back projector, a lobby TV, and so on.
 
-**Also built in this phase:** **Autosize Min and Max** sizes for text boxes (ADR-0028). Versions now: `.opp`/`.opd`/`.oplib` **format 9**, **protocol 9**, database **schema 9**.
+**Also built in this phase:** **Autosize Min and Max** sizes for text boxes (ADR-0028), and **⌘A** to select every slide (Show) or element (editor) (ADR-0029). Versions now: `.opp`/`.opd`/`.oplib` **format 9**, **protocol 9**, database **schema 9**.
 
 **Out of scope:** Video and animated GIF playback (Phase 9), live cameras, background pictures behind slides (pictures are elements), gradient backgrounds and text shadows/outlines (Future unless the owner adds them), HEIC on Windows and Linux (Future).
 
