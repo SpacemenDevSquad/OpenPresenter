@@ -2114,6 +2114,62 @@ mod tests {
         }
     }
 
+    /// Measures drawing a slide that a 4K photo fills, at 1920 × 1080: the
+    /// first time (the picture is decoded) and again (decoded already).
+    /// Slides are drawn ahead of time on a background thread, so this is
+    /// how far ahead a slide with a large picture must be prepared; the
+    /// crossfade itself only blends finished images. Run by hand, in a
+    /// release build, before tagging a phase:
+    /// `cargo test --release -p slide-render picture_slide_draw_time -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a measurement, run by hand before tagging"]
+    fn picture_slide_draw_time() {
+        let (width, height) = (3840, 2160);
+        // Photo-like: smooth colors with noise, so it doesn't compress away.
+        let photo = image::RgbaImage::from_fn(width, height, |x, y| {
+            let noise = ((x * 7919 + y * 104_729) % 23) as u8;
+            image::Rgba([
+                (x % 256) as u8 ^ noise,
+                (y % 256) as u8,
+                ((x + y) % 256) as u8,
+                255,
+            ])
+        });
+        let mut bytes = Vec::new();
+        image::codecs::webp::WebPEncoder::new_lossless(&mut bytes)
+            .encode(&photo, width, height, image::ExtendedColorType::Rgba8)
+            .expect("encodes");
+        let picture = model::StoredImage {
+            id: model::ImageId::of(&bytes),
+            kind: model::ImageKind::WebP,
+            width,
+            height,
+            bytes,
+        };
+        let slide = Slide {
+            elements: vec![Element::Image(model::ImageBox::filling(
+                SlideSize::WIDESCREEN,
+                picture.id.clone(),
+            ))],
+            ..Slide::default()
+        };
+        let mut renderer = SlideRenderer::new();
+        let pictures = [picture];
+        renderer.set_image_source(Box::new(move |id: &model::ImageId| {
+            pictures.iter().find(|picture| picture.id == *id).cloned()
+        }));
+        let timed = |renderer: &mut SlideRenderer| {
+            let started = std::time::Instant::now();
+            renderer
+                .render(&slide, SlideSize::WIDESCREEN, 1920, 1080)
+                .expect("draws");
+            started.elapsed()
+        };
+        let first = timed(&mut renderer);
+        let again = timed(&mut renderer);
+        eprintln!("4K photo slide at 1920x1080: first {first:?} (decoding), again {again:?}");
+    }
+
     fn svg_picture() -> model::StoredImage {
         let bytes = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#0000ff"/></svg>"##.to_vec();
         model::StoredImage {

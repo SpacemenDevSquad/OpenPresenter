@@ -4927,6 +4927,7 @@ name = "slide-render"
 version = "0.0.1"
 dependencies = [
  "cosmic-text",
+ "flate2",
  "image",
  "insta",
  "model",

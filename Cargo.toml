@@ -89,8 +89,10 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 # the PowerPoint import, hayro also turns on flate2's (pure Rust) zlib-rs
 # backend, which flate2 then uses for the whole workspace: PNGs are written
 # with different bytes (the same pixels), so the slide-render snapshots
-# were re-encoded once (ADR-0030).
-flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# were re-encoded once (ADR-0030). zlib-rs is named here too, so
+# slide-render's snapshot tests write the same bytes when the crate is
+# tested on its own, without hayro.
+flate2 = { version = "1", default-features = false, features = ["rust_backend", "zlib-rs"] }
 
 # The local database (ADR-0008). `bundled` compiles SQLite (with full-text
 # search) into the app, so every OS gets the same version.
