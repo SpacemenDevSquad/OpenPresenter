@@ -13,6 +13,11 @@
 //! With neither app installed, [`PptxError::NoConverter`] says so; the
 //! operator offers links to both.
 //!
+//! Each conversion works in one temporary folder (the copied file, the PDF,
+//! LibreOffice's settings), deleted as soon as the PDF is read, whether it
+//! worked, failed or was cancelled. Folders left by an import that never
+//! finished are removed by the next one.
+//!
 //! ## Boundaries
 //!
 //! - Runs another app and reads files: call it off the UI thread (it can

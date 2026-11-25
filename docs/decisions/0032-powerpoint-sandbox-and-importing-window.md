@@ -29,6 +29,8 @@ The owner tried dropping `.pptx` files into the app:
   - **Nothing is imported:** no deck, no pictures stored. The window closes at once.
   - When PowerPoint is the app, stopping its script can leave the presentation open in PowerPoint. LibreOffice runs hidden and is stopped completely.
 
+- **No files left behind:** each conversion works in one temporary folder, holding the copied file, the PDF and LibreOffice's settings. It is deleted as soon as the PDF has been read, after success, an error or Cancel alike. A folder left by an import that never finished (OpenPresenter crashed or was force-quit) is removed by the next import once it is over an hour old. Younger ones may belong to an import still running.
+
 ## Alternatives considered
 
 - **Office's shared folder** (`~/Library/Group Containers/UBF8T346G9.Office`): also protected on recent macOS.
