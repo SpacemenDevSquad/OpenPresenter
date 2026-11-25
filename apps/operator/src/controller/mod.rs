@@ -512,11 +512,8 @@ impl Controller {
         let Some(path) = rfd::FileDialog::new()
             .set_title("Open presentation")
             .add_filter(
-                "OpenPresenter presentation or bundle",
-                &[
-                    presentation_file::EXTENSION,
-                    presentation_file::BUNDLE_EXTENSION,
-                ],
+                "OpenPresenter presentation",
+                &[presentation_file::EXTENSION],
             )
             .pick_file()
         else {
@@ -577,11 +574,59 @@ impl Controller {
         self.unpack_videos(bundle);
     }
 
+    /// File → Import Playlist → OpenPresenter Bundle (.opb)… (ADR-0052):
+    /// opens a bundle as a new playlist.
+    pub fn file_import_bundle(&mut self) {
+        if !self.confirm_discard() {
+            return;
+        }
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Import a playlist bundle")
+            .add_filter(
+                "OpenPresenter bundle",
+                &[presentation_file::BUNDLE_EXTENSION],
+            )
+            .pick_file()
+        else {
+            return;
+        };
+        self.open_bundle(&path);
+    }
+
     /// File → Export → OpenPresenter Bundle (.opb)… (ADR-0052): the
     /// playlist with its pictures and videos, in one file to take to
     /// another computer. Videos that are missing are named first, and left
     /// out only if the user agrees.
     pub fn file_export_bundle(&mut self) {
+        // No videos: a bundle adds nothing to a playlist file (.opp).
+        if model::media_used(self.presentation.slides()).is_empty() {
+            let answer = rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Info)
+                .set_title("This playlist has no videos")
+                .set_description(
+                    "A bundle is for taking a playlist's videos along. Without videos, a \
+                     playlist file (.opp) holds the same and can be saved to.",
+                )
+                .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
+                    "Save As .opp…".into(),
+                    "Export Anyway".into(),
+                    "Cancel".into(),
+                ))
+                .show();
+            match answer {
+                rfd::MessageDialogResult::Custom(choice) if choice == "Save As .opp…" => {
+                    self.file_save_as();
+                    return;
+                }
+                rfd::MessageDialogResult::Yes => {
+                    self.file_save_as();
+                    return;
+                }
+                rfd::MessageDialogResult::Custom(choice) if choice == "Export Anyway" => {}
+                rfd::MessageDialogResult::No => {}
+                _ => return,
+            }
+        }
         let missing = self.missing_videos(self.presentation.slides());
         if !missing.is_empty() {
             let answer = rfd::MessageDialog::new()

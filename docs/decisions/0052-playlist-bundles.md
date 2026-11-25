@@ -35,3 +35,10 @@ The owner decided:
 
 - A bundle is as large as its videos; exporting and opening take as long as copying them.
 - Opening a bundle again copies only videos the computer doesn't already have.
+
+## Later changes (same step, before release)
+
+The owner asked, after trying it:
+- A playlist with **no videos** gets a warning first: a playlist file (`.opp`) holds the same. It offers **Save As .opp…**, **Export Anyway** and **Cancel**.
+- Bundles are opened from **File → Import Playlist → OpenPresenter Bundle (.opb)…**. File → Open shows `.opp` files only; dropping a bundle on the window still opens it.
+- The File menu's order is Import to Library, Import Playlist, Export.

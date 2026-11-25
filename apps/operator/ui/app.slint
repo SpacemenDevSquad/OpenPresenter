@@ -129,6 +129,7 @@ export component AppWindow inherits Window {
     callback purge-videos();
     // File → Export → OpenPresenter Bundle (ADR-0052).
     callback file-export-bundle();
+    callback file-import-bundle();
     // File → Open Recent (ADR-0051): the recent files' names.
     in property <[string]> recent-files;
     callback open-recent(int);
@@ -444,17 +445,21 @@ export component AppWindow inherits Window {
                 }
             }
             Menu {
+                title: "Import Playlist";
+                MenuItem {
+                    title: "OpenPresenter Bundle (.opb)…";
+                    activated => { root.file-import-bundle(); }
+                }
+                MenuItem {
+                    title: "ProPresenter Playlist…";
+                    activated => { root.file-import-propresenter-playlist(); }
+                }
+            }
+            Menu {
                 title: "Export";
                 MenuItem {
                     title: "OpenPresenter Bundle (.opb)…";
                     activated => { root.file-export-bundle(); }
-                }
-            }
-            Menu {
-                title: "Import Playlist";
-                MenuItem {
-                    title: "ProPresenter Playlist…";
-                    activated => { root.file-import-propresenter-playlist(); }
                 }
             }
             MenuSeparator {}
