@@ -573,10 +573,10 @@ impl Controller {
             }
         };
         self.store_images(&file.images);
-        let library = std::mem::take(&mut file.library);
+        let library = std::mem::take(&mut file.data);
         // Its videos are copied into the video folder in the background
         // (ADR-0050); slides using one show it once it is there.
-        self.unpack_library_videos(file);
+        self.unpack_videos(file);
         if let Some(database) = self.database() {
             for name in &library.categories {
                 if let Err(error) = database.category_named(name) {

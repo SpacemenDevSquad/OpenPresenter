@@ -588,8 +588,34 @@ impl Controller {
     // Videos in library files (ADR-0050)
     // ---------------------------------------------------------------------
 
+    /// The names of the videos `slides` use whose file isn't in the video
+    /// folder (purged, or never recorded), to warn about before exporting.
+    pub(super) fn missing_videos<'a>(
+        &self,
+        slides: impl IntoIterator<Item = &'a model::Slide>,
+    ) -> Vec<String> {
+        let Ok(folder) = database::media_folder() else {
+            return Vec::new();
+        };
+        model::media_used(slides)
+            .into_iter()
+            .filter_map(|id| {
+                let stored = self
+                    .database()
+                    .and_then(|database| database.media(&id).ok().flatten());
+                match stored {
+                    Some(stored) if folder.join(&stored.file).is_file() => None,
+                    Some(stored) if !stored.name.is_empty() => Some(stored.name),
+                    Some(stored) => Some(stored.file),
+                    None => Some(format!("a video ({})", &id.as_str()[..8])),
+                }
+            })
+            .collect()
+    }
+
     /// The videos `slides` use, each with its file, for exporting a
-    /// library. Videos whose file is missing are left out (logged).
+    /// library or a bundle. Videos whose file is missing are left out
+    /// (logged).
     pub(super) fn library_videos<'a>(
         &self,
         slides: impl IntoIterator<Item = &'a model::Slide>,
@@ -612,9 +638,13 @@ impl Controller {
             .collect()
     }
 
-    /// Copies an imported library's videos into the video folder in the
-    /// background, one at a time; those already there are skipped.
-    pub(super) fn unpack_library_videos(&mut self, file: presentation_file::LibraryFile) {
+    /// Copies the videos of an imported library or an opened bundle
+    /// (ADR-0052) into the video folder in the background, one at a time;
+    /// those already there are skipped.
+    pub(super) fn unpack_videos<T: Send + 'static>(
+        &mut self,
+        file: presentation_file::PackedFile<T>,
+    ) {
         let (Some(database), Ok(folder)) = (self.database(), database::media_folder()) else {
             return;
         };

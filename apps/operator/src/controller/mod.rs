@@ -512,8 +512,11 @@ impl Controller {
         let Some(path) = rfd::FileDialog::new()
             .set_title("Open presentation")
             .add_filter(
-                "OpenPresenter presentation",
-                &[presentation_file::EXTENSION],
+                "OpenPresenter presentation or bundle",
+                &[
+                    presentation_file::EXTENSION,
+                    presentation_file::BUNDLE_EXTENSION,
+                ],
             )
             .pick_file()
         else {
@@ -523,6 +526,12 @@ impl Controller {
     }
 
     fn open_path(&mut self, path: &Path) {
+        if path.extension().is_some_and(|extension| {
+            extension.eq_ignore_ascii_case(presentation_file::BUNDLE_EXTENSION)
+        }) {
+            self.open_bundle(path);
+            return;
+        }
         match presentation_file::load(path) {
             Ok((presentation, images)) => {
                 tracing::info!(file = %path.display(), "opened presentation");
@@ -538,6 +547,104 @@ impl Controller {
                 self.clean_up_images();
             }
             Err(error) => show_error("Couldn't open the presentation", &error.to_string()),
+        }
+    }
+
+    /// Opens a playlist bundle (ADR-0052) as a new playlist: it has no
+    /// file (bundles are only read), so it is unsaved and Save asks where,
+    /// suggesting the bundle's name. Its videos are copied into the video
+    /// folder in the background. Not listed in Open Recent.
+    fn open_bundle(&mut self, path: &Path) {
+        let mut bundle = match presentation_file::load_bundle(path) {
+            Ok(bundle) => bundle,
+            Err(error) => {
+                show_error("Couldn't open the bundle", &error.to_string());
+                return;
+            }
+        };
+        tracing::info!(file = %path.display(), videos = bundle.videos.len(), "opened a bundle");
+        self.store_images(&bundle.images);
+        let presentation = std::mem::take(&mut bundle.data);
+        self.file = None;
+        self.replace_presentation(presentation);
+        self.unsaved = true;
+        self.import_name = path
+            .file_stem()
+            .map(|name| name.to_string_lossy().into_owned());
+        self.send_presentation(false);
+        self.presentation_changed();
+        self.clean_up_images();
+        self.unpack_videos(bundle);
+    }
+
+    /// File → Export → OpenPresenter Bundle (.opb)… (ADR-0052): the
+    /// playlist with its pictures and videos, in one file to take to
+    /// another computer. Videos that are missing are named first, and left
+    /// out only if the user agrees.
+    pub fn file_export_bundle(&mut self) {
+        let missing = self.missing_videos(self.presentation.slides());
+        if !missing.is_empty() {
+            let answer = rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Warning)
+                .set_title("Some videos are missing")
+                .set_description(format!(
+                    "These videos aren't in OpenPresenter's video folder, so they can't go in \
+                     the bundle:\n\n{}\n\nExport without them? Their slides will show \
+                     \"Video File Missing\".",
+                    missing.join("\n")
+                ))
+                .set_buttons(rfd::MessageButtons::OkCancelCustom(
+                    "Export".into(),
+                    "Cancel".into(),
+                ))
+                .show();
+            if !matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == "Export") {
+                return;
+            }
+        }
+        let name = self
+            .file
+            .as_ref()
+            .and_then(|path| path.file_stem())
+            .map(|name| name.to_string_lossy().into_owned())
+            .or_else(|| self.import_name.clone())
+            .unwrap_or_else(|| "Playlist".into());
+        let Some(mut path) = rfd::FileDialog::new()
+            .set_title("Export playlist bundle")
+            .add_filter(
+                "OpenPresenter bundle",
+                &[presentation_file::BUNDLE_EXTENSION],
+            )
+            .set_file_name(format!("{name}.{}", presentation_file::BUNDLE_EXTENSION))
+            .save_file()
+        else {
+            return;
+        };
+        if path
+            .extension()
+            .is_none_or(|extension| extension != presentation_file::BUNDLE_EXTENSION)
+        {
+            path.set_extension(presentation_file::BUNDLE_EXTENSION);
+        }
+        let presentation = self.presentation.clone();
+        let images = self.images_of(presentation.slides());
+        let videos = self.library_videos(presentation.slides());
+        // Copying the videos in can take a while: in the background.
+        let spawned = std::thread::Builder::new()
+            .name("export-bundle".into())
+            .spawn(move || {
+                let result = presentation_file::save_bundle(&path, &presentation, &images, &videos);
+                let _ = slint::invoke_from_event_loop(move || match result {
+                    Ok(()) => tracing::info!(
+                        file = %path.display(),
+                        videos = videos.len(),
+                        "exported a bundle"
+                    ),
+                    Err(error) => show_error("Couldn't export the bundle", &error.to_string()),
+                });
+            });
+        if let Err(error) = spawned {
+            show_error("Couldn't export the bundle", &error.to_string());
         }
     }
 

@@ -47,7 +47,10 @@ fn kind_of(path: &Path) -> Dropped {
         Dropped::Song
     } else if import_propresenter::is_playlist_file(path) {
         Dropped::ProPresenterPlaylist
-    } else if extension(presentation_file::EXTENSION) {
+    } else if extension(presentation_file::EXTENSION)
+        || extension(presentation_file::BUNDLE_EXTENSION)
+    {
+        // A bundle opens like a presentation, as a new playlist (ADR-0052).
         Dropped::Presentation
     } else if extension("txt") {
         Dropped::Text
@@ -162,6 +165,7 @@ mod tests {
             Dropped::ProPresenterPlaylist
         );
         assert_eq!(kind_of(Path::new("Sunday.opp")), Dropped::Presentation);
+        assert_eq!(kind_of(Path::new("Sunday.opb")), Dropped::Presentation);
         assert_eq!(kind_of(Path::new("lyrics.txt")), Dropped::Text);
         assert_eq!(kind_of(Path::new("Amazing Grace.opd")), Dropped::Deck);
         assert_eq!(kind_of(Path::new("photo.jpg")), Dropped::Picture);

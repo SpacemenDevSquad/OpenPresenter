@@ -71,3 +71,4 @@ Write an ADR when you:
 | [0049](0049-autosaving.md) | Autosaving | Accepted |
 | [0050](0050-videos-in-library-files.md) | Videos in library files | Accepted |
 | [0051](0051-recent-files.md) | Recent files, and reopening the last file | Accepted |
+| [0052](0052-playlist-bundles.md) | Playlist bundles (`.opb`) | Accepted |

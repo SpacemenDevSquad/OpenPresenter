@@ -28,6 +28,10 @@
 //! ([`save_library`], [`LibraryFile::copy_video`]), so a library with
 //! gigabytes of video never has to fit in memory.
 //!
+//! Playlist bundles (`.opb`, ADR-0052) are a presentation with its pictures
+//! and videos, packed like a library (magic `OPENPBND`), to take a whole
+//! playlist to another computer. They are only read, never saved to.
+//!
 //! Deck files (`.opd`, ADR-0020) hold one library deck to share: magic
 //! `OPENPDCK`, a [`model::LibraryDeck`] as the data.
 //!
@@ -66,6 +70,12 @@ const MAGIC: &[u8; 8] = b"OPENPRES";
 
 /// First bytes of every `.oplib` file (ADR-0008).
 const LIBRARY_MAGIC: &[u8; 8] = b"OPENPLIB";
+
+/// File extension of playlist bundles (ADR-0052), without the dot.
+pub const BUNDLE_EXTENSION: &str = "opb";
+
+/// First bytes of every `.opb` bundle (ADR-0052).
+const BUNDLE_MAGIC: &[u8; 8] = b"OPENPBND";
 
 /// First bytes of every `.opd` file (ADR-0020).
 const DECK_MAGIC: &[u8; 8] = b"OPENPDCK";
@@ -124,6 +134,9 @@ pub enum FileError {
     /// The file doesn't start like an `.oplib` file.
     #[error("this is not an OpenPresenter library (.oplib) file")]
     NotALibrary,
+    /// The file doesn't start like an `.opb` bundle.
+    #[error("this is not an OpenPresenter playlist bundle (.opb) file")]
+    NotABundle,
     /// The file doesn't start like an `.opd` file.
     #[error("this is not an OpenPresenter deck (.opd) file")]
     NotADeck,
@@ -214,12 +227,36 @@ pub fn save_library(
     images: &[StoredImage],
     videos: &[(PackedVideo, PathBuf)],
 ) -> Result<(), FileError> {
+    save_packed(path, LIBRARY_MAGIC, library, images, videos)
+}
+
+/// Exports a playlist as a bundle (`.opb`, ADR-0052): the presentation,
+/// its pictures and the videos its slides use, each video with the file it
+/// is copied from, written like [`save_library`]. Slow with videos: call it
+/// off the UI thread.
+pub fn save_bundle(
+    path: &Path,
+    presentation: &Presentation,
+    images: &[StoredImage],
+    videos: &[(PackedVideo, PathBuf)],
+) -> Result<(), FileError> {
+    save_packed(path, BUNDLE_MAGIC, presentation, images, videos)
+}
+
+/// Writes a container with videos (ADR-0050), a piece at a time.
+fn save_packed<T: Serialize>(
+    path: &Path,
+    magic: &[u8; 8],
+    value: &T,
+    images: &[StoredImage],
+    videos: &[(PackedVideo, PathBuf)],
+) -> Result<(), FileError> {
     let io_error = |file: &Path| {
         let file = file.to_path_buf();
         move |source| FileError::Io { path: file, source }
     };
     let packed: Vec<PackedVideo> = videos.iter().map(|(video, _)| video.clone()).collect();
-    let sections = memory_sections(library, images, &packed)?;
+    let sections = memory_sections(value, images, &packed)?;
     let mut entries: Vec<(u16, u16, u64)> = sections
         .iter()
         .map(|(kind, encoding, bytes)| (*kind, *encoding, bytes.len() as u64))
@@ -235,7 +272,7 @@ pub fn save_library(
         let output = std::fs::File::create(&temporary).map_err(io_error(&temporary))?;
         let mut output = std::io::BufWriter::new(output);
         output
-            .write_all(&container_header(LIBRARY_MAGIC, &entries))
+            .write_all(&container_header(magic, &entries))
             .map_err(io_error(&temporary))?;
         for (_, _, section) in &sections {
             output.write_all(section).map_err(io_error(&temporary))?;
@@ -265,22 +302,22 @@ pub fn save_library(
     written
 }
 
-/// An opened `.oplib` file: its library and pictures, and the videos packed
-/// in it, which are copied out one at a time with
-/// [`LibraryFile::copy_video`].
+/// An opened file with videos (`.oplib`, `.opb`): its data and pictures,
+/// and the videos packed in it, which are copied out one at a time with
+/// [`PackedFile::copy_video`].
 #[derive(Debug)]
-pub struct LibraryFile {
-    /// The library.
-    pub library: Library,
+pub struct PackedFile<T> {
+    /// The library, or the presentation.
+    pub data: T,
     /// Its pictures.
     pub images: Vec<StoredImage>,
-    /// The videos its decks use (ADR-0050).
+    /// The videos its slides use (ADR-0050).
     pub videos: Vec<PackedVideo>,
     path: PathBuf,
     video_ranges: Vec<(u64, u64)>,
 }
 
-impl LibraryFile {
+impl<T> PackedFile<T> {
     /// Copies video `index` (of [`Self::videos`]) out of the file to `to`,
     /// a piece at a time: under a temporary name first, so a cut-short copy
     /// is never taken for the video. Slow for big videos: call it off the
@@ -323,16 +360,36 @@ impl LibraryFile {
 /// Opens a `.oplib` library file: reads its library, pictures and list of
 /// videos, not the videos themselves.
 pub fn load_library(path: &Path) -> Result<LibraryFile, FileError> {
+    load_packed(path, LIBRARY_MAGIC, FileError::NotALibrary)
+}
+
+/// An opened `.oplib` file.
+pub type LibraryFile = PackedFile<Library>;
+
+/// An opened `.opb` bundle (ADR-0052).
+pub type BundleFile = PackedFile<Presentation>;
+
+/// Opens a playlist bundle (`.opb`, ADR-0052): reads its presentation,
+/// pictures and list of videos, not the videos themselves. A bundle is
+/// read-only: it opens as a new playlist, saved elsewhere as `.opp`.
+pub fn load_bundle(path: &Path) -> Result<BundleFile, FileError> {
+    load_packed(path, BUNDLE_MAGIC, FileError::NotABundle)
+}
+
+fn load_packed<T: DeserializeOwned>(
+    path: &Path,
+    magic: &[u8; 8],
+    wrong_file: FileError,
+) -> Result<PackedFile<T>, FileError> {
     let io_error = |source| FileError::Io {
         path: path.to_path_buf(),
         source,
     };
     let mut file = std::fs::File::open(path).map_err(io_error)?;
     let length = file.metadata().map_err(io_error)?.len();
-    let container: Container<Library> =
-        read_container(&mut file, length, LIBRARY_MAGIC, FileError::NotALibrary)?;
-    Ok(LibraryFile {
-        library: container.value,
+    let container: Container<T> = read_container(&mut file, length, magic, wrong_file)?;
+    Ok(PackedFile {
+        data: container.value,
         images: container.images,
         videos: container.videos,
         path: path.to_path_buf(),
@@ -947,12 +1004,28 @@ mod tests {
         assert!(!folder.join("Library.oplib.saving").exists());
 
         let opened = load_library(&path).expect("opens");
-        assert_eq!(opened.library, library);
+        assert_eq!(opened.data, library);
         assert_eq!(opened.videos, [packed]);
         let copy = folder.join("media").join("copy.mp4");
         opened.copy_video(0, &copy).expect("copies");
         assert_eq!(std::fs::read(&copy).expect("reads"), bytes);
         assert!(opened.copy_video(1, &copy).is_err(), "no such video");
+
+        // A playlist bundle packs the same way (ADR-0052).
+        let bundle = folder.join("Sunday.opb");
+        let presentation = sample();
+        save_bundle(
+            &bundle,
+            &presentation,
+            &[],
+            &[(opened.videos[0].clone(), copy.clone())],
+        )
+        .expect("saves");
+        let opened_bundle = load_bundle(&bundle).expect("opens");
+        assert_eq!(opened_bundle.data, presentation);
+        assert_eq!(opened_bundle.videos, opened.videos);
+        assert!(matches!(load_bundle(&path), Err(FileError::NotABundle)));
+        assert!(matches!(load_library(&bundle), Err(FileError::NotALibrary)));
 
         // Cut short: the videos don't fit in the file any more.
         let whole = std::fs::read(&path).expect("reads");
