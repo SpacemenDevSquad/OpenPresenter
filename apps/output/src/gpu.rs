@@ -485,6 +485,13 @@ pub struct VideoTexture {
     height: u32,
 }
 
+impl VideoTexture {
+    /// Its size in pixels.
+    pub fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+}
+
 /// Draws a slide with a playing video into one image for one window
 /// ([`OutputSurface::composer`]). Its bind groups are made once, so each
 /// new frame costs one small render pass and no allocations.

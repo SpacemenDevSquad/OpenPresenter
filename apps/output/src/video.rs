@@ -52,11 +52,14 @@ pub struct Player {
 
 impl Player {
     /// Starts playing the file at `path` from the beginning. `wake` is
-    /// called (on a GStreamer thread) whenever a new picture is ready.
+    /// called (on a GStreamer thread) whenever a new picture is ready, and
+    /// `failed` once if the video can't be played (a format this computer
+    /// can't decode, a damaged file).
     pub fn start(
         path: &Path,
         looping: bool,
         wake: impl Fn() + Send + Sync + 'static,
+        failed: impl Fn() + Send + 'static,
     ) -> anyhow::Result<Self> {
         gst::init().context("couldn't start GStreamer")?;
         let uri = gst::glib::filename_to_uri(path, None).context("not a file path")?;
@@ -124,6 +127,10 @@ impl Player {
                                 debug = ?error.debug(),
                                 "video playback failed"
                             );
+                            // Shown instead: a message in the video's place
+                            // (ADR-0039).
+                            failed();
+                            break;
                         }
                         _ => {}
                     }
@@ -181,9 +188,14 @@ mod tests {
             let path = std::fs::canonicalize(entry.path()).expect("a real file");
             let (wake, woken) = mpsc::channel();
             let started = std::time::Instant::now();
-            let player = Player::start(&path, false, move || {
-                let _ = wake.send(());
-            })
+            let player = Player::start(
+                &path,
+                false,
+                move || {
+                    let _ = wake.send(());
+                },
+                || {},
+            )
             .expect("starts");
             let mut sizes = Vec::new();
             while sizes.len() < 2 {

@@ -219,6 +219,8 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
             c.set_display_screen(&label, usize::try_from(index).unwrap_or_default())
         })
     });
+    ui.on_set_video_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
+    ui.on_video_settings_shown(|| with_controller(|c| c.show_video_settings()));
     ui.on_deck_settings_shown(|| with_controller(|c| c.deck_settings_shown()));
     ui.on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));
     ui.on_importing_cancel(|| with_controller(|c| c.importing_cancel()));

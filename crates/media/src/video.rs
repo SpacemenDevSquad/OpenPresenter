@@ -16,7 +16,7 @@ use crate::MediaError;
 use gstreamer as gst;
 use gstreamer::prelude::*;
 use gstreamer_pbutils::prelude::DiscovererStreamInfoExt;
-use model::{MediaHasher, MediaId, StoredMedia};
+use model::{MediaHasher, MediaId, MediaState, StoredMedia};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -58,71 +58,140 @@ struct Probe {
     audio: Option<bool>,
 }
 
-/// Adds the video at `path`: stores it as H.264 MP4 in `media_folder`
-/// (`<name>.mp4`) and returns what was stored. `known` looks up a video
-/// already made from the same file (by the file's fingerprint): if it is
-/// found and its file is there, nothing is converted again. `progress` is
-/// called with 0.0 to 1.0 as it goes. Slow (it reads, and may convert, the
-/// whole file): call it off the UI thread.
-pub fn import_video(
+/// The media folder's folder for copies waiting to be converted.
+pub const CONVERTING_FOLDER: &str = "converting";
+
+/// Adds the video at `path` (ADR-0039): reads it, names it by a fingerprint
+/// of the file, and copies it into `media_folder`. With `convert`, the
+/// copy waits in the `converting` folder for [`convert_video`]; without, it
+/// is kept as it is. `known` looks up a video already added from the same
+/// file: if its file is there, nothing is copied again. Reads the whole
+/// file: call it off the UI thread.
+pub fn add_video(
     path: &Path,
     media_folder: &Path,
+    convert: bool,
     known: impl Fn(&MediaId) -> Option<StoredMedia>,
-    progress: impl Fn(f32),
 ) -> Result<StoredMedia, MediaError> {
     let probe = probe(path)?;
-    let source = fingerprint(path)?;
-    if let Some(stored) = known(&source)
+    let id = fingerprint(path)?;
+    if let Some(stored) = known(&id)
         && media_folder.join(&stored.file).is_file()
     {
-        progress(1.0);
         return Ok(stored);
     }
-    std::fs::create_dir_all(media_folder).map_err(|source| MediaError::Io {
-        path: media_folder.to_path_buf(),
-        source,
-    })?;
+    let extension = path
+        .extension()
+        .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
+        .filter(|extension| !extension.is_empty())
+        .unwrap_or_else(|| "video".into());
+    let (file, state) = if convert {
+        (
+            format!("{CONVERTING_FOLDER}/{}.{extension}", id.as_str()),
+            MediaState::Converting,
+        )
+    } else {
+        (format!("{}.{extension}", id.as_str()), MediaState::Original)
+    };
+    copy_into(path, &media_folder.join(&file))?;
+    Ok(StoredMedia {
+        id,
+        width: probe.width,
+        height: probe.height,
+        duration_ms: probe.duration_ms,
+        file,
+        state,
+    })
+}
+
+/// Converts a video waiting in the `converting` folder to H.264 MP4 as
+/// `<name>.mp4` (ADR-0038, ADR-0039), keeping its name, then deletes the
+/// waiting copy (and the folder once it is empty). `progress` is called
+/// with 0.0 to 1.0. If it can't be converted, the copy is kept as it was
+/// ([`MediaState::Unconvertible`]) and the error returned with it. Slow:
+/// call it off the UI thread.
+pub fn convert_video(
+    media: &StoredMedia,
+    media_folder: &Path,
+    progress: impl Fn(f32),
+) -> Result<StoredMedia, (StoredMedia, MediaError)> {
+    let waiting = media_folder.join(&media.file);
+    let file = format!("{}.mp4", media.id.as_str());
+    let destination = media_folder.join(&file);
     // Written under a temporary name, so a half-written file is never taken
-    // for a video.
-    let partial = media_folder.join(format!(
-        ".converting-{}-{}.mp4",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_nanos())
-    ));
-    let result = (|| {
+    // for the video.
+    let partial = media_folder.join(format!(".{file}.partial"));
+    let converted = (|| {
+        let probe = probe(&waiting)?;
         let pipeline = if probe.h264 && probe.audio != Some(false) && fits_4k(&probe) {
             rewrite_pipeline(&probe)
         } else {
             convert_pipeline(&probe)?
         };
-        run(&pipeline, path, &partial, probe.duration_ms, &progress)?;
-        let id = fingerprint(&partial)?;
-        let file = format!("{}.mp4", id.as_str());
-        let destination = media_folder.join(&file);
-        if destination.exists() {
-            let _ = std::fs::remove_file(&partial);
-        } else {
-            std::fs::rename(&partial, &destination).map_err(|source| MediaError::Io {
-                path: destination.clone(),
-                source,
-            })?;
-        }
+        run(&pipeline, &waiting, &partial, probe.duration_ms, &progress)?;
+        std::fs::rename(&partial, &destination).map_err(|source| MediaError::Io {
+            path: destination.clone(),
+            source,
+        })?;
         let stored = self::probe(&destination)?;
         Ok(StoredMedia {
-            id,
+            id: media.id.clone(),
             width: stored.width,
             height: stored.height,
             duration_ms: stored.duration_ms,
-            file,
-            source,
+            file: file.clone(),
+            state: MediaState::Converted,
         })
     })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(&partial);
+    match converted {
+        Ok(stored) => {
+            let _ = std::fs::remove_file(&waiting);
+            // Only removed once empty (another video may be waiting).
+            let _ = std::fs::remove_dir(media_folder.join(CONVERTING_FOLDER));
+            Ok(stored)
+        }
+        Err(error) => {
+            let _ = std::fs::remove_file(&partial);
+            // Kept as it was, out of the waiting folder.
+            let name = waiting
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let kept = if std::fs::rename(&waiting, media_folder.join(&name)).is_ok() {
+                let _ = std::fs::remove_dir(media_folder.join(CONVERTING_FOLDER));
+                name
+            } else {
+                media.file.clone()
+            };
+            Err((
+                StoredMedia {
+                    file: kept,
+                    state: MediaState::Unconvertible,
+                    ..media.clone()
+                },
+                error,
+            ))
+        }
     }
-    result
+}
+
+/// Copies a file into the media folder, under a temporary name first (so a
+/// half-copied file is never taken for a video).
+fn copy_into(from: &Path, to: &Path) -> Result<(), MediaError> {
+    let io = |source| MediaError::Io {
+        path: to.to_path_buf(),
+        source,
+    };
+    if let Some(folder) = to.parent() {
+        std::fs::create_dir_all(folder).map_err(io)?;
+    }
+    let partial = to.with_extension("partial");
+    std::fs::copy(from, &partial)
+        .and_then(|_| std::fs::rename(&partial, to))
+        .map_err(|source| {
+            let _ = std::fs::remove_file(&partial);
+            io(source)
+        })
 }
 
 /// The video's size, length and codecs, from GStreamer.
@@ -211,6 +280,7 @@ fn rewrite_pipeline(probe: &Probe) -> String {
 /// Converts a video to H.264 (and its sound to AAC) with the computer's
 /// own encoders, shrunk to fit 4K.
 fn convert_pipeline(probe: &Probe) -> Result<String, MediaError> {
+    gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
     fn first_available(names: &[&'static str]) -> Option<&'static str> {
         names
             .iter()
@@ -388,7 +458,7 @@ mod tests {
     }
 
     #[test]
-    fn a_webm_is_converted_to_h264_mp4_and_found_again() {
+    fn a_webm_waits_then_becomes_h264_mp4_under_the_same_name() {
         let folder = std::env::temp_dir().join(format!("media-convert-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("temp folder");
         let Some(webm) = test_webm(&folder, 2) else {
@@ -403,42 +473,80 @@ mod tests {
             return; // No encoder here (CI): nothing to check.
         }
         let media = folder.join("media");
+        // Added: a copy waits to be converted.
+        let added = add_video(&webm, &media, true, |_| None).expect("adds");
+        assert_eq!(added.state, MediaState::Converting);
+        assert!(added.file.starts_with("converting/") && added.file.ends_with(".webm"));
+        assert!(media.join(&added.file).is_file());
+        assert_eq!((added.width, added.height), (640, 360));
+        // Adding it again finds the waiting copy.
+        let known = added.clone();
+        let again = add_video(&webm, &media, true, |id| {
+            (*id == known.id).then(|| known.clone())
+        })
+        .expect("finds it");
+        assert_eq!(again, added);
+        // Converted: same name, H.264 with AAC, the waiting copy gone.
         let steps = std::cell::RefCell::new(Vec::new());
-        let stored = import_video(
-            &webm,
-            &media,
-            |_| None,
-            |done| steps.borrow_mut().push(done),
-        )
-        .expect("converts");
-        assert!(stored.file.ends_with(".mp4"));
-        assert_eq!((stored.width, stored.height), (640, 360));
-        assert!(stored.duration_ms > 1500, "{}", stored.duration_ms);
-        let kept = probe(&media.join(&stored.file)).expect("reads back");
+        let converted =
+            convert_video(&added, &media, |done| steps.borrow_mut().push(done)).expect("converts");
+        assert_eq!(converted.id, added.id);
+        assert_eq!(converted.state, MediaState::Converted);
+        assert_eq!(converted.file, format!("{}.mp4", added.id.as_str()));
+        let kept = probe(&media.join(&converted.file)).expect("reads back");
         assert!(kept.h264, "the stored video is H.264");
         assert_eq!(kept.audio, Some(true), "its sound is AAC");
+        assert!(converted.duration_ms > 1500, "{}", converted.duration_ms);
         assert_eq!(steps.borrow().last(), Some(&1.0), "progress ends at 100%");
-        // Adding the same file again finds the stored video by the file's
-        // fingerprint, without converting again.
-        let known = stored.clone();
-        let again = import_video(
-            &webm,
-            &media,
-            |source| (*source == known.source).then(|| known.clone()),
-            |_| {},
-        )
-        .expect("finds it");
-        assert_eq!(again, stored);
-        let files = std::fs::read_dir(&media).expect("reads").count();
-        assert_eq!(files, 1, "stored once, nothing half-written left");
-        // An H.264 MP4 (a copy of the stored one) is only rewritten.
+        assert!(
+            !media.join(CONVERTING_FOLDER).exists(),
+            "the waiting folder is cleared"
+        );
+        assert_eq!(
+            std::fs::read_dir(&media).expect("reads").count(),
+            1,
+            "nothing else left"
+        );
+        // An H.264 MP4 is only rewritten.
         let mp4 = folder.join("already.mp4");
-        std::fs::copy(media.join(&stored.file), &mp4).expect("copies");
-        assert!(probe(&mp4).expect("reads").h264);
-        let rewritten = import_video(&mp4, &media, |_| None, |_| {}).expect("rewrites");
+        std::fs::copy(media.join(&converted.file), &mp4).expect("copies");
+        let waiting = add_video(&mp4, &media, true, |_| None).expect("adds");
+        let rewritten = convert_video(&waiting, &media, |_| {}).expect("rewrites");
         let kept = probe(&media.join(&rewritten.file)).expect("reads back");
         assert!(kept.h264 && kept.audio == Some(true));
-        assert_eq!((rewritten.width, rewritten.height), (640, 360));
+        // Conversion off: copied as it is.
+        let original = add_video(&webm, &folder.join("plain"), false, |_| None).expect("copies");
+        assert_eq!(original.state, MediaState::Original);
+        assert_eq!(original.file, format!("{}.webm", original.id.as_str()));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_video_that_cant_be_converted_is_kept_as_it_was() {
+        let folder =
+            std::env::temp_dir().join(format!("media-unconvertible-{}", std::process::id()));
+        let media = folder.join("media");
+        std::fs::create_dir_all(media.join(CONVERTING_FOLDER)).expect("temp folder");
+        let id = MediaId::from_hex(&"12".repeat(16)).expect("hex");
+        let file = format!("{CONVERTING_FOLDER}/{}.mov", id.as_str());
+        std::fs::write(media.join(&file), b"not a playable video").expect("writes");
+        let waiting = StoredMedia {
+            id: id.clone(),
+            width: 1920,
+            height: 1080,
+            duration_ms: 1000,
+            file,
+            state: MediaState::Converting,
+        };
+        let (kept, _error) = convert_video(&waiting, &media, |_| {}).expect_err("can't convert");
+        assert_eq!(kept.state, MediaState::Unconvertible);
+        assert_eq!(
+            kept.file,
+            format!("{}.mov", id.as_str()),
+            "moved out of the waiting folder"
+        );
+        assert!(media.join(&kept.file).is_file());
+        assert!(!media.join(CONVERTING_FOLDER).exists());
         let _ = std::fs::remove_dir_all(&folder);
     }
 

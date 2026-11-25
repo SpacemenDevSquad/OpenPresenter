@@ -20,7 +20,7 @@
 //!   database.
 //! - Used by the operator only (the output engine only draws stored
 //!   pictures, in `slide-render`).
-//! - **Videos** (ADR-0037, [`import_video`]): read with GStreamer (on a
+//! - **Videos** (ADR-0037, ADR-0039, [`add_video`], [`convert_video`]): read with GStreamer (on a
 //!   background thread), named by a fingerprint and copied into the media
 //!   folder. This crate is the one place outside the output engine that
 //!   uses GStreamer (CLAUDE.md, Rule 3).
@@ -28,7 +28,7 @@
 mod heic;
 mod video;
 
-pub use video::{VIDEO_EXTENSIONS, import_video};
+pub use video::{CONVERTING_FOLDER, VIDEO_EXTENSIONS, add_video, convert_video};
 
 use model::{ImageId, ImageKind, StoredImage};
 use std::io::Cursor;

@@ -554,15 +554,14 @@ impl Controller {
     }
 
     /// Adds video files to the slide being edited (Add Element → Video, or
-    /// videos dropped on the window in the Edit tab). They are converted
-    /// one at a time in the background (ADR-0037), then placed on the slide
-    /// they were added to.
+    /// videos dropped on the window in the Edit tab): each is copied and put
+    /// on the slide, then converted in the background (ADR-0039).
     pub(in crate::controller) fn editor_add_videos(&mut self, paths: Vec<std::path::PathBuf>) {
         self.end_typing();
         let Some(place) = self.editor_place() else {
             return;
         };
-        self.queue_videos(paths, place);
+        self.add_videos(paths, place);
     }
 
     /// Where a video being added will go: the slide being edited, in what

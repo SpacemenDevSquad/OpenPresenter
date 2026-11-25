@@ -98,6 +98,7 @@ impl Show {
             | Command::RemoveDisplay { .. }
             | Command::HighlightDisplay { .. }
             | Command::SetScreens { .. }
+            | Command::MediaChanged { .. }
             | Command::Shutdown => {}
         }
         self.live != before

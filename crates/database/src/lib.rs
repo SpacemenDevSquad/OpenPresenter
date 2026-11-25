@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 14, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 15, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -47,7 +47,8 @@
 //!   folder, [`media_folder`]). The `*_images` tables list every file a
 //!   deck or design uses, pictures and videos alike.
 //! - 14: `media.source`, the fingerprint of the file a video was made from
-//!   (ADR-0037).
+//!   (ADR-0037; since 15 the same as its id).
+//! - 15: `media.state`: converting, converted or original (ADR-0039).
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
@@ -64,7 +65,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 14;
+pub const SCHEMA_VERSION: u32 = 15;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -474,6 +475,14 @@ impl Database {
                 "BEGIN;
                  ALTER TABLE media ADD COLUMN source TEXT NOT NULL DEFAULT '';
                  PRAGMA user_version = 14;
+                 COMMIT;",
+            )?;
+        }
+        if version < 15 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE media ADD COLUMN state TEXT NOT NULL DEFAULT 'converted';
+                 PRAGMA user_version = 15;
                  COMMIT;",
             )?;
         }
@@ -1307,39 +1316,24 @@ impl Database {
         Ok(removed)
     }
 
-    /// Records a video kept in the media folder (ADR-0037). A video already
-    /// recorded (same name) is left as it is.
+    /// Records a video in the media folder (ADR-0037), or updates its
+    /// record (when it has been converted, ADR-0039).
     pub fn put_media(&self, media: &StoredMedia) -> Result<(), DbError> {
         self.connection.execute(
-            "INSERT OR IGNORE INTO media (id, kind, width, height, duration_ms, file, source)
-             VALUES (?1, 'video', ?2, ?3, ?4, ?5, ?6)",
+            "INSERT INTO media (id, kind, width, height, duration_ms, file, source, state)
+             VALUES (?1, 'video', ?2, ?3, ?4, ?5, ?1, ?6)
+             ON CONFLICT(id) DO UPDATE SET width = excluded.width, height = excluded.height,
+                 duration_ms = excluded.duration_ms, file = excluded.file, state = excluded.state",
             params![
                 media.id.as_str(),
                 media.width,
                 media.height,
                 i64::try_from(media.duration_ms).unwrap_or(i64::MAX),
                 media.file,
-                media.source.as_str()
+                media.state.name()
             ],
         )?;
         Ok(())
-    }
-
-    /// The video made from a file whose fingerprint is `source`, if one is
-    /// recorded (ADR-0037).
-    pub fn media_from_source(&self, source: &MediaId) -> Result<Option<StoredMedia>, DbError> {
-        let id: Option<String> = self
-            .connection
-            .query_row(
-                "SELECT id FROM media WHERE source = ?1",
-                [source.as_str()],
-                |row| row.get(0),
-            )
-            .optional()?;
-        match id.as_deref().and_then(MediaId::from_hex) {
-            Some(id) => self.media(&id),
-            None => Ok(None),
-        }
     }
 
     /// A recorded video, if it is there.
@@ -1347,21 +1341,26 @@ impl Database {
         Ok(self
             .connection
             .query_row(
-                "SELECT width, height, duration_ms, file, source FROM media WHERE id = ?1",
+                "SELECT width, height, duration_ms, file, state FROM media WHERE id = ?1",
                 [id.as_str()],
-                |row| {
-                    Ok(StoredMedia {
-                        id: id.clone(),
-                        width: row.get(0)?,
-                        height: row.get(1)?,
-                        duration_ms: u64::try_from(row.get::<_, i64>(2)?).unwrap_or(0),
-                        file: row.get(3)?,
-                        source: MediaId::from_hex(&row.get::<_, String>(4)?)
-                            .unwrap_or_else(|| id.clone()),
-                    })
-                },
+                |row| media_row(id.clone(), row),
             )
             .optional()?)
+    }
+
+    /// Every video still waiting to be converted (ADR-0039): their
+    /// conversion carries on after a restart.
+    pub fn media_converting(&self) -> Result<Vec<StoredMedia>, DbError> {
+        let mut statement = self.connection.prepare(
+            "SELECT width, height, duration_ms, file, state, id FROM media WHERE state = 'converting'",
+        )?;
+        let rows = statement.query_map([], |row| {
+            let id = MediaId::from_hex(&row.get::<_, String>(5)?).ok_or_else(|| {
+                rusqlite::Error::InvalidColumnType(5, "id".into(), rusqlite::types::Type::Text)
+            })?;
+            media_row(id, row)
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Forgets every video that no library deck, prop, theme or screen
@@ -1461,6 +1460,18 @@ fn kind_of(name: &str) -> Option<ImageKind> {
         "svg" => Some(ImageKind::Svg),
         _ => None,
     }
+}
+
+/// A `media` row (width, height, duration, file, state) as a video.
+fn media_row(id: MediaId, row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredMedia> {
+    Ok(StoredMedia {
+        id,
+        width: row.get(0)?,
+        height: row.get(1)?,
+        duration_ms: u64::try_from(row.get::<_, i64>(2)?).unwrap_or(0),
+        file: row.get(3)?,
+        state: model::MediaState::from_name(&row.get::<_, String>(4)?),
+    })
 }
 
 /// The names of every picture and video `slides` use, as the `*_images`
@@ -2327,16 +2338,24 @@ mod tests {
             width: 1920,
             height: 1080,
             duration_ms: 30_000,
-            file: format!("{}.mp4", id.as_str()),
-            source: MediaId::from_hex(&"ef".repeat(16)).expect("hex"),
+            file: format!("converting/{}.webm", id.as_str()),
+            state: model::MediaState::Converting,
         };
         database.put_media(&video).expect("records");
         assert_eq!(database.media(&id).expect("reads"), Some(video.clone()));
         assert_eq!(
-            database.media_from_source(&video.source).expect("reads"),
-            Some(video.clone()),
-            "found again from its original file"
+            database.media_converting().expect("reads"),
+            std::slice::from_ref(&video)
         );
+        // Converted: the same name, a new file and state.
+        let video = StoredMedia {
+            file: format!("{}.mp4", id.as_str()),
+            state: model::MediaState::Converted,
+            ..video
+        };
+        database.put_media(&video).expect("updates");
+        assert_eq!(database.media(&id).expect("reads"), Some(video.clone()));
+        assert!(database.media_converting().expect("reads").is_empty());
         let mut deck = deck("Welcome", None, &["Hello"]);
         deck.slides[0]
             .elements

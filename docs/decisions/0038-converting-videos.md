@@ -1,6 +1,6 @@
 # 0038 — Converting videos in the background, and the output status
 
-- **Status:** Accepted
+- **Status:** Accepted (how videos are named and found again is replaced by ADR-0039: a video keeps the name of the file it was added from)
 - **Date:** 2026-11-24
 - **Phase:** 9 (step 2)
 - **Builds on:** ADR-0037

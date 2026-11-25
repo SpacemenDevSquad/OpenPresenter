@@ -280,6 +280,8 @@ impl Controller {
             // Pictures left from a crash or forced quit go, now that what
             // is on screen is known (ADR-0023).
             self.clean_up_images();
+            // Videos left converting carry on, in the background (ADR-0039).
+            self.resume_conversions();
         }
     }
 

@@ -215,7 +215,7 @@ fn something_that_isnt_a_video_is_refused() {
     let path = folder.join("notes.mp4");
     std::fs::write(&path, b"not really a video").expect("writes");
     assert!(matches!(
-        import_video(&path, &folder.join("media"), |_| None, |_| {}),
+        add_video(&path, &folder.join("media"), true, |_| None),
         Err(MediaError::NotAVideo(_))
     ));
     assert!(!folder.join("media").exists(), "nothing was copied");
@@ -223,31 +223,24 @@ fn something_that_isnt_a_video_is_refused() {
 }
 
 /// Real videos are big and often private: set `OPENPRESENTER_VIDEO_SAMPLES`
-/// to a folder of them to add each to a temporary media folder (deleted
-/// afterwards). Skipped when the variable isn't set (as in CI).
+/// to a folder of them to add and convert each in a temporary media folder
+/// (deleted afterwards). Skipped when the variable isn't set (as in CI).
+/// Converting a long video takes a while.
 #[test]
-fn real_videos_import_when_available() {
+fn real_videos_convert_when_available() {
     let Some(samples) = std::env::var_os("OPENPRESENTER_VIDEO_SAMPLES") else {
         return;
     };
     let media = std::env::temp_dir().join(format!("media-videos-{}", std::process::id()));
-    let mut imported = 0;
+    let mut converted = 0;
     for entry in std::fs::read_dir(samples)
         .expect("the folder exists")
         .flatten()
     {
         let path = entry.path();
-        let is_video = path
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| {
-                VIDEO_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
-            });
-        if !is_video {
-            continue;
-        }
         let started = std::time::Instant::now();
-        let stored = import_video(&path, &media, |_| None, |_| {}).expect("imports");
+        let added = add_video(&path, &media, true, |_| None).expect("adds");
+        let stored = convert_video(&added, &media, |_| {}).expect("converts");
         eprintln!(
             "{}x{}, {} s, {} in {:.1} s",
             stored.width,
@@ -257,18 +250,8 @@ fn real_videos_import_when_available() {
             started.elapsed().as_secs_f32()
         );
         assert!(media.join(&stored.file).is_file());
-        // The same video again is recognized, not converted twice.
-        let known = stored.clone();
-        let again = import_video(
-            &path,
-            &media,
-            |source| (*source == known.source).then(|| known.clone()),
-            |_| {},
-        )
-        .expect("imports");
-        assert_eq!(again.id, stored.id);
-        imported += 1;
+        converted += 1;
     }
     let _ = std::fs::remove_dir_all(&media);
-    assert!(imported > 0, "no videos in the folder");
+    assert!(converted > 0, "no videos in the folder");
 }

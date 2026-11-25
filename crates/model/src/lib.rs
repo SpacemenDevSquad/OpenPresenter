@@ -819,7 +819,9 @@ pub enum ImageKind {
 /// about it. The bytes stay in the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredMedia {
-    /// Its name (a fingerprint of the file).
+    /// Its name: a fingerprint of the file it was added from. It never
+    /// changes, so slides keep pointing at it while it is converted
+    /// (ADR-0039).
     pub id: MediaId,
     /// Width in pixels.
     pub width: u32,
@@ -827,11 +829,48 @@ pub struct StoredMedia {
     pub height: u32,
     /// Length in milliseconds (0 if unknown).
     pub duration_ms: u64,
-    /// The file's name in the media folder (its id and extension).
+    /// The file, relative to the media folder: `<id>.mp4` once converted,
+    /// `converting/<id>.<extension>` while converting, `<id>.<extension>`
+    /// if kept as it was.
     pub file: String,
-    /// The fingerprint of the file it was made from (before converting),
-    /// so adding the same file again finds it instead of converting again.
-    pub source: MediaId,
+    /// Converted yet, or kept as it was.
+    pub state: MediaState,
+}
+
+/// Where a stored video is in being made ready (ADR-0039).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MediaState {
+    /// A copy waits in the media folder's `converting` folder while it is
+    /// converted to H.264 MP4.
+    Converting,
+    /// Stored as H.264 MP4.
+    Converted,
+    /// Kept as it was added (video conversion is turned off).
+    Original,
+    /// Converting failed; the copy is kept as it was added.
+    Unconvertible,
+}
+
+impl MediaState {
+    /// The name stored in the database.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Converting => "converting",
+            Self::Converted => "converted",
+            Self::Original => "original",
+            Self::Unconvertible => "unconvertible",
+        }
+    }
+
+    /// From its stored name (anything unknown counts as converted).
+    pub fn from_name(name: &str) -> Self {
+        match name {
+            "converting" => Self::Converting,
+            "original" => Self::Original,
+            "unconvertible" => Self::Unconvertible,
+            _ => Self::Converted,
+        }
+    }
 }
 
 /// A stored image: its bytes and what they are.

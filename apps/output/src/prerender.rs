@@ -67,6 +67,8 @@ pub enum Drawn {
         file: PathBuf,
         /// The video's size in pixels, as recorded when it was added.
         size: (u32, u32),
+        /// Converted yet, or kept as it was (what to say if it can't play).
+        state: model::MediaState,
     },
 }
 
@@ -120,6 +122,7 @@ impl Prerenderer {
                                         layers,
                                         file: file.0,
                                         size: file.1,
+                                        state: file.2,
                                     }),
                                     None => renderer
                                         .render(shown, size, width, height)
@@ -172,10 +175,11 @@ fn database_images() -> Box<dyn slide_render::ImageSource> {
     Box::new(move |id: &model::ImageId| database.as_ref()?.image(id).ok().flatten())
 }
 
-/// Where a video's file is in the media folder (ADR-0037) and its size, if
-/// it is recorded and the file is there. The thread opens its own
+/// Where a video's file is in the media folder (ADR-0037), its size and
+/// its state (ADR-0039), if it is recorded and the file is there. The thread opens its own
 /// connection.
-fn database_media() -> impl Fn(&model::MediaId) -> Option<(PathBuf, (u32, u32))> {
+fn database_media() -> impl Fn(&model::MediaId) -> Option<(PathBuf, (u32, u32), model::MediaState)>
+{
     let database = database::default_path()
         .and_then(|path| database::Database::open(&path))
         .map_err(|error| tracing::warn!(%error, "videos can't be found in the database"))
@@ -185,7 +189,7 @@ fn database_media() -> impl Fn(&model::MediaId) -> Option<(PathBuf, (u32, u32))>
         let media = database.as_ref()?.media(id).ok().flatten()?;
         let file = folder.as_ref()?.join(media.file);
         if file.is_file() {
-            Some((file, (media.width, media.height)))
+            Some((file, (media.width, media.height), media.state))
         } else {
             tracing::warn!(
                 video = id.as_str(),

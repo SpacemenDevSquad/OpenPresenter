@@ -95,6 +95,10 @@ export component AppWindow inherits Window {
     in property <bool> converting;
     in property <float> converting-progress;
     in property <string> converting-details;
+    // Settings → Video: convert added videos to H.264 MP4 (ADR-0039).
+    in-out property <bool> video-conversion: true;
+    callback set-video-conversion(bool);
+    callback video-settings-shown();
     // Settings → Displays: "Default", then every screen from the Overlays
     // tab (ADR-0034).
     in property <[string]> screen-names: ["Default"];
@@ -1014,6 +1018,11 @@ export component AppWindow inherits Window {
                             active: root.settings-page == 2;
                             clicked => { root.settings-page = 2; }
                         }
+                        SidebarEntry {
+                            text: "Video";
+                            active: root.settings-page == 3;
+                            clicked => { root.settings-page = 3; }
+                        }
                     }
                 }
 
@@ -1229,6 +1238,30 @@ export component AppWindow inherits Window {
                             color: Theme.muted-text;
                             vertical-alignment: center;
                         }
+                    }
+                }
+
+                // Video (ADR-0039)
+                if root.settings-page == 3: VerticalLayout {
+                    padding: 22px;
+                    spacing: 10px;
+                    alignment: start;
+                    init => { root.video-settings-shown(); }
+                    Text {
+                        text: "Video";
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: Theme.text;
+                    }
+                    CheckBox {
+                        text: "Convert videos to H.264 MP4 (recommended)";
+                        checked <=> root.video-conversion;
+                        toggled => { root.set-video-conversion(self.checked); }
+                    }
+                    Text {
+                        text: "Added videos are converted in the background with this computer's own encoder, without their metadata, so they play smoothly on any computer. A video plays from its original copy until it is converted. Turned off, videos are kept as they are; ones this computer can't play then show a message instead.";
+                        color: Theme.muted-text;
+                        wrap: word-wrap;
                     }
                 }
 

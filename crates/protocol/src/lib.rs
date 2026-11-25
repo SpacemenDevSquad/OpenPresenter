@@ -52,6 +52,8 @@
 //! - 11: Phase 8. A screen can override the fade time (ADR-0036).
 //! - 12: Phase 9. Slides can show videos, named by fingerprint; the files
 //!   are in the shared media folder (ADR-0037).
+//! - 13: Phase 9. [`Command::MediaChanged`]: a video finished converting
+//!   (ADR-0039).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -63,7 +65,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 12;
+pub const PROTOCOL_VERSION: u32 = 13;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +155,13 @@ pub enum Command {
     SetScreens {
         /// Each display that has a screen, by display label.
         screens: Vec<DisplayScreen>,
+    },
+    /// A video's file changed (ADR-0039): it finished converting, so slides
+    /// showing it now play the converted file. The output engine reads the
+    /// video's new file from the database and draws again.
+    MediaChanged {
+        /// The video.
+        media: model::MediaId,
     },
     /// Close the output engine. Sent when the operator quits normally.
     Shutdown,
@@ -350,6 +359,9 @@ mod tests {
                         ..model::Screen::new("Back")
                     },
                 }],
+            },
+            Command::MediaChanged {
+                media: model::MediaId::from_hex(&"ab".repeat(16)).expect("hex"),
             },
             Command::Shutdown,
         ] {

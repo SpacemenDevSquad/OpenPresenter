@@ -71,6 +71,8 @@ pub enum UserEvent {
     SlideFinished(Box<prerender::Finished>),
     /// The playing video has a new picture (ADR-0037).
     VideoFrame,
+    /// The playing video can't be played (ADR-0039).
+    VideoFailed,
     /// A client connected, sent a command or left.
     Client(ClientEvent),
 }
@@ -99,6 +101,7 @@ enum SlideImage {
         file: std::path::PathBuf,
         size: (u32, u32),
         looping: bool,
+        state: model::MediaState,
     },
 }
 
@@ -106,8 +109,11 @@ enum SlideImage {
 /// pictures in one texture.
 struct Playing {
     file: std::path::PathBuf,
-    player: crate::video::Player,
+    /// `None` once it failed: its texture then shows a message.
+    player: Option<crate::video::Player>,
     texture: crate::gpu::VideoTexture,
+    /// Converted yet, or kept as it was: what the message says.
+    state: model::MediaState,
 }
 
 /// A slide image: presentation version, slide, size and look (which of
@@ -357,6 +363,7 @@ impl ApplicationHandler<UserEvent> for App {
         match event {
             UserEvent::SlideFinished(finished) => running.slide_finished(*finished),
             UserEvent::VideoFrame => running.video_frame(),
+            UserEvent::VideoFailed => running.video_failed(),
             UserEvent::Client(event) => {
                 if running.client_event(event) == Outcome::Shutdown {
                     tracing::info!("shutting down at the operator's request");
@@ -622,6 +629,7 @@ impl Running {
             Command::ConfirmDisplay { display } => self.confirm_display(&display),
             Command::RemoveDisplay { display } => self.remove_display(&display),
             Command::SetScreens { screens } => self.set_screens(screens),
+            Command::MediaChanged { media } => self.media_changed(&media),
             Command::HighlightDisplay { display } => {
                 self.highlight = display;
                 // The ring is drawn by the next check, which has the event
@@ -1177,13 +1185,19 @@ impl Running {
                 {
                     let image = match image {
                         prerender::Drawn::Plain(image) => SlideImage::Plain(gpu.upload(&image)),
-                        prerender::Drawn::Video { layers, file, size } => SlideImage::Video {
+                        prerender::Drawn::Video {
+                            layers,
+                            file,
+                            size,
+                            state,
+                        } => SlideImage::Video {
                             below: gpu.upload(&layers.below),
                             above: gpu.upload(&layers.above),
                             rect: layers.rect,
                             file,
                             size,
                             looping: layers.video.looping,
+                            state,
                         },
                     };
                     self.textures.insert(key, image);
@@ -1265,12 +1279,13 @@ impl Running {
                     file,
                     size,
                     looping,
+                    state,
                     ..
-                } => Some((file.clone(), *size, *looping)),
+                } => Some((file.clone(), *size, *looping, *state)),
                 SlideImage::Plain(_) => None,
             }
         });
-        let Some((file, size, looping)) = wanted else {
+        let Some((file, size, looping, state)) = wanted else {
             if self.playing.take().is_some() {
                 tracing::info!("video stopped");
                 for output in &mut self.outputs {
@@ -1294,22 +1309,101 @@ impl Running {
         for output in &mut self.outputs {
             output.composer = None;
         }
-        let proxy = self.proxy.clone();
-        match crate::video::Player::start(&file, looping, move || {
-            let _ = proxy.send_event(UserEvent::VideoFrame);
-        }) {
+        let frames = self.proxy.clone();
+        let failures = self.proxy.clone();
+        let started = crate::video::Player::start(
+            &file,
+            looping,
+            move || {
+                let _ = frames.send_event(UserEvent::VideoFrame);
+            },
+            move || {
+                let _ = failures.send_event(UserEvent::VideoFailed);
+            },
+        );
+        let player = match started {
             Ok(player) => {
                 tracing::info!(file = %file.display(), looping, "video playing");
-                self.playing = Some(Playing {
-                    file,
-                    player,
-                    texture: gpu.video_texture(size.0, size.1),
-                });
+                Some(player)
             }
             Err(error) => {
-                tracing::error!(%error, file = %file.display(), "couldn't play the video")
+                tracing::error!(%error, file = %file.display(), "couldn't play the video");
+                None
+            }
+        };
+        let failed = player.is_none();
+        self.playing = Some(Playing {
+            file,
+            player,
+            texture: gpu.video_texture(size.0, size.1),
+            state,
+        });
+        if failed {
+            self.show_video_message();
+        }
+    }
+
+    /// The video can't be played (ADR-0039): it stops, and a message shows
+    /// in its place, saying why as far as is known.
+    fn video_failed(&mut self) {
+        if let Some(playing) = &mut self.playing {
+            playing.player = None;
+        }
+        self.show_video_message();
+    }
+
+    /// Draws the message for a video that can't play into its texture, and
+    /// shows it on every output showing the video.
+    fn show_video_message(&mut self) {
+        let Some(playing) = &self.playing else {
+            return;
+        };
+        let (width, height) = playing.texture.size();
+        let text = match playing.state {
+            model::MediaState::Converting => {
+                "This video is still converting.\nIt will play here once it's ready."
+            }
+            model::MediaState::Original => {
+                "This computer can't play this video.\nTurn on video conversion in Settings → Video to play it."
+            }
+            model::MediaState::Unconvertible => {
+                "This video couldn't be converted or played on this computer."
+            }
+            model::MediaState::Converted => "This video can't be played.",
+        };
+        let renderer = self.badge_renderer.get_or_insert_with(SlideRenderer::new);
+        let message = match video_message(renderer, text, width, height) {
+            Ok(message) => message,
+            Err(error) => {
+                tracing::warn!(%error, "couldn't draw the video's message");
+                return;
+            }
+        };
+        let (Some(gpu), Some(playing)) = (&self.gpu, &self.playing) else {
+            return;
+        };
+        gpu.write_video_frame(&playing.texture, width, height, width * 4, &message.rgba);
+        for output in &self.outputs {
+            if let Some((_, composer)) = &output.composer {
+                composer.compose(gpu);
+                output.window().request_redraw();
             }
         }
+    }
+
+    /// A video's file changed (it finished converting, ADR-0039): every
+    /// image is drawn again, so slides showing it use the new file, and the
+    /// video starts again from it.
+    fn media_changed(&mut self, media: &model::MediaId) {
+        tracing::info!(video = media.as_str(), "a video's file changed");
+        self.textures.clear();
+        self.pending.clear();
+        self.generation += 1;
+        for output in &mut self.outputs {
+            output.showing = None;
+            output.composer = None;
+        }
+        self.update(Instant::now());
     }
 
     /// The video has a new picture: copies it to the GPU once, draws it into
@@ -1318,7 +1412,11 @@ impl Running {
         let (Some(gpu), Some(playing)) = (&self.gpu, &self.playing) else {
             return;
         };
-        let Some(frame) = playing.player.take_frame() else {
+        let Some(frame) = playing
+            .player
+            .as_ref()
+            .and_then(crate::video::Player::take_frame)
+        else {
             return;
         };
         frame.with_pixels(|width, height, stride, pixels| {
@@ -1589,6 +1687,39 @@ fn keep_display_awake() -> mpsc::Sender<()> {
     stop
 }
 
+/// A video's message (ADR-0039), drawn at the video's size: light text,
+/// centered, on dark gray.
+fn video_message(
+    renderer: &mut SlideRenderer,
+    text: &str,
+    width: u32,
+    height: u32,
+) -> Result<slide_render::RenderedSlide, slide_render::RenderError> {
+    let size = model::SlideSize {
+        width: width.max(1),
+        height: height.max(1),
+    };
+    let mut background = model::Rectangle::new_on(size);
+    background.frame = model::Frame {
+        x: 0,
+        y: 0,
+        width: size.width,
+        height: size.height,
+    };
+    background.fill = model::Color::rgb(0x1E, 0x1E, 0x24);
+    let mut message = model::TextBox::filling(size, text);
+    message.style.font_size = (size.height / 18).max(8);
+    message.style.color = model::Color::rgb(0xE8, 0xE8, 0xEE);
+    let slide = Slide {
+        elements: vec![
+            model::Element::Rectangle(background),
+            model::Element::Text(message),
+        ],
+        ..Slide::default()
+    };
+    renderer.render(&slide, size, size.width, size.height)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1604,6 +1735,24 @@ mod tests {
 
     fn labels(labels: &[&str]) -> Vec<String> {
         labels.iter().map(|label| label.to_string()).collect()
+    }
+
+    #[test]
+    fn a_video_message_fills_the_video_with_text_on_gray() {
+        let mut renderer = SlideRenderer::new();
+        let message = video_message(&mut renderer, "This video is still converting.", 640, 360)
+            .expect("draws");
+        assert_eq!((message.width, message.height), (640, 360));
+        assert_eq!(message.rgba.len(), 640 * 360 * 4);
+        assert_eq!(&message.rgba[..4], &[0x1E, 0x1E, 0x24, 255], "gray, opaque");
+        let light = message
+            .rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|pixel| pixel[0] > 200)
+            .count();
+        assert!(light > 100, "the text is drawn ({light} light pixels)");
     }
 
     #[test]
