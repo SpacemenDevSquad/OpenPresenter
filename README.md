@@ -17,7 +17,7 @@
 
 OpenPresenter puts song lyrics, scripture, images and video on projectors and screens during worship services. It is built to replace ProPresenter: it launches fast, stays responsive, and runs well on old hardware.
 
-> **Status: pre-alpha.** The operator window runs a show on any number of displays from OpenPresenter's own presentation files, with a searchable library of decks and a slide editor (Phases 1–4). See [`development_plan.md`](docs/development_plan.md) for where the project is and what comes next.
+> **Status: pre-alpha.** The operator window runs a show on any number of displays from OpenPresenter's own presentation files, with a searchable library of decks and a slide editor, imports from ProPresenter, song lyrics and PowerPoint, pictures on slides, props and import themes, and a different look for each display (Phases 1–8). See [`development_plan.md`](docs/development_plan.md) for where the project is and what comes next.
 
 ---
 

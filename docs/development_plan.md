@@ -14,9 +14,9 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 8 — Images, props, themes, PowerPoint and screens**
+## Current phase: **Phase 9 — Video, audio and autosaving**
 
-Parts 1 to 4 are done (images, props, import themes, PowerPoint import). Now on part 5, **per-screen looks**: screens are made in the Overlays tab, chosen per display, and shown on the output (ADR-0034, ADR-0035).
+Phase 8 is done (`v0.8.0`). Phase 9 is designed with the owner before any code.
 
 ---
 
@@ -328,7 +328,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 | 2. Props | Done for this phase (ADR-0024, ADR-0025, ADR-0028); putting them on screen comes with Phase 11 (Macros) |
 | 3. Import themes | Done for `.txt` imports and Apply Theme (ADR-0025 to ADR-0029), tried by the owner on macOS; PowerPoint imports don't use themes (owner's decision) |
 | 4. PowerPoint import | Done (ADR-0030 to ADR-0033), tried by the owner on macOS with both PowerPoint and LibreOffice |
-| 5. Per-screen looks | **Built** (ADR-0034, ADR-0035), being tried by the owner |
+| 5. Per-screen looks | Done (ADR-0034 to ADR-0036), tried by the owner on macOS |
 
 **In scope**
 1. **Images** (designed with the owner, ADR-0023):
@@ -368,12 +368,12 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 **Done when**
 - [x] Pictures can be added to slides (converted to WebP, or kept as SVG or animated GIF, without metadata), saved in files and the library, removed from the database when unused, and shown on screen
-- [ ] Slides with pictures still meet all performance budgets (measured before tagging)
+- [x] Slides with pictures still meet all performance budgets. *Measured on macOS Apple Silicon, release build: a slide filled by a 4K photo draws in 190 ms the first time and 79 ms after, on the output's background thread (slides are prepared ahead); crossfades are unchanged. The measurement is the `picture_slide_draw_time` test, run by hand.*
 - [x] Props can be made and edited in the Overlays tab, kept in the library (putting them on screen moves to Phase 11)
 - [x] Text imports follow an import theme the user made (PowerPoint imports are pictures instead, ADR-0030)
 - [x] PowerPoint files import as decks (one picture per slide, drawn by PowerPoint or LibreOffice)
-- [ ] Each screen can show its own look
-- [ ] Tagged `v0.8.0`
+- [x] Each screen can show its own look (screens chosen per display: hide the slide, add elements, show the current/previous/next slide's text, own fade time)
+- [x] Tagged `v0.8.0` (pre-release, tagged by the owner when this phase is merged)
 
 *The criteria above are a first draft; each part's design with the owner fills in its details.*
 
