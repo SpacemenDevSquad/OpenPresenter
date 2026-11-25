@@ -97,12 +97,15 @@ struct Transition {
 }
 
 impl Transition {
-    /// Progress from 0.0 (old image) to 1.0 (new image).
-    fn amount(&self, now: Instant) -> f32 {
-        if self.duration.is_zero() {
+    /// Progress from 0.0 (old image) to 1.0 (new image) of this fade if it
+    /// lasts `duration`: the deck's [`Transition::duration`], or a
+    /// screen's own fade time (ADR-0036), so a display with its own starts
+    /// with the others and finishes at its own pace.
+    fn amount_over(&self, now: Instant, duration: Duration) -> f32 {
+        if duration.is_zero() {
             return 1.0;
         }
-        (now.saturating_duration_since(self.started).as_secs_f32() / self.duration.as_secs_f32())
+        (now.saturating_duration_since(self.started).as_secs_f32() / duration.as_secs_f32())
             .min(1.0)
     }
 }
@@ -627,6 +630,24 @@ impl Running {
             output.showing = None;
         }
         self.update(Instant::now());
+    }
+
+    /// How far the running fade is on display `label`: at its screen's own
+    /// fade time if it has one (ADR-0036), else the deck's. 1.0 when no
+    /// fade is running.
+    fn fade_amount(&self, label: &str, now: Instant) -> f32 {
+        let Some(transition) = self.transition else {
+            return 1.0;
+        };
+        let duration = self
+            .look_of
+            .get(label)
+            .and_then(|look| self.looks.get(*look))
+            .and_then(|screen| screen.fade_ms)
+            .map_or(transition.duration, |fade_ms| {
+                Duration::from_millis(u64::from(fade_ms))
+            });
+        transition.amount_over(now, duration)
     }
 
     /// The size and look an output's images are drawn at.
@@ -1158,12 +1179,10 @@ impl Running {
                 .iter()
                 .all(|output| self.image(target, self.view_of(output)).is_some())
         {
-            let fading_amount = self
-                .transition
-                .map(|transition| transition.amount(now))
-                .filter(|amount| *amount < 1.0);
             for index in 0..self.outputs.len() {
                 let view = self.view_of(&self.outputs[index]);
+                let fading_amount = Some(self.fade_amount(&self.outputs[index].label, now))
+                    .filter(|amount| *amount < 1.0);
                 let (Some(image), Some(gpu)) = (self.image(target, view), &self.gpu) else {
                     continue;
                 };
@@ -1255,9 +1274,12 @@ impl Running {
 
     fn redraw(&mut self, window_id: WindowId) {
         let now = Instant::now();
+        // Each display fades at its screen's pace, if it has its own.
         let amount = self
-            .transition
-            .map_or(1.0, |transition| transition.amount(now));
+            .outputs
+            .iter()
+            .find(|output| output.window().id() == window_id)
+            .map_or(1.0, |output| self.fade_amount(&output.label, now));
         let Some(gpu) = &self.gpu else {
             return;
         };
@@ -1426,9 +1448,25 @@ mod tests {
             started: start,
             duration: Duration::from_millis(400),
         };
-        assert_eq!(transition.amount(start), 0.0);
-        assert!((transition.amount(start + Duration::from_millis(100)) - 0.25).abs() < 1e-6);
-        assert_eq!(transition.amount(start + Duration::from_secs(1)), 1.0);
+        let deck = transition.duration;
+        assert_eq!(transition.amount_over(start, deck), 0.0);
+        assert!(
+            (transition.amount_over(start + Duration::from_millis(100), deck) - 0.25).abs() < 1e-6
+        );
+        assert_eq!(
+            transition.amount_over(start + Duration::from_secs(1), deck),
+            1.0
+        );
+        // A screen's own, longer fade is still under way.
+        let screen = Duration::from_secs(2);
+        assert!(
+            (transition.amount_over(start + Duration::from_secs(1), screen) - 0.5).abs() < 1e-6
+        );
+        assert_eq!(
+            transition.amount_over(start, Duration::ZERO),
+            1.0,
+            "0 is a cut"
+        );
     }
 
     #[test]

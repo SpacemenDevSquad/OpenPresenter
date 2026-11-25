@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 11, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 12, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -42,6 +42,7 @@
 //!   and `display_screens`, the screen each display uses (written by the
 //!   operator; a display without a row uses the default look).
 //! - 11: screens have a Hide slide setting (ADR-0035).
+//! - 12: screens can override the fade time (ADR-0036).
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
@@ -57,7 +58,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 11;
+pub const SCHEMA_VERSION: u32 = 12;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -163,6 +164,15 @@ impl DesignKind {
         match self {
             Self::Screen => "hide_slide",
             Self::Prop | Self::Theme => "0",
+        }
+    }
+
+    /// What to read for a design's fade override: only screens have it
+    /// (ADR-0036).
+    fn fade_column(self) -> &'static str {
+        match self {
+            Self::Screen => "fade_ms",
+            Self::Prop | Self::Theme => "NULL",
         }
     }
 
@@ -418,6 +428,14 @@ impl Database {
                 "BEGIN;
                  ALTER TABLE screens ADD COLUMN hide_slide INTEGER NOT NULL DEFAULT 0;
                  PRAGMA user_version = 11;
+                 COMMIT;",
+            )?;
+        }
+        if version < 12 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE screens ADD COLUMN fade_ms INTEGER;
+                 PRAGMA user_version = 12;
                  COMMIT;",
             )?;
         }
@@ -1000,8 +1018,9 @@ impl Database {
     /// Every design of `kind`, in the order they are listed.
     pub fn designs(&self, kind: DesignKind) -> Result<Vec<(DesignId, Design)>, DbError> {
         let mut statement = self.connection.prepare(&format!(
-            "SELECT id, name, slide_width, slide_height, slide, {} FROM {} ORDER BY position, id",
+            "SELECT id, name, slide_width, slide_height, slide, {}, {} FROM {} ORDER BY position, id",
             kind.hide_slide_column(),
+            kind.fade_column(),
             kind.table()
         ))?;
         let rows = statement.query_map([], |row| {
@@ -1012,11 +1031,12 @@ impl Database {
                 row.get::<_, u32>(3)?,
                 row.get::<_, String>(4)?,
                 row.get::<_, bool>(5)?,
+                row.get::<_, Option<u32>>(6)?,
             ))
         })?;
         let mut designs = Vec::new();
         for row in rows {
-            let (id, name, width, height, slide, hide_slide) = row?;
+            let (id, name, width, height, slide, hide_slide, fade_ms) = row?;
             designs.push((
                 id,
                 Design {
@@ -1024,6 +1044,7 @@ impl Database {
                     slide_size: SlideSize { width, height },
                     slide: serde_json::from_str(&slide)?,
                     hide_slide,
+                    fade_ms,
                 },
             ));
         }
@@ -1118,7 +1139,8 @@ impl Database {
         Ok(())
     }
 
-    /// Saves a screen's Hide slide setting (other designs don't have it).
+    /// Saves a screen's Hide slide and fade settings (other designs don't
+    /// have them).
     fn set_hide_slide(
         &self,
         kind: DesignKind,
@@ -1127,8 +1149,8 @@ impl Database {
     ) -> Result<(), DbError> {
         if kind == DesignKind::Screen {
             self.connection.execute(
-                "UPDATE screens SET hide_slide = ?1 WHERE id = ?2",
-                params![design.hide_slide, id],
+                "UPDATE screens SET hide_slide = ?1, fade_ms = ?2 WHERE id = ?3",
+                params![design.hide_slide, design.fade_ms, id],
             )?;
         }
         Ok(())
@@ -2140,6 +2162,7 @@ mod tests {
         // A screen keeps its Hide slide setting.
         let mut back = Design::new("Back");
         back.hide_slide = true;
+        back.fade_ms = Some(250);
         let back_id = database
             .add_design(DesignKind::Screen, &back)
             .expect("adds");
@@ -2148,7 +2171,9 @@ mod tests {
                 .designs(DesignKind::Screen)
                 .expect("reads")
                 .iter()
-                .any(|(id, design)| *id == back_id && design.hide_slide)
+                .any(|(id, design)| *id == back_id
+                    && design.hide_slide
+                    && design.fade_ms == Some(250))
         );
         // Deleting a screen puts its displays back on the default look.
         database

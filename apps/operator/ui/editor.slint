@@ -127,6 +127,12 @@ export global Editor {
     // A screen's Hide slide setting (ADR-0035).
     in-out property <bool> design-hide-slide;
     callback set-design-hide-slide(bool);
+    // A screen's own fade time, in seconds (ADR-0036).
+    in-out property <bool> design-fade-override;
+    in-out property <string> design-fade-text;
+    callback set-design-fade-override(bool);
+    callback set-design-fade-text(string);
+    callback step-design-fade(int);
     // A screen's element (ADR-0035): the Config section with its class and,
     // for a text box, which slide's text it shows (0 its own, 1 current,
     // 2 previous, 3 next).
@@ -1603,6 +1609,24 @@ export component SlideEditor inherits Rectangle {
                                         toggled => { Editor.set-design-hide-slide(self.checked); }
                                     }
                                 }
+                                if Editor.overlay-section == 2: FieldRow {
+                                    label: "";
+                                    CheckBox {
+                                        text: "Override fade time";
+                                        checked <=> Editor.design-fade-override;
+                                        toggled => { Editor.set-design-fade-override(self.checked); }
+                                    }
+                                }
+                                if Editor.overlay-section == 2 && Editor.design-fade-override: FieldRow {
+                                    label: "Fade (s)";
+                                    // The arrows step by a tenth of a second.
+                                    NumberField {
+                                        input-type: decimal;
+                                        text <=> Editor.design-fade-text;
+                                        apply(text) => { Editor.set-design-fade-text(text); }
+                                        step(step) => { Editor.step-design-fade(step); }
+                                    }
+                                }
                                 if Editor.overlay-section == 2: Text {
                                     text: Editor.design-hide-slide
                                         ? "Displays using this screen show only its own elements, on black: for example the lyrics alone for the band."
@@ -1742,9 +1766,9 @@ export component SlideEditor inherits Rectangle {
                             Section {
                                 title: "CONFIG";
                                 if Editor.text-source-shown: FieldRow {
-                                    label: "Text";
+                                    label: "Content";
                                     ComboBox {
-                                        model: ["Its own text", "Current slide", "Previous slide", "Next slide"];
+                                        model: ["Standard text", "Current slide", "Previous slide", "Next slide"];
                                         current-index <=> Editor.text-source;
                                         selected => { Editor.set-text-source(self.current-index); }
                                     }

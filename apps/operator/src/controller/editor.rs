@@ -2163,7 +2163,7 @@ impl Controller {
 /// The value every item has, or `None` if they differ (or there are none).
 /// A fade of `milliseconds` stepped by `step` tenths of a second (from the
 /// nearest tenth), kept between none and the longest fade.
-fn stepped_fade(milliseconds: u32, step: i32) -> u32 {
+pub(super) fn stepped_fade(milliseconds: u32, step: i32) -> u32 {
     let tenths = i64::from((milliseconds + 50) / 100) + i64::from(step);
     (tenths * 100).clamp(0, i64::from(model::MAX_FADE_MS)) as u32
 }

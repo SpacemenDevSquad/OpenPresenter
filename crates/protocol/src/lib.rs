@@ -49,6 +49,7 @@
 //! - 10: Phase 8. Screens per display ([`Command::SetScreens`]), elements
 //!   with class names and text boxes showing another slide's text
 //!   (ADR-0035).
+//! - 11: Phase 8. A screen can override the fade time (ADR-0036).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -60,7 +61,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 10;
+pub const PROTOCOL_VERSION: u32 = 11;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

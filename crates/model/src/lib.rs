@@ -1358,6 +1358,10 @@ pub struct Design {
     /// lyrics alone for a band's confidence monitor.
     #[serde(default)]
     pub hide_slide: bool,
+    /// On a screen (ADR-0036): displays using it fade this long (in
+    /// milliseconds) instead of the deck's fade time. `None`: the deck's.
+    #[serde(default)]
+    pub fade_ms: Option<u32>,
 }
 
 impl Design {
@@ -1425,6 +1429,7 @@ impl Design {
             slide_size: SlideSize::default(),
             slide: Slide::default(),
             hide_slide: false,
+            fade_ms: None,
         }
     }
 

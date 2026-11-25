@@ -345,6 +345,50 @@ impl Controller {
         self.design_kind() == Some(DesignKind::Screen) && self.current_design().is_some()
     }
 
+    /// The SCREEN section's Override fade time checkbox (ADR-0036): on, the
+    /// screen starts with the default fade time from Settings → Deck.
+    pub fn set_design_fade_override(&mut self, on: bool) {
+        let fade_ms = on.then(|| self.deck_defaults().fade_ms);
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        if design.fade_ms.is_some() == on {
+            return;
+        }
+        design.fade_ms = fade_ms;
+        self.save_design();
+        self.show_current_design();
+    }
+
+    /// Seconds were typed into the screen's fade time. Anything that isn't
+    /// a number puts the field back.
+    pub fn set_design_fade_text(&mut self, text: &str) {
+        match super::deck_defaults::parse_seconds(text) {
+            Some(fade_ms) => self.set_design_fade(fade_ms),
+            None => self.show_current_design(),
+        }
+    }
+
+    /// The screen's fade time arrows: a tenth of a second.
+    pub fn step_design_fade(&mut self, step: i32) {
+        if let Some(fade_ms) = self.current_design().and_then(|design| design.fade_ms) {
+            self.set_design_fade(super::editor::stepped_fade(fade_ms, step));
+        }
+    }
+
+    fn set_design_fade(&mut self, fade_ms: u32) {
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        if design.fade_ms.is_none() || design.fade_ms == Some(fade_ms) {
+            self.show_current_design();
+            return;
+        }
+        design.fade_ms = Some(fade_ms);
+        self.save_design();
+        self.show_current_design();
+    }
+
     /// The SCREEN section's Hide slide checkbox (ADR-0035).
     pub fn set_design_hide_slide(&mut self, on: bool) {
         let Some(design) = self.current_design_mut() else {
@@ -544,6 +588,14 @@ impl Controller {
             super::deck_defaults::preset_index(design.slide_size)
         }));
         editor.set_design_hide_slide(design.is_some_and(|design| design.hide_slide));
+        let fade_ms = design.and_then(|design| design.fade_ms);
+        editor.set_design_fade_override(fade_ms.is_some());
+        editor.set_design_fade_text(
+            fade_ms
+                .map(super::deck_defaults::format_seconds)
+                .unwrap_or_default()
+                .into(),
+        );
     }
 }
 
