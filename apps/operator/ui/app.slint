@@ -112,6 +112,9 @@ export component AppWindow inherits Window {
     // Settings → Deck: the app that draws PowerPoint slides (0 PowerPoint,
     // 1 LibreOffice), and which are installed (ADR-0031).
     in-out property <int> powerpoint-engine: 0;
+    // Its entries: the two apps, or "No target" first when neither is
+    // installed (ADR-0033).
+    in property <[string]> powerpoint-engines: ["PowerPoint", "LibreOffice"];
     in property <string> powerpoint-engine-note;
     // The sidebar's tab: 0 Library, 1 Playlist, 2 Reflow.
     in-out property <int> sidebar-tab: 0;
@@ -1141,7 +1144,7 @@ export component AppWindow inherits Window {
                         color: Theme.text;
                     }
                     Text {
-                        text: "Each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice. If the chosen app isn't installed, the other one is used.";
+                        text: "Each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice. Only an installed app can be chosen.";
                         color: Theme.muted-text;
                         wrap: word-wrap;
                     }
@@ -1156,7 +1159,7 @@ export component AppWindow inherits Window {
                         }
                         ComboBox {
                             width: 180px;
-                            model: ["PowerPoint", "LibreOffice"];
+                            model: root.powerpoint-engines;
                             current-index <=> root.powerpoint-engine;
                             selected => { root.set-powerpoint-engine(self.current-index); }
                         }

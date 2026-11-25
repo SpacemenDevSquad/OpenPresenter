@@ -231,6 +231,33 @@ fn offer_converters() {
     }
 }
 
+/// The user chose `engine` in Settings → Deck, but it isn't installed:
+/// says so, with a button to get it (ADR-0033).
+pub(super) fn offer_install(engine: import_pptx::Engine) {
+    let (name, url) = match engine {
+        import_pptx::Engine::PowerPoint => ("PowerPoint", POWERPOINT_URL),
+        import_pptx::Engine::LibreOffice => ("LibreOffice", LIBREOFFICE_URL),
+    };
+    let get = format!("Get {name}");
+    let answer = rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title(format!("{name} isn't installed"))
+        .set_description(format!(
+            "{name} isn't installed on this computer, so it can't draw PowerPoint slides. \
+             Install it, then choose it here again."
+        ))
+        .set_buttons(rfd::MessageButtons::OkCancelCustom(
+            get.clone(),
+            "Cancel".into(),
+        ))
+        .show();
+    if matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == get)
+        && let Err(error) = open_link(url)
+    {
+        show_error("Couldn't open the web page", &format!("{url}\n\n{error}"));
+    }
+}
+
 /// Opens `url` in the default web browser (only when the user clicks a
 /// link button: OpenPresenter itself makes no network calls).
 fn open_link(url: &str) -> std::io::Result<()> {

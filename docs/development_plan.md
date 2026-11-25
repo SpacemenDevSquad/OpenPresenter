@@ -355,7 +355,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 4. **PowerPoint import** (designed with the owner, ADR-0030): `.pptx` files become decks, **one picture per slide**; the contents can't be edited in OpenPresenter. No themes.
    - The slides are drawn by **Microsoft PowerPoint** if installed (macOS, Windows), else **LibreOffice** (any OS). Each saves the file as a PDF, and `hayro` draws each page 1920 pixels across. Without either app, an error offers **Get PowerPoint** and **Get LibreOffice** buttons.
    - Built: the `import-pptx` crate; File → Import to Library → **PowerPoint…** and dropped `.pptx`/`.ppt` files; pictures stored as WebP; the deck takes the slides' aspect ratio.
-   - Built (ADR-0031): **Settings → Deck → Drawn by** chooses PowerPoint or LibreOffice (the other is used if the chosen one isn't installed).
+   - Built (ADR-0031, ADR-0033): **Settings → Deck → Drawn by** chooses PowerPoint or LibreOffice. Only an installed app can be chosen: choosing one that isn't offers a link to install it and goes back; with neither installed it says "No target".
    - Built (ADR-0032): an **Importing…** window with a spinner and **Cancel** (which stops PowerPoint or LibreOffice and imports nothing); on macOS, PowerPoint works in OpenPresenter's own temporary folder, since macOS doesn't let the app into PowerPoint's.
    - Tested on macOS with the owner's own file (not committed) through both PowerPoint (13 slides, about 5 s) and LibreOffice (about 16 s). The Windows PowerPoint path compiles but hasn't been run yet.
 5. **Per-screen looks:** customize what each projector or screen shows: a custom view for the front projector, the back projector, a lobby TV, and so on.

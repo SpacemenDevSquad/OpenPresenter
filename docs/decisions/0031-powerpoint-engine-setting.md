@@ -1,6 +1,6 @@
 # 0031 — Choosing the app that draws PowerPoint slides
 
-- **Status:** Accepted
+- **Status:** Accepted (only an installed app can now be chosen: ADR-0033)
 - **Date:** 2026-11-24
 - **Phase:** 8 (part 4)
 - **Builds on:** ADR-0030

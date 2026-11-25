@@ -52,3 +52,4 @@ Write an ADR when you:
 | [0030](0030-powerpoint-import.md) | PowerPoint import: one picture per slide, drawn by PowerPoint or LibreOffice | Accepted (the app can be chosen: 0031) |
 | [0031](0031-powerpoint-engine-setting.md) | Choosing the app that draws PowerPoint slides | Accepted |
 | [0032](0032-powerpoint-sandbox-and-importing-window.md) | PowerPoint's sandbox on macOS, and an Importing window with Cancel | Accepted |
+| [0033](0033-only-installed-powerpoint-apps.md) | Only an installed app can be chosen to draw PowerPoint slides | Accepted |

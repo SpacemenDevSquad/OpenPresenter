@@ -94,14 +94,30 @@ impl Controller {
 
     /// Settings → Deck: the app that draws PowerPoint slides was chosen
     /// (0 PowerPoint, 1 LibreOffice).
+    ///
+    /// Only an installed app can be chosen (ADR-0033): choosing one that
+    /// isn't offers to install it, and the box goes back to what it was.
     pub fn set_powerpoint_engine(&mut self, index: i32) {
-        let value = if index == 1 {
-            "libreoffice"
-        } else {
-            "powerpoint"
-        };
-        self.save_setting(POWERPOINT_ENGINE_SETTING, value);
-        self.show_deck_defaults();
+        let installed = installed_engines();
+        let chosen = usize::try_from(index)
+            .ok()
+            .and_then(|index| engine_at(installed, index));
+        if let Some(engine) = chosen {
+            let is_installed = match engine {
+                import_pptx::Engine::PowerPoint => installed.0,
+                import_pptx::Engine::LibreOffice => installed.1,
+            };
+            if is_installed {
+                let value = match engine {
+                    import_pptx::Engine::PowerPoint => "powerpoint",
+                    import_pptx::Engine::LibreOffice => "libreoffice",
+                };
+                self.save_setting(POWERPOINT_ENGINE_SETTING, value);
+            } else {
+                super::powerpoint::offer_install(engine);
+            }
+        }
+        self.deck_settings_shown();
     }
 
     /// Settings → Deck: "Title slide" was ticked or unticked.
@@ -119,26 +135,29 @@ impl Controller {
         ui.set_deck_default_size_index(preset_index(defaults.slide_size));
         ui.set_deck_default_fade(format_seconds(defaults.fade_ms).into());
         ui.set_deck_default_title_slide(defaults.title_slide);
-        let engine = defaults.powerpoint_engine;
-        ui.set_powerpoint_engine(i32::from(engine == import_pptx::Engine::LibreOffice));
     }
 
-    /// The Settings → Deck page opened: says which PowerPoint apps are
-    /// installed. Looked up only then, never at startup (on Windows it
-    /// runs a program).
+    /// The Settings → Deck page opened: shows the PowerPoint apps in the
+    /// Drawn by box, and which are installed. Looked up only then, never
+    /// at startup (on Windows it runs a program).
     pub fn deck_settings_shown(&mut self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        let installed = |engine| import_pptx::Converter::installed(engine);
+        let installed = installed_engines();
+        let (choices, shown) = engine_choices(installed, self.deck_defaults().powerpoint_engine);
+        ui.set_powerpoint_engines(slint::ModelRc::new(slint::VecModel::from(
+            choices
+                .iter()
+                .map(|choice| slint::SharedString::from(*choice))
+                .collect::<Vec<_>>(),
+        )));
+        ui.set_powerpoint_engine(shown as i32);
         ui.set_powerpoint_engine_note(
-            match (
-                installed(import_pptx::Engine::PowerPoint),
-                installed(import_pptx::Engine::LibreOffice),
-            ) {
+            match installed {
                 (true, true) => "Both are installed.",
-                (true, false) => "LibreOffice isn't installed: PowerPoint is used.",
-                (false, true) => "PowerPoint isn't installed: LibreOffice is used.",
+                (true, false) => "LibreOffice isn't installed.",
+                (false, true) => "PowerPoint isn't installed.",
                 (false, false) => "Neither is installed: install one to import PowerPoint files.",
             }
             .into(),
@@ -151,6 +170,49 @@ impl Controller {
         {
             tracing::warn!(%error, key, "could not save a setting");
         }
+    }
+}
+
+/// Whether PowerPoint and LibreOffice are installed.
+fn installed_engines() -> (bool, bool) {
+    (
+        import_pptx::Converter::installed(import_pptx::Engine::PowerPoint),
+        import_pptx::Converter::installed(import_pptx::Engine::LibreOffice),
+    )
+}
+
+/// What the Drawn by box lists, given which apps are installed
+/// (PowerPoint, LibreOffice), and which entry it shows (ADR-0033). With
+/// neither, "No target" is shown first (choosing an app offers to install
+/// it). Otherwise it shows the preferred app if installed, else the other.
+fn engine_choices(
+    (powerpoint, libre_office): (bool, bool),
+    preferred: import_pptx::Engine,
+) -> (Vec<&'static str>, usize) {
+    if !powerpoint && !libre_office {
+        return (vec!["No target", "PowerPoint", "LibreOffice"], 0);
+    }
+    let libre_office_shown = match preferred {
+        import_pptx::Engine::LibreOffice => libre_office,
+        import_pptx::Engine::PowerPoint => !powerpoint,
+    };
+    (
+        vec!["PowerPoint", "LibreOffice"],
+        usize::from(libre_office_shown),
+    )
+}
+
+/// The app at entry `index` of the Drawn by box ([`engine_choices`]);
+/// `None` for "No target".
+fn engine_at(
+    (powerpoint, libre_office): (bool, bool),
+    index: usize,
+) -> Option<import_pptx::Engine> {
+    let first_app = usize::from(!powerpoint && !libre_office);
+    match index.checked_sub(first_app)? {
+        0 => Some(import_pptx::Engine::PowerPoint),
+        1 => Some(import_pptx::Engine::LibreOffice),
+        _ => None,
     }
 }
 
@@ -237,5 +299,29 @@ mod tests {
         assert_eq!(format_seconds(2000), "2");
         assert_eq!(format_seconds(0), "0");
         assert_eq!(format_seconds(1500), "1.5");
+    }
+
+    #[test]
+    fn only_installed_apps_are_shown_and_no_target_without_any() {
+        use import_pptx::Engine::{LibreOffice, PowerPoint};
+        // Both: the preferred one.
+        assert_eq!(
+            engine_choices((true, true), LibreOffice),
+            (vec!["PowerPoint", "LibreOffice"], 1)
+        );
+        assert_eq!(engine_choices((true, true), PowerPoint).1, 0);
+        // The preferred one isn't installed: the other is shown.
+        assert_eq!(engine_choices((true, false), LibreOffice).1, 0);
+        assert_eq!(engine_choices((false, true), PowerPoint).1, 1);
+        // Neither: "No target".
+        assert_eq!(
+            engine_choices((false, false), PowerPoint),
+            (vec!["No target", "PowerPoint", "LibreOffice"], 0)
+        );
+        // Entries back to apps.
+        assert_eq!(engine_at((true, true), 1), Some(LibreOffice));
+        assert_eq!(engine_at((false, false), 0), None, "No target isn't an app");
+        assert_eq!(engine_at((false, false), 1), Some(PowerPoint));
+        assert_eq!(engine_at((false, false), 2), Some(LibreOffice));
     }
 }
