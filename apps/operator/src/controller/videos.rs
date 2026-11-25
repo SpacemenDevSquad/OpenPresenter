@@ -584,6 +584,125 @@ impl Controller {
         }
     }
 
+    // ---------------------------------------------------------------------
+    // Videos in library files (ADR-0050)
+    // ---------------------------------------------------------------------
+
+    /// The videos `slides` use, each with its file, for exporting a
+    /// library. Videos whose file is missing are left out (logged).
+    pub(super) fn library_videos<'a>(
+        &self,
+        slides: impl IntoIterator<Item = &'a model::Slide>,
+    ) -> Vec<(presentation_file::PackedVideo, PathBuf)> {
+        let (Some(database), Ok(folder)) = (self.database(), database::media_folder()) else {
+            return Vec::new();
+        };
+        model::media_used(slides)
+            .into_iter()
+            .filter_map(|id| {
+                let media = database.media(&id).ok().flatten()?;
+                let file = folder.join(&media.file);
+                if !file.is_file() {
+                    tracing::warn!(file = media.file, "a video to export isn't there");
+                    return None;
+                }
+                let poster = database.media_poster(&id).ok().flatten();
+                Some((presentation_file::PackedVideo { media, poster }, file))
+            })
+            .collect()
+    }
+
+    /// Copies an imported library's videos into the video folder in the
+    /// background, one at a time; those already there are skipped.
+    pub(super) fn unpack_library_videos(&mut self, file: presentation_file::LibraryFile) {
+        let (Some(database), Ok(folder)) = (self.database(), database::media_folder()) else {
+            return;
+        };
+        let wanted: Vec<usize> = file
+            .videos
+            .iter()
+            .enumerate()
+            .filter(|(_, packed)| {
+                let stored = database.media(&packed.media.id).ok().flatten();
+                stored.is_none_or(|stored| !folder.join(stored.file).is_file())
+            })
+            .map(|(index, _)| index)
+            .collect();
+        if wanted.is_empty() {
+            return;
+        }
+        // Copies may land in the converting folder: it stays meanwhile.
+        self.conversions.adding += 1;
+        let spawned = std::thread::Builder::new()
+            .name("import-videos".into())
+            .spawn(move || {
+                for index in wanted {
+                    let packed = file.videos[index].clone();
+                    let result = file
+                        .copy_video(index, &folder.join(&packed.media.file))
+                        .map_err(|error| error.to_string());
+                    let _ = slint::invoke_from_event_loop(move || {
+                        crate::with_controller(|controller| {
+                            controller.library_video_unpacked(packed, result);
+                        });
+                    });
+                }
+                let _ = slint::invoke_from_event_loop(|| {
+                    crate::with_controller(|controller| {
+                        controller.conversions.adding =
+                            controller.conversions.adding.saturating_sub(1);
+                        controller.wipe_converting_folder();
+                    });
+                });
+            });
+        if let Err(error) = spawned {
+            self.conversions.adding = self.conversions.adding.saturating_sub(1);
+            tracing::warn!(%error, "couldn't start copying the library's videos");
+        }
+    }
+
+    /// An imported library's video is in the video folder: recorded, with
+    /// its poster, and shown where it is used. One still waiting to be
+    /// converted is converted now.
+    fn library_video_unpacked(
+        &mut self,
+        packed: presentation_file::PackedVideo,
+        result: Result<(), String>,
+    ) {
+        let presentation_file::PackedVideo { media, poster } = packed;
+        if let Err(error) = result {
+            super::show_error(
+                "Couldn't import a video",
+                &format!("{}: {error}", media.name),
+            );
+            return;
+        }
+        let Some(database) = self.database() else {
+            return;
+        };
+        if let Err(error) = database.put_media(&media) {
+            tracing::warn!(%error, "couldn't record an imported video");
+            return;
+        }
+        if let Some(poster) = &poster
+            && let Err(error) = database.set_media_poster(&media.id, poster)
+        {
+            tracing::warn!(%error, "couldn't store an imported video's poster");
+        }
+        tracing::info!(file = media.file, "imported a video");
+        self.link.send(Command::MediaChanged {
+            media: media.id.clone(),
+        });
+        if media.state == MediaState::Converting && !self.is_queued(&media) {
+            self.conversions
+                .names
+                .insert(media.id.clone(), media.name.clone());
+            self.queue_conversion(media);
+        }
+        self.show_grid();
+        self.editor_refresh();
+    }
+
     /// Quitting: the output engine closes too, so converted videos' copies
     /// kept for the screen go now, and the `converting` folder with them
     /// if nothing else waits there. (A conversion cut short keeps its copy:

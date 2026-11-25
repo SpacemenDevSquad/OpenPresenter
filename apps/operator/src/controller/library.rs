@@ -526,13 +526,26 @@ impl Controller {
             path.set_extension(presentation_file::LIBRARY_EXTENSION);
         }
         let images = self.images_of(library.decks.iter().flat_map(|deck| &deck.slides));
-        match presentation_file::save_library(&path, &library, &images) {
-            Ok(()) => tracing::info!(
-                file = %path.display(),
-                decks = library.decks.len(),
-                "exported the library"
-            ),
-            Err(error) => show_error("Couldn't export the library", &error.to_string()),
+        // The videos its decks use go in too (ADR-0050). Copying them in
+        // can take a while: it happens in the background.
+        let videos = self.library_videos(library.decks.iter().flat_map(|deck| &deck.slides));
+        let spawned = std::thread::Builder::new()
+            .name("export-library".into())
+            .spawn(move || {
+                let result = presentation_file::save_library(&path, &library, &images, &videos);
+                let decks = library.decks.len();
+                let _ = slint::invoke_from_event_loop(move || match result {
+                    Ok(()) => tracing::info!(
+                        file = %path.display(),
+                        decks,
+                        videos = videos.len(),
+                        "exported the library"
+                    ),
+                    Err(error) => show_error("Couldn't export the library", &error.to_string()),
+                });
+            });
+        if let Err(error) = spawned {
+            show_error("Couldn't export the library", &error.to_string());
         }
     }
 
@@ -552,16 +565,18 @@ impl Controller {
         else {
             return;
         };
-        let library = match presentation_file::load_library(&path) {
-            Ok((library, images)) => {
-                self.store_images(&images);
-                library
-            }
+        let mut file = match presentation_file::load_library(&path) {
+            Ok(file) => file,
             Err(error) => {
                 show_error("Couldn't import the library", &error.to_string());
                 return;
             }
         };
+        self.store_images(&file.images);
+        let library = std::mem::take(&mut file.library);
+        // Its videos are copied into the video folder in the background
+        // (ADR-0050); slides using one show it once it is there.
+        self.unpack_library_videos(file);
         if let Some(database) = self.database() {
             for name in &library.categories {
                 if let Err(error) = database.category_named(name) {
