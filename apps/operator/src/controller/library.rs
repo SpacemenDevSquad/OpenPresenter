@@ -22,6 +22,9 @@ const LAST_CATEGORY_SETTING: &str = "library.last_category";
 /// for none), offered first next time.
 const LAST_THEME_SETTING: &str = "import.last_theme";
 
+/// Size of the theme dialog's preview (16:9; other shapes get bars).
+const IMPORT_PREVIEW_SIZE: (u32, u32) = (480, 270);
+
 /// What an open library dialog is for.
 pub(super) enum Pending {
     /// Choosing a category for decks about to be added.
@@ -334,8 +337,9 @@ impl Controller {
         if paths.is_empty() {
             return;
         }
-        // With themes that can receive imported text, ask which to use
-        // (ADR-0026); otherwise import the usual way.
+        // With themes that can receive imported text, ask which to use,
+        // with a preview (ADR-0026, ADR-0027); otherwise import the usual
+        // way.
         let themes: Vec<model::Theme> = self
             .database()
             .and_then(|database| database.designs(database::DesignKind::Theme).ok())
@@ -352,21 +356,30 @@ impl Controller {
             .database()
             .and_then(|database| database.setting(LAST_THEME_SETTING).ok().flatten())
             .unwrap_or_default();
+        // The dropdown lists "No theme" first, then the themes.
         let choice = themes
             .iter()
             .position(|theme| theme.name == last)
-            .map_or(-1, |index| index as i32);
+            .map_or(0, |index| index + 1);
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_theme_names(ModelRc::new(VecModel::from(
+            let mut names = vec![slint::SharedString::from("No theme")];
+            names.extend(
                 themes
                     .iter()
-                    .map(|theme| slint::SharedString::from(theme.name.as_str()))
-                    .collect::<Vec<_>>(),
-            )));
-            ui.set_theme_choice(choice);
+                    .map(|theme| slint::SharedString::from(theme.name.as_str())),
+            );
+            ui.set_theme_names(ModelRc::new(VecModel::from(names)));
+            ui.set_theme_choice(choice as i32);
+            ui.set_has_import_preview(false);
             ui.set_theme_dialog_open(true);
         }
         self.dialog = Some(Pending::ThemeForImport(paths, themes));
+        self.show_import_preview(choice);
+    }
+
+    /// The theme dropdown changed: shows the preview in that theme.
+    pub fn theme_choice_changed(&mut self, choice: usize) {
+        self.show_import_preview(choice);
     }
 
     /// The theme dialog was answered: imports the files with the chosen
@@ -384,6 +397,7 @@ impl Controller {
         }
         let theme = usize::try_from(ui.get_theme_choice())
             .ok()
+            .and_then(|choice| choice.checked_sub(1))
             .and_then(|index| themes.into_iter().nth(index));
         if let Some(database) = self.database()
             && let Err(error) = database.set_setting(
@@ -396,49 +410,119 @@ impl Controller {
         self.import_text_files_with(paths, theme);
     }
 
-    /// Imports text files, with `theme`'s look if one was chosen: each
-    /// slide is a copy of the theme with the slide's text in its import
-    /// box, at most that box's number of lines (ADR-0026).
+    /// The import preview was drawn.
+    pub(super) fn import_preview_drawn(
+        &mut self,
+        serial: u64,
+        image: &slide_render::RenderedSlide,
+    ) {
+        if serial != self.import_preview {
+            return;
+        }
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_import_preview(super::to_slint_image(image));
+            ui.set_has_import_preview(true);
+        }
+    }
+
+    /// Draws one of the middle slides of the first file being imported,
+    /// in dropdown choice `choice` (0: no theme), for the theme dialog.
+    fn show_import_preview(&mut self, choice: usize) {
+        let Some(Pending::ThemeForImport(paths, themes)) = &self.dialog else {
+            return;
+        };
+        let theme = choice.checked_sub(1).and_then(|index| themes.get(index));
+        let Some(path) = paths.first() else {
+            return;
+        };
+        let (caption, deck) = match self.text_deck(path, theme) {
+            Ok(deck) if !deck.slides.is_empty() => {
+                let middle = deck.slides.len() / 2;
+                let caption = format!(
+                    "{}: slide {} of {}",
+                    deck.title,
+                    middle + 1,
+                    deck.slides.len()
+                );
+                (caption, Some((deck, middle)))
+            }
+            Ok(_) => ("The file has no slides.".to_string(), None),
+            Err(error) => (error, None),
+        };
+        self.import_preview += 1;
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_import_preview_caption(caption.into());
+            if deck.is_none() {
+                ui.set_has_import_preview(false);
+            }
+        }
+        if let Some((deck, middle)) = deck {
+            self.previews.request(crate::previews::Job {
+                purpose: crate::previews::Purpose::ImportPreview {
+                    serial: self.import_preview,
+                },
+                slide: deck.slides[middle].clone(),
+                slide_size: deck.slide_size,
+                caret_box: None,
+                width: IMPORT_PREVIEW_SIZE.0,
+                height: IMPORT_PREVIEW_SIZE.1,
+            });
+        }
+    }
+
+    /// Imports text files, with `theme`'s look if one was chosen.
     fn import_text_files_with(
         &mut self,
         paths: Vec<std::path::PathBuf>,
         theme: Option<model::Theme>,
     ) {
         let mut decks = Vec::new();
-        // New decks start with the defaults from Settings → Deck.
-        let mut defaults = self.deck_defaults();
-        if let Some(theme) = &theme {
-            defaults.slide_size = theme.slide_size;
-            if let Some((_, lines)) = theme.import_box() {
-                defaults.lines_per_slide = lines as usize;
-            }
-        }
-        let options = import_text::Options {
-            size: defaults.slide_size,
-            lines_per_slide: defaults.lines_per_slide,
-            title_slide: defaults.title_slide,
-        };
         for path in paths {
-            match import_text::read_text_file(&path, &options) {
-                Ok(item) if item.slides.is_empty() => show_error(
+            match self.text_deck(&path, theme.as_ref()) {
+                Ok(deck) if deck.slides.is_empty() => show_error(
                     "Nothing to import",
                     &format!("{} has no slides (it is empty).", path.display()),
                 ),
-                Ok(item) => decks.push(LibraryDeck {
-                    title: item.title,
-                    category: None,
-                    slide_size: defaults.slide_size,
-                    slides: match &theme {
-                        Some(theme) => themed(theme, item.slides),
-                        None => item.slides,
-                    },
-                    fade_ms: Some(defaults.fade_ms),
-                    info: item.info,
-                }),
-                Err(error) => show_error("Couldn't import the file", &error.to_string()),
+                Ok(deck) => decks.push(deck),
+                Err(error) => show_error("Couldn't import the file", &error),
             }
         }
         self.ask_category_and_add(decks);
+    }
+
+    /// A text file as a new deck. With a theme, each slide is a copy of the
+    /// theme with the slide's text in its import box, at most that box's
+    /// number of lines, at the theme's size (ADR-0026). Without one,
+    /// slides get two lines (ADR-0027). Other settings come from Settings
+    /// → Deck.
+    fn text_deck(
+        &self,
+        path: &std::path::Path,
+        theme: Option<&model::Theme>,
+    ) -> Result<LibraryDeck, String> {
+        let defaults = self.deck_defaults();
+        let size = theme.map_or(defaults.slide_size, |theme| theme.slide_size);
+        let options = import_text::Options {
+            size,
+            lines_per_slide: theme.and_then(model::Design::import_box).map_or(
+                super::deck_defaults::DEFAULT_LINES_PER_SLIDE,
+                |(_, lines)| lines as usize,
+            ),
+            title_slide: defaults.title_slide,
+        };
+        let item =
+            import_text::read_text_file(path, &options).map_err(|error| error.to_string())?;
+        Ok(LibraryDeck {
+            title: item.title,
+            category: None,
+            slide_size: size,
+            slides: match theme {
+                Some(theme) => themed(theme, item.slides),
+                None => item.slides,
+            },
+            fade_ms: Some(defaults.fade_ms),
+            info: item.info,
+        })
     }
 
     /// ⋯ → Add to Library… next to an item's title: adds it to the library.

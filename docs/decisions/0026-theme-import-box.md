@@ -1,6 +1,6 @@
 # 0026 — A theme's import box, and importing songs with a theme
 
-- **Status:** Accepted
+- **Status:** Accepted (refined by ADR-0027: the import box shows "Text" and can't be typed into, the theme sets the lines, and the theme is chosen from a dropdown with a preview)
 - **Date:** 2026-11-24
 - **Phase:** 8
 - **Builds on:** ADR-0025 (themes)

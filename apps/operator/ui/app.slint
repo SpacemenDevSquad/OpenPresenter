@@ -108,7 +108,6 @@ export component AppWindow inherits Window {
     in-out property <string> deck-default-fade: "0.5";
     // Text imports (ADR-0022): the most lines per slide of a song section,
     // and whether songs start with a Title slide.
-    in-out property <string> deck-default-lines: "2";
     in-out property <bool> deck-default-title-slide: true;
     // The sidebar's tab: 0 Library, 1 Playlist, 2 Reflow.
     in-out property <int> sidebar-tab: 0;
@@ -147,10 +146,15 @@ export component AppWindow inherits Window {
     in property <[string]> category-names;
     in-out property <string> category-choice;
     in-out property <string> new-category-name;
-    // Choose a theme for text files being imported (ADR-0026). -1: none.
+    // Choose a theme for text files being imported (ADR-0026, ADR-0027):
+    // a dropdown ("No theme" first) and a preview of a middle slide.
     in property <bool> theme-dialog-open;
     in property <[string]> theme-names;
-    in-out property <int> theme-choice: -1;
+    in-out property <int> theme-choice: 0;
+    in property <image> import-preview;
+    in property <bool> has-import-preview;
+    in property <string> import-preview-caption;
+    callback theme-choice-changed(int);
     callback theme-dialog-answer(bool);
     // A deck with the same title exists.
     in property <bool> conflict-dialog-open;
@@ -256,8 +260,6 @@ export component AppWindow inherits Window {
     callback set-default-deck-size(int);
     // Seconds typed into the default fade time.
     callback set-default-deck-fade(string);
-    callback set-default-lines-per-slide(string);
-    callback step-default-lines-per-slide(int);
     callback set-default-title-slide(bool);
     callback playlist-rename(int, string);
     callback playlist-move(int, int);
@@ -1094,31 +1096,14 @@ export component AppWindow inherits Window {
                         color: Theme.muted-text;
                         wrap: word-wrap;
                     }
-                    HorizontalLayout {
-                        spacing: 12px;
-                        alignment: start;
-                        Text {
-                            text: "Lines per slide";
-                            color: Theme.text;
-                            vertical-alignment: center;
-                            width: 120px;
-                        }
-                        NumberField {
-                            width: 100px;
-                            text <=> root.deck-default-lines;
-                            apply(text) => { root.set-default-lines-per-slide(text); }
-                            step(step) => { root.step-default-lines-per-slide(step); }
-                        }
-                        Text {
-                            text: "at most (1 to 8); a section is split evenly";
-                            color: Theme.muted-text;
-                            vertical-alignment: center;
-                        }
+                    Text {
+                        text: "How many lines go on each slide is set by the theme you pick when importing (a theme's text box that receives imported text). Without a theme, slides get 2 lines.";
+                        color: Theme.muted-text;
+                        wrap: word-wrap;
                     }
                     HorizontalLayout {
                         spacing: 12px;
                         alignment: start;
-                        Rectangle { width: 120px; }
                         CheckBox {
                             text: "Start songs with a Title slide (title, authors, CCLI numbers)";
                             checked <=> root.deck-default-title-slide;
@@ -1342,23 +1327,37 @@ export component AppWindow inherits Window {
 
         // ----- theme for a text import (ADR-0026) -----
         if root.theme-dialog-open: Dialog {
+            card-width: 520px;
             DialogTitle { text: "Import with a theme?"; }
             DialogText { text: "The songs' slides take the chosen theme's look. With no theme they are imported the usual way."; }
-            ScrollView {
-                height: Math.min(240px, (root.theme-names.length + 1) * 38px);
-                VerticalLayout {
-                    spacing: 4px;
-                    ChoiceRow {
-                        text: "No theme";
-                        chosen: root.theme-choice < 0;
-                        clicked => { root.theme-choice = -1; }
-                    }
-                    for name[index] in root.theme-names: ChoiceRow {
-                        text: name;
-                        chosen: root.theme-choice == index;
-                        clicked => { root.theme-choice = index; }
-                    }
+            ComboBox {
+                model: root.theme-names;
+                current-index <=> root.theme-choice;
+                selected => { root.theme-choice-changed(self.current-index); }
+            }
+            // A middle slide of the (first) song, as it will look.
+            Rectangle {
+                height: self.width * 9 / 16;
+                background: black;
+                border-radius: 5px;
+                border-width: 1px;
+                border-color: Theme.line;
+                clip: true;
+                if root.has-import-preview: Image {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    height: parent.height - 2px;
+                    source: root.import-preview;
+                    image-fit: contain;
                 }
+            }
+            Text {
+                text: root.import-preview-caption;
+                color: Theme.muted-text;
+                font-size: 11px;
+                horizontal-alignment: center;
+                overflow: elide;
             }
             HorizontalLayout {
                 spacing: 10px;

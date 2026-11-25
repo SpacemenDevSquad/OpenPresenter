@@ -1,5 +1,7 @@
 //! Settings → Deck: the slide size and fade time new decks start with
-//! (ADR-0013), and how text imports make slides (ADR-0022). They're copied
+//! (ADR-0013), and whether text imports start with a Title slide
+//! (ADR-0022). How many lines go on an imported slide is set by the theme
+//! chosen for the import (ADR-0027). They're copied
 //! into each deck when it is made (New Deck, imports), so changing them
 //! later doesn't change existing decks.
 
@@ -12,14 +14,14 @@ const SIZE_SETTING: &str = "deck.default_slide_size";
 /// Settings key: the default fade time in milliseconds.
 const FADE_SETTING: &str = "deck.default_fade_ms";
 
-/// Settings key: the most lines a slide of an imported song section gets.
-const LINES_SETTING: &str = "deck.lines_per_slide";
-
 /// Settings key: whether imported songs start with a Title slide.
 const TITLE_SLIDE_SETTING: &str = "deck.title_slide";
 
-/// Lines per slide for text imports: the default and the allowed range.
-const DEFAULT_LINES_PER_SLIDE: usize = 2;
+/// Lines per slide of a text import without a theme, and what a theme's
+/// new import box starts with (ADR-0027).
+pub(super) const DEFAULT_LINES_PER_SLIDE: usize = 2;
+
+/// The most lines a theme's import box can hold.
 pub(super) const MAX_LINES_PER_SLIDE: usize = 8;
 
 /// What new decks start with.
@@ -29,8 +31,6 @@ pub(super) struct DeckDefaults {
     pub slide_size: SlideSize,
     /// Fade time in milliseconds.
     pub fade_ms: u32,
-    /// Text imports: the most lines per slide of a song section.
-    pub lines_per_slide: usize,
     /// Text imports: start songs with a Title slide.
     pub title_slide: bool,
 }
@@ -40,7 +40,6 @@ impl Default for DeckDefaults {
         Self {
             slide_size: SlideSize::default(),
             fade_ms: DEFAULT_FADE_MS,
-            lines_per_slide: DEFAULT_LINES_PER_SLIDE,
             title_slide: true,
         }
     }
@@ -60,9 +59,6 @@ impl Controller {
             fade_ms: setting(FADE_SETTING)
                 .and_then(|text| text.parse().ok())
                 .map_or(DEFAULT_FADE_MS, |fade: u32| fade.min(MAX_FADE_MS)),
-            lines_per_slide: setting(LINES_SETTING)
-                .and_then(|text| parse_lines(&text))
-                .unwrap_or(DEFAULT_LINES_PER_SLIDE),
             title_slide: setting(TITLE_SLIDE_SETTING).is_none_or(|text| text != "false"),
         }
     }
@@ -85,23 +81,6 @@ impl Controller {
         self.show_deck_defaults();
     }
 
-    /// Settings → Deck: lines per slide was typed (applied on Enter or when
-    /// the field is left). Anything that isn't 1–8 puts the field back.
-    pub fn set_default_lines_per_slide(&mut self, text: &str) {
-        if let Some(lines) = parse_lines(text) {
-            self.save_setting(LINES_SETTING, &lines.to_string());
-        }
-        self.show_deck_defaults();
-    }
-
-    /// Settings → Deck: the lines-per-slide arrows.
-    pub fn step_default_lines_per_slide(&mut self, step: i32) {
-        let lines = self.deck_defaults().lines_per_slide as i64 + i64::from(step);
-        let lines = lines.clamp(1, MAX_LINES_PER_SLIDE as i64);
-        self.save_setting(LINES_SETTING, &lines.to_string());
-        self.show_deck_defaults();
-    }
-
     /// Settings → Deck: "Title slide" was ticked or unticked.
     pub fn set_default_title_slide(&mut self, on: bool) {
         self.save_setting(TITLE_SLIDE_SETTING, if on { "true" } else { "false" });
@@ -116,7 +95,6 @@ impl Controller {
         let defaults = self.deck_defaults();
         ui.set_deck_default_size_index(preset_index(defaults.slide_size));
         ui.set_deck_default_fade(format_seconds(defaults.fade_ms).into());
-        ui.set_deck_default_lines(defaults.lines_per_slide.to_string().into());
         ui.set_deck_default_title_slide(defaults.title_slide);
     }
 
@@ -127,14 +105,6 @@ impl Controller {
             tracing::warn!(%error, key, "could not save a setting");
         }
     }
-}
-
-/// A lines-per-slide setting: a whole number from 1 to 8.
-fn parse_lines(text: &str) -> Option<usize> {
-    text.trim()
-        .parse::<usize>()
-        .ok()
-        .filter(|lines| (1..=MAX_LINES_PER_SLIDE).contains(lines))
 }
 
 /// "1920x1080" → 1920 × 1080.
@@ -220,14 +190,5 @@ mod tests {
         assert_eq!(format_seconds(2000), "2");
         assert_eq!(format_seconds(0), "0");
         assert_eq!(format_seconds(1500), "1.5");
-    }
-
-    #[test]
-    fn lines_per_slide_is_one_to_eight() {
-        assert_eq!(parse_lines("2"), Some(2));
-        assert_eq!(parse_lines(" 8 "), Some(8));
-        assert_eq!(parse_lines("0"), None);
-        assert_eq!(parse_lines("9"), None);
-        assert_eq!(parse_lines("two"), None);
     }
 }

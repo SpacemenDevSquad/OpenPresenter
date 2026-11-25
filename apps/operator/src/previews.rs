@@ -33,6 +33,12 @@ pub enum Purpose {
         /// Increases with every request.
         serial: u64,
     },
+    /// The theme dialog's preview of an import (ADR-0027). Only the
+    /// newest request matters.
+    ImportPreview {
+        /// Increases with every request.
+        serial: u64,
+    },
     /// A prop's or theme's image in the Overlays tab's list.
     Design {
         /// The list's version (images of older lists are ignored).
@@ -192,7 +198,9 @@ impl Queues {
             // A newer image replaces an older one that wasn't drawn yet.
             Purpose::OutputPreview { .. } => self.preview = Some(job),
             Purpose::Editor { .. } => self.editor = Some(job),
-            Purpose::Thumbnail { .. } | Purpose::Design { .. } => self.thumbnails.push_back(job),
+            Purpose::Thumbnail { .. } | Purpose::Design { .. } | Purpose::ImportPreview { .. } => {
+                self.thumbnails.push_back(job)
+            }
             Purpose::Sprite { .. } => self.sprites.push_back(job),
         }
     }

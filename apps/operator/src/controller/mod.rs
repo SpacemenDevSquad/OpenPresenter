@@ -91,6 +91,9 @@ pub struct Controller {
     adding: Option<library::AddQueue>,
     /// The slide editor (Edit tab).
     editor: editor::EditorState,
+    /// Increases with every import preview the theme dialog asks for
+    /// (ADR-0027); older ones are ignored.
+    import_preview: u64,
     /// The Overlays tab's props and themes (ADR-0024, ADR-0025).
     designs: designs::DesignsState,
     /// Undo history of the playlist.
@@ -166,6 +169,7 @@ impl Controller {
             dialog: None,
             adding: None,
             editor: editor::EditorState::default(),
+            import_preview: 0,
             designs: designs::DesignsState::default(),
             presentation_history: history::History::default(),
             deck_history: history::History::default(),
@@ -570,6 +574,10 @@ impl Controller {
             self.sprite_drawn(drag, index, &drawn.image);
             return;
         }
+        if let Purpose::ImportPreview { serial } = drawn.purpose {
+            self.import_preview_drawn(serial, &drawn.image);
+            return;
+        }
         if let Purpose::Design { version, index } = drawn.purpose {
             self.design_thumbnail_drawn(version, index, &drawn.image);
             return;
@@ -598,7 +606,10 @@ impl Controller {
                     ui.set_has_preview(true);
                 }
             }
-            Purpose::Editor { .. } | Purpose::Sprite { .. } | Purpose::Design { .. } => {}
+            Purpose::Editor { .. }
+            | Purpose::Sprite { .. }
+            | Purpose::Design { .. }
+            | Purpose::ImportPreview { .. } => {}
         }
     }
 

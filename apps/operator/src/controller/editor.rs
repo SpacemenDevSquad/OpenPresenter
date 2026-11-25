@@ -446,7 +446,12 @@ impl Controller {
 
     /// A text box was double-clicked: type into it.
     pub fn editor_start_typing(&mut self, index: usize) {
-        if !matches!(self.editor_element_mut(index), Some(Element::Text(_))) {
+        // A theme's import box shows "Text" placeholders and can't be typed
+        // into (ADR-0027).
+        if !matches!(
+            self.editor_element_mut(index),
+            Some(Element::Text(text_box)) if text_box.import_lines.is_none()
+        ) {
             return;
         }
         self.editor.selected = vec![index];
@@ -979,16 +984,21 @@ impl Controller {
         let [index] = self.editor.selected[..] else {
             return;
         };
-        let lines = self.deck_defaults().lines_per_slide as u32;
+        self.end_typing();
+        let lines = super::deck_defaults::DEFAULT_LINES_PER_SLIDE as u32;
         let Some(slide) = self.editor_slide_mut() else {
             return;
         };
         for (position, element) in slide.elements.iter_mut().enumerate() {
             if let Element::Text(text_box) = element {
-                text_box.import_lines = match (position == index, on) {
-                    (true, true) => text_box.import_lines.or(Some(lines)),
-                    _ => None,
-                };
+                match (position == index, on) {
+                    (true, true) => {
+                        let lines = text_box.import_lines.unwrap_or(lines);
+                        text_box.set_import_lines(Some(lines));
+                    }
+                    _ if text_box.import_lines.is_some() => text_box.set_import_lines(None),
+                    _ => {}
+                }
             }
         }
         self.editor_slide_changed(true);
@@ -1020,7 +1030,7 @@ impl Controller {
                 .clamp(1, super::deck_defaults::MAX_LINES_PER_SLIDE as i32)
                 as u32;
             if new != current {
-                text_box.import_lines = Some(new);
+                text_box.set_import_lines(Some(new));
                 self.editor_slide_changed(true);
             }
         }

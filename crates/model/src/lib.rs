@@ -381,6 +381,24 @@ impl TextBox {
         }
     }
 
+    /// What a theme's import box shows (ADR-0027): "Text" once per line it
+    /// holds, so it can be styled and sized but not typed into.
+    pub fn import_placeholder(lines: u32) -> String {
+        vec!["Text"; lines.max(1) as usize].join("\n")
+    }
+
+    /// Makes this box a theme's import box holding `lines` lines (showing
+    /// its placeholder), or with `None` an ordinary box again (keeping the
+    /// placeholder text, which can then be edited).
+    pub fn set_import_lines(&mut self, lines: Option<u32>) {
+        self.import_lines = lines;
+        if let Some(lines) = lines {
+            self.text = Self::import_placeholder(lines);
+            // The placeholder takes the box's own style.
+            self.spans.clear();
+        }
+    }
+
     /// The text split into consecutive pieces that cover all of it, each
     /// with the span that styles it (`None`: the box's style). Spans that
     /// are out of order, overlapping, empty, past the end of the text or
@@ -1502,6 +1520,25 @@ mod tests {
         text_box.import_lines = Some(lines);
         theme.slide.elements.push(Element::Text(text_box));
         theme
+    }
+
+    #[test]
+    fn an_import_box_shows_text_once_per_line() {
+        let mut text_box = TextBox::filling(SlideSize::default(), "Hello");
+        text_box.spans.push(TextSpan {
+            start: 0,
+            end: 5,
+            weight: Some(700),
+            ..Default::default()
+        });
+        text_box.set_import_lines(Some(3));
+        assert_eq!(text_box.text, "Text\nText\nText");
+        assert!(text_box.spans.is_empty());
+        text_box.set_import_lines(Some(1));
+        assert_eq!(text_box.text, "Text");
+        text_box.set_import_lines(None);
+        assert_eq!(text_box.import_lines, None);
+        assert_eq!(text_box.text, "Text", "kept, to edit freely");
     }
 
     #[test]

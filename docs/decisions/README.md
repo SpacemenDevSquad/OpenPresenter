@@ -41,8 +41,9 @@ Write an ADR when you:
 | [0019](0019-disabled-slides.md) | Disabled slides | Accepted |
 | [0020](0020-deck-files.md) | Deck files (.opd) | Accepted |
 | [0021](0021-shared-fonts-folder.md) | One shared fonts folder | Accepted |
-| [0022](0022-song-aware-text-import.md) | A song-aware text import (SongSelect lyrics) | Accepted |
+| [0022](0022-song-aware-text-import.md) | A song-aware text import (SongSelect lyrics) | Accepted (the Lines per slide setting is replaced by themes in 0027) |
 | [0023](0023-images.md) | Pictures: three stored kinds, kept in the database, cleaned up | Accepted |
 | [0024](0024-props.md) | Props: one-slide overlays edited in a Props tab, kept in the database | Accepted (the tab is renamed Overlays, and props share a type with themes, in 0025) |
 | [0025](0025-themes-and-the-overlays-tab.md) | Themes, made like props, and the Overlays tab | Accepted |
-| [0026](0026-theme-import-box.md) | A theme's import box, and importing songs with a theme | Accepted |
+| [0026](0026-theme-import-box.md) | A theme's import box, and importing songs with a theme | Accepted (refined by 0027) |
+| [0027](0027-theme-lines-and-import-preview.md) | The theme decides the lines; a locked import box; a previewed theme choice | Accepted |
