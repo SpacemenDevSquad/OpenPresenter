@@ -16,6 +16,8 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ## Current phase: **Phase 8 — Images, props, themes, PowerPoint and screens**
 
+Now on part 4, **PowerPoint import** (parts 1 to 3 are done).
+
 ---
 
 ## Performance budgets
@@ -322,10 +324,10 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 | Part | Status |
 |---|---|
-| 1. Images | Done (ADR-0023), tried by the owner on macOS; only the performance check of large pictures is left |
+| 1. Images | Done (ADR-0023), tried by the owner on macOS; slides with large pictures are measured with the phase's other performance numbers before tagging |
 | 2. Props | Done for this phase (ADR-0024, ADR-0025, ADR-0028); putting them on screen comes with Phase 11 (Macros) |
-| 3. Import themes | Built for `.txt` imports (ADR-0025 to ADR-0028), being refined with the owner; PowerPoint imports use themes in part 4 |
-| 4. PowerPoint import | Not started: to be designed with the owner |
+| 3. Import themes | Done for `.txt` imports and Apply Theme (ADR-0025 to ADR-0029), tried by the owner on macOS; PowerPoint imports use themes in part 4 |
+| 4. PowerPoint import | **In progress:** being designed with the owner |
 | 5. Per-screen looks | Not started: to be designed with the owner |
 
 **In scope**
@@ -339,7 +341,7 @@ Testing every platform by hand for every phase isn't practical for a one-develop
    - Pictures are **inside** `.opp`, `.opd` and `.oplib` files (self-contained) and in the library database, where they are **removed when nothing uses them** (a playlist's pictures leave once it is closed, unless its decks were added to the library).
    - Built: the editor's **+ Add Element → Image**; the `media` crate (conversion); pictures in the renderer; database schema 7. Slides name pictures; the output engine reads them from the database, never over the connection.
    - Added by the owner while testing: smooth dragging (no redraw while an element moves), **Shift** while resizing keeps the shape, pictures **dropped** on the Edit tab go onto the slide, **Width and Height** fields with a **shape lock** (on by default; it also keeps the shape when dragging handles, and the fields follow a resize live), **circles** (+ Add Element → Circle), and the Add Element menu sorted into shapes (Rectangle, Circle) and content (Text Box, Image).
-   - Still to do in this part: measure slides with large pictures against the performance budgets.
+   - Done. Slides with large pictures are measured against the performance budgets with the phase's other numbers, before tagging.
 2. **Props (overlays):** like ProPresenter's props, ready-made overlays that can be thrown on screen and taken off quickly, over whatever is showing.
    - Built (ADR-0024, ADR-0025): the **Overlays tab** (⌘3) between Edit and Settings, laid out like the Edit tab, with Props, Themes and Screens in its left sidebar (screens say "coming soon"). **+** adds a prop: one slide, edited with the same editor and toolbar, with its own name and aspect ratio, kept in the library database (schema 8).
    - Built (ADR-0028): right-click a prop to **Copy, Paste, Duplicate** or delete it. Props and themes stay separate: a prop pastes only into Props.
@@ -358,7 +360,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 **Out of scope:** Video and animated GIF playback (Phase 9), live cameras, background pictures behind slides (pictures are elements), gradient backgrounds and text shadows/outlines (Future unless the owner adds them), HEIC on Windows and Linux (Future).
 
 **Done when**
-- [ ] Pictures can be added to slides (converted to WebP, or kept as SVG or animated GIF, without metadata), saved in files and the library, removed from the database when unused, and shown on screen; slides with pictures still meet all performance budgets
+- [x] Pictures can be added to slides (converted to WebP, or kept as SVG or animated GIF, without metadata), saved in files and the library, removed from the database when unused, and shown on screen
+- [ ] Slides with pictures still meet all performance budgets (measured before tagging)
 - [x] Props can be made and edited in the Overlays tab, kept in the library (putting them on screen moves to Phase 11)
 - [ ] Text and PowerPoint imports follow an import theme the user made (`.txt` imports do; PowerPoint comes with part 4)
 - [ ] PowerPoint files import as decks
