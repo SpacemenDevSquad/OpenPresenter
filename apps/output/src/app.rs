@@ -1345,6 +1345,7 @@ impl Running {
             }
         });
         let Some((media, file, size, looping, trim, state, volume)) = wanted else {
+            self.audio.set_playing(false);
             if self.playing.take().is_some() {
                 tracing::info!("video stopped");
                 for output in &mut self.outputs {
@@ -1388,6 +1389,7 @@ impl Running {
                 },
             )
         });
+        self.audio.set_playing(player.is_some());
         let failed = player.is_none();
         self.playing = Some(Playing {
             media,

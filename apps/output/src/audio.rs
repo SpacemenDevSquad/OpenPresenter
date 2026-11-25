@@ -2,10 +2,14 @@
 //! ADR-0046).
 //!
 //! Finding devices takes GStreamer 40 to 150 ms, too long for the window
-//! thread. So while a device is chosen, a small thread keeps GStreamer's
-//! device monitor running and the list of devices up to date (devices
-//! plugged in or out), and says when it changes. Starting a video then
-//! only looks the device up in that list.
+//! thread. So while a device is chosen, a small thread keeps the list of
+//! devices up to date and says when the chosen one comes or goes. Starting
+//! a video then only looks the device up in that list.
+//!
+//! GStreamer doesn't report every device coming back (macOS doesn't for
+//! AirPlay, for one), so while the chosen device is missing, or a video is
+//! playing (when a device going away matters), the thread also lists the
+//! devices again every [`RECHECK`]. Otherwise it only waits.
 //!
 //! The computer's default output needs no list: playbin picks it.
 
@@ -15,6 +19,10 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+
+/// How often the devices are listed again while the chosen one is missing
+/// or a video plays.
+const RECHECK: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Where a video's sound goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +41,8 @@ pub struct AudioOutput {
     /// The chosen device's id; `None` for the default output.
     chosen: Option<String>,
     devices: Arc<Mutex<HashMap<String, gst::Device>>>,
+    /// A video is playing: device changes are watched closely.
+    playing: Arc<AtomicBool>,
     watcher: Option<(Arc<AtomicBool>, JoinHandle<()>)>,
 }
 
@@ -81,6 +91,12 @@ impl AudioOutput {
         made.or_else(silent_sink)
     }
 
+    /// Whether a video is playing: while one is, the chosen device going
+    /// away (or coming back) is noticed within [`RECHECK`].
+    pub fn set_playing(&self, playing: bool) {
+        self.playing.store(playing, Ordering::Relaxed);
+    }
+
     /// The chosen device failed while playing (unplugged): it counts as
     /// gone until the device monitor sees it again.
     pub fn lost(&mut self) {
@@ -90,9 +106,13 @@ impl AudioOutput {
     }
 
     fn watch(&mut self, changed: impl Fn() + Send + 'static) {
+        let Some(chosen) = self.chosen.clone() else {
+            return;
+        };
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = stop.clone();
         let devices = self.devices.clone();
+        let playing = self.playing.clone();
         let spawned = std::thread::Builder::new()
             .name("audio-devices".into())
             .spawn(move || {
@@ -100,47 +120,58 @@ impl AudioOutput {
                     tracing::warn!(%error, "couldn't start GStreamer");
                     return;
                 }
+                let present = || {
+                    devices
+                        .lock()
+                        .is_ok_and(|known| known.contains_key(&chosen))
+                };
+                let relist = || {
+                    let listed = list_devices();
+                    if let Ok(mut known) = devices.lock() {
+                        *known = listed;
+                    }
+                };
+                relist();
+                changed();
+                // Devices GStreamer does report coming and going.
                 let monitor = gst::DeviceMonitor::new();
                 monitor.add_filter(Some("Audio/Sink"), None);
-                if let Err(error) = monitor.start() {
-                    tracing::warn!(%error, "couldn't list sound devices");
-                    return;
-                }
-                if let Ok(mut known) = devices.lock() {
-                    *known = monitor
-                        .devices()
-                        .into_iter()
-                        .map(|device| (device_id(&device), device))
-                        .collect();
-                }
-                changed();
+                let watching = monitor.start().is_ok();
                 let bus = monitor.bus();
+                let mut checked = std::time::Instant::now();
                 while !stopping.load(Ordering::Relaxed) {
-                    let Some(message) = bus.timed_pop(gst::ClockTime::from_mseconds(200)) else {
-                        continue;
-                    };
-                    let updated = match message.view() {
-                        gst::MessageView::DeviceAdded(added) => {
-                            let device = added.device();
-                            devices
-                                .lock()
-                                .map(|mut known| known.insert(device_id(&device), device))
-                                .is_ok()
+                    let before = present();
+                    if let Some(message) = bus.timed_pop(gst::ClockTime::from_mseconds(200)) {
+                        match message.view() {
+                            gst::MessageView::DeviceAdded(added) => {
+                                let device = added.device();
+                                if let Ok(mut known) = devices.lock() {
+                                    known.insert(device_id(&device), device);
+                                }
+                            }
+                            gst::MessageView::DeviceRemoved(removed) => {
+                                let device = removed.device();
+                                if let Ok(mut known) = devices.lock() {
+                                    known.remove(&device_id(&device));
+                                }
+                            }
+                            _ => {}
                         }
-                        gst::MessageView::DeviceRemoved(removed) => {
-                            let device = removed.device();
-                            devices
-                                .lock()
-                                .map(|mut known| known.remove(&device_id(&device)))
-                                .is_ok()
-                        }
-                        _ => false,
-                    };
-                    if updated {
+                    }
+                    if (!before || playing.load(Ordering::Relaxed)) && checked.elapsed() >= RECHECK
+                    {
+                        relist();
+                        checked = std::time::Instant::now();
+                    }
+                    let now = present();
+                    if now != before {
+                        tracing::info!(device = chosen, plugged_in = now, "sound device changed");
                         changed();
                     }
                 }
-                monitor.stop();
+                if watching {
+                    monitor.stop();
+                }
             });
         match spawned {
             Ok(handle) => self.watcher = Some((stop, handle)),
@@ -164,6 +195,23 @@ impl Drop for AudioOutput {
     fn drop(&mut self) {
         self.stop_watching();
     }
+}
+
+/// Every sound output device plugged in now, by id (40 to 150 ms).
+fn list_devices() -> HashMap<String, gst::Device> {
+    let monitor = gst::DeviceMonitor::new();
+    monitor.add_filter(Some("Audio/Sink"), None);
+    if let Err(error) = monitor.start() {
+        tracing::warn!(%error, "couldn't list sound devices");
+        return HashMap::new();
+    }
+    let listed = monitor
+        .devices()
+        .into_iter()
+        .map(|device| (device_id(&device), device))
+        .collect();
+    monitor.stop();
+    listed
 }
 
 /// A sink that plays nothing but keeps time, so the picture runs as usual.

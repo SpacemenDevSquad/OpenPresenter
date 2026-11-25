@@ -19,7 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Playback** for videos (ADR-0042, ADR-0043): VIDEO → Playback… opens a window that plays the video with a timebar, only between its start and end bars; drag the bars or type the times, tick Loop, then Done. The video plays (and loops) only between them.
 - **Skip sections** (ADR-0044): Add Skip in the Playback window leaves a part of the video out (drag its red bars or type its times; Remove Skip or Delete). The output jumps over it seamlessly.
 - The editor shows a video's **poster** (its picture 1 second in, with a play sign) instead of a gray box, and its **file name** above Playback….
-- **Settings → Audio** (ADR-0046): **Audio Output** chooses the sound device slides play through (a playing video moves there at once) and **Audio Monitoring** the one the Playback window plays through. A chosen device that isn't plugged in plays nothing until it is.
+- **Settings → Audio** (ADR-0046): **Audio Output** chooses the sound device slides play through (a playing video moves there at once) and **Audio Monitoring** the one the Playback window plays through. A chosen device that isn't plugged in plays nothing until it is, and is used again within 2 seconds of coming back (ADR-0047).
+- **Settings** has two categories (ADR-0047): **Configuration**, one page to scroll through, with its sections (Library, Deck, Video, Audio, Debug) in the sidebar to jump to; and **Connections**, with Displays.
 - **Volume** for videos (ADR-0045): a slider in the Playback window; 50% is as recorded, 0% silent, 100% twice as loud. It takes effect on a live video at once.
 
 ### Fixed — Phase 9
