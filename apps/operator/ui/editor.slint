@@ -87,13 +87,11 @@ export global Editor {
     // "Multiple") and the lock that keeps each one's shape (on until
     // turned off).
     in property <bool> size-shown;
-    // Only videos are selected: the VIDEO section, with Loop (all loop).
+    // Only videos are selected: the VIDEO section.
     in property <bool> video-shown;
-    in-out property <bool> video-looping;
-    callback set-video-looping(bool);
-    // Exactly one video is selected: its Trim… button works (ADR-0042).
-    in property <bool> video-trim-enabled;
-    callback trim-video();
+    // Exactly one video is selected: its Playback… button works (ADR-0042).
+    in property <bool> video-playback-enabled;
+    callback open-playback();
     // How bright the videos play, in percent: 50 as recorded (ADR-0041).
     in-out property <float> video-brightness: 50;
     callback set-video-brightness(int);
@@ -1984,15 +1982,10 @@ export component SlideEditor inherits Rectangle {
                             Divider { }
                             Section {
                                 title: "VIDEO";
-                                CheckBox {
-                                    text: "Loop";
-                                    checked <=> Editor.video-looping;
-                                    toggled => { Editor.set-video-looping(self.checked); }
-                                }
                                 ThemeButton {
-                                    text: "Trim…";
-                                    enabled: Editor.video-trim-enabled;
-                                    clicked => { Editor.trim-video(); }
+                                    text: "Playback…";
+                                    enabled: Editor.video-playback-enabled;
+                                    clicked => { Editor.open-playback(); }
                                 }
                                 FieldRow {
                                     label: "Brightness";

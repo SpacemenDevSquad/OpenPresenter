@@ -400,17 +400,17 @@ impl Controller {
     }
 
     /// Deletes the waiting copies of converted videos that aren't live now
-    /// (ADR-0040) or open in the Trim window (ADR-0042). A live one keeps
+    /// (ADR-0040) or open in the Playback window (ADR-0042). A live one keeps
     /// playing from its copy until its slide leaves the screen; this runs
-    /// again whenever the live slide changes and when the Trim window
+    /// again whenever the live slide changes and when the Playback window
     /// closes.
     pub(super) fn delete_old_copies(&mut self) {
         if self.conversions.old_copies.is_empty() {
             return;
         }
         let mut keep = self.live_videos();
-        // The Trim window may be playing it (ADR-0042).
-        keep.extend(self.trim_held_video().cloned());
+        // The Playback window may be playing it (ADR-0042).
+        keep.extend(self.playback_held_video().cloned());
         let Ok(folder) = database::media_folder() else {
             return;
         };

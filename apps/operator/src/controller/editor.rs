@@ -624,16 +624,17 @@ impl Controller {
     }
 
     /// Sets where the video `element` of the slide at `place` starts and
-    /// stops (the Trim window's Done, ADR-0042), if that slide is still
-    /// being edited and the element is still that video. Returns false if
-    /// it couldn't be found.
-    pub(super) fn editor_set_video_trim(
+    /// stops (`trim`: start and end in milliseconds) and whether it loops
+    /// (the Playback window's Done, ADR-0042), if that slide is still being
+    /// edited and the element is still that video. Returns false if it
+    /// couldn't be found.
+    pub(super) fn editor_set_video_playback(
         &mut self,
         place: &EditorPlace,
         element: usize,
         media: &model::MediaId,
-        start_ms: u64,
-        end_ms: Option<u64>,
+        (start_ms, end_ms): (u64, Option<u64>),
+        looping: bool,
     ) -> bool {
         let Some(here) = self.editor_place() else {
             return false;
@@ -653,9 +654,10 @@ impl Controller {
             && video.media == *media
         {
             found = true;
-            if (video.start_ms, video.end_ms) != (start_ms, end_ms) {
+            if (video.start_ms, video.end_ms, video.looping) != (start_ms, end_ms, looping) {
                 video.start_ms = start_ms;
                 video.end_ms = end_ms;
+                video.looping = looping;
                 changed = true;
             }
         }
@@ -1188,27 +1190,6 @@ impl Controller {
                     && video.brightness != brightness
                 {
                     video.brightness = brightness;
-                    changed = true;
-                }
-            }
-        }
-        if changed {
-            self.editor_slide_changed(true);
-        }
-        self.show_editor_toolbar();
-    }
-
-    /// The VIDEO section's Loop box: every selected video starts again at
-    /// its end (or plays once).
-    pub fn editor_set_video_looping(&mut self, looping: bool) {
-        let selected = self.editor.selected.clone();
-        let mut changed = false;
-        if let Some(slide) = self.editor_slide_mut() {
-            for index in selected {
-                if let Some(Element::Video(video)) = slide.elements.get_mut(index)
-                    && video.looping != looping
-                {
-                    video.looping = looping;
                     changed = true;
                 }
             }
@@ -1969,7 +1950,7 @@ impl Controller {
                 Some(model::TextSource::NextSlide) => 3,
             });
         }
-        // Only videos: the VIDEO section, Loop ticked if they all loop.
+        // Only videos: the VIDEO section.
         let videos: Vec<&model::VideoBox> = selected
             .iter()
             .filter_map(|(_, element)| match element {
@@ -1980,10 +1961,9 @@ impl Controller {
         let video_shown = !videos.is_empty() && videos.len() == selected.len();
         editor.set_video_shown(video_shown);
         if video_shown {
-            editor.set_video_looping(videos.iter().all(|video| video.looping));
             // Several: the first one's (changing it sets them all).
             editor.set_video_brightness(videos[0].brightness as f32);
-            editor.set_video_trim_enabled(videos.len() == 1);
+            editor.set_video_playback_enabled(videos.len() == 1);
         }
         // What the Delete button names.
         editor.set_selected_name(

@@ -1,10 +1,13 @@
-//! The Trim window (ADR-0042): choosing where a video starts and stops.
+//! The Playback window (ADR-0042): how a video plays, chosen while watching
+//! it.
 //!
-//! The editor's VIDEO section → Trim… opens a separate window that plays
-//! the selected video (with its sound, through [`media::VideoPreview`]).
-//! A timebar shows the whole video, with a bar at the start and the end:
-//! drag them or type the times. Done saves them on the video element;
-//! Cancel or closing the window throws them away.
+//! The editor's VIDEO section → Playback… opens a separate window that
+//! plays the selected video (with its sound, through
+//! [`media::VideoPreview`]). A timebar shows the whole video, with a bar at
+//! the start and the end: drag them or type the times. The preview only
+//! plays between them (and loops there with Loop ticked). Done saves the
+//! times and Loop on the video element; Cancel or closing the window throws
+//! them away.
 //!
 //! While the window is open, its video's waiting copy is kept even if the
 //! video finishes converting meanwhile (it is the file being previewed);
@@ -12,7 +15,7 @@
 
 use super::Controller;
 use super::editor::EditorPlace;
-use crate::ui::TrimWindow;
+use crate::ui::PlaybackWindow;
 use media::{PreviewEvent, PreviewFrame, VideoPreview};
 use model::Element;
 use slint::{ComponentHandle, SharedPixelBuffer};
@@ -22,12 +25,16 @@ use std::sync::{Arc, Mutex};
 /// The shortest part that can be chosen.
 const MIN_LENGTH_MS: u64 = 100;
 
+/// Closer than this to the end counts as at the end: Play starts again at
+/// the start.
+const END_MARGIN_MS: u64 = 50;
+
 /// The largest the preview's pictures are; the window shows them scaled.
 const PREVIEW_SIZE: (u32, u32) = (960, 540);
 
-/// The open Trim window.
-pub(super) struct TrimSession {
-    window: TrimWindow,
+/// The open Playback window.
+pub(super) struct PlaybackSession {
+    window: PlaybackWindow,
     /// `None` if the video can't be played (its message is shown).
     preview: Option<VideoPreview>,
     /// Which video element it is for.
@@ -37,17 +44,48 @@ pub(super) struct TrimSession {
     duration_ms: u64,
     start_ms: u64,
     end_ms: u64,
+    looping: bool,
     playing: bool,
     muted: bool,
     /// Tells this window's preview reports from an earlier window's.
     serial: u64,
 }
 
+impl PlaybackSession {
+    /// Where the preview is, kept between the bars.
+    fn position(&self) -> u64 {
+        self.preview
+            .as_ref()
+            .and_then(VideoPreview::position_ms)
+            .unwrap_or(self.start_ms)
+            .clamp(self.start_ms, self.end_ms)
+    }
+
+    /// Plays from `from` (between the bars) to the end bar.
+    fn play_from(&self, from: u64) {
+        if let Some(preview) = &self.preview {
+            preview.seek(from.clamp(self.start_ms, self.end_ms), Some(self.end_ms));
+            preview.play();
+        }
+    }
+
+    /// Jumps to `ms` (between the bars). While playing it carries on from
+    /// there; while paused it shows that picture.
+    fn jump(&self, ms: u64) {
+        let ms = ms.clamp(self.start_ms, self.end_ms);
+        if self.playing {
+            self.play_from(ms);
+        } else if let Some(preview) = &self.preview {
+            preview.seek(ms, None);
+        }
+    }
+}
+
 impl Controller {
-    /// VIDEO → Trim…: opens the Trim window for the selected video (or
-    /// brings it to the front if it is already open).
-    pub fn trim_video(&mut self) {
-        if let Some(session) = &self.trim {
+    /// VIDEO → Playback…: opens the Playback window for the selected video
+    /// (or brings it to the front if it is already open).
+    pub fn open_playback(&mut self) {
+        if let Some(session) = &self.playback {
             let _ = session.window.show();
             return;
         }
@@ -67,15 +105,15 @@ impl Controller {
         let stored = self
             .database()
             .and_then(|database| database.media(&video.media).ok().flatten());
-        let window = match TrimWindow::new() {
+        let window = match PlaybackWindow::new() {
             Ok(window) => window,
             Err(error) => {
-                super::show_error("Couldn't open the Trim window", &error.to_string());
+                super::show_error("Couldn't open the Playback window", &error.to_string());
                 return;
             }
         };
-        self.trim_serial += 1;
-        let serial = self.trim_serial;
+        self.playback_serial += 1;
+        let serial = self.playback_serial;
 
         let file = stored.as_ref().and_then(|stored| {
             database::media_folder()
@@ -122,10 +160,10 @@ impl Controller {
         );
         if let Some(preview) = &preview {
             // Show where it starts.
-            preview.seek(start_ms);
+            preview.seek(start_ms, None);
         }
         connect(&window);
-        self.trim = Some(TrimSession {
+        self.playback = Some(PlaybackSession {
             window,
             preview,
             place,
@@ -134,36 +172,32 @@ impl Controller {
             duration_ms,
             start_ms,
             end_ms,
+            looping: video.looping,
             playing: false,
             muted: false,
             serial,
         });
-        self.show_trim(true);
-        if let Some(session) = &self.trim
+        self.show_playback(true);
+        if let Some(session) = &self.playback
             && let Err(error) = session.window.show()
         {
-            tracing::warn!(%error, "couldn't show the Trim window");
+            tracing::warn!(%error, "couldn't show the Playback window");
         }
     }
 
-    /// The video whose waiting copy the Trim window is using, if open.
-    pub(super) fn trim_held_video(&self) -> Option<&model::MediaId> {
-        self.trim.as_ref().map(|session| &session.media)
+    /// The video whose waiting copy the Playback window is using, if open.
+    pub(super) fn playback_held_video(&self) -> Option<&model::MediaId> {
+        self.playback.as_ref().map(|session| &session.media)
     }
 
     /// Shows the times, the position and the buttons; with `texts`, also
     /// rewrites the time fields.
-    fn show_trim(&self, texts: bool) {
-        let Some(session) = &self.trim else {
+    fn show_playback(&self, texts: bool) {
+        let Some(session) = &self.playback else {
             return;
         };
         let window = &session.window;
-        let position = session
-            .preview
-            .as_ref()
-            .and_then(VideoPreview::position_ms)
-            .unwrap_or(session.start_ms)
-            .min(session.duration_ms);
+        let position = session.position();
         window.set_duration(session.duration_ms as f32);
         window.set_position(position as f32);
         window.set_position_text(
@@ -178,6 +212,7 @@ impl Controller {
         window.set_end(session.end_ms as f32);
         window.set_playing(session.playing);
         window.set_muted(session.muted);
+        window.set_looping(session.looping);
         if texts {
             window.set_start_text(format_time(session.start_ms).into());
             window.set_end_text(format_time(session.end_ms).into());
@@ -185,9 +220,9 @@ impl Controller {
     }
 
     /// A picture from the preview.
-    fn trim_frame(&mut self, serial: u64, frame: PreviewFrame) {
+    fn playback_frame(&mut self, serial: u64, frame: PreviewFrame) {
         let Some(session) = self
-            .trim
+            .playback
             .as_ref()
             .filter(|session| session.serial == serial)
         else {
@@ -201,29 +236,41 @@ impl Controller {
         session.window.set_frame(slint::Image::from_rgba8(buffer));
     }
 
-    /// The preview played to the end, or failed.
-    fn trim_stopped(&mut self, serial: u64, failed: Option<String>) {
+    /// The preview reached the end bar (it loops with Loop ticked, else
+    /// stops there), or failed.
+    fn playback_stopped(&mut self, serial: u64, failed: Option<String>) {
         let Some(session) = self
-            .trim
+            .playback
             .as_mut()
             .filter(|session| session.serial == serial)
         else {
             return;
         };
-        session.playing = false;
-        if let Some(reason) = failed {
-            tracing::warn!(reason, "the video preview failed");
-            session.preview = None;
-            session
-                .window
-                .set_message("This video can't be played here.".into());
+        match failed {
+            None if session.looping && session.playing => {
+                session.play_from(session.start_ms);
+            }
+            None => {
+                session.playing = false;
+                if let Some(preview) = &session.preview {
+                    preview.pause();
+                }
+            }
+            Some(reason) => {
+                tracing::warn!(reason, "the video preview failed");
+                session.playing = false;
+                session.preview = None;
+                session
+                    .window
+                    .set_message("This video can't be played here.".into());
+            }
         }
-        self.show_trim(false);
+        self.show_playback(false);
     }
 
-    /// Play or Pause. Playing again after the end starts at the start bar.
-    pub fn trim_play_pause(&mut self) {
-        let Some(session) = &mut self.trim else {
+    /// Play or Pause. Playing at the end bar starts again at the start bar.
+    pub fn playback_play_pause(&mut self) {
+        let Some(session) = &mut self.playback else {
             return;
         };
         let Some(preview) = &session.preview else {
@@ -232,98 +279,110 @@ impl Controller {
         if session.playing {
             preview.pause();
         } else {
-            let at_end = preview
-                .position_ms()
-                .is_none_or(|position| position + 50 >= session.duration_ms);
-            if at_end {
-                preview.seek(session.start_ms);
-            }
-            preview.play();
+            let position = session.position();
+            let from = if position + END_MARGIN_MS >= session.end_ms {
+                session.start_ms
+            } else {
+                position
+            };
+            session.play_from(from);
         }
         session.playing = !session.playing;
-        self.show_trim(false);
+        self.show_playback(false);
     }
 
     /// Mute or Unmute.
-    pub fn trim_toggle_mute(&mut self) {
-        let Some(session) = &mut self.trim else {
+    pub fn playback_toggle_mute(&mut self) {
+        let Some(session) = &mut self.playback else {
             return;
         };
         session.muted = !session.muted;
         if let Some(preview) = &session.preview {
             preview.set_muted(session.muted);
         }
-        self.show_trim(false);
+        self.show_playback(false);
+    }
+
+    /// The Loop box.
+    pub fn playback_set_looping(&mut self, looping: bool) {
+        if let Some(session) = &mut self.playback {
+            session.looping = looping;
+        }
+        self.show_playback(false);
     }
 
     /// While playing: moves the line on the timebar.
-    pub fn trim_tick(&mut self) {
-        self.show_trim(false);
+    pub fn playback_tick(&mut self) {
+        self.show_playback(false);
     }
 
-    /// A click or drag on the timebar: jumps there.
-    pub fn trim_seek(&mut self, ms: f32) {
-        if let Some(preview) = self
-            .trim
-            .as_ref()
-            .and_then(|session| session.preview.as_ref())
-        {
-            preview.seek(ms.max(0.0) as u64);
+    /// A click or drag on the timebar: jumps there (kept between the
+    /// bars).
+    pub fn playback_seek(&mut self, ms: f32) {
+        if let Some(session) = &self.playback {
+            session.jump(ms.max(0.0) as u64);
         }
-        self.show_trim(false);
+        self.show_playback(false);
     }
 
-    /// The start bar was dragged (`ms`) or the Start field typed: moves the
-    /// start, never past the end. The picture jumps there.
-    pub fn trim_set_start(&mut self, ms: f32) {
-        let Some(session) = &mut self.trim else {
+    /// The start bar was dragged (`ms`) or the start time typed: moves the
+    /// start, never past the end. It plays (or shows) from there.
+    pub fn playback_set_start(&mut self, ms: f32) {
+        let Some(session) = &mut self.playback else {
             return;
         };
         session.start_ms = (ms.max(0.0) as u64).min(session.end_ms.saturating_sub(MIN_LENGTH_MS));
-        if let Some(preview) = &session.preview {
-            preview.seek(session.start_ms);
-        }
-        self.show_trim(true);
+        session.jump(session.start_ms);
+        self.show_playback(true);
     }
 
-    /// The end bar was dragged (`ms`) or the End field typed: moves the
-    /// end, never before the start or past the video's end.
-    pub fn trim_set_end(&mut self, ms: f32) {
-        let Some(session) = &mut self.trim else {
+    /// The end bar was dragged (`ms`) or the end time typed: moves the
+    /// end, never before the start or past the video's end. Paused, it
+    /// shows that picture; playing, it carries on and now stops there.
+    pub fn playback_set_end(&mut self, ms: f32) {
+        let Some(session) = &mut self.playback else {
             return;
         };
         session.end_ms = (ms.max(0.0) as u64).clamp(
             session.start_ms + MIN_LENGTH_MS,
             session.duration_ms.max(session.start_ms + MIN_LENGTH_MS),
         );
-        if let Some(preview) = &session.preview {
-            preview.seek(session.end_ms);
+        if session.playing {
+            let position = session.position();
+            let from = if position + END_MARGIN_MS >= session.end_ms {
+                session.start_ms
+            } else {
+                position
+            };
+            session.play_from(from);
+        } else if let Some(preview) = &session.preview {
+            preview.seek(session.end_ms, None);
         }
-        self.show_trim(true);
+        self.show_playback(true);
     }
 
-    /// The Start field was typed in. Something that isn't a time puts the
+    /// The start time was typed in. Something that isn't a time puts the
     /// old one back.
-    pub fn trim_set_start_text(&mut self, text: &str) {
+    pub fn playback_set_start_text(&mut self, text: &str) {
         match parse_time(text) {
-            Some(ms) => self.trim_set_start(ms as f32),
-            None => self.show_trim(true),
+            Some(ms) => self.playback_set_start(ms as f32),
+            None => self.show_playback(true),
         }
     }
 
-    /// The End field was typed in.
-    pub fn trim_set_end_text(&mut self, text: &str) {
+    /// The end time was typed in.
+    pub fn playback_set_end_text(&mut self, text: &str) {
         match parse_time(text) {
-            Some(ms) => self.trim_set_end(ms as f32),
-            None => self.show_trim(true),
+            Some(ms) => self.playback_set_end(ms as f32),
+            None => self.show_playback(true),
         }
     }
 
     /// Done (`apply`), Cancel or the window's close button: closes the
-    /// window, saving the times with Done. Its video's waiting copy is
-    /// deleted now if it was converted meanwhile and isn't live.
-    pub fn trim_close(&mut self, apply: bool) {
-        if apply && let Some(session) = &self.trim {
+    /// window, saving the times and Loop with Done. Its video's waiting
+    /// copy is deleted now if it was converted meanwhile and isn't live.
+    pub fn playback_close(&mut self, apply: bool) {
+        if apply && let Some(session) = &self.playback {
             // A time typed but not yet entered counts too.
             let (start, end) = (
                 session.window.get_start_text(),
@@ -334,13 +393,13 @@ impl Controller {
                 end != format_time(session.end_ms),
             );
             if start_typed {
-                self.trim_set_start_text(&start);
+                self.playback_set_start_text(&start);
             }
             if end_typed {
-                self.trim_set_end_text(&end);
+                self.playback_set_end_text(&end);
             }
         }
-        let Some(session) = self.trim.take() else {
+        let Some(session) = self.playback.take() else {
             return;
         };
         let _ = session.window.hide();
@@ -348,16 +407,16 @@ impl Controller {
             // The whole video: no end, so a longer converted file or a
             // rounding difference never cuts it short.
             let end_ms = (session.end_ms < session.duration_ms).then_some(session.end_ms);
-            let found = self.editor_set_video_trim(
+            let found = self.editor_set_video_playback(
                 &session.place,
                 session.element,
                 &session.media,
-                session.start_ms,
-                end_ms,
+                (session.start_ms, end_ms),
+                session.looping,
             );
             if !found {
                 super::show_error(
-                    "Couldn't trim the video",
+                    "Couldn't change the video",
                     "The video was removed or its slide isn't being edited anymore.",
                 );
             }
@@ -372,31 +431,34 @@ impl Controller {
 /// Connects the window's buttons, timebar and fields. The controller may be
 /// busy when the window reports (for example while it hides the window), so
 /// reports then are dropped.
-fn connect(window: &TrimWindow) {
+fn connect(window: &PlaybackWindow) {
     use crate::try_with_controller as with;
     window.on_play_pause(|| {
-        with(|c| c.trim_play_pause());
+        with(|c| c.playback_play_pause());
     });
     window.on_toggle_mute(|| {
-        with(|c| c.trim_toggle_mute());
+        with(|c| c.playback_toggle_mute());
+    });
+    window.on_set_looping(|looping| {
+        with(|c| c.playback_set_looping(looping));
     });
     window.on_tick(|| {
-        with(|c| c.trim_tick());
+        with(|c| c.playback_tick());
     });
     window.on_seek(|ms| {
-        with(|c| c.trim_seek(ms));
+        with(|c| c.playback_seek(ms));
     });
     window.on_set_start(|ms| {
-        with(|c| c.trim_set_start(ms));
+        with(|c| c.playback_set_start(ms));
     });
     window.on_set_end(|ms| {
-        with(|c| c.trim_set_end(ms));
+        with(|c| c.playback_set_end(ms));
     });
     window.on_set_start_text(|text: slint::SharedString| {
-        with(|c| c.trim_set_start_text(&text));
+        with(|c| c.playback_set_start_text(&text));
     });
     window.on_set_end_text(|text: slint::SharedString| {
-        with(|c| c.trim_set_end_text(&text));
+        with(|c| c.playback_set_end_text(&text));
     });
     window.on_done(|| close_soon(true));
     window.on_cancel(|| close_soon(false));
@@ -409,7 +471,7 @@ fn connect(window: &TrimWindow) {
 /// Closes the window once the event loop is free again.
 fn close_soon(apply: bool) {
     slint::Timer::single_shot(std::time::Duration::ZERO, move || {
-        crate::with_controller(|c| c.trim_close(apply));
+        crate::with_controller(|c| c.playback_close(apply));
     });
 }
 
@@ -432,18 +494,18 @@ fn reporter(serial: u64) -> impl Fn(PreviewEvent) + Send + Sync + 'static {
                 pending.store(false, Ordering::Release);
                 let frame = latest.lock().ok().and_then(|mut latest| latest.take());
                 if let Some(frame) = frame {
-                    crate::try_with_controller(|c| c.trim_frame(serial, frame));
+                    crate::try_with_controller(|c| c.playback_frame(serial, frame));
                 }
             });
         }
         PreviewEvent::Ended => {
             let _ = slint::invoke_from_event_loop(move || {
-                crate::with_controller(|c| c.trim_stopped(serial, None));
+                crate::with_controller(|c| c.playback_stopped(serial, None));
             });
         }
         PreviewEvent::Failed(reason) => {
             let _ = slint::invoke_from_event_loop(move || {
-                crate::with_controller(|c| c.trim_stopped(serial, Some(reason)));
+                crate::with_controller(|c| c.playback_stopped(serial, Some(reason)));
             });
         }
     }

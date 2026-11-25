@@ -1,27 +1,23 @@
-// The Trim window (ADR-0042): plays a video so the user can choose where it
-// starts and stops. Below the picture, a timebar with a bar at the start
-// and at the end (drag them, or type the times), and where it is playing.
+// The Playback window (ADR-0042): how a video plays, chosen while watching
+// it. Below the picture: a timebar with a bar at the start and at the end
+// (drag them), the start and end times under its ends (type them), and at
+// the bottom Play, Mute, Loop, Cancel and Done.
 //
 // Times are in milliseconds; Rust checks every change and sends back the
 // values and their text.
 
-import { LineEdit } from "std-widgets.slint";
+import { LineEdit, CheckBox } from "std-widgets.slint";
 import { Theme, ThemeButton } from "theme.slint";
 
 // A time field: applies on Enter or when left.
 component TimeField inherits HorizontalLayout {
-    in property <string> label;
+    in property <TextHorizontalAlignment> text-alignment;
     in-out property <string> text;
     callback apply(string);
     property <bool> typed;
-    spacing: 8px;
-    Text {
-        text: root.label;
-        color: Theme.muted-text;
-        vertical-alignment: center;
-    }
     LineEdit {
         width: 110px;
+        horizontal-alignment: root.text-alignment;
         text <=> root.text;
         edited => { root.typed = true; }
         accepted(text) => {
@@ -125,8 +121,8 @@ component Timebar inherits Rectangle {
     }
 }
 
-export component TrimWindow inherits Window {
-    title: "Trim Video";
+export component PlaybackWindow inherits Window {
+    title: "Playback";
     background: Theme.background;
     preferred-width: 720px;
     preferred-height: 560px;
@@ -146,9 +142,11 @@ export component TrimWindow inherits Window {
     in-out property <string> end-text;
     in property <bool> playing;
     in property <bool> muted;
+    in property <bool> looping;
 
     callback play-pause();
     callback toggle-mute();
+    callback set-looping(bool);
     callback seek(float);
     callback set-start(float);
     callback set-end(float);
@@ -197,6 +195,28 @@ export component TrimWindow inherits Window {
             set-start(time) => { root.set-start(time); }
             set-end(time) => { root.set-end(time); }
         }
+        // The times under the ends of the timebar, where it is playing
+        // between them.
+        HorizontalLayout {
+            spacing: 10px;
+            TimeField {
+                text-alignment: left;
+                text <=> root.start-text;
+                apply(text) => { root.set-start-text(text); }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.position-text;
+                color: Theme.muted-text;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            TimeField {
+                text-alignment: right;
+                text <=> root.end-text;
+                apply(text) => { root.set-end-text(text); }
+            }
+        }
         HorizontalLayout {
             spacing: 10px;
             ThemeButton {
@@ -204,29 +224,15 @@ export component TrimWindow inherits Window {
                 text: root.playing ? "Pause" : "Play";
                 clicked => { root.play-pause(); }
             }
-            Text {
-                text: root.position-text;
-                color: Theme.muted-text;
-                vertical-alignment: center;
-            }
-            Rectangle { }
             ThemeButton {
                 width: 80px;
                 text: root.muted ? "Unmute" : "Mute";
                 clicked => { root.toggle-mute(); }
             }
-        }
-        HorizontalLayout {
-            spacing: 24px;
-            TimeField {
-                label: "Start";
-                text <=> root.start-text;
-                apply(text) => { root.set-start-text(text); }
-            }
-            TimeField {
-                label: "End";
-                text <=> root.end-text;
-                apply(text) => { root.set-end-text(text); }
+            CheckBox {
+                text: "Loop";
+                checked: root.looping;
+                toggled => { root.set-looping(self.checked); }
             }
             Rectangle { }
             ThemeButton {

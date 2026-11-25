@@ -1,4 +1,4 @@
-//! Playing a video in the operator's Trim window (ADR-0042).
+//! Playing a video in the operator's Playback window (ADR-0042).
 //!
 //! `playbin` decodes the file on GStreamer's own threads and plays its
 //! sound on the default output. Pictures arrive shrunk to the window's
@@ -152,10 +152,21 @@ impl VideoPreview {
     }
 
     /// Jumps to `ms` milliseconds from the beginning, to the exact picture.
-    pub fn seek(&self, ms: u64) {
-        if let Err(error) = self.pipeline.seek_simple(
+    /// With `stop_ms`, playing ends there ([`PreviewEvent::Ended`]);
+    /// without, at the video's end.
+    pub fn seek(&self, ms: u64, stop_ms: Option<u64>) {
+        let stop = stop_ms.map(gst::ClockTime::from_mseconds);
+        if let Err(error) = self.pipeline.seek(
+            1.0,
             gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE,
-            gst::ClockTime::from_mseconds(ms),
+            gst::SeekType::Set,
+            Some(gst::ClockTime::from_mseconds(ms)),
+            if stop.is_some() {
+                gst::SeekType::Set
+            } else {
+                gst::SeekType::None
+            },
+            stop,
         ) {
             tracing::debug!(%error, "couldn't jump in the preview");
         }
@@ -245,9 +256,25 @@ mod tests {
             let first = next_frame();
             assert_eq!((first.width, first.height), (320, 180));
             assert_eq!(first.rgba.len(), 320 * 180 * 4);
-            preview.seek(1000);
+            preview.seek(1000, None);
             next_frame();
             assert!(preview.position_ms().is_some());
+            // Plays from 1 s and stops at 1.5 s.
+            preview.seek(1000, Some(1500));
+            preview.play();
+            let started = std::time::Instant::now();
+            loop {
+                match events
+                    .recv_timeout(std::time::Duration::from_secs(10))
+                    .expect("it ends")
+                {
+                    PreviewEvent::Ended => break,
+                    PreviewEvent::Failed(reason) => panic!("{}: {reason}", path.display()),
+                    PreviewEvent::Frame(_) => {}
+                }
+            }
+            let played = started.elapsed().as_secs_f32();
+            assert!((0.3..2.0).contains(&played), "played {played:.2} s");
             previewed += 1;
         }
         assert!(previewed > 0, "no videos in the folder");

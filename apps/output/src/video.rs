@@ -224,7 +224,7 @@ impl Player {
         self.looping.store(looping, Ordering::Relaxed);
     }
 
-    /// Changes the part that plays (the Trim window, ADR-0042). A video on
+    /// Changes the part that plays (the Playback window, ADR-0042). A video on
     /// screen isn't jumped about: the change is used when it next loops or
     /// starts.
     pub fn set_trim(&self, trim: Trim) {

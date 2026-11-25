@@ -21,12 +21,12 @@ pub use editor::{ColorTarget, Reorder};
 pub use playlist::SlideAction;
 mod designs;
 mod library;
+mod playback;
 mod playlist;
 mod powerpoint;
 mod propresenter;
 mod slides;
 mod themes;
-mod trim;
 mod videos;
 
 use crate::connection::{Link, LinkEvent};
@@ -97,10 +97,10 @@ pub struct Controller {
     editor: editor::EditorState,
     /// Videos being converted in the background (ADR-0037).
     conversions: videos::Conversions,
-    /// The open Trim window (ADR-0042).
-    trim: Option<trim::TrimSession>,
-    /// Counts Trim windows opened, to ignore a closed one's reports.
-    trim_serial: u64,
+    /// The open Playback window (ADR-0042).
+    playback: Option<playback::PlaybackSession>,
+    /// Counts Playback windows opened, to ignore a closed one's reports.
+    playback_serial: u64,
     /// The screen each display uses, as last sent to the output engine
     /// (ADR-0035); the output preview draws the same.
     display_screens: Vec<protocol::DisplayScreen>,
@@ -187,8 +187,8 @@ impl Controller {
             editor: editor::EditorState::default(),
             display_screens: Vec::new(),
             conversions: videos::Conversions::default(),
-            trim: None,
-            trim_serial: 0,
+            playback: None,
+            playback_serial: 0,
             powerpoint_import: None,
             import_preview: 0,
             designs: designs::DesignsState::default(),
