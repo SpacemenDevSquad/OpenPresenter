@@ -1055,9 +1055,26 @@ pub struct VideoBox {
     pub corner_radius: u32,
     /// The element's class name, for macros (ADR-0035). Empty for none.
     pub class: String,
+    /// How bright it plays, in percent (ADR-0041): 50 is as recorded, 0
+    /// black, 100 twice as bright (for dim projectors).
+    #[serde(default = "VideoBox::natural_brightness")]
+    pub brightness: u32,
 }
 
 impl VideoBox {
+    /// The brightness a video plays at as recorded: 50%.
+    pub const NATURAL_BRIGHTNESS: u32 = 50;
+
+    fn natural_brightness() -> u32 {
+        Self::NATURAL_BRIGHTNESS
+    }
+
+    /// How much its colors are multiplied by: 1.0 at 50%, 0.0 at 0%, 2.0
+    /// at 100%.
+    pub fn brightness_factor(&self) -> f32 {
+        self.brightness.min(100) as f32 / Self::NATURAL_BRIGHTNESS as f32
+    }
+
     /// A video of `width` x `height` pixels, centered on a slide of `size`
     /// and as large as fits in 60% of it, keeping its shape, like a new
     /// picture.
@@ -1073,6 +1090,7 @@ impl VideoBox {
             stroke_color: Color::WHITE,
             corner_radius: 0,
             class: String::new(),
+            brightness: Self::NATURAL_BRIGHTNESS,
         }
     }
 }
@@ -1996,6 +2014,10 @@ mod tests {
         );
     }
 
+    fn id_for_brightness() -> MediaId {
+        MediaId::from_hex(&"9a".repeat(16)).expect("hex")
+    }
+
     #[test]
     fn video_names_match_picture_names_and_are_listed_once() {
         let mut hasher = MediaHasher::default();
@@ -2015,6 +2037,12 @@ mod tests {
             )));
         }
         assert_eq!(media_used([&slide]), [id]);
+        let mut video = VideoBox::new_on(size, id_for_brightness(), 1920, 1080);
+        assert_eq!(video.brightness_factor(), 1.0, "50% is as recorded");
+        video.brightness = 0;
+        assert_eq!(video.brightness_factor(), 0.0);
+        video.brightness = 100;
+        assert_eq!(video.brightness_factor(), 2.0);
         assert!(images_used([&slide]).is_empty());
     }
 

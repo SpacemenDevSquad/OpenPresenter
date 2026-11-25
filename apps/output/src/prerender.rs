@@ -56,15 +56,15 @@ pub struct Finished {
 pub enum Drawn {
     /// One image.
     Plain(RenderedSlide),
-    /// A slide with a video whose file is in the media folder (ADR-0037):
-    /// the layers under and over it, and the file to play between them.
-    /// A video whose file is missing is drawn [`Drawn::Plain`], with its
-    /// placeholder.
+    /// A slide with a video (ADR-0037): the layers under and over it, and
+    /// the file to play between them (a message shows instead if it is
+    /// missing or can't play, ADR-0041).
     Video {
         /// The images around the video, and where it goes.
         layers: VideoLayers,
-        /// The video file.
-        file: PathBuf,
+        /// The video file, or `None` if it is missing (then its message
+        /// shows, ADR-0041).
+        file: Option<PathBuf>,
         /// The video's size in pixels, as recorded when it was added.
         size: (u32, u32),
         /// Converted yet, or kept as it was (what to say if it can't play).
@@ -107,31 +107,32 @@ impl Prerenderer {
                         screen.screen_view(&request.slides, request.slide_index, request.slide_size)
                     });
                     let shown = view.as_ref().unwrap_or(slide);
-                    let file = shown
-                        .elements
-                        .iter()
-                        .find_map(model::Element::video)
-                        .and_then(&video_file);
                     let (size, width, height) = (request.slide_size, request.width, request.height);
+                    // A slide with a video is always drawn as layers, so
+                    // the video (or its message, if it can't play) goes
+                    // between them (ADR-0041).
                     let result =
-                        match file {
-                            Some(file) => renderer
-                                .render_layers(shown, size, width, height)
-                                .and_then(|layers| match layers {
-                                    Some(layers) => Ok(Drawn::Video {
+                        renderer
+                            .render_layers(shown, size, width, height)
+                            .and_then(|layers| match layers {
+                                Some(layers) => {
+                                    let found = video_file(&layers.video.media);
+                                    let frame =
+                                        (layers.video.frame.width, layers.video.frame.height);
+                                    Ok(Drawn::Video {
+                                        file: found.as_ref().and_then(|found| found.file.clone()),
+                                        size: found.as_ref().map_or(frame, |found| found.size),
+                                        state: found
+                                            .map_or(model::MediaState::Converted, |found| {
+                                                found.state
+                                            }),
                                         layers,
-                                        file: file.0,
-                                        size: file.1,
-                                        state: file.2,
-                                    }),
-                                    None => renderer
-                                        .render(shown, size, width, height)
-                                        .map(Drawn::Plain),
-                                }),
-                            None => renderer
-                                .render(shown, size, width, height)
-                                .map(Drawn::Plain),
-                        };
+                                    })
+                                }
+                                None => renderer
+                                    .render(shown, size, width, height)
+                                    .map(Drawn::Plain),
+                            });
                     deliver(Finished {
                         request,
                         result,
@@ -175,11 +176,19 @@ fn database_images() -> Box<dyn slide_render::ImageSource> {
     Box::new(move |id: &model::ImageId| database.as_ref()?.image(id).ok().flatten())
 }
 
-/// Where a video's file is in the media folder (ADR-0037), its size and
-/// its state (ADR-0039), if it is recorded and the file is there. The thread opens its own
+/// What the database says about a video.
+struct FoundVideo {
+    /// Its file, `None` if missing.
+    file: Option<PathBuf>,
+    /// Its size in pixels.
+    size: (u32, u32),
+    state: model::MediaState,
+}
+
+/// Where a video's file is in the media folder (ADR-0037), if it is there,
+/// with its size and state (ADR-0039), if it is recorded and the file is there. The thread opens its own
 /// connection.
-fn database_media() -> impl Fn(&model::MediaId) -> Option<(PathBuf, (u32, u32), model::MediaState)>
-{
+fn database_media() -> impl Fn(&model::MediaId) -> Option<FoundVideo> {
     let database = database::default_path()
         .and_then(|path| database::Database::open(&path))
         .map_err(|error| tracing::warn!(%error, "videos can't be found in the database"))
@@ -188,15 +197,14 @@ fn database_media() -> impl Fn(&model::MediaId) -> Option<(PathBuf, (u32, u32), 
     move |id: &model::MediaId| {
         let media = database.as_ref()?.media(id).ok().flatten()?;
         let file = folder.as_ref()?.join(media.file);
-        if file.is_file() {
-            Some((file, (media.width, media.height), media.state))
-        } else {
-            tracing::warn!(
-                video = id.as_str(),
-                "a video's file is missing; its placeholder is shown"
-            );
-            None
+        if !file.is_file() {
+            tracing::warn!(video = id.as_str(), "a video's file is missing");
         }
+        Some(FoundVideo {
+            file: file.is_file().then_some(file),
+            size: (media.width, media.height),
+            state: media.state,
+        })
     }
 }
 

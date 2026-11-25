@@ -1133,6 +1133,28 @@ impl Controller {
             .is_none_or(|ui| ui.global::<Editor>().get_size_locked())
     }
 
+    /// The VIDEO section's Brightness slider was let go (ADR-0041): every
+    /// selected video plays at `brightness` percent (50 as recorded).
+    pub fn editor_set_video_brightness(&mut self, brightness: i32) {
+        let brightness = brightness.clamp(0, 100) as u32;
+        let selected = self.editor.selected.clone();
+        let mut changed = false;
+        if let Some(slide) = self.editor_slide_mut() {
+            for index in selected {
+                if let Some(Element::Video(video)) = slide.elements.get_mut(index)
+                    && video.brightness != brightness
+                {
+                    video.brightness = brightness;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.editor_slide_changed(true);
+        }
+        self.show_editor_toolbar();
+    }
+
     /// The VIDEO section's Loop box: every selected video starts again at
     /// its end (or plays once).
     pub fn editor_set_video_looping(&mut self, looping: bool) {
@@ -1916,6 +1938,8 @@ impl Controller {
         editor.set_video_shown(video_shown);
         if video_shown {
             editor.set_video_looping(videos.iter().all(|video| video.looping));
+            // Several: the first one's (changing it sets them all).
+            editor.set_video_brightness(videos[0].brightness as f32);
         }
         // What the Delete button names.
         editor.set_selected_name(

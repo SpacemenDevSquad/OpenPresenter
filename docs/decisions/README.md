@@ -60,3 +60,4 @@ Write an ADR when you:
 | [0038](0038-converting-videos.md) | Converting videos in the background, and the output status | Accepted (naming and finding videos replaced by 0039) |
 | [0039](0039-videos-play-while-converting.md) | Videos play while they convert; a setting to turn conversion off | Accepted (no live switch: 0040) |
 | [0040](0040-video-safety-and-the-video-folder.md) | No switch on screen, tidy after a crash, and managing the video folder by hand | Accepted |
+| [0041](0041-video-brightness-and-messages.md) | Video brightness, "Video File Missing", and conversion speed | Accepted |

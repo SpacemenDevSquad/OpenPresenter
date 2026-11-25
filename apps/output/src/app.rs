@@ -98,12 +98,15 @@ enum SlideImage {
         below: wgpu::TextureView,
         above: wgpu::TextureView,
         rect: [f32; 4],
-        file: std::path::PathBuf,
+        /// `None` if the file is missing.
+        file: Option<std::path::PathBuf>,
         size: (u32, u32),
         looping: bool,
         state: model::MediaState,
         /// Which video.
         media: model::MediaId,
+        /// How much its colors are multiplied by (ADR-0041).
+        brightness: f32,
     },
 }
 
@@ -113,6 +116,9 @@ struct Playing {
     /// Which video. While its slide stays live it keeps playing the same
     /// file, even if the video was converted meanwhile (ADR-0040).
     media: model::MediaId,
+    /// Its file, `None` if missing (to tell a missing file from one that
+    /// can't play).
+    file: Option<std::path::PathBuf>,
     /// `None` once it failed: its texture then shows a message.
     player: Option<crate::video::Player>,
     texture: crate::gpu::VideoTexture,
@@ -1208,6 +1214,7 @@ impl Running {
                             looping: layers.video.looping,
                             state,
                             media: layers.video.media.clone(),
+                            brightness: layers.video.brightness_factor(),
                         },
                     };
                     self.textures.insert(key, image);
@@ -1252,7 +1259,11 @@ impl Running {
         match self.textures.get(&key)? {
             SlideImage::Plain(view) => Some(view.clone()),
             SlideImage::Video {
-                below, above, rect, ..
+                below,
+                above,
+                rect,
+                brightness,
+                ..
             } => {
                 let output = &mut self.outputs[index];
                 let current = output
@@ -1265,10 +1276,14 @@ impl Running {
                     let Some(playing) = self.playing.as_ref() else {
                         return Some(below.clone());
                     };
-                    let composer =
-                        output
-                            .surface
-                            .composer(gpu, below, &playing.texture, above, *rect);
+                    let composer = output.surface.composer(
+                        gpu,
+                        below,
+                        &playing.texture,
+                        above,
+                        *rect,
+                        *brightness,
+                    );
                     output.composer = Some((key, composer));
                 }
                 let (_, composer) = output.composer.as_ref()?;
@@ -1326,29 +1341,32 @@ impl Running {
         }
         let frames = self.proxy.clone();
         let failures = self.proxy.clone();
-        let started = crate::video::Player::start(
-            &file,
-            looping,
-            move || {
-                let _ = frames.send_event(UserEvent::VideoFrame);
+        let player = match &file {
+            Some(path) => match crate::video::Player::start(
+                path,
+                looping,
+                move || {
+                    let _ = frames.send_event(UserEvent::VideoFrame);
+                },
+                move || {
+                    let _ = failures.send_event(UserEvent::VideoFailed);
+                },
+            ) {
+                Ok(player) => {
+                    tracing::info!(file = %path.display(), looping, "video playing");
+                    Some(player)
+                }
+                Err(error) => {
+                    tracing::error!(%error, file = %path.display(), "couldn't play the video");
+                    None
+                }
             },
-            move || {
-                let _ = failures.send_event(UserEvent::VideoFailed);
-            },
-        );
-        let player = match started {
-            Ok(player) => {
-                tracing::info!(file = %file.display(), looping, "video playing");
-                Some(player)
-            }
-            Err(error) => {
-                tracing::error!(%error, file = %file.display(), "couldn't play the video");
-                None
-            }
+            None => None,
         };
         let failed = player.is_none();
         self.playing = Some(Playing {
             media,
+            file,
             player,
             texture: gpu.video_texture(size.0, size.1),
             state,
@@ -1374,7 +1392,12 @@ impl Running {
             return;
         };
         let (width, height) = playing.texture.size();
+        let missing = playing.file.as_ref().is_none_or(|file| !file.is_file());
         let text = match playing.state {
+            // The most useful thing to say first.
+            _ if missing => {
+                "Video File Missing\nIts file isn't in OpenPresenter's video folder. Add the video again."
+            }
             model::MediaState::Converting => {
                 "This video is still converting.\nIt will play here once it's ready."
             }
@@ -1724,8 +1747,8 @@ fn keep_display_awake() -> mpsc::Sender<()> {
     stop
 }
 
-/// A video's message (ADR-0039), drawn at the video's size: light text,
-/// centered, on dark gray.
+/// A video's message (ADR-0039, ADR-0041), drawn at the video's size:
+/// light text, centered, on gray (so the video's shape shows on black).
 fn video_message(
     renderer: &mut SlideRenderer,
     text: &str,
@@ -1743,7 +1766,7 @@ fn video_message(
         width: size.width,
         height: size.height,
     };
-    background.fill = model::Color::rgb(0x1E, 0x1E, 0x24);
+    background.fill = model::Color::rgb(0x3A, 0x3A, 0x45);
     let mut message = model::TextBox::filling(size, text);
     message.style.font_size = (size.height / 18).max(8);
     message.style.color = model::Color::rgb(0xE8, 0xE8, 0xEE);
@@ -1781,7 +1804,7 @@ mod tests {
             .expect("draws");
         assert_eq!((message.width, message.height), (640, 360));
         assert_eq!(message.rgba.len(), 640 * 360 * 4);
-        assert_eq!(&message.rgba[..4], &[0x1E, 0x1E, 0x24, 255], "gray, opaque");
+        assert_eq!(&message.rgba[..4], &[0x3A, 0x3A, 0x45, 255], "gray, opaque");
         let light = message
             .rgba
             .as_chunks::<4>()

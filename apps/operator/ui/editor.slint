@@ -15,7 +15,7 @@
 // global. Positions are in slide pixels; `canvas.scale` turns them into
 // window pixels (ADR-0009, ADR-0010).
 
-import { ScrollView, LineEdit, ComboBox, CheckBox, ListView } from "std-widgets.slint";
+import { ScrollView, LineEdit, ComboBox, CheckBox, ListView, Slider } from "std-widgets.slint";
 import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, TabButton, TabLine } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
@@ -91,6 +91,9 @@ export global Editor {
     in property <bool> video-shown;
     in-out property <bool> video-looping;
     callback set-video-looping(bool);
+    // How bright the videos play, in percent: 50 as recorded (ADR-0041).
+    in-out property <float> video-brightness: 50;
+    callback set-video-brightness(int);
     // What the Delete button names for one element ("text box", "circle"…).
     in property <string> selected-name;
     // False when only circles are selected: they have no corners.
@@ -1987,6 +1990,33 @@ export component SlideEditor inherits Rectangle {
                                     text: Editor.video-looping
                                         ? "Starts again at the end, for motion backgrounds."
                                         : "Plays once, then its last frame stays.";
+                                    color: Theme.muted-text;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                                FieldRow {
+                                    label: "Brightness";
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Slider {
+                                            minimum: 0;
+                                            maximum: 100;
+                                            step: 1;
+                                            value <=> Editor.video-brightness;
+                                            // Applied when let go, not on every step.
+                                            released(value) => { Editor.set-video-brightness(Math.round(value)); }
+                                        }
+                                        Text {
+                                            min-width: 38px;
+                                            text: Math.round(Editor.video-brightness) + "%";
+                                            color: Theme.text;
+                                            vertical-alignment: center;
+                                            horizontal-alignment: right;
+                                        }
+                                    }
+                                }
+                                Text {
+                                    text: "50% is as recorded. Brighter helps on dim projectors.";
                                     color: Theme.muted-text;
                                     font-size: 11px;
                                     wrap: word-wrap;

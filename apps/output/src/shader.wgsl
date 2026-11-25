@@ -2,6 +2,8 @@
 //
 // `crossfade`: draws a full-screen blend of two slide textures.
 // `overlay`: draws one premultiplied-alpha texture in a rectangle (debug overlay).
+// `layer`: draws one premultiplied-alpha texture in a rectangle as it is, at a
+//          brightness (a slide's layers and its video, ADR-0037, ADR-0041).
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
@@ -46,6 +48,9 @@ fn crossfade_fragment(input: VertexOutput) -> @location(0) vec4<f32> {
 struct OverlayParams {
     // Left, top, right, bottom in clip space (-1..1, y up).
     rect: vec4<f32>,
+    // x: how bright (1.0 as it is, 0.0 black, 2.0 twice as bright). Used by
+    // `layer` only. y, z, w unused.
+    brightness: vec4<f32>,
 }
 
 @group(0) @binding(0) var overlay_texture: texture_2d<f32>;
@@ -55,6 +60,15 @@ struct OverlayParams {
 // Two triangles (six vertices) covering `overlay.rect`.
 @vertex
 fn overlay_vertex(@builtin(vertex_index) index: u32) -> VertexOutput {
+    return rectangle_corner(index);
+}
+
+@vertex
+fn layer_vertex(@builtin(vertex_index) index: u32) -> VertexOutput {
+    return rectangle_corner(index);
+}
+
+fn rectangle_corner(index: u32) -> VertexOutput {
     var corners = array<vec2<f32>, 6>(
         vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
         vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0),
@@ -77,4 +91,12 @@ fn overlay_fragment(input: VertexOutput) -> @location(0) vec4<f32> {
     // Text over a translucent dark box, so it stays readable on any slide.
     let box_color = vec4<f32>(0.0, 0.0, 0.0, 0.6);
     return text + box_color * (1.0 - text.a);
+}
+
+// A layer as it is (no box behind it), its colors scaled by the
+// brightness (premultiplied, so see-through stays see-through).
+@fragment
+fn layer_fragment(input: VertexOutput) -> @location(0) vec4<f32> {
+    let color = textureSample(overlay_texture, overlay_sampler, input.uv);
+    return vec4<f32>(min(color.rgb * overlay.brightness.x, vec3<f32>(color.a)), color.a);
 }

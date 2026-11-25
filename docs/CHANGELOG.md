@@ -14,9 +14,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The video folder** (ADR-0040): videos are never deleted on their own (a saved playlist may still use one); **Settings → Video** shows the folder's size, opens it and purges it. After a crash, leftovers are tidied away at startup and unfinished conversions start again. A live video keeps playing its original copy until its slide leaves the screen; the converted video is used from then on.
 - **Settings → Debug:** show the output's frame times (draw time and frames per second) on every display, also while a video plays.
 - **Loop** for videos: the editor's VIDEO section (with only videos selected) makes them start again at their end, for motion backgrounds; it takes effect on a live video at once.
+- **Brightness** for videos (ADR-0041): a slider in the editor's VIDEO section; 50% is as recorded, lower is darker, higher is brighter (for dim projectors).
+- A video whose file is gone says **"Video File Missing"**; a video that can't play shows a gray box in its shape behind the message.
+
+### Fixed — Phase 9
+- Video slides were drawn darker than the video (the debug overlay's dark box was drawn behind them).
 
 ### Changed — Phase 9
-- **`.opp`/`.oplib`/`.opd` format 11, protocol version 14, database schema 15** (videos).
+- **`.opp`/`.oplib`/`.opd` format 12, protocol version 15, database schema 15** (videos).
 - Developers need **GStreamer** installed (see the README); CI installs it on every OS.
 
 ## [0.8.0] — 2026-11-24 — Phase 8: Images, props, themes, PowerPoint and screens (pre-release)

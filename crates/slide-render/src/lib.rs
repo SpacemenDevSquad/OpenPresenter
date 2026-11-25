@@ -1227,8 +1227,9 @@ fn clip_mask(clip: Clip, width: u32, height: u32) -> Option<tiny_skia::Mask> {
     Some(mask)
 }
 
-/// A video where it can't play (the editor, thumbnails, a missing file):
-/// its background, a dark box with a play sign, then its outline.
+/// A video where it doesn't play (the editor, thumbnails, the preview):
+/// its background, a gray box (so its shape shows on black) with a play
+/// sign, then its outline.
 fn draw_video_placeholder(
     video: &model::VideoBox,
     outline: Outline,
@@ -1237,7 +1238,7 @@ fn draw_video_placeholder(
     pixmap: &mut tiny_skia::Pixmap,
 ) {
     let box_color = Outline {
-        fill: model::Color::rgb(0x1E, 0x1E, 0x24),
+        fill: model::Color::rgb(0x3A, 0x3A, 0x45),
         stroke_width: 0,
         ..outline
     };
@@ -2441,7 +2442,7 @@ mod tests {
             "{middle_of_video:?}"
         );
         let corner_of_video = pixel(&image, WIDTH / 2 - 20, HEIGHT - 20);
-        assert_eq!(corner_of_video, [0x1E, 0x1E, 0x24, 255], "the dark box");
+        assert_eq!(corner_of_video, [0x3A, 0x3A, 0x45, 255], "the dark box");
         assert_eq!(pixel(&image, WIDTH * 3 / 4, HEIGHT / 2), [255, 0, 0, 255]);
     }
 

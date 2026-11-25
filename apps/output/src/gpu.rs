@@ -17,8 +17,9 @@ use std::time::{Duration, Instant};
 use wgpu::util::DeviceExt;
 use winit::window::Window;
 
-/// Size of each uniform buffer: one `vec4<f32>`.
-const PARAMS_SIZE: u64 = 16;
+/// Size of each uniform buffer: two `vec4<f32>` (the overlay's rectangle
+/// and brightness; the crossfade uses the first).
+const PARAMS_SIZE: u64 = 32;
 
 /// What happened when a frame was requested.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +43,8 @@ struct Pipelines {
     format: wgpu::TextureFormat,
     crossfade: wgpu::RenderPipeline,
     overlay: wgpu::RenderPipeline,
+    /// A slide's layers and its video, as they are (ADR-0037).
+    layer: wgpu::RenderPipeline,
 }
 
 /// The shared GPU device and everything that doesn't belong to one window.
@@ -154,7 +157,7 @@ impl Gpu {
             entries: &[
                 texture_entry(0),
                 sampler_entry(1),
-                uniform_entry(2, wgpu::ShaderStages::VERTEX),
+                uniform_entry(2, wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT),
             ],
         });
 
@@ -320,10 +323,17 @@ impl Gpu {
             "overlay",
             Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
         );
+        let layer = make_pipeline(
+            "layer",
+            &self.overlay_layout,
+            "layer",
+            Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        );
         self.pipelines.push(Pipelines {
             format,
             crossfade,
             overlay,
+            layer,
         });
     }
 
@@ -533,7 +543,7 @@ impl Composer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(&pipelines.overlay);
+            pass.set_pipeline(&pipelines.layer);
             for layer in &self.layers {
                 pass.set_bind_group(0, layer, &[]);
                 pass.draw(0..6, 0..1);
@@ -665,6 +675,7 @@ impl OutputSurface {
         video: &VideoTexture,
         above: &wgpu::TextureView,
         video_rect: [f32; 4],
+        brightness: f32,
     ) -> Composer {
         let size = self.size();
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
@@ -683,12 +694,15 @@ impl OutputSurface {
         });
         let whole = [0.0, 0.0, size.0 as f32, size.1 as f32];
         let [left, top, width, height] = video_rect;
-        let layer = |view: &wgpu::TextureView, rect: [f32; 4]| {
+        let layer = |view: &wgpu::TextureView, rect: [f32; 4], brightness: f32| {
+            let [left, top, right, bottom] = to_clip(rect, size);
             let params = gpu
                 .device
                 .create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("layer"),
-                    contents: bytemuck::bytes_of(&to_clip(rect, size)),
+                    contents: bytemuck::bytes_of(&[
+                        left, top, right, bottom, brightness, 0.0, 0.0, 0.0,
+                    ]),
                     usage: wgpu::BufferUsages::UNIFORM,
                 });
             gpu.overlay_bind_group(view, &params)
@@ -697,9 +711,13 @@ impl OutputSurface {
             view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
             format: self.config.format,
             layers: [
-                layer(below, whole),
-                layer(&video.view, [left, top, left + width, top + height]),
-                layer(above, whole),
+                layer(below, whole, 1.0),
+                layer(
+                    &video.view,
+                    [left, top, left + width, top + height],
+                    brightness,
+                ),
+                layer(above, whole, 1.0),
             ],
         }
     }
