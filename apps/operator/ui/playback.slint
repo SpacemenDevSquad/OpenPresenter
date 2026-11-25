@@ -3,11 +3,21 @@
 // (drag them), the start and end times under its ends (type them), and at
 // the bottom Play, Mute, Loop, Cancel and Done.
 //
+// Skip sections (ADR-0044) are red on the timebar, with a bar at each end;
+// a click selects one (its times then show under the timebar, and Delete
+// removes it).
+//
 // Times are in milliseconds; Rust checks every change and sends back the
 // values and their text.
 
 import { LineEdit, CheckBox } from "std-widgets.slint";
 import { Theme, ThemeButton } from "theme.slint";
+
+// A skip section on the timebar, in milliseconds.
+export struct SkipData {
+    start: float,
+    end: float,
+}
 
 // A time field: applies on Enter or when left.
 component TimeField inherits HorizontalLayout {
@@ -40,9 +50,15 @@ component Timebar inherits Rectangle {
     in property <float> position;
     in property <float> start;
     in property <float> end;
+    in property <[SkipData]> skips;
+    // The selected skip, -1 for none.
+    in property <int> selected-skip;
     callback seek(float);
     callback set-start(float);
     callback set-end(float);
+    callback select-skip(int);
+    callback set-skip-start(int, float);
+    callback set-skip-end(int, float);
     height: 34px;
     // The bars are this wide; their middles sit on the times.
     property <length> bar-width: 8px;
@@ -79,6 +95,62 @@ component Timebar inherits Rectangle {
         moved => {
             if (self.pressed) {
                 root.seek(root.time-of(self.mouse-x));
+            }
+        }
+    }
+    // The skips, each with a bar at both ends.
+    for skip[index] in root.skips: Rectangle {
+        property <bool> selected: index == root.selected-skip;
+        Rectangle {
+            x: root.x-of(skip.start);
+            y: (root.height - self.height) / 2;
+            width: Math.max(0px, root.x-of(skip.end) - root.x-of(skip.start));
+            height: 14px;
+            background: parent.selected ? Theme.live : Theme.live.with-alpha(0.5);
+            TouchArea {
+                clicked => { root.select-skip(index); }
+            }
+        }
+        skip-start := Rectangle {
+            x: root.x-of(skip.start) - root.bar-width / 2;
+            y: 4px;
+            width: root.bar-width;
+            height: root.height - 8px;
+            border-radius: 3px;
+            background: skip-start-touch.pressed || skip-start-touch.has-hover ? Theme.live.brighter(0.3) : Theme.live;
+            skip-start-touch := TouchArea {
+                mouse-cursor: ew-resize;
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down) {
+                        root.select-skip(index);
+                    }
+                }
+                moved => {
+                    if (self.pressed) {
+                        root.set-skip-start(index, root.time-of(skip-start.x + self.mouse-x - self.pressed-x + root.bar-width / 2));
+                    }
+                }
+            }
+        }
+        skip-end := Rectangle {
+            x: root.x-of(skip.end) - root.bar-width / 2;
+            y: 4px;
+            width: root.bar-width;
+            height: root.height - 8px;
+            border-radius: 3px;
+            background: skip-end-touch.pressed || skip-end-touch.has-hover ? Theme.live.brighter(0.3) : Theme.live;
+            skip-end-touch := TouchArea {
+                mouse-cursor: ew-resize;
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down) {
+                        root.select-skip(index);
+                    }
+                }
+                moved => {
+                    if (self.pressed) {
+                        root.set-skip-end(index, root.time-of(skip-end.x + self.mouse-x - self.pressed-x + root.bar-width / 2));
+                    }
+                }
             }
         }
     }
@@ -143,6 +215,10 @@ export component PlaybackWindow inherits Window {
     in property <bool> playing;
     in property <bool> muted;
     in property <bool> looping;
+    in property <[SkipData]> skips;
+    in property <int> selected-skip: -1;
+    in-out property <string> skip-start-text;
+    in-out property <string> skip-end-text;
 
     callback play-pause();
     callback toggle-mute();
@@ -152,6 +228,13 @@ export component PlaybackWindow inherits Window {
     callback set-end(float);
     callback set-start-text(string);
     callback set-end-text(string);
+    callback add-skip();
+    callback remove-skip();
+    callback select-skip(int);
+    callback set-skip-start(int, float);
+    callback set-skip-end(int, float);
+    callback set-skip-start-text(string);
+    callback set-skip-end-text(string);
     // While playing: Rust reads where it is.
     callback tick();
     callback done();
@@ -163,6 +246,16 @@ export component PlaybackWindow inherits Window {
         triggered => { root.tick(); }
     }
 
+    // Delete (or Backspace) removes the selected skip, unless a time is
+    // being typed.
+    keys := FocusScope {
+        key-pressed(event) => {
+            if ((event.text == Key.Delete || event.text == Key.Backspace) && root.selected-skip >= 0) {
+                root.remove-skip();
+                return accept;
+            }
+            return reject;
+        }
     VerticalLayout {
         padding: 16px;
         spacing: 12px;
@@ -191,9 +284,17 @@ export component PlaybackWindow inherits Window {
             position: root.position;
             start: root.start;
             end: root.end;
+            skips: root.skips;
+            selected-skip: root.selected-skip;
             seek(time) => { root.seek(time); }
             set-start(time) => { root.set-start(time); }
             set-end(time) => { root.set-end(time); }
+            select-skip(index) => {
+                keys.focus();
+                root.select-skip(index);
+            }
+            set-skip-start(index, time) => { root.set-skip-start(index, time); }
+            set-skip-end(index, time) => { root.set-skip-end(index, time); }
         }
         // The times under the ends of the timebar, where it is playing
         // between them.
@@ -204,12 +305,33 @@ export component PlaybackWindow inherits Window {
                 text <=> root.start-text;
                 apply(text) => { root.set-start-text(text); }
             }
-            Text {
+            // The selected skip's times, else where it is playing.
+            if root.selected-skip < 0: Text {
                 horizontal-stretch: 1;
                 text: root.position-text;
                 color: Theme.muted-text;
                 horizontal-alignment: center;
                 vertical-alignment: center;
+            }
+            if root.selected-skip >= 0: HorizontalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 8px;
+                TimeField {
+                    text-alignment: center;
+                    text <=> root.skip-start-text;
+                    apply(text) => { root.set-skip-start-text(text); }
+                }
+                Text {
+                    text: "–";
+                    color: Theme.live;
+                    vertical-alignment: center;
+                }
+                TimeField {
+                    text-alignment: center;
+                    text <=> root.skip-end-text;
+                    apply(text) => { root.set-skip-end-text(text); }
+                }
             }
             TimeField {
                 text-alignment: right;
@@ -234,6 +356,18 @@ export component PlaybackWindow inherits Window {
                 checked: root.looping;
                 toggled => { root.set-looping(self.checked); }
             }
+            ThemeButton {
+                text: "Add Skip";
+                clicked => {
+                    keys.focus();
+                    root.add-skip();
+                }
+            }
+            ThemeButton {
+                text: "Remove Skip";
+                enabled: root.selected-skip >= 0;
+                clicked => { root.remove-skip(); }
+            }
             Rectangle { }
             ThemeButton {
                 text: "Cancel";
@@ -245,5 +379,6 @@ export component PlaybackWindow inherits Window {
                 clicked => { root.done(); }
             }
         }
+    }
     }
 }

@@ -61,7 +61,7 @@ pub enum Drawn {
     /// missing or can't play, ADR-0041).
     Video {
         /// The images around the video, and where it goes.
-        layers: VideoLayers,
+        layers: Box<VideoLayers>,
         /// The video file, or `None` if it is missing (then its message
         /// shows, ADR-0041).
         file: Option<PathBuf>,
@@ -126,7 +126,7 @@ impl Prerenderer {
                                             .map_or(model::MediaState::Converted, |found| {
                                                 found.state
                                             }),
-                                        layers,
+                                        layers: Box::new(layers),
                                     })
                                 }
                                 None => renderer

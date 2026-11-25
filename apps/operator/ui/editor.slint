@@ -91,6 +91,8 @@ export global Editor {
     in property <bool> video-shown;
     // Exactly one video is selected: its Playback… button works (ADR-0042).
     in property <bool> video-playback-enabled;
+    // The file the video was added from ("2 videos" for several).
+    in property <string> video-name;
     callback open-playback();
     // How bright the videos play, in percent: 50 as recorded (ADR-0041).
     in-out property <float> video-brightness: 50;
@@ -1982,6 +1984,11 @@ export component SlideEditor inherits Rectangle {
                             Divider { }
                             Section {
                                 title: "VIDEO";
+                                Text {
+                                    text: Editor.video-name;
+                                    color: Theme.text;
+                                    overflow: elide;
+                                }
                                 ThemeButton {
                                     text: "Playback…";
                                     enabled: Editor.video-playback-enabled;

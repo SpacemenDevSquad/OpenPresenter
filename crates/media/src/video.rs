@@ -75,9 +75,16 @@ pub fn add_video(
 ) -> Result<StoredMedia, MediaError> {
     let probe = probe(path)?;
     let id = fingerprint(path)?;
-    if let Some(stored) = known(&id)
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if let Some(mut stored) = known(&id)
         && media_folder.join(&stored.file).is_file()
     {
+        if stored.name.is_empty() {
+            stored.name = name;
+        }
         return Ok(stored);
     }
     let extension = path
@@ -101,6 +108,7 @@ pub fn add_video(
         duration_ms: probe.duration_ms,
         file,
         state,
+        name,
     })
 }
 
@@ -115,7 +123,7 @@ pub fn convert_video(
     media: &StoredMedia,
     media_folder: &Path,
     progress: impl Fn(f32),
-) -> Result<StoredMedia, (StoredMedia, MediaError)> {
+) -> Result<StoredMedia, Box<(StoredMedia, MediaError)>> {
     let waiting = media_folder.join(&media.file);
     let file = format!("{}.mp4", media.id.as_str());
     let destination = media_folder.join(&file);
@@ -142,6 +150,7 @@ pub fn convert_video(
             duration_ms: stored.duration_ms,
             file: file.clone(),
             state: MediaState::Converted,
+            name: media.name.clone(),
         })
     })();
     match converted {
@@ -159,14 +168,14 @@ pub fn convert_video(
             } else {
                 media.file.clone()
             };
-            Err((
+            Err(Box::new((
                 StoredMedia {
                     file: kept,
                     state: MediaState::Unconvertible,
                     ..media.clone()
                 },
                 error,
-            ))
+            )))
         }
     }
 }
@@ -509,6 +518,20 @@ mod tests {
     }
 
     #[test]
+    fn a_poster_is_a_picture_from_the_video() {
+        let folder = std::env::temp_dir().join(format!("media-poster-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("temp folder");
+        let Some(webm) = test_webm(&folder, 2) else {
+            let _ = std::fs::remove_dir_all(&folder);
+            return; // No WebM encoder here: nothing to check.
+        };
+        let poster = crate::video_poster(&webm, 640, 360, 2000).expect("a poster");
+        assert_eq!(poster.kind, model::ImageKind::WebP);
+        assert_eq!((poster.width, poster.height), (640, 360));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
     fn a_webm_waits_then_becomes_h264_mp4_under_the_same_name() {
         let folder = std::env::temp_dir().join(format!("media-convert-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("temp folder");
@@ -530,6 +553,7 @@ mod tests {
         assert!(added.file.starts_with("converting/") && added.file.ends_with(".webm"));
         assert!(media.join(&added.file).is_file());
         assert_eq!((added.width, added.height), (640, 360));
+        assert_eq!(added.name, "test.webm");
         // Adding it again finds the waiting copy.
         let known = added.clone();
         let again = add_video(&webm, &media, true, |id| {
@@ -632,8 +656,9 @@ mod tests {
             duration_ms: 1000,
             file,
             state: MediaState::Converting,
+            name: "Broken.webm".into(),
         };
-        let (kept, _error) = convert_video(&waiting, &media, |_| {}).expect_err("can't convert");
+        let (kept, _error) = *convert_video(&waiting, &media, |_| {}).expect_err("can't convert");
         assert_eq!(kept.state, MediaState::Unconvertible);
         assert_eq!(
             kept.file,

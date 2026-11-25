@@ -1,13 +1,20 @@
-//! The Playback window (ADR-0042): how a video plays, chosen while watching
-//! it.
+//! The Playback window (ADR-0042, ADR-0043, ADR-0044): how a video plays,
+//! chosen while watching it.
 //!
 //! The editor's VIDEO section → Playback… opens a separate window that
 //! plays the selected video (with its sound, through
 //! [`media::VideoPreview`]). A timebar shows the whole video, with a bar at
-//! the start and the end: drag them or type the times. The preview only
-//! plays between them (and loops there with Loop ticked). Done saves the
-//! times and Loop on the video element; Cancel or closing the window throws
+//! the start and the end: drag them or type the times. **Skips** (red on
+//! the timebar) are parts left out: Add Skip adds one at the play line,
+//! their bars can be dragged, and a selected one's times typed or removed.
+//! The preview plays only what the slide will: between the bars, without
+//! the skips (and loops there with Loop ticked). Done saves the times,
+//! skips and Loop on the video element; Cancel or closing the window throws
 //! them away.
+//!
+//! The preview plays one part at a time, told where to stop; when a part
+//! ends, the next starts (a short jump in the preview; on the output it is
+//! seamless).
 //!
 //! While the window is open, its video's waiting copy is kept even if the
 //! video finishes converting meanwhile (it is the file being previewed);
@@ -15,18 +22,22 @@
 
 use super::Controller;
 use super::editor::EditorPlace;
-use crate::ui::PlaybackWindow;
+use crate::ui::{PlaybackWindow, SkipData};
 use media::{PreviewEvent, PreviewFrame, VideoPreview};
-use model::Element;
-use slint::{ComponentHandle, SharedPixelBuffer};
+use model::{Element, VideoSkip};
+use slint::{ComponentHandle, Model, ModelRc, SharedPixelBuffer, VecModel};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-/// The shortest part that can be chosen.
+/// The shortest part (or skip) that can be chosen.
 const MIN_LENGTH_MS: u64 = 100;
 
-/// Closer than this to the end counts as at the end: Play starts again at
-/// the start.
+/// How long a new skip is, if there is room.
+const SKIP_LENGTH_MS: u64 = 5000;
+
+/// Closer than this to a part's end counts as at its end: Play goes on
+/// from the next part.
 const END_MARGIN_MS: u64 = 50;
 
 /// The largest the preview's pictures are; the window shows them scaled.
@@ -44,9 +55,17 @@ pub(super) struct PlaybackSession {
     duration_ms: u64,
     start_ms: u64,
     end_ms: u64,
+    /// In order, not overlapping.
+    skips: Vec<VideoSkip>,
+    selected_skip: Option<usize>,
+    /// The timebar's skips, changed row by row so a dragged bar keeps its
+    /// drag.
+    skip_model: Rc<VecModel<SkipData>>,
     looping: bool,
     playing: bool,
     muted: bool,
+    /// Where the part playing now stops.
+    stop_ms: u64,
     /// Tells this window's preview reports from an earlier window's.
     serial: u64,
 }
@@ -61,20 +80,53 @@ impl PlaybackSession {
             .clamp(self.start_ms, self.end_ms)
     }
 
-    /// Plays from `from` (between the bars) to the end bar.
-    fn play_from(&self, from: u64) {
-        if let Some(preview) = &self.preview {
-            preview.seek(from.clamp(self.start_ms, self.end_ms), Some(self.end_ms));
-            preview.play();
-        }
+    /// The parts that play: between the bars, without the skips.
+    fn parts(&self) -> Vec<(u64, Option<u64>)> {
+        model::play_parts(self.start_ms, Some(self.end_ms), &self.skips)
+    }
+
+    /// Plays from `from` to the end of its part; from the next part if
+    /// `from` is skipped, or from the first if it is past them all. Returns
+    /// false if nothing plays (all skipped, or no preview).
+    fn play_from(&mut self, from: u64) -> bool {
+        let parts = self.parts();
+        let part = parts
+            .iter()
+            .copied()
+            .find(|&(_, end)| end.is_none_or(|end| from + END_MARGIN_MS < end))
+            .or_else(|| parts.first().copied());
+        let (Some((start, end)), Some(preview)) = (part, &self.preview) else {
+            return false;
+        };
+        let end = end.unwrap_or(self.end_ms);
+        let from = if from < start || from + END_MARGIN_MS >= end {
+            start
+        } else {
+            from
+        };
+        self.stop_ms = end;
+        preview.seek(from, Some(end));
+        preview.play();
+        true
     }
 
     /// Jumps to `ms` (between the bars). While playing it carries on from
     /// there; while paused it shows that picture.
-    fn jump(&self, ms: u64) {
+    fn jump(&mut self, ms: u64) {
         let ms = ms.clamp(self.start_ms, self.end_ms);
         if self.playing {
             self.play_from(ms);
+        } else if let Some(preview) = &self.preview {
+            preview.seek(ms, None);
+        }
+    }
+
+    /// Shows the picture at `ms` while paused (a dragged bar); while
+    /// playing, carries on, stopping where the parts now end.
+    fn show_or_carry_on(&mut self, ms: u64) {
+        if self.playing {
+            let position = self.position();
+            self.play_from(position);
         } else if let Some(preview) = &self.preview {
             preview.seek(ms, None);
         }
@@ -158,10 +210,14 @@ impl Controller {
             start_ms + MIN_LENGTH_MS,
             duration_ms.max(start_ms + MIN_LENGTH_MS),
         );
+        let mut skips = video.skips.clone();
+        skips.sort_by_key(|skip| skip.start_ms);
         if let Some(preview) = &preview {
             // Show where it starts.
             preview.seek(start_ms, None);
         }
+        let skip_model = Rc::new(VecModel::default());
+        window.set_skips(ModelRc::from(skip_model.clone()));
         connect(&window);
         self.playback = Some(PlaybackSession {
             window,
@@ -172,9 +228,13 @@ impl Controller {
             duration_ms,
             start_ms,
             end_ms,
+            skips,
+            selected_skip: None,
+            skip_model,
             looping: video.looping,
             playing: false,
             muted: false,
+            stop_ms: end_ms,
             serial,
         });
         self.show_playback(true);
@@ -190,7 +250,7 @@ impl Controller {
         self.playback.as_ref().map(|session| &session.media)
     }
 
-    /// Shows the times, the position and the buttons; with `texts`, also
+    /// Shows the times, skips, position and buttons; with `texts`, also
     /// rewrites the time fields.
     fn show_playback(&self, texts: bool) {
         let Some(session) = &self.playback else {
@@ -213,9 +273,35 @@ impl Controller {
         window.set_playing(session.playing);
         window.set_muted(session.muted);
         window.set_looping(session.looping);
+        let rows: Vec<SkipData> = session
+            .skips
+            .iter()
+            .map(|skip| SkipData {
+                start: skip.start_ms as f32,
+                end: skip.end_ms as f32,
+            })
+            .collect();
+        let model = &session.skip_model;
+        if model.row_count() == rows.len() {
+            for (index, row) in rows.into_iter().enumerate() {
+                if model.row_data(index).as_ref() != Some(&row) {
+                    model.set_row_data(index, row);
+                }
+            }
+        } else {
+            model.set_vec(rows);
+        }
+        window.set_selected_skip(session.selected_skip.map_or(-1, |index| index as i32));
         if texts {
             window.set_start_text(format_time(session.start_ms).into());
             window.set_end_text(format_time(session.end_ms).into());
+            if let Some(skip) = session
+                .selected_skip
+                .and_then(|index| session.skips.get(index))
+            {
+                window.set_skip_start_text(format_time(skip.start_ms).into());
+                window.set_skip_end_text(format_time(skip.end_ms).into());
+            }
         }
     }
 
@@ -236,8 +322,8 @@ impl Controller {
         session.window.set_frame(slint::Image::from_rgba8(buffer));
     }
 
-    /// The preview reached the end bar (it loops with Loop ticked, else
-    /// stops there), or failed.
+    /// The preview reached the end of a part: the next part plays; after
+    /// the last, it loops with Loop ticked, else stops. Or it failed.
     fn playback_stopped(&mut self, serial: u64, failed: Option<String>) {
         let Some(session) = self
             .playback
@@ -246,23 +332,32 @@ impl Controller {
         else {
             return;
         };
-        match failed {
-            None if session.looping && session.playing => {
-                session.play_from(session.start_ms);
-            }
-            None => {
-                session.playing = false;
-                if let Some(preview) = &session.preview {
-                    preview.pause();
+        let carried_on = match failed {
+            None if session.playing => {
+                let next = session
+                    .parts()
+                    .into_iter()
+                    .find(|&(start, _)| start >= session.stop_ms);
+                match next {
+                    Some((start, _)) => session.play_from(start),
+                    None if session.looping => session.play_from(session.start_ms),
+                    None => false,
                 }
             }
+            None => false,
             Some(reason) => {
                 tracing::warn!(reason, "the video preview failed");
-                session.playing = false;
                 session.preview = None;
                 session
                     .window
                     .set_message("This video can't be played here.".into());
+                false
+            }
+        };
+        if !carried_on {
+            session.playing = false;
+            if let Some(preview) = &session.preview {
+                preview.pause();
             }
         }
         self.show_playback(false);
@@ -273,11 +368,11 @@ impl Controller {
         let Some(session) = &mut self.playback else {
             return;
         };
-        let Some(preview) = &session.preview else {
-            return;
-        };
         if session.playing {
-            preview.pause();
+            if let Some(preview) = &session.preview {
+                preview.pause();
+            }
+            session.playing = false;
         } else {
             let position = session.position();
             let from = if position + END_MARGIN_MS >= session.end_ms {
@@ -285,9 +380,8 @@ impl Controller {
             } else {
                 position
             };
-            session.play_from(from);
+            session.playing = session.play_from(from);
         }
-        session.playing = !session.playing;
         self.show_playback(false);
     }
 
@@ -317,9 +411,10 @@ impl Controller {
     }
 
     /// A click or drag on the timebar: jumps there (kept between the
-    /// bars).
+    /// bars), and unselects the skip.
     pub fn playback_seek(&mut self, ms: f32) {
-        if let Some(session) = &self.playback {
+        if let Some(session) = &mut self.playback {
+            session.selected_skip = None;
             session.jump(ms.max(0.0) as u64);
         }
         self.show_playback(false);
@@ -332,7 +427,8 @@ impl Controller {
             return;
         };
         session.start_ms = (ms.max(0.0) as u64).min(session.end_ms.saturating_sub(MIN_LENGTH_MS));
-        session.jump(session.start_ms);
+        let start = session.start_ms;
+        session.jump(start);
         self.show_playback(true);
     }
 
@@ -347,17 +443,8 @@ impl Controller {
             session.start_ms + MIN_LENGTH_MS,
             session.duration_ms.max(session.start_ms + MIN_LENGTH_MS),
         );
-        if session.playing {
-            let position = session.position();
-            let from = if position + END_MARGIN_MS >= session.end_ms {
-                session.start_ms
-            } else {
-                position
-            };
-            session.play_from(from);
-        } else if let Some(preview) = &session.preview {
-            preview.seek(session.end_ms, None);
-        }
+        let end = session.end_ms;
+        session.show_or_carry_on(end);
         self.show_playback(true);
     }
 
@@ -378,26 +465,153 @@ impl Controller {
         }
     }
 
+    /// Add Skip (ADR-0044): a 5-second skip from the play line (shorter if
+    /// another skip or the end bar comes first), selected. On a skip,
+    /// selects that one instead.
+    pub fn playback_add_skip(&mut self) {
+        let Some(session) = &mut self.playback else {
+            return;
+        };
+        let at = session
+            .position()
+            .min(session.end_ms.saturating_sub(MIN_LENGTH_MS));
+        if let Some(index) = session
+            .skips
+            .iter()
+            .position(|skip| skip.start_ms <= at && at < skip.end_ms)
+        {
+            session.selected_skip = Some(index);
+        } else {
+            let limit = session
+                .skips
+                .iter()
+                .map(|skip| skip.start_ms)
+                .filter(|&start| start > at)
+                .min()
+                .unwrap_or(session.end_ms)
+                .min(session.end_ms);
+            let end = (at + SKIP_LENGTH_MS).min(limit);
+            if end >= at + MIN_LENGTH_MS {
+                session.skips.push(VideoSkip {
+                    start_ms: at,
+                    end_ms: end,
+                });
+                session.skips.sort_by_key(|skip| skip.start_ms);
+                session.selected_skip = session.skips.iter().position(|skip| skip.start_ms == at);
+                session.show_or_carry_on(at);
+            }
+        }
+        self.show_playback(true);
+    }
+
+    /// Remove Skip, or Delete: removes the selected skip.
+    pub fn playback_remove_skip(&mut self) {
+        let Some(session) = &mut self.playback else {
+            return;
+        };
+        if let Some(index) = session.selected_skip.take()
+            && index < session.skips.len()
+        {
+            session.skips.remove(index);
+            let position = session.position();
+            session.show_or_carry_on(position);
+        }
+        self.show_playback(true);
+    }
+
+    /// A skip was clicked (`index`; -1 for none).
+    pub fn playback_select_skip(&mut self, index: i32) {
+        if let Some(session) = &mut self.playback {
+            session.selected_skip = usize::try_from(index)
+                .ok()
+                .filter(|&index| index < session.skips.len());
+        }
+        self.show_playback(true);
+    }
+
+    /// Skip `index`'s start bar was dragged (`ms`) or its time typed:
+    /// moves it, never over the skip before it or past its own end.
+    pub fn playback_set_skip_start(&mut self, index: i32, ms: f32) {
+        let Some(session) = &mut self.playback else {
+            return;
+        };
+        let Some(index) = usize::try_from(index)
+            .ok()
+            .filter(|&index| index < session.skips.len())
+        else {
+            return;
+        };
+        let lower = index
+            .checked_sub(1)
+            .map_or(0, |before| session.skips[before].end_ms);
+        let upper = session.skips[index]
+            .end_ms
+            .saturating_sub(MIN_LENGTH_MS)
+            .max(lower);
+        let start = (ms.max(0.0) as u64).clamp(lower, upper);
+        session.skips[index].start_ms = start;
+        session.selected_skip = Some(index);
+        session.show_or_carry_on(start);
+        self.show_playback(true);
+    }
+
+    /// Skip `index`'s end bar was dragged (`ms`) or its time typed: moves
+    /// it, never before its own start or over the skip after it.
+    pub fn playback_set_skip_end(&mut self, index: i32, ms: f32) {
+        let Some(session) = &mut self.playback else {
+            return;
+        };
+        let Some(index) = usize::try_from(index)
+            .ok()
+            .filter(|&index| index < session.skips.len())
+        else {
+            return;
+        };
+        let lower = session.skips[index].start_ms + MIN_LENGTH_MS;
+        let upper = session
+            .skips
+            .get(index + 1)
+            .map_or(session.duration_ms, |after| after.start_ms)
+            .max(lower);
+        let end = (ms.max(0.0) as u64).clamp(lower, upper);
+        session.skips[index].end_ms = end;
+        session.selected_skip = Some(index);
+        session.show_or_carry_on(end);
+        self.show_playback(true);
+    }
+
+    /// The selected skip's start time was typed in.
+    pub fn playback_set_skip_start_text(&mut self, text: &str) {
+        let selected = self.selected_skip();
+        match (parse_time(text), selected) {
+            (Some(ms), Some(index)) => self.playback_set_skip_start(index, ms as f32),
+            _ => self.show_playback(true),
+        }
+    }
+
+    /// The selected skip's end time was typed in.
+    pub fn playback_set_skip_end_text(&mut self, text: &str) {
+        let selected = self.selected_skip();
+        match (parse_time(text), selected) {
+            (Some(ms), Some(index)) => self.playback_set_skip_end(index, ms as f32),
+            _ => self.show_playback(true),
+        }
+    }
+
+    fn selected_skip(&self) -> Option<i32> {
+        self.playback
+            .as_ref()?
+            .selected_skip
+            .and_then(|index| i32::try_from(index).ok())
+    }
+
     /// Done (`apply`), Cancel or the window's close button: closes the
-    /// window, saving the times and Loop with Done. Its video's waiting
-    /// copy is deleted now if it was converted meanwhile and isn't live.
+    /// window, saving the times, skips and Loop with Done. Its video's
+    /// waiting copy is deleted now if it was converted meanwhile and isn't
+    /// live.
     pub fn playback_close(&mut self, apply: bool) {
-        if apply && let Some(session) = &self.playback {
-            // A time typed but not yet entered counts too.
-            let (start, end) = (
-                session.window.get_start_text(),
-                session.window.get_end_text(),
-            );
-            let (start_typed, end_typed) = (
-                start != format_time(session.start_ms),
-                end != format_time(session.end_ms),
-            );
-            if start_typed {
-                self.playback_set_start_text(&start);
-            }
-            if end_typed {
-                self.playback_set_end_text(&end);
-            }
+        if apply {
+            self.apply_typed_times();
         }
         let Some(session) = self.playback.take() else {
             return;
@@ -407,12 +621,16 @@ impl Controller {
             // The whole video: no end, so a longer converted file or a
             // rounding difference never cuts it short.
             let end_ms = (session.end_ms < session.duration_ms).then_some(session.end_ms);
-            let found = self.editor_set_video_playback(
+            let found = self.editor_change_video(
                 &session.place,
                 session.element,
                 &session.media,
-                (session.start_ms, end_ms),
-                session.looping,
+                |video| {
+                    video.start_ms = session.start_ms;
+                    video.end_ms = end_ms;
+                    video.skips = session.skips.clone();
+                    video.looping = session.looping;
+                },
             );
             if !found {
                 super::show_error(
@@ -425,6 +643,38 @@ impl Controller {
         // dropped from inside its own callback.
         slint::Timer::single_shot(std::time::Duration::ZERO, move || drop(session));
         self.delete_old_copies();
+    }
+
+    /// Times typed but not yet entered count too (Done was clicked while
+    /// typing).
+    fn apply_typed_times(&mut self) {
+        let Some(session) = &self.playback else {
+            return;
+        };
+        let window = &session.window;
+        let typed = |text: slint::SharedString, ms: u64| {
+            (text != format_time(ms)).then(|| text.to_string())
+        };
+        let start = typed(window.get_start_text(), session.start_ms);
+        let end = typed(window.get_end_text(), session.end_ms);
+        let skip = session
+            .selected_skip
+            .and_then(|index| session.skips.get(index))
+            .copied();
+        let skip_start = skip.and_then(|skip| typed(window.get_skip_start_text(), skip.start_ms));
+        let skip_end = skip.and_then(|skip| typed(window.get_skip_end_text(), skip.end_ms));
+        if let Some(text) = start {
+            self.playback_set_start_text(&text);
+        }
+        if let Some(text) = end {
+            self.playback_set_end_text(&text);
+        }
+        if let Some(text) = skip_start {
+            self.playback_set_skip_start_text(&text);
+        }
+        if let Some(text) = skip_end {
+            self.playback_set_skip_end_text(&text);
+        }
     }
 }
 
@@ -459,6 +709,27 @@ fn connect(window: &PlaybackWindow) {
     });
     window.on_set_end_text(|text: slint::SharedString| {
         with(|c| c.playback_set_end_text(&text));
+    });
+    window.on_add_skip(|| {
+        with(|c| c.playback_add_skip());
+    });
+    window.on_remove_skip(|| {
+        with(|c| c.playback_remove_skip());
+    });
+    window.on_select_skip(|index| {
+        with(|c| c.playback_select_skip(index));
+    });
+    window.on_set_skip_start(|index, ms| {
+        with(|c| c.playback_set_skip_start(index, ms));
+    });
+    window.on_set_skip_end(|index, ms| {
+        with(|c| c.playback_set_skip_end(index, ms));
+    });
+    window.on_set_skip_start_text(|text: slint::SharedString| {
+        with(|c| c.playback_set_skip_start_text(&text));
+    });
+    window.on_set_skip_end_text(|text: slint::SharedString| {
+        with(|c| c.playback_set_skip_end_text(&text));
     });
     window.on_done(|| close_soon(true));
     window.on_cancel(|| close_soon(false));

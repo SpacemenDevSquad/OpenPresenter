@@ -196,6 +196,96 @@ impl Drop for VideoPreview {
     }
 }
 
+/// The largest a video's poster is (ADR-0044): enough for the editor and
+/// thumbnails, small in the database.
+const POSTER_SIZE: (u32, u32) = (640, 360);
+
+/// Where the poster is taken: 1 second in (past a black first picture),
+/// or halfway through a shorter video.
+const POSTER_AT_MS: u64 = 1000;
+
+/// How long reading the poster's picture may take.
+const POSTER_TIMEOUT_SECONDS: u64 = 15;
+
+/// Makes a video's **poster** (ADR-0044): its picture 1 second in, shrunk
+/// to at most 640 × 360 and stored as WebP like any picture. `width`,
+/// `height` and `duration_ms` are the video's ([`model::StoredMedia`]).
+/// Reads the file: call it off the UI thread.
+pub fn video_poster(
+    path: &Path,
+    width: u32,
+    height: u32,
+    duration_ms: u64,
+) -> Result<model::StoredImage, MediaError> {
+    gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
+    let uri = gst::glib::filename_to_uri(path, None)
+        .map_err(|error| MediaError::NotAVideo(error.to_string()))?;
+    let (poster_width, poster_height) = fit(width, height, POSTER_SIZE);
+    let sink = gst_app::AppSink::builder()
+        .caps(
+            &gst_video::VideoCapsBuilder::new()
+                .format(gst_video::VideoFormat::Rgba)
+                .width(poster_width as i32)
+                .height(poster_height as i32)
+                .pixel_aspect_ratio(gst::Fraction::new(1, 1))
+                .build(),
+        )
+        .build();
+    let pipeline = gst::ElementFactory::make("playbin")
+        .property("uri", uri.as_str())
+        .property("video-sink", &sink)
+        .build()
+        .map_err(|error| MediaError::Convert(error.to_string()))?;
+    // Pictures only: no sound is decoded.
+    pipeline.set_property_from_str("flags", "video");
+    let picture = (|| {
+        let wait = || {
+            pipeline
+                .state(gst::ClockTime::from_seconds(POSTER_TIMEOUT_SECONDS))
+                .0
+                .map_err(|error| MediaError::NotAVideo(error.to_string()))
+        };
+        pipeline
+            .set_state(gst::State::Paused)
+            .map_err(|error| MediaError::NotAVideo(error.to_string()))?;
+        wait()?;
+        let at = if duration_ms > 0 {
+            POSTER_AT_MS.min(duration_ms / 2)
+        } else {
+            0
+        };
+        if at > 0 {
+            pipeline
+                .seek_simple(
+                    gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE,
+                    gst::ClockTime::from_mseconds(at),
+                )
+                .map_err(|error| MediaError::NotAVideo(error.to_string()))?;
+            wait()?;
+        }
+        let sample = sink
+            .try_pull_preroll(gst::ClockTime::from_seconds(POSTER_TIMEOUT_SECONDS))
+            .ok_or_else(|| MediaError::NotAVideo("no picture could be read".into()))?;
+        frame_of(&sample).ok_or_else(|| MediaError::NotAVideo("no picture could be read".into()))
+    })();
+    let _ = pipeline.set_state(gst::State::Null);
+    let picture = picture?;
+    crate::import_rgba(picture.width, picture.height, picture.rgba)
+}
+
+/// `width` x `height` shrunk to fit in `largest` (never enlarged), in even
+/// pixels.
+fn fit(width: u32, height: u32, largest: (u32, u32)) -> (u32, u32) {
+    if width == 0 || height == 0 {
+        return largest;
+    }
+    let scale = (largest.0 as f64 / width as f64)
+        .min(largest.1 as f64 / height as f64)
+        .min(1.0);
+    let even = |size: f64| ((size / 2.0).round() as u32).max(1) * 2;
+    (even(width as f64 * scale), even(height as f64 * scale))
+}
+
 /// The picture in `sample`, copied without row padding.
 fn frame_of(sample: &gst::Sample) -> Option<PreviewFrame> {
     let (buffer, caps) = (sample.buffer()?, sample.caps()?);
@@ -220,6 +310,14 @@ fn frame_of(sample: &gst::Sample) -> Option<PreviewFrame> {
 mod tests {
     use super::*;
     use std::sync::mpsc;
+
+    #[test]
+    fn posters_keep_the_shape_and_never_grow() {
+        assert_eq!(fit(3840, 2160, POSTER_SIZE), (640, 360));
+        assert_eq!(fit(1080, 1920, POSTER_SIZE), (202, 360));
+        assert_eq!(fit(320, 240, POSTER_SIZE), (320, 240));
+        assert_eq!(fit(0, 0, POSTER_SIZE), POSTER_SIZE);
+    }
 
     /// Like the output's playback test: set `OPENPRESENTER_VIDEO_SAMPLES`
     /// to a folder of videos to open each, see its first picture while

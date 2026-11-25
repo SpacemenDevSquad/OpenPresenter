@@ -333,7 +333,14 @@ impl SlideRenderer {
             // plays it between `render_layers`'s two images (ADR-0037).
             if let Element::Video(video) = element {
                 let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
-                draw_video_placeholder(video, outline, placement, mask.as_ref(), &mut pixmap);
+                draw_video_placeholder(
+                    video,
+                    outline,
+                    placement,
+                    mask.as_ref(),
+                    &mut self.images,
+                    &mut pixmap,
+                );
                 continue;
             }
             if let Element::Image(image) = element {
@@ -1228,15 +1235,36 @@ fn clip_mask(clip: Clip, width: u32, height: u32) -> Option<tiny_skia::Mask> {
 }
 
 /// A video where it doesn't play (the editor, thumbnails, the preview):
-/// its background, a gray box (so its shape shows on black) with a play
-/// sign, then its outline.
+/// its poster (ADR-0044) on its background, or without a poster a gray box
+/// (so its shape shows on black) with a play sign; then its outline.
 fn draw_video_placeholder(
     video: &model::VideoBox,
     outline: Outline,
     placement: Placement,
     mask: Option<&tiny_skia::Mask>,
+    images: &mut images::Images,
     pixmap: &mut tiny_skia::Pixmap,
 ) {
+    let line = Outline {
+        fill: model::Color::transparent(),
+        ..outline
+    };
+    let background = Outline {
+        stroke_width: 0,
+        ..outline
+    };
+    draw_outline(video.frame, background, false, placement, mask, pixmap);
+    if images.draw_poster(
+        &video.media,
+        video.frame,
+        video.corner_radius,
+        placement,
+        mask,
+        pixmap,
+    ) {
+        draw_outline(video.frame, line, false, placement, mask, pixmap);
+        return;
+    }
     let box_color = Outline {
         fill: model::Color::rgb(0x3A, 0x3A, 0x45),
         stroke_width: 0,
@@ -1265,10 +1293,6 @@ fn draw_video_placeholder(
             mask,
         );
     }
-    let line = Outline {
-        fill: model::Color::transparent(),
-        ..outline
-    };
     draw_outline(video.frame, line, false, placement, mask, pixmap);
 }
 
@@ -2443,6 +2467,32 @@ mod tests {
         );
         let corner_of_video = pixel(&image, WIDTH / 2 - 20, HEIGHT - 20);
         assert_eq!(corner_of_video, [0x3A, 0x3A, 0x45, 255], "the dark box");
+        assert_eq!(pixel(&image, WIDTH * 3 / 4, HEIGHT / 2), [255, 0, 0, 255]);
+    }
+
+    /// Pictures from nowhere, and every video's poster in `poster`.
+    struct Posters(model::StoredImage);
+
+    impl ImageSource for Posters {
+        fn load(&self, _id: &model::ImageId) -> Option<model::StoredImage> {
+            None
+        }
+
+        fn poster(&self, _media: &model::MediaId) -> Option<model::StoredImage> {
+            Some(self.0.clone())
+        }
+    }
+
+    #[test]
+    fn a_video_with_a_poster_shows_it() {
+        let mut renderer = SlideRenderer::new();
+        renderer.set_image_source(Box::new(Posters(webp_picture(4, 4, [0, 0, 255, 255]))));
+        let image = renderer
+            .render(&video_slide(), SIZE, WIDTH, HEIGHT)
+            .expect("draws");
+        // The blue poster fills the video's box: no gray, no play sign.
+        assert_eq!(pixel(&image, WIDTH / 4, HEIGHT / 2), [0, 0, 255, 255]);
+        assert_eq!(pixel(&image, WIDTH / 2 - 20, HEIGHT - 20), [0, 0, 255, 255]);
         assert_eq!(pixel(&image, WIDTH * 3 / 4, HEIGHT / 2), [255, 0, 0, 255]);
     }
 

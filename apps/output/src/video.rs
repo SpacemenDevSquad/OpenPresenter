@@ -6,9 +6,11 @@
 //! kept; the window thread is woken to copy it to the GPU, so GStreamer's
 //! threads never touch the GPU.
 //!
-//! A trimmed video (ADR-0042) starts paused, jumps to its start once
-//! GStreamer is ready, and is told where to stop, so it ends (or loops)
-//! there.
+//! A trimmed video (ADR-0042) or one with skips (ADR-0044) plays in
+//! parts: it starts paused, jumps to its first part once GStreamer is
+//! ready, and each part is played as a *segment*. When one ends, GStreamer
+//! says so and the next is queued without flushing, so the jump over a skip
+//! (and the loop back to the start) is seamless.
 
 use anyhow::Context;
 use gstreamer as gst;
@@ -46,38 +48,49 @@ impl Frame {
     }
 }
 
-/// The part of a video that plays (ADR-0042), in milliseconds from its
-/// beginning.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// The parts of a video that play (ADR-0042, ADR-0044), in order: each a
+/// start and an end (`None`: the video's end), in milliseconds from its
+/// beginning ([`model::play_parts`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trim {
-    /// Where it starts.
-    pub start_ms: u64,
-    /// Where it stops; `None` at the end.
-    pub end_ms: Option<u64>,
+    /// The parts; empty if everything is skipped (nothing plays).
+    pub parts: Vec<(u64, Option<u64>)>,
+}
+
+impl Default for Trim {
+    /// The whole video.
+    fn default() -> Self {
+        Self {
+            parts: vec![(0, None)],
+        }
+    }
 }
 
 impl Trim {
     /// The whole video: nothing to jump to.
-    fn is_whole(self) -> bool {
-        self == Self::default()
+    fn is_whole(&self) -> bool {
+        self.parts == [(0, None)]
     }
 }
 
-/// Jumps to the start of `trim` and sets where it stops.
-fn seek_to(pipeline: &gst::Element, trim: Trim) -> Result<(), gst::glib::BoolError> {
-    if trim.is_whole() {
-        // The keyframe at the start: quickest, and it is exact.
-        return pipeline.seek_simple(
-            gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT,
-            gst::ClockTime::ZERO,
-        );
+/// Plays `part` as a segment: GStreamer says when it ends instead of
+/// ending the stream. `flush` drops what was playing (a jump); without it
+/// the part follows what is playing seamlessly.
+fn play_part(
+    pipeline: &gst::Element,
+    (start_ms, end_ms): (u64, Option<u64>),
+    flush: bool,
+) -> Result<(), gst::glib::BoolError> {
+    let mut flags = gst::SeekFlags::ACCURATE | gst::SeekFlags::SEGMENT;
+    if flush {
+        flags |= gst::SeekFlags::FLUSH;
     }
-    let stop = trim.end_ms.map(gst::ClockTime::from_mseconds);
+    let stop = end_ms.map(gst::ClockTime::from_mseconds);
     pipeline.seek(
         1.0,
-        gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE,
+        flags,
         gst::SeekType::Set,
-        Some(gst::ClockTime::from_mseconds(trim.start_ms)),
+        Some(gst::ClockTime::from_mseconds(start_ms)),
         if stop.is_some() {
             gst::SeekType::Set
         } else {
@@ -101,7 +114,7 @@ pub struct Player {
 }
 
 impl Player {
-    /// Starts playing the `trim` part of the file at `path`. `wake` is
+    /// Starts playing the `trim` parts of the file at `path`. `wake` is
     /// called (on a GStreamer thread) whenever a new picture is ready, and
     /// `failed` once if the video can't be played (a format this computer
     /// can't decode, a damaged file).
@@ -160,6 +173,8 @@ impl Player {
         let trim = Arc::new(Mutex::new(trim));
         let trim_now = trim.clone();
         let mut waiting_to_start = first_state == gst::State::Paused;
+        // The part after the one playing.
+        let mut next_part = 0;
         let bus = pipeline.bus().context("the player has no bus")?;
         let watched = pipeline.downgrade();
         let stopping = stop.clone();
@@ -170,30 +185,67 @@ impl Player {
                     let Some(message) = bus.timed_pop(gst::ClockTime::from_mseconds(100)) else {
                         continue;
                     };
-                    let current_trim = || trim_now.lock().map(|trim| *trim).unwrap_or_default();
-                    match message.view() {
-                        // Ready, paused: jump to the start, then play.
-                        gst::MessageView::AsyncDone(_) if waiting_to_start => {
+                    let parts = || {
+                        trim_now
+                            .lock()
+                            .map(|trim| trim.parts.clone())
+                            .unwrap_or_default()
+                    };
+                    let looping = looping_now.load(Ordering::Relaxed);
+                    let pipeline = watched.upgrade();
+                    match (message.view(), pipeline) {
+                        // Ready, paused: jump to the first part, then play.
+                        // Everything skipped: it stays on its first picture.
+                        (gst::MessageView::AsyncDone(_), Some(pipeline)) if waiting_to_start => {
                             waiting_to_start = false;
-                            if let Some(pipeline) = watched.upgrade() {
-                                if let Err(error) = seek_to(&pipeline, current_trim()) {
+                            if let Some(&first) = parts().first() {
+                                if let Err(error) = play_part(&pipeline, first, true) {
                                     tracing::warn!(%error, "couldn't jump to the video's start");
                                 }
+                                next_part = 1;
                                 if let Err(error) = pipeline.set_state(gst::State::Playing) {
                                     tracing::warn!(%error, "couldn't play the video");
                                 }
                             }
                         }
-                        gst::MessageView::Eos(_) if looping_now.load(Ordering::Relaxed) => {
-                            if let Some(pipeline) = watched.upgrade()
-                                && let Err(error) = seek_to(&pipeline, current_trim())
-                            {
+                        // A part ended: the next follows, or the first when
+                        // looping. Not looping, the last picture stays.
+                        (gst::MessageView::SegmentDone(_), Some(pipeline)) => {
+                            let parts = parts();
+                            let next = match parts.get(next_part) {
+                                Some(&part) => Some((part, next_part + 1)),
+                                None if looping => parts.first().map(|&part| (part, 1)),
+                                None => None,
+                            };
+                            if let Some((part, after)) = next {
+                                if let Err(error) = play_part(&pipeline, part, false) {
+                                    tracing::warn!(%error, "couldn't play the video's next part");
+                                }
+                                next_part = after;
+                            }
+                        }
+                        // The whole video ended (it plays as one, not in
+                        // parts, until its trim or skips change).
+                        (gst::MessageView::Eos(_), Some(pipeline)) if looping => {
+                            let parts = parts();
+                            let looped = if parts == [(0, None)] {
+                                // The keyframe at the start: quickest, and
+                                // it is exact.
+                                pipeline.seek_simple(
+                                    gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT,
+                                    gst::ClockTime::ZERO,
+                                )
+                            } else if let Some(&first) = parts.first() {
+                                next_part = 1;
+                                play_part(&pipeline, first, true)
+                            } else {
+                                Ok(())
+                            };
+                            if let Err(error) = looped {
                                 tracing::warn!(%error, "couldn't loop the video");
                             }
                         }
-                        // Not looping: the last picture stays on screen.
-                        gst::MessageView::Eos(_) => {}
-                        gst::MessageView::Error(error) => {
+                        (gst::MessageView::Error(error), _) => {
                             tracing::error!(
                                 error = %error.error(),
                                 debug = ?error.debug(),
@@ -224,9 +276,9 @@ impl Player {
         self.looping.store(looping, Ordering::Relaxed);
     }
 
-    /// Changes the part that plays (the Playback window, ADR-0042). A video on
-    /// screen isn't jumped about: the change is used when it next loops or
-    /// starts.
+    /// Changes the parts that play (the Playback window, ADR-0042,
+    /// ADR-0044). A video on screen isn't jumped about: the change is used
+    /// from its next part, loop or start.
     pub fn set_trim(&self, trim: Trim) {
         if let Ok(mut current) = self.trim.lock() {
             *current = trim;
@@ -274,12 +326,15 @@ mod tests {
             .flatten()
         {
             let path = std::fs::canonicalize(entry.path()).expect("a real file");
-            // The whole video, then a trimmed part (ADR-0042).
+            // The whole video, a trimmed part (ADR-0042), and a skip from
+            // 0.5 s to 1.5 s (ADR-0044).
             for trim in [
                 Trim::default(),
                 Trim {
-                    start_ms: 1000,
-                    end_ms: Some(2000),
+                    parts: vec![(1000, Some(2000))],
+                },
+                Trim {
+                    parts: vec![(0, Some(500)), (1500, Some(2500))],
                 },
             ] {
                 let (wake, woken) = mpsc::channel();
@@ -287,7 +342,7 @@ mod tests {
                 let player = Player::start(
                     &path,
                     false,
-                    trim,
+                    trim.clone(),
                     move || {
                         let _ = wake.send(());
                     },
@@ -295,17 +350,33 @@ mod tests {
                 )
                 .expect("starts");
                 let mut sizes = Vec::new();
-                while sizes.len() < 2 {
+                let mut times = Vec::new();
+                // The first pictures; with a skip, until after it.
+                let wanted_ms = if trim.parts.len() > 1 { 1700 } else { 0 };
+                while sizes.len() < 2 || times.last().is_some_and(|&ms| ms < wanted_ms) {
                     woken
                         .recv_timeout(std::time::Duration::from_secs(10))
                         .expect("a picture arrives");
                     if let Some(frame) = player.take_frame() {
+                        if let Some(time) = frame.sample.buffer().and_then(|buffer| buffer.pts()) {
+                            times.push(time.mseconds());
+                        }
                         frame.with_pixels(|width, height, stride, pixels| {
                             assert!(stride >= width * 4);
                             assert!(pixels.len() >= (stride * (height - 1) + width * 4) as usize);
                             sizes.push((width, height));
                         });
                     }
+                }
+                for &ms in &times {
+                    let inside = trim.parts.iter().any(|&(start, end)| {
+                        ms + 100 >= start && end.is_none_or(|end| ms <= end + 100)
+                    });
+                    assert!(
+                        inside,
+                        "{}: a picture at {ms} ms, outside {trim:?}",
+                        path.display()
+                    );
                 }
                 eprintln!(
                     "{} ({trim:?}): {}x{}, first pictures after {:.2} s",

@@ -32,7 +32,7 @@ mod heic;
 mod preview;
 mod video;
 
-pub use preview::{PreviewEvent, PreviewFrame, VideoPreview};
+pub use preview::{PreviewEvent, PreviewFrame, VideoPreview, video_poster};
 
 pub use video::{
     CONVERTING_FOLDER, VIDEO_EXTENSIONS, add_video, convert_video, remove_waiting_copy,

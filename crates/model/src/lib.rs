@@ -835,6 +835,9 @@ pub struct StoredMedia {
     pub file: String,
     /// Converted yet, or kept as it was.
     pub state: MediaState,
+    /// The name of the file it was added from, such as `Welcome.mov`
+    /// (shown in the editor). Empty if unknown.
+    pub name: String,
 }
 
 /// Where a stored video is in being made ready (ADR-0039).
@@ -1067,6 +1070,57 @@ pub struct VideoBox {
     /// the video's beginning (ADR-0042). `None` plays to the end.
     #[serde(default)]
     pub end_ms: Option<u64>,
+    /// Parts left out while it plays (ADR-0044), in order, not
+    /// overlapping.
+    #[serde(default)]
+    pub skips: Vec<VideoSkip>,
+}
+
+/// A part of a video that is skipped while it plays (ADR-0044), in
+/// milliseconds from the video's beginning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct VideoSkip {
+    /// Where the skip begins.
+    pub start_ms: u64,
+    /// Where it ends: playing carries on from here.
+    pub end_ms: u64,
+}
+
+/// The parts of a video that play, in order (ADR-0044): from `start_ms` to
+/// `end_ms` (`None`: the video's end), without the `skips`. Each part is a
+/// start and an end (`None`: the video's end). Skips outside the played
+/// part, or overlapping, are allowed; a video that is all skipped plays
+/// nothing (an empty list).
+pub fn play_parts(
+    start_ms: u64,
+    end_ms: Option<u64>,
+    skips: &[VideoSkip],
+) -> Vec<(u64, Option<u64>)> {
+    let mut skips: Vec<VideoSkip> = skips
+        .iter()
+        .copied()
+        .filter(|skip| skip.end_ms > skip.start_ms)
+        .collect();
+    skips.sort_by_key(|skip| skip.start_ms);
+    let before_end = |ms: u64| end_ms.is_none_or(|end| ms < end);
+    let mut parts = Vec::new();
+    let mut from = start_ms;
+    for skip in skips {
+        if skip.end_ms <= from {
+            continue;
+        }
+        if !before_end(skip.start_ms) {
+            break;
+        }
+        if skip.start_ms > from {
+            parts.push((from, Some(skip.start_ms)));
+        }
+        from = skip.end_ms;
+    }
+    if before_end(from) {
+        parts.push((from, end_ms));
+    }
+    parts
 }
 
 impl VideoBox {
@@ -1101,7 +1155,13 @@ impl VideoBox {
             brightness: Self::NATURAL_BRIGHTNESS,
             start_ms: 0,
             end_ms: None,
+            skips: Vec::new(),
         }
+    }
+
+    /// The parts that play, in order ([`play_parts`]).
+    pub fn play_parts(&self) -> Vec<(u64, Option<u64>)> {
+        play_parts(self.start_ms, self.end_ms, &self.skips)
     }
 }
 
@@ -2024,6 +2084,41 @@ mod tests {
         );
     }
 
+    #[test]
+    fn skips_leave_parts_out() {
+        let skip = |start_ms, end_ms| VideoSkip { start_ms, end_ms };
+        assert_eq!(play_parts(0, None, &[]), [(0, None)]);
+        assert_eq!(
+            play_parts(
+                1_000,
+                Some(9_000),
+                &[skip(6_000, 7_000), skip(2_000, 3_000)]
+            ),
+            [
+                (1_000, Some(2_000)),
+                (3_000, Some(6_000)),
+                (7_000, Some(9_000))
+            ],
+            "sorted"
+        );
+        assert_eq!(
+            play_parts(2_000, None, &[skip(0, 3_000), skip(8_000, 20_000)]),
+            [(3_000, Some(8_000)), (20_000, None)],
+            "a skip over the start moves it; one to the video's end can't be known"
+        );
+        assert_eq!(
+            play_parts(0, Some(5_000), &[skip(4_000, 6_000), skip(5_500, 7_000)]),
+            [(0, Some(4_000))],
+            "a skip over the end ends it; skips after it are ignored"
+        );
+        assert_eq!(
+            play_parts(0, Some(5_000), &[skip(1_000, 3_000), skip(2_000, 4_000)]),
+            [(0, Some(1_000)), (4_000, Some(5_000))],
+            "overlapping skips join"
+        );
+        assert_eq!(play_parts(1_000, Some(2_000), &[skip(0, 3_000)]), []);
+    }
+
     fn id_for_brightness() -> MediaId {
         MediaId::from_hex(&"9a".repeat(16)).expect("hex")
     }
@@ -2054,6 +2149,7 @@ mod tests {
         video.brightness = 100;
         assert_eq!(video.brightness_factor(), 2.0);
         assert_eq!((video.start_ms, video.end_ms), (0, None), "plays it all");
+        assert_eq!(video.play_parts(), [(0, None)]);
         assert!(images_used([&slide]).is_empty());
     }
 

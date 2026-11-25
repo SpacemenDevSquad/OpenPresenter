@@ -102,7 +102,7 @@ enum SlideImage {
         file: Option<std::path::PathBuf>,
         size: (u32, u32),
         looping: bool,
-        /// The part that plays (ADR-0042).
+        /// The parts that play (ADR-0042, ADR-0044).
         trim: crate::video::Trim,
         state: model::MediaState,
         /// Which video.
@@ -1215,8 +1215,7 @@ impl Running {
                             size,
                             looping: layers.video.looping,
                             trim: crate::video::Trim {
-                                start_ms: layers.video.start_ms,
-                                end_ms: layers.video.end_ms,
+                                parts: layers.video.play_parts(),
                             },
                             state,
                             media: layers.video.media.clone(),
@@ -1314,7 +1313,14 @@ impl Running {
                     state,
                     media,
                     ..
-                } => Some((media.clone(), file.clone(), *size, *looping, *trim, *state)),
+                } => Some((
+                    media.clone(),
+                    file.clone(),
+                    *size,
+                    *looping,
+                    trim.clone(),
+                    *state,
+                )),
                 SlideImage::Plain(_) => None,
             }
         });
@@ -1336,7 +1342,7 @@ impl Running {
         {
             if let Some(player) = &playing.player {
                 player.set_looping(looping);
-                player.set_trim(trim);
+                player.set_trim(trim.clone());
             }
             return;
         }

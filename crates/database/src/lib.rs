@@ -49,6 +49,9 @@
 //! - 14: `media.source`, the fingerprint of the file a video was made from
 //!   (ADR-0037; since 15 the same as its id).
 //! - 15: `media.state`: converting, converted or original (ADR-0039).
+//! - 16: `media.name`, the file a video was added from, and
+//!   `media.poster`, the picture (in `images`) the editor shows for it
+//!   (ADR-0044).
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
@@ -65,7 +68,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 15;
+pub const SCHEMA_VERSION: u32 = 16;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -483,6 +486,15 @@ impl Database {
                 "BEGIN;
                  ALTER TABLE media ADD COLUMN state TEXT NOT NULL DEFAULT 'converted';
                  PRAGMA user_version = 15;
+                 COMMIT;",
+            )?;
+        }
+        if version < 16 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE media ADD COLUMN name TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE media ADD COLUMN poster TEXT;
+                 PRAGMA user_version = 16;
                  COMMIT;",
             )?;
         }
@@ -1288,7 +1300,8 @@ impl Database {
         }))
     }
 
-    /// Removes every stored picture that no library deck, prop, theme or screen uses and that
+    /// Removes every stored picture that no library deck, prop, theme or
+    /// screen uses, that isn't a video's poster, and that
     /// isn't in `in_use` (what the operator has open: the playlist, undo
     /// history, the clipboard). Returns how many were removed. This is how
     /// a playlist's pictures leave the database once it is closed, unless
@@ -1301,7 +1314,8 @@ impl Database {
                  WHERE id NOT IN (SELECT image_id FROM deck_images)
                    AND id NOT IN (SELECT image_id FROM prop_images)
                    AND id NOT IN (SELECT image_id FROM theme_images)
-                   AND id NOT IN (SELECT image_id FROM screen_images)",
+                   AND id NOT IN (SELECT image_id FROM screen_images)
+                   AND id NOT IN (SELECT poster FROM media WHERE poster IS NOT NULL)",
             )?
             .query_map([], |row| row.get(0))?
             .collect::<Result<_, _>>()?;
@@ -1320,17 +1334,19 @@ impl Database {
     /// record (when it has been converted, ADR-0039).
     pub fn put_media(&self, media: &StoredMedia) -> Result<(), DbError> {
         self.connection.execute(
-            "INSERT INTO media (id, kind, width, height, duration_ms, file, source, state)
-             VALUES (?1, 'video', ?2, ?3, ?4, ?5, ?1, ?6)
+            "INSERT INTO media (id, kind, width, height, duration_ms, file, source, state, name)
+             VALUES (?1, 'video', ?2, ?3, ?4, ?5, ?1, ?6, ?7)
              ON CONFLICT(id) DO UPDATE SET width = excluded.width, height = excluded.height,
-                 duration_ms = excluded.duration_ms, file = excluded.file, state = excluded.state",
+                 duration_ms = excluded.duration_ms, file = excluded.file, state = excluded.state,
+                 name = excluded.name",
             params![
                 media.id.as_str(),
                 media.width,
                 media.height,
                 i64::try_from(media.duration_ms).unwrap_or(i64::MAX),
                 media.file,
-                media.state.name()
+                media.state.name(),
+                media.name
             ],
         )?;
         Ok(())
@@ -1341,7 +1357,7 @@ impl Database {
         Ok(self
             .connection
             .query_row(
-                "SELECT width, height, duration_ms, file, state FROM media WHERE id = ?1",
+                "SELECT width, height, duration_ms, file, state, name FROM media WHERE id = ?1",
                 [id.as_str()],
                 |row| media_row(id.clone(), row),
             )
@@ -1352,15 +1368,55 @@ impl Database {
     /// conversion carries on after a restart.
     pub fn media_converting(&self) -> Result<Vec<StoredMedia>, DbError> {
         let mut statement = self.connection.prepare(
-            "SELECT width, height, duration_ms, file, state, id FROM media WHERE state = 'converting'",
+            "SELECT width, height, duration_ms, file, state, name, id FROM media
+             WHERE state = 'converting'",
         )?;
-        let rows = statement.query_map([], |row| {
-            let id = MediaId::from_hex(&row.get::<_, String>(5)?).ok_or_else(|| {
-                rusqlite::Error::InvalidColumnType(5, "id".into(), rusqlite::types::Type::Text)
-            })?;
-            media_row(id, row)
-        })?;
+        let rows = statement.query_map([], media_row_with_id)?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Every video without a poster yet (ADR-0044): added before posters
+    /// were made, or whose poster couldn't be made.
+    pub fn media_without_poster(&self) -> Result<Vec<StoredMedia>, DbError> {
+        let mut statement = self.connection.prepare(
+            "SELECT width, height, duration_ms, file, state, name, id FROM media
+             WHERE poster IS NULL",
+        )?;
+        let rows = statement.query_map([], media_row_with_id)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Stores `poster` (a picture from the video, ADR-0044) and makes it
+    /// video `id`'s poster. Nothing happens if the video isn't recorded.
+    pub fn set_media_poster(&self, id: &MediaId, poster: &StoredImage) -> Result<(), DbError> {
+        self.in_transaction(|database| {
+            database.put_image(poster)?;
+            database.connection.execute(
+                "UPDATE media SET poster = ?2 WHERE id = ?1",
+                params![id.as_str(), poster.id.as_str()],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Video `id`'s poster, if it has one.
+    pub fn media_poster(&self, id: &MediaId) -> Result<Option<StoredImage>, DbError> {
+        let poster: Option<String> = self
+            .connection
+            .query_row(
+                "SELECT poster FROM media WHERE id = ?1",
+                [id.as_str()],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        match poster {
+            Some(poster) => match ImageId::from_hex(&poster) {
+                Some(poster) => self.image(&poster),
+                None => Ok(None),
+            },
+            None => Ok(None),
+        }
     }
 
     /// Forgets every video (Settings → Video → Purge, ADR-0040) and
@@ -1461,7 +1517,17 @@ fn media_row(id: MediaId, row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredMed
         duration_ms: u64::try_from(row.get::<_, i64>(2)?).unwrap_or(0),
         file: row.get(3)?,
         state: model::MediaState::from_name(&row.get::<_, String>(4)?),
+        name: row.get(5)?,
     })
+}
+
+/// A video from a row of `width, height, duration_ms, file, state, name,
+/// id`.
+fn media_row_with_id(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredMedia> {
+    let id = MediaId::from_hex(&row.get::<_, String>(6)?).ok_or_else(|| {
+        rusqlite::Error::InvalidColumnType(6, "id".into(), rusqlite::types::Type::Text)
+    })?;
+    media_row(id, row)
 }
 
 /// The names of every picture and video `slides` use, as the `*_images`
@@ -2330,6 +2396,7 @@ mod tests {
             duration_ms: 30_000,
             file: format!("converting/{}.webm", id.as_str()),
             state: model::MediaState::Converting,
+            name: "Welcome.webm".into(),
         };
         database.put_media(&video).expect("records");
         assert_eq!(database.media(&id).expect("reads"), Some(video.clone()));
@@ -2346,6 +2413,19 @@ mod tests {
         database.put_media(&video).expect("updates");
         assert_eq!(database.media(&id).expect("reads"), Some(video.clone()));
         assert!(database.media_converting().expect("reads").is_empty());
+        // Its poster (ADR-0044): a picture that is kept while the video is.
+        assert_eq!(
+            database.media_without_poster().expect("reads"),
+            std::slice::from_ref(&video)
+        );
+        let poster = picture(b"poster");
+        database.set_media_poster(&id, &poster).expect("stores");
+        assert_eq!(
+            database.media_poster(&id).expect("reads"),
+            Some(poster.clone())
+        );
+        assert!(database.media_without_poster().expect("reads").is_empty());
+        assert_eq!(database.remove_unused_images(&[]).expect("cleans"), 0);
         // Videos stay until purged (a saved playlist may need one).
         assert_eq!(
             database.clear_media().expect("purges"),

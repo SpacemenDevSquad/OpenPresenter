@@ -209,9 +209,18 @@ impl Controller {
                     let database = own_database();
                     let known = |id: &model::MediaId| database.as_ref()?.media(id).ok().flatten();
                     let result = media::add_video(&path, &folder, convert, known);
+                    // Its poster for the editor (ADR-0044), unless it has
+                    // one from being added before.
+                    let poster = result.as_ref().ok().and_then(|video| {
+                        let has_one = database
+                            .as_ref()
+                            .and_then(|database| database.media_poster(&video.id).ok().flatten())
+                            .is_some();
+                        (!has_one).then(|| make_poster(&folder, video)).flatten()
+                    });
                     let _ = slint::invoke_from_event_loop(move || {
                         crate::with_controller(|controller| {
-                            controller.video_added(place, name, result);
+                            controller.video_added(place, name, result, poster);
                         });
                     });
                 });
@@ -228,6 +237,7 @@ impl Controller {
         place: EditorPlace,
         name: String,
         result: Result<StoredMedia, media::MediaError>,
+        poster: Option<model::StoredImage>,
     ) {
         let video = match result {
             Ok(video) => video,
@@ -241,6 +251,11 @@ impl Controller {
         {
             super::show_error("Couldn't add the video", &error.to_string());
             return;
+        }
+        if let (Some(database), Some(poster)) = (self.database(), poster)
+            && let Err(error) = database.set_media_poster(&video.id, &poster)
+        {
+            tracing::warn!(%error, "couldn't store the video's poster");
         }
         if !self.editor_put_video(&place, &video) {
             super::show_error(
@@ -283,6 +298,51 @@ impl Controller {
                 self.queue_conversion(video);
             }
         }
+        self.make_missing_posters();
+    }
+
+    /// Makes posters (ADR-0044) for videos without one, in the background
+    /// (videos added before posters existed), then redraws the slides.
+    fn make_missing_posters(&self) {
+        let (Some(database), Ok(folder)) = (self.database(), database::media_folder()) else {
+            return;
+        };
+        let videos = database.media_without_poster().unwrap_or_default();
+        if videos.is_empty() {
+            return;
+        }
+        let spawned = std::thread::Builder::new()
+            .name("video-posters".into())
+            .spawn(move || {
+                let posters: Vec<(model::MediaId, model::StoredImage)> = videos
+                    .iter()
+                    .filter_map(|video| Some((video.id.clone(), make_poster(&folder, video)?)))
+                    .collect();
+                if posters.is_empty() {
+                    return;
+                }
+                let _ = slint::invoke_from_event_loop(move || {
+                    crate::with_controller(|controller| controller.posters_made(posters));
+                });
+            });
+        if let Err(error) = spawned {
+            tracing::warn!(%error, "couldn't start making video posters");
+        }
+    }
+
+    /// Stores posters made in the background and redraws the slides.
+    fn posters_made(&mut self, posters: Vec<(model::MediaId, model::StoredImage)>) {
+        let Some(database) = self.database() else {
+            return;
+        };
+        for (id, poster) in &posters {
+            if let Err(error) = database.set_media_poster(id, poster) {
+                tracing::warn!(%error, "couldn't store a video's poster");
+            }
+        }
+        tracing::info!(posters = posters.len(), "made posters for videos");
+        self.show_grid();
+        self.editor_refresh();
     }
 
     fn is_queued(&self, video: &StoredMedia) -> bool {
@@ -340,7 +400,8 @@ impl Controller {
                         });
                     }
                 };
-                let result = media::convert_video(&video, &folder, progress);
+                let result =
+                    media::convert_video(&video, &folder, progress).map_err(|failed| *failed);
                 let _ = slint::invoke_from_event_loop(move || {
                     crate::with_controller(|controller| {
                         controller.conversion_finished(video.file, result);
@@ -511,6 +572,18 @@ fn format_size(bytes: u64) -> String {
 }
 
 /// A connection of its own, for a background thread.
+/// Video `video`'s poster (ADR-0044), or `None` if it can't be made (logged).
+fn make_poster(folder: &std::path::Path, video: &StoredMedia) -> Option<model::StoredImage> {
+    media::video_poster(
+        &folder.join(&video.file),
+        video.width,
+        video.height,
+        video.duration_ms,
+    )
+    .map_err(|error| tracing::warn!(%error, file = video.file, "couldn't make a video's poster"))
+    .ok()
+}
+
 fn own_database() -> Option<database::Database> {
     database::default_path()
         .and_then(|path| database::Database::open(&path))

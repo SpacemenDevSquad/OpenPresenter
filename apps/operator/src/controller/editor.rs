@@ -623,18 +623,16 @@ impl Controller {
         true
     }
 
-    /// Sets where the video `element` of the slide at `place` starts and
-    /// stops (`trim`: start and end in milliseconds) and whether it loops
-    /// (the Playback window's Done, ADR-0042), if that slide is still being
-    /// edited and the element is still that video. Returns false if it
-    /// couldn't be found.
-    pub(super) fn editor_set_video_playback(
+    /// Changes the video `element` of the slide at `place` with `change`
+    /// (the Playback window's Done, ADR-0042, ADR-0044), if that slide is
+    /// still being edited and the element is still that video. Returns
+    /// false if it couldn't be found.
+    pub(super) fn editor_change_video(
         &mut self,
         place: &EditorPlace,
         element: usize,
         media: &model::MediaId,
-        (start_ms, end_ms): (u64, Option<u64>),
-        looping: bool,
+        change: impl FnOnce(&mut model::VideoBox),
     ) -> bool {
         let Some(here) = self.editor_place() else {
             return false;
@@ -654,12 +652,9 @@ impl Controller {
             && video.media == *media
         {
             found = true;
-            if (video.start_ms, video.end_ms, video.looping) != (start_ms, end_ms, looping) {
-                video.start_ms = start_ms;
-                video.end_ms = end_ms;
-                video.looping = looping;
-                changed = true;
-            }
+            let before = video.clone();
+            change(video);
+            changed = *video != before;
         }
         if changed {
             self.editor_slide_changed(true);
@@ -1964,6 +1959,19 @@ impl Controller {
             // Several: the first one's (changing it sets them all).
             editor.set_video_brightness(videos[0].brightness as f32);
             editor.set_video_playback_enabled(videos.len() == 1);
+            // Which video it is: the file it was added from (ADR-0044).
+            let name = match &videos[..] {
+                [video] => match self
+                    .database()
+                    .and_then(|database| database.media(&video.media).ok().flatten())
+                {
+                    Some(stored) if !stored.name.is_empty() => stored.name,
+                    Some(stored) => stored.file,
+                    None => "Video File Missing".into(),
+                },
+                several => format!("{} videos", several.len()),
+            };
+            editor.set_video_name(name.into());
         }
         // What the Delete button names.
         editor.set_selected_name(

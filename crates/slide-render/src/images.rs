@@ -7,7 +7,7 @@
 //! picture used on many slides is decoded once.
 
 use crate::{Placement, rounded_rectangle};
-use model::{ImageBox, ImageId, ImageKind, StoredImage};
+use model::{Frame, ImageBox, ImageId, ImageKind, MediaId, StoredImage};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -15,6 +15,12 @@ use std::sync::Arc;
 pub trait ImageSource: Send {
     /// The stored picture named `id`, or `None` if it isn't there.
     fn load(&self, id: &ImageId) -> Option<StoredImage>;
+
+    /// Video `media`'s poster (ADR-0044), drawn where the video can't
+    /// play. `None` (the default) draws a gray box instead.
+    fn poster(&self, _media: &MediaId) -> Option<StoredImage> {
+        None
+    }
 }
 
 impl<F> ImageSource for F
@@ -49,12 +55,50 @@ enum Decoded {
 pub(crate) struct Images {
     source: Option<Box<dyn ImageSource>>,
     decoded: HashMap<ImageId, Option<Arc<Decoded>>>,
+    /// Videos' posters. Only found ones are kept: a poster is made after
+    /// its video is added, so a missing one is looked for again.
+    posters: HashMap<MediaId, Arc<Decoded>>,
 }
 
 impl Images {
     pub(crate) fn set_source(&mut self, source: Box<dyn ImageSource>) {
         self.source = Some(source);
         self.decoded.clear();
+        self.posters.clear();
+    }
+
+    /// Draws video `media`'s poster into `frame` (ADR-0044). Returns false
+    /// if it has none (or it can't be read).
+    pub(crate) fn draw_poster(
+        &mut self,
+        media: &MediaId,
+        frame: Frame,
+        corner_radius: u32,
+        placement: Placement,
+        mask: Option<&tiny_skia::Mask>,
+        pixmap: &mut tiny_skia::Pixmap,
+    ) -> bool {
+        let poster = match self.posters.get(media) {
+            Some(poster) => poster.clone(),
+            None => {
+                let Some(decoded) = self
+                    .source
+                    .as_ref()
+                    .and_then(|source| source.poster(media))
+                    .and_then(|stored| decode(&stored))
+                    .map(Arc::new)
+                else {
+                    return false;
+                };
+                if self.posters.len() >= MAX_KEPT {
+                    self.posters.clear();
+                }
+                self.posters.insert(media.clone(), decoded.clone());
+                decoded
+            }
+        };
+        draw_decoded(&poster, frame, corner_radius, placement, mask, pixmap);
+        true
     }
 
     /// Draws `image`'s picture into its frame. A picture that can't be
@@ -69,48 +113,13 @@ impl Images {
         let Some(decoded) = self.decoded(&image.image) else {
             return;
         };
-        let scale = placement.scale;
-        let left = placement.left + image.frame.x as f32 * scale;
-        let top = placement.top + image.frame.y as f32 * scale;
-        let width = image.frame.width as f32 * scale;
-        let height = image.frame.height as f32 * scale;
-        let radius = image.corner_radius as f32 * scale;
-        let Some(path) = rounded_rectangle(left, top, width, height, radius) else {
-            return;
-        };
-        let picture = match decoded.as_ref() {
-            Decoded::Raster(picture) => shrunk(picture, width, height),
-            Decoded::Svg(tree) => drawn_svg(tree, width, height),
-        };
-        let Some(picture) = picture else {
-            return;
-        };
-        let picture = picture.as_ref();
-        let transform = tiny_skia::Transform::from_row(
-            width / picture.width() as f32,
-            0.0,
-            0.0,
-            height / picture.height() as f32,
-            left,
-            top,
-        );
-        let paint = tiny_skia::Paint {
-            shader: tiny_skia::Pattern::new(
-                picture.as_ref(),
-                tiny_skia::SpreadMode::Pad,
-                tiny_skia::FilterQuality::Bicubic,
-                1.0,
-                transform,
-            ),
-            anti_alias: true,
-            ..tiny_skia::Paint::default()
-        };
-        pixmap.fill_path(
-            &path,
-            &paint,
-            tiny_skia::FillRule::Winding,
-            tiny_skia::Transform::identity(),
+        draw_decoded(
+            &decoded,
+            image.frame,
+            image.corner_radius,
+            placement,
             mask,
+            pixmap,
         );
     }
 
@@ -131,6 +140,60 @@ impl Images {
         self.decoded.insert(id.clone(), decoded.clone());
         decoded
     }
+}
+
+/// Draws a decoded picture stretched into `frame`, with rounded corners.
+fn draw_decoded(
+    decoded: &Decoded,
+    frame: Frame,
+    corner_radius: u32,
+    placement: Placement,
+    mask: Option<&tiny_skia::Mask>,
+    pixmap: &mut tiny_skia::Pixmap,
+) {
+    let scale = placement.scale;
+    let left = placement.left + frame.x as f32 * scale;
+    let top = placement.top + frame.y as f32 * scale;
+    let width = frame.width as f32 * scale;
+    let height = frame.height as f32 * scale;
+    let radius = corner_radius as f32 * scale;
+    let Some(path) = rounded_rectangle(left, top, width, height, radius) else {
+        return;
+    };
+    let picture = match decoded {
+        Decoded::Raster(picture) => shrunk(picture, width, height),
+        Decoded::Svg(tree) => drawn_svg(tree, width, height),
+    };
+    let Some(picture) = picture else {
+        return;
+    };
+    let picture = picture.as_ref();
+    let transform = tiny_skia::Transform::from_row(
+        width / picture.width() as f32,
+        0.0,
+        0.0,
+        height / picture.height() as f32,
+        left,
+        top,
+    );
+    let paint = tiny_skia::Paint {
+        shader: tiny_skia::Pattern::new(
+            picture.as_ref(),
+            tiny_skia::SpreadMode::Pad,
+            tiny_skia::FilterQuality::Bicubic,
+            1.0,
+            transform,
+        ),
+        anti_alias: true,
+        ..tiny_skia::Paint::default()
+    };
+    pixmap.fill_path(
+        &path,
+        &paint,
+        tiny_skia::FillRule::Winding,
+        tiny_skia::Transform::identity(),
+        mask,
+    );
 }
 
 /// Decodes a stored picture.
