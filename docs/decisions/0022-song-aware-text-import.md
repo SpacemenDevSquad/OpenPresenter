@@ -1,6 +1,6 @@
 # 0022 — A song-aware text import (SongSelect lyrics)
 
-- **Status:** Accepted
+- **Status:** Accepted (the Lines per slide setting is replaced by the import theme's box: ADR-0027)
 - **Date:** 2026-11-24
 - **Phase:** 7
 

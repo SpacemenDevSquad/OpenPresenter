@@ -236,6 +236,14 @@ pub struct TextStyle {
     /// Size the text automatically to fill the box: as large as it can be
     /// while still fitting.
     pub autosize: bool,
+    /// With Autosize: never smaller than this (slide pixels), even if the
+    /// text then doesn't fit (ADR-0028). `None`: no limit.
+    #[serde(default)]
+    pub autosize_min: Option<u32>,
+    /// With Autosize: never larger than this (slide pixels). `None`: no
+    /// limit.
+    #[serde(default)]
+    pub autosize_max: Option<u32>,
     /// Font weight, 100 (thin) to 900 (black); 400 is regular, 700 bold.
     pub weight: u16,
     /// Italic.
@@ -308,6 +316,8 @@ impl TextStyle {
             font_family: DEFAULT_FONT_FAMILY.to_string(),
             font_size: ((f64::from(size.height) * DEFAULT_FONT_FRACTION).round() as u32).max(1),
             autosize: false,
+            autosize_min: None,
+            autosize_max: None,
             weight: 400,
             italic: false,
             underline: false,
@@ -349,6 +359,42 @@ pub struct TextBox {
     /// (ADR-0017). Usually empty.
     #[serde(default)]
     pub spans: Vec<TextSpan>,
+    /// On a theme (ADR-0026): this box receives the text of imported
+    /// songs, this many lines per slide. `None` on every other box. At
+    /// most one box of a theme has it.
+    #[serde(default)]
+    pub import_lines: Option<u32>,
+    /// On a screen (ADR-0035): this box shows the text of a slide (the
+    /// live one, or the one before or after it) instead of its own.
+    #[serde(default)]
+    pub text_source: Option<TextSource>,
+    /// The element's class name, for macros to find it (ADR-0035). Empty
+    /// for none.
+    #[serde(default)]
+    pub class: String,
+}
+
+/// Which slide's text a screen's text box shows (ADR-0035): all the text
+/// on that slide, from every text box, one after another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TextSource {
+    /// The live slide.
+    CurrentSlide,
+    /// The slide before the live one (disabled slides are skipped).
+    PreviousSlide,
+    /// The slide after the live one (disabled slides are skipped).
+    NextSlide,
+}
+
+impl TextSource {
+    /// What the box shows in the editor, where there is no live slide.
+    pub fn placeholder(self) -> &'static str {
+        match self {
+            Self::CurrentSlide => "Current slide",
+            Self::PreviousSlide => "Previous slide",
+            Self::NextSlide => "Next slide",
+        }
+    }
 }
 
 impl TextBox {
@@ -372,6 +418,27 @@ impl TextBox {
             stroke_color: Color::WHITE,
             corner_radius: 0,
             spans: Vec::new(),
+            import_lines: None,
+            text_source: None,
+            class: String::new(),
+        }
+    }
+
+    /// What a theme's import box shows (ADR-0027): "Text" once per line it
+    /// holds, so it can be styled and sized but not typed into.
+    pub fn import_placeholder(lines: u32) -> String {
+        vec!["Text"; lines.max(1) as usize].join("\n")
+    }
+
+    /// Makes this box a theme's import box holding `lines` lines (showing
+    /// its placeholder), or with `None` an ordinary box again (keeping the
+    /// placeholder text, which can then be edited).
+    pub fn set_import_lines(&mut self, lines: Option<u32>) {
+        self.import_lines = lines;
+        if let Some(lines) = lines {
+            self.text = Self::import_placeholder(lines);
+            // The placeholder takes the box's own style.
+            self.spans.clear();
         }
     }
 
@@ -646,6 +713,9 @@ pub struct Rectangle {
     pub stroke_color: Color,
     /// Corner radius in slide pixels; 0 for square corners.
     pub corner_radius: u32,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    #[serde(default)]
+    pub class: String,
 }
 
 impl Rectangle {
@@ -659,6 +729,171 @@ impl Rectangle {
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,
             corner_radius: 0,
+            class: String::new(),
+        }
+    }
+}
+
+/// An ellipse on a slide: the editor's "Circle". New ones are perfect
+/// circles; stretched, they become ovals filling their frame.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Ellipse {
+    /// The box the ellipse fills.
+    pub frame: Frame,
+    /// Fill color (fully transparent for no fill).
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline. The outline is
+    /// drawn inside the frame.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline color.
+    pub stroke_color: Color,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    #[serde(default)]
+    pub class: String,
+}
+
+impl Ellipse {
+    /// A new circle in the middle of a slide of `size`, 30% of the slide's
+    /// height across, filled with the logo blue, no outline.
+    pub fn new_on(size: SlideSize) -> Self {
+        let across = size.height * 3 / 10;
+        Self {
+            frame: Frame::centered(size, across, across),
+            fill: Color::rgb(0x3B, 0x6B, 0xFF),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            class: String::new(),
+        }
+    }
+}
+
+/// An image's name: a fingerprint of its stored bytes, as 32 hexadecimal
+/// digits (ADR-0023). The same picture added twice has the same name, so
+/// it is stored once. Slides refer to images by name; the bytes live in
+/// the library database and inside presentation, deck and library files.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct ImageId(String);
+
+impl ImageId {
+    /// The name of an image stored as `bytes`: their 128-bit FNV-1a hash.
+    /// Not a security check, only a name: two different pictures getting
+    /// the same name by chance is practically impossible.
+    pub fn of(bytes: &[u8]) -> Self {
+        const OFFSET: u128 = 0x6c62272e07bb014262b821756295c58d;
+        const PRIME: u128 = 0x0000000001000000000000000000013b;
+        let hash = bytes.iter().fold(OFFSET, |hash, byte| {
+            (hash ^ u128::from(*byte)).wrapping_mul(PRIME)
+        });
+        Self(format!("{hash:032x}"))
+    }
+
+    /// A name read back from storage; `None` unless it is 32 hexadecimal
+    /// digits.
+    pub fn from_hex(text: &str) -> Option<Self> {
+        (text.len() == 32 && text.chars().all(|c| c.is_ascii_hexdigit()))
+            .then(|| Self(text.to_ascii_lowercase()))
+    }
+
+    /// The name as text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// How an image is stored (ADR-0023): every picture is converted to one of
+/// these when it is added.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ImageKind {
+    /// A still picture (photos and everything else), as WebP.
+    WebP,
+    /// An animated GIF, kept as a GIF (shown still until Phase 9).
+    Gif,
+    /// A drawing, kept as SVG.
+    Svg,
+}
+
+/// A stored image: its bytes and what they are.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredImage {
+    /// Its name ([`ImageId::of`] its bytes).
+    pub id: ImageId,
+    /// What the bytes are.
+    pub kind: ImageKind,
+    /// Width in pixels (an SVG's own size).
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+    /// The file's bytes.
+    pub bytes: Vec<u8>,
+}
+
+/// A picture on a slide (ADR-0023), stretched to its frame. It has a
+/// background and outline like the other elements.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ImageBox {
+    /// Where the picture is.
+    pub frame: Frame,
+    /// Which picture.
+    pub image: ImageId,
+    /// Background color behind see-through parts (fully transparent for
+    /// none).
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline color.
+    pub stroke_color: Color,
+    /// Corner radius in slide pixels: rounds the picture's corners too.
+    pub corner_radius: u32,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    #[serde(default)]
+    pub class: String,
+}
+
+impl ImageBox {
+    /// A picture of `width` x `height` pixels, centered on a slide of
+    /// `size` and as large as fits in 60% of it, keeping its shape.
+    pub fn new_on(size: SlideSize, image: ImageId, width: u32, height: u32) -> Self {
+        let (width, height) = (f64::from(width.max(1)), f64::from(height.max(1)));
+        let scale =
+            (f64::from(size.width) * 0.6 / width).min(f64::from(size.height) * 0.6 / height);
+        Self {
+            frame: Frame::centered(
+                size,
+                ((width * scale).round() as u32).max(1),
+                ((height * scale).round() as u32).max(1),
+            ),
+            image,
+            fill: Color::transparent(),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            corner_radius: 0,
+            class: String::new(),
+        }
+    }
+
+    /// A picture filling a whole slide of `size` (a PowerPoint slide,
+    /// ADR-0030).
+    pub fn filling(size: SlideSize, image: ImageId) -> Self {
+        Self {
+            frame: Frame {
+                x: 0,
+                y: 0,
+                width: size.width,
+                height: size.height,
+            },
+            image,
+            fill: Color::transparent(),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            corner_radius: 0,
+            class: String::new(),
         }
     }
 }
@@ -685,6 +920,10 @@ pub enum Element {
     Text(TextBox),
     /// A rectangle.
     Rectangle(Rectangle),
+    /// A picture (ADR-0023).
+    Image(ImageBox),
+    /// An ellipse (the editor's "Circle").
+    Ellipse(Ellipse),
 }
 
 impl Element {
@@ -693,6 +932,8 @@ impl Element {
         match self {
             Self::Text(text_box) => &text_box.frame,
             Self::Rectangle(rectangle) => &rectangle.frame,
+            Self::Image(image) => &image.frame,
+            Self::Ellipse(ellipse) => &ellipse.frame,
         }
     }
 
@@ -701,6 +942,8 @@ impl Element {
         match self {
             Self::Text(text_box) => &mut text_box.frame,
             Self::Rectangle(rectangle) => &mut rectangle.frame,
+            Self::Image(image) => &mut image.frame,
+            Self::Ellipse(ellipse) => &mut ellipse.frame,
         }
     }
 
@@ -720,6 +963,20 @@ impl Element {
                 stroke_style: rectangle.stroke_style,
                 stroke_color: rectangle.stroke_color,
                 corner_radius: rectangle.corner_radius,
+            },
+            Self::Image(image) => Outline {
+                fill: image.fill,
+                stroke_width: image.stroke_width,
+                stroke_style: image.stroke_style,
+                stroke_color: image.stroke_color,
+                corner_radius: image.corner_radius,
+            },
+            Self::Ellipse(ellipse) => Outline {
+                fill: ellipse.fill,
+                stroke_width: ellipse.stroke_width,
+                stroke_style: ellipse.stroke_style,
+                stroke_color: ellipse.stroke_color,
+                corner_radius: 0,
             },
         }
     }
@@ -747,6 +1004,20 @@ impl Element {
                 rectangle.stroke_style = stroke_style;
                 rectangle.stroke_color = stroke_color;
                 rectangle.corner_radius = corner_radius;
+            }
+            Self::Image(image) => {
+                image.fill = fill;
+                image.stroke_width = stroke_width;
+                image.stroke_style = stroke_style;
+                image.stroke_color = stroke_color;
+                image.corner_radius = corner_radius;
+            }
+            // An ellipse has no corners.
+            Self::Ellipse(ellipse) => {
+                ellipse.fill = fill;
+                ellipse.stroke_width = stroke_width;
+                ellipse.stroke_style = stroke_style;
+                ellipse.stroke_color = stroke_color;
             }
         }
     }
@@ -780,14 +1051,66 @@ impl Element {
                 corner_radius: by(rectangle.corner_radius),
                 ..rectangle.clone()
             }),
+            Self::Image(image) => Self::Image(ImageBox {
+                frame: image.frame.scaled(scale_x, scale_y),
+                stroke_width: by(image.stroke_width),
+                corner_radius: by(image.corner_radius),
+                ..image.clone()
+            }),
+            Self::Ellipse(ellipse) => Self::Ellipse(Ellipse {
+                frame: ellipse.frame.scaled(scale_x, scale_y),
+                stroke_width: by(ellipse.stroke_width),
+                ..ellipse.clone()
+            }),
         }
     }
+
+    /// The element's class name (ADR-0035); empty for none.
+    pub fn class(&self) -> &str {
+        match self {
+            Self::Text(text_box) => &text_box.class,
+            Self::Rectangle(rectangle) => &rectangle.class,
+            Self::Image(image) => &image.class,
+            Self::Ellipse(ellipse) => &ellipse.class,
+        }
+    }
+
+    /// Changes the element's class name.
+    pub fn set_class(&mut self, class: String) {
+        match self {
+            Self::Text(text_box) => text_box.class = class,
+            Self::Rectangle(rectangle) => rectangle.class = class,
+            Self::Image(image) => image.class = class,
+            Self::Ellipse(ellipse) => ellipse.class = class,
+        }
+    }
+
+    /// The picture this element shows, if it is one.
+    pub fn image(&self) -> Option<&ImageId> {
+        match self {
+            Self::Image(image) => Some(&image.image),
+            Self::Text(_) | Self::Rectangle(_) | Self::Ellipse(_) => None,
+        }
+    }
+}
+
+/// Every picture used on `slides` (each once, in order of first use).
+pub fn images_used<'a>(slides: impl IntoIterator<Item = &'a Slide>) -> Vec<ImageId> {
+    let mut images: Vec<ImageId> = Vec::new();
+    for slide in slides {
+        for image in slide.elements.iter().filter_map(Element::image) {
+            if !images.contains(image) {
+                images.push(image.clone());
+            }
+        }
+    }
+    images
 }
 
 /// One slide: what is shown on screen at a time.
 ///
 /// A slide is a list of [`Element`]s on black, drawn in order: later
-/// elements are on top. Backgrounds, images and video come in later phases.
+/// elements are on top. Video comes in a later phase.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct Slide {
     /// The slide's elements, back to front.
@@ -860,7 +1183,7 @@ impl Slide {
     pub fn text_boxes(&self) -> impl Iterator<Item = &TextBox> {
         self.elements.iter().filter_map(|element| match element {
             Element::Text(text_box) => Some(text_box),
-            Element::Rectangle(_) => None,
+            Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) => None,
         })
     }
 
@@ -1018,6 +1341,141 @@ impl Presentation {
     pub fn slide_count(&self) -> usize {
         self.items.iter().map(|item| item.slides.len()).sum()
     }
+}
+
+/// A one-slide design made in the Overlays tab and kept in the library
+/// database: a [`Prop`] or a [`Theme`].
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Design {
+    /// The design's name, shown in its list.
+    pub name: String,
+    /// The size the design is made at.
+    pub slide_size: SlideSize,
+    /// The design itself.
+    pub slide: Slide,
+    /// On a screen (ADR-0035): the live slide isn't shown on displays
+    /// using it, only the screen's own elements (on black), such as the
+    /// lyrics alone for a band's confidence monitor.
+    #[serde(default)]
+    pub hide_slide: bool,
+    /// On a screen (ADR-0036): displays using it fade this long (in
+    /// milliseconds) instead of the deck's fade time. `None`: the deck's.
+    #[serde(default)]
+    pub fade_ms: Option<u32>,
+}
+
+impl Design {
+    /// The text box imported text goes into, and how many lines it holds
+    /// (ADR-0026). `None` if no box is set to receive it.
+    pub fn import_box(&self) -> Option<(usize, u32)> {
+        self.slide
+            .elements
+            .iter()
+            .enumerate()
+            .find_map(|(index, element)| match element {
+                Element::Text(text_box) => Some((index, text_box.import_lines?)),
+                _ => None,
+            })
+    }
+
+    /// A copy of the design's slide with `text` in its import box, styled
+    /// as that box is (ADR-0026). `None` if it has no import box.
+    pub fn slide_with_text(&self, text: &str) -> Option<Slide> {
+        let (index, _) = self.import_box()?;
+        let mut slide = self.slide.clone();
+        if let Some(Element::Text(text_box)) = slide.elements.get_mut(index) {
+            text_box.text = text.to_string();
+            // The box's own style applies to all of the new text.
+            text_box.spans.clear();
+            text_box.import_lines = None;
+        }
+        Some(slide)
+    }
+
+    /// `slide` in this theme's look, for a deck of `size` (ADR-0026,
+    /// ADR-0029): a copy of the theme, scaled to `size` if its shape
+    /// differs, with the slide's text in the import box. The slide's label
+    /// and whether it is disabled are kept; its other elements are not.
+    /// `None` if the theme has no import box.
+    pub fn applied_to(&self, slide: &Slide, size: SlideSize) -> Option<Slide> {
+        let mut themed = self.slide_with_text(&slide.text())?;
+        if self.slide_size != size {
+            themed = themed.scaled(self.slide_size, size);
+        }
+        themed.label = slide.label.clone();
+        themed.disabled = slide.disabled;
+        Some(themed)
+    }
+}
+
+/// A prop (ADR-0024): a ready-made overlay, such as a logo or a lower
+/// third, shown over whatever is on screen.
+pub type Prop = Design;
+
+/// A screen (ADR-0034): a look for what a display shows, chosen per
+/// display in Settings → Displays. For now a design like a prop; what it
+/// does to the output comes later.
+pub type Screen = Design;
+
+/// A theme (ADR-0025): how imported songs and PowerPoints will look. For
+/// now a design like a prop; what imports take from it comes later.
+pub type Theme = Design;
+
+impl Design {
+    /// A new, empty design named `name`, 16:9.
+    pub fn new(name: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            slide_size: SlideSize::default(),
+            slide: Slide::default(),
+            hide_slide: false,
+            fade_ms: None,
+        }
+    }
+
+    /// What a display using this screen shows while slide `index` of
+    /// `slides` is live, for slides of `size` (ADR-0035): the live slide
+    /// (unless [`hide_slide`](Self::hide_slide)), with the screen's
+    /// elements on top, scaled to `size`. A text box with a
+    /// [`TextSource`] shows that slide's text in its own style (empty if
+    /// there is no such slide).
+    pub fn screen_view(&self, slides: &[Slide], index: usize, size: SlideSize) -> Slide {
+        let mut view = match slides.get(index) {
+            Some(live) if !self.hide_slide => live.clone(),
+            _ => Slide::default(),
+        };
+        let screen = if self.slide_size == size {
+            self.slide.clone()
+        } else {
+            self.slide.scaled(self.slide_size, size)
+        };
+        for mut element in screen.elements {
+            if let Element::Text(text_box) = &mut element
+                && let Some(source) = text_box.text_source
+            {
+                text_box.text = source_text(slides, index, source);
+                text_box.spans.clear();
+                text_box.text_source = None;
+            }
+            view.elements.push(element);
+        }
+        view
+    }
+}
+
+/// All the text of the slide `source` names, relative to slide `index`.
+/// Previous and next skip disabled slides, as the show does.
+fn source_text(slides: &[Slide], index: usize, source: TextSource) -> String {
+    let enabled = |position: &usize| slides.get(*position).is_some_and(|slide| !slide.disabled);
+    let found = match source {
+        TextSource::CurrentSlide => Some(index),
+        TextSource::PreviousSlide => (0..index).rev().find(enabled),
+        TextSource::NextSlide => (index + 1..slides.len()).find(enabled),
+    };
+    found
+        .and_then(|position| slides.get(position))
+        .map(Slide::text)
+        .unwrap_or_default()
 }
 
 /// A deck in the library (ADR-0008).
@@ -1211,6 +1669,160 @@ pub fn slides_from_text(text: &str, size: SlideSize) -> Vec<Slide> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A theme with a picture-like rectangle and an import box (the
+    /// second element) holding `lines` lines.
+    fn theme_with_import_box(lines: u32) -> Design {
+        let size = SlideSize::default();
+        let mut theme = Design::new("Worship");
+        theme
+            .slide
+            .elements
+            .push(Element::Rectangle(Rectangle::new_on(size)));
+        let mut text_box = TextBox::filling(size, "Sample lyrics");
+        text_box.style.color = Color::rgb(0xFF, 0xD7, 0x00);
+        text_box.spans.push(TextSpan {
+            start: 0,
+            end: 6,
+            italic: Some(true),
+            ..Default::default()
+        });
+        text_box.import_lines = Some(lines);
+        theme.slide.elements.push(Element::Text(text_box));
+        theme
+    }
+
+    #[test]
+    fn an_import_box_shows_text_once_per_line() {
+        let mut text_box = TextBox::filling(SlideSize::default(), "Hello");
+        text_box.spans.push(TextSpan {
+            start: 0,
+            end: 5,
+            weight: Some(700),
+            ..Default::default()
+        });
+        text_box.set_import_lines(Some(3));
+        assert_eq!(text_box.text, "Text\nText\nText");
+        assert!(text_box.spans.is_empty());
+        text_box.set_import_lines(Some(1));
+        assert_eq!(text_box.text, "Text");
+        text_box.set_import_lines(None);
+        assert_eq!(text_box.import_lines, None);
+        assert_eq!(text_box.text, "Text", "kept, to edit freely");
+    }
+
+    #[test]
+    fn a_theme_applied_to_a_slide_keeps_only_its_words() {
+        let theme = theme_with_import_box(2);
+        let mut slide = Slide::from_text("Line one\nLine two", SlideSize::default());
+        slide
+            .elements
+            .push(Element::Ellipse(Ellipse::new_on(SlideSize::default())));
+        slide.label = Some(SlideLabel {
+            name: "Chorus".into(),
+            color: SlideLabel::DEFAULT_COLOR,
+        });
+        slide.disabled = true;
+        let themed = theme
+            .applied_to(&slide, SlideSize::default())
+            .expect("themed");
+        assert_eq!(themed.text(), "Line one\nLine two");
+        assert!(
+            !themed
+                .elements
+                .iter()
+                .any(|element| matches!(element, Element::Ellipse(_))),
+            "the slide's other elements are gone"
+        );
+        assert!(
+            matches!(themed.elements[0], Element::Rectangle(_)),
+            "the theme's are there"
+        );
+        assert_eq!(themed.label, slide.label);
+        assert!(themed.disabled);
+        // A 4:3 deck: the 16:9 theme is scaled to fit.
+        let standard = theme
+            .applied_to(&slide, SlideSize::STANDARD)
+            .expect("themed");
+        assert_eq!(standard.elements[0].frame().width, 1440 * 2 / 5);
+    }
+
+    #[test]
+    fn a_screen_shows_the_live_slide_with_its_own_elements_on_top() {
+        let size = SlideSize::default();
+        let slides: Vec<Slide> = ["One\nlines", "Two", "Off", "Four"]
+            .iter()
+            .map(|text| {
+                let mut slide = Slide::from_text(*text, size);
+                slide
+                    .elements
+                    .push(Element::Rectangle(Rectangle::new_on(size)));
+                slide
+            })
+            .collect();
+        let mut slides = slides;
+        slides[2].disabled = true;
+        let mut screen = Design::new("Back");
+        for source in [
+            TextSource::PreviousSlide,
+            TextSource::CurrentSlide,
+            TextSource::NextSlide,
+        ] {
+            let mut text_box = TextBox::filling(size, "typed");
+            text_box.text_source = Some(source);
+            screen.slide.elements.push(Element::Text(text_box));
+        }
+        // Shown: the live slide's two elements, then the screen's three.
+        let view = screen.screen_view(&slides, 1, size);
+        assert_eq!(view.elements.len(), 5);
+        let texts: Vec<&str> = view
+            .text_boxes()
+            .map(|text_box| text_box.text.as_str())
+            .collect();
+        assert_eq!(
+            texts,
+            ["Two", "One\nlines", "Two", "Four"],
+            "next skips the disabled slide"
+        );
+        // Hidden: only the screen's elements; no slide before the first.
+        screen.hide_slide = true;
+        let view = screen.screen_view(&slides, 0, size);
+        let texts: Vec<&str> = view
+            .text_boxes()
+            .map(|text_box| text_box.text.as_str())
+            .collect();
+        assert_eq!(texts, ["", "One\nlines", "Two"]);
+        assert!(
+            view.text_boxes()
+                .all(|text_box| text_box.text_source.is_none())
+        );
+    }
+
+    #[test]
+    fn a_theme_finds_its_import_box() {
+        assert_eq!(theme_with_import_box(3).import_box(), Some((1, 3)));
+        assert_eq!(Design::new("Empty").import_box(), None);
+    }
+
+    #[test]
+    fn imported_text_takes_the_import_box_style() {
+        let theme = theme_with_import_box(2);
+        let slide = theme
+            .slide_with_text("Amazing grace\nHow sweet the sound")
+            .expect("has an import box");
+        assert_eq!(slide.elements.len(), 2, "the rest of the theme is kept");
+        let Element::Text(text_box) = &slide.elements[1] else {
+            panic!("the import box is a text box");
+        };
+        assert_eq!(text_box.text, "Amazing grace\nHow sweet the sound");
+        assert_eq!(text_box.style.color, Color::rgb(0xFF, 0xD7, 0x00));
+        assert!(
+            text_box.spans.is_empty(),
+            "the sample's styled parts are gone"
+        );
+        assert_eq!(text_box.import_lines, None, "slides aren't import boxes");
+        assert_eq!(Design::new("Empty").slide_with_text("words"), None);
+    }
 
     fn texts(input: &str) -> Vec<String> {
         slides_from_text(input, SlideSize::default())
@@ -1656,5 +2268,54 @@ mod tests {
         assert_eq!(sizes(0..3), [base]);
         assert_eq!(sizes(7..9), [30]);
         assert_eq!(sizes(8..8), [30], "an empty range: the style there");
+    }
+
+    #[test]
+    fn image_names_are_fingerprints_of_their_bytes() {
+        let name = ImageId::of(b"a picture");
+        assert_eq!(name, ImageId::of(b"a picture"));
+        assert_ne!(name, ImageId::of(b"another picture"));
+        assert_eq!(name.as_str().len(), 32);
+        assert_eq!(ImageId::from_hex(name.as_str()), Some(name.clone()));
+        assert_eq!(ImageId::from_hex("not a name"), None);
+        // The fingerprint never changes between versions (names are saved).
+        assert_eq!(
+            ImageId::of(b"").as_str(),
+            "6c62272e07bb014262b821756295c58d"
+        );
+    }
+
+    #[test]
+    fn new_pictures_fit_the_slide_and_keep_their_shape() {
+        let size = SlideSize::WIDESCREEN;
+        let image = ImageBox::new_on(size, ImageId::of(b"x"), 580, 580);
+        assert_eq!(image.frame.width, image.frame.height, "square stays square");
+        assert_eq!(image.frame.height, 648, "60% of the slide's height");
+        let wide = ImageBox::new_on(size, ImageId::of(b"x"), 4000, 1000);
+        assert_eq!(wide.frame.width, 1152, "60% of the slide's width");
+        assert_eq!(wide.frame.height, 288);
+    }
+
+    #[test]
+    fn the_pictures_used_are_listed_once() {
+        let picture = |name: &[u8]| {
+            Element::Image(ImageBox::new_on(
+                SlideSize::default(),
+                ImageId::of(name),
+                10,
+                10,
+            ))
+        };
+        let slides = [
+            Slide {
+                elements: vec![picture(b"a"), picture(b"b")],
+                ..Slide::default()
+            },
+            Slide {
+                elements: vec![picture(b"a")],
+                ..Slide::default()
+            },
+        ];
+        assert_eq!(images_used(&slides), [ImageId::of(b"a"), ImageId::of(b"b")]);
     }
 }

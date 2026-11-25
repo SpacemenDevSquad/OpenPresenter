@@ -1,10 +1,12 @@
 // OpenPresenter operator window (ADR-0005, ADR-0007, ADR-0008).
 //
-// Three tabs:
+// Four tabs:
 //   Show      the library sidebar (left, collapsible), slide previews (click
 //             or keys to go live), and a right sidebar with an output
 //             preview and a Macros area.
 //   Edit      the slide editor (editor.slint, ADR-0009).
+//   Overlays  props and themes, edited with the same slide editor
+//             (ADR-0024, ADR-0025; screens are coming soon).
 //   Settings  categories in a left sidebar: Displays (added displays, with
 //             "Add display…", a red ring on hover and a 15 s confirmation)
 //             and Library (categories, clear, export and import).
@@ -17,9 +19,9 @@ import { LibrarySidebar, LibraryRow, PlaylistRow } from "library.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
-import { SlideEditor, Editor, EditorElement, SelectionRect } from "editor.slint";
+import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData } from "editor.slint";
 
-export { LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect }
+export { LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData }
 
 export struct DisplayData {
     label: string,
@@ -29,6 +31,8 @@ export struct DisplayData {
     // False for an added display that isn't plugged in: shown in red with
     // a [DISCONNECTED] tag.
     connected: bool,
+    // Its screen (ADR-0034): an index into `screen-names` (0 Default).
+    screen: int,
 }
 
 export struct CategoryRow {
@@ -84,6 +88,9 @@ export component AppWindow inherits Window {
     in property <string> preview-label;
     in property <float> preview-aspect: 16 / 9;
     in property <[DisplayData]> added-displays;
+    // Settings → Displays: "Default", then every screen from the Overlays
+    // tab (ADR-0034).
+    in property <[string]> screen-names: ["Default"];
     in property <[DisplayData]> available-displays;
     // The display on trial (empty if none) and seconds left to confirm it.
     in property <string> trial-display;
@@ -106,8 +113,14 @@ export component AppWindow inherits Window {
     in-out property <string> deck-default-fade: "0.5";
     // Text imports (ADR-0022): the most lines per slide of a song section,
     // and whether songs start with a Title slide.
-    in-out property <string> deck-default-lines: "2";
     in-out property <bool> deck-default-title-slide: true;
+    // Settings → Deck: the app that draws PowerPoint slides (0 PowerPoint,
+    // 1 LibreOffice), and which are installed (ADR-0031).
+    in-out property <int> powerpoint-engine: 0;
+    // Its entries: the two apps, or "No target" first when neither is
+    // installed (ADR-0033).
+    in property <[string]> powerpoint-engines: ["PowerPoint", "LibreOffice"];
+    in property <string> powerpoint-engine-note;
     // The sidebar's tab: 0 Library, 1 Playlist, 2 Reflow.
     in-out property <int> sidebar-tab: 0;
     // The Playlist entry being renamed in place, or -1.
@@ -145,6 +158,27 @@ export component AppWindow inherits Window {
     in property <[string]> category-names;
     in-out property <string> category-choice;
     in-out property <string> new-category-name;
+    // Choose a theme for text files being imported (ADR-0026, ADR-0027):
+    // a dropdown ("No theme" first) and a preview of a middle slide.
+    // A slow import is running (PowerPoint, ADR-0032): a window with a
+    // spinner, what is being imported, and Cancel.
+    in property <bool> importing-open;
+    in property <string> importing-text;
+    callback importing-cancel();
+    in property <bool> theme-dialog-open;
+    // Its words: importing, or applying a theme to slides (ADR-0029).
+    in property <string> theme-dialog-title;
+    in property <string> theme-dialog-message;
+    // Shown in red when not empty.
+    in property <string> theme-dialog-warning;
+    in property <string> theme-dialog-ok;
+    in property <[string]> theme-names;
+    in-out property <int> theme-choice: 0;
+    in property <image> import-preview;
+    in property <bool> has-import-preview;
+    in property <string> import-preview-caption;
+    callback theme-choice-changed(int);
+    callback theme-dialog-answer(bool);
     // A deck with the same title exists.
     in property <bool> conflict-dialog-open;
     in property <string> conflict-title;
@@ -170,6 +204,7 @@ export component AppWindow inherits Window {
     // File → Import Playlist → ProPresenter Playlist… (ADR-0016).
     callback file-import-propresenter-folder();
     callback file-import-propresenter-songs();
+    callback file-import-powerpoint();
     callback file-import-propresenter-playlist();
     // File → Import to Library → OpenPresenter Deck… (ADR-0020).
     callback file-import-deck();
@@ -183,6 +218,7 @@ export component AppWindow inherits Window {
     callback show-paste();
     callback show-duplicate();
     callback show-delete();
+    callback show-select-all();
     callback next();
     callback previous();
     callback preview-previous();
@@ -191,6 +227,10 @@ export component AppWindow inherits Window {
     callback highlight-display(string);
     callback add-display(string);
     callback remove-display(string);
+    // A display's screen was chosen (an index into `screen-names`).
+    callback set-display-screen(string, int);
+    // The Settings → Displays page opened.
+    callback displays-settings-shown();
     callback keep-trial-display();
     callback revert-trial-display();
 
@@ -249,9 +289,10 @@ export component AppWindow inherits Window {
     callback set-default-deck-size(int);
     // Seconds typed into the default fade time.
     callback set-default-deck-fade(string);
-    callback set-default-lines-per-slide(string);
-    callback step-default-lines-per-slide(int);
     callback set-default-title-slide(bool);
+    callback set-powerpoint-engine(int);
+    // The Settings → Deck page opened.
+    callback deck-settings-shown();
     callback playlist-rename(int, string);
     callback playlist-move(int, int);
     callback new-deck();
@@ -308,10 +349,9 @@ export component AppWindow inherits Window {
                     title: "ProPresenter Songs…";
                     activated => { root.file-import-propresenter-songs(); }
                 }
-                // Placeholder: this import comes in a later phase.
                 MenuItem {
-                    title: "PowerPoint… (coming soon)";
-                    enabled: false;
+                    title: "PowerPoint…";
+                    activated => { root.file-import-powerpoint(); }
                 }
             }
             Menu {
@@ -377,9 +417,14 @@ export component AppWindow inherits Window {
                 activated => { root.current-tab = 1; }
             }
             MenuItem {
-                title: "Settings";
+                title: "Overlays";
                 shortcut: @keys(Control + "3");
                 activated => { root.current-tab = 2; }
+            }
+            MenuItem {
+                title: "Settings";
+                shortcut: @keys(Control + "4");
+                activated => { root.current-tab = 3; }
             }
             MenuSeparator {}
             MenuItem {
@@ -418,7 +463,7 @@ export component AppWindow inherits Window {
             if (root.current-tab != 0 || root.add-dialog-open || root.trial-display != ""
                 || root.category-dialog-open || root.conflict-dialog-open
                 || root.confirm-dialog-open || root.name-dialog-open || root.divider-dialog-open
-                || root.label-dialog-open) {
+                || root.label-dialog-open || root.theme-dialog-open || root.importing-open) {
                 return reject;
             }
             // ⌘ on macOS, Ctrl elsewhere.
@@ -454,6 +499,10 @@ export component AppWindow inherits Window {
             }
             if (event.modifiers.control && (event.text == "d" || event.text == "D")) {
                 root.show-duplicate();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "a" || event.text == "A")) {
+                root.show-select-all();
                 return accept;
             }
             if (event.text == Key.Delete || event.text == Key.Backspace) {
@@ -499,9 +548,15 @@ export component AppWindow inherits Window {
                     }
                     TabButton {
                         width: 104px;
-                        text: "Settings";
+                        text: "Overlays";
                         active: root.current-tab == 2;
                         clicked => { root.current-tab = 2; }
+                    }
+                    TabButton {
+                        width: 104px;
+                        text: "Settings";
+                        active: root.current-tab == 3;
+                        clicked => { root.current-tab = 3; }
                     }
                 }
                 HorizontalLayout {
@@ -896,8 +951,13 @@ export component AppWindow inherits Window {
                 items: root.items;
             }
 
+            // ----- Overlays (ADR-0024, ADR-0025) -----
+            if root.current-tab == 2: SlideEditor {
+                overlays-mode: true;
+            }
+
             // ----- Settings -----
-            if root.current-tab == 2: HorizontalLayout {
+            if root.current-tab == 3: HorizontalLayout {
                 // category sidebar (left)
                 Rectangle {
                     width: 200px;
@@ -929,6 +989,7 @@ export component AppWindow inherits Window {
                     padding: 22px;
                     spacing: 8px;
                     alignment: start;
+                    init => { root.displays-settings-shown(); }
                     HorizontalLayout {
                         Text {
                             text: "Displays";
@@ -990,6 +1051,24 @@ export component AppWindow inherits Window {
                                 }
                             }
                             Rectangle { horizontal-stretch: 1; }
+                            // Its look: the default, or a screen (ADR-0034).
+                            VerticalLayout {
+                                alignment: center;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text {
+                                        text: "Screen";
+                                        color: Theme.muted-text;
+                                        vertical-alignment: center;
+                                    }
+                                    ComboBox {
+                                        width: 170px;
+                                        model: root.screen-names;
+                                        current-index: display.screen;
+                                        selected => { root.set-display-screen(display.label, self.current-index); }
+                                    }
+                                }
+                            }
                             ThemeButton {
                                 text: "Remove";
                                 clicked => { root.remove-display(display.label); }
@@ -1005,6 +1084,7 @@ export component AppWindow inherits Window {
                     padding: 22px;
                     spacing: 10px;
                     alignment: start;
+                    init => { root.deck-settings-shown(); }
                     Text {
                         text: "Deck";
                         font-size: 18px;
@@ -1071,35 +1151,50 @@ export component AppWindow inherits Window {
                         color: Theme.muted-text;
                         wrap: word-wrap;
                     }
-                    HorizontalLayout {
-                        spacing: 12px;
-                        alignment: start;
-                        Text {
-                            text: "Lines per slide";
-                            color: Theme.text;
-                            vertical-alignment: center;
-                            width: 120px;
-                        }
-                        NumberField {
-                            width: 100px;
-                            text <=> root.deck-default-lines;
-                            apply(text) => { root.set-default-lines-per-slide(text); }
-                            step(step) => { root.step-default-lines-per-slide(step); }
-                        }
-                        Text {
-                            text: "at most (1 to 8); a section is split evenly";
-                            color: Theme.muted-text;
-                            vertical-alignment: center;
-                        }
+                    Text {
+                        text: "How many lines go on each slide is set by the theme you pick when importing (a theme's text box that receives imported text). Without a theme, slides get 2 lines.";
+                        color: Theme.muted-text;
+                        wrap: word-wrap;
                     }
                     HorizontalLayout {
                         spacing: 12px;
                         alignment: start;
-                        Rectangle { width: 120px; }
                         CheckBox {
                             text: "Start songs with a Title slide (title, authors, CCLI numbers)";
                             checked <=> root.deck-default-title-slide;
                             toggled => { root.set-default-title-slide(self.checked); }
+                        }
+                    }
+                    Rectangle { height: 10px; }
+                    Text {
+                        text: "PowerPoint imports";
+                        font-weight: 700;
+                        color: Theme.text;
+                    }
+                    Text {
+                        text: "Each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice. Only an installed app can be chosen.";
+                        color: Theme.muted-text;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        Text {
+                            text: "Drawn by";
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            width: 120px;
+                        }
+                        ComboBox {
+                            width: 180px;
+                            model: root.powerpoint-engines;
+                            current-index <=> root.powerpoint-engine;
+                            selected => { root.set-powerpoint-engine(self.current-index); }
+                        }
+                        Text {
+                            text: root.powerpoint-engine-note;
+                            color: Theme.muted-text;
+                            vertical-alignment: center;
                         }
                     }
                 }
@@ -1313,6 +1408,95 @@ export component AppWindow inherits Window {
                     text: root.category-dialog-ok;
                     primary: true;
                     clicked => { root.category-dialog-answer(true); }
+                }
+            }
+        }
+
+        // ----- a slow import is running (ADR-0032) -----
+        if root.importing-open: Dialog {
+            card-width: 360px;
+            HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+                // A spinning arc: it only animates while this is open.
+                Path {
+                    width: 28px;
+                    height: 28px;
+                    viewbox-width: 28;
+                    viewbox-height: 28;
+                    commands: "M 14 3 A 11 11 0 1 1 3 14";
+                    stroke: Theme.accent-violet;
+                    stroke-width: 3px;
+                    fill: transparent;
+                    transform-origin: { x: self.width / 2, y: self.height / 2 };
+                    transform-rotation: Math.mod(animation-tick() / 1ms * 0.36, 360) * 1deg;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    DialogTitle { text: "Importing…"; }
+                }
+            }
+            DialogText { text: root.importing-text; }
+            HorizontalLayout {
+                alignment: end;
+                ThemeButton {
+                    text: "Cancel";
+                    clicked => { root.importing-cancel(); }
+                }
+            }
+        }
+
+        // ----- theme for a text import (ADR-0026) -----
+        if root.theme-dialog-open: Dialog {
+            card-width: 520px;
+            DialogTitle { text: root.theme-dialog-title; }
+            DialogText { text: root.theme-dialog-message; }
+            if root.theme-dialog-warning != "": Text {
+                text: root.theme-dialog-warning;
+                color: Theme.live;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+            ComboBox {
+                model: root.theme-names;
+                current-index <=> root.theme-choice;
+                selected => { root.theme-choice-changed(self.current-index); }
+            }
+            // A middle slide of the (first) song, as it will look.
+            Rectangle {
+                height: self.width * 9 / 16;
+                background: black;
+                border-radius: 5px;
+                border-width: 1px;
+                border-color: Theme.line;
+                clip: true;
+                if root.has-import-preview: Image {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    height: parent.height - 2px;
+                    source: root.import-preview;
+                    image-fit: contain;
+                }
+            }
+            Text {
+                text: root.import-preview-caption;
+                color: Theme.muted-text;
+                font-size: 11px;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                ThemeButton {
+                    text: "Cancel";
+                    clicked => { root.theme-dialog-answer(false); }
+                }
+                ThemeButton {
+                    text: root.theme-dialog-ok;
+                    primary: true;
+                    clicked => { root.theme-dialog-answer(true); }
                 }
             }
         }

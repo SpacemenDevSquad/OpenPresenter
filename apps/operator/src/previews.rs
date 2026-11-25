@@ -33,6 +33,27 @@ pub enum Purpose {
         /// Increases with every request.
         serial: u64,
     },
+    /// The theme dialog's preview of an import (ADR-0027). Only the
+    /// newest request matters.
+    ImportPreview {
+        /// Increases with every request.
+        serial: u64,
+    },
+    /// A prop's or theme's image in the Overlays tab's list.
+    Design {
+        /// The list's version (images of older lists are ignored).
+        version: u64,
+        /// The design's place in the list.
+        index: usize,
+    },
+    /// One element of the editor's slide drawn alone (transparent around
+    /// it), which the editor moves while the element is dragged.
+    Sprite {
+        /// The drag it is for.
+        drag: u64,
+        /// The element.
+        index: usize,
+    },
 }
 
 /// A drawing job.
@@ -85,6 +106,7 @@ impl Previews {
             .name("previews".into())
             .spawn(move || {
                 let mut renderer = SlideRenderer::new();
+                renderer.set_image_source(database_images());
                 let mut queues = Queues::default();
                 loop {
                     // Wait for work only when there's none queued.
@@ -105,7 +127,15 @@ impl Previews {
                     {
                         continue;
                     }
-                    let drawn = renderer.render(&job.slide, job.slide_size, job.width, job.height);
+                    let drawn = match job.purpose {
+                        Purpose::Sprite { index, .. } => match job.slide.elements.get(index) {
+                            Some(element) => {
+                                renderer.render_element(element, job.width, job.height)
+                            }
+                            None => continue,
+                        },
+                        _ => renderer.render(&job.slide, job.slide_size, job.width, job.height),
+                    };
                     let geometry =
                         job.caret_box
                             .and_then(|index| match job.slide.elements.get(index) {
@@ -152,11 +182,15 @@ struct Queues {
     thumbnails: VecDeque<Job>,
     preview: Option<Job>,
     editor: Option<Job>,
+    sprites: VecDeque<Job>,
 }
 
 impl Queues {
     fn is_empty(&self) -> bool {
-        self.thumbnails.is_empty() && self.preview.is_none() && self.editor.is_none()
+        self.thumbnails.is_empty()
+            && self.preview.is_none()
+            && self.editor.is_none()
+            && self.sprites.is_empty()
     }
 
     fn add(&mut self, job: Job) {
@@ -164,18 +198,40 @@ impl Queues {
             // A newer image replaces an older one that wasn't drawn yet.
             Purpose::OutputPreview { .. } => self.preview = Some(job),
             Purpose::Editor { .. } => self.editor = Some(job),
-            Purpose::Thumbnail { .. } => self.thumbnails.push_back(job),
+            Purpose::Thumbnail { .. } | Purpose::Design { .. } | Purpose::ImportPreview { .. } => {
+                self.thumbnails.push_back(job)
+            }
+            Purpose::Sprite { .. } => self.sprites.push_back(job),
         }
     }
 
-    /// The editor goes first (someone is typing or dragging), then the
-    /// output preview (it shows what's live), then thumbnails.
+    /// A dragged element's own image goes first (the mouse is moving it),
+    /// then the editor (someone is typing or dragging), then the output
+    /// preview (it shows what's live), then thumbnails.
     fn next(&mut self) -> Option<Job> {
-        self.editor
-            .take()
+        self.sprites
+            .pop_front()
+            .or_else(|| self.editor.take())
             .or_else(|| self.preview.take())
             .or_else(|| self.thumbnails.pop_front())
     }
+}
+
+/// Pictures for a renderer, read from the shared database (ADR-0023). The
+/// thread opens its own connection; a picture that can't be read is left
+/// off the slide (and logged by the renderer).
+fn database_images() -> Box<dyn slide_render::ImageSource> {
+    let database = database::default_path()
+        .and_then(|path| database::Database::open(&path))
+        .inspect(|database| {
+            // The operator may be writing at that moment: wait a little.
+            if let Err(error) = database.set_busy_timeout(std::time::Duration::from_secs(2)) {
+                tracing::warn!(%error, "couldn't set the database's wait time");
+            }
+        })
+        .map_err(|error| tracing::warn!(%error, "pictures can't be read from the database"))
+        .ok();
+    Box::new(move |id: &model::ImageId| database.as_ref()?.image(id).ok().flatten())
 }
 
 #[cfg(test)]

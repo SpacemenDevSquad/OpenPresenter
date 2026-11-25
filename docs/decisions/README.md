@@ -41,4 +41,18 @@ Write an ADR when you:
 | [0019](0019-disabled-slides.md) | Disabled slides | Accepted |
 | [0020](0020-deck-files.md) | Deck files (.opd) | Accepted |
 | [0021](0021-shared-fonts-folder.md) | One shared fonts folder | Accepted |
-| [0022](0022-song-aware-text-import.md) | A song-aware text import (SongSelect lyrics) | Accepted |
+| [0022](0022-song-aware-text-import.md) | A song-aware text import (SongSelect lyrics) | Accepted (the Lines per slide setting is replaced by themes in 0027) |
+| [0023](0023-images.md) | Pictures: three stored kinds, kept in the database, cleaned up | Accepted |
+| [0024](0024-props.md) | Props: one-slide overlays edited in a Props tab, kept in the database | Accepted (the tab is renamed Overlays, and props share a type with themes, in 0025) |
+| [0025](0025-themes-and-the-overlays-tab.md) | Themes, made like props, and the Overlays tab | Accepted |
+| [0026](0026-theme-import-box.md) | A theme's import box, and importing songs with a theme | Accepted (refined by 0027) |
+| [0027](0027-theme-lines-and-import-preview.md) | The theme decides the lines; a locked import box; a previewed theme choice | Accepted |
+| [0028](0028-autosize-limits-and-copying-designs.md) | Autosize limits, one import box when pasting, and copying props and themes | Accepted |
+| [0029](0029-apply-theme-and-select-all.md) | Applying a theme to slides, and Select All | Accepted |
+| [0030](0030-powerpoint-import.md) | PowerPoint import: one picture per slide, drawn by PowerPoint or LibreOffice | Accepted (the app can be chosen: 0031) |
+| [0031](0031-powerpoint-engine-setting.md) | Choosing the app that draws PowerPoint slides | Accepted |
+| [0032](0032-powerpoint-sandbox-and-importing-window.md) | PowerPoint's sandbox on macOS, and an Importing window with Cancel | Accepted |
+| [0033](0033-only-installed-powerpoint-apps.md) | Only an installed app can be chosen to draw PowerPoint slides | Accepted |
+| [0034](0034-screens.md) | Screens: designs in the Overlays tab, chosen per display | Accepted (what they show: 0035) |
+| [0035](0035-what-a-screen-shows.md) | What a screen shows: Hide slide, slide text in text boxes, class names | Accepted (the Text field is now Content: 0036) |
+| [0036](0036-screen-fade-time.md) | A screen's own fade time | Accepted |

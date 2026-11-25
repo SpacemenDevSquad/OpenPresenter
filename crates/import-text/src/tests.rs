@@ -31,8 +31,8 @@ fn labels(item: &Item) -> Vec<String> {
 #[test]
 fn a_songselect_download_becomes_a_titled_deck_with_sections() {
     let item =
-        read_text_file(&fixture("amazing-grace-songselect.txt"), &options(2, true)).expect("reads");
-    assert_eq!(item.title, "Amazing Grace");
+        read_text_file(&fixture("morning-light-songselect.txt"), &options(2, true)).expect("reads");
+    assert_eq!(item.title, "Morning Light");
     // A title slide, then each 4-line verse as 2 slides of 2 lines.
     assert_eq!(
         labels(&item),
@@ -43,18 +43,18 @@ fn a_songselect_download_becomes_a_titled_deck_with_sections() {
     );
     assert_eq!(
         item.slides[0].text(),
-        "Amazing Grace\nJohn Newton\nCCLI #22025\nCCLI License #1234567"
+        "Morning Light\nSample Writer\nCCLI #1000001\nCCLI License #1234567"
     );
     assert_eq!(
         item.slides[1].text(),
-        "Amazing grace how sweet the sound\nThat saved a wretch like me"
+        "The morning light comes over the hill\nAnd every field is quiet and still"
     );
     assert_eq!(
         item.info,
         DeckInfo {
-            author: "John Newton".into(),
-            copyright: "Words: Public Domain".into(),
-            ccli_number: Some(22025),
+            author: "Sample Writer".into(),
+            copyright: "2026 OpenPresenter test song (made up for the tests)".into(),
+            ccli_number: Some(1000001),
         }
     );
     // The terms-of-use line isn't on any slide.
@@ -68,7 +68,7 @@ fn a_songselect_download_becomes_a_titled_deck_with_sections() {
 #[test]
 fn sections_take_turns_with_the_preset_colors() {
     let item =
-        read_text_file(&fixture("amazing-grace-songselect.txt"), &options(4, true)).expect("reads");
+        read_text_file(&fixture("morning-light-songselect.txt"), &options(4, true)).expect("reads");
     let colors: Vec<model::Color> = item
         .slides
         .iter()
@@ -81,11 +81,11 @@ fn sections_take_turns_with_the_preset_colors() {
 
 #[test]
 fn the_title_slide_can_be_left_out() {
-    let item = read_text_file(&fixture("amazing-grace-songselect.txt"), &options(4, false))
+    let item = read_text_file(&fixture("morning-light-songselect.txt"), &options(4, false))
         .expect("reads");
     assert_eq!(labels(&item), ["Verse 1", "Verse 2", "Verse 3", "Verse 4"]);
     // The details are still kept with the deck.
-    assert_eq!(item.info.ccli_number, Some(22025));
+    assert_eq!(item.info.ccli_number, Some(1000001));
 }
 
 #[test]

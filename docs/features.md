@@ -30,14 +30,14 @@ The core of the app: content on screens, smoothly.
 | ✅ | Hotplug: detect displays connecting/disconnecting and restore assignments | P2 |
 | ✅ | Remember display assignments between launches | P2 |
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0007) | P3 |
-| ✅ | Text styling per text box: font, size or Autosize (fill the box), color with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0009, ADR-0010, ADR-0013) | P4 |
+| ✅ | Text styling per text box: font, size or Autosize (fill the box, with optional Min and Max sizes, ADR-0028), color with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0009, ADR-0010, ADR-0013) | P4 |
 | ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans | P4 |
 | ✅ | An aspect ratio (16:9, 16:10, 4:3) and fade time per deck; other screen shapes get black bars (ADR-0013) | P4 |
 | ✅ | Settings → Deck: the aspect ratio and fade time new decks start with | P4 |
 | ⬜ | Text outline and shadow | P8 |
 | ⬜ | Embed system fonts in `.opp` files, so a presentation looks the same on another computer | Future |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |
-| ⬜ | Per-screen looks (e.g. the stage screen shows text only) | Future |
+| ✅ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0034); a screen can hide the slide, add its own elements, show the current, previous or next slide's text (ADR-0035) and use its own fade time (ADR-0036) | P8 |
 | ⬜ | Macros: user-programmed actions in the Show sidebar, including clear and black | P11 |
 | ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) | Future |
 | ⬜ | Alpha-keyed output for livestream lower thirds | Future |
@@ -48,8 +48,10 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature | Phase |
 |---|---|---|
-| ⬜ | Image backgrounds behind slides | P8 |
-| ⬜ | Solid color and gradient backgrounds | P8 |
+| ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and (on macOS) HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; unused ones removed (ADR-0023) | P8 |
+| ⬜ | Animated GIFs play on screen (shown still until then) | P9 |
+| ⬜ | HEIC pictures on Windows and Linux | Future |
+| ⬜ | Gradient backgrounds | Future |
 | ⬜ | Video playback (MP4/H.264, H.265, ProRes where the platform supports it) | P9 |
 | ⬜ | Hardware video decoding (VideoToolbox / D3D11 / VA-API) | P9 |
 | ⬜ | Looping video backgrounds behind lyrics | P9 |
@@ -57,7 +59,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Video transport: play, pause, scrub, loop, end behavior | P9 |
 | ⬜ | Audio from videos to a chosen output device | P9 |
 | ⬜ | Media bin: browse imported images and videos with thumbnails | P9 |
-| ⬜ | Audio-only playback (walk-in music) | Future |
+| ⬜ | Audio-only playback (walk-in music); details designed with the owner | P9 |
 | ⬜ | Live camera / capture card input | Future |
 
 ## 3. Deck library
@@ -86,6 +88,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Create a deck by pasting lyrics; blank lines split them into slides | Future |
 | ✅ | Slide editor (Edit tab): add elements (text boxes, rectangles), type on the slide, move, resize, restyle, reorder layers and delete them | P4 |
 | ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline color, corner radius | P4 |
+| ✅ | Circles (stretch into ovals): fill, outline width, solid/dashed/dotted outline, outline color | P8 |
 | ✅ | Select several elements (⌘-click or drag a box) to move them together and change their common settings | P4 |
 | ✅ | Color wheel with brightness and opacity, and hex codes (`#RRGGBB` / `#RRGGBBAA`) | P4 |
 | ✅ | Editing a library deck saves it to the library | P4 |
@@ -96,8 +99,10 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Label sections and reorder arrangements | Future |
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides | P4 |
-| ⬜ | Themes: reusable text style + background, applied per deck or slide | P8 |
-| ⬜ | More shapes (ellipse, line) and images on slides | Future |
+| ✅ | Import themes: the user designs how imported text slides look. Themes are made in the Overlays tab (ADR-0025), and `.txt` song imports can use one: its import box receives the lyrics (ADR-0026). Existing slides can be given a theme with Apply Theme… (ADR-0029). PowerPoint imports don't use themes (ADR-0030) | P8 |
+| 🚧 | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Overlays tab (ADR-0024); putting them on screen comes with macros | P8 / P11 |
+| ✅ | PowerPoint (`.pptx`, `.ppt`) import: each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice (chosen in Settings → Deck, ADR-0031), and the file becomes a library deck (ADR-0030) | P8 |
+| ⬜ | More shapes (ellipse, line) | Future |
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together | P5 |
 | ⬜ | Reflow editor (sidebar tab): edit a whole deck's text in one place | P10 |
 | ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; kept in library decks; operator window only (ADR-0015) | P5 |
@@ -116,6 +121,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Keyboard shortcuts for everything that matters live | P3 |
 | ✅ | Playlists / service order: decks and dividers in order (media items come with video) | P5 |
 | ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) | P3 |
+| ⬜ | Autosaving: the open playlist is saved automatically, and recovered after a crash; details designed with the owner | P9 |
 | ✅ | Move through a whole service with the keyboard alone; the Show grid follows the live slide | P5 |
 | ⬜ | Messages / announcements overlay | Future |
 | ⬜ | Countdown timers | Future |
@@ -134,7 +140,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Type on the styled text and style selected characters: font, size, weight, italic, underline, strikethrough, color; ⌘B/⌘I/⌘U (ADR-0018) | P6 |
 | ✅ | Song details on decks: author, copyright, CCLI number (Deck tab) | P6 |
 | ✅ | Import ProPresenter playlists (`.proplaylist`; headers become dividers) | P6 |
-| ✅ | Import song lyrics text, such as SongSelect lyric downloads: title, labeled sections split into slides (lines per slide setting), CCLI details, optional Title slide (ADR-0022) | P7 |
+| ✅ | Import song lyrics text, such as SongSelect lyric downloads: title, labeled sections split into slides (lines per slide from the import theme, ADR-0027), CCLI details, optional Title slide (ADR-0022) | P7 |
 | ⬜ | Import SongSelect ChordPro files (chords stripped for display, kept in the file) | Future |
 | ⬜ | Import SongSelect `.usr` files | Future |
 | ⬜ | Drag and drop files into the library to import them | P7 |

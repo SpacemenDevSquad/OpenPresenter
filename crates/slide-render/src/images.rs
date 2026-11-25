@@ -1,0 +1,227 @@
+//! Pictures on slides (ADR-0023): decoding stored WebP, GIF (its first
+//! frame, until video playback in Phase 9) and SVG pictures, and drawing
+//! them stretched to their frame, with rounded corners if asked.
+//!
+//! Pictures come from an [`ImageSource`] the program provides (the library
+//! database, or a file's own pictures). Decoded pictures are kept, so a
+//! picture used on many slides is decoded once.
+
+use crate::{Placement, rounded_rectangle};
+use model::{ImageBox, ImageId, ImageKind, StoredImage};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+/// Where a renderer gets pictures from.
+pub trait ImageSource: Send {
+    /// The stored picture named `id`, or `None` if it isn't there.
+    fn load(&self, id: &ImageId) -> Option<StoredImage>;
+}
+
+impl<F> ImageSource for F
+where
+    F: Fn(&ImageId) -> Option<StoredImage> + Send,
+{
+    fn load(&self, id: &ImageId) -> Option<StoredImage> {
+        self(id)
+    }
+}
+
+/// At most this many decoded pictures are kept; more empties the store
+/// (they are decoded again when needed). A slide rarely has more than a
+/// few, and a playlist's thumbnails are drawn one slide at a time.
+const MAX_KEPT: usize = 48;
+
+/// Below this many image pixels per picture pixel, a picture is shrunk
+/// smoothly first: drawing a 4K photo into a thumbnail directly would
+/// shimmer.
+const SHRINK_BELOW: f32 = 0.5;
+
+/// A decoded picture.
+enum Decoded {
+    /// Pixels, premultiplied RGBA.
+    Raster(tiny_skia::Pixmap),
+    /// A drawing, drawn at the size it is shown.
+    Svg(Box<resvg::usvg::Tree>),
+}
+
+/// The renderer's pictures.
+#[derive(Default)]
+pub(crate) struct Images {
+    source: Option<Box<dyn ImageSource>>,
+    decoded: HashMap<ImageId, Option<Arc<Decoded>>>,
+}
+
+impl Images {
+    pub(crate) fn set_source(&mut self, source: Box<dyn ImageSource>) {
+        self.source = Some(source);
+        self.decoded.clear();
+    }
+
+    /// Draws `image`'s picture into its frame. A picture that can't be
+    /// found or read is left out (and logged once).
+    pub(crate) fn draw(
+        &mut self,
+        image: &ImageBox,
+        placement: Placement,
+        mask: Option<&tiny_skia::Mask>,
+        pixmap: &mut tiny_skia::Pixmap,
+    ) {
+        let Some(decoded) = self.decoded(&image.image) else {
+            return;
+        };
+        let scale = placement.scale;
+        let left = placement.left + image.frame.x as f32 * scale;
+        let top = placement.top + image.frame.y as f32 * scale;
+        let width = image.frame.width as f32 * scale;
+        let height = image.frame.height as f32 * scale;
+        let radius = image.corner_radius as f32 * scale;
+        let Some(path) = rounded_rectangle(left, top, width, height, radius) else {
+            return;
+        };
+        let picture = match decoded.as_ref() {
+            Decoded::Raster(picture) => shrunk(picture, width, height),
+            Decoded::Svg(tree) => drawn_svg(tree, width, height),
+        };
+        let Some(picture) = picture else {
+            return;
+        };
+        let picture = picture.as_ref();
+        let transform = tiny_skia::Transform::from_row(
+            width / picture.width() as f32,
+            0.0,
+            0.0,
+            height / picture.height() as f32,
+            left,
+            top,
+        );
+        let paint = tiny_skia::Paint {
+            shader: tiny_skia::Pattern::new(
+                picture.as_ref(),
+                tiny_skia::SpreadMode::Pad,
+                tiny_skia::FilterQuality::Bicubic,
+                1.0,
+                transform,
+            ),
+            anti_alias: true,
+            ..tiny_skia::Paint::default()
+        };
+        pixmap.fill_path(
+            &path,
+            &paint,
+            tiny_skia::FillRule::Winding,
+            tiny_skia::Transform::identity(),
+            mask,
+        );
+    }
+
+    fn decoded(&mut self, id: &ImageId) -> Option<Arc<Decoded>> {
+        if let Some(found) = self.decoded.get(id) {
+            return found.clone();
+        }
+        if self.decoded.len() >= MAX_KEPT {
+            self.decoded.clear();
+        }
+        let decoded = match self.source.as_ref().and_then(|source| source.load(id)) {
+            Some(stored) => decode(&stored).map(Arc::new),
+            None => {
+                tracing::warn!(image = id.as_str(), "a picture on a slide wasn't found");
+                None
+            }
+        };
+        self.decoded.insert(id.clone(), decoded.clone());
+        decoded
+    }
+}
+
+/// Decodes a stored picture.
+fn decode(stored: &StoredImage) -> Option<Decoded> {
+    let raster = |format| {
+        let picture = image::load_from_memory_with_format(&stored.bytes, format)
+            .map_err(|error| tracing::warn!(%error, image = stored.id.as_str(), "couldn't read a picture"))
+            .ok()?
+            .into_rgba8();
+        let (width, height) = picture.dimensions();
+        let mut data = picture.into_raw();
+        premultiply(&mut data);
+        tiny_skia::Pixmap::from_vec(data, tiny_skia::IntSize::from_wh(width, height)?)
+            .map(Decoded::Raster)
+    };
+    match stored.kind {
+        ImageKind::WebP => raster(image::ImageFormat::WebP),
+        // The first frame, until Phase 9 plays animations.
+        ImageKind::Gif => raster(image::ImageFormat::Gif),
+        ImageKind::Svg => resvg::usvg::Tree::from_data(
+            &stored.bytes,
+            &resvg::usvg::Options::default(),
+        )
+        .map_err(
+            |error| tracing::warn!(%error, image = stored.id.as_str(), "couldn't read a drawing"),
+        )
+        .ok()
+        .map(|tree| Decoded::Svg(Box::new(tree))),
+    }
+}
+
+/// Straight RGBA to premultiplied, as tiny-skia stores pixels.
+fn premultiply(data: &mut [u8]) {
+    for pixel in data.as_chunks_mut::<4>().0 {
+        let alpha = u32::from(pixel[3]);
+        if alpha < 255 {
+            for channel in &mut pixel[..3] {
+                *channel = ((u32::from(*channel) * alpha + 127) / 255) as u8;
+            }
+        }
+    }
+}
+
+/// The picture to draw into a `width` x `height` box: itself, or smoothly
+/// shrunk when it is far larger than the box.
+fn shrunk(
+    picture: &tiny_skia::Pixmap,
+    width: f32,
+    height: f32,
+) -> Option<std::borrow::Cow<'_, tiny_skia::Pixmap>> {
+    let scale = (width / picture.width() as f32).max(height / picture.height() as f32);
+    if scale >= SHRINK_BELOW {
+        return Some(std::borrow::Cow::Borrowed(picture));
+    }
+    let target_width = (width.ceil() as u32).max(1);
+    let target_height = (height.ceil() as u32).max(1);
+    let source =
+        image::RgbaImage::from_raw(picture.width(), picture.height(), picture.data().to_vec())?;
+    // Premultiplied pixels shrink correctly with a plain filter.
+    let small = image::imageops::resize(
+        &source,
+        target_width,
+        target_height,
+        image::imageops::FilterType::Triangle,
+    );
+    tiny_skia::Pixmap::from_vec(
+        small.into_raw(),
+        tiny_skia::IntSize::from_wh(target_width, target_height)?,
+    )
+    .map(std::borrow::Cow::Owned)
+}
+
+/// A drawing drawn at `width` x `height` pixels.
+fn drawn_svg(
+    tree: &resvg::usvg::Tree,
+    width: f32,
+    height: f32,
+) -> Option<std::borrow::Cow<'static, tiny_skia::Pixmap>> {
+    let target_width = (width.ceil() as u32).max(1);
+    let target_height = (height.ceil() as u32).max(1);
+    // resvg has its own (older) tiny-skia; its pixels are laid out the same.
+    let mut drawn = resvg::tiny_skia::Pixmap::new(target_width, target_height)?;
+    let size = tree.size();
+    let transform = resvg::tiny_skia::Transform::from_scale(
+        target_width as f32 / size.width(),
+        target_height as f32 / size.height(),
+    );
+    resvg::render(tree, transform, &mut drawn.as_mut());
+    tiny_skia::Pixmap::from_vec(
+        drawn.take(),
+        tiny_skia::IntSize::from_wh(target_width, target_height)?,
+    )
+    .map(std::borrow::Cow::Owned)
+}

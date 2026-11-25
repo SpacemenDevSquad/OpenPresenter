@@ -24,7 +24,8 @@
 //!   style, centered top to bottom in its box; at a fixed size long lines wrap
 //!   and too much text overflows evenly above and below. A
 //!   [`Rectangle`](model::Rectangle) is filled, then outlined inside its
-//!   frame (solid, dashed or dotted, with rounded corners).
+//!   frame (solid, dashed or dotted, with rounded corners); an
+//!   [`Ellipse`](model::Ellipse) the same, as an oval filling its frame.
 //! - **Autosize:** the largest whole size at which the text fits its box,
 //!   preferring to keep typed lines unwrapped (ADR-0010).
 //! - **Fonts:** a set of OFL fonts ([`BUNDLED_FAMILIES`]) is read from one
@@ -44,10 +45,12 @@ use model::{
 };
 
 mod fonts;
+mod images;
 
 pub use fonts::{
     BUNDLED_FAMILIES, DEFAULT_FAMILY, bundled_font_files, bundled_fonts_dir, is_bundled,
 };
+pub use images::ImageSource;
 
 /// Autosize keeps typed lines unwrapped unless wrapping allows text more
 /// than twice as large.
@@ -147,6 +150,9 @@ pub struct SlideRenderer {
     /// True once system fonts have been loaded (they are loaded at most
     /// once, the first time a slide needs one).
     system_fonts_loaded: bool,
+    /// Pictures (ADR-0023): where they come from, and the ones already
+    /// decoded.
+    images: images::Images,
 }
 
 impl Default for SlideRenderer {
@@ -172,7 +178,14 @@ impl SlideRenderer {
         Self {
             font_system,
             system_fonts_loaded: !bundled,
+            images: images::Images::default(),
         }
+    }
+
+    /// Where pictures come from (the library database, a file's own
+    /// pictures…). Without one, pictures aren't drawn.
+    pub fn set_image_source(&mut self, source: Box<dyn ImageSource>) {
+        self.images.set_source(source);
     }
 
     /// Draws `slide`, designed at `slide_size`, into a `width` x `height`
@@ -184,9 +197,47 @@ impl SlideRenderer {
         width: u32,
         height: u32,
     ) -> Result<RenderedSlide, RenderError> {
+        self.render_on(slide, slide_size, width, height, true)
+    }
+
+    /// Draws one element alone, filling a `width` x `height` image, on a
+    /// transparent background. The slide editor moves this image while an
+    /// element is dragged, so it follows the mouse without redrawing the
+    /// slide.
+    pub fn render_element(
+        &mut self,
+        element: &Element,
+        width: u32,
+        height: u32,
+    ) -> Result<RenderedSlide, RenderError> {
+        let mut alone = element.clone();
+        let frame = alone.frame_mut();
+        frame.x = 0;
+        frame.y = 0;
+        let size = SlideSize {
+            width: frame.width.max(1),
+            height: frame.height.max(1),
+        };
+        let slide = Slide {
+            elements: vec![alone],
+            ..Slide::default()
+        };
+        self.render_on(&slide, size, width, height, false)
+    }
+
+    fn render_on(
+        &mut self,
+        slide: &Slide,
+        slide_size: SlideSize,
+        width: u32,
+        height: u32,
+        black: bool,
+    ) -> Result<RenderedSlide, RenderError> {
         let mut pixmap = tiny_skia::Pixmap::new(width, height)
             .ok_or(RenderError::InvalidSize { width, height })?;
-        pixmap.fill(tiny_skia::Color::BLACK);
+        if black {
+            pixmap.fill(tiny_skia::Color::BLACK);
+        }
 
         let placement = Placement::fit(slide_size, width, height);
         let slide_clip = Clip {
@@ -198,8 +249,40 @@ impl SlideRenderer {
         // Shapes are clipped to the slide with a mask, made only if needed.
         let mut shape_clip = None;
         for element in &slide.elements {
-            // Every element has a background and outline (often none).
+            // Every element has a background and outline (often none). A
+            // picture goes between them: on its background, under its
+            // outline.
             let outline = element.outline();
+            if let Element::Image(image) = element {
+                let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                let background = Outline {
+                    stroke_width: 0,
+                    ..outline
+                };
+                draw_outline(
+                    image.frame,
+                    background,
+                    false,
+                    placement,
+                    mask.as_ref(),
+                    &mut pixmap,
+                );
+                self.images
+                    .draw(image, placement, mask.as_ref(), &mut pixmap);
+                let line = Outline {
+                    fill: model::Color::transparent(),
+                    ..outline
+                };
+                draw_outline(
+                    image.frame,
+                    line,
+                    false,
+                    placement,
+                    mask.as_ref(),
+                    &mut pixmap,
+                );
+                continue;
+            }
             if outline.fill.alpha > 0
                 || (outline.stroke_width > 0 && outline.stroke_color.alpha > 0)
             {
@@ -207,6 +290,7 @@ impl SlideRenderer {
                 draw_outline(
                     *element.frame(),
                     outline,
+                    matches!(element, Element::Ellipse(_)),
                     placement,
                     mask.as_ref(),
                     &mut pixmap,
@@ -245,7 +329,7 @@ impl SlideRenderer {
                     size as u32
                 }
                 Element::Text(text_box) => text_box.style.font_size,
-                Element::Rectangle(_) => 0,
+                Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) => 0,
             })
             .collect()
     }
@@ -441,8 +525,44 @@ impl SlideRenderer {
         box_width: f32,
         box_height: f32,
     ) -> (f32, Buffer) {
-        // A line can't be taller than the box.
-        let max_size = ((box_height / LINE_HEIGHT_SCALE).floor() as u32).max(1);
+        // A line can't be taller than the box, nor larger than the box's
+        // largest size; nor smaller than its smallest (ADR-0028), even if
+        // the text then doesn't fit.
+        let style = &text_box.style;
+        let mut max_size = ((box_height / LINE_HEIGHT_SCALE).floor() as u32).max(1);
+        if let Some(largest) = style.autosize_max {
+            max_size = max_size.min(largest.max(1));
+        }
+        let min_size = style.autosize_min.unwrap_or(1).max(1);
+        if min_size >= max_size {
+            let size = min_size as f32;
+            return (
+                size,
+                self.layout(text_box, family, size, box_width, Wrap::Word),
+            );
+        }
+        let (size, buffer) =
+            self.autosize_within(text_box, family, box_width, box_height, max_size);
+        if size < min_size as f32 {
+            let size = min_size as f32;
+            return (
+                size,
+                self.layout(text_box, family, size, box_width, Wrap::Word),
+            );
+        }
+        (size, buffer)
+    }
+
+    /// The largest size in `1..=max_size` at which the text fits the box
+    /// (see [`Self::autosize`]).
+    fn autosize_within(
+        &mut self,
+        text_box: &TextBox,
+        family: &str,
+        box_width: f32,
+        box_height: f32,
+        max_size: u32,
+    ) -> (f32, Buffer) {
         let unwrapped =
             self.largest_fitting_size(text_box, family, box_width, box_height, max_size, false);
         let wrapped =
@@ -1021,10 +1141,12 @@ fn clip_mask(clip: Clip, width: u32, height: u32) -> Option<tiny_skia::Mask> {
     Some(mask)
 }
 
-/// Draws an element's background (fill), then its outline inside `frame`.
+/// Draws an element's background (fill), then its outline inside `frame`:
+/// a (rounded) box, or with `oval` an ellipse filling the frame.
 fn draw_outline(
     frame: model::Frame,
     outline: Outline,
+    oval: bool,
     placement: Placement,
     mask: Option<&tiny_skia::Mask>,
     pixmap: &mut tiny_skia::Pixmap,
@@ -1037,7 +1159,7 @@ fn draw_outline(
     let radius = outline.corner_radius as f32 * scale;
 
     if outline.fill.alpha > 0
-        && let Some(path) = rounded_rectangle(left, top, width, height, radius)
+        && let Some(path) = shape(left, top, width, height, radius, oval)
     {
         pixmap.fill_path(
             &path,
@@ -1055,12 +1177,13 @@ fn draw_outline(
     // The outline's center line runs half its width inside the frame, so
     // the whole outline stays inside.
     let half = stroke_width / 2.0;
-    let Some(path) = rounded_rectangle(
+    let Some(path) = shape(
         left + half,
         top + half,
         width - stroke_width,
         height - stroke_width,
         (radius - half).max(0.0),
+        oval,
     ) else {
         return;
     };
@@ -1089,6 +1212,25 @@ fn draw_outline(
         tiny_skia::Transform::identity(),
         mask,
     );
+}
+
+/// An ellipse filling the box (`oval`), or a box with corners rounded by
+/// `radius`. `None` if it has no area.
+fn shape(
+    left: f32,
+    top: f32,
+    width: f32,
+    height: f32,
+    radius: f32,
+    oval: bool,
+) -> Option<tiny_skia::Path> {
+    if !oval {
+        return rounded_rectangle(left, top, width, height, radius);
+    }
+    if width <= 0.0 || height <= 0.0 {
+        return None;
+    }
+    tiny_skia::PathBuilder::from_oval(tiny_skia::Rect::from_xywh(left, top, width, height)?)
 }
 
 /// A rectangle path with corners rounded by `radius` (limited to half the
@@ -1383,6 +1525,38 @@ mod tests {
                      I once was lost but now am found\nWas blind but now I see\n";
         let long = fitted_size(&verse.repeat(2));
         assert!(long < short / 3, "long {long}, short {short}");
+    }
+
+    #[test]
+    fn autosize_stays_between_its_smallest_and_largest_size() {
+        let fitted = |text: &str, min: Option<u32>, max: Option<u32>| {
+            let slide = styled(text, |style| {
+                style.autosize = true;
+                style.autosize_min = min;
+                style.autosize_max = max;
+            });
+            SlideRenderer::new().fitted_font_sizes(&slide)[0]
+        };
+        let short = fitted("Hi", None, None);
+        assert_eq!(fitted("Hi", None, Some(100)), 100, "capped by the largest");
+        assert_eq!(
+            fitted("Hi", Some(50), None),
+            short,
+            "the smallest doesn't shrink it"
+        );
+        let long = "Many words on many lines\n".repeat(40);
+        let free = fitted(&long, None, None);
+        assert!(free < 40, "{free}");
+        assert_eq!(
+            fitted(&long, Some(60), None),
+            60,
+            "never below the smallest"
+        );
+        assert_eq!(
+            fitted("Hi", Some(90), Some(80)),
+            90,
+            "the smallest wins a mix-up"
+        );
     }
 
     #[test]
@@ -1924,6 +2098,245 @@ mod tests {
         assert!(middle.caret(0).expect("a caret").1 > top_line);
     }
 
+    /// A stored WebP picture of `width` x `height` pixels in one color.
+    fn webp_picture(width: u32, height: u32, color: [u8; 4]) -> model::StoredImage {
+        let picture = image::RgbaImage::from_pixel(width, height, image::Rgba(color));
+        let mut bytes = Vec::new();
+        image::codecs::webp::WebPEncoder::new_lossless(&mut bytes)
+            .encode(&picture, width, height, image::ExtendedColorType::Rgba8)
+            .expect("encodes");
+        model::StoredImage {
+            id: model::ImageId::of(&bytes),
+            kind: model::ImageKind::WebP,
+            width,
+            height,
+            bytes,
+        }
+    }
+
+    /// Measures drawing a slide that a 4K photo fills, at 1920 × 1080: the
+    /// first time (the picture is decoded) and again (decoded already).
+    /// Slides are drawn ahead of time on a background thread, so this is
+    /// how far ahead a slide with a large picture must be prepared; the
+    /// crossfade itself only blends finished images. Run by hand, in a
+    /// release build, before tagging a phase:
+    /// `cargo test --release -p slide-render picture_slide_draw_time -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a measurement, run by hand before tagging"]
+    fn picture_slide_draw_time() {
+        let (width, height) = (3840, 2160);
+        // Photo-like: smooth colors with noise, so it doesn't compress away.
+        let photo = image::RgbaImage::from_fn(width, height, |x, y| {
+            let noise = ((x * 7919 + y * 104_729) % 23) as u8;
+            image::Rgba([
+                (x % 256) as u8 ^ noise,
+                (y % 256) as u8,
+                ((x + y) % 256) as u8,
+                255,
+            ])
+        });
+        let mut bytes = Vec::new();
+        image::codecs::webp::WebPEncoder::new_lossless(&mut bytes)
+            .encode(&photo, width, height, image::ExtendedColorType::Rgba8)
+            .expect("encodes");
+        let picture = model::StoredImage {
+            id: model::ImageId::of(&bytes),
+            kind: model::ImageKind::WebP,
+            width,
+            height,
+            bytes,
+        };
+        let slide = Slide {
+            elements: vec![Element::Image(model::ImageBox::filling(
+                SlideSize::WIDESCREEN,
+                picture.id.clone(),
+            ))],
+            ..Slide::default()
+        };
+        let mut renderer = SlideRenderer::new();
+        let pictures = [picture];
+        renderer.set_image_source(Box::new(move |id: &model::ImageId| {
+            pictures.iter().find(|picture| picture.id == *id).cloned()
+        }));
+        let timed = |renderer: &mut SlideRenderer| {
+            let started = std::time::Instant::now();
+            renderer
+                .render(&slide, SlideSize::WIDESCREEN, 1920, 1080)
+                .expect("draws");
+            started.elapsed()
+        };
+        let first = timed(&mut renderer);
+        let again = timed(&mut renderer);
+        eprintln!("4K photo slide at 1920x1080: first {first:?} (decoding), again {again:?}");
+    }
+
+    fn svg_picture() -> model::StoredImage {
+        let bytes = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#0000ff"/></svg>"##.to_vec();
+        model::StoredImage {
+            id: model::ImageId::of(&bytes),
+            kind: model::ImageKind::Svg,
+            width: 10,
+            height: 10,
+            bytes,
+        }
+    }
+
+    /// Draws `slide` with `pictures` available.
+    fn render_with(slide: &Slide, pictures: Vec<model::StoredImage>) -> RenderedSlide {
+        let mut renderer = SlideRenderer::new();
+        renderer.set_image_source(Box::new(move |id: &model::ImageId| {
+            pictures.iter().find(|picture| picture.id == *id).cloned()
+        }));
+        renderer
+            .render(slide, SIZE, WIDTH, HEIGHT)
+            .expect("valid size")
+    }
+
+    /// A slide with one picture filling its left half.
+    fn left_half(picture: &model::StoredImage, change: impl FnOnce(&mut model::ImageBox)) -> Slide {
+        let mut image = model::ImageBox::new_on(SIZE, picture.id.clone(), 10, 10);
+        image.frame = model::Frame {
+            x: 0,
+            y: 0,
+            width: SIZE.width / 2,
+            height: SIZE.height,
+        };
+        change(&mut image);
+        Slide {
+            elements: vec![Element::Image(image)],
+            ..Slide::default()
+        }
+    }
+
+    #[test]
+    fn an_element_can_be_drawn_alone_on_transparent() {
+        let mut rectangle = Rectangle::new_on(SIZE);
+        rectangle.fill = model::Color::rgb(255, 0, 0);
+        let image = SlideRenderer::new()
+            .render_element(&Element::Rectangle(rectangle), 40, 20)
+            .expect("draws");
+        assert_eq!((image.width, image.height), (40, 20));
+        assert_eq!(
+            pixel(&image, 20, 10),
+            [255, 0, 0, 255],
+            "it fills the image"
+        );
+        let mut outlined = Rectangle::new_on(SIZE);
+        outlined.fill = model::Color::transparent();
+        outlined.stroke_width = 100;
+        let image = SlideRenderer::new()
+            .render_element(&Element::Rectangle(outlined), 400, 300)
+            .expect("draws");
+        assert_eq!(
+            pixel(&image, 200, 150)[3],
+            0,
+            "transparent inside, not black"
+        );
+    }
+
+    #[test]
+    fn circles_fill_an_ellipse_inside_their_frame() {
+        let mut circle = model::Ellipse::new_on(SIZE);
+        circle.fill = model::Color::rgb(255, 0, 0);
+        let image = SlideRenderer::new()
+            .render_element(&Element::Ellipse(circle.clone()), 100, 100)
+            .expect("draws");
+        assert_eq!(
+            pixel(&image, 50, 50),
+            [255, 0, 0, 255],
+            "filled in the middle"
+        );
+        assert_eq!(
+            pixel(&image, 50, 2),
+            [255, 0, 0, 255],
+            "touches the top edge"
+        );
+        assert_eq!(pixel(&image, 3, 3)[3], 0, "the corners stay empty");
+        // An outline only: a ring.
+        circle.fill = model::Color::transparent();
+        circle.stroke_width = 10;
+        circle.stroke_color = model::Color::WHITE;
+        let image = SlideRenderer::new()
+            .render_element(&Element::Ellipse(circle), 100, 100)
+            .expect("draws");
+        assert_eq!(pixel(&image, 50, 50)[3], 0, "empty inside");
+        assert_eq!(pixel(&image, 3, 3)[3], 0, "empty outside");
+        assert_eq!(pixel(&image, 50, 1)[3], 255, "the ring at the edge");
+    }
+
+    #[test]
+    fn pictures_fill_their_frame() {
+        let red = webp_picture(4, 4, [255, 0, 0, 255]);
+        let image = render_with(&left_half(&red, |_| {}), vec![red]);
+        assert_eq!(pixel(&image, 10, 135), [255, 0, 0, 255]);
+        assert_eq!(pixel(&image, 230, 10), [255, 0, 0, 255]);
+        assert_eq!(
+            pixel(&image, 300, 135),
+            [0, 0, 0, 255],
+            "the right half is empty"
+        );
+    }
+
+    #[test]
+    fn drawings_are_drawn_at_their_size() {
+        let blue = svg_picture();
+        let image = render_with(&left_half(&blue, |_| {}), vec![blue]);
+        assert_eq!(pixel(&image, 120, 135), [0, 0, 255, 255]);
+    }
+
+    #[test]
+    fn a_missing_picture_draws_nothing() {
+        let red = webp_picture(4, 4, [255, 0, 0, 255]);
+        let image = render_with(&left_half(&red, |_| {}), Vec::new());
+        assert_eq!(lit(&image).count(), 0);
+    }
+
+    #[test]
+    fn rounded_corners_cut_the_picture_and_outlines_go_on_top() {
+        let red = webp_picture(4, 4, [255, 0, 0, 255]);
+        let slide = left_half(&red, |image| {
+            image.corner_radius = 200;
+            image.stroke_width = 40;
+            image.stroke_color = model::Color::rgb(0, 255, 0);
+        });
+        let image = render_with(&slide, vec![red]);
+        assert_eq!(pixel(&image, 0, 0), [0, 0, 0, 255], "the corner is cut");
+        assert_eq!(
+            pixel(&image, 2, 135),
+            [0, 255, 0, 255],
+            "the outline is on top"
+        );
+        assert_eq!(pixel(&image, 120, 135), [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn large_pictures_are_shrunk_smoothly() {
+        // A fine checkerboard drawn far smaller than it is averages to gray
+        // instead of shimmering.
+        let mut picture = image::RgbaImage::new(1200, 1200);
+        for (x, y, pixel) in picture.enumerate_pixels_mut() {
+            *pixel = if (x + y) % 2 == 0 {
+                image::Rgba([255, 255, 255, 255])
+            } else {
+                image::Rgba([0, 0, 0, 255])
+            };
+        }
+        let mut bytes = Vec::new();
+        image::codecs::webp::WebPEncoder::new_lossless(&mut bytes)
+            .encode(&picture, 1200, 1200, image::ExtendedColorType::Rgba8)
+            .expect("encodes");
+        let stored = model::StoredImage {
+            id: model::ImageId::of(&bytes),
+            kind: model::ImageKind::WebP,
+            width: 1200,
+            height: 1200,
+            bytes,
+        };
+        let image = render_with(&left_half(&stored, |_| {}), vec![stored]);
+        let [red, ..] = pixel(&image, 120, 135);
+        assert!((90..=165).contains(&red), "gray, not black or white: {red}");
+    }
+
     #[test]
     fn snapshot_autosize_verse() {
         insta::assert_binary_snapshot!(
@@ -1962,6 +2375,7 @@ mod tests {
             stroke_style: StrokeStyle::Dashed,
             stroke_color: model::Color::rgb(0x8B, 0x5C, 0xF6),
             corner_radius: 60,
+            class: String::new(),
         }));
         let mut title = TextBox {
             frame: Frame {
@@ -2008,6 +2422,7 @@ mod tests {
             stroke_style: StrokeStyle::Dotted,
             stroke_color: model::Color::WHITE,
             corner_radius: 30,
+            class: String::new(),
         }));
         let image = SlideRenderer::new()
             .render(&slide, size, WIDTH, HEIGHT)

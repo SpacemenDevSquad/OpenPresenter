@@ -15,12 +15,13 @@ use super::{Controller, THUMBNAIL_SIZE, to_slint_image};
 use crate::previews::{self, Drawn, Purpose};
 use crate::{Editor, EditorElement};
 use model::{
-    Color, Element, Outline, Rectangle, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox,
-    TextStyle, VerticalAlignment,
+    Color, Element, Ellipse, Outline, Rectangle, Slide, SlideSize, StrokeStyle, TextAlignment,
+    TextBox, TextStyle, VerticalAlignment,
 };
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
 
+mod dragging;
 mod typing;
 
 /// The smallest an element can be resized to, in slide pixels.
@@ -82,6 +83,13 @@ pub(super) struct EditorState {
     /// The library deck being edited (`None`: the presentation). When this
     /// changes, editing starts again at the first slide.
     source: Option<database::DeckId>,
+    /// True since the Overlays tab was opened (until the Edit tab is): the
+    /// editor edits the selected prop's or theme's slide instead
+    /// (ADR-0024, ADR-0025).
+    overlays_mode: bool,
+    /// The Edit tab's slide while the Overlays tab uses the editor, to go
+    /// back to.
+    edit_slide: Option<usize>,
     /// The selected elements, in order (several with ⌘-click, Shift-click
     /// or by dragging a box around them).
     selected: Vec<usize>,
@@ -95,9 +103,21 @@ pub(super) struct EditorState {
     /// The last press on the typed text, to recognize double and triple
     /// clicks and drag by words or lines.
     last_press: Option<typing::Press>,
+    /// An element being moved or resized, and how many drags there were.
+    drag: Option<dragging::Drag>,
+    drag_counter: u64,
+    /// While dragging (and until the slide is drawn again): each dragged
+    /// element drawn alone, moved by the window with the mouse.
+    sprites: std::collections::HashMap<usize, slint::Image>,
     /// While the size field is being typed into: what it applies to, as
     /// selected when typing into it began.
     size_target: Option<SizeTarget>,
+    /// Each shape's proportions for the Size lock, by element: the size it
+    /// had when the lock last took its shape, and the size last set. While
+    /// the shape is still the size last set, the other side follows these
+    /// proportions, not the rounded current size (which would drift: one
+    /// pixel wider might never add up to a pixel taller).
+    shape_sizes: std::collections::HashMap<usize, ShapeSize>,
     /// The size of the slide on screen, in physical pixels.
     canvas: (u32, u32),
     /// Increases with every drawing request; older drawings are ignored.
@@ -116,6 +136,15 @@ pub(super) struct EditorState {
     font_query: String,
 }
 
+/// A shape's proportions for the Size lock (see `shape_sizes`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ShapeSize {
+    /// Width and height whose proportions the lock keeps.
+    shape: (u32, u32),
+    /// Width and height last set from the Size fields.
+    last: (u32, u32),
+}
+
 /// What a size typed into the size field applies to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum SizeTarget {
@@ -125,17 +154,26 @@ enum SizeTarget {
     Boxes(Vec<usize>),
 }
 
+/// The Overlays tab's number in the window's tab bar.
+const OVERLAYS_TAB: i32 = 2;
+
 impl Default for EditorState {
     fn default() -> Self {
         Self {
             slide: None,
             source: None,
+            overlays_mode: false,
+            edit_slide: None,
             selected: Vec::new(),
             typing: None,
             caret: (0, 0),
             geometry: None,
             last_press: None,
+            drag: None,
+            drag_counter: 0,
+            sprites: std::collections::HashMap::new(),
             size_target: None,
+            shape_sizes: std::collections::HashMap::new(),
             canvas: (0, 0),
             serial: 0,
             fitted: Vec::new(),
@@ -152,9 +190,25 @@ impl Controller {
     // From the UI
     // ---------------------------------------------------------------------
 
-    /// The Edit tab was opened. Starts listing fonts and their weights
+    /// The Edit tab (`overlays` false) or the Overlays tab (true) was opened:
+    /// they share the editor. Starts listing fonts and their weights
     /// (once).
-    pub fn editor_opened(&mut self) {
+    pub fn editor_opened(&mut self, overlays: bool) {
+        if overlays != self.editor.overlays_mode {
+            self.end_typing();
+            self.editor.overlays_mode = overlays;
+            self.editor.slide = if overlays {
+                self.editor.edit_slide = self.editor.slide;
+                None
+            } else {
+                self.editor.edit_slide.take()
+            };
+            self.editor.selected.clear();
+            self.editor.typing = None;
+        }
+        if overlays {
+            self.designs_opened();
+        }
         if self.editor.font_families.is_none() && !self.editor.loading_fonts {
             self.editor.loading_fonts = true;
             let started = std::time::Instant::now();
@@ -209,8 +263,34 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
+    /// Another prop or theme is being edited (or none): starts again with nothing
+    /// selected.
+    pub(super) fn editor_design_changed(&mut self) {
+        if !self.editor.overlays_mode {
+            return;
+        }
+        self.end_typing();
+        self.editor.selected.clear();
+        self.editor.typing = None;
+        self.editor.slide = None;
+        self.editor_refresh();
+    }
+
+    /// True while the Overlays tab is open (the menus' Undo and Delete then
+    /// act on the prop or theme).
+    pub(super) fn editing_overlays(&self) -> bool {
+        self.editor.overlays_mode
+            && self
+                .ui
+                .upgrade()
+                .is_some_and(|ui| ui.get_current_tab() == OVERLAYS_TAB)
+    }
+
     /// A slide was clicked in the editor's list.
     pub fn editor_select_slide(&mut self, index: usize) {
+        if self.editor.overlays_mode {
+            return;
+        }
         self.end_typing();
         self.editor.slide = Some(index);
         self.editor.selected.clear();
@@ -307,6 +387,7 @@ impl Controller {
         if !moving.contains(&index) {
             moving = vec![index];
         }
+        self.drag_step(&moving);
         if let Some(slide) = self.editor_slide_mut() {
             for index in moving {
                 if let Some(element) = slide.elements.get_mut(index) {
@@ -320,24 +401,67 @@ impl Controller {
     }
 
     /// An element is being resized by a handle (only shown when one
-    /// element is selected).
-    pub fn editor_resize_element(&mut self, index: usize, x: i32, y: i32, width: i32, height: i32) {
+    /// element is selected) to `proposed` (`x`, `y`, `width`, `height`).
+    ///
+    /// With `keep_aspect` (Shift held), the element keeps the shape it had
+    /// when the drag started. `edges` says which edges the handle moves
+    /// (1 left, 2 right, 4 top, 8 bottom).
+    pub fn editor_resize_element(
+        &mut self,
+        index: usize,
+        proposed: (i32, i32, i32, i32),
+        keep_aspect: bool,
+        edges: i32,
+    ) {
+        let (x, y, width, height) = proposed;
+        self.drag_step(&[index]);
+        let start = self.drag_start_frame(index);
+        let locked = self.size_locked();
         if let Some(element) = self.editor_element_mut(index) {
+            // The Size lock works like a held Shift for pictures and shapes
+            // (text boxes have no Size section, so no lock).
+            let keep_aspect = keep_aspect || (locked && !matches!(element, Element::Text(_)));
             let frame = element.frame_mut();
+            let (x, y, width, height) = match start.filter(|_| keep_aspect) {
+                Some(start) => dragging::keep_aspect(
+                    start,
+                    *frame,
+                    (x, y, width, height),
+                    dragging::Edges::from_bits(edges),
+                ),
+                None => (x, y, width, height),
+            };
             (frame.x, frame.width) = clamp_edge(frame.x, frame.width, x, width);
             (frame.y, frame.height) = clamp_edge(frame.y, frame.height, y, height);
             self.editor_slide_changed(false);
+            self.show_size_fields();
         }
     }
 
-    /// A drag ended.
+    /// A drag ended: the slide is drawn whole again and saved.
     pub fn editor_finish_change(&mut self) {
+        self.drag_end();
         self.editor_slide_changed(true);
+    }
+
+    /// ⌘A in the editor (not while typing, where it selects the text):
+    /// selects every element on the slide.
+    pub fn editor_select_all(&mut self) {
+        let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
+        self.editor.selected = (0..count).collect();
+        self.show_editor_selection();
+        self.show_editor_toolbar();
     }
 
     /// A text box was double-clicked: type into it.
     pub fn editor_start_typing(&mut self, index: usize) {
-        if !matches!(self.editor_element_mut(index), Some(Element::Text(_))) {
+        // A theme's import box shows "Text" placeholders and can't be typed
+        // into (ADR-0027).
+        if !matches!(
+            self.editor_element_mut(index),
+            Some(Element::Text(text_box))
+                if text_box.import_lines.is_none() && text_box.text_source.is_none()
+        ) {
             return;
         }
         self.editor.selected = vec![index];
@@ -371,6 +495,10 @@ impl Controller {
     /// ready to type into.
     pub fn editor_add_element(&mut self, kind: i32) {
         self.end_typing();
+        if kind == 2 {
+            self.editor_add_image();
+            return;
+        }
         let size = self.editor_slide_size();
         let element = match kind {
             0 => {
@@ -379,6 +507,7 @@ impl Controller {
                 Element::Text(text_box)
             }
             1 => Element::Rectangle(Rectangle::new_on(size)),
+            3 => Element::Ellipse(Ellipse::new_on(size)),
             _ => return,
         };
         let is_text = matches!(element, Element::Text(_));
@@ -389,6 +518,79 @@ impl Controller {
         let index = slide.elements.len() - 1;
         self.editor.selected = vec![index];
         self.editor.typing = is_text.then_some(index);
+        self.editor_slide_changed(true);
+        self.show_editor_selection();
+        self.show_editor_toolbar();
+    }
+
+    /// "+ Add Element" → Image…: a picture is chosen, converted on another
+    /// thread (a large photo takes a moment), stored, and put in the middle
+    /// of the slide (ADR-0023).
+    fn editor_add_image(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Add a picture")
+            .add_filter("Pictures", media::EXTENSIONS)
+            .pick_file()
+        else {
+            return;
+        };
+        self.editor_add_pictures(vec![path]);
+    }
+
+    /// Adds picture files to the slide being edited (Add Element → Image…,
+    /// or pictures dropped on the window in the Edit tab), each converted
+    /// on another thread.
+    pub(in crate::controller) fn editor_add_pictures(&mut self, paths: Vec<std::path::PathBuf>) {
+        self.end_typing();
+        let slide = self.editor.slide;
+        for path in paths {
+            let spawned = std::thread::Builder::new()
+                .name("add-picture".into())
+                .spawn(move || {
+                    let result = media::import_file(&path);
+                    let _ = slint::invoke_from_event_loop(move || {
+                        crate::with_controller(|controller| {
+                            controller.editor_image_ready(slide, result);
+                        });
+                    });
+                });
+            if let Err(error) = spawned {
+                tracing::error!(%error, "couldn't start converting a picture");
+            }
+        }
+    }
+
+    /// A picture chosen with Add Element is converted: stores it and adds
+    /// it to the slide it was added to (if that is still being edited).
+    fn editor_image_ready(
+        &mut self,
+        slide: Option<usize>,
+        result: Result<model::StoredImage, media::MediaError>,
+    ) {
+        let image = match result {
+            Ok(image) => image,
+            Err(error) => {
+                super::show_error("Couldn't add the picture", &error.to_string());
+                return;
+            }
+        };
+        if self.editor.slide != slide {
+            return;
+        }
+        self.store_images(std::slice::from_ref(&image));
+        let size = self.editor_slide_size();
+        let element = Element::Image(model::ImageBox::new_on(
+            size,
+            image.id,
+            image.width,
+            image.height,
+        ));
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        slide.elements.push(element);
+        let index = slide.elements.len() - 1;
+        self.editor.selected = vec![index];
         self.editor_slide_changed(true);
         self.show_editor_selection();
         self.show_editor_toolbar();
@@ -562,6 +764,55 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
+    /// Autosize's Min (`side` 0) or Max (1) field was left or Enter was
+    /// pressed in it (ADR-0028). Empty means no limit; anything else that
+    /// isn't a size puts the field back.
+    pub fn editor_set_autosize_limit_text(&mut self, side: i32, text: &str) {
+        let text = text.trim();
+        if text.is_empty() {
+            self.set_autosize_limit(side, |_, _| None);
+            return;
+        }
+        match text.parse::<u32>() {
+            Ok(size) if size > 0 => self.set_autosize_limit(side, |_, _| Some(size)),
+            _ => self.show_editor_toolbar(),
+        }
+    }
+
+    /// The Min or Max field's arrows: from the box's limit, or from the
+    /// size it is drawn at when it has none.
+    pub fn editor_step_autosize_limit(&mut self, side: i32, step: i32) {
+        self.set_autosize_limit(side, |limit, fitted| {
+            let from = limit.unwrap_or(fitted).max(1) as i32;
+            Some((from + step).max(1) as u32)
+        });
+    }
+
+    /// Sets every selected text box's Min or Max to `limit(current,
+    /// fitted size)`.
+    fn set_autosize_limit(&mut self, side: i32, limit: impl Fn(Option<u32>, u32) -> Option<u32>) {
+        let fitted = self.editor.fitted.clone();
+        let selected = self.editor.selected.clone();
+        if let Some(slide) = self.editor_slide_mut() {
+            for index in selected {
+                if let Some(Element::Text(text_box)) = slide.elements.get_mut(index) {
+                    let size = fitted
+                        .get(index)
+                        .copied()
+                        .unwrap_or(text_box.style.font_size);
+                    let style = &mut text_box.style;
+                    if side == 0 {
+                        style.autosize_min = limit(style.autosize_min, size);
+                    } else {
+                        style.autosize_max = limit(style.autosize_max, size);
+                    }
+                }
+            }
+        }
+        self.editor_slide_changed(true);
+        self.show_editor_toolbar();
+    }
+
     /// A weight was chosen (100–900).
     pub fn editor_set_weight(&mut self, weight: i32) {
         let weight = weight.clamp(100, 900) as u16;
@@ -682,6 +933,212 @@ impl Controller {
     pub fn editor_set_corner_radius(&mut self, radius: i32) {
         let radius = radius.clamp(0, 10_000) as u32;
         self.change_outline(|outline| outline.corner_radius = radius);
+    }
+
+    /// A picture's or rectangle's width (`side` 0) or height (1) was typed
+    /// (applied on Enter or when the field is left). Anything that isn't a
+    /// size puts the field back.
+    pub fn editor_set_element_size_text(&mut self, side: i32, text: &str) {
+        match text.trim().parse::<i32>() {
+            Ok(size) if size > 0 => self.set_element_size(side, |_| size),
+            _ => self.show_editor_toolbar(),
+        }
+    }
+
+    /// A size field's arrows: one slide pixel smaller or larger.
+    pub fn editor_step_element_size(&mut self, side: i32, step: i32) {
+        self.set_element_size(side, |current| (current + step).max(1));
+    }
+
+    /// Sets the width (`side` 0) or height (1) of every selected picture,
+    /// rectangle and circle to `size(current)`. With the lock on, the
+    /// other side follows, so each keeps its shape. The top-left corner
+    /// stays put.
+    fn set_element_size(&mut self, side: i32, size: impl Fn(i32) -> i32) {
+        let locked = self.size_locked();
+        let selected = self.editor.selected.clone();
+        let mut shape_sizes = std::mem::take(&mut self.editor.shape_sizes);
+        let Some(slide) = self.editor_slide_mut() else {
+            self.editor.shape_sizes = shape_sizes;
+            return;
+        };
+        let mut changed = false;
+        for index in selected {
+            let Some(element) = slide.elements.get_mut(index) else {
+                continue;
+            };
+            if matches!(element, Element::Text(_)) {
+                continue;
+            }
+            let frame = element.frame_mut();
+            let current = (frame.width, frame.height);
+            // Resized some other way since (or never set here): the lock
+            // takes the shape it has now.
+            let shape = shape_sizes
+                .get(&index)
+                .filter(|known| known.last == current)
+                .map_or(current, |known| known.shape);
+            let (width, height) = resized(current, shape, side, &size, locked);
+            shape_sizes.insert(
+                index,
+                ShapeSize {
+                    shape: if locked { shape } else { (width, height) },
+                    last: (width, height),
+                },
+            );
+            if (width, height) != current {
+                (frame.width, frame.height) = (width, height);
+                changed = true;
+            }
+        }
+        self.editor.shape_sizes = shape_sizes;
+        if changed {
+            self.editor_slide_changed(true);
+        }
+        self.show_editor_toolbar();
+    }
+
+    /// Shows the Size section and its Width and Height for the selection:
+    /// only for pictures and shapes (text boxes size themselves on the
+    /// slide). Also called on every step of a resize, so the fields follow
+    /// the mouse; it only reads the selected frames.
+    fn show_size_fields(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let editor = ui.global::<Editor>();
+        let selected = self.selected_elements();
+        let shapes: Vec<model::Frame> = selected
+            .iter()
+            .filter_map(|(_, element)| match element {
+                Element::Text(_) => None,
+                _ => Some(*element.frame()),
+            })
+            .collect();
+        let size_shown = !selected.is_empty() && shapes.len() == selected.len();
+        editor.set_size_shown(size_shown);
+        if size_shown {
+            // Empty shows the field's "Multiple" hint.
+            let text = |size: Option<u32>| size.map(|size| size.to_string()).unwrap_or_default();
+            editor.set_element_width_text(
+                text(common(shapes.iter().map(|frame| frame.width))).into(),
+            );
+            editor.set_element_height_text(
+                text(common(shapes.iter().map(|frame| frame.height))).into(),
+            );
+        }
+    }
+
+    /// True while the Size section's lock is on (it is on by default).
+    fn size_locked(&self) -> bool {
+        self.ui
+            .upgrade()
+            .is_none_or(|ui| ui.global::<Editor>().get_size_locked())
+    }
+
+    /// A screen's Config section → Text (ADR-0035): 0 the box's own text,
+    /// 1 the current slide's, 2 the previous slide's, 3 the next slide's.
+    /// A box showing a slide's text says which in the editor and can't be
+    /// typed into.
+    pub fn editor_set_text_source(&mut self, choice: i32) {
+        let [index] = self.editor.selected[..] else {
+            return;
+        };
+        let source = match choice {
+            1 => Some(model::TextSource::CurrentSlide),
+            2 => Some(model::TextSource::PreviousSlide),
+            3 => Some(model::TextSource::NextSlide),
+            _ => None,
+        };
+        self.end_typing();
+        if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
+            if text_box.text_source == source {
+                return;
+            }
+            text_box.text_source = source;
+            if let Some(source) = source {
+                text_box.text = source.placeholder().to_string();
+                text_box.spans.clear();
+            }
+            self.editor_slide_changed(true);
+        }
+        self.show_editor_toolbar();
+    }
+
+    /// A screen's Config section → Class (ADR-0035): the selected element's
+    /// class name, for macros. Spaces around it are dropped.
+    pub fn editor_set_element_class(&mut self, class: &str) {
+        let [index] = self.editor.selected[..] else {
+            return;
+        };
+        let class = class.trim().to_string();
+        if let Some(element) = self.editor_element_mut(index)
+            && element.class() != class
+        {
+            element.set_class(class);
+            self.editor_slide_changed(true);
+        }
+        self.show_editor_toolbar();
+    }
+
+    /// The Config section's checkbox (ADR-0026): the selected text box
+    /// receives imported text, or no longer does. Only one box of a theme
+    /// can: turning it on turns it off on the others.
+    pub fn editor_set_import_box(&mut self, on: bool) {
+        let [index] = self.editor.selected[..] else {
+            return;
+        };
+        self.end_typing();
+        let lines = super::deck_defaults::DEFAULT_LINES_PER_SLIDE as u32;
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        for (position, element) in slide.elements.iter_mut().enumerate() {
+            if let Element::Text(text_box) = element {
+                match (position == index, on) {
+                    (true, true) => {
+                        let lines = text_box.import_lines.unwrap_or(lines);
+                        text_box.set_import_lines(Some(lines));
+                    }
+                    _ if text_box.import_lines.is_some() => text_box.set_import_lines(None),
+                    _ => {}
+                }
+            }
+        }
+        self.editor_slide_changed(true);
+        self.show_editor_toolbar();
+    }
+
+    /// The Config section's Lines field was left or Enter was pressed in
+    /// it. Anything that isn't 1 to 8 puts the field back.
+    pub fn editor_set_import_lines_text(&mut self, text: &str) {
+        match parse_count(text) {
+            Some(lines) => self.set_import_lines(|_| lines),
+            None => self.show_editor_toolbar(),
+        }
+    }
+
+    /// The Lines field's arrows.
+    pub fn editor_step_import_lines(&mut self, step: i32) {
+        self.set_import_lines(|lines| lines + step);
+    }
+
+    fn set_import_lines(&mut self, lines: impl Fn(i32) -> i32) {
+        let [index] = self.editor.selected[..] else {
+            return;
+        };
+        if let Some(Element::Text(text_box)) = self.editor_element_mut(index)
+            && let Some(current) = text_box.import_lines
+        {
+            let new = lines(current as i32)
+                .clamp(1, super::deck_defaults::MAX_LINES_PER_SLIDE as i32)
+                as u32;
+            if new != current {
+                text_box.set_import_lines(Some(new));
+                self.editor_slide_changed(true);
+            }
+        }
+        self.show_editor_toolbar();
     }
 
     /// The outline width field was left or Enter was pressed in it.
@@ -826,16 +1283,17 @@ impl Controller {
             return;
         }
         self.editor.fitted = drawn.fitted_sizes;
+        if let Some(ui) = self.ui.upgrade() {
+            let editor = ui.global::<Editor>();
+            editor.set_image(to_slint_image(&drawn.image));
+            editor.set_has_image(true);
+        }
+        self.drop_sprites_after_drag();
         if let Some((index, geometry)) = drawn.geometry
             && Some(index) == self.editor.typing
         {
             self.editor.geometry = Some(geometry);
             self.show_caret();
-        }
-        if let Some(ui) = self.ui.upgrade() {
-            let editor = ui.global::<Editor>();
-            editor.set_image(to_slint_image(&drawn.image));
-            editor.set_has_image(true);
         }
         // The text field types at the fitted size, and with Autosize the
         // size field shows it.
@@ -854,6 +1312,11 @@ impl Controller {
     /// What is being edited may have changed (the grid was rebuilt): checks
     /// the slide and selection still exist and shows everything again.
     pub(super) fn editor_refresh(&mut self) {
+        if self.editor.overlays_mode {
+            self.editor.slide = self.current_design().map(|_| 0);
+            self.editor_show_all(self.design_title());
+            return;
+        }
         let source = self.viewing.as_ref().map(|(id, _)| *id);
         if source != self.editor.source {
             self.editor.source = source;
@@ -867,11 +1330,6 @@ impl Controller {
             (_, None) => Some(0),
             (_, Some(slide)) => Some(slide.min(count - 1)),
         };
-        let element_count = self.editor_slide().map_or(0, |slide| slide.elements.len());
-        self.editor.selected.retain(|index| *index < element_count);
-        self.editor.typing = self.editor.typing.filter(|index| *index < element_count);
-
-        let size = self.editor_slide_size();
         let title = match &self.viewing {
             Some((_, deck)) => format!(
                 "Library deck: {}. Changes are saved to the library.",
@@ -879,6 +1337,17 @@ impl Controller {
             ),
             None => format!("Presentation: {}", self.file_display_name()),
         };
+        self.editor_show_all(title);
+    }
+
+    /// Checks the selection still exists and shows everything again, with
+    /// `title` saying what is being edited.
+    fn editor_show_all(&mut self, title: String) {
+        let element_count = self.editor_slide().map_or(0, |slide| slide.elements.len());
+        self.editor.selected.retain(|index| *index < element_count);
+        self.editor.typing = self.editor.typing.filter(|index| *index < element_count);
+
+        let size = self.editor_slide_size();
         if let Some(ui) = self.ui.upgrade() {
             let editor = ui.global::<Editor>();
             editor.set_title(title.into());
@@ -902,6 +1371,11 @@ impl Controller {
     /// change and updates its thumbnail.
     fn editor_slide_changed(&mut self, commit: bool) {
         self.show_editor_elements();
+        // While dragging, the slide behind the dragged elements doesn't
+        // change: the window moves their sprites.
+        if self.editor.drag.is_some() && !commit {
+            return;
+        }
         self.request_editor_image();
         if commit {
             self.save_edits();
@@ -913,6 +1387,10 @@ impl Controller {
     /// deck to the database; the presentation is marked unsaved and sent to
     /// the output engine.
     fn save_edits(&mut self) {
+        if self.editor.overlays_mode {
+            self.save_design();
+            return;
+        }
         match &self.viewing {
             Some(_) => self.save_viewed_deck(),
             None => {
@@ -959,13 +1437,16 @@ impl Controller {
             return;
         }
         self.end_typing();
+        let theme = self.editing_theme();
         let Some(slide) = self.editor_slide_mut() else {
             return;
         };
+        // Only a theme has an import box, and only one (ADR-0026): pasted
+        // boxes stop being one unless the theme has none yet.
+        let free = theme && !has_import_box(&slide.elements);
         let first = slide.elements.len();
-        slide
-            .elements
-            .extend(elements.iter().map(super::slides::offset_copy));
+        let copies = elements.iter().map(super::slides::offset_copy);
+        slide.elements.extend(with_one_import_box(copies, free));
         let count = slide.elements.len();
         self.editor.selected = (first..count).collect();
         self.editor_slide_changed(true);
@@ -976,6 +1457,10 @@ impl Controller {
     /// Copies the edited slide into the grid and asks for its thumbnail
     /// (and the output preview, if it's live).
     fn update_edited_thumbnail(&mut self) {
+        // A prop's or theme's thumbnail is redrawn when it is saved.
+        if self.editor.overlays_mode {
+            return;
+        }
         let Some(index) = self.editor.slide else {
             return;
         };
@@ -1018,7 +1503,7 @@ impl Controller {
         if width == 0 || height == 0 {
             return;
         }
-        let Some(slide) = self.editor_slide().cloned() else {
+        let Some(slide) = self.editor_slide().map(|slide| self.slide_to_draw(slide)) else {
             return;
         };
         self.editor.serial += 1;
@@ -1136,6 +1621,10 @@ impl Controller {
                         let mut row = self
                             .editor_element_row(element, self.editor.fitted.get(index).copied());
                         row.selected = self.editor.selected.contains(&index);
+                        if let Some(sprite) = self.editor.sprites.get(&index) {
+                            row.sprite = sprite.clone();
+                            row.has_sprite = true;
+                        }
                         row
                     })
                     .collect()
@@ -1159,6 +1648,8 @@ impl Controller {
             kind: match element {
                 Element::Text(_) => 0,
                 Element::Rectangle(_) => 1,
+                Element::Image(_) => 2,
+                Element::Ellipse(_) => 3,
             },
             x: frame.x,
             y: frame.y,
@@ -1241,7 +1732,7 @@ impl Controller {
             .iter()
             .filter_map(|(index, element)| match element {
                 Element::Text(text_box) => Some((*index, text_box)),
-                Element::Rectangle(_) => None,
+                Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) => None,
             })
             .collect();
         let kind = if selected.is_empty() {
@@ -1254,6 +1745,61 @@ impl Controller {
             2
         };
         editor.set_selected_kind(kind);
+        // A theme's text box: whether it receives imported text.
+        let import_box = match selected.as_slice() {
+            [(_, Element::Text(text_box))] if self.editor.overlays_mode && self.editing_theme() => {
+                Some(text_box.import_lines)
+            }
+            _ => None,
+        };
+        editor.set_import_config_shown(import_box.is_some());
+        if let Some(lines) = import_box {
+            editor.set_import_box(lines.is_some());
+            editor.set_import_lines_text(
+                lines
+                    .map(|lines| lines.to_string())
+                    .unwrap_or_default()
+                    .into(),
+            );
+        }
+        // A screen's element: its text source (text boxes) and class.
+        let screen_element = match selected.as_slice() {
+            [(_, element)] if self.editor.overlays_mode && self.editing_screen() => Some(*element),
+            _ => None,
+        };
+        editor.set_screen_config_shown(screen_element.is_some());
+        if let Some(element) = screen_element {
+            editor.set_element_class(element.class().into());
+            let source = match element {
+                Element::Text(text_box) => Some(text_box.text_source),
+                _ => None,
+            };
+            editor.set_text_source_shown(source.is_some());
+            editor.set_text_source(match source.flatten() {
+                None => 0,
+                Some(model::TextSource::CurrentSlide) => 1,
+                Some(model::TextSource::PreviousSlide) => 2,
+                Some(model::TextSource::NextSlide) => 3,
+            });
+        }
+        // What the Delete button names.
+        editor.set_selected_name(
+            match selected.as_slice() {
+                [(_, Element::Text(_))] => "text box",
+                [(_, Element::Rectangle(_))] => "rectangle",
+                [(_, Element::Ellipse(_))] => "circle",
+                [(_, Element::Image(_))] => "picture",
+                _ => "",
+            }
+            .into(),
+        );
+        // Circles have no corners.
+        editor.set_corners_shown(
+            selected
+                .iter()
+                .any(|(_, element)| !matches!(element, Element::Ellipse(_))),
+        );
+        self.show_size_fields();
 
         if kind == 0 {
             // Every style used: while typing with text selected, the
@@ -1307,6 +1853,28 @@ impl Controller {
                 mixed.push("autosize");
             }
             editor.set_autosize(autosize.unwrap_or(false));
+            // Autosize's smallest and largest sizes (ADR-0028): empty shows
+            // "None" (no limit), or "Multiple" when the boxes differ.
+            for (side, limit) in [
+                common(texts.iter().map(|text| text.1.style.autosize_min)),
+                common(texts.iter().map(|text| text.1.style.autosize_max)),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let text: slint::SharedString = limit
+                    .flatten()
+                    .map(|size| size.to_string())
+                    .unwrap_or_default()
+                    .into();
+                if side == 0 {
+                    editor.set_autosize_min_text(text);
+                    editor.set_autosize_min_mixed(limit.is_none());
+                } else {
+                    editor.set_autosize_max_text(text);
+                    editor.set_autosize_max_mixed(limit.is_none());
+                }
+            }
             let weight = common(styles.iter().map(|style| style.weight));
             if weight.is_none() {
                 mixed.push("weight");
@@ -1415,8 +1983,14 @@ impl Controller {
                 editor.set_stroke_color(color);
                 editor.set_stroke_hex(hex);
             });
-            let radius = common(outlines.iter().map(|outline| outline.corner_radius));
-            if radius.is_none() {
+            // Circles have no corners to compare.
+            let radius = common(
+                selected
+                    .iter()
+                    .filter(|(_, element)| !matches!(element, Element::Ellipse(_)))
+                    .map(|(_, element)| element.outline().corner_radius),
+            );
+            if radius.is_none() && editor.get_corners_shown() {
                 mixed.push("corner radius");
             }
             editor.set_corner_radius_text(
@@ -1504,6 +2078,9 @@ impl Controller {
     /// The slide being edited.
     fn editor_slide(&self) -> Option<&Slide> {
         let index = self.editor.slide?;
+        if self.editor.overlays_mode {
+            return self.current_design().map(|design| &design.slide);
+        }
         match &self.viewing {
             Some((_, deck)) => deck.slides.get(index),
             None => self.presentation.slides().nth(index),
@@ -1512,6 +2089,9 @@ impl Controller {
 
     fn editor_slide_mut(&mut self) -> Option<&mut Slide> {
         let index = self.editor.slide?;
+        if self.editor.overlays_mode {
+            return self.current_design_mut().map(|design| &mut design.slide);
+        }
         match &mut self.viewing {
             Some((_, deck)) => deck.slides.get_mut(index),
             None => self
@@ -1525,6 +2105,12 @@ impl Controller {
 
     /// The size of the edited slide's deck.
     fn editor_slide_size(&self) -> SlideSize {
+        if self.editor.overlays_mode {
+            return self
+                .current_design()
+                .map(|design| design.slide_size)
+                .unwrap_or_default();
+        }
         match &self.viewing {
             Some((_, deck)) => deck.slide_size,
             None => self
@@ -1543,6 +2129,10 @@ impl Controller {
 
     /// The edited deck's slides, slide size and fade time, to change them.
     fn editor_deck_mut(&mut self) -> Option<(&mut Vec<Slide>, &mut SlideSize, &mut Option<u32>)> {
+        // A prop or theme has no deck (its toolbar has no Deck tab).
+        if self.editor.overlays_mode {
+            return None;
+        }
         let item = self.editor_deck_index();
         match &mut self.viewing {
             Some((_, deck)) => Some((&mut deck.slides, &mut deck.slide_size, &mut deck.fade_ms)),
@@ -1573,9 +2163,72 @@ impl Controller {
 /// The value every item has, or `None` if they differ (or there are none).
 /// A fade of `milliseconds` stepped by `step` tenths of a second (from the
 /// nearest tenth), kept between none and the longest fade.
-fn stepped_fade(milliseconds: u32, step: i32) -> u32 {
+pub(super) fn stepped_fade(milliseconds: u32, step: i32) -> u32 {
     let tenths = i64::from((milliseconds + 50) / 100) + i64::from(step);
     (tenths * 100).clamp(0, i64::from(model::MAX_FADE_MS)) as u32
+}
+
+/// An element's new width and height when its width (`side` 0) or height
+/// (1) becomes `size(current)`; with `locked`, the other side follows to
+/// keep the proportions of `shape`. Never smaller than 1.
+fn resized(
+    (width, height): (u32, u32),
+    (shape_width, shape_height): (u32, u32),
+    side: i32,
+    size: impl Fn(i32) -> i32,
+    locked: bool,
+) -> (u32, u32) {
+    let (shape_width, shape_height) = (shape_width.max(1), shape_height.max(1));
+    let follow = |new: u32, from: u32, to: u32| {
+        ((u64::from(new) * u64::from(to) + u64::from(from) / 2) / u64::from(from)).max(1) as u32
+    };
+    if side == 0 {
+        let new = size(width as i32).max(1) as u32;
+        (
+            new,
+            if locked {
+                follow(new, shape_width, shape_height)
+            } else {
+                height
+            },
+        )
+    } else {
+        let new = size(height as i32).max(1) as u32;
+        (
+            if locked {
+                follow(new, shape_height, shape_width)
+            } else {
+                width
+            },
+            new,
+        )
+    }
+}
+
+/// `elements` with at most one import box: the first, if `free` (pasting
+/// into a theme that has none); the others become ordinary text boxes.
+fn with_one_import_box(elements: impl Iterator<Item = Element>, mut free: bool) -> Vec<Element> {
+    elements
+        .map(|mut element| {
+            if let Element::Text(text_box) = &mut element
+                && text_box.import_lines.is_some()
+            {
+                if free {
+                    free = false;
+                } else {
+                    text_box.set_import_lines(None);
+                }
+            }
+            element
+        })
+        .collect()
+}
+
+/// True if one of `elements` is a theme's import box.
+fn has_import_box(elements: &[Element]) -> bool {
+    elements.iter().any(
+        |element| matches!(element, Element::Text(text_box) if text_box.import_lines.is_some()),
+    )
 }
 
 /// A whole number of 0 or more typed into a field.
@@ -1731,6 +2384,57 @@ mod tests {
         assert_eq!(clamp_edge(100, 200, 100, 5), (100, 20));
         // Dragging the start edge too far: the far edge (300) stays.
         assert_eq!(clamp_edge(100, 200, 295, 5), (280, 20));
+    }
+
+    #[test]
+    fn sizes_keep_their_shape_when_locked() {
+        let shape = (400, 300);
+        // 400 x 300: a width of 800 makes it 600 tall, locked.
+        assert_eq!(resized(shape, shape, 0, |_| 800, true), (800, 600));
+        assert_eq!(resized(shape, shape, 0, |_| 800, false), (800, 300));
+        // A height of 150 makes it 200 wide.
+        assert_eq!(resized(shape, shape, 1, |_| 150, true), (200, 150));
+        // The arrows step by one; the other side rounds.
+        assert_eq!(
+            resized(shape, shape, 0, |width| width + 1, true),
+            (401, 301)
+        );
+        assert_eq!(
+            resized(shape, shape, 1, |_| 0, true),
+            (1, 1),
+            "never smaller than 1"
+        );
+    }
+
+    /// Regression: pasting a theme's import box made a second one.
+    #[test]
+    fn pasting_keeps_one_import_box() {
+        let import_box = || {
+            let mut text_box = TextBox::filling(SlideSize::default(), "");
+            text_box.set_import_lines(Some(3));
+            Element::Text(text_box)
+        };
+        let is_import_box = |element: &Element| matches!(element, Element::Text(text_box) if text_box.import_lines.is_some());
+        // Into a theme that already has one: the copy is an ordinary box.
+        let pasted = with_one_import_box([import_box()].into_iter(), false);
+        assert!(!is_import_box(&pasted[0]));
+        // Into a theme without one: the first copy stays one.
+        let pasted = with_one_import_box([import_box(), import_box()].into_iter(), true);
+        assert!(is_import_box(&pasted[0]));
+        assert!(!is_import_box(&pasted[1]));
+        assert!(has_import_box(&pasted));
+    }
+
+    /// Regression: stepping a wide shape's width one pixel at a time never
+    /// changed its height, since each step rounded from the last.
+    #[test]
+    fn stepping_a_locked_width_keeps_the_first_proportions() {
+        let shape = (768, 324);
+        let mut size = shape;
+        for _ in 0..100 {
+            size = resized(size, shape, 0, |width| width + 1, true);
+        }
+        assert_eq!(size, (868, 366), "324 * 868 / 768 = 366.2");
     }
 
     #[test]

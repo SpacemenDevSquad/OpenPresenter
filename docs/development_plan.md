@@ -14,7 +14,9 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 8 — Themes & backgrounds**
+## Current phase: **Phase 9 — Video, audio and autosaving**
+
+Phase 8 is done (`v0.8.0`). Phase 9 is designed with the owner before any code.
 
 ---
 
@@ -312,41 +314,95 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 
 ---
 
-## Phase 8 — Themes & backgrounds
+## Phase 8 — Images, props, themes, PowerPoint and screens
 
-**Goal:** Slides look good, not just readable.
+**Goal:** Slides and screens look the way the church wants: pictures, quick overlays, imports in the church's own style, and a different look on each screen.
+
+*Re-planned by the owner at the start of the phase. The phase has five parts, done in this order; each is designed with the owner when it starts, before any code.*
+
+**Progress**
+
+| Part | Status |
+|---|---|
+| 1. Images | Done (ADR-0023), tried by the owner on macOS; slides with large pictures are measured with the phase's other performance numbers before tagging |
+| 2. Props | Done for this phase (ADR-0024, ADR-0025, ADR-0028); putting them on screen comes with Phase 11 (Macros) |
+| 3. Import themes | Done for `.txt` imports and Apply Theme (ADR-0025 to ADR-0029), tried by the owner on macOS; PowerPoint imports don't use themes (owner's decision) |
+| 4. PowerPoint import | Done (ADR-0030 to ADR-0033), tried by the owner on macOS with both PowerPoint and LibreOffice |
+| 5. Per-screen looks | Done (ADR-0034 to ADR-0036), tried by the owner on macOS |
 
 **In scope**
-- Text styling: font, size limits, color, alignment, outline, shadow
-- Backgrounds: solid color, gradient, image
-- Themes: reusable style + background, applied per deck (with per-slide override)
-- Compositor layers: background → slide content → overlays
+1. **Images** (designed with the owner, ADR-0023):
+   - Pictures are **image elements** on slides (no separate background picture).
+   - Only three kinds are stored: **SVG**, **animated GIF** and **WebP** (the smallest). Every other picture added (PNG, JPEG, single-frame GIF, BMP, TIFF, ICO, HEIC…) is **converted to WebP** automatically: lossy at quality 85, or lossless when smaller (flat graphics).
+   - **All unnecessary metadata is stripped** automatically (camera, location, comments, editor data). Photos are turned upright first.
+   - Pictures larger than **4K** are shrunk once when added.
+   - **HEIC** (iPhone photos) uses the computer's own decoder (macOS now; Windows and Linux later).
+   - Animated GIFs are **stored whole but shown still** until Phase 9 adds playback.
+   - Pictures are **inside** `.opp`, `.opd` and `.oplib` files (self-contained) and in the library database, where they are **removed when nothing uses them** (a playlist's pictures leave once it is closed, unless its decks were added to the library).
+   - Built: the editor's **+ Add Element → Image**; the `media` crate (conversion); pictures in the renderer; database schema 7. Slides name pictures; the output engine reads them from the database, never over the connection.
+   - Added by the owner while testing: smooth dragging (no redraw while an element moves), **Shift** while resizing keeps the shape, pictures **dropped** on the Edit tab go onto the slide, **Width and Height** fields with a **shape lock** (on by default; it also keeps the shape when dragging handles, and the fields follow a resize live), **circles** (+ Add Element → Circle), and the Add Element menu sorted into shapes (Rectangle, Circle) and content (Text Box, Image).
+   - Done. Slides with large pictures are measured against the performance budgets with the phase's other numbers, before tagging.
+2. **Props (overlays):** like ProPresenter's props, ready-made overlays that can be thrown on screen and taken off quickly, over whatever is showing.
+   - Built (ADR-0024, ADR-0025): the **Overlays tab** (⌘3) between Edit and Settings, laid out like the Edit tab, with Props, Themes and Screens in its left sidebar (screens say "coming soon"). **+** adds a prop: one slide, edited with the same editor and toolbar, with its own name and aspect ratio, kept in the library database (schema 8).
+   - Built (ADR-0028): right-click a prop to **Copy, Paste, Duplicate** or delete it. Props and themes stay separate: a prop pastes only into Props.
+   - Putting props on screen (over whatever is showing) is designed in **Phase 11 (Macros)**, as the owner decided.
+3. **Import themes:** the user creates the format their `.txt` files are imported as (how imported slides look), and imports use it. (PowerPoint imports don't use themes: the owner decided they become pictures, ADR-0030.)
+   - Built (ADR-0025): themes are made in the Overlays tab's **Themes** list exactly like props (one slide, name, aspect ratio, kept in the library database, schema 9).
+   - Built (ADR-0026): a theme's text box can **receive text input from import** (its **Config** section), holding a set number of **Lines**. Only one box per theme can, and pasting or duplicating it never makes a second one (ADR-0028). Each imported slide copies the theme with the song's lines in that box, in its style.
+   - Built (ADR-0027): the import box shows **"Text" once per line** and can't be typed into. Settings → Deck **Lines per slide is removed**: the theme's box decides (2 lines with no theme). Importing `.txt` songs offers the themes in a **dropdown** (No theme first) with a **preview** of a middle slide in the chosen theme.
+   - Built (ADR-0028): themes can be copied, pasted and duplicated like props (only within Themes).
+   - Built (ADR-0029): right-click slides → **Apply Theme…** gives existing slides a theme's look (keeping only their text, label and disabled state), with a preview and a warning; ⌘Z undoes it.
+4. **PowerPoint import** (designed with the owner, ADR-0030): `.pptx` files become decks, **one picture per slide**; the contents can't be edited in OpenPresenter. No themes.
+   - The slides are drawn by **Microsoft PowerPoint** if installed (macOS, Windows), else **LibreOffice** (any OS). Each saves the file as a PDF, and `hayro` draws each page 1920 pixels across. Without either app, an error offers **Get PowerPoint** and **Get LibreOffice** buttons.
+   - Built: the `import-pptx` crate; File → Import to Library → **PowerPoint…** and dropped `.pptx`/`.ppt` files; pictures stored as WebP; the deck takes the slides' aspect ratio.
+   - Built (ADR-0031, ADR-0033): **Settings → Deck → Drawn by** chooses PowerPoint or LibreOffice. Only an installed app can be chosen: choosing one that isn't offers a link to install it and goes back; with neither installed it says "No target".
+   - Built (ADR-0032): an **Importing…** window with a spinner and **Cancel** (which stops PowerPoint or LibreOffice and imports nothing); on macOS, PowerPoint works in OpenPresenter's own temporary folder, since macOS doesn't let the app into PowerPoint's.
+   - Tested on macOS with the owner's own file (not committed) through both PowerPoint (13 slides, 5 to 37 s depending on whether PowerPoint is already open) and LibreOffice (about 16 s), dropped into the app and through the menu, including Cancel and the missing-app messages. The Windows PowerPoint path compiles but hasn't been run yet (checked with the other platforms before the public release).
+5. **Per-screen looks:** customize what each projector or screen shows: a custom view for the front projector, the back projector, a lobby TV, and so on.
+   - Built (ADR-0034): **Screens** in the Overlays tab, made like themes (one slide, name, aspect ratio, copy/paste/duplicate, kept in the library database), and a **Screen** dropdown on each display in **Settings → Displays** (Default, or a screen).
+   - Built (ADR-0035): a display with a screen shows the live slide with the screen's elements on top, or with **Hide slide content** only the screen's elements (for example the lyrics alone for a rear projector). A screen's text box can show all the text of the **current, previous or next slide**; each element of a screen can have a **class** name for Phase 11's macros. A screen can also **override the fade time** of its displays (ADR-0036). The output engine gets the screens through the protocol (`SetScreens`, protocol 11) and caches an image per slide, size and screen; the Show tab's preview shows the display's screen. Format 10, schema 12.
 
-**Out of scope:** Video backgrounds, free-form layouts.
+**Also built in this phase:** **Autosize Min and Max** sizes for text boxes (ADR-0028), and **⌘A** to select every slide (Show) or element (editor) (ADR-0029). Versions now: `.opp`/`.opd`/`.oplib` **format 9**, **protocol 9**, database **schema 9**.
+
+**Out of scope:** Video and animated GIF playback (Phase 9), live cameras, background pictures behind slides (pictures are elements), gradient backgrounds and text shadows/outlines (Future unless the owner adds them), HEIC on Windows and Linux (Future).
 
 **Done when**
-- [ ] Styled slides with image backgrounds still meet all performance budgets
-- [ ] Tagged `v0.8.0`
+- [x] Pictures can be added to slides (converted to WebP, or kept as SVG or animated GIF, without metadata), saved in files and the library, removed from the database when unused, and shown on screen
+- [x] Slides with pictures still meet all performance budgets. *Measured on macOS Apple Silicon, release build: a slide filled by a 4K photo draws in 190 ms the first time and 79 ms after, on the output's background thread (slides are prepared ahead); crossfades are unchanged. The measurement is the `picture_slide_draw_time` test, run by hand.*
+- [x] Props can be made and edited in the Overlays tab, kept in the library (putting them on screen moves to Phase 11)
+- [x] Text imports follow an import theme the user made (PowerPoint imports are pictures instead, ADR-0030)
+- [x] PowerPoint files import as decks (one picture per slide, drawn by PowerPoint or LibreOffice)
+- [x] Each screen can show its own look (screens chosen per display: hide the slide, add elements, show the current/previous/next slide's text, own fade time)
+- [x] Tagged `v0.8.0` (pre-release, tagged by the owner when this phase is merged)
+
+*The criteria above are a first draft; each part's design with the owner fills in its details.*
 
 ---
 
-## Phase 9 — Video
+## Phase 9 — Video, audio and autosaving
 
-**Goal:** Play video as backgrounds and as content, smoothly, on weak hardware.
+**Goal:** Play video and audio as backgrounds and as content, smoothly, on weak hardware; and never lose work to a crash or a forgotten Save.
+
+*Audio and autosaving were added by the owner at the end of Phase 8. Their details are designed with the owner when the phase starts, before any code.*
 
 **In scope**
 - GStreamer integration (`gstreamer-rs`) in the output engine; ADR for bundling and setup
 - Hardware decoding per platform (VideoToolbox / D3D11 / VA-API) with software fallback
 - Decoded frames uploaded to wgpu textures as a compositor layer
 - Looping video backgrounds behind lyrics; foreground video items in playlists
+- Animated GIFs play on screen (stored whole since Phase 8, shown still until now)
 - Transport: play, pause, scrub, loop, end behavior; audio routed to a chosen device
 - Media bin with thumbnails; low-frame-rate preview in the operator window
 - Developer setup docs for GStreamer
+- **Audio** (added by the owner): playing audio on its own as well as from videos, for example walk-in music before the service. Details to be designed with the owner: which formats, how audio items appear in the playlist, and how they are started, stopped, looped and faded.
+- **Autosaving** (added by the owner): the open playlist is saved automatically, so a crash or a forgotten Save doesn't lose work. Details to be designed with the owner: when it saves (after each change, every few minutes or on quit), whether it saves into the file itself or a recovery copy, and how a recovered playlist is offered after a crash. Saving happens off the UI and render threads (performance budgets).
 
 **Out of scope:** Live camera input, NDI.
 
 **Done when**
 - [ ] 1080p H.264 loops behind lyrics at 60 fps output, with crossfades, on the developer's hardware (reference hardware is confirmed for the public release)
+- [ ] Audio plays on its own (not only from videos), to a chosen output device
+- [ ] The open playlist is saved automatically, and work is recovered after a crash
 - [ ] Tagged `v0.9.0`
 
 ---
@@ -366,6 +422,8 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 ## Phase 11 — Macros
 
 **Goal:** Macros and commands the operator can trigger (the **Macros** area of the Show sidebar, a placeholder since Phase 3), including clear and black, which were taken out in Phase 3 to come back as macros.
+
+Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on screen.
 
 *To be designed with the owner at the start of the phase: what a macro can do, how one is made and triggered (buttons, keys, from slides), and how macros go through the protocol so future remotes can trigger them too.*
 
@@ -388,9 +446,13 @@ Testing every platform by hand for every phase isn't practical for a one-develop
 - Local crash logs; first-launch setup (library folder, displays)
 - User guide basics
 - A real Sunday service run on OpenPresenter
+- **A clean database for 1.0** (the owner's decision): delete every database upgrade step written during the pre-releases (`crates/database`, `migrate` and the `upgrade_to_version_*` steps and their tests) and make the current schema **version 1**, created in one step. Databases from the alpha pre-releases aren't upgraded: they may be refused or have their data wiped, which is fine before 1.0. From 1.0 on, every schema change gets an upgrade step that keeps the user's data.
+- **Clean file formats and protocol for 1.0** (the owner's decision), for the same reason: less code to ship. `.opp`, `.opd` and `.oplib` files go back to **format version 1**, and the protocol between the two apps to **version 1**. Remove the old-version fixtures and anything kept only for pre-release versions, and write a new set of version-1 fixtures. Files saved by the alpha pre-releases won't open in 1.0, which is fine. From 1.0 on, files saved by any released version keep opening.
 
 **Done when**
 - [ ] Public release testing done (see **Releases and testing**): every supported platform by hand, all budgets met on the reference hardware, and the church iMac Pro with its real projector
+- [ ] The database starts again at schema version 1, with no pre-release upgrade steps left
+- [ ] `.opp`/`.opd`/`.oplib` files and the protocol start again at version 1, with only version-1 fixtures
 - [ ] A volunteer installs and runs a service with no developer help
 - [ ] Tagged `v1.0.0`
 

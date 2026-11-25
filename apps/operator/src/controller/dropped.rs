@@ -9,10 +9,17 @@
 //!   presentation (`.opp`): opened in place of the open playlist, after
 //!   offering to save it. Only one can be opened; if several are dropped,
 //!   the first is.
-//! - Anything else is listed as not imported.
+//! - Pictures: added to the slide being edited, in the Edit tab
+//!   (ADR-0023).
+//! - Anything else: "Unsupported file type".
 
 use super::{Controller, show_error};
 use std::path::{Path, PathBuf};
+
+/// The Edit tab's number in the window's tab bar.
+const EDIT_TAB: i32 = 1;
+/// The Overlays tab (it edits props and themes with the same editor).
+const OVERLAYS_TAB: i32 = 2;
 
 /// What a dropped file is.
 #[derive(Debug, PartialEq, Eq)]
@@ -21,6 +28,8 @@ enum Dropped {
     Folder,
     Text,
     Deck,
+    Picture,
+    PowerPoint,
     ProPresenterPlaylist,
     Presentation,
     Other,
@@ -43,6 +52,10 @@ fn kind_of(path: &Path) -> Dropped {
         Dropped::Text
     } else if extension(presentation_file::DECK_EXTENSION) {
         Dropped::Deck
+    } else if media::EXTENSIONS.iter().any(|picture| extension(picture)) {
+        Dropped::Picture
+    } else if import_pptx::EXTENSIONS.iter().any(|kind| extension(kind)) {
+        Dropped::PowerPoint
     } else {
         Dropped::Other
     }
@@ -54,6 +67,8 @@ impl Controller {
         let mut songs = Vec::new();
         let mut texts = Vec::new();
         let mut decks = Vec::new();
+        let mut pictures = Vec::new();
+        let mut powerpoints = Vec::new();
         let mut to_open: Vec<(PathBuf, Dropped)> = Vec::new();
         let mut others = Vec::new();
         for path in paths {
@@ -62,6 +77,8 @@ impl Controller {
                 Dropped::Folder => songs.extend(import_propresenter::find_songs(&path)),
                 Dropped::Text => texts.push(path),
                 Dropped::Deck => decks.push(path),
+                Dropped::Picture => pictures.push(path),
+                Dropped::PowerPoint => powerpoints.push(path),
                 kind @ (Dropped::ProPresenterPlaylist | Dropped::Presentation) => {
                     to_open.push((path, kind));
                 }
@@ -86,28 +103,29 @@ impl Controller {
         if !texts.is_empty() {
             self.import_text_files(texts);
         }
+        if !powerpoints.is_empty() {
+            self.import_powerpoint_files(powerpoints);
+        }
         if !decks.is_empty() {
             self.import_deck_files(decks);
         }
+        if !pictures.is_empty() {
+            let editing = self
+                .ui
+                .upgrade()
+                .is_some_and(|ui| matches!(ui.get_current_tab(), EDIT_TAB | OVERLAYS_TAB));
+            if editing && self.editor_current_slide().is_some() {
+                self.editor_add_pictures(pictures);
+            } else {
+                show_error(
+                    "Pictures go on slides",
+                    "Drop them on a slide in the Edit tab, or on a prop or theme in the Overlays tab.",
+                );
+            }
+        }
         if !others.is_empty() {
-            let names: Vec<String> = others
-                .iter()
-                .map(|path| {
-                    path.file_name().map_or_else(
-                        || path.display().to_string(),
-                        |name| name.to_string_lossy().into_owned(),
-                    )
-                })
-                .collect();
-            show_error(
-                "Not imported",
-                &format!(
-                    "OpenPresenter can't import {}. Drop ProPresenter songs (.pro) or library folders, \
-                     a ProPresenter playlist (.proplaylist), a presentation (.opp), OpenPresenter decks (.opd) or text files (.txt). \
-                     Only one playlist or presentation can be opened at a time.",
-                    names.join(", ")
-                ),
-            );
+            // The owner asked for a short message.
+            show_error("Unsupported file type", "");
         }
     }
 }
@@ -127,7 +145,9 @@ mod tests {
         assert_eq!(kind_of(Path::new("Sunday.opp")), Dropped::Presentation);
         assert_eq!(kind_of(Path::new("lyrics.txt")), Dropped::Text);
         assert_eq!(kind_of(Path::new("Amazing Grace.opd")), Dropped::Deck);
-        assert_eq!(kind_of(Path::new("photo.jpg")), Dropped::Other);
+        assert_eq!(kind_of(Path::new("photo.jpg")), Dropped::Picture);
+        assert_eq!(kind_of(Path::new("logo.SVG")), Dropped::Picture);
+        assert_eq!(kind_of(Path::new("notes.docx")), Dropped::Other);
         assert_eq!(kind_of(&std::env::temp_dir()), Dropped::Folder);
     }
 }

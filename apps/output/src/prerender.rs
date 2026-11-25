@@ -24,6 +24,12 @@ pub struct Request {
     pub presentation_version: u64,
     /// Which slide.
     pub slide_index: usize,
+    /// The screen of the displays it is for (ADR-0035): what they show is
+    /// built from the slide with [`model::Design::screen_view`]. `None`
+    /// for the default look.
+    pub screen: Option<Arc<model::Screen>>,
+    /// Which of the output's screens that is (part of the image's key).
+    pub look: Option<usize>,
     /// Image width in pixels.
     pub width: u32,
     /// Image height in pixels.
@@ -65,6 +71,7 @@ impl Prerenderer {
             .name("slide-render".into())
             .spawn(move || {
                 let mut renderer = SlideRenderer::new();
+                renderer.set_image_source(database_images());
                 for request in receiver {
                     if request.generation < thread_generation.load(Ordering::Relaxed) {
                         continue;
@@ -73,8 +80,15 @@ impl Prerenderer {
                         continue;
                     };
                     let started = Instant::now();
-                    let result =
-                        renderer.render(slide, request.slide_size, request.width, request.height);
+                    let view = request.screen.as_ref().map(|screen| {
+                        screen.screen_view(&request.slides, request.slide_index, request.slide_size)
+                    });
+                    let result = renderer.render(
+                        view.as_ref().unwrap_or(slide),
+                        request.slide_size,
+                        request.width,
+                        request.height,
+                    );
                     deliver(Finished {
                         request,
                         result,
@@ -101,6 +115,23 @@ impl Prerenderer {
     }
 }
 
+/// Pictures for a renderer, read from the shared database (ADR-0023). The
+/// thread opens its own connection; a picture that can't be read is left
+/// off the slide (and logged by the renderer).
+fn database_images() -> Box<dyn slide_render::ImageSource> {
+    let database = database::default_path()
+        .and_then(|path| database::Database::open(&path))
+        .inspect(|database| {
+            // The operator may be writing at that moment: wait a little.
+            if let Err(error) = database.set_busy_timeout(std::time::Duration::from_secs(2)) {
+                tracing::warn!(%error, "couldn't set the database's wait time");
+            }
+        })
+        .map_err(|error| tracing::warn!(%error, "pictures can't be read from the database"))
+        .ok();
+    Box::new(move |id: &model::ImageId| database.as_ref()?.image(id).ok().flatten())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -124,6 +155,8 @@ mod tests {
                 slide_size: SlideSize::default(),
                 presentation_version: 0,
                 slide_index,
+                screen: None,
+                look: None,
                 width: 64,
                 height: 36,
                 generation: 7,
@@ -158,6 +191,8 @@ mod tests {
                 slide_size: SlideSize::default(),
                 presentation_version: 0,
                 slide_index,
+                screen: None,
+                look: None,
                 width: 16,
                 height: 16,
                 generation,
@@ -184,6 +219,8 @@ mod tests {
                 slide_size: SlideSize::default(),
                 presentation_version: 0,
                 slide_index,
+                screen: None,
+                look: None,
                 width: 16,
                 height: 16,
                 generation: 0,

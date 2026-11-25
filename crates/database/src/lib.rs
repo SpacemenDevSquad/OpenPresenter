@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 6, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 12, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -31,11 +31,25 @@
 //!   default).
 //! - 6: decks have an author, copyright and CCLI number (ADR-0016);
 //!   existing decks get none.
+//! - 7: pictures (ADR-0023): an `images` table (written by the operator,
+//!   read by the output engine) and `deck_images`, which pictures each
+//!   library deck uses, so unused pictures can be removed.
+//! - 8: props (ADR-0024): a `props` table (written by the operator) and
+//!   `prop_images`, which pictures each prop uses, so they are kept.
+//! - 9: themes (ADR-0025): `themes` and `theme_images`, like props;
+//!   `prop_images.prop_id` is renamed `design_id` to match.
+//! - 10: screens (ADR-0034): `screens` and `screen_images`, like themes,
+//!   and `display_screens`, the screen each display uses (written by the
+//!   operator; a display without a row uses the default look).
+//! - 11: screens have a Hide slide setting (ADR-0035).
+//! - 12: screens can override the fade time (ADR-0036).
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
 
-use model::{DeckInfo, LibraryDeck, Slide, SlideSize, title_key};
+use model::{
+    DeckInfo, Design, ImageId, ImageKind, LibraryDeck, Slide, SlideSize, StoredImage, title_key,
+};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -44,7 +58,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 6;
+pub const SCHEMA_VERSION: u32 = 12;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -119,6 +133,57 @@ fn settings_folder() -> Option<PathBuf> {
 
 /// A deck's row id.
 pub type DeckId = i64;
+
+/// A design's row id (in its kind's table).
+pub type DesignId = i64;
+
+/// The kinds of one-slide designs the Overlays tab makes, each in its own
+/// table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DesignKind {
+    /// Props (ADR-0024).
+    Prop,
+    /// Themes (ADR-0025).
+    Theme,
+    /// Screens (ADR-0034).
+    Screen,
+}
+
+impl DesignKind {
+    fn table(self) -> &'static str {
+        match self {
+            Self::Prop => "props",
+            Self::Theme => "themes",
+            Self::Screen => "screens",
+        }
+    }
+
+    /// What to read for a design's Hide slide setting: only screens have
+    /// it (ADR-0035).
+    fn hide_slide_column(self) -> &'static str {
+        match self {
+            Self::Screen => "hide_slide",
+            Self::Prop | Self::Theme => "0",
+        }
+    }
+
+    /// What to read for a design's fade override: only screens have it
+    /// (ADR-0036).
+    fn fade_column(self) -> &'static str {
+        match self {
+            Self::Screen => "fade_ms",
+            Self::Prop | Self::Theme => "NULL",
+        }
+    }
+
+    fn images_table(self) -> &'static str {
+        match self {
+            Self::Prop => "prop_images",
+            Self::Theme => "theme_images",
+            Self::Screen => "screen_images",
+        }
+    }
+}
 
 /// A category's row id.
 pub type CategoryId = i64;
@@ -271,6 +336,106 @@ impl Database {
                  ALTER TABLE decks ADD COLUMN copyright TEXT NOT NULL DEFAULT '';
                  ALTER TABLE decks ADD COLUMN ccli_number INTEGER;
                  PRAGMA user_version = 6;
+                 COMMIT;",
+            )?;
+        }
+        if version < 7 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 CREATE TABLE images (
+                     id TEXT PRIMARY KEY,
+                     kind TEXT NOT NULL,
+                     width INTEGER NOT NULL,
+                     height INTEGER NOT NULL,
+                     data BLOB NOT NULL
+                 );
+                 CREATE TABLE deck_images (
+                     deck_id INTEGER NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+                     image_id TEXT NOT NULL,
+                     PRIMARY KEY (deck_id, image_id)
+                 );
+                 PRAGMA user_version = 7;
+                 COMMIT;",
+            )?;
+        }
+        if version < 8 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 CREATE TABLE props (
+                     id INTEGER PRIMARY KEY,
+                     position INTEGER NOT NULL,
+                     name TEXT NOT NULL,
+                     slide_width INTEGER NOT NULL,
+                     slide_height INTEGER NOT NULL,
+                     slide TEXT NOT NULL
+                 );
+                 CREATE TABLE prop_images (
+                     prop_id INTEGER NOT NULL REFERENCES props(id) ON DELETE CASCADE,
+                     image_id TEXT NOT NULL,
+                     PRIMARY KEY (prop_id, image_id)
+                 );
+                 PRAGMA user_version = 8;
+                 COMMIT;",
+            )?;
+        }
+        if version < 9 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE prop_images RENAME COLUMN prop_id TO design_id;
+                 CREATE TABLE themes (
+                     id INTEGER PRIMARY KEY,
+                     position INTEGER NOT NULL,
+                     name TEXT NOT NULL,
+                     slide_width INTEGER NOT NULL,
+                     slide_height INTEGER NOT NULL,
+                     slide TEXT NOT NULL
+                 );
+                 CREATE TABLE theme_images (
+                     design_id INTEGER NOT NULL REFERENCES themes(id) ON DELETE CASCADE,
+                     image_id TEXT NOT NULL,
+                     PRIMARY KEY (design_id, image_id)
+                 );
+                 PRAGMA user_version = 9;
+                 COMMIT;",
+            )?;
+        }
+        if version < 10 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 CREATE TABLE screens (
+                     id INTEGER PRIMARY KEY,
+                     position INTEGER NOT NULL,
+                     name TEXT NOT NULL,
+                     slide_width INTEGER NOT NULL,
+                     slide_height INTEGER NOT NULL,
+                     slide TEXT NOT NULL
+                 );
+                 CREATE TABLE screen_images (
+                     design_id INTEGER NOT NULL REFERENCES screens(id) ON DELETE CASCADE,
+                     image_id TEXT NOT NULL,
+                     PRIMARY KEY (design_id, image_id)
+                 );
+                 CREATE TABLE display_screens (
+                     display TEXT PRIMARY KEY,
+                     screen_id INTEGER NOT NULL REFERENCES screens(id) ON DELETE CASCADE
+                 );
+                 PRAGMA user_version = 10;
+                 COMMIT;",
+            )?;
+        }
+        if version < 11 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE screens ADD COLUMN hide_slide INTEGER NOT NULL DEFAULT 0;
+                 PRAGMA user_version = 11;
+                 COMMIT;",
+            )?;
+        }
+        if version < 12 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE screens ADD COLUMN fade_ms INTEGER;
+                 PRAGMA user_version = 12;
                  COMMIT;",
             )?;
         }
@@ -610,6 +775,7 @@ impl Database {
                             existing
                         ],
                     )?;
+                    self.set_deck_images(existing, &deck.slides)?;
                     return Ok(Added::Overwrote(existing));
                 }
                 OnSameTitle::KeepBoth => title = self.free_numbered_title(&title)?,
@@ -635,7 +801,9 @@ impl Database {
                 deck.info.ccli_number
             ],
         )?;
-        Ok(Added::New(self.connection.last_insert_rowid()))
+        let id = self.connection.last_insert_rowid();
+        self.set_deck_images(id, &deck.slides)?;
+        Ok(Added::New(id))
     }
 
     /// "Title (2)", or the next number that's free.
@@ -714,6 +882,7 @@ impl Database {
                 id
             ],
         )?;
+        self.set_deck_images(id, &deck.slides)?;
         Ok(())
     }
 
@@ -846,6 +1015,267 @@ impl Database {
         Ok(model::Library { categories, decks })
     }
 
+    /// Every design of `kind`, in the order they are listed.
+    pub fn designs(&self, kind: DesignKind) -> Result<Vec<(DesignId, Design)>, DbError> {
+        let mut statement = self.connection.prepare(&format!(
+            "SELECT id, name, slide_width, slide_height, slide, {}, {} FROM {} ORDER BY position, id",
+            kind.hide_slide_column(),
+            kind.fade_column(),
+            kind.table()
+        ))?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, DesignId>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, u32>(2)?,
+                row.get::<_, u32>(3)?,
+                row.get::<_, String>(4)?,
+                row.get::<_, bool>(5)?,
+                row.get::<_, Option<u32>>(6)?,
+            ))
+        })?;
+        let mut designs = Vec::new();
+        for row in rows {
+            let (id, name, width, height, slide, hide_slide, fade_ms) = row?;
+            designs.push((
+                id,
+                Design {
+                    name,
+                    slide_size: SlideSize { width, height },
+                    slide: serde_json::from_str(&slide)?,
+                    hide_slide,
+                    fade_ms,
+                },
+            ));
+        }
+        Ok(designs)
+    }
+
+    /// Every design of `kind` by id and name, in list order (without
+    /// reading their slides).
+    pub fn design_names(&self, kind: DesignKind) -> Result<Vec<(DesignId, String)>, DbError> {
+        let mut statement = self.connection.prepare(&format!(
+            "SELECT id, name FROM {} ORDER BY position, id",
+            kind.table()
+        ))?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The screen each display uses (ADR-0034), by display name. A display
+    /// that isn't listed uses the default look.
+    pub fn display_screens(&self) -> Result<std::collections::HashMap<String, DesignId>, DbError> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT display, screen_id FROM display_screens")?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Sets the screen display `display` uses, or the default look with
+    /// `None`. Written by the operator only (ADR-0008).
+    pub fn set_display_screen(
+        &self,
+        display: &str,
+        screen: Option<DesignId>,
+    ) -> Result<(), DbError> {
+        match screen {
+            Some(screen) => self.connection.execute(
+                "INSERT INTO display_screens (display, screen_id) VALUES (?1, ?2)
+                 ON CONFLICT(display) DO UPDATE SET screen_id = excluded.screen_id",
+                params![display, screen],
+            )?,
+            None => self
+                .connection
+                .execute("DELETE FROM display_screens WHERE display = ?1", [display])?,
+        };
+        Ok(())
+    }
+
+    /// Adds a design of `kind` at the end of its list.
+    pub fn add_design(&self, kind: DesignKind, design: &Design) -> Result<DesignId, DbError> {
+        let table = kind.table();
+        self.connection.execute(
+            &format!(
+                "INSERT INTO {table} (position, name, slide_width, slide_height, slide)
+                 VALUES ((SELECT COALESCE(MAX(position), -1) + 1 FROM {table}), ?1, ?2, ?3, ?4)"
+            ),
+            params![
+                design.name,
+                design.slide_size.width,
+                design.slide_size.height,
+                serde_json::to_string(&design.slide)?
+            ],
+        )?;
+        let id = self.connection.last_insert_rowid();
+        self.set_hide_slide(kind, id, design)?;
+        self.set_design_images(kind, id, &design.slide)?;
+        Ok(id)
+    }
+
+    /// Saves an edited design.
+    pub fn save_design(
+        &self,
+        kind: DesignKind,
+        id: DesignId,
+        design: &Design,
+    ) -> Result<(), DbError> {
+        self.connection.execute(
+            &format!(
+                "UPDATE {} SET name = ?1, slide_width = ?2, slide_height = ?3, slide = ?4
+                 WHERE id = ?5",
+                kind.table()
+            ),
+            params![
+                design.name,
+                design.slide_size.width,
+                design.slide_size.height,
+                serde_json::to_string(&design.slide)?,
+                id
+            ],
+        )?;
+        self.set_hide_slide(kind, id, design)?;
+        self.set_design_images(kind, id, &design.slide)?;
+        Ok(())
+    }
+
+    /// Saves a screen's Hide slide and fade settings (other designs don't
+    /// have them).
+    fn set_hide_slide(
+        &self,
+        kind: DesignKind,
+        id: DesignId,
+        design: &Design,
+    ) -> Result<(), DbError> {
+        if kind == DesignKind::Screen {
+            self.connection.execute(
+                "UPDATE screens SET hide_slide = ?1, fade_ms = ?2 WHERE id = ?3",
+                params![design.hide_slide, design.fade_ms, id],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Deletes a design. Its pictures are removed with the next
+    /// [`Database::remove_unused_images`] unless something else uses them.
+    pub fn delete_design(&self, kind: DesignKind, id: DesignId) -> Result<(), DbError> {
+        self.connection
+            .execute(&format!("DELETE FROM {} WHERE id = ?1", kind.table()), [id])?;
+        Ok(())
+    }
+
+    /// Records which pictures design `id` uses, so they are kept.
+    fn set_design_images(
+        &self,
+        kind: DesignKind,
+        id: DesignId,
+        slide: &Slide,
+    ) -> Result<(), DbError> {
+        let table = kind.images_table();
+        self.connection
+            .execute(&format!("DELETE FROM {table} WHERE design_id = ?1"), [id])?;
+        for image in model::images_used(std::slice::from_ref(slide)) {
+            self.connection.execute(
+                &format!("INSERT OR IGNORE INTO {table} (design_id, image_id) VALUES (?1, ?2)"),
+                params![id, image.as_str()],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Records which pictures deck `id` uses (ADR-0023), so pictures no
+    /// deck uses can be removed.
+    fn set_deck_images(&self, id: DeckId, slides: &[Slide]) -> Result<(), DbError> {
+        self.connection
+            .execute("DELETE FROM deck_images WHERE deck_id = ?1", [id])?;
+        for image in model::images_used(slides) {
+            self.connection.execute(
+                "INSERT OR IGNORE INTO deck_images (deck_id, image_id) VALUES (?1, ?2)",
+                params![id, image.as_str()],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Stores a picture (ADR-0023). A picture already stored (same name)
+    /// is left as it is.
+    pub fn put_image(&self, image: &StoredImage) -> Result<(), DbError> {
+        self.connection.execute(
+            "INSERT OR IGNORE INTO images (id, kind, width, height, data) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                image.id.as_str(),
+                kind_name(image.kind),
+                image.width,
+                image.height,
+                image.bytes
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// A stored picture, if it is there.
+    pub fn image(&self, id: &ImageId) -> Result<Option<StoredImage>, DbError> {
+        let row = self
+            .connection
+            .query_row(
+                "SELECT kind, width, height, data FROM images WHERE id = ?1",
+                [id.as_str()],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, u32>(1)?,
+                        row.get::<_, u32>(2)?,
+                        row.get::<_, Vec<u8>>(3)?,
+                    ))
+                },
+            )
+            .optional()?;
+        Ok(row.and_then(|(kind, width, height, bytes)| {
+            Some(StoredImage {
+                id: id.clone(),
+                kind: kind_of(&kind)?,
+                width,
+                height,
+                bytes,
+            })
+        }))
+    }
+
+    /// Removes every stored picture that no library deck, prop, theme or screen uses and that
+    /// isn't in `in_use` (what the operator has open: the playlist, undo
+    /// history, the clipboard). Returns how many were removed. This is how
+    /// a playlist's pictures leave the database once it is closed, unless
+    /// its decks were added to the library (ADR-0023).
+    pub fn remove_unused_images(&self, in_use: &[ImageId]) -> Result<usize, DbError> {
+        let stored: Vec<String> = self
+            .connection
+            .prepare(
+                "SELECT id FROM images
+                 WHERE id NOT IN (SELECT image_id FROM deck_images)
+                   AND id NOT IN (SELECT image_id FROM prop_images)
+                   AND id NOT IN (SELECT image_id FROM theme_images)
+                   AND id NOT IN (SELECT image_id FROM screen_images)",
+            )?
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        let mut removed = 0;
+        for id in stored {
+            if !in_use.iter().any(|used| used.as_str() == id) {
+                removed += self
+                    .connection
+                    .execute("DELETE FROM images WHERE id = ?1", [&id])?;
+            }
+        }
+        Ok(removed)
+    }
+
+    /// How many pictures are stored.
+    pub fn image_count(&self) -> Result<u32, DbError> {
+        Ok(self
+            .connection
+            .query_row("SELECT COUNT(*) FROM images", [], |row| row.get(0))?)
+    }
+
     /// Runs `work` in one transaction: all of it is saved, or none of it.
     /// Used for imports, which add many decks.
     pub fn in_transaction<T>(
@@ -893,9 +1323,28 @@ fn unix_time() -> i64 {
         .map_or(0, |elapsed| elapsed.as_secs() as i64)
 }
 
+/// How a picture's kind is written in the database.
+fn kind_name(kind: ImageKind) -> &'static str {
+    match kind {
+        ImageKind::WebP => "webp",
+        ImageKind::Gif => "gif",
+        ImageKind::Svg => "svg",
+    }
+}
+
+fn kind_of(name: &str) -> Option<ImageKind> {
+    match name {
+        "webp" => Some(ImageKind::WebP),
+        "gif" => Some(ImageKind::Gif),
+        "svg" => Some(ImageKind::Svg),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use model::Design;
 
     fn deck(title: &str, category: Option<&str>, lyrics: &[&str]) -> LibraryDeck {
         LibraryDeck {
@@ -1386,7 +1835,16 @@ mod tests {
         // without slide sizes.
         let raw = Connection::open(&path).expect("opens raw");
         raw.execute_batch(
-            "DROP TABLE decks_search;
+            "DROP TABLE display_screens;
+             DROP TABLE screen_images;
+             DROP TABLE screens;
+             DROP TABLE theme_images;
+             DROP TABLE themes;
+             DROP TABLE prop_images;
+             DROP TABLE props;
+             DROP TABLE deck_images;
+             DROP TABLE images;
+             DROP TABLE decks_search;
              DROP TABLE decks;
              CREATE TABLE songs (
                  id          INTEGER PRIMARY KEY,
@@ -1524,5 +1982,251 @@ mod tests {
             database.rename_deck(first, "  "),
             Err(DbError::EmptyName)
         ));
+    }
+
+    fn picture(name: &[u8]) -> StoredImage {
+        StoredImage {
+            id: ImageId::of(name),
+            kind: ImageKind::WebP,
+            width: 10,
+            height: 10,
+            bytes: name.to_vec(),
+        }
+    }
+
+    fn deck_with_picture(title: &str, image: &StoredImage) -> LibraryDeck {
+        let mut deck = deck(title, None, &["Words"]);
+        deck.slides[0]
+            .elements
+            .push(model::Element::Image(model::ImageBox::new_on(
+                SlideSize::default(),
+                image.id.clone(),
+                10,
+                10,
+            )));
+        deck
+    }
+
+    #[test]
+    fn pictures_are_stored_once_and_read_back() {
+        let database = Database::open_in_memory().expect("opens");
+        let image = picture(b"a picture");
+        database.put_image(&image).expect("stores");
+        database.put_image(&image).expect("stores again");
+        assert_eq!(database.image_count().expect("counts"), 1);
+        assert_eq!(database.image(&image.id).expect("reads"), Some(image));
+        assert_eq!(
+            database.image(&ImageId::of(b"missing")).expect("reads"),
+            None
+        );
+    }
+
+    #[test]
+    fn unused_pictures_are_removed_and_used_ones_kept() {
+        let database = Database::open_in_memory().expect("opens");
+        let in_library = picture(b"in a library deck");
+        let open = picture(b"in the open playlist");
+        let unused = picture(b"in nothing");
+        for image in [&in_library, &open, &unused] {
+            database.put_image(image).expect("stores");
+        }
+        let Added::New(id) = database
+            .add_deck(
+                &deck_with_picture("Deck", &in_library),
+                OnSameTitle::KeepBoth,
+            )
+            .expect("adds")
+        else {
+            panic!("a new deck");
+        };
+        assert_eq!(
+            database
+                .remove_unused_images(std::slice::from_ref(&open.id))
+                .expect("cleans"),
+            1
+        );
+        assert!(database.image(&unused.id).expect("reads").is_none());
+        assert!(database.image(&open.id).expect("reads").is_some());
+        // The playlist closes: its picture goes; the library's stays.
+        database.remove_unused_images(&[]).expect("cleans");
+        assert!(database.image(&open.id).expect("reads").is_none());
+        assert!(database.image(&in_library.id).expect("reads").is_some());
+        // Deleting the deck lets its picture go too.
+        database.delete_deck(id).expect("deletes");
+        database.remove_unused_images(&[]).expect("cleans");
+        assert_eq!(database.image_count().expect("counts"), 0);
+    }
+
+    #[test]
+    fn designs_are_kept_in_order_and_saved_by_kind() {
+        let database = Database::open_in_memory().expect("opens");
+        let first = database
+            .add_design(DesignKind::Prop, &Design::new("Logo"))
+            .expect("adds");
+        let second = database
+            .add_design(DesignKind::Prop, &Design::new("Lower third"))
+            .expect("adds");
+        database
+            .add_design(DesignKind::Theme, &Design::new("Worship"))
+            .expect("adds");
+        let names = |database: &Database, kind| {
+            database
+                .designs(kind)
+                .expect("reads")
+                .into_iter()
+                .map(|(_, design)| design.name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&database, DesignKind::Prop), ["Logo", "Lower third"]);
+        assert_eq!(names(&database, DesignKind::Theme), ["Worship"]);
+        let mut edited = Design::new("Church logo");
+        edited.slide = Slide::from_text("Welcome", SlideSize::default());
+        edited.slide_size = SlideSize::STANDARD;
+        database
+            .save_design(DesignKind::Prop, first, &edited)
+            .expect("saves");
+        assert_eq!(
+            database.designs(DesignKind::Prop).expect("reads")[0],
+            (first, edited)
+        );
+        database
+            .delete_design(DesignKind::Prop, second)
+            .expect("deletes");
+        assert_eq!(names(&database, DesignKind::Prop), ["Church logo"]);
+        assert_eq!(
+            names(&database, DesignKind::Theme),
+            ["Worship"],
+            "themes are separate"
+        );
+    }
+
+    #[test]
+    fn a_version_8_database_keeps_its_props_and_their_pictures() {
+        let database = Database::open_in_memory().expect("opens");
+        let logo = picture(b"a logo");
+        database.put_image(&logo).expect("stores");
+        let mut design = Design::new("Logo");
+        design.slide = deck_with_picture("Deck", &logo).slides.remove(0);
+        database
+            .add_design(DesignKind::Prop, &design)
+            .expect("adds");
+        // Back to how version 8 left it.
+        database
+            .connection
+            .execute_batch(
+                "DROP TABLE display_screens;
+                 DROP TABLE screen_images;
+                 DROP TABLE screens;
+                 DROP TABLE theme_images;
+                 DROP TABLE themes;
+                 ALTER TABLE prop_images RENAME COLUMN design_id TO prop_id;
+                 PRAGMA user_version = 8;",
+            )
+            .expect("fakes version 8");
+        database.migrate().expect("upgrades");
+        database.remove_unused_images(&[]).expect("cleans");
+        assert!(database.image(&logo.id).expect("reads").is_some());
+        assert_eq!(database.designs(DesignKind::Prop).expect("reads").len(), 1);
+        database
+            .add_design(DesignKind::Theme, &Design::new("Worship"))
+            .expect("themes work");
+    }
+
+    #[test]
+    fn displays_remember_their_screen_until_it_is_deleted() {
+        let database = Database::open_in_memory().expect("opens");
+        let front = database
+            .add_design(DesignKind::Screen, &Design::new("Front"))
+            .expect("adds");
+        let lobby = database
+            .add_design(DesignKind::Screen, &Design::new("Lobby"))
+            .expect("adds");
+        assert_eq!(
+            database.design_names(DesignKind::Screen).expect("reads"),
+            [(front, "Front".to_string()), (lobby, "Lobby".to_string())]
+        );
+        database
+            .set_display_screen("Projector", Some(front))
+            .expect("sets");
+        database
+            .set_display_screen("TV", Some(lobby))
+            .expect("sets");
+        database
+            .set_display_screen("Projector", Some(lobby))
+            .expect("changes");
+        let screens = database.display_screens().expect("reads");
+        assert_eq!(screens.get("Projector"), Some(&lobby));
+        // Back to the default look.
+        database.set_display_screen("TV", None).expect("clears");
+        assert_eq!(database.display_screens().expect("reads").get("TV"), None);
+        // A screen keeps its Hide slide setting.
+        let mut back = Design::new("Back");
+        back.hide_slide = true;
+        back.fade_ms = Some(250);
+        let back_id = database
+            .add_design(DesignKind::Screen, &back)
+            .expect("adds");
+        assert!(
+            database
+                .designs(DesignKind::Screen)
+                .expect("reads")
+                .iter()
+                .any(|(id, design)| *id == back_id
+                    && design.hide_slide
+                    && design.fade_ms == Some(250))
+        );
+        // Deleting a screen puts its displays back on the default look.
+        database
+            .delete_design(DesignKind::Screen, lobby)
+            .expect("deletes");
+        assert!(database.display_screens().expect("reads").is_empty());
+    }
+
+    #[test]
+    fn pictures_on_props_and_themes_are_kept() {
+        let database = Database::open_in_memory().expect("opens");
+        for kind in [DesignKind::Prop, DesignKind::Theme, DesignKind::Screen] {
+            let logo = picture(b"a logo");
+            database.put_image(&logo).expect("stores");
+            let mut design = Design::new("Logo");
+            design.slide = deck_with_picture("Deck", &logo).slides.remove(0);
+            let id = database.add_design(kind, &design).expect("adds");
+            database.remove_unused_images(&[]).expect("cleans");
+            assert!(
+                database.image(&logo.id).expect("reads").is_some(),
+                "{kind:?}"
+            );
+            database.delete_design(kind, id).expect("deletes");
+            database.remove_unused_images(&[]).expect("cleans");
+            assert_eq!(database.image_count().expect("counts"), 0, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn saving_a_deck_updates_the_pictures_it_uses() {
+        let database = Database::open_in_memory().expect("opens");
+        let first = picture(b"first");
+        let second = picture(b"second");
+        database.put_image(&first).expect("stores");
+        database.put_image(&second).expect("stores");
+        let Added::New(id) = database
+            .add_deck(&deck_with_picture("Deck", &first), OnSameTitle::KeepBoth)
+            .expect("adds")
+        else {
+            panic!("a new deck");
+        };
+        database
+            .save_deck(id, &deck_with_picture("Deck", &second))
+            .expect("saves");
+        database.remove_unused_images(&[]).expect("cleans");
+        assert!(
+            database.image(&first.id).expect("reads").is_none(),
+            "no longer used"
+        );
+        assert!(database.image(&second.id).expect("reads").is_some());
+        // Clearing the library frees everything.
+        database.clear_library().expect("clears");
+        database.remove_unused_images(&[]).expect("cleans");
+        assert_eq!(database.image_count().expect("counts"), 0);
     }
 }

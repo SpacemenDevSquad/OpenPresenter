@@ -41,6 +41,15 @@
 //!   number (ADR-0016).
 //! - 5: Phase 6. Text boxes carry styled parts and a vertical alignment
 //!   (ADR-0017); slides can be disabled (ADR-0019).
+//! - 6: Phase 8. Slides can show pictures, named by their fingerprint; the
+//!   pictures themselves are read from the shared database (ADR-0023).
+//! - 7: Phase 8. Slides can show circles (ellipses).
+//! - 8: Phase 8. Text boxes can be a theme's import box (ADR-0026).
+//! - 9: Phase 8. Autosize can have a smallest and largest size (ADR-0028).
+//! - 10: Phase 8. Screens per display ([`Command::SetScreens`]), elements
+//!   with class names and text boxes showing another slide's text
+//!   (ADR-0035).
+//! - 11: Phase 8. A screen can override the fade time (ADR-0036).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -52,7 +61,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 5;
+pub const PROTOCOL_VERSION: u32 = 11;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,8 +143,26 @@ pub enum Command {
         /// Display label, or `None` for no ring.
         display: Option<String>,
     },
+    /// The screen each display uses (ADR-0035): displays not listed show
+    /// the default look. Replaces the previous list. The operator sends it
+    /// after connecting and whenever a screen or a display's choice
+    /// changes. Pictures on screens are read from the shared database, as
+    /// for slides.
+    SetScreens {
+        /// Each display that has a screen, by display label.
+        screens: Vec<DisplayScreen>,
+    },
     /// Close the output engine. Sent when the operator quits normally.
     Shutdown,
+}
+
+/// A display and the screen it uses (ADR-0035).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DisplayScreen {
+    /// The display's label (see [`DisplayInfo::label`]).
+    pub display: String,
+    /// The screen.
+    pub screen: model::Screen,
 }
 
 /// Messages from the output engine to clients.
@@ -313,6 +340,15 @@ mod tests {
                 display: Some("SHARP DLP PJ".into()),
             },
             Command::HighlightDisplay { display: None },
+            Command::SetScreens {
+                screens: vec![DisplayScreen {
+                    display: "SHARP DLP PJ".into(),
+                    screen: model::Screen {
+                        hide_slide: true,
+                        ..model::Screen::new("Back")
+                    },
+                }],
+            },
             Command::Shutdown,
         ] {
             round_trip(ClientMessage::Command(command));

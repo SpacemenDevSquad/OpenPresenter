@@ -183,13 +183,22 @@ impl Controller {
             (4, 0) => self.show_paste(),
             (5, 0) => self.show_duplicate(),
             (6, 0) => self.show_delete(),
-            (2, 1) => self.editor_cut(),
-            (3, 1) => self.editor_copy(),
-            (4, 1) => self.editor_paste(),
-            (5, 1) => self.editor_duplicate(),
-            (6, 1) => self.editor_delete(),
+            // The Edit and Overlays tabs share the editor.
+            (2, 1 | 2) => self.editor_cut(),
+            (3, 1 | 2) => self.editor_copy(),
+            (4, 1 | 2) => self.editor_paste(),
+            (5, 1 | 2) => self.editor_duplicate(),
+            (6, 1 | 2) => self.editor_delete(),
             _ => {}
         }
+    }
+
+    /// ⌘A in the Show tab: selects every slide shown (the playlist's, or
+    /// the open library deck's).
+    pub fn show_select_all(&mut self) {
+        let count: usize = self.shown_items.iter().map(|item| item.slides.len()).sum();
+        self.slide_selection = (0..count).collect();
+        self.show_slide_selection();
     }
 
     /// Delete in the Show tab: deletes the selected slides.
@@ -214,6 +223,7 @@ impl Controller {
             SlideAction::Delete => self.delete_slides(&targets),
             SlideAction::SetLabel => self.open_label_dialog(targets),
             SlideAction::RemoveLabel => self.set_slide_labels(&targets, None),
+            SlideAction::ApplyTheme => self.open_apply_theme_dialog(targets),
             SlideAction::ToggleDisabled => {
                 // The right-clicked slide decides: enable all if it is
                 // disabled, otherwise disable all.
@@ -487,6 +497,8 @@ impl Controller {
     pub fn editor_paste(&mut self) {
         match self.clipboard.clone() {
             Some(Clipboard::Elements(elements)) => self.paste_elements(elements),
+            // A prop or theme is one slide: copied slides don't go into it.
+            Some(Clipboard::Slides(..)) if self.editing_overlays() => {}
             Some(Clipboard::Slides(..)) => self.paste_slides_after(self.editor_current_slide()),
             None => {}
         }
@@ -515,6 +527,14 @@ impl Controller {
             slint::ComponentHandle::global::<crate::Editor>(&ui).get_slides_focused()
         });
         let elements = self.editor_selected_elements();
+        // A prop or theme is one slide: shortcuts act on its elements only.
+        if self.editing_overlays() {
+            return if elements.is_empty() {
+                EditorTarget::Nothing
+            } else {
+                EditorTarget::Elements(elements)
+            };
+        }
         if !slides_focused && !elements.is_empty() {
             return EditorTarget::Elements(elements);
         }
@@ -532,6 +552,10 @@ impl Controller {
     /// deck while one is open.
     pub fn undo(&mut self) {
         self.editor_end_typing();
+        if self.editing_overlays() {
+            self.undo_design();
+            return;
+        }
         match &self.viewing {
             Some((_, deck)) => {
                 if let Some(previous) = self.deck_history.undo(deck) {
@@ -549,6 +573,10 @@ impl Controller {
     /// ⌘⇧Z: redoes what was undone.
     pub fn redo(&mut self) {
         self.editor_end_typing();
+        if self.editing_overlays() {
+            self.redo_design();
+            return;
+        }
         match &self.viewing {
             Some((_, deck)) => {
                 if let Some(next) = self.deck_history.redo(deck) {

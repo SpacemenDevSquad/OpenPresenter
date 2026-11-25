@@ -6,6 +6,40 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-11-24 — Phase 8: Images, props, themes, PowerPoint and screens (pre-release)
+
+Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built, with their own pictures, a real SongSelect download and their own PowerPoint (through both PowerPoint and LibreOffice). CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+**Performance** (macOS Apple Silicon, release build): a slide filled by a 4K photo takes 190 ms to draw the first time (decoding the picture) and 79 ms after that, on the output's background drawing thread, which prepares the live, next and previous slides ahead of time; crossfades only blend finished images, so frame rates are unchanged. The operator is 27.7 MB (21.5 MB in 0.7.0: picture decoding and PDF drawing) and the output engine 11.4 MB.
+
+### Added
+- **Pictures on slides** (ADR-0023): + Add Element → Image adds a picture (PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG; HEIC on macOS). Pictures are stored as WebP (lossy quality 85, or lossless when smaller), animated GIF (shown still until Phase 9) or SVG, without metadata, and shrunk to fit 4K. They travel inside `.opp`, `.opd` and `.oplib` files and live in the library database only while something uses them.
+
+- **Overlays tab** (ADR-0024, ADR-0025), between Edit and Settings (⌘3), laid out like the Edit tab. Its left sidebar has Props, Themes and Screens.
+  - **Props** are ready-made overlays such as a logo or a lower third. **Themes** set how imported songs look. **Screens** give each display its own look (below).
+  - **+** adds one: a single slide edited with the same editor and toolbar as the Edit tab, with a Name and an Aspect ratio in place of the deck settings. Right-click to delete.
+  - Both are kept in the library database. Putting props on screen comes with the Macros phase.
+- **Screens** (ADR-0034, ADR-0035): the Overlays tab's Screens list (made like themes), and a **Screen** dropdown on each display in Settings → Displays (Default, or a screen). A display with a screen shows the live slide with the screen's elements on top, or with **Hide slide content** only the screen's elements (for example the lyrics alone on a rear projector for the band). A screen's text box can show all the text of the **current, previous or next slide** (Config → Content), a screen can **override the fade time** for its displays (ADR-0036), and each element of a screen can have a **class** name (for macros later). The Show tab's preview shows the display's screen.
+- **PowerPoint import** (ADR-0030): File → Import to Library → PowerPoint… (or drop `.pptx`/`.ppt` files) turns each slide into a picture and the file into a library deck. Microsoft PowerPoint or LibreOffice must be installed to draw the slides; without either, a message offers links to both. New dependency: `hayro` (draws the slides' PDF pages). **Settings → Deck → Drawn by** chooses PowerPoint or LibreOffice; only an installed app can be chosen (choosing one that isn't offers a link to install it), and with neither it says "No target" (ADR-0031, ADR-0033). While it converts, an **Importing…** window with a spinner and **Cancel** shows (ADR-0032).
+- **Apply Theme…** (ADR-0029): right-click a slide (or the selected slides) in the Show tab to give them a theme's look, with a preview and a warning that everything but the text is removed. Undo brings them back.
+- **⌘A / Ctrl+A** (ADR-0029): selects every slide in the Show tab (playlist or open deck), or every element on the slide in the editor.
+- **Autosize Min and Max** (ADR-0028): with Autosize on, a text box can have a smallest and largest size (empty is no limit). Text never goes below Min, even if it then overflows.
+- **Copy, Paste and Duplicate props and themes** from their right-click menu (ADR-0028); a copy goes to the end of its list, named `Name [1]`. Props and themes stay separate: a prop pastes only into Props, a theme only into Themes.
+- **Importing songs with a theme** (ADR-0026, ADR-0027): a theme's text box has a **Config** section, **Receive text input from import**, with how many **Lines** it holds (one box per theme). Such a box shows "Text" once per line and can't be typed into. When `.txt` songs are imported and a theme has such a box, a dialog offers the themes in a dropdown (or No theme, the usual way), with a preview of a middle slide in the chosen theme. Each slide then copies the theme, with the song's lines in that box in its style.
+- **Circles:** + Add Element → Circle adds a circle (stretch it into an oval) with the same fill and outline settings as a rectangle. The Add Element menu lists shapes (Rectangle, Circle), then content (Text Box, Image).
+- **Size fields:** with pictures or shapes selected, the toolbar's Size section has Width and Height and a small lock beside its title (on by default) that keeps each one's shape when one side is typed or stepped, and when it is resized with its handles (as if Shift were held). The fields follow along while a handle is dragged.
+- **Smoother editing:** a dragged element moves with the mouse without redrawing the slide (no more lag behind its frame). **Shift** while resizing keeps an element's shape. **Pictures dropped** on the Edit tab go onto the slide. An unsupported dropped file just says "Unsupported file type".
+
+### Fixed
+- PowerPoint imports through Microsoft PowerPoint on macOS failed with "Operation not permitted" when run from the app: it now works in OpenPresenter's own temporary folder (ADR-0032).
+- Pasting or duplicating a theme's import box no longer makes a second one: the copy becomes an ordinary text box.
+- With the Size lock on, stepping a wide rectangle's width now changes its height too (each step rounded from the last, so the height never moved).
+
+### Changed
+- **Settings → Deck no longer has "Lines per slide"** (ADR-0027): the import theme's text box decides it; imports with no theme get 2 lines per slide.
+- **`.opp`/`.oplib`/`.opd` format 10, protocol version 11, database schema 12** (pictures, then circles, props, themes, theme import boxes, Autosize limits and screens). Older files aren't converted before 1.0; the library is upgraded in place.
+- Phase 8 is re-planned by the owner: images, props (overlays), import themes, PowerPoint import, and per-screen looks.
+
 ## [0.7.0] — 2026-11-24 — Phase 7: Text import (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) with a real SongSelect download. CI builds and tests on macOS, Windows and Linux.

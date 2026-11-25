@@ -13,15 +13,19 @@ mod deck_defaults;
 mod dropped;
 mod editor;
 mod history;
+mod images;
 mod items;
 mod labels;
 
 pub use editor::{ColorTarget, Reorder};
 pub use playlist::SlideAction;
+mod designs;
 mod library;
 mod playlist;
+mod powerpoint;
 mod propresenter;
 mod slides;
+mod themes;
 
 use crate::connection::{Link, LinkEvent};
 use crate::previews::{self, Drawn, Previews, Purpose};
@@ -89,6 +93,17 @@ pub struct Controller {
     adding: Option<library::AddQueue>,
     /// The slide editor (Edit tab).
     editor: editor::EditorState,
+    /// The screen each display uses, as last sent to the output engine
+    /// (ADR-0035); the output preview draws the same.
+    display_screens: Vec<protocol::DisplayScreen>,
+    /// A PowerPoint import running in the background, and its cancel flag
+    /// (ADR-0032).
+    powerpoint_import: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// Increases with every import preview the theme dialog asks for
+    /// (ADR-0027); older ones are ignored.
+    import_preview: u64,
+    /// The Overlays tab's props and themes (ADR-0024, ADR-0025).
+    designs: designs::DesignsState,
     /// Undo history of the playlist.
     presentation_history: history::History<Presentation>,
     /// Undo history of the opened library deck.
@@ -162,6 +177,10 @@ impl Controller {
             dialog: None,
             adding: None,
             editor: editor::EditorState::default(),
+            display_screens: Vec::new(),
+            powerpoint_import: None,
+            import_preview: 0,
+            designs: designs::DesignsState::default(),
             presentation_history: history::History::default(),
             deck_history: history::History::default(),
             clipboard: None,
@@ -175,6 +194,7 @@ impl Controller {
             label_edit: None,
         };
         controller.attach_editor();
+        controller.attach_designs();
         controller
     }
 
@@ -245,6 +265,48 @@ impl Controller {
             self.live = state.live;
             self.show_live();
         }
+        // The output engine keeps no screens of its own (ADR-0035): send
+        // them again even if they haven't changed here.
+        self.display_screens.clear();
+        self.link.send(Command::SetScreens {
+            screens: Vec::new(),
+        });
+        self.send_screens();
+        if first_connection {
+            // Pictures left from a crash or forced quit go, now that what
+            // is on screen is known (ADR-0023).
+            self.clean_up_images();
+        }
+    }
+
+    /// Sends each display's screen to the output engine (ADR-0035), from
+    /// the database: after connecting, and whenever a display's choice or
+    /// a screen changes. Also redraws the output preview.
+    pub(super) fn send_screens(&mut self) {
+        let Some(database) = self.database() else {
+            return;
+        };
+        let screens = database
+            .designs(database::DesignKind::Screen)
+            .unwrap_or_default();
+        let chosen = database.display_screens().unwrap_or_default();
+        let mut list: Vec<protocol::DisplayScreen> = chosen
+            .into_iter()
+            .filter_map(|(display, id)| {
+                let (_, screen) = screens.iter().find(|(screen, _)| *screen == id)?;
+                Some(protocol::DisplayScreen {
+                    display,
+                    screen: screen.clone(),
+                })
+            })
+            .collect();
+        list.sort_by(|a, b| a.display.cmp(&b.display));
+        if list == self.display_screens {
+            return;
+        }
+        self.display_screens = list.clone();
+        self.link.send(Command::SetScreens { screens: list });
+        self.show_preview();
     }
 
     /// Makes `presentation` the open one, saved as it is, with a fresh undo
@@ -404,6 +466,7 @@ impl Controller {
         self.replace_presentation(Presentation::default());
         self.send_presentation(false);
         self.presentation_changed();
+        self.clean_up_images();
     }
 
     /// File → Open….
@@ -426,12 +489,17 @@ impl Controller {
 
     fn open_path(&mut self, path: &Path) {
         match presentation_file::load(path) {
-            Ok(presentation) => {
+            Ok((presentation, images)) => {
                 tracing::info!(file = %path.display(), "opened presentation");
+                // Its pictures go into the database first: the output reads
+                // them from there (ADR-0023).
+                self.store_images(&images);
                 self.file = Some(path.to_path_buf());
                 self.replace_presentation(presentation);
                 self.send_presentation(false);
                 self.presentation_changed();
+                // The previous playlist's pictures go, unless still used.
+                self.clean_up_images();
             }
             Err(error) => show_error("Couldn't open the presentation", &error.to_string()),
         }
@@ -477,7 +545,8 @@ impl Controller {
     }
 
     fn save_to(&mut self, path: &Path) -> bool {
-        match presentation_file::save(path, &self.presentation) {
+        let images = self.images_of(self.presentation.slides());
+        match presentation_file::save(path, &self.presentation, &images) {
             Ok(()) => {
                 tracing::info!(file = %path.display(), "saved presentation");
                 let renamed = self.file.as_deref() != Some(path);
@@ -502,8 +571,14 @@ impl Controller {
         if !self.confirm_discard() {
             return false;
         }
-        // A normal quit closes the output engine too (ADR-0005).
+        // A normal quit closes the output engine too (ADR-0005), and the
+        // open playlist's pictures leave the database (ADR-0023).
         self.link.shutdown();
+        self.presentation = Presentation::default();
+        self.presentation_history.reset(Presentation::default());
+        self.viewing = None;
+        self.clipboard = None;
+        self.clean_up_images();
         true
     }
 
@@ -542,6 +617,18 @@ impl Controller {
             self.editor_drawn(serial, drawn);
             return;
         }
+        if let Purpose::Sprite { drag, index } = drawn.purpose {
+            self.sprite_drawn(drag, index, &drawn.image);
+            return;
+        }
+        if let Purpose::ImportPreview { serial } = drawn.purpose {
+            self.theme_preview_drawn(serial, &drawn.image);
+            return;
+        }
+        if let Purpose::Design { version, index } = drawn.purpose {
+            self.design_thumbnail_drawn(version, index, &drawn.image);
+            return;
+        }
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
@@ -566,7 +653,10 @@ impl Controller {
                     ui.set_has_preview(true);
                 }
             }
-            Purpose::Editor { .. } => {}
+            Purpose::Editor { .. }
+            | Purpose::Sprite { .. }
+            | Purpose::Design { .. }
+            | Purpose::ImportPreview { .. } => {}
         }
     }
 
@@ -715,7 +805,7 @@ impl Controller {
 
     /// The slide size of slide `index` of what the grid shows: its deck's
     /// (ADR-0013). The default size if there is no such slide.
-    fn slide_size_at(&self, index: usize) -> SlideSize {
+    pub(super) fn slide_size_at(&self, index: usize) -> SlideSize {
         match &self.viewing {
             Some((_, deck)) => deck.slide_size,
             None => self
@@ -754,11 +844,68 @@ impl Controller {
         self.show_preview();
     }
 
+    /// The Settings → Displays page opened: shows the displays again, with
+    /// the screens as they are now in the Overlays tab.
+    pub fn displays_settings_shown(&mut self) {
+        self.show_displays();
+    }
+
+    /// A display's screen was chosen in Settings → Displays: `index` 0 is
+    /// the default look, then the screens in Overlays order (ADR-0034).
+    pub fn set_display_screen(&mut self, label: &str, index: usize) {
+        let (screens, _) = self.display_screens();
+        let screen = index
+            .checked_sub(1)
+            .and_then(|index| screens.get(index))
+            .map(|(id, _)| *id);
+        if let Some(database) = self.database()
+            && let Err(error) = database.set_display_screen(label, screen)
+        {
+            show_error("Couldn't save the display's screen", &error.to_string());
+        }
+        self.show_displays();
+        self.send_screens();
+    }
+
+    /// The screens (id and name, in Overlays order) and the screen each
+    /// display uses, from the database.
+    fn display_screens(
+        &self,
+    ) -> (
+        Vec<(database::DesignId, String)>,
+        std::collections::HashMap<String, database::DesignId>,
+    ) {
+        let Some(database) = self.database() else {
+            return Default::default();
+        };
+        let screens = database
+            .design_names(database::DesignKind::Screen)
+            .unwrap_or_default();
+        let chosen = database.display_screens().unwrap_or_default();
+        (screens, chosen)
+    }
+
     fn show_displays(&mut self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
+        // Each display's screen (ADR-0034): "Default", then the screens.
+        let (screens, chosen) = self.display_screens();
+        let mut names = vec![slint::SharedString::from("Default")];
+        names.extend(
+            screens
+                .iter()
+                .map(|(_, name)| slint::SharedString::from(name.as_str())),
+        );
+        ui.set_screen_names(ModelRc::new(VecModel::from(names)));
+        let screen_of = |label: &str| {
+            chosen
+                .get(label)
+                .and_then(|id| screens.iter().position(|(screen, _)| screen == id))
+                .map_or(0, |index| index as i32 + 1)
+        };
         let row = |display: &DisplayInfo| DisplayData {
+            screen: screen_of(&display.label),
             label: display.label.clone().into(),
             details: describe(display).into(),
             status: if display.on_trial {
@@ -854,11 +1001,24 @@ impl Controller {
         {
             Some((slide, deck)) => {
                 let preview_height = (PREVIEW_WIDTH as u64 * height as u64 / width as u64).max(1);
+                // What this display shows: with its screen, if it has one
+                // (ADR-0035).
+                let screen = self
+                    .display_screens
+                    .iter()
+                    .find(|chosen| chosen.display == display.label);
+                let slide = match (screen, self.live.visible_slide()) {
+                    (Some(chosen), Some(index)) => {
+                        let slides: Vec<Slide> = self.presentation.slides().cloned().collect();
+                        chosen.screen.screen_view(&slides, index, deck.slide_size)
+                    }
+                    _ => Slide::clone(slide),
+                };
                 self.previews.request(previews::Job {
                     purpose: Purpose::OutputPreview {
                         serial: self.preview_serial,
                     },
-                    slide: Slide::clone(slide),
+                    slide,
                     slide_size: deck.slide_size,
                     caret_box: None,
                     width: PREVIEW_WIDTH,

@@ -22,6 +22,12 @@ const LAST_CATEGORY_SETTING: &str = "library.last_category";
 pub(super) enum Pending {
     /// Choosing a category for decks about to be added.
     CategoryForAdd(Vec<LibraryDeck>),
+    /// Choosing a theme for text files about to be imported (ADR-0026):
+    /// the files, and the themes offered (those with an import box).
+    ThemeForImport(Vec<std::path::PathBuf>, Vec<model::Theme>),
+    /// Choosing a theme to apply to slides of what the grid shows
+    /// (ADR-0029), and the themes offered.
+    ThemeForSlides(Vec<usize>, Vec<model::Theme>),
     /// Choosing a new category for one deck.
     CategoryForMove(DeckId),
     /// A same-title question about the queue's current deck.
@@ -236,7 +242,8 @@ impl Controller {
         {
             path.set_extension(presentation_file::DECK_EXTENSION);
         }
-        match presentation_file::save_deck(&path, &deck) {
+        let images = self.images_of(&deck.slides);
+        match presentation_file::save_deck(&path, &deck, &images) {
             Ok(()) => {
                 tracing::info!(file = %path.display(), title = %deck.title, "exported a deck")
             }
@@ -263,7 +270,12 @@ impl Controller {
         let mut decks = Vec::new();
         for path in paths {
             match presentation_file::load_deck(&path) {
-                Ok(deck) => decks.push(deck),
+                Ok((deck, images)) => {
+                    // Pictures a skipped deck brought are removed once
+                    // adding ends (ADR-0023).
+                    self.store_images(&images);
+                    decks.push(deck);
+                }
                 Err(error) => show_error(
                     "Couldn't import the deck",
                     &format!("{}: {error}", path.display()),
@@ -316,34 +328,59 @@ impl Controller {
         self.import_text_files(paths);
     }
 
-    /// Imports text files as library decks, after choosing a category.
-    pub(super) fn import_text_files(&mut self, paths: Vec<std::path::PathBuf>) {
+    /// Imports text files, with `theme`'s look if one was chosen.
+    pub(super) fn import_text_files_with(
+        &mut self,
+        paths: Vec<std::path::PathBuf>,
+        theme: Option<model::Theme>,
+    ) {
         let mut decks = Vec::new();
-        // New decks start with the defaults from Settings → Deck.
-        let defaults = self.deck_defaults();
-        let options = import_text::Options {
-            size: defaults.slide_size,
-            lines_per_slide: defaults.lines_per_slide,
-            title_slide: defaults.title_slide,
-        };
         for path in paths {
-            match import_text::read_text_file(&path, &options) {
-                Ok(item) if item.slides.is_empty() => show_error(
+            match self.text_deck(&path, theme.as_ref()) {
+                Ok(deck) if deck.slides.is_empty() => show_error(
                     "Nothing to import",
                     &format!("{} has no slides (it is empty).", path.display()),
                 ),
-                Ok(item) => decks.push(LibraryDeck {
-                    title: item.title,
-                    category: None,
-                    slide_size: defaults.slide_size,
-                    slides: item.slides,
-                    fade_ms: Some(defaults.fade_ms),
-                    info: item.info,
-                }),
-                Err(error) => show_error("Couldn't import the file", &error.to_string()),
+                Ok(deck) => decks.push(deck),
+                Err(error) => show_error("Couldn't import the file", &error),
             }
         }
         self.ask_category_and_add(decks);
+    }
+
+    /// A text file as a new deck. With a theme, each slide is a copy of the
+    /// theme with the slide's text in its import box, at most that box's
+    /// number of lines, at the theme's size (ADR-0026). Without one,
+    /// slides get two lines (ADR-0027). Other settings come from Settings
+    /// → Deck.
+    pub(super) fn text_deck(
+        &self,
+        path: &std::path::Path,
+        theme: Option<&model::Theme>,
+    ) -> Result<LibraryDeck, String> {
+        let defaults = self.deck_defaults();
+        let size = theme.map_or(defaults.slide_size, |theme| theme.slide_size);
+        let options = import_text::Options {
+            size,
+            lines_per_slide: theme.and_then(model::Design::import_box).map_or(
+                super::deck_defaults::DEFAULT_LINES_PER_SLIDE,
+                |(_, lines)| lines as usize,
+            ),
+            title_slide: defaults.title_slide,
+        };
+        let item =
+            import_text::read_text_file(path, &options).map_err(|error| error.to_string())?;
+        Ok(LibraryDeck {
+            title: item.title,
+            category: None,
+            slide_size: size,
+            slides: match theme {
+                Some(theme) => themed(theme, item.slides),
+                None => item.slides,
+            },
+            fade_ms: Some(defaults.fade_ms),
+            info: item.info,
+        })
     }
 
     /// ⋯ → Add to Library… next to an item's title: adds it to the library.
@@ -404,6 +441,8 @@ impl Controller {
                 self.adding = None;
                 tracing::info!(added, "finished adding decks to the library");
                 self.refresh_library();
+                // Pictures of skipped decks go (ADR-0023).
+                self.clean_up_images();
                 return;
             };
             let Some(database) = self.database.as_ref().ok() else {
@@ -486,7 +525,8 @@ impl Controller {
         {
             path.set_extension(presentation_file::LIBRARY_EXTENSION);
         }
-        match presentation_file::save_library(&path, &library) {
+        let images = self.images_of(library.decks.iter().flat_map(|deck| &deck.slides));
+        match presentation_file::save_library(&path, &library, &images) {
             Ok(()) => tracing::info!(
                 file = %path.display(),
                 decks = library.decks.len(),
@@ -513,7 +553,10 @@ impl Controller {
             return;
         };
         let library = match presentation_file::load_library(&path) {
-            Ok(library) => library,
+            Ok((library, images)) => {
+                self.store_images(&images);
+                library
+            }
             Err(error) => {
                 show_error("Couldn't import the library", &error.to_string());
                 return;
@@ -659,6 +702,8 @@ impl Controller {
         ui.set_category_dialog_open(false);
         let pending = self.dialog.take();
         if !ok {
+            // Pictures stored for decks that weren't added go (ADR-0023).
+            self.clean_up_images();
             return;
         }
         let typed = ui.get_new_category_name().trim().to_string();
@@ -784,6 +829,8 @@ impl Controller {
             show_error("Couldn't change the library", &error.to_string());
         }
         self.refresh_library();
+        // Pictures only deleted decks used go (ADR-0023).
+        self.clean_up_images();
     }
 
     /// The rename dialog's Save (true) or Cancel (false).
@@ -953,9 +1000,64 @@ fn file_name_safe(title: &str) -> String {
     }
 }
 
+/// `slides` in `theme`'s look: each a copy of the theme with the slide's
+/// text in its import box, keeping the slide's label and whether it is
+/// disabled (ADR-0026).
+fn themed(theme: &model::Theme, slides: Vec<model::Slide>) -> Vec<model::Slide> {
+    slides
+        .into_iter()
+        .map(|slide| theme.applied_to(&slide, theme.slide_size).unwrap_or(slide))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{file_name_safe, plural};
+
+    /// A song in SongSelect's layout (made up for the tests) imported with a theme:
+    /// every slide is the theme with the song's lines in its import box.
+    #[test]
+    fn a_text_import_takes_the_themes_look() {
+        use model::{Element, SlideSize, TextBox};
+        let size = SlideSize::STANDARD;
+        let mut theme = model::Theme::new("Worship");
+        theme.slide_size = size;
+        theme
+            .slide
+            .elements
+            .push(Element::Rectangle(model::Rectangle::new_on(size)));
+        let mut lyrics = TextBox::filling(size, "Sample");
+        lyrics.style.font_size = 50;
+        lyrics.import_lines = Some(4);
+        theme.slide.elements.push(Element::Text(lyrics));
+
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../crates/import-text/tests/fixtures/morning-light-songselect.txt");
+        let (_, lines) = theme.import_box().expect("has an import box");
+        let options = import_text::Options {
+            size: theme.slide_size,
+            lines_per_slide: lines as usize,
+            title_slide: false,
+        };
+        let item = import_text::read_text_file(&path, &options).expect("reads");
+        let slides = super::themed(&theme, item.slides.clone());
+        assert_eq!(slides.len(), 4, "one slide per 4-line verse");
+        for (slide, original) in slides.iter().zip(&item.slides) {
+            assert_eq!(slide.elements.len(), 2, "the theme's rectangle is kept");
+            let Element::Text(text_box) = &slide.elements[1] else {
+                panic!("the import box");
+            };
+            assert_eq!(text_box.text, original.text());
+            assert_eq!(text_box.style.font_size, 50, "the box's style");
+            assert_eq!(text_box.import_lines, None);
+            assert_eq!(slide.label, original.label, "sections are kept");
+        }
+        assert!(
+            slides[0]
+                .text()
+                .starts_with("The morning light comes over the hill")
+        );
+    }
 
     #[test]
     fn plurals() {

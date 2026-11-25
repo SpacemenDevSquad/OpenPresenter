@@ -15,10 +15,16 @@ cosmic-text.workspace = true
 tiny-skia.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+# Pictures on slides (ADR-0023): WebP and GIF decoding, SVG drawing.
+image.workspace = true
+resvg.workspace = true
 
 [dev-dependencies]
 insta.workspace = true
 png.workspace = true
+# Same PNG compression as the whole workspace (zlib-rs), so the snapshots
+# match however the tests are run (see the workspace Cargo.toml).
+flate2.workspace = true
 
 [lints]
 workspace = true

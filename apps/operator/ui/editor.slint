@@ -1,4 +1,6 @@
-// The slide editor: the Edit tab (ADR-0009).
+// The slide editor: the Edit tab (ADR-0009), and the Overlays tab, which
+// uses it to edit props (ADR-0024) and themes (ADR-0025): there the left
+// sidebar lists them (with Screens to come) instead of slides.
 //
 //   left    every slide of what is being edited (the presentation, or the
 //           library deck opened from the library); click one to edit it
@@ -20,6 +22,13 @@ import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
 
 
+// A prop or theme in the Overlays tab's list.
+export struct DesignData {
+    name: string,
+    thumbnail: image,
+    has-thumbnail: bool,
+}
+
 // Part of the selection while typing, in slide pixels.
 export struct SelectionRect {
     x: float,
@@ -30,7 +39,7 @@ export struct SelectionRect {
 
 // One element of the slide being edited.
 export struct EditorElement {
-    // 0 text box, 1 rectangle.
+    // 0 text box, 1 rectangle, 2 picture, 3 circle.
     kind: int,
     // Position and size, in slide pixels.
     x: int,
@@ -52,6 +61,10 @@ export struct EditorElement {
     vertical-alignment: int,
     // Part of the selection.
     selected: bool,
+    // While it is dragged: the element drawn alone, which the window moves
+    // (the slide image is drawn without it until the drag ends).
+    sprite: image,
+    has-sprite: bool,
 }
 
 export global Editor {
@@ -66,8 +79,21 @@ export global Editor {
     in property <[EditorElement]> elements;
     // How many elements are selected (resize handles show for one).
     in property <int> selected-count;
-    // What they are: -1 nothing, 0 text boxes, 1 rectangles, 2 both.
+    // What they are: -1 nothing, 0 text boxes, 1 rectangles or pictures,
+    // 2 both.
     in property <int> selected-kind: -1;
+    // Every selected element is a picture or a rectangle: the Size section
+    // shows, with their width and height in slide pixels ("" for
+    // "Multiple") and the lock that keeps each one's shape (on until
+    // turned off).
+    in property <bool> size-shown;
+    // What the Delete button names for one element ("text box", "circle"…).
+    in property <string> selected-name;
+    // False when only circles are selected: they have no corners.
+    in property <bool> corners-shown: true;
+    in-out property <string> element-width-text;
+    in-out property <string> element-height-text;
+    in-out property <bool> size-locked: true;
     // The edited slide's section label and color (ADR-0015).
     in-out property <string> slide-label;
     in property <color> slide-label-color;
@@ -77,6 +103,54 @@ export global Editor {
     in property <string> mixed-note;
     // The toolbar's tab: 0 Deck, 1 Slide.
     in-out property <int> toolbar-tab: 1;
+    // ----- the Overlays tab (ADR-0024, ADR-0025) -----
+    // The left sidebar's tab: 0 Props, 1 Themes, 2 Screens.
+    in property <int> overlay-section: 0;
+    // The section's props or themes.
+    in property <[DesignData]> designs;
+    // The one being edited (-1: none).
+    in property <int> current-design: -1;
+    in-out property <string> design-name;
+    // Its aspect ratio: 0 16:9, 1 16:10, 2 4:3.
+    in-out property <int> design-size-index;
+    callback set-overlay-section(int);
+    callback add-design();
+    callback select-design(int);
+    callback delete-design(int);
+    callback rename-design(string);
+    // A prop or theme has been copied.
+    in property <bool> can-paste-design;
+    callback copy-design(int);
+    callback paste-design();
+    callback duplicate-design(int);
+    callback set-design-size(int);
+    // A screen's Hide slide setting (ADR-0035).
+    in-out property <bool> design-hide-slide;
+    callback set-design-hide-slide(bool);
+    // A screen's own fade time, in seconds (ADR-0036).
+    in-out property <bool> design-fade-override;
+    in-out property <string> design-fade-text;
+    callback set-design-fade-override(bool);
+    callback set-design-fade-text(string);
+    callback step-design-fade(int);
+    // A screen's element (ADR-0035): the Config section with its class and,
+    // for a text box, which slide's text it shows (0 its own, 1 current,
+    // 2 previous, 3 next).
+    in property <bool> screen-config-shown;
+    in property <bool> text-source-shown;
+    in-out property <int> text-source;
+    in-out property <string> element-class;
+    callback set-text-source(int);
+    callback set-element-class(string);
+    // A theme's text box: the Config section (ADR-0026), shown with one
+    // text box selected while editing a theme.
+    in property <bool> import-config-shown;
+    // The box receives imported text, and how many lines it holds.
+    in-out property <bool> import-box;
+    in-out property <string> import-lines-text;
+    callback set-import-box(bool);
+    callback set-import-lines-text(string);
+    callback step-import-lines(int);
     // The edited deck (the Deck tab).
     in property <string> deck-title;
     // Its fade time in seconds, as text.
@@ -102,6 +176,12 @@ export global Editor {
     in property <bool> fill-mixed;
     in property <bool> stroke-color-mixed;
     in-out property <bool> autosize;
+    // Autosize's smallest and largest sizes (ADR-0028): empty is no limit.
+    in-out property <string> autosize-min-text;
+    in-out property <string> autosize-max-text;
+    // The selected boxes' limits differ.
+    in property <bool> autosize-min-mixed;
+    in property <bool> autosize-max-mixed;
     // 0 = 100 (thin) … 8 = 900 (black).
     in-out property <int> weight-index;
     // Which of the nine weights the selected font(s) have; the others are
@@ -136,7 +216,8 @@ export global Editor {
     // slide), false when the slide itself was (they act on the element).
     in-out property <bool> slides-focused;
 
-    callback opened();
+    // The Edit tab (false) or the Overlays tab (true) was opened.
+    callback opened(bool);
     callback select-slide(int);
     // ⌘C, ⌘V, ⌘D and Delete: on the selected element or the slide.
     callback cut();
@@ -154,6 +235,8 @@ export global Editor {
     // The size of the slide on screen, in window pixels.
     callback canvas-resized(length, length);
     callback select-element(int);
+    // ⌘A: every element on the slide.
+    callback select-all();
     // ⌘-click or Shift-click: in or out of the selection.
     callback toggle-element(int);
     // A box dragged on the slide (slide pixels), and whether ⌘/Shift was
@@ -163,7 +246,9 @@ export global Editor {
     // Sent while dragging; `finish-change` follows when the mouse is
     // released.
     callback move-element(int, int, int);
-    callback resize-element(int, int, int, int, int);
+    // The element, its new frame, whether to keep its shape (Shift), and
+    // which edges the handle moves: 1 left, 2 right, 4 top, 8 bottom.
+    callback resize-element(int, int, int, int, int, bool, int);
     callback finish-change();
     callback start-typing(int);
     callback text-edited(int, string);
@@ -188,7 +273,7 @@ export global Editor {
     in property <int> caret-request-cursor;
     in property <int> caret-request-anchor;
     callback stop-typing();
-    // 0 text box, 1 rectangle.
+    // 0 text box, 1 rectangle, 2 image (asks for a file), 3 circle.
     callback add-element(int);
     callback delete-element();
     // 0 to front, 1 forward, 2 backward, 3 to back.
@@ -201,6 +286,9 @@ export global Editor {
     callback font-size-typing();
     callback step-font-size(int);
     callback set-autosize(bool);
+    // 0 Min, 1 Max.
+    callback set-autosize-limit-text(int, string);
+    callback step-autosize-limit(int, int);
     callback set-weight(int);
     callback set-italic(bool);
     callback set-underline(bool);
@@ -212,6 +300,10 @@ export global Editor {
     callback set-color-hex(int, string);
     // Number fields: typed (applied on Enter or leaving), or stepped by
     // their arrows (-1 down, 1 up).
+    // A picture's or rectangle's width (0) or height (1): typed, or
+    // stepped by the arrows.
+    callback set-element-size-text(int, string);
+    callback step-element-size(int, int);
     callback set-stroke-width-text(string);
     callback step-stroke-width(int);
     callback set-stroke-style(int);
@@ -236,8 +328,11 @@ export global Editor {
 component Handle inherits Rectangle {
     in property <float> scale;
     in property <MouseCursor> cursor;
-    callback dragged(int, int);
+    // The distance dragged (slide pixels) and whether Shift is held (keep
+    // the element's shape).
+    callback dragged(int, int, bool);
     callback released();
+    property <bool> shift;
     width: 10px;
     height: 10px;
     background: white;
@@ -250,10 +345,12 @@ component Handle inherits Rectangle {
             if (self.pressed) {
                 root.dragged(
                     Math.round((self.mouse-x - self.pressed-x) / 1px / root.scale),
-                    Math.round((self.mouse-y - self.pressed-y) / 1px / root.scale));
+                    Math.round((self.mouse-y - self.pressed-y) / 1px / root.scale),
+                    root.shift);
             }
         }
         pointer-event(event) => {
+            root.shift = event.modifiers.shift;
             if (event.kind == PointerEventKind.up) {
                 root.released();
             }
@@ -263,6 +360,32 @@ component Handle inherits Rectangle {
 
 // An alignment button with the usual word-processor icon: four lines
 // lined up left, centered, right, or stretched to both sides (justify).
+// Keeps a picture's or rectangle's shape when its width or height is
+// typed: a small padlock beside the Size title, closed when on (the
+// default).
+component LockButton inherits Rectangle {
+    in-out property <bool> locked;
+    width: 20px;
+    height: 20px;
+    background: touch.has-hover ? Theme.surface-raised : transparent;
+    border-radius: 6px;
+    Path {
+        width: 10px;
+        height: 13px;
+        viewbox-width: 14;
+        viewbox-height: 18;
+        // The body, and the shackle: closed, or swung open to the right.
+        commands: root.locked
+            ? "M 2 8 L 12 8 L 12 17 L 2 17 Z M 4 8 L 4 5 A 3 3 0 0 1 10 5 L 10 8"
+            : "M 2 8 L 12 8 L 12 17 L 2 17 Z M 4 8 L 4 5 A 3 3 0 0 1 10 5 L 10 4";
+        stroke: root.locked ? Theme.accent-violet : Theme.muted-text;
+        stroke-width: 1.6px;
+        fill: transparent;
+    }
+    touch := TouchArea { clicked => { root.locked = !root.locked; } }
+    Tooltip { text: @markdown("\{root.locked ? "Keep shape: on" : "Keep shape: off"}"); }
+}
+
 // Where text sits top to bottom: an edge of the box and two lines of text
 // at the top, in the middle or at the bottom.
 component VerticalAlignButton inherits Rectangle {
@@ -560,8 +683,181 @@ component FontPicker inherits Rectangle {
     }
 }
 
+// A prop or theme in the Overlays tab's list: its picture and name.
+// Right-click to delete it.
+component DesignCard inherits VerticalLayout {
+    in property <DesignData> design;
+    in property <string> noun;
+    in property <bool> selected;
+    callback clicked();
+    callback copy();
+    callback paste();
+    callback duplicate();
+    callback delete();
+    spacing: 4px;
+    ContextMenuArea {
+        height: self.width * 9 / 16;
+        Menu {
+            MenuItem {
+                title: "Copy";
+                activated => { root.copy(); }
+            }
+            MenuItem {
+                title: "Paste";
+                enabled: Editor.can-paste-design;
+                activated => { root.paste(); }
+            }
+            MenuItem {
+                title: "Duplicate";
+                activated => { root.duplicate(); }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Delete " + root.noun;
+                activated => { root.delete(); }
+            }
+        }
+        Rectangle {
+            background: black;
+            border-radius: 5px;
+            border-width: root.selected ? 3px : touch.has-hover ? 2px : 1px;
+            border-color: root.selected || touch.has-hover ? Theme.accent-violet : Theme.line;
+            clip: true;
+            if root.design.has-thumbnail: Image {
+                x: 2px;
+                y: 2px;
+                width: parent.width - 4px;
+                height: parent.height - 4px;
+                source: root.design.thumbnail;
+                image-fit: contain;
+            }
+            touch := TouchArea { clicked => { root.clicked(); } }
+        }
+    }
+    Text {
+        text: root.design.name;
+        color: root.selected ? Theme.text : Theme.muted-text;
+        font-weight: root.selected ? 700 : 400;
+        overflow: elide;
+    }
+}
+
+// The Overlays tab's left sidebar: Props, Themes and Screens.
+component OverlaysSidebar inherits Rectangle {
+    // What one design in the section is called.
+    property <string> noun: ["Prop", "Theme", "Screen"][Editor.overlay-section];
+    callback refocus();
+    background: Theme.surface;
+    VerticalLayout {
+        // Props | Themes | Screens tabs on their line.
+        Rectangle {
+            height: 14px + 28px + 3px;
+            TabLine {
+                y: parent.height - self.height;
+            }
+            HorizontalLayout {
+                x: 8px;
+                width: parent.width - 16px;
+                y: parent.height - self.height;
+                height: 28px + 3px;
+                spacing: 3px;
+                TabButton {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    tab-height: 28px;
+                    font-size: 12px;
+                    text: "Props";
+                    active: Editor.overlay-section == 0;
+                    clicked => { Editor.set-overlay-section(0); }
+                }
+                TabButton {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    tab-height: 28px;
+                    font-size: 12px;
+                    text: "Themes";
+                    active: Editor.overlay-section == 1;
+                    clicked => { Editor.set-overlay-section(1); }
+                }
+                TabButton {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    tab-height: 28px;
+                    font-size: 12px;
+                    text: "Screens";
+                    active: Editor.overlay-section == 2;
+                    clicked => { Editor.set-overlay-section(2); }
+                }
+            }
+        }
+        VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            HorizontalLayout {
+                SectionTitle {
+                    text: ["PROPS", "THEMES", "SCREENS"][Editor.overlay-section];
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                IconButton {
+                    icon: "+";
+                    tooltip: "Add " + root.noun;
+                    clicked => {
+                        Editor.add-design();
+                        root.refocus();
+                    }
+                }
+            }
+            if Editor.designs.length == 0: Text {
+                text: [
+                    "Props are overlays, such as a logo or a lower third, shown over whatever is on screen. Add one with +.",
+                    "Themes set how imported songs look: give one a text box that receives imported text (Config). Add one with +.",
+                    "Screens give a display its own look. Choose a display's screen in Settings → Displays. Add one with +."
+                ][Editor.overlay-section];
+                color: Theme.muted-text;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            // Right-click the list's empty space to paste (a card has its
+            // own menu).
+            ContextMenuArea {
+                vertical-stretch: 1;
+                Menu {
+                    MenuItem {
+                        title: "Paste";
+                        enabled: Editor.can-paste-design;
+                        activated => { Editor.paste-design(); }
+                    }
+                }
+                ScrollView {
+                    VerticalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        for design[index] in Editor.designs: DesignCard {
+                            design: design;
+                            noun: root.noun;
+                            selected: index == Editor.current-design;
+                            clicked => {
+                                Editor.select-design(index);
+                                root.refocus();
+                            }
+                            copy => { Editor.copy-design(index); }
+                            paste => { Editor.paste-design(); }
+                            duplicate => { Editor.duplicate-design(index); }
+                            delete => { Editor.delete-design(index); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export component SlideEditor inherits Rectangle {
     in property <[ItemData]> items;
+    // The Overlays tab: the left sidebar lists props and themes, and the
+    // toolbar has no Deck tab or slide label (ADR-0024, ADR-0025).
+    in property <bool> overlays-mode;
     // While a slide in the list is dragged: its number (else -1), the
     // pointer's height (window coordinates) and where it would land.
     property <int> dragging: -1;
@@ -569,11 +865,16 @@ export component SlideEditor inherits Rectangle {
     property <int> drop-item: -1;
     property <int> drop-slot: -1;
     background: Theme.background;
-    init => { Editor.opened(); }
+    init => { Editor.opened(root.overlays-mode); }
 
     HorizontalLayout {
-        // ----- slide list (left) -----
-        Rectangle {
+        // ----- props, themes and screens (left, Overlays tab) -----
+        if root.overlays-mode: OverlaysSidebar {
+            width: 220px;
+            refocus => { keys.focus(); }
+        }
+        // ----- slide list (left, Edit tab) -----
+        if !root.overlays-mode: Rectangle {
             width: 220px;
             background: Theme.surface;
             VerticalLayout {
@@ -749,6 +1050,10 @@ export component SlideEditor inherits Rectangle {
                         Editor.duplicate();
                         return accept;
                     }
+                    if (event.text == "a" || event.text == "A") {
+                        Editor.select-all();
+                        return accept;
+                    }
                     return reject;
                 }
                 if (event.text == Key.Delete || event.text == Key.Backspace) {
@@ -875,6 +1180,12 @@ export component SlideEditor inherits Rectangle {
                         y: element.y * canvas.scale * 1px;
                         width: element.width * canvas.scale * 1px;
                         height: element.height * canvas.scale * 1px;
+                        if element.has-sprite: Image {
+                            width: parent.width;
+                            height: parent.height;
+                            source: element.sprite;
+                            image-fit: fill;
+                        }
                         border-width: element.selected ? 2px : 1px;
                         border-color: element.selected ? Theme.accent-violet
                             : touch.has-hover ? #FFFFFF70 : #FFFFFF30;
@@ -1049,7 +1360,7 @@ export component SlideEditor inherits Rectangle {
                                 y: -5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.nwse-resize;
-                                dragged(dx, dy) => { Editor.resize-element(index, element.x + dx, element.y + dy, element.width - dx, element.height - dy); }
+                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x + dx, element.y + dy, element.width - dx, element.height - dy, keep, 5); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1057,7 +1368,7 @@ export component SlideEditor inherits Rectangle {
                                 y: -5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.ns-resize;
-                                dragged(dx, dy) => { Editor.resize-element(index, element.x, element.y + dy, element.width, element.height - dy); }
+                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x, element.y + dy, element.width, element.height - dy, keep, 4); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1065,7 +1376,7 @@ export component SlideEditor inherits Rectangle {
                                 y: -5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.nesw-resize;
-                                dragged(dx, dy) => { Editor.resize-element(index, element.x, element.y + dy, element.width + dx, element.height - dy); }
+                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x, element.y + dy, element.width + dx, element.height - dy, keep, 6); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1073,7 +1384,7 @@ export component SlideEditor inherits Rectangle {
                                 y: parent.height / 2 - 5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.ew-resize;
-                                dragged(dx, dy) => { Editor.resize-element(index, element.x, element.y, element.width + dx, element.height); }
+                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x, element.y, element.width + dx, element.height, keep, 2); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1081,7 +1392,7 @@ export component SlideEditor inherits Rectangle {
                                 y: parent.height - 5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.nwse-resize;
-                                dragged(dx, dy) => { Editor.resize-element(index, element.x, element.y, element.width + dx, element.height + dy); }
+                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x, element.y, element.width + dx, element.height + dy, keep, 10); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1089,7 +1400,7 @@ export component SlideEditor inherits Rectangle {
                                 y: parent.height - 5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.ns-resize;
-                                dragged(dx, dy) => { Editor.resize-element(index, element.x, element.y, element.width, element.height + dy); }
+                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x, element.y, element.width, element.height + dy, keep, 8); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1097,7 +1408,7 @@ export component SlideEditor inherits Rectangle {
                                 y: parent.height - 5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.nesw-resize;
-                                dragged(dx, dy) => { Editor.resize-element(index, element.x + dx, element.y, element.width - dx, element.height + dy); }
+                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x + dx, element.y, element.width - dx, element.height + dy, keep, 9); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1105,7 +1416,7 @@ export component SlideEditor inherits Rectangle {
                                 y: parent.height / 2 - 5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.ew-resize;
-                                dragged(dx, dy) => { Editor.resize-element(index, element.x + dx, element.y, element.width - dx, element.height); }
+                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x + dx, element.y, element.width - dx, element.height, keep, 1); }
                                 released => { Editor.finish-change(); }
                             }
                         }
@@ -1131,8 +1442,9 @@ export component SlideEditor inherits Rectangle {
             width: 300px;
             background: Theme.surface;
             VerticalLayout {
-                // Deck | Slide tabs on their line.
-                Rectangle {
+                // Deck | Slide tabs on their line (props and themes have no deck).
+                if root.overlays-mode: Rectangle { height: 14px; }
+                if !root.overlays-mode: Rectangle {
                     height: 14px + 28px + 3px;
                     TabLine {
                         y: parent.height - self.height;
@@ -1163,7 +1475,7 @@ export component SlideEditor inherits Rectangle {
                 }
 
                 // ----- Deck tab: settings for the whole deck -----
-                if Editor.toolbar-tab == 0: VerticalLayout {
+                if Editor.toolbar-tab == 0 && !root.overlays-mode: VerticalLayout {
                     padding-left: 16px;
                     padding-right: 16px;
                     alignment: start;
@@ -1258,7 +1570,7 @@ export component SlideEditor inherits Rectangle {
                 }
 
                 // ----- Slide tab: adding and changing elements -----
-                if Editor.toolbar-tab == 1: ScrollView {
+                if Editor.toolbar-tab == 1 || root.overlays-mode: ScrollView {
                     vertical-stretch: 1;
                     // Never wider than the toolbar: no sideways scrolling.
                     content-width: self.visible-width;
@@ -1267,8 +1579,68 @@ export component SlideEditor inherits Rectangle {
                         padding-right: 16px;
                         alignment: start;
 
+                        // ----- the prop's or theme's name and shape (Overlays tab) -----
+                        if root.overlays-mode && Editor.current-design >= 0: VerticalLayout {
+                            Section {
+                                title: ["PROP", "THEME", "SCREEN"][Editor.overlay-section];
+                                FieldRow {
+                                    label: "Name";
+                                    LabelField {
+                                        text <=> Editor.design-name;
+                                        // Applied on Enter or when the field is left.
+                                        accepted(text) => { Editor.rename-design(text); }
+                                        left(text) => { Editor.rename-design(text); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Aspect ratio";
+                                    ComboBox {
+                                        model: ["16:9", "16:10", "4:3"];
+                                        current-index <=> Editor.design-size-index;
+                                        selected => { Editor.set-design-size(self.current-index); }
+                                    }
+                                }
+                                // Screens only (ADR-0035).
+                                if Editor.overlay-section == 2: FieldRow {
+                                    label: "";
+                                    CheckBox {
+                                        text: "Hide slide content";
+                                        checked <=> Editor.design-hide-slide;
+                                        toggled => { Editor.set-design-hide-slide(self.checked); }
+                                    }
+                                }
+                                if Editor.overlay-section == 2: FieldRow {
+                                    label: "";
+                                    CheckBox {
+                                        text: "Override fade time";
+                                        checked <=> Editor.design-fade-override;
+                                        toggled => { Editor.set-design-fade-override(self.checked); }
+                                    }
+                                }
+                                if Editor.overlay-section == 2 && Editor.design-fade-override: FieldRow {
+                                    label: "Fade (s)";
+                                    // The arrows step by a tenth of a second.
+                                    NumberField {
+                                        input-type: decimal;
+                                        text <=> Editor.design-fade-text;
+                                        apply(text) => { Editor.set-design-fade-text(text); }
+                                        step(step) => { Editor.step-design-fade(step); }
+                                    }
+                                }
+                                if Editor.overlay-section == 2: Text {
+                                    text: Editor.design-hide-slide
+                                        ? "Displays using this screen show only its own elements, on black: for example the lyrics alone for the band."
+                                        : "Displays using this screen show the live slide with this screen's elements on top.";
+                                    color: Theme.muted-text;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                            Divider { }
+                            Rectangle { height: 16px; }
+                        }
                         // ----- this slide's section label -----
-                        if Editor.current-slide >= 0: VerticalLayout {
+                        if Editor.current-slide >= 0 && !root.overlays-mode: VerticalLayout {
                             Section {
                                 title: "SLIDE LABEL";
                                 FieldRow {
@@ -1299,14 +1671,24 @@ export component SlideEditor inherits Rectangle {
                         add-menu := ContextMenuArea {
                             height: 34px;
                             enabled: Editor.current-slide >= 0;
+                            // Shapes, then content.
                             Menu {
+                                MenuItem {
+                                    title: "Rectangle";
+                                    activated => { Editor.add-element(1); }
+                                }
+                                MenuItem {
+                                    title: "Circle";
+                                    activated => { Editor.add-element(3); }
+                                }
+                                MenuSeparator { }
                                 MenuItem {
                                     title: "Text Box";
                                     activated => { Editor.add-element(0); }
                                 }
                                 MenuItem {
-                                    title: "Rectangle";
-                                    activated => { Editor.add-element(1); }
+                                    title: "Image";
+                                    activated => { Editor.add-element(2); }
                                 }
                             }
                             ThemeButton {
@@ -1378,6 +1760,70 @@ export component SlideEditor inherits Rectangle {
                         }
 
                         // ----- font (text boxes) -----
+                        // ----- a screen's element (ADR-0035) -----
+                        if Editor.screen-config-shown: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "CONFIG";
+                                if Editor.text-source-shown: FieldRow {
+                                    label: "Content";
+                                    ComboBox {
+                                        model: ["Standard text", "Current slide", "Previous slide", "Next slide"];
+                                        current-index <=> Editor.text-source;
+                                        selected => { Editor.set-text-source(self.current-index); }
+                                    }
+                                }
+                                if Editor.text-source-shown && Editor.text-source > 0: Text {
+                                    text: "Shows all the text of that slide (from every text box), in this box's style. It can't be typed into.";
+                                    color: Theme.muted-text;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                                FieldRow {
+                                    label: "Class";
+                                    LabelField {
+                                        text <=> Editor.element-class;
+                                        // Applied on Enter or when the field is left.
+                                        accepted(text) => { Editor.set-element-class(text); }
+                                        left(text) => { Editor.set-element-class(text); }
+                                    }
+                                }
+                                Text {
+                                    text: "A name for macros to find this element by (Phase 11).";
+                                    color: Theme.muted-text;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        // ----- a theme's import box (ADR-0026) -----
+                        if Editor.import-config-shown: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "CONFIG";
+                                CheckBox {
+                                    text: "Receive text input from import";
+                                    checked <=> Editor.import-box;
+                                    toggled => { Editor.set-import-box(self.checked); }
+                                }
+                                if Editor.import-box: FieldRow {
+                                    label: "Lines";
+                                    NumberField {
+                                        text <=> Editor.import-lines-text;
+                                        apply(text) => { Editor.set-import-lines-text(text); }
+                                        step(step) => { Editor.step-import-lines(step); }
+                                    }
+                                }
+                                Text {
+                                    text: Editor.import-box
+                                        ? "Imported songs fill this box, this many lines per slide, in its style. Only one box of a theme can receive the text."
+                                        : "Imported songs can fill one text box of this theme, in its style.";
+                                    color: Theme.muted-text;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
                         if Editor.selected-kind == 0: VerticalLayout {
                             Divider { }
                             Section {
@@ -1496,6 +1942,63 @@ export component SlideEditor inherits Rectangle {
                                         toggled => { Editor.set-autosize(self.checked); }
                                     }
                                 }
+                                // Only with Autosize on: its smallest and largest sizes.
+                                if Editor.autosize: FieldRow {
+                                    label: "Min";
+                                    NumberField {
+                                        placeholder: Editor.autosize-min-mixed ? "Multiple" : "None";
+                                        text <=> Editor.autosize-min-text;
+                                        apply(text) => { Editor.set-autosize-limit-text(0, text); }
+                                        step(step) => { Editor.step-autosize-limit(0, step); }
+                                    }
+                                }
+                                if Editor.autosize: FieldRow {
+                                    label: "Max";
+                                    NumberField {
+                                        placeholder: Editor.autosize-max-mixed ? "Multiple" : "None";
+                                        text <=> Editor.autosize-max-text;
+                                        apply(text) => { Editor.set-autosize-limit-text(1, text); }
+                                        step(step) => { Editor.step-autosize-limit(1, step); }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ----- size (pictures and shapes) -----
+                        if Editor.size-shown: VerticalLayout {
+                            Divider { }
+                            VerticalLayout {
+                                padding-top: 16px;
+                                padding-bottom: 16px;
+                                spacing: 12px;
+                                // The title, with the shape lock beside it.
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    alignment: start;
+                                    SectionTitle {
+                                        text: "SIZE";
+                                        vertical-alignment: center;
+                                    }
+                                    LockButton {
+                                        locked <=> Editor.size-locked;
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Width";
+                                    NumberField {
+                                        text <=> Editor.element-width-text;
+                                        apply(text) => { Editor.set-element-size-text(0, text); }
+                                        step(step) => { Editor.step-element-size(0, step); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Height";
+                                    NumberField {
+                                        text <=> Editor.element-height-text;
+                                        apply(text) => { Editor.set-element-size-text(1, text); }
+                                        step(step) => { Editor.step-element-size(1, step); }
+                                    }
+                                }
                             }
                         }
 
@@ -1514,7 +2017,7 @@ export component SlideEditor inherits Rectangle {
                                         hex-typed(text) => { Editor.set-color-hex(1, text); }
                                     }
                                 }
-                                FieldRow {
+                                if Editor.corners-shown: FieldRow {
                                     label: "Corners";
                                     NumberField {
                                         text <=> Editor.corner-radius-text;
@@ -1566,7 +2069,7 @@ export component SlideEditor inherits Rectangle {
                                 padding-bottom: 16px;
                                 ThemeButton {
                                     text: Editor.selected-count > 1 ? "Delete " + Editor.selected-count + " elements"
-                                        : Editor.selected-kind == 0 ? "Delete text box" : "Delete rectangle";
+                                        : "Delete " + Editor.selected-name;
                                     danger: true;
                                     clicked => { Editor.delete-selection(); }
                                 }
