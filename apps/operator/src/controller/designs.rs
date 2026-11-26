@@ -376,18 +376,33 @@ impl Controller {
         }
     }
 
-    /// The screen's fade time arrows: a tenth of a second.
+    /// The screen's (or prop's) fade time arrows: a tenth of a second.
     pub fn step_design_fade(&mut self, step: i32) {
-        if let Some(fade_ms) = self.current_design().and_then(|design| design.fade_ms) {
+        if let Some(fade_ms) = self.current_fade_ms() {
             self.set_design_fade(super::editor::stepped_fade(fade_ms, step));
         }
     }
 
+    /// The fade time the field shows: a screen's override (`None` when it
+    /// has none), or a prop's fade on and off (its default if not set,
+    /// ADR-0069).
+    fn current_fade_ms(&self) -> Option<u32> {
+        let prop = self.design_kind() == Some(DesignKind::Prop);
+        let design = self.current_design()?;
+        if prop {
+            Some(design.fade_ms.unwrap_or(model::PROP_FADE_MS))
+        } else {
+            design.fade_ms
+        }
+    }
+
     fn set_design_fade(&mut self, fade_ms: u32) {
+        let prop = self.design_kind() == Some(DesignKind::Prop);
         let Some(design) = self.current_design_mut() else {
             return;
         };
-        if design.fade_ms.is_none() || design.fade_ms == Some(fade_ms) {
+        // A screen's override must be on first; a prop always has one.
+        if (design.fade_ms.is_none() && !prop) || design.fade_ms == Some(fade_ms) {
             self.show_current_design();
             return;
         }
@@ -599,7 +614,7 @@ impl Controller {
         let fade_ms = design.and_then(|design| design.fade_ms);
         editor.set_design_fade_override(fade_ms.is_some());
         editor.set_design_fade_text(
-            fade_ms
+            self.current_fade_ms()
                 .map(super::deck_defaults::format_seconds)
                 .unwrap_or_default()
                 .into(),

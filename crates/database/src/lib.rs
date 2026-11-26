@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 19, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 20, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -58,6 +58,7 @@
 //! - 19: the first sample blocks are replaced by blocks that run
 //!   (ADR-0068): every macro's blocks are cleared (before 1.0, old data
 //!   isn't converted); names, symbols and pins stay.
+//! - 20: props have a fade time (`props.fade_ms`, ADR-0069).
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
@@ -74,7 +75,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 19;
+pub const SCHEMA_VERSION: u32 = 20;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -195,12 +196,12 @@ impl DesignKind {
         }
     }
 
-    /// What to read for a design's fade override: only screens have it
-    /// (ADR-0036).
+    /// What to read for a design's fade time: a screen's override
+    /// (ADR-0036) or a prop's fade on and off (ADR-0069); themes have none.
     fn fade_column(self) -> &'static str {
         match self {
-            Self::Screen => "fade_ms",
-            Self::Prop | Self::Theme => "NULL",
+            Self::Screen | Self::Prop => "fade_ms",
+            Self::Theme => "NULL",
         }
     }
 
@@ -534,6 +535,14 @@ impl Database {
                 "BEGIN;
                  UPDATE macros SET stacks = '[]';
                  PRAGMA user_version = 19;
+                 COMMIT;",
+            )?;
+        }
+        if version < 20 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE props ADD COLUMN fade_ms INTEGER;
+                 PRAGMA user_version = 20;
                  COMMIT;",
             )?;
         }
@@ -1316,6 +1325,13 @@ impl Database {
             self.connection.execute(
                 "UPDATE screens SET hide_slide = ?1, fade_ms = ?2 WHERE id = ?3",
                 params![design.hide_slide, design.fade_ms, id],
+            )?;
+        }
+        // A prop's fade on and off (ADR-0069).
+        if kind == DesignKind::Prop {
+            self.connection.execute(
+                "UPDATE props SET fade_ms = ?1 WHERE id = ?2",
+                params![design.fade_ms, id],
             )?;
         }
         Ok(())
@@ -2538,6 +2554,7 @@ mod tests {
                  DROP TABLE theme_images;
                  DROP TABLE themes;
                  ALTER TABLE prop_images RENAME COLUMN design_id TO prop_id;
+                 ALTER TABLE props DROP COLUMN fade_ms;
                  PRAGMA user_version = 8;",
             )
             .expect("fakes version 8");

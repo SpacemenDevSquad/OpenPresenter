@@ -2202,9 +2202,15 @@ pub struct Design {
     pub hide_slide: bool,
     /// On a screen (ADR-0036): displays using it fade this long (in
     /// milliseconds) instead of the deck's fade time. `None`: the deck's.
+    /// On a prop (ADR-0069): how long it takes to fade on and off a
+    /// display. `None`: [`PROP_FADE_MS`].
     #[serde(default)]
     pub fade_ms: Option<u32>,
 }
+
+/// How long a prop takes to fade on and off a display unless it says
+/// otherwise (ADR-0069), in milliseconds.
+pub const PROP_FADE_MS: u32 = 500;
 
 impl Design {
     /// The text box imported text goes into, and how many lines it holds

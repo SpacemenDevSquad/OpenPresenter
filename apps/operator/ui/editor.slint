@@ -1904,6 +1904,18 @@ export component SlideEditor inherits Rectangle {
                                         selected => { Editor.set-design-size(self.current-index); }
                                     }
                                 }
+                                // Props: how long they take to fade on and off
+                                // a display (ADR-0069).
+                                if Editor.overlay-section == 0: FieldRow {
+                                    label: "Fade (s)";
+                                    // The arrows step by a tenth of a second.
+                                    NumberField {
+                                        input-type: decimal;
+                                        text <=> Editor.design-fade-text;
+                                        apply(text) => { Editor.set-design-fade-text(text); }
+                                        step(step) => { Editor.step-design-fade(step); }
+                                    }
+                                }
                                 // Screens only (ADR-0035).
                                 if Editor.overlay-section == 2: FieldRow {
                                     label: "";
