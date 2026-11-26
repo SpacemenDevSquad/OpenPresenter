@@ -95,6 +95,9 @@ pub(super) struct MacrosState {
     /// Blocks copied with ⌘C, and how many times they were pasted since.
     clipboard: Option<CopiedBlocks>,
     pastes: u32,
+    /// Each macro's undo history of its blocks (ADR-0072), kept while
+    /// OpenPresenter runs.
+    histories: std::collections::HashMap<MacroId, super::history::History<Vec<model::BlockStack>>>,
     /// The macros running now, and the last run's number.
     running: Vec<Running>,
     next_run: u64,
@@ -831,11 +834,54 @@ impl Controller {
     }
 
     /// Saves the open macro's blocks.
-    fn save_canvas(&self) {
-        if let Some(id) = self.macros.selected
-            && let Some(mut found) = self.read_macro(id)
-        {
-            found.stacks = self.macros.canvas.to_stacks();
+    fn save_canvas(&mut self) {
+        let Some(id) = self.macros.selected else {
+            return;
+        };
+        let stacks = self.macros.canvas.to_stacks();
+        // One undo step (ADR-0072).
+        self.macros.histories.entry(id).or_default().commit(&stacks);
+        if let Some(mut found) = self.read_macro(id) {
+            found.stacks = stacks;
+            self.write_macro(id, &found);
+        }
+    }
+
+    /// ⌘Z on the Macros tab (ADR-0072): the open macro's blocks go back a
+    /// step.
+    pub fn macros_undo(&mut self) {
+        self.step_macro_history(true);
+    }
+
+    /// ⌘⇧Z (or ⌘Y): the open macro's blocks go forward again.
+    pub fn macros_redo(&mut self) {
+        self.step_macro_history(false);
+    }
+
+    fn step_macro_history(&mut self, back: bool) {
+        let Some(id) = self.macros.selected else {
+            return;
+        };
+        if !self.macros.canvas.dragging.is_empty() {
+            return;
+        }
+        let current = self.macros.canvas.to_stacks();
+        let history = self.macros.histories.entry(id).or_default();
+        let stacks = if back {
+            history.undo(&current)
+        } else {
+            history.redo(&current)
+        };
+        let Some(stacks) = stacks else {
+            return;
+        };
+        let widths = std::mem::take(&mut self.macros.canvas.widths);
+        self.macros.canvas = Canvas::from_stacks(&stacks, widths);
+        // New block ids: the rows start again.
+        self.macros.rows.set_vec(Vec::new());
+        self.show_macro_canvas();
+        if let Some(mut found) = self.read_macro(id) {
+            found.stacks = stacks;
             self.write_macro(id, &found);
         }
     }
@@ -915,6 +961,14 @@ impl Controller {
             .and_then(|id| self.read_macro(id))
             .map(|found| found.stacks)
             .unwrap_or_default();
+        // Its undo history starts here the first time it opens.
+        if let Some(id) = id {
+            self.macros.histories.entry(id).or_insert_with(|| {
+                let mut history = super::history::History::default();
+                history.reset(stacks.clone());
+                history
+            });
+        }
         let widths = std::mem::take(&mut self.macros.canvas.widths);
         self.macros.canvas = Canvas::from_stacks(&stacks, widths);
         // New block ids: the rows start again.

@@ -178,9 +178,10 @@ impl Controller {
         /// The Macros tab's number (ADR-0064).
         const MACROS_TAB: i32 = 4;
         match (command, tab) {
-            // The Macros tab has no undo: the playlist's mustn't change
-            // out of sight.
-            (0 | 1, MACROS_TAB) => {}
+            // The Macros tab undoes the open macro's blocks (ADR-0072), not
+            // the playlist out of sight.
+            (0, MACROS_TAB) => self.macros_undo(),
+            (1, MACROS_TAB) => self.macros_redo(),
             (0, _) => self.undo(),
             (1, _) => self.redo(),
             (2, MACROS_TAB) => self.macros_cut_blocks(),

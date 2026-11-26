@@ -121,6 +121,10 @@ export global Macros {
     // units): the blocks it touches are selected (added to the selection
     // with ⌘ or Shift). A click is a box with no size: it clears it.
     callback select-in(float, float, float, float, bool);
+    // ⌘Z and ⌘⇧Z (⌘Y): the open macro's blocks back or forward a step
+    // (ADR-0072).
+    callback undo();
+    callback redo();
     // ⌘Delete, ⌘C, ⌘X, ⌘V and ⌘D on the selected blocks.
     callback delete-blocks();
     callback copy-blocks();
@@ -1256,6 +1260,18 @@ export component MacrosView inherits Rectangle {
                 return accept;
             }
             if (event.modifiers.control) {
+                if (event.text == "z" || event.text == "Z") {
+                    if (event.modifiers.shift) {
+                        Macros.redo();
+                    } else {
+                        Macros.undo();
+                    }
+                    return accept;
+                }
+                if (event.text == "y" || event.text == "Y") {
+                    Macros.redo();
+                    return accept;
+                }
                 if (event.text == "c" || event.text == "C") {
                     Macros.copy-blocks();
                     return accept;
