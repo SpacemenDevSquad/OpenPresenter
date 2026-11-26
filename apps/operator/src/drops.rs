@@ -16,6 +16,11 @@
 //! is read from the system when the first file of a drop arrives: AppKit
 //! on macOS, `GetCursorPos` on Windows. Elsewhere it is unknown (Wayland
 //! doesn't tell apps), and the selected slide is used instead.
+//!
+//! While files hover over the window, the same position is read every
+//! [`HOVER_POLL`] and handed to Slint as a pointer move, so the slide under
+//! the mouse is highlighted (only when it moves; it stops on drop or when
+//! the drag leaves).
 
 use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
@@ -26,18 +31,35 @@ use std::time::Duration;
 /// How long to wait for more files of the same drop.
 const COLLECT_FOR: Duration = Duration::from_millis(150);
 
+/// How often the mouse is read while files hover over the window.
+const HOVER_POLL: Duration = Duration::from_millis(50);
+
 thread_local! {
     static DROPPED: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
     /// Where the mouse was in the window when the drop started, in logical
     /// pixels.
     static POSITION: RefCell<Option<slint::LogicalPosition>> = const { RefCell::new(None) };
     static TIMER: slint::Timer = slint::Timer::default();
+    /// Reads the mouse while files hover over the window.
+    static HOVER_TIMER: slint::Timer = slint::Timer::default();
+    /// Where the mouse was last time (only a move is passed on).
+    static LAST_HOVER: RefCell<Option<slint::LogicalPosition>> = const { RefCell::new(None) };
+    /// The operator window, for the hover highlight.
+    static UI: RefCell<Option<slint::Weak<crate::AppWindow>>> = const { RefCell::new(None) };
 }
 
 /// Starts watching `window` for dropped files.
-pub fn watch(window: &slint::Window) {
-    window.on_winit_window_event(|window, event| {
+pub fn watch(ui: &crate::AppWindow) {
+    use slint::ComponentHandle;
+    UI.with(|stored| *stored.borrow_mut() = Some(ui.as_weak()));
+    ui.window().on_winit_window_event(|window, event| {
+        match event {
+            WindowEvent::HoveredFile(_) => start_hover(),
+            WindowEvent::HoveredFileCancelled => stop_hover(),
+            _ => {}
+        }
         if let WindowEvent::DroppedFile(path) = event {
+            stop_hover();
             tracing::debug!(file = %path.display(), "file dropped on the window");
             let first = DROPPED.with(|dropped| {
                 let mut dropped = dropped.borrow_mut();
@@ -52,6 +74,51 @@ pub fn watch(window: &slint::Window) {
         }
         EventResult::Propagate
     });
+}
+
+/// Files started hovering over the window: highlight the slide under the
+/// mouse as it moves (ADR-0057).
+fn start_hover() {
+    LAST_HOVER.with(|last| *last.borrow_mut() = None);
+    HOVER_TIMER.with(|timer| {
+        if !timer.running() {
+            timer.start(slint::TimerMode::Repeated, HOVER_POLL, follow_hover);
+        }
+    });
+}
+
+/// Dropped or gone: no highlight.
+fn stop_hover() {
+    HOVER_TIMER.with(slint::Timer::stop);
+    if let Some(ui) = UI.with(|stored| stored.borrow().as_ref().and_then(slint::Weak::upgrade)) {
+        ui.set_files_hovering(false);
+    }
+}
+
+/// Passes a mouse move to Slint, so the slide card under it reports itself
+/// (`pointed-slide`) and shows as the drop target.
+fn follow_hover() {
+    use slint::ComponentHandle;
+    let Some(ui) = UI.with(|stored| stored.borrow().as_ref().and_then(slint::Weak::upgrade)) else {
+        return;
+    };
+    let Some(position) = ui.window().with_winit_window(pointer::in_window).flatten() else {
+        return;
+    };
+    // Outside the window: the drag left (in case the system didn't say).
+    let size = ui.window().size().to_logical(ui.window().scale_factor());
+    if position.x < 0.0 || position.y < 0.0 || position.x > size.width || position.y > size.height {
+        stop_hover();
+        return;
+    }
+    let moved = LAST_HOVER.with(|last| last.borrow_mut().replace(position) != Some(position));
+    if !moved {
+        return;
+    }
+    ui.set_files_hovering(true);
+    ui.set_pointed_slide(-1);
+    ui.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
 }
 
 fn deliver_soon() {

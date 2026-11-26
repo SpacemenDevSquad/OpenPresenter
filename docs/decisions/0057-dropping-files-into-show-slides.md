@@ -38,3 +38,9 @@ The window library (winit 0.30) reports dropped files but **not where** they wer
 
 - On Linux, files dropped on the Show tab go to the selected slide.
 - `windows-sys` is a direct dependency on Windows.
+
+## Later change (same phase): highlighting the target while hovering
+
+The owner asked for the slide under the mouse to be highlighted while files are dragged over it. winit only reports that files started hovering (`HoveredFile`) and stopped (`HoveredFileCancelled`), with no movement. So while files hover, `drops.rs` reads the mouse position from the system every 50 ms and, when it moved, passes it to Slint as a pointer move. The slide card under it reports itself, and it shows a blue border and a light tint.
+- Polling stops on drop, when the drag leaves, or once the mouse is outside the window (in case the system doesn't say), so it costs nothing otherwise.
+- No highlight on Linux, where the position is unknown.

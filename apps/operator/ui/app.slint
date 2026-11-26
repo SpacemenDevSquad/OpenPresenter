@@ -164,6 +164,9 @@ export component AppWindow inherits Window {
     // The Show grid's slide the pointer last passed over (ADR-0057): where
     // a dropped file lands. -1 until one is.
     in-out property <int> pointed-slide: -1;
+    // Files from another app hover over the window: the pointed slide is
+    // highlighted as where they would go.
+    in property <bool> files-hovering;
     // Settings: 1 Configuration (one page of sections), 0 Connections
     // (displays).
     in-out property <int> settings-page: 1;
@@ -967,6 +970,7 @@ export component AppWindow inherits Window {
                                                     root.grid-drag-selected = slide.selected;
                                                 }
                                                 pointed => { root.pointed-slide = slide.index; }
+                                                drop-target: root.files-hovering && root.pointed-slide == slide.index;
                                                 drag-moved(x, y) => {
                                                     root.drag-x = x;
                                                     root.drag-y = y;

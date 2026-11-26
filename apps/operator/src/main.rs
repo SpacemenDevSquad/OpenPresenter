@@ -355,7 +355,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
             let _ = slint::quit_event_loop();
         }
     });
-    drops::watch(ui.window());
+    drops::watch(&ui);
     ui.window().on_close_requested(|| {
         let mut quit = false;
         with_controller(|c| quit = c.quit());
