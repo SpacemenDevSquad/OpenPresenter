@@ -448,6 +448,8 @@ The steps were refined with the owner as they came. The "Built (…), being trie
    - Edits **apply as you type** (a moment after typing stops), so the grid and a live slide follow.
    - **Insert Slide Break** (or ⌘Enter) splits a slide at the cursor into two that look the same; **Backspace** at the very start of a slide joins it onto the slide before (in the same deck).
 
+*Added by the owner during the phase:* deleting slides, elements and skips takes **⌘Delete** (the **Delete** key on Windows and Linux), so a stray Backspace deletes nothing; Backspace still deletes text.
+
 **Done when**
 - [ ] Moving and resizing elements snap to the slide's edges and centers and to other elements' edges and centers, with guide lines, and ⌘ turns it off
 - [ ] The Reflow tab edits every shown slide's text in place, keeping each box's look, with slide breaks and joins

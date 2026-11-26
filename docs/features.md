@@ -108,6 +108,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | PowerPoint (`.pptx`, `.ppt`) import: each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice (chosen in Settings → Deck, ADR-0031), and the file becomes a library deck (ADR-0030) | P8 |
 | ⬜ | More shapes (ellipse, line) | Future |
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together | P5 |
+| ✅ | Deleting slides, elements and skips takes ⌘Delete (Delete on Windows and Linux): a stray Backspace deletes nothing | P10 |
 | ✅ | Reflow editor (sidebar tab): every shown slide's text in one place, one field per text box, with deck titles, slide numbers and section labels and colors; edits apply as you type without changing how text looks; Insert Slide Break (⌘Enter) splits a slide, Backspace at its start joins it onto the one before (ADR-0059) | P10 |
 | ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; kept in library decks; operator window only (ADR-0015) | P5 |
 | ✅ | A useful, tidy OS menu bar: Import to Library submenu, Edit (with Cut) in every tab, a Window menu like Finder's (ADR-0014) | P5 |

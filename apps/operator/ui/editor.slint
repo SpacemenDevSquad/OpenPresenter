@@ -1054,6 +1054,12 @@ export component SlideEditor inherits Rectangle {
                     }
                     return reject;
                 }
+                // ⌘Delete on macOS (whose Delete key is Backspace), the Delete key
+                // elsewhere: a stray Backspace deletes nothing.
+                if (event.text == Key.Delete || (event.modifiers.control && event.text == Key.Backspace)) {
+                    Editor.delete-selection();
+                    return accept;
+                }
                 // ⌘ on macOS, Ctrl elsewhere.
                 if (event.modifiers.control) {
                     if (event.text == "z" || event.text == "Z") {
@@ -1089,10 +1095,6 @@ export component SlideEditor inherits Rectangle {
                         return accept;
                     }
                     return reject;
-                }
-                if (event.text == Key.Delete || event.text == Key.Backspace) {
-                    Editor.delete-selection();
-                    return accept;
                 }
                 if (event.text == Key.Escape) {
                     Editor.select-element(-1);
