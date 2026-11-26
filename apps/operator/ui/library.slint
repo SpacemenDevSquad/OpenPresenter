@@ -60,6 +60,9 @@ component ReflowField inherits Rectangle {
     // ⌘Enter: split at the cursor. Backspace at the start: join.
     callback split(int);
     callback merge();
+    // ⌘Z, ⌘⇧Z and ⌘Y: the app's undo, not the field's own.
+    callback undo();
+    callback redo();
     // The focus request was carried out.
     callback focus-done();
 
@@ -137,6 +140,19 @@ component ReflowField inherits Rectangle {
                     border-color: Theme.accent-violet;
                     FocusScope {
                         capture-key-pressed(event) => {
+                            // ⌘ on macOS, Ctrl elsewhere.
+                            if (event.modifiers.control && (event.text == "z" || event.text == "Z")) {
+                                if (event.modifiers.shift) {
+                                    root.redo();
+                                } else {
+                                    root.undo();
+                                }
+                                return accept;
+                            }
+                            if (event.modifiers.control && (event.text == "y" || event.text == "Y")) {
+                                root.redo();
+                                return accept;
+                            }
                             if (event.modifiers.control && event.text == Key.Return) {
                                 root.split(input.cursor-position-byte-offset);
                                 return accept;
@@ -230,6 +246,8 @@ export component LibrarySidebar inherits Rectangle {
     callback reflow-focused(int);
     callback reflow-break(int, int);
     callback reflow-merge(int);
+    callback reflow-undo();
+    callback reflow-redo();
     // The field typed in last, and where its cursor is.
     property <int> reflow-current: -1;
     property <int> reflow-cursor;
@@ -589,6 +607,8 @@ export component LibrarySidebar inherits Rectangle {
                     }
                     split(at) => { root.reflow-break(index, at); }
                     merge => { root.reflow-merge(index); }
+                    undo => { root.reflow-undo(); }
+                    redo => { root.reflow-redo(); }
                     focus-done => { root.reflow-focus = -1; }
                 }
             }

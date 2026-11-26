@@ -552,6 +552,8 @@ impl Controller {
     /// deck while one is open.
     pub fn undo(&mut self) {
         self.editor_end_typing();
+        // What was just typed in Reflow is saved first, so it is undone too.
+        self.reflow_apply();
         if self.editing_overlays() {
             self.undo_design();
             return;
@@ -573,6 +575,7 @@ impl Controller {
     /// ⌘⇧Z: redoes what was undone.
     pub fn redo(&mut self) {
         self.editor_end_typing();
+        self.reflow_apply();
         if self.editing_overlays() {
             self.redo_design();
             return;

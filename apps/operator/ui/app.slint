@@ -765,6 +765,8 @@ export component AppWindow inherits Window {
                     reflow-focused(row) => { root.reflow-focused(row); }
                     reflow-break(row, at) => { root.reflow-break(row, at); }
                     reflow-merge(row) => { root.reflow-merge(row); }
+                    reflow-undo => { root.undo(); }
+                    reflow-redo => { root.redo(); }
                 }
                 Rectangle { width: 1px; background: Theme.line; }
 
