@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Command keys** (ADR-0075): Settings now has **Configuration**, **Connections** and **Hotkeys**. **Hotkeys → Commands** lists every command (File, Edit, View, Window, Show, Editor, Text, Reflow) with its key: the macOS or Windows/Linux default to start, changed by clicking its field and pressing the keys, with **Clear** and **Default**. Menu items without a key can be given one. **Hotkeys → Macros** has the macro hotkeys.
 
 ### Fixed
+- A camera appeared about a second after the rest of its slide: cameras and displays the playlist uses are now kept open, and appear with the slide (ADR-0078).
 - Cameras showed a squeezed, blurry picture (the FaceTime camera's default square mode, with a broken pixel shape): a camera is now asked for the mode that fits its element.
 - Words in macro blocks were spaced unevenly and could touch the block's edge.
 

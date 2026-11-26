@@ -38,6 +38,9 @@ pub struct LiveSettings {
     pub audio_sink: Option<gst::Element>,
     /// The size its pictures are made at, in pixels: the size shown.
     pub size: (u32, u32),
+    /// Its pictures go through from the start (see
+    /// [`LivePlayer::set_showing`]).
+    pub showing: bool,
 }
 
 /// Where a live picture comes from.
@@ -66,6 +69,8 @@ pub struct Screen {
 /// later).
 pub struct LivePlayer {
     latest: Arc<Mutex<Option<gst::Sample>>>,
+    /// The picture's valve, once made, and whether pictures go through.
+    valve: Arc<Mutex<(Option<gst::Element>, bool)>>,
     /// The sound's volume element, once made; and the volume asked for.
     volume: Arc<Mutex<(Option<gst::Element>, f64)>>,
     stop: Arc<AtomicBool>,
@@ -83,13 +88,20 @@ impl LivePlayer {
     ) -> std::io::Result<Self> {
         let latest: Arc<Mutex<Option<gst::Sample>>> = Arc::new(Mutex::new(None));
         let volume = Arc::new(Mutex::new((None, settings.volume)));
+        let valve = Arc::new(Mutex::new((None, settings.showing)));
         let stop = Arc::new(AtomicBool::new(false));
-        let (store, volume_now, stopping) = (latest.clone(), volume.clone(), stop.clone());
+        let shared = Shared {
+            latest: latest.clone(),
+            volume: volume.clone(),
+            valve: valve.clone(),
+            stop: stop.clone(),
+        };
         std::thread::Builder::new()
             .name("live-video".into())
-            .spawn(move || run(settings, store, volume_now, stopping, wake, audio_lost))?;
+            .spawn(move || run(settings, shared, wake, audio_lost))?;
         Ok(Self {
             latest,
+            valve,
             volume,
             stop,
         })
@@ -104,6 +116,26 @@ impl LivePlayer {
             if let Some(element) = &current.0 {
                 element.set_property("volume", volume);
             }
+        }
+    }
+
+    /// Lets its pictures through (on screen) or drops them as they come
+    /// (kept open, ready, ADR-0078): the camera keeps running, so showing
+    /// it again takes only its next picture, while a dropped picture costs
+    /// no scaling, converting or copying. Hiding forgets the last picture,
+    /// so an old one never shows.
+    pub fn set_showing(&self, showing: bool) {
+        if let Ok(mut valve) = self.valve.lock() {
+            if valve.1 == showing {
+                return;
+            }
+            valve.1 = showing;
+            if let Some(element) = &valve.0 {
+                element.set_property("drop", !showing);
+            }
+        }
+        if !showing && let Ok(mut latest) = self.latest.lock() {
+            *latest = None;
         }
     }
 
@@ -124,16 +156,28 @@ impl Drop for LivePlayer {
     }
 }
 
+/// What a live input's thread shares with its [`LivePlayer`].
+struct Shared {
+    latest: Arc<Mutex<Option<gst::Sample>>>,
+    volume: Arc<Mutex<(Option<gst::Element>, f64)>>,
+    valve: Arc<Mutex<(Option<gst::Element>, bool)>>,
+    stop: Arc<AtomicBool>,
+}
+
 /// The live picture's thread: finds the devices, plays until stopped,
 /// then closes them.
 fn run(
     settings: LiveSettings,
-    latest: Arc<Mutex<Option<gst::Sample>>>,
-    volume: Arc<Mutex<(Option<gst::Element>, f64)>>,
-    stop: Arc<AtomicBool>,
+    shared: Shared,
     wake: impl Fn() + Send + Sync + 'static,
     audio_lost: impl Fn() + Send + 'static,
 ) {
+    let Shared {
+        latest,
+        volume,
+        valve,
+        stop,
+    } = shared;
     if gst::init().is_err() {
         tracing::error!("couldn't start GStreamer for a live picture");
         return;
@@ -159,8 +203,9 @@ fn run(
         Some(Picture::Screen(screen)) => screen_source(*screen).map(|element| (element, None)),
         None => None,
     };
-    let picture = source
-        .and_then(|(source, mode)| picture_pipeline(source, mode, settings.size, latest, wake));
+    let picture = source.and_then(|(source, mode)| {
+        picture_pipeline(source, mode, settings.size, &valve, latest, wake)
+    });
     let sound = settings.sound.as_deref().and_then(|id| {
         let input = find_device("Audio/Source", id)?;
         sound_pipeline(&input, settings.audio_sink.clone(), &volume)
@@ -399,6 +444,7 @@ fn picture_pipeline(
     source: gst::Element,
     mode: Option<Mode>,
     size: (u32, u32),
+    valve: &Mutex<(Option<gst::Element>, bool)>,
     latest: Arc<Mutex<Option<gst::Sample>>>,
     wake: impl Fn() + Send + Sync + 'static,
 ) -> Option<gst::Pipeline> {
@@ -432,6 +478,11 @@ fn picture_pipeline(
             .property("max-size-bytes", 0u32)
             .property("max-size-time", 0u64)
             .property_from_str("leaky", "downstream")
+            .build()?;
+        // Off screen, pictures stop here (ADR-0078).
+        let showing = valve.lock().map_or(true, |valve| valve.1);
+        let gate = gst::ElementFactory::make("valve")
+            .property("drop", !showing)
             .build()?;
         let scale = gst::ElementFactory::make("videoscale").build()?;
         let convert = gst::ElementFactory::make("videoconvert").build()?;
@@ -471,10 +522,15 @@ fn picture_pipeline(
         if let Some(square) = &square {
             elements.push(square);
         }
-        elements.extend([&queue, &scale, &convert, sink.upcast_ref()]);
+        elements.extend([&queue, &gate, &scale, &convert, sink.upcast_ref()]);
         pipeline.add_many(elements.iter().copied())?;
         gst::Element::link_many(elements.iter().copied())?;
         pipeline.set_state(gst::State::Playing)?;
+        if let Ok(mut valve) = valve.lock() {
+            // Shown or hidden while it was being made: as asked now.
+            gate.set_property("drop", !valve.1);
+            valve.0 = Some(gate);
+        }
         Ok(pipeline)
     };
     made()
@@ -530,6 +586,7 @@ mod tests {
             volume: 1.0,
             audio_sink: None,
             size: (320, 180),
+            showing: true,
         }
     }
 

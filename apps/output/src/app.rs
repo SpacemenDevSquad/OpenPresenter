@@ -163,12 +163,21 @@ struct LivePiece {
 }
 
 /// Where a live picture comes from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum LivePicture {
     /// The camera or capture card with this id.
     Camera(String),
     /// The display with this label, with or without the mouse pointer.
     Display { label: String, pointer: bool },
+}
+
+/// A camera or display the playlist or a screen uses, kept open all the
+/// time (ADR-0078) so it shows the moment its slide goes live. Off screen
+/// its pictures are dropped as they come.
+struct WarmLive {
+    player: crate::live::LivePlayer,
+    /// The size its pictures are made at: the largest it is shown at.
+    size: (u32, u32),
 }
 
 /// A live sound input playing while its slide is live (ADR-0076).
@@ -252,9 +261,9 @@ struct Playing {
     key: PieceKey,
     /// The GIF's player (then `player` is `None`).
     gif: Option<crate::gif::GifPlayer>,
-    /// A live picture's player and what it shows (then `player` is
-    /// `None`; both `None` when its camera isn't chosen).
-    live: Option<(crate::live::LivePlayer, LivePiece)>,
+    /// A live picture's source (then `player` is `None`): its pictures
+    /// come from the kept-open player in `live_pool` (ADR-0078).
+    live: Option<LivePicture>,
     /// Its file, `None` if missing (to tell a missing file from one that
     /// can't play).
     file: Option<std::path::PathBuf>,
@@ -416,6 +425,9 @@ struct Running {
     sounds_of: HashMap<(u64, usize), Vec<prerender::FoundSound>>,
     /// The sounds playing: those of the slide on screen.
     sounds: Vec<Sound>,
+    /// Every camera and display the playlist and screens use, kept open
+    /// (ADR-0078).
+    live_pool: HashMap<LivePicture, WarmLive>,
     /// The live sound inputs playing (ADR-0076), and each slide's.
     live_sounds: Vec<LiveSound>,
     live_sounds_of: HashMap<(u64, usize), Vec<prerender::FoundLiveSound>>,
@@ -512,6 +524,7 @@ impl App {
             sounds_of: HashMap::new(),
             sounds: Vec::new(),
             live_sounds: Vec::new(),
+            live_pool: HashMap::new(),
             live_sounds_of: HashMap::new(),
             connected: Vec::new(),
             playing_serial: 0,
@@ -922,6 +935,7 @@ impl Running {
         for output in &mut self.outputs {
             output.showing = None;
         }
+        self.refresh_live_pool();
         self.update(Instant::now());
     }
 
@@ -978,6 +992,7 @@ impl Running {
         self.pending.clear();
         self.presentation_name = name.clone();
         self.presentation = presentation.clone();
+        self.refresh_live_pool();
         self.broadcast(Event::PresentationChanged { name, presentation });
         self.broadcast(Event::LiveChanged(self.show.live()));
         self.update(Instant::now());
@@ -1221,6 +1236,9 @@ impl Running {
             self.displays = infos.clone();
             self.broadcast(Event::DisplaysChanged { displays: infos });
         }
+        // Outputs opened, closed or resized, or a display to capture came
+        // or went (ADR-0078).
+        self.refresh_live_pool();
     }
 
     fn open_output(
@@ -1702,8 +1720,9 @@ impl Running {
         let mut failed = Vec::new();
         for (source, shown) in wanted {
             let key = source.key();
-            // Another copy of this GIF on the slide: the same player.
-            if let PieceKey::Gif(_) = key
+            // Another copy of this GIF or live picture on the slide: the
+            // same player.
+            if matches!(key, PieceKey::Gif(_) | PieceKey::Live(_))
                 && let Some(index) = playing.iter().position(|playing| playing.key == key)
             {
                 piece_players.push(index);
@@ -1741,13 +1760,18 @@ impl Running {
                     continue;
                 }
                 PieceSource::Live(live) => {
-                    // At the size shown: the GPU stretches it to its box.
-                    let size = (shown.0.max(2), shown.1.max(2));
+                    // From the kept-open player (ADR-0078), at its size: the
+                    // GPU stretches it to its box.
+                    let size = live
+                        .picture
+                        .as_ref()
+                        .and_then(|picture| self.live_pool.get(picture))
+                        .map_or((2, 2), |warm| warm.size);
                     playing.push(Playing {
                         id,
                         key,
                         gif: None,
-                        live: self.start_live(&live, size).map(|player| (player, live)),
+                        live: live.picture,
                         file: None,
                         player: None,
                         texture: gpu.video_texture(size.0, size.1),
@@ -1789,8 +1813,16 @@ impl Running {
                 route,
             });
         }
-        // Videos no longer wanted stop here (their sound too).
+        // Videos no longer wanted stop here (their sound too); live
+        // pictures off screen stay open but drop their pictures.
         drop(old);
+        for (picture, warm) in &self.live_pool {
+            warm.player.set_showing(
+                playing
+                    .iter()
+                    .any(|playing| playing.live.as_ref() == Some(picture)),
+            );
+        }
         tracing::info!(videos = playing.len(), "playing the slide's videos");
         self.playing = playing;
         self.piece_players = piece_players;
@@ -1876,9 +1908,7 @@ impl Running {
     /// Tells the sound device watcher whether anything plays (ADR-0047).
     fn note_playing(&self) {
         self.audio.set_playing(
-            self.playing
-                .iter()
-                .any(|playing| playing.player.is_some() || playing.live.is_some())
+            self.playing.iter().any(|playing| playing.player.is_some())
                 || self.sounds.iter().any(|sound| sound.player.is_some())
                 || self.live_sounds.iter().any(|sound| sound.player.is_some()),
         );
@@ -1948,11 +1978,104 @@ impl Running {
         }
     }
 
-    /// Opens the camera or display `live` shows, its pictures made at
-    /// `size` (ADR-0073, ADR-0076); `None` if none is chosen, or the display
+    /// Every camera and display the playlist (its enabled slides) and the
+    /// screens use, each with the largest size it is shown at on the open
+    /// outputs (ADR-0078). None without outputs.
+    fn wanted_live(&self) -> HashMap<LivePicture, (u32, u32)> {
+        let mut wanted: HashMap<LivePicture, (u32, u32)> = HashMap::new();
+        let sizes: Vec<(u32, u32)> = self
+            .outputs
+            .iter()
+            .map(|output| output.surface.size())
+            .collect();
+        if sizes.is_empty() {
+            return wanted;
+        }
+        let mut note = |element: &model::Element, slide_size: model::SlideSize| {
+            let model::Element::LiveInput(live) = element else {
+                return;
+            };
+            if live.hidden {
+                return;
+            }
+            let Some(picture) = live_picture(live) else {
+                return;
+            };
+            let scale = sizes
+                .iter()
+                .map(|&(width, height)| {
+                    slide_render::Placement::fit(slide_size, width, height).scale
+                })
+                .fold(0.0, f32::max);
+            // The whole picture, so a cropped one stays sharp (ADR-0077).
+            let [_, _, width, height] = live.crop.whole(live.frame);
+            let width = ((width as f32 * scale).round() as u32).clamp(2, 3840);
+            let height = ((height as f32 * scale).round() as u32).clamp(2, 2160);
+            let size = wanted.entry(picture).or_insert((2, 2));
+            *size = (size.0.max(width), size.1.max(height));
+        };
+        for (slide, slide_size) in self.slides.iter().zip(self.slide_sizes.iter()) {
+            if !slide.disabled {
+                slide
+                    .elements
+                    .iter()
+                    .for_each(|element| note(element, *slide_size));
+            }
+        }
+        for look in &self.looks {
+            look.slide
+                .elements
+                .iter()
+                .for_each(|element| note(element, look.slide_size));
+        }
+        wanted
+    }
+
+    /// Keeps open every camera and display the playlist and screens use,
+    /// and closes the others (ADR-0078). One shown larger than it was
+    /// opened for opens again at the new size; a live picture on screen
+    /// then gets a texture of that size.
+    fn refresh_live_pool(&mut self) {
+        let wanted = self.wanted_live();
+        let before = self.live_pool.len();
+        self.live_pool
+            .retain(|picture, _| wanted.contains_key(picture));
+        let mut resized = false;
+        for (picture, size) in wanted {
+            let current = self.live_pool.get(&picture).map(|warm| warm.size);
+            if current.is_some_and(|current| current.0 >= size.0 && current.1 >= size.1) {
+                continue;
+            }
+            let size = current.map_or(size, |current| {
+                (current.0.max(size.0), current.1.max(size.1))
+            });
+            // The old one lets go of the camera first.
+            let was_open = self.live_pool.remove(&picture).is_some();
+            resized |= was_open;
+            if let Some(player) = self.start_live(&picture, size) {
+                tracing::info!(?picture, ?size, "live input kept open");
+                self.live_pool.insert(picture, WarmLive { player, size });
+            }
+        }
+        if self.live_pool.len() != before || resized {
+            // What plays starts again, from the new players.
+            self.playing.retain(|playing| playing.live.is_none());
+            self.playing_for = None;
+            for output in &mut self.outputs {
+                output.composer = None;
+            }
+        }
+    }
+
+    /// Opens camera or display `picture`, its pictures made at `size`
+    /// (ADR-0073, ADR-0076), not shown yet (ADR-0078); `None` if the display
     /// isn't connected. Its pictures wake the window thread like videos'.
-    fn start_live(&self, live: &LivePiece, size: (u32, u32)) -> Option<crate::live::LivePlayer> {
-        let picture = match live.picture.as_ref()? {
+    fn start_live(
+        &self,
+        picture: &LivePicture,
+        size: (u32, u32),
+    ) -> Option<crate::live::LivePlayer> {
+        let picture = match picture {
             LivePicture::Camera(id) => crate::live::Picture::Camera(id.clone()),
             LivePicture::Display { label, pointer } => {
                 let Some(display) = self
@@ -1975,6 +2098,7 @@ impl Running {
                 volume: 1.0,
                 audio_sink: None,
                 size,
+                showing: false,
             },
             move || {
                 if !pending.swap(true, std::sync::atomic::Ordering::AcqRel) {
@@ -1998,6 +2122,7 @@ impl Running {
                 volume,
                 audio_sink: self.audio.sink(),
                 size: (2, 2),
+                showing: true,
             },
             || {},
             move || {
@@ -2255,7 +2380,8 @@ impl Running {
                     playing
                         .live
                         .as_ref()
-                        .and_then(|(player, _)| player.take_frame())
+                        .and_then(|picture| self.live_pool.get(picture))
+                        .and_then(|warm| warm.player.take_frame())
                 })
             else {
                 continue;
