@@ -131,7 +131,7 @@ export global Macros {
     // screen, 7 Wait, 8 repeat.
     public pure function words-before(kind: int) -> string {
         return ["When this macro runs", "forward", "back", "black screen on display",
-            "black screen", "clear screen on display", "clear screen", "Wait", "repeat"][kind];
+            "black screen", "clear screen on display", "clear screen", "wait", "repeat"][kind];
     }
     public pure function words-after(kind: int) -> string {
         return ["", "slides", "slides", "", "", "", "", "seconds", "times"][kind];
@@ -164,6 +164,12 @@ export global Macros {
     public pure function is-repeat(kind: int) -> bool {
         return kind == 8;
     }
+    // The value a new block starts with, as the palette shows it.
+    public pure function default-value(kind: int) -> string {
+        return ["", "1", "1", "", "", "", "", "1", "3"][kind];
+    }
+    // The palette is open (wide) or folded to a strip.
+    in-out property <bool> palette-open: true;
 }
 
 // Where a block can be grabbed: reports a press (⌘ or Shift held: add to
@@ -209,6 +215,9 @@ component BlockShape inherits Rectangle {
     in property <bool> ghost;
     in property <bool> selected;
     in property <bool> interactive;
+    // In the palette: a display's box isn't shown (it is chosen once the
+    // block is on the grid).
+    in property <bool> in-palette;
     in property <string> value;
     // A "repeat" block's room for the blocks inside.
     in property <length> body-height: 24px;
@@ -273,9 +282,12 @@ component BlockShape inherits Rectangle {
         dragged(dx, dy) => { root.dragged(dx, dy); }
         let-go(at) => { root.let-go(at); }
     }
+    // Its own width, not the block's: the words keep even gaps, with the
+    // same room left and right.
     words := HorizontalLayout {
         x: 14px;
         y: root.body-top + (48px - self.preferred-height) / 2;
+        width: self.preferred-width;
         height: self.preferred-height;
         spacing: 8px;
         visible: !root.ghost;
@@ -316,7 +328,7 @@ component BlockShape inherits Rectangle {
             }
         }
         // A display: a darker oval with an arrow, to choose from a menu.
-        if Macros.input(root.kind) == 2: Rectangle {
+        if Macros.input(root.kind) == 2 && !root.in-palette: Rectangle {
             width: chosen.preferred-width + 34px;
             height: 26px;
             border-radius: 13px;
@@ -366,11 +378,21 @@ component PaletteBlock inherits Rectangle {
     callback dragged-out(length, length);
     callback dragged-to(length, length);
     callback released(length, length);
-    width: shape.width;
-    height: shape.height + 6px;
-    // The canvas draws blocks the same size: it needs their widths.
+    // Shown at 80% (the grid draws blocks full size).
+    property <float> scale: 0.8;
+    width: shape.width * root.scale;
+    height: (shape.height + 6px) * root.scale;
+    // The canvas draws blocks the same size: it needs their widths. (In
+    // the palette a display's box isn't shown, so those blocks are
+    // measured a little narrow; close enough for selecting and panning.)
     init => { Macros.block-width(root.kind, shape.width / 1px); }
-    shape := BlockShape { kind: root.kind; }
+    shape := BlockShape {
+        kind: root.kind;
+        in-palette: true;
+        value: Macros.default-value(root.kind);
+        transform-scale: root.scale;
+        transform-origin: { x: 0px, y: 0px };
+    }
     TouchArea {
         mouse-cursor: grab;
         // Moved far enough to be a drag, not a click's wobble.
@@ -592,7 +614,8 @@ component CategoryButton inherits Rectangle {
 export component MacrosView inherits Rectangle {
     // The sidebars' widths.
     property <length> list-width: 220px;
-    property <length> palette-width: 280px;
+    // The palette: wide enough for every block, or folded to a strip.
+    property <length> palette-width: Macros.palette-open ? 400px : 36px;
     // Grid spacing, in canvas units (the dot image's size).
     property <length> grid: 24px;
     // Space kept between the blocks and the view's edges at the farthest
@@ -1016,12 +1039,34 @@ export component MacrosView inherits Rectangle {
             background: Theme.line;
         }
         TouchArea {}
-        HorizontalLayout {
-            // Categories, to jump to their blocks.
+        // Folded: a strip with the button that opens it.
+        if !Macros.palette-open: VerticalLayout {
+            padding-top: 8px;
+            alignment: start;
+            HorizontalLayout {
+                alignment: center;
+                IconButton {
+                    icon: "‹";
+                    tooltip: "Show Blocks";
+                    clicked => { Macros.palette-open = true; }
+                }
+            }
+        }
+        if Macros.palette-open: HorizontalLayout {
+            // Categories, to jump to their blocks, under the button that
+            // folds the palette.
             VerticalLayout {
                 width: 64px;
                 alignment: start;
                 padding-top: 8px;
+                HorizontalLayout {
+                    alignment: center;
+                    IconButton {
+                        icon: "›";
+                        tooltip: "Hide Blocks";
+                        clicked => { Macros.palette-open = false; }
+                    }
+                }
                 CategoryButton {
                     text: "Events";
                     dot: Macros.color(0);
