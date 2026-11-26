@@ -53,7 +53,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | HEIC pictures on Windows and Linux | Future |
 | ⬜ | Gradient backgrounds | Future |
 | 🚧 | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output (ADR-0037) | P9 |
-| ✅ | Playlist bundles: File → Export → OpenPresenter Bundle (.opb) takes a playlist with its pictures and videos to another computer; it opens as a new playlist (ADR-0052) | P9 |
+| ✅ | Playlist bundles: File → Export Playlist → OpenPresenter Bundle (.opb) takes a playlist with its pictures and videos to another computer; it opens as a new playlist (ADR-0052) | P9 |
 | ⬜ | Hardware video decoding (VideoToolbox / D3D11 / VA-API) | P9 |
 | ⬜ | Looping video backgrounds behind lyrics | P9 |
 | 🚧 | Video as foreground content (announcement videos, countdowns): videos play on slides, with a placeholder where they can't (ADR-0037), loop and brightness (ADR-0041), trim and skip sections in the Playback window (ADR-0042, ADR-0043, ADR-0044), posters in the editor, volume (ADR-0045); playback controls come next | P9 |
