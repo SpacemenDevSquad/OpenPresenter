@@ -167,6 +167,12 @@ fn snapped_frame(element: &Element) -> model::Frame {
     }
 }
 
+/// Whether `element` is drawn without corners (a circle, triangle, star or
+/// heart), so the Corners field doesn't apply to it.
+fn has_no_corners(element: &Element) -> bool {
+    matches!(element, Element::Ellipse(_) | Element::Shape(_))
+}
+
 /// How close (in degrees) a turn dragged with the handle comes to a right
 /// angle before it snaps to it (ADR-0060).
 const RIGHT_ANGLE_SNAP: f32 = 4.0;
@@ -733,8 +739,9 @@ impl Controller {
         self.request_editor_image();
     }
 
-    /// "+ Add Element" → Text Box (0) or Rectangle (1). A new text box is
-    /// ready to type into.
+    /// "+ Add Element": Text Box (0), Rectangle (1), Circle (3), Triangle
+    /// (6), Star (7) or Heart (8); Image (2), Video (4) and Audio (5) ask
+    /// for a file first. A new text box is ready to type into.
     pub fn editor_add_element(&mut self, kind: i32) {
         self.end_typing();
         if kind == 2 {
@@ -758,6 +765,9 @@ impl Controller {
             }
             1 => Element::Rectangle(Rectangle::new_on(size)),
             3 => Element::Ellipse(Ellipse::new_on(size)),
+            6 => Element::Shape(model::Shape::new_on(size, model::ShapeKind::Triangle)),
+            7 => Element::Shape(model::Shape::new_on(size, model::ShapeKind::Star)),
+            8 => Element::Shape(model::Shape::new_on(size, model::ShapeKind::Heart)),
             _ => return,
         };
         let is_text = matches!(element, Element::Text(_));
@@ -2104,6 +2114,11 @@ impl Controller {
                 Element::Rectangle(_) => 1,
                 Element::Image(_) => 2,
                 Element::Ellipse(_) => 3,
+                Element::Shape(shape) => match shape.kind {
+                    model::ShapeKind::Triangle => 6,
+                    model::ShapeKind::Star => 7,
+                    model::ShapeKind::Heart => 8,
+                },
                 Element::Video(_) => 4,
                 Element::Audio(_) => 5,
             },
@@ -2192,6 +2207,7 @@ impl Controller {
                 Element::Rectangle(_)
                 | Element::Image(_)
                 | Element::Ellipse(_)
+                | Element::Shape(_)
                 | Element::Video(_)
                 | Element::Audio(_) => None,
             })
@@ -2298,6 +2314,11 @@ impl Controller {
                 [(_, Element::Text(_))] => "text box",
                 [(_, Element::Rectangle(_))] => "rectangle",
                 [(_, Element::Ellipse(_))] => "circle",
+                [(_, Element::Shape(shape))] => match shape.kind {
+                    model::ShapeKind::Triangle => "triangle",
+                    model::ShapeKind::Star => "star",
+                    model::ShapeKind::Heart => "heart",
+                },
                 [(_, Element::Image(_))] => "picture",
                 [(_, Element::Video(_))] => "video",
                 [(_, Element::Audio(_))] => "sound",
@@ -2305,12 +2326,8 @@ impl Controller {
             }
             .into(),
         );
-        // Circles have no corners.
-        editor.set_corners_shown(
-            selected
-                .iter()
-                .any(|(_, element)| !matches!(element, Element::Ellipse(_))),
-        );
+        // Circles, triangles, stars and hearts have no corners.
+        editor.set_corners_shown(selected.iter().any(|(_, element)| !has_no_corners(element)));
         self.show_size_fields();
 
         if kind == 0 {
@@ -2495,11 +2512,11 @@ impl Controller {
                 editor.set_stroke_color(color);
                 editor.set_stroke_hex(hex);
             });
-            // Circles have no corners to compare.
+            // Circles and other drawn shapes have no corners to compare.
             let radius = common(
                 selected
                     .iter()
-                    .filter(|(_, element)| !matches!(element, Element::Ellipse(_)))
+                    .filter(|(_, element)| !has_no_corners(element))
                     .map(|(_, element)| element.outline().corner_radius),
             );
             if radius.is_none() && editor.get_corners_shown() {

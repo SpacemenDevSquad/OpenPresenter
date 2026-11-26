@@ -211,6 +211,7 @@ impl Controller {
             Element::Rectangle(_)
             | Element::Image(_)
             | Element::Ellipse(_)
+            | Element::Shape(_)
             | Element::Video(_)
             | Element::Audio(_) => None,
         }

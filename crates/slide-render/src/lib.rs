@@ -25,7 +25,9 @@
 //!   and too much text overflows evenly above and below. A
 //!   [`Rectangle`](model::Rectangle) is filled, then outlined inside its
 //!   frame (solid, dashed or dotted, with rounded corners); an
-//!   [`Ellipse`](model::Ellipse) the same, as an oval filling its frame.
+//!   [`Ellipse`](model::Ellipse) the same, as an oval filling its frame,
+//!   and a [`Shape`](model::Shape) as a triangle, star or heart filling
+//!   its frame (ADR-0061).
 //! - **Autosize:** the largest whole size at which the text fits its box,
 //!   preferring to keep typed lines unwrapped (ADR-0010).
 //! - **Fonts:** a set of OFL fonts ([`BUNDLED_FAMILIES`]) is read from one
@@ -434,7 +436,7 @@ impl SlideRenderer {
                 draw_outline(
                     image.frame,
                     background,
-                    false,
+                    Form::Box,
                     placement,
                     mask.as_ref(),
                     &mut pixmap,
@@ -448,7 +450,7 @@ impl SlideRenderer {
                 draw_outline(
                     image.frame,
                     line,
-                    false,
+                    Form::Box,
                     placement,
                     mask.as_ref(),
                     &mut pixmap,
@@ -462,7 +464,7 @@ impl SlideRenderer {
                 draw_outline(
                     *element.frame(),
                     outline,
-                    matches!(element, Element::Ellipse(_)),
+                    Form::of(element),
                     placement,
                     mask.as_ref(),
                     &mut pixmap,
@@ -538,6 +540,7 @@ impl SlideRenderer {
                 Element::Rectangle(_)
                 | Element::Image(_)
                 | Element::Ellipse(_)
+                | Element::Shape(_)
                 | Element::Video(_)
                 | Element::Audio(_) => 0,
             })
@@ -1370,7 +1373,7 @@ fn draw_video_placeholder(
         stroke_width: 0,
         ..outline
     };
-    draw_outline(video.frame, background, false, placement, mask, pixmap);
+    draw_outline(video.frame, background, Form::Box, placement, mask, pixmap);
     let has_poster = images.draw_poster(
         &video.media,
         video.frame,
@@ -1385,7 +1388,7 @@ fn draw_video_placeholder(
             stroke_width: 0,
             ..outline
         };
-        draw_outline(video.frame, box_color, false, placement, mask, pixmap);
+        draw_outline(video.frame, box_color, Form::Box, placement, mask, pixmap);
     }
     // The play sign, so a video doesn't look like a picture: a triangle, a
     // third of the box's shorter side; on a poster, on a dark circle so it
@@ -1422,7 +1425,7 @@ fn draw_video_placeholder(
             mask,
         );
     }
-    draw_outline(video.frame, line, false, placement, mask, pixmap);
+    draw_outline(video.frame, line, Form::Box, placement, mask, pixmap);
 }
 
 /// A sound's icon (ADR-0055): a dark circle with a white speaker and two
@@ -1496,10 +1499,35 @@ fn draw_audio_icon(
 
 /// Draws an element's background (fill), then its outline inside `frame`:
 /// a (rounded) box, or with `oval` an ellipse filling the frame.
+/// What an element's background and outline are drawn as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Form {
+    /// Its frame, with rounded corners if it has them.
+    Box,
+    /// An oval filling its frame (a circle).
+    Oval,
+    /// A triangle, star or heart filling its frame (ADR-0061).
+    Drawn(model::ShapeKind),
+}
+
+impl Form {
+    fn of(element: &Element) -> Self {
+        match element {
+            Element::Ellipse(_) => Self::Oval,
+            Element::Shape(shape) => Self::Drawn(shape.kind),
+            Element::Text(_)
+            | Element::Rectangle(_)
+            | Element::Image(_)
+            | Element::Video(_)
+            | Element::Audio(_) => Self::Box,
+        }
+    }
+}
+
 fn draw_outline(
     frame: model::Frame,
     outline: Outline,
-    oval: bool,
+    form: Form,
     placement: Placement,
     mask: Option<&tiny_skia::Mask>,
     pixmap: &mut tiny_skia::Pixmap,
@@ -1512,7 +1540,7 @@ fn draw_outline(
     let radius = outline.corner_radius as f32 * scale;
 
     if outline.fill.alpha > 0
-        && let Some(path) = shape(left, top, width, height, radius, oval)
+        && let Some(path) = shape(left, top, width, height, radius, form)
     {
         pixmap.fill_path(
             &path,
@@ -1536,7 +1564,7 @@ fn draw_outline(
         width - stroke_width,
         height - stroke_width,
         (radius - half).max(0.0),
-        oval,
+        form,
     ) else {
         return;
     };
@@ -1555,6 +1583,12 @@ fn draw_outline(
     let stroke = tiny_skia::Stroke {
         width: stroke_width,
         line_cap,
+        // A star's sharp points would stick far out with mitered corners.
+        line_join: if matches!(form, Form::Drawn(_)) {
+            tiny_skia::LineJoin::Round
+        } else {
+            tiny_skia::LineJoin::Miter
+        },
         dash,
         ..tiny_skia::Stroke::default()
     };
@@ -1567,24 +1601,105 @@ fn draw_outline(
     );
 }
 
-/// An ellipse filling the box (`oval`), or a box with corners rounded by
-/// `radius`. `None` if it has no area.
+/// The path of `form` filling the box: a box with corners rounded by
+/// `radius`, an oval, or a triangle, star or heart. `None` if it has no
+/// area.
 fn shape(
     left: f32,
     top: f32,
     width: f32,
     height: f32,
     radius: f32,
-    oval: bool,
+    form: Form,
 ) -> Option<tiny_skia::Path> {
-    if !oval {
+    if form == Form::Box {
         return rounded_rectangle(left, top, width, height, radius);
     }
     if width <= 0.0 || height <= 0.0 {
         return None;
     }
-    tiny_skia::PathBuilder::from_oval(tiny_skia::Rect::from_xywh(left, top, width, height)?)
+    let kind = match form {
+        Form::Drawn(kind) => kind,
+        _ => {
+            return tiny_skia::PathBuilder::from_oval(tiny_skia::Rect::from_xywh(
+                left, top, width, height,
+            )?);
+        }
+    };
+    // Drawn in a 0..1 square, then stretched to the box.
+    let at = |(x, y): (f32, f32)| (left + x * width, top + y * height);
+    let mut path = tiny_skia::PathBuilder::new();
+    match kind {
+        model::ShapeKind::Triangle => {
+            for (index, point) in [(0.5, 0.0), (1.0, 1.0), (0.0, 1.0)].into_iter().enumerate() {
+                let (x, y) = at(point);
+                if index == 0 {
+                    path.move_to(x, y);
+                } else {
+                    path.line_to(x, y);
+                }
+            }
+        }
+        model::ShapeKind::Star => {
+            for (index, (x, y)) in star_points().into_iter().enumerate() {
+                let (x, y) = at((x, y));
+                if index == 0 {
+                    path.move_to(x, y);
+                } else {
+                    path.line_to(x, y);
+                }
+            }
+        }
+        model::ShapeKind::Heart => {
+            let (x, y) = at(HEART_START);
+            path.move_to(x, y);
+            for &(first, second, end) in &HEART_CURVES {
+                let (x1, y1) = at(first);
+                let (x2, y2) = at(second);
+                let (x, y) = at(end);
+                path.cubic_to(x1, y1, x2, y2, x, y);
+            }
+        }
+    }
+    path.close();
+    path.finish()
 }
+
+/// A five-pointed star's ten corners, one point at the top, stretched to
+/// fill a 0..1 square (a regular star is a little wider than tall).
+fn star_points() -> [(f32, f32); 10] {
+    // The inner corners' distance from the center, for a regular star.
+    const INNER: f32 = 0.382;
+    let mut points = [(0.0, 0.0); 10];
+    for (index, point) in points.iter_mut().enumerate() {
+        let radius = if index % 2 == 0 { 1.0 } else { INNER };
+        let angle = (-90.0 + index as f32 * 36.0).to_radians();
+        *point = (radius * angle.cos(), radius * angle.sin());
+    }
+    let (min_x, max_x, min_y, max_y) = points.iter().fold(
+        (f32::MAX, f32::MIN, f32::MAX, f32::MIN),
+        |(min_x, max_x, min_y, max_y), &(x, y)| {
+            (min_x.min(x), max_x.max(x), min_y.min(y), max_y.max(y))
+        },
+    );
+    points.map(|(x, y)| ((x - min_x) / (max_x - min_x), (y - min_y) / (max_y - min_y)))
+}
+
+/// A point (x, y) in a 0..1 square.
+type Point = (f32, f32);
+
+/// A heart in a 0..1 square: where it starts (its bottom point), then its
+/// curves (two control points and an end each), around its left side and
+/// back down its right.
+const HEART_START: Point = (0.5, 1.0);
+const HEART_CURVES: [(Point, Point, Point); 6] = [
+    ((0.43, 0.93), (0.0, 0.6), (0.0, 0.3)),
+    ((0.0, 0.13), (0.12, 0.0), (0.27, 0.0)),
+    ((0.37, 0.0), (0.45, 0.05), (0.5, 0.13)),
+    ((0.55, 0.05), (0.63, 0.0), (0.73, 0.0)),
+    ((0.88, 0.0), (1.0, 0.13), (1.0, 0.3)),
+    ((1.0, 0.6), (0.57, 0.93), (0.5, 1.0)),
+];
 
 /// A rectangle path with corners rounded by `radius` (limited to half the
 /// shorter side). `None` if it has no area.
@@ -1721,6 +1836,35 @@ mod tests {
             elements: vec![Element::Rectangle(rectangle)],
             ..Slide::default()
         }
+    }
+
+    /// A triangle, star or heart filling a 100 x 100 image.
+    fn drawn_shape(kind: model::ShapeKind) -> RenderedSlide {
+        let mut shape = model::Shape::new_on(SIZE, kind);
+        shape.fill = model::Color::WHITE;
+        SlideRenderer::new()
+            .render_element(&Element::Shape(shape), 100, 100)
+            .expect("valid size")
+    }
+
+    #[test]
+    fn triangles_stars_and_hearts_fill_their_shape() {
+        let lit = |image: &RenderedSlide, x: u32, y: u32| pixel(image, x, y)[3] > 128;
+        let triangle = drawn_shape(model::ShapeKind::Triangle);
+        assert!(lit(&triangle, 50, 50), "the middle");
+        assert!(lit(&triangle, 50, 95), "the base");
+        assert!(!lit(&triangle, 10, 10), "beside its top point");
+        assert!(!lit(&triangle, 90, 10));
+        let star = drawn_shape(model::ShapeKind::Star);
+        assert!(lit(&star, 50, 50), "the middle");
+        assert!(lit(&star, 50, 3), "its top point");
+        assert!(!lit(&star, 25, 15), "between two points");
+        assert!(!lit(&star, 50, 95), "between its two lower points");
+        let heart = drawn_shape(model::ShapeKind::Heart);
+        assert!(lit(&heart, 50, 50), "the middle");
+        assert!(lit(&heart, 25, 15), "a lobe");
+        assert!(!lit(&heart, 50, 5), "the dip between the lobes");
+        assert!(!lit(&heart, 5, 95), "beside its bottom point");
     }
 
     #[test]

@@ -63,6 +63,8 @@
 //! - 20: Phase 9. Sounds on slides (`model::Element::Audio`, ADR-0055).
 //! - 21: Phase 10. Elements can be turned (`model::Frame::rotation`,
 //!   ADR-0060).
+//! - 22: Phase 10. Triangles, stars and hearts (`model::Element::Shape`,
+//!   ADR-0061).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -74,7 +76,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 21;
+pub const PROTOCOL_VERSION: u32 = 22;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

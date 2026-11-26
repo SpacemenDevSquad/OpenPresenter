@@ -50,7 +50,8 @@ export struct GuideLine {
 // One element of the slide being edited.
 export struct EditorElement {
     // 0 text box, 1 rectangle, 2 picture, 3 circle, 4 video, 5 sound (an
-    // icon: moved, never resized, ADR-0055).
+    // icon: moved, never resized, ADR-0055), 6 triangle, 7 star, 8 heart
+    // (ADR-0061).
     kind: int,
     // Position and size, in slide pixels (the box before turning).
     x: int,
@@ -1839,8 +1840,13 @@ export component SlideEditor inherits Rectangle {
                         add-menu := ContextMenuArea {
                             height: 34px;
                             enabled: Editor.current-slide >= 0;
-                            // Shapes, then content.
+                            // Shapes, then content, each under its name
+                            // (an item that can't be chosen).
                             Menu {
+                                MenuItem {
+                                    title: "Shapes";
+                                    enabled: false;
+                                }
                                 MenuItem {
                                     title: "Rectangle";
                                     activated => { Editor.add-element(1); }
@@ -1849,7 +1855,23 @@ export component SlideEditor inherits Rectangle {
                                     title: "Circle";
                                     activated => { Editor.add-element(3); }
                                 }
+                                MenuItem {
+                                    title: "Triangle";
+                                    activated => { Editor.add-element(6); }
+                                }
+                                MenuItem {
+                                    title: "Star";
+                                    activated => { Editor.add-element(7); }
+                                }
+                                MenuItem {
+                                    title: "Heart";
+                                    activated => { Editor.add-element(8); }
+                                }
                                 MenuSeparator { }
+                                MenuItem {
+                                    title: "Content";
+                                    enabled: false;
+                                }
                                 MenuItem {
                                     title: "Text Box";
                                     activated => { Editor.add-element(0); }

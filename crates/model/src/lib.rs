@@ -863,6 +863,57 @@ impl Ellipse {
     }
 }
 
+/// What a [`Shape`] is (Phase 10, ADR-0061).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ShapeKind {
+    /// Pointing up, its base along the bottom of its frame.
+    Triangle,
+    /// Five points, one at the top.
+    Star,
+    /// A heart.
+    Heart,
+}
+
+/// A triangle, star or heart on a slide (Phase 10, ADR-0061). It fills its
+/// frame; stretched, it stretches. Like a circle, it has a fill and an
+/// outline but no corners.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Shape {
+    /// Which shape it is.
+    pub kind: ShapeKind,
+    /// The box the shape fills.
+    pub frame: Frame,
+    /// Fill color (fully transparent for no fill).
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline color.
+    pub stroke_color: Color,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    #[serde(default)]
+    pub class: String,
+}
+
+impl Shape {
+    /// A new `kind` in the middle of a slide of `size`, 30% of the slide's
+    /// height across, filled with the logo blue, no outline (as a new
+    /// circle).
+    pub fn new_on(size: SlideSize, kind: ShapeKind) -> Self {
+        let across = size.height * 3 / 10;
+        Self {
+            kind,
+            frame: Frame::centered(size, across, across),
+            fill: Color::rgb(0x3B, 0x6B, 0xFF),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            class: String::new(),
+        }
+    }
+}
+
 /// An image's name: a fingerprint of its stored bytes, as 32 hexadecimal
 /// digits (ADR-0023). The same picture added twice has the same name, so
 /// it is stored once. Slides refer to images by name; the bytes live in
@@ -1116,6 +1167,8 @@ pub enum Element {
     /// A sound (ADR-0055): plays while its slide is live; the operator
     /// shows it as a small icon, the output not at all.
     Audio(AudioBox),
+    /// A triangle, star or heart (ADR-0061).
+    Shape(Shape),
 }
 
 /// A video file's name: a fingerprint of its bytes, as 32 hexadecimal
@@ -1414,6 +1467,7 @@ impl Element {
             Self::Video(video) => &video.frame,
             Self::Audio(audio) => &audio.frame,
             Self::Ellipse(ellipse) => &ellipse.frame,
+            Self::Shape(shape) => &shape.frame,
         }
     }
 
@@ -1426,6 +1480,7 @@ impl Element {
             Self::Video(video) => &mut video.frame,
             Self::Audio(audio) => &mut audio.frame,
             Self::Ellipse(ellipse) => &mut ellipse.frame,
+            Self::Shape(shape) => &mut shape.frame,
         }
     }
 
@@ -1474,6 +1529,13 @@ impl Element {
                 stroke_width: ellipse.stroke_width,
                 stroke_style: ellipse.stroke_style,
                 stroke_color: ellipse.stroke_color,
+                corner_radius: 0,
+            },
+            Self::Shape(shape) => Outline {
+                fill: shape.fill,
+                stroke_width: shape.stroke_width,
+                stroke_style: shape.stroke_style,
+                stroke_color: shape.stroke_color,
                 corner_radius: 0,
             },
         }
@@ -1525,6 +1587,13 @@ impl Element {
                 ellipse.stroke_style = stroke_style;
                 ellipse.stroke_color = stroke_color;
             }
+            // Nor does a triangle, star or heart.
+            Self::Shape(shape) => {
+                shape.fill = fill;
+                shape.stroke_width = stroke_width;
+                shape.stroke_style = stroke_style;
+                shape.stroke_color = stroke_color;
+            }
         }
     }
 
@@ -1574,6 +1643,11 @@ impl Element {
                 stroke_width: by(ellipse.stroke_width),
                 ..ellipse.clone()
             }),
+            Self::Shape(shape) => Self::Shape(Shape {
+                frame: shape.frame.scaled(scale_x, scale_y),
+                stroke_width: by(shape.stroke_width),
+                ..shape.clone()
+            }),
             // Its icon moves with the slide but keeps its size.
             Self::Audio(audio) => {
                 let moved = audio.frame.scaled(scale_x, scale_y);
@@ -1596,6 +1670,7 @@ impl Element {
             Self::Rectangle(rectangle) => &rectangle.class,
             Self::Image(image) => &image.class,
             Self::Ellipse(ellipse) => &ellipse.class,
+            Self::Shape(shape) => &shape.class,
             Self::Video(video) => &video.class,
             Self::Audio(audio) => &audio.class,
         }
@@ -1608,6 +1683,7 @@ impl Element {
             Self::Rectangle(rectangle) => rectangle.class = class,
             Self::Image(image) => image.class = class,
             Self::Ellipse(ellipse) => ellipse.class = class,
+            Self::Shape(shape) => shape.class = class,
             Self::Video(video) => video.class = class,
             Self::Audio(audio) => audio.class = class,
         }
@@ -1620,6 +1696,7 @@ impl Element {
             Self::Text(_)
             | Self::Rectangle(_)
             | Self::Ellipse(_)
+            | Self::Shape(_)
             | Self::Video(_)
             | Self::Audio(_) => None,
         }
@@ -1823,6 +1900,7 @@ impl Slide {
             Element::Rectangle(_)
             | Element::Image(_)
             | Element::Ellipse(_)
+            | Element::Shape(_)
             | Element::Video(_)
             | Element::Audio(_) => None,
         })
