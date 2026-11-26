@@ -1809,6 +1809,8 @@ impl Controller {
             }
             remaining -= item.slides.len();
         }
+        // The Reflow tab shows the new text too.
+        self.show_reflow();
         if let Some((model, row)) = self.locate(index)
             && let Some(mut data) = model.row_data(row)
         {
