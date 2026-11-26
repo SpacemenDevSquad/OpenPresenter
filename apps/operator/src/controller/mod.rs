@@ -27,6 +27,7 @@ mod playlist;
 mod powerpoint;
 mod propresenter;
 mod recent;
+mod reflow;
 mod saving;
 mod show_drops;
 mod slides;
@@ -106,6 +107,8 @@ pub struct Controller {
     autosave_timer: slint::Timer,
     /// An autosave is being written.
     autosaving: bool,
+    /// The Reflow tab (ADR-0059).
+    reflow: reflow::ReflowState,
     /// Settings → Audio's dropdowns as last shown (ADR-0046).
     audio_choices: audio::AudioChoices,
     /// The open Playback window (ADR-0042).
@@ -200,6 +203,7 @@ impl Controller {
             conversions: videos::Conversions::default(),
             playback: None,
             audio_choices: audio::AudioChoices::default(),
+            reflow: reflow::ReflowState::default(),
             autosave_timer: slint::Timer::default(),
             autosaving: false,
             playback_serial: 0,
@@ -1004,6 +1008,8 @@ impl Controller {
         }
         self.show_slide_selection();
         self.editor_refresh();
+        // The Reflow tab lists the same slides (ADR-0059).
+        self.show_reflow();
     }
 
     /// The slide size of slide `index` of what the grid shows: its deck's

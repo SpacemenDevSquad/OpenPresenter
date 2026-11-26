@@ -311,7 +311,7 @@ impl Controller {
     /// Inserts `slides` (each with the size it was made for) after slide
     /// `after`, or at the end of the first deck when `after` is `None`,
     /// scaled to that deck's slide size. They become the selection.
-    fn insert_slides(&mut self, after: Option<usize>, slides: Vec<(Slide, SlideSize)>) {
+    pub(super) fn insert_slides(&mut self, after: Option<usize>, slides: Vec<(Slide, SlideSize)>) {
         if slides.is_empty() {
             return;
         }

@@ -442,11 +442,15 @@ The steps were refined with the owner as they came. The "Built (…), being trie
    - **Guide lines** in the logo's violet show what an element snapped to, while dragging: across the slide for the slide's edges and centers, between the elements for another element.
    - Works the same in the Edit tab and the Overlays tab (props, themes, screens).
    - The **arrow keys** fine-tune: the selected elements move 2 slide pixels a press, without snapping.
-2. **The Reflow editor** — to be designed with the owner: how it looks, how text maps to slides and text boxes, and how it relates to slide labels and sections (Phase 5).
+2. **The Reflow editor** — built (ADR-0059), being tried by the owner; decided with the owner: fix typos and change words without changing how anything looks.
+   - Shows **every slide the grid shows** (the playlist or an opened library deck), with each deck's title above its slides, and each slide's number, section label and section color.
+   - **Every text box** of a slide is its own field. Typing changes only the text; the box keeps its look.
+   - Edits **apply as you type** (a moment after typing stops), so the grid and a live slide follow.
+   - **Insert Slide Break** (or ⌘Enter) splits a slide at the cursor into two that look the same; **Backspace** at the very start of a slide joins it onto the slide before (in the same deck).
 
 **Done when**
 - [ ] Moving and resizing elements snap to the slide's edges and centers and to other elements' edges and centers, with guide lines, and ⌘ turns it off
-- [ ] Reflow criteria agreed with the owner when it is designed
+- [ ] The Reflow tab edits every shown slide's text in place, keeping each box's look, with slide breaks and joins
 - [ ] Tagged `v0.10.0`
 
 ---

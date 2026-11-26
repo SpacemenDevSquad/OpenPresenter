@@ -227,6 +227,10 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_set_video_max(|on, index| with_controller(|c| c.set_max_resolution(on, index)));
     ui.on_file_export_bundle(|| with_controller(|c| c.file_export_bundle()));
     ui.on_file_import_bundle(|| with_controller(|c| c.file_import_bundle()));
+    ui.on_reflow_edited(|row, text| with_controller(|c| c.reflow_edited(row, &text)));
+    ui.on_reflow_focused(|row| with_controller(|c| c.reflow_focused(row)));
+    ui.on_reflow_break(|row, at| with_controller(|c| c.reflow_break(row, at)));
+    ui.on_reflow_merge(|row| with_controller(|c| c.reflow_merge(row)));
     ui.on_open_recent(|index| with_controller(|c| c.open_recent(index)));
     ui.on_saving_settings_shown(|| with_controller(|c| c.show_saving_settings()));
     ui.on_set_autosave(|on| with_controller(|c| c.set_autosave(on)));

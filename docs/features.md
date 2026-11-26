@@ -97,7 +97,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Color wheel with brightness and opacity, and hex codes (`#RRGGBB` / `#RRGGBBAA`) | P4 |
 | ✅ | Editing a library deck saves it to the library | P4 |
 | ✅ | ⋯ menu on presentation items: Rename, Add to library, Remove | P4 |
-| ✅ | Sidebar tabs: Library, Playlist (decks and dividers in order; click to scroll there; + adds a deck or a divider; right-click to rename or delete; Enter renames in place; drag to reorder), Reflow (coming later) | P4 |
+| ✅ | Sidebar tabs: Library, Playlist (decks and dividers in order; click to scroll there; + adds a deck or a divider; right-click to rename or delete; Enter renames in place; drag to reorder), Reflow (Phase 10) | P4 |
 | ✅ | Select several slides in the Show grid (Shift-click, ⌘-click) and copy, paste, duplicate or delete them | P4 |
 | ✅ | Dividers: full-width bars with large text and a color, to split a playlist into sections | P4 |
 | ⬜ | Label sections and reorder arrangements | Future |
@@ -108,7 +108,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | PowerPoint (`.pptx`, `.ppt`) import: each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice (chosen in Settings → Deck, ADR-0031), and the file becomes a library deck (ADR-0030) | P8 |
 | ⬜ | More shapes (ellipse, line) | Future |
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together | P5 |
-| ⬜ | Reflow editor (sidebar tab): edit a whole deck's text in one place | P10 |
+| ✅ | Reflow editor (sidebar tab): every shown slide's text in one place, one field per text box, with deck titles, slide numbers and section labels and colors; edits apply as you type without changing how text looks; Insert Slide Break (⌘Enter) splits a slide, Backspace at its start joins it onto the one before (ADR-0059) | P10 |
 | ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; kept in library decks; operator window only (ADR-0015) | P5 |
 | ✅ | A useful, tidy OS menu bar: Import to Library submenu, Edit (with Cut) in every tab, a Window menu like Finder's (ADR-0014) | P5 |
 | ✅ | Tooltips on settings and buttons | P5 |
