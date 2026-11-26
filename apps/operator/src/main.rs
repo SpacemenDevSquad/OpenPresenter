@@ -401,6 +401,12 @@ fn wire_editor(ui: &AppWindow) {
     macros.on_drag_start(|id| with_controller(|c| c.macros_drag_start(index(id))));
     macros.on_drag_to(|x, y| with_controller(|c| c.macros_drag_to(x, y)));
     macros.on_drop(|delete| with_controller(|c| c.macros_drop(delete)));
+    macros.on_shown(|| with_controller(|c| c.macros_shown()));
+    macros.on_add(|| with_controller(|c| c.macros_add()));
+    macros.on_select(|row| with_controller(|c| c.macros_select(index(row))));
+    macros.on_rename(|row, name| with_controller(|c| c.macros_rename(index(row), &name)));
+    macros.on_duplicate(|row| with_controller(|c| c.macros_duplicate(index(row))));
+    macros.on_delete(|row| with_controller(|c| c.macros_delete(index(row))));
     let editor = ui.global::<Editor>();
     editor.on_opened(|overlays| with_controller(|c| c.editor_opened(overlays)));
     editor.on_set_overlay_section(|section| {

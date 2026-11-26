@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added — Phase 11: Macros (in progress)
+- **The Macros tab** (⌘4; Settings is now ⌘5, ADR-0064): a dotted grid to build macros on, from blocks snapped together as in Scratch. Drag or scroll to pan, and pinch, ⌘-scroll or the round buttons in the corner to zoom or center on the blocks; the view never pans away from them. The macro list and the block palette float over its edges.
+- **Macros are saved** (ADR-0065): + adds one; right-click to rename, duplicate or delete it, or press Enter to rename the selected one. Each keeps its blocks in the library database (schema 17). The blocks don't run yet.
+
 ## [0.10.0] — 2026-11-26 — Phase 10: Reflow editor and snapping (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.

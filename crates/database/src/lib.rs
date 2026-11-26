@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 15, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 17, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -52,6 +52,8 @@
 //! - 16: `media.name`, the file a video was added from, and
 //!   `media.poster`, the picture (in `images`) the editor shows for it
 //!   (ADR-0044).
+//! - 17: macros (ADR-0065): a `macros` table, written by the operator, each
+//!   with its name, its place in the list and its blocks (JSON).
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
@@ -68,7 +70,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 16;
+pub const SCHEMA_VERSION: u32 = 17;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -155,6 +157,9 @@ pub type DeckId = i64;
 
 /// A design's row id (in its kind's table).
 pub type DesignId = i64;
+
+/// A macro's row id (ADR-0065).
+pub type MacroId = i64;
 
 /// The kinds of one-slide designs the Overlays tab makes, each in its own
 /// table.
@@ -495,6 +500,19 @@ impl Database {
                  ALTER TABLE media ADD COLUMN name TEXT NOT NULL DEFAULT '';
                  ALTER TABLE media ADD COLUMN poster TEXT;
                  PRAGMA user_version = 16;
+                 COMMIT;",
+            )?;
+        }
+        if version < 17 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 CREATE TABLE macros (
+                     id INTEGER PRIMARY KEY,
+                     position INTEGER NOT NULL,
+                     name TEXT NOT NULL,
+                     stacks TEXT NOT NULL
+                 );
+                 PRAGMA user_version = 17;
                  COMMIT;",
             )?;
         }
@@ -1148,6 +1166,58 @@ impl Database {
                 .connection
                 .execute("DELETE FROM display_screens WHERE display = ?1", [display])?,
         };
+        Ok(())
+    }
+
+    /// Every macro (ADR-0065), in the order they are listed.
+    pub fn macros(&self) -> Result<Vec<(MacroId, model::Macro)>, DbError> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT id, name, stacks FROM macros ORDER BY position, id")?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, MacroId>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })?;
+        let mut macros = Vec::new();
+        for row in rows {
+            let (id, name, stacks) = row?;
+            macros.push((
+                id,
+                model::Macro {
+                    name,
+                    stacks: serde_json::from_str(&stacks)?,
+                },
+            ));
+        }
+        Ok(macros)
+    }
+
+    /// Adds a macro at the end of the list.
+    pub fn add_macro(&self, added: &model::Macro) -> Result<MacroId, DbError> {
+        self.connection.execute(
+            "INSERT INTO macros (position, name, stacks)
+             VALUES ((SELECT COALESCE(MAX(position), -1) + 1 FROM macros), ?1, ?2)",
+            params![added.name, serde_json::to_string(&added.stacks)?],
+        )?;
+        Ok(self.connection.last_insert_rowid())
+    }
+
+    /// Saves an edited macro (its name and blocks).
+    pub fn save_macro(&self, id: MacroId, saved: &model::Macro) -> Result<(), DbError> {
+        self.connection.execute(
+            "UPDATE macros SET name = ?1, stacks = ?2 WHERE id = ?3",
+            params![saved.name, serde_json::to_string(&saved.stacks)?, id],
+        )?;
+        Ok(())
+    }
+
+    /// Deletes a macro.
+    pub fn delete_macro(&self, id: MacroId) -> Result<(), DbError> {
+        self.connection
+            .execute("DELETE FROM macros WHERE id = ?1", [id])?;
         Ok(())
     }
 
@@ -2086,7 +2156,8 @@ mod tests {
         // without slide sizes.
         let raw = Connection::open(&path).expect("opens raw");
         raw.execute_batch(
-            "DROP TABLE media;
+            "DROP TABLE macros;
+             DROP TABLE media;
              DROP TABLE display_screens;
              DROP TABLE screen_images;
              DROP TABLE screens;
@@ -2310,6 +2381,36 @@ mod tests {
     }
 
     #[test]
+    fn macros_are_kept_in_order_with_their_blocks() {
+        let database = Database::open_in_memory().expect("opens");
+        let mut first = model::Macro {
+            name: "Walk-in".into(),
+            stacks: vec![model::BlockStack {
+                x: 10,
+                y: -20,
+                blocks: vec![model::Block::WhenMacroRuns, model::Block::NextSlide],
+            }],
+        };
+        let first_id = database.add_macro(&first).expect("adds");
+        let second_id = database
+            .add_macro(&model::Macro {
+                name: "Clear".into(),
+                stacks: Vec::new(),
+            })
+            .expect("adds");
+        let listed = database.macros().expect("reads");
+        assert_eq!(listed.len(), 2);
+        assert_eq!(listed[0], (first_id, first.clone()));
+        assert_eq!(listed[1].0, second_id);
+        first.name = "Walk-in music".into();
+        first.stacks[0].blocks.push(model::Block::Wait);
+        database.save_macro(first_id, &first).expect("saves");
+        assert_eq!(database.macros().expect("reads")[0].1, first);
+        database.delete_macro(first_id).expect("deletes");
+        assert_eq!(database.macros().expect("reads").len(), 1);
+    }
+
+    #[test]
     fn designs_are_kept_in_order_and_saved_by_kind() {
         let database = Database::open_in_memory().expect("opens");
         let first = database
@@ -2366,7 +2467,8 @@ mod tests {
         database
             .connection
             .execute_batch(
-                "DROP TABLE media;
+                "DROP TABLE macros;
+                 DROP TABLE media;
                  DROP TABLE display_screens;
                  DROP TABLE screen_images;
                  DROP TABLE screens;

@@ -34,6 +34,8 @@ pub(super) enum Pending {
     SameTitle,
     /// "Are you sure?" before deleting a deck.
     DeleteDeck(DeckId),
+    /// "Are you sure?" before deleting a macro (ADR-0065).
+    DeleteMacro(database::MacroId),
     /// "Are you sure?" before clearing the library.
     ClearLibrary,
     /// "Are you sure?" before deleting a category.
@@ -818,6 +820,10 @@ impl Controller {
         }
         if let Some(Pending::RemoveItem(item_index)) = pending {
             self.apply_item_removal(item_index);
+            return;
+        }
+        if let Some(Pending::DeleteMacro(id)) = pending {
+            self.delete_macro(id);
             return;
         }
         let Some(database) = self.database() else {

@@ -481,6 +481,11 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
    - A dotted grid fills the tab. Drag or scroll to pan; pinch, ⌘-scroll or the +/−/= buttons to zoom.
    - The macro list (left) and the block palette (right) float over the grid, slightly see-through.
    - Sample blocks in Scratch's shapes and colors can be dragged onto the grid, snapped into stacks (hat blocks on top), pulled apart, and dropped on the palette to delete them. Nothing runs or is saved yet.
+2. **Saving macros** — built (ADR-0065), being tried by the owner:
+   - **+** adds a macro; right-click to rename, duplicate or delete one (deleting asks first); click one and press Enter to rename it.
+   - Each macro's blocks are kept in the library database (schema 17), not yet in `.oplib` exports.
+   - The view pans only as far as the blocks, so they never leave it, and an empty macro doesn't pan. The zoom buttons are drawn symbols: zoom in, zoom out, and center on the blocks.
+   - Block colors: Events in the app's violet, Slides dark blue, Output dark green, Control dark red.
 
 **Done when**
 - [ ] Criteria agreed with the owner at the start of the phase

@@ -2375,6 +2375,58 @@ pub struct Library {
     pub decks: Vec<LibraryDeck>,
 }
 
+/// A macro (Phase 11, ADR-0064, ADR-0065): blocks snapped together into
+/// stacks on the Macros tab's canvas, as in Scratch. The blocks don't run
+/// yet; they are kept as built.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Macro {
+    /// Its name in the macro list.
+    pub name: String,
+    /// Its stacks of blocks, in the order they were placed.
+    pub stacks: Vec<BlockStack>,
+}
+
+/// A column of blocks on the Macros canvas: each block's top sits on the
+/// one above. `x` and `y` are its top-left corner, in canvas units.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockStack {
+    /// Left edge.
+    pub x: i32,
+    /// Top edge.
+    pub y: i32,
+    /// Its blocks, top to bottom.
+    pub blocks: Vec<Block>,
+}
+
+/// A macro block (the first samples, ADR-0064; they don't run yet).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Block {
+    /// "when this macro runs": starts a macro (a hat block, always on top).
+    WhenMacroRuns,
+    /// "next slide".
+    NextSlide,
+    /// "previous slide".
+    PreviousSlide,
+    /// "clear".
+    Clear,
+    /// "black screen".
+    BlackScreen,
+    /// "wait 1 second".
+    Wait,
+}
+
+impl Block {
+    /// Every block, in the order the Macros palette numbers them.
+    pub const ALL: [Block; 6] = [
+        Block::WhenMacroRuns,
+        Block::NextSlide,
+        Block::PreviousSlide,
+        Block::Clear,
+        Block::BlackScreen,
+        Block::Wait,
+    ];
+}
+
 /// The title for a duplicate of `title`: `Title [1]`, or the next number
 /// for which `taken` is false. Duplicating `Title [1]` gives `Title [2]`
 /// (not `Title [1] [1]`).

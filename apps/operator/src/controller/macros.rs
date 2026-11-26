@@ -1,18 +1,23 @@
-//! The Macros tab's block canvas (Phase 11, ADR-0064).
+//! The Macros tab (Phase 11, ADR-0064, ADR-0065): the macro list and the
+//! block canvas.
 //!
-//! Macros will be made of blocks snapped together, as in Scratch. This
-//! first step is the place to build them: blocks are dragged from the
-//! palette onto a grid, moved, snapped into stacks and pulled apart, and
-//! dropped back on the palette to delete them. The blocks are samples that
-//! only look like what they will do: nothing runs and nothing is saved.
+//! Macros are made of blocks snapped together, as in Scratch: blocks are
+//! dragged from the palette onto a grid, moved, snapped into stacks and
+//! pulled apart, and dropped back on the palette to delete them. The
+//! blocks are samples that only look like what they will do: nothing runs
+//! yet. Each macro is kept in the library database with its blocks, saved
+//! whenever a drag ends.
 //!
 //! Positions are in canvas units (the grid's, before zooming). A stack is
 //! a column of blocks: each block's top sits on the one above. Dragging a
 //! block takes it and every block under it, as in Scratch.
 
 use super::Controller;
+use super::library::Pending;
 use crate::ui::{MacroBlock, Macros};
-use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use database::MacroId;
+use model::{Block, BlockStack, Macro};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::rc::Rc;
 
 /// The sample blocks (the window names and colors them the same way).
@@ -25,6 +30,27 @@ const BLOCK_HEIGHT: f32 = 48.0;
 const HAT_HEIGHT: f32 = 64.0;
 /// How close (in canvas units) a dragged stack has to come to snap on.
 const SNAP_DISTANCE: f32 = 32.0;
+/// About how wide a block is, for the area the view may pan over (the
+/// window sizes blocks to their words).
+const BLOCK_WIDTH: f32 = 200.0;
+/// A new macro's name.
+const NEW_NAME: &str = "Untitled Macro";
+
+/// The number the window uses for `block` (its place in [`Block::ALL`]).
+fn kind_of(block: Block) -> i32 {
+    Block::ALL
+        .iter()
+        .position(|known| *known == block)
+        .map_or(0, |index| index as i32)
+}
+
+/// The block the window's number `kind` stands for.
+fn block_of(kind: i32) -> Block {
+    usize::try_from(kind)
+        .ok()
+        .and_then(|index| Block::ALL.get(index).copied())
+        .unwrap_or(Block::WhenMacroRuns)
+}
 
 fn is_hat(kind: i32) -> bool {
     kind == WHEN_MACRO_RUNS
@@ -80,6 +106,58 @@ pub(super) struct Place {
 }
 
 impl Canvas {
+    /// A canvas showing `stacks` (a macro's blocks).
+    fn from_stacks(stacks: &[BlockStack]) -> Self {
+        let mut canvas = Self::default();
+        for stack in stacks {
+            let mut ids = Vec::new();
+            for block in &stack.blocks {
+                ids.push(canvas.kinds.len());
+                canvas.kinds.push(kind_of(*block));
+                canvas.deleted.push(false);
+            }
+            canvas.stacks.push(Stack {
+                x: stack.x as f32,
+                y: stack.y as f32,
+                blocks: ids,
+            });
+        }
+        canvas
+    }
+
+    /// The blocks as a macro keeps them (not the ones being dragged).
+    fn to_stacks(&self) -> Vec<BlockStack> {
+        self.stacks
+            .iter()
+            .map(|stack| BlockStack {
+                x: stack.x.round() as i32,
+                y: stack.y.round() as i32,
+                blocks: stack
+                    .blocks
+                    .iter()
+                    .map(|id| block_of(self.kinds[*id]))
+                    .collect(),
+            })
+            .collect()
+    }
+
+    /// The area the blocks cover (left, top, right, bottom), not counting
+    /// the ones being dragged; `None` with no blocks.
+    fn bounds(&self) -> Option<(f32, f32, f32, f32)> {
+        self.stacks
+            .iter()
+            .filter(|stack| !stack.blocks.is_empty())
+            .map(|stack| {
+                (
+                    stack.x,
+                    stack.y,
+                    stack.x + BLOCK_WIDTH,
+                    stack.y + self.stack_height(&stack.blocks),
+                )
+            })
+            .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
+    }
+
     /// A new block of `kind` from the palette, dragged with its top-left
     /// corner at (`x`, `y`). Returns its id.
     fn start_new(&mut self, kind: i32, x: f32, y: f32) -> usize {
@@ -274,6 +352,11 @@ impl Canvas {
 /// The Macros tab's state.
 #[derive(Default)]
 pub(super) struct MacrosState {
+    /// The macros, as listed: id and name. Read the first time the tab
+    /// opens.
+    list: Option<Vec<(MacroId, String)>>,
+    /// The macro shown on the canvas.
+    selected: Option<MacroId>,
     canvas: Canvas,
     /// The window's rows, one per block id, changed in place so the block
     /// being dragged keeps the mouse.
@@ -283,9 +366,122 @@ pub(super) struct MacrosState {
 }
 
 impl Controller {
+    /// The Macros tab opened: reads the macros the first time, and shows
+    /// them.
+    pub fn macros_shown(&mut self) {
+        if self.macros.list.is_none() {
+            let list = self
+                .database()
+                .map(|database| match database.macros() {
+                    Ok(macros) => macros
+                        .into_iter()
+                        .map(|(id, found)| (id, found.name))
+                        .collect(),
+                    Err(error) => {
+                        tracing::warn!(%error, "couldn't read the macros");
+                        Vec::new()
+                    }
+                })
+                .unwrap_or_default();
+            self.macros.list = Some(list);
+            let first = self.macro_list().first().map(|(id, _)| *id);
+            self.open_macro(first);
+        }
+        self.show_macro_list();
+        self.show_macro_canvas();
+    }
+
+    /// The + above the macro list: a new, empty macro, opened.
+    pub fn macros_add(&mut self) {
+        let name = self.free_macro_name(NEW_NAME);
+        self.add_macro(Macro {
+            name,
+            stacks: Vec::new(),
+        });
+    }
+
+    /// A macro of the list was clicked: it is shown on the canvas.
+    pub fn macros_select(&mut self, index: usize) {
+        let id = self.macro_list().get(index).map(|(id, _)| *id);
+        if id.is_some() && id != self.macros.selected {
+            self.open_macro(id);
+        }
+        self.show_macro_list();
+    }
+
+    /// A macro was renamed (in place). An empty name keeps the old one.
+    pub fn macros_rename(&mut self, index: usize, name: &str) {
+        let name = name.trim();
+        let Some((id, old)) = self.macro_list().get(index).cloned() else {
+            return;
+        };
+        if !name.is_empty() && name != old {
+            if let Some(mut found) = self.read_macro(id) {
+                found.name = name.to_string();
+                self.write_macro(id, &found);
+            }
+            if let Some(list) = &mut self.macros.list {
+                list[index].1 = name.to_string();
+            }
+        }
+        self.show_macro_list();
+    }
+
+    /// Right-click → Duplicate: a copy named `Name [1]`, opened.
+    pub fn macros_duplicate(&mut self, index: usize) {
+        let Some((id, name)) = self.macro_list().get(index).cloned() else {
+            return;
+        };
+        let Some(mut copy) = self.read_macro(id) else {
+            return;
+        };
+        copy.name = self.free_macro_name(&name);
+        self.add_macro(copy);
+    }
+
+    /// Right-click → Delete: asks first (macros have no undo).
+    pub fn macros_delete(&mut self, index: usize) {
+        let Some((id, name)) = self.macro_list().get(index).cloned() else {
+            return;
+        };
+        self.open_confirm_dialog(
+            &format!("Delete “{name}”?"),
+            "This can't be undone.",
+            "Delete",
+            Pending::DeleteMacro(id),
+        );
+    }
+
+    /// "Delete" was confirmed: the macro is deleted, and the next one (or
+    /// the one before) is opened.
+    pub(super) fn delete_macro(&mut self, id: MacroId) {
+        if let Some(database) = self.database()
+            && let Err(error) = database.delete_macro(id)
+        {
+            super::show_error("Couldn't delete the macro", &error.to_string());
+            return;
+        }
+        let list = self.macros.list.get_or_insert_with(Vec::new);
+        let Some(index) = list.iter().position(|(found, _)| *found == id) else {
+            return;
+        };
+        list.remove(index);
+        if self.macros.selected == Some(id) {
+            let next = list
+                .get(index)
+                .or_else(|| index.checked_sub(1).and_then(|before| list.get(before)))
+                .map(|(next, _)| *next);
+            self.open_macro(next);
+        }
+        self.show_macro_list();
+    }
+
     /// A block was dragged out of the palette: a new one, dragged with its
-    /// top-left corner at (`x`, `y`) on the canvas.
+    /// top-left corner at (`x`, `y`) on the canvas. Only with a macro open.
     pub fn macros_start_new(&mut self, kind: i32, x: f32, y: f32) {
+        if self.macros.selected.is_none() {
+            return;
+        }
         self.macros.canvas.start_new(kind, x, y);
         self.show_macro_canvas();
     }
@@ -303,13 +499,117 @@ impl Controller {
         self.show_macro_canvas();
     }
 
-    /// The drag ended; `delete` if it ended on the palette.
+    /// The drag ended; `delete` if it ended on the palette. The macro is
+    /// saved.
     pub fn macros_drop(&mut self, delete: bool) {
+        if self.macros.canvas.dragging.is_none() {
+            return;
+        }
         self.macros.canvas.drop(delete);
         self.show_macro_canvas();
+        if let Some(id) = self.macros.selected
+            && let Some(mut found) = self.read_macro(id)
+        {
+            found.stacks = self.macros.canvas.to_stacks();
+            self.write_macro(id, &found);
+        }
     }
 
-    /// Shows the canvas's blocks, and where dragged ones would snap on.
+    fn macro_list(&self) -> &[(MacroId, String)] {
+        self.macros.list.as_deref().unwrap_or_default()
+    }
+
+    /// `wanted`, or `wanted [1]` (and so on) if a macro has that name.
+    fn free_macro_name(&self, wanted: &str) -> String {
+        let taken = |name: &str| self.macro_list().iter().any(|(_, known)| known == name);
+        if taken(wanted) {
+            model::duplicate_title(wanted, taken)
+        } else {
+            wanted.to_string()
+        }
+    }
+
+    /// Stores `added` at the end of the list and opens it.
+    fn add_macro(&mut self, added: Macro) {
+        let Some(database) = self.database() else {
+            return;
+        };
+        match database.add_macro(&added) {
+            Ok(id) => {
+                self.macros
+                    .list
+                    .get_or_insert_with(Vec::new)
+                    .push((id, added.name));
+                self.open_macro(Some(id));
+                self.show_macro_list();
+            }
+            Err(error) => super::show_error("Couldn't add the macro", &error.to_string()),
+        }
+    }
+
+    fn read_macro(&self, id: MacroId) -> Option<Macro> {
+        let database = self.database()?;
+        match database.macros() {
+            Ok(macros) => macros
+                .into_iter()
+                .find(|(found, _)| *found == id)
+                .map(|(_, found)| found),
+            Err(error) => {
+                tracing::warn!(%error, "couldn't read a macro");
+                None
+            }
+        }
+    }
+
+    fn write_macro(&self, id: MacroId, saved: &Macro) {
+        if let Some(database) = self.database()
+            && let Err(error) = database.save_macro(id, saved)
+        {
+            super::show_error("Couldn't save the macro", &error.to_string());
+        }
+    }
+
+    /// Shows macro `id` on the canvas (an empty canvas with `None`), and
+    /// centers the view on its blocks.
+    fn open_macro(&mut self, id: Option<MacroId>) {
+        self.macros.selected = id;
+        let stacks = id
+            .and_then(|id| self.read_macro(id))
+            .map(|found| found.stacks)
+            .unwrap_or_default();
+        self.macros.canvas = Canvas::from_stacks(&stacks);
+        // New block ids: the rows start again.
+        self.macros.rows.set_vec(Vec::new());
+        self.show_macro_canvas();
+        if let Some(ui) = self.ui.upgrade() {
+            let macros = ui.global::<Macros>();
+            macros.set_center_serial(macros.get_center_serial().wrapping_add(1));
+        }
+    }
+
+    /// Shows the macro list, and which one is open.
+    fn show_macro_list(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let macros = ui.global::<Macros>();
+        let names: Vec<SharedString> = self
+            .macro_list()
+            .iter()
+            .map(|(_, name)| name.as_str().into())
+            .collect();
+        let selected = self
+            .macro_list()
+            .iter()
+            .position(|(id, _)| Some(*id) == self.macros.selected)
+            .map_or(-1, |index| index as i32);
+        macros.set_names(ModelRc::new(VecModel::from(names)));
+        macros.set_selected(selected);
+        macros.set_has_macro(self.macros.selected.is_some());
+    }
+
+    /// Shows the canvas's blocks, where dragged ones would snap on, and
+    /// the area the blocks cover (the view pans only over it).
     fn show_macro_canvas(&mut self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
@@ -342,6 +642,19 @@ impl Controller {
                 macros.set_ghost_shown(true);
             }
             None => macros.set_ghost_shown(false),
+        }
+        let bounds = self.macros.canvas.bounds();
+        let (left, top, right, bottom) = bounds.unwrap_or_default();
+        let changed = macros.get_has_content() != bounds.is_some()
+            || (macros.get_content_left(), macros.get_content_top()) != (left, top)
+            || (macros.get_content_right(), macros.get_content_bottom()) != (right, bottom);
+        if changed {
+            macros.set_has_content(bounds.is_some());
+            macros.set_content_left(left);
+            macros.set_content_top(top);
+            macros.set_content_right(right);
+            macros.set_content_bottom(bottom);
+            macros.set_content_serial(macros.get_content_serial().wrapping_add(1));
         }
     }
 }
@@ -431,6 +744,22 @@ mod tests {
         assert_eq!(canvas.stacks.len(), 1);
         assert_eq!(canvas.stacks[0].blocks, vec![1, 0]);
         assert_eq!(canvas.stacks[0].y, 252.0, "the stack grows upward");
+    }
+
+    #[test]
+    fn a_macros_blocks_come_back_as_saved() {
+        let mut canvas = canvas();
+        canvas.start_new(CLEAR, 500.0, 500.0);
+        canvas.drop(false);
+        let saved = canvas.to_stacks();
+        assert_eq!(
+            saved[0].blocks,
+            vec![Block::WhenMacroRuns, Block::NextSlide]
+        );
+        assert_eq!(saved[1].blocks, vec![Block::Clear]);
+        assert_eq!(Canvas::from_stacks(&saved).to_stacks(), saved);
+        assert_eq!(canvas.bounds(), Some((100.0, 100.0, 700.0, 548.0)));
+        assert_eq!(Canvas::default().bounds(), None);
     }
 
     #[test]
