@@ -135,6 +135,9 @@ pub(super) struct EditorState {
     loading_fonts: bool,
     /// What's typed in the font search box.
     font_query: String,
+    /// Video and sound names for the element list, looked up once each
+    /// (the rows are rebuilt while dragging).
+    media_names: std::cell::RefCell<std::collections::HashMap<model::MediaId, String>>,
 }
 
 /// A shape's proportions for the Size lock (see `shape_sizes`).
@@ -165,6 +168,18 @@ fn snapped_frame(element: &Element) -> model::Frame {
         Element::Audio(audio) => audio.icon_frame(),
         _ => element.frame().bounds(),
     }
+}
+
+/// A text's first line, cut to a few words, for the element list (`None`
+/// if it has no text).
+fn first_words(text: &str) -> Option<String> {
+    const MOST: usize = 40;
+    let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
+    if line.chars().count() <= MOST {
+        return Some(line.into());
+    }
+    let cut: String = line.chars().take(MOST).collect();
+    Some(format!("{}…", cut.trim_end()))
 }
 
 /// Whether `element` is drawn without corners (a circle, triangle, star or
@@ -230,6 +245,7 @@ impl Default for EditorState {
             font_families: None,
             loading_fonts: false,
             font_query: String::new(),
+            media_names: Default::default(),
         }
     }
 }
@@ -1059,6 +1075,29 @@ impl Controller {
         self.editor.fitted.clear();
         self.editor_slide_changed(true);
         self.show_editor_selection();
+    }
+
+    /// An element of the list was dragged to another place (ADR-0062):
+    /// element `from` goes to `to` (both counted back to front), in front
+    /// of or behind the others, and is selected.
+    pub fn editor_move_layer(&mut self, from: usize, to: usize) {
+        self.end_typing();
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        if from >= slide.elements.len() || from == to {
+            return;
+        }
+        let to = to.min(slide.elements.len() - 1);
+        let element = slide.elements.remove(from);
+        slide.elements.insert(to, element);
+        self.editor.selected = vec![to];
+        // The rows change places: rebuild them.
+        self.editor.elements.set_vec(Vec::new());
+        self.editor.fitted.clear();
+        self.editor_slide_changed(true);
+        self.show_editor_selection();
+        self.show_editor_toolbar();
     }
 
     /// Typing in the font search box.
@@ -2098,6 +2137,51 @@ impl Controller {
         }
     }
 
+    /// What the element list calls `element`: a text box's first words, a
+    /// video's or sound's name, otherwise what it is.
+    fn element_label(&self, element: &Element) -> String {
+        match element {
+            Element::Text(text_box) => {
+                first_words(&text_box.text).unwrap_or_else(|| "Text Box".into())
+            }
+            Element::Rectangle(_) => "Rectangle".into(),
+            Element::Ellipse(_) => "Circle".into(),
+            Element::Shape(shape) => match shape.kind {
+                model::ShapeKind::Triangle => "Triangle".into(),
+                model::ShapeKind::Star => "Star".into(),
+                model::ShapeKind::Heart => "Heart".into(),
+            },
+            // Pictures keep no file name.
+            Element::Image(_) => "Image".into(),
+            Element::Video(video) => self.media_label(&video.media, "Video"),
+            Element::Audio(audio) => self.media_label(&audio.media, "Audio"),
+        }
+    }
+
+    /// A video's or sound's name (its file's, if it has none), or
+    /// `fallback` if it isn't known.
+    fn media_label(&self, id: &model::MediaId, fallback: &str) -> String {
+        if let Some(name) = self.editor.media_names.borrow().get(id) {
+            return name.clone();
+        }
+        let Some(stored) = self
+            .database()
+            .and_then(|database| database.media(id).ok().flatten())
+        else {
+            return fallback.into();
+        };
+        let name = if stored.name.is_empty() {
+            stored.file
+        } else {
+            stored.name
+        };
+        self.editor
+            .media_names
+            .borrow_mut()
+            .insert(id.clone(), name.clone());
+        name
+    }
+
     fn editor_element_row(&self, element: &Element, fitted_size: Option<u32>) -> EditorElement {
         // A sound's icon is always the same size (ADR-0055).
         let icon;
@@ -2127,6 +2211,7 @@ impl Controller {
             width: frame.width as i32,
             height: frame.height as i32,
             rotation: frame.rotation as f32,
+            label: self.element_label(element).into(),
             ..EditorElement::default()
         };
         if let Element::Text(text_box) = element {
@@ -2904,6 +2989,17 @@ pub(super) fn to_slint_color(color: Color) -> slint::Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_element_list_names_text_by_its_first_words() {
+        assert_eq!(
+            first_words("\n  Amazing grace  \nhow sweet"),
+            Some("Amazing grace".into())
+        );
+        assert_eq!(first_words("   \n"), None);
+        let long = "a".repeat(50);
+        assert_eq!(first_words(&long), Some(format!("{}…", "a".repeat(40))));
+    }
 
     #[test]
     fn the_turn_handle_snaps_to_right_angles_and_steps_with_shift() {

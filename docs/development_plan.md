@@ -455,7 +455,8 @@ The steps were refined with the owner as they came. The "Built (…), being trie
   - drag the handle above it (Shift steps by 15°; it snaps to right angles when close);
   - or type an angle in the inspector;
   - turned elements turn on screen too, videos included.
-- **Triangles, stars and hearts** (ADR-0061). The **+ Add Element** menu names its groups, **Shapes** and **Content**.
+- **Triangles, stars and hearts** (ADR-0061). The **+ Add Element** menu names its groups, **Content** then **Shapes**, and each entry starts with "Add".
+- **The slide's element list** above **+ Add Element** (ADR-0062): every element, front first, in a box that scrolls. A click selects one (⌘/Shift-click for several), and a drag moves it in front of or behind the others.
 
 **Done when**
 - [ ] Moving and resizing elements snap to the slide's edges and centers and to other elements' edges and centers, with guide lines, and ⌘ turns it off
