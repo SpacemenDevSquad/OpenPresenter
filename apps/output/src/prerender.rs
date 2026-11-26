@@ -55,6 +55,18 @@ pub struct Finished {
     pub elapsed: Duration,
     /// The slide's sounds (ADR-0055), which play while it is live.
     pub sounds: Vec<FoundSound>,
+    /// The slide's live sound inputs (ADR-0076), which play while it is
+    /// live.
+    pub live_sounds: Vec<FoundLiveSound>,
+}
+
+/// A live sound input on a slide (ADR-0076).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FoundLiveSound {
+    /// The sound input's id.
+    pub device: String,
+    /// How much its sound is multiplied by.
+    pub volume: f64,
 }
 
 /// A sound on a slide, and its file.
@@ -141,6 +153,7 @@ impl Prerenderer {
                             result,
                             elapsed: started.elapsed(),
                             sounds: Vec::new(),
+                            live_sounds: Vec::new(),
                         });
                         continue;
                     }
@@ -154,10 +167,13 @@ impl Prerenderer {
                     // between them (ADR-0041, ADR-0053).
                     let result = renderer
                         .render_moving(shown, size, width, height, |element| {
-                            matches!(
-                                element,
-                                model::Element::Video(_) | model::Element::LiveVideo(_)
-                            ) || gif_size(element).is_some()
+                            match element {
+                                model::Element::Video(_) => true,
+                                // A camera or display (ADR-0076); a sound
+                                // input has no picture.
+                                model::Element::LiveInput(live) => live.is_picture(),
+                                _ => gif_size(element).is_some(),
+                            }
                         })
                         .and_then(|layers| match layers {
                             Some(layers) => {
@@ -167,7 +183,7 @@ impl Prerenderer {
                                         model::Element::Video(video) => {
                                             FoundPiece::Video(video_file(&video.media))
                                         }
-                                        model::Element::LiveVideo(_) => FoundPiece::Live,
+                                        model::Element::LiveInput(_) => FoundPiece::Live,
                                         model::Element::Image(image) => FoundPiece::Gif {
                                             image: image.image.clone(),
                                             size: gif_size(element).unwrap_or((1, 1)),
@@ -198,11 +214,27 @@ impl Prerenderer {
                             _ => None,
                         })
                         .collect();
+                    let live_sounds = slide
+                        .elements
+                        .iter()
+                        .filter_map(|element| match element {
+                            model::Element::LiveInput(live)
+                                if !live.hidden && live.kind == model::LiveKind::Audio =>
+                            {
+                                Some(FoundLiveSound {
+                                    device: live.source.as_ref()?.id.clone(),
+                                    volume: live.volume_factor(),
+                                })
+                            }
+                            _ => None,
+                        })
+                        .collect();
                     deliver(Finished {
                         request,
                         result,
                         elapsed: started.elapsed(),
                         sounds,
+                        live_sounds,
                     });
                 }
             })?;

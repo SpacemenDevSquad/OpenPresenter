@@ -1,15 +1,18 @@
-//! The editor's LIVE VIDEO section (ADR-0073): which camera or capture
-//! card a Live Video element shows, which sound input plays with it, and
-//! how loud.
+//! The editor's sections for a Live Input (ADR-0073, ADR-0076): CONFIG
+//! chooses what it takes in (nothing, Video, Audio or Display Capture);
+//! then VIDEO (a camera and its brightness), AUDIO (a sound input and its
+//! volume) or DISPLAY CAPTURE (a display, its brightness, and whether the
+//! pointer shows).
 //!
 //! The lists of cameras and sound inputs take GStreamer a moment, so they
-//! are made on a background thread each time a Live Video element is
-//! selected, and the section fills in when they arrive. A chosen device
-//! that isn't plugged in stays in its list, marked so.
+//! are made on a background thread each time a Live Input is selected, and
+//! the menu fills in when they arrive. The displays are the ones the output
+//! engine reports. A chosen source that isn't plugged in stays in its menu,
+//! marked so.
 
 use super::super::Controller;
 use crate::Editor;
-use model::{Element, InputDevice, LiveVideoBox};
+use model::{Element, InputDevice, LiveInputBox, LiveKind};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::rc::Rc;
 
@@ -20,24 +23,22 @@ pub(in crate::controller) struct LiveInputs {
     pub(in crate::controller) sounds: Vec<InputDevice>,
 }
 
-/// What each entry of the Camera and Sound menus chooses: `None` first
-/// (no camera, no sound), then each device.
+/// What each entry of the Source menu chooses: `None` first, then each
+/// source.
 #[derive(Debug, Clone, Default)]
 pub(in crate::controller) struct LiveChoices {
-    cameras: Vec<Option<InputDevice>>,
-    sounds: Vec<Option<InputDevice>>,
+    sources: Vec<Option<InputDevice>>,
 }
 
 impl Controller {
-    /// "+ Add Element" → Live Video: a live picture with the first camera
-    /// listed (or none yet), in the middle of the slide.
-    pub(super) fn editor_add_live_video(&mut self) {
-        let mut live = LiveVideoBox::new_on(self.editor_slide_size());
-        live.camera = self.editor.live_inputs.cameras.first().cloned();
+    /// "+ Add Element" → Live Input: a live input of no type yet, in the
+    /// middle of the slide. CONFIG chooses its type.
+    pub(super) fn editor_add_live_input(&mut self) {
+        let live = LiveInputBox::new_on(self.editor_slide_size());
         let Some(slide) = self.editor_slide_mut() else {
             return;
         };
-        slide.elements.push(Element::LiveVideo(live));
+        slide.elements.push(Element::LiveInput(live));
         let index = slide.elements.len() - 1;
         self.editor.selected = vec![index];
         self.editor_slide_changed(true);
@@ -45,13 +46,13 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
-    /// The selected Live Video elements (all of the selection, or none).
-    fn selected_live(&self) -> Vec<LiveVideoBox> {
+    /// The selected Live Inputs (all of the selection, or none).
+    fn selected_live(&self) -> Vec<LiveInputBox> {
         let selected = self.selected_elements();
-        let live: Vec<LiveVideoBox> = selected
+        let live: Vec<LiveInputBox> = selected
             .iter()
             .filter_map(|(_, element)| match element {
-                Element::LiveVideo(live) => Some(live.clone()),
+                Element::LiveInput(live) => Some(live.clone()),
                 _ => None,
             })
             .collect();
@@ -62,10 +63,9 @@ impl Controller {
         }
     }
 
-    /// Shows the LIVE VIDEO section if only Live Video elements are
-    /// selected, and lists the devices again the first time it shows for
-    /// a selection.
-    pub(super) fn show_live_section(&self) {
+    /// Shows the Live Input sections if only Live Inputs are selected, and
+    /// lists the devices again the first time they show for a selection.
+    pub(in crate::controller) fn show_live_section(&self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
@@ -81,7 +81,7 @@ impl Controller {
         }
     }
 
-    /// The devices were listed: the menus show them.
+    /// The devices were listed: the menu shows them.
     pub(in crate::controller) fn live_inputs_listed(&mut self, inputs: LiveInputs) {
         self.editor.live_inputs = inputs;
         let live = self.selected_live();
@@ -90,60 +90,125 @@ impl Controller {
         }
     }
 
-    /// Fills the menus and the volume for `live` (the first one's choices
-    /// when several are selected: changing one sets them all).
-    fn fill_live_section(&self, live: &[LiveVideoBox]) {
+    /// Fills the sections for `live`: its type (-1 when the selected ones
+    /// differ: then only CONFIG shows), and the first one's source and
+    /// settings (changing one sets them all).
+    fn fill_live_section(&self, live: &[LiveInputBox]) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
         let editor = ui.global::<Editor>();
         let first = &live[0];
-        let inputs = &self.editor.live_inputs;
-        let (camera_names, cameras, camera_index) =
-            choices(&inputs.cameras, first.camera.as_ref(), "None");
-        let (sound_names, sounds, sound_index) =
-            choices(&inputs.sounds, first.sound.as_ref(), "None");
-        *self.editor.live_choices.borrow_mut() = LiveChoices { cameras, sounds };
-        editor.set_live_camera_names(ModelRc::from(Rc::new(VecModel::from(camera_names))));
-        editor.set_live_camera_index(camera_index as i32);
-        editor.set_live_sound_names(ModelRc::from(Rc::new(VecModel::from(sound_names))));
-        editor.set_live_sound_index(sound_index as i32);
+        let same_kind = live.iter().all(|other| other.kind == first.kind);
+        editor.set_live_kind(if same_kind {
+            first.kind.index() as i32
+        } else {
+            -1
+        });
+        let sources = match first.kind {
+            LiveKind::Video => self.editor.live_inputs.cameras.clone(),
+            LiveKind::Audio => self.editor.live_inputs.sounds.clone(),
+            LiveKind::Display => self.display_sources(),
+            LiveKind::None => Vec::new(),
+        };
+        let (names, entries, index) = choices(&sources, first.source.as_ref(), "None");
+        // Displays OpenPresenter outputs to are marked: capturing one shows
+        // the picture inside itself.
+        let names: Vec<SharedString> = names
+            .into_iter()
+            .zip(&entries)
+            .map(|(name, entry)| match entry {
+                Some(source)
+                    if first.kind == LiveKind::Display && self.is_output_display(&source.id) =>
+                {
+                    format!("{name} (Output)").into()
+                }
+                _ => name,
+            })
+            .collect();
+        *self.editor.live_choices.borrow_mut() = LiveChoices { sources: entries };
+        editor.set_live_source_names(ModelRc::from(Rc::new(VecModel::from(names))));
+        editor.set_live_source_index(index as i32);
+        editor.set_live_brightness(first.brightness as f32);
         editor.set_live_volume(first.volume as f32);
+        editor.set_live_pointer(first.show_pointer);
     }
 
-    /// Camera menu entry `index` was chosen: every selected Live Video
-    /// element shows it.
-    pub fn editor_set_live_camera(&mut self, index: i32) {
-        let Some(camera) = choice(&self.editor.live_choices.borrow().cameras, index) else {
+    /// The connected displays, by label (what the output engine finds them
+    /// by).
+    fn display_sources(&self) -> Vec<InputDevice> {
+        self.displays
+            .iter()
+            .filter(|display| display.connected)
+            .map(|display| InputDevice {
+                id: display.label.clone(),
+                name: display.label.clone(),
+            })
+            .collect()
+    }
+
+    /// True if OpenPresenter outputs to the display labeled `label`.
+    fn is_output_display(&self, label: &str) -> bool {
+        self.displays
+            .iter()
+            .any(|display| display.label == label && (display.added || display.has_output))
+    }
+
+    /// CONFIG → Input entry `index` was chosen (None, Video, Audio,
+    /// Display Capture): every selected Live Input takes it in, with no
+    /// source chosen yet (a camera can't be a display).
+    pub fn editor_set_live_kind(&mut self, index: i32) {
+        let Some(&kind) = usize::try_from(index)
+            .ok()
+            .and_then(|index| LiveKind::ALL.get(index))
+        else {
             return;
         };
-        self.change_live(|live| live.camera = camera.clone());
+        self.change_live(|live| {
+            if live.kind != kind {
+                live.kind = kind;
+                live.source = None;
+            }
+        });
     }
 
-    /// Sound menu entry `index` was chosen: every selected Live Video
-    /// element plays that input's sound (or none).
-    pub fn editor_set_live_sound(&mut self, index: i32) {
-        let Some(sound) = choice(&self.editor.live_choices.borrow().sounds, index) else {
+    /// Source menu entry `index` was chosen: every selected Live Input
+    /// takes it in.
+    pub fn editor_set_live_source(&mut self, index: i32) {
+        let Some(source) = choice(&self.editor.live_choices.borrow().sources, index) else {
             return;
         };
-        self.change_live(|live| live.sound = sound.clone());
+        self.change_live(|live| live.source = source.clone());
     }
 
-    /// The Volume slider was let go: every selected Live Video element's
-    /// sound plays at `volume` percent (50 as it comes in).
+    /// The Brightness slider was let go: every selected Live Input's
+    /// picture shows at `brightness` percent (50 as it comes in).
+    pub fn editor_set_live_brightness(&mut self, brightness: i32) {
+        let brightness = brightness.clamp(0, 100) as u32;
+        self.change_live(|live| live.brightness = brightness);
+    }
+
+    /// The Volume slider was let go: every selected Live Input's sound
+    /// plays at `volume` percent (50 as it comes in).
     pub fn editor_set_live_volume(&mut self, volume: i32) {
         let volume = volume.clamp(0, 100) as u32;
         self.change_live(|live| live.volume = volume);
     }
 
-    /// Changes every selected Live Video element with `change`, and keeps
-    /// the change (for undo, and for the output) if anything changed.
-    fn change_live(&mut self, change: impl Fn(&mut LiveVideoBox)) {
+    /// Show Pointer was ticked or cleared: every selected display capture
+    /// shows the mouse pointer or not.
+    pub fn editor_set_live_pointer(&mut self, shown: bool) {
+        self.change_live(|live| live.show_pointer = shown);
+    }
+
+    /// Changes every selected Live Input with `change`, and keeps the
+    /// change (for undo, and for the output) if anything changed.
+    fn change_live(&mut self, change: impl Fn(&mut LiveInputBox)) {
         let selected = self.editor.selected.clone();
         let mut changed = false;
         if let Some(slide) = self.editor_slide_mut() {
             for index in selected {
-                if let Some(Element::LiveVideo(live)) = slide.elements.get_mut(index) {
+                if let Some(Element::LiveInput(live)) = slide.elements.get_mut(index) {
                     let before = live.clone();
                     change(live);
                     changed |= *live != before;
@@ -177,22 +242,22 @@ fn list_inputs() {
     }
 }
 
-/// A menu's entries (`none` first, then each device, then `chosen` if it
+/// A menu's entries (`none` first, then each source, then `chosen` if it
 /// isn't plugged in), what each chooses, and which entry is `chosen`.
 fn choices(
-    devices: &[InputDevice],
+    sources: &[InputDevice],
     chosen: Option<&InputDevice>,
     none: &str,
 ) -> (Vec<SharedString>, Vec<Option<InputDevice>>, usize) {
     let mut names: Vec<SharedString> = vec![none.into()];
     let mut entries: Vec<Option<InputDevice>> = vec![None];
-    for device in devices {
-        names.push(device.name.as_str().into());
-        entries.push(Some(device.clone()));
+    for source in sources {
+        names.push(source.name.as_str().into());
+        entries.push(Some(source.clone()));
     }
     let index = match chosen {
         None => 0,
-        Some(chosen) => match devices.iter().position(|device| device.id == chosen.id) {
+        Some(chosen) => match sources.iter().position(|source| source.id == chosen.id) {
             Some(position) => position + 1,
             None => {
                 names.push(format!("{} (Not Connected)", chosen.name).into());
@@ -221,18 +286,18 @@ mod tests {
     }
 
     #[test]
-    fn menus_offer_none_then_the_devices() {
-        let devices = [device("a"), device("b")];
-        let (names, entries, index) = choices(&devices, Some(&device("b")), "None");
+    fn menus_offer_none_then_the_sources() {
+        let sources = [device("a"), device("b")];
+        let (names, entries, index) = choices(&sources, Some(&device("b")), "None");
         assert_eq!(names, ["None", "Camera a", "Camera b"]);
         assert_eq!(index, 2);
         assert_eq!(entries[2], Some(device("b")));
-        let (_, _, index) = choices(&devices, None, "None");
+        let (_, _, index) = choices(&sources, None, "None");
         assert_eq!(index, 0, "nothing chosen: None");
     }
 
     #[test]
-    fn a_device_not_plugged_in_stays_in_its_menu() {
+    fn a_source_not_plugged_in_stays_in_its_menu() {
         let (names, entries, index) = choices(&[device("a")], Some(&device("gone")), "None");
         assert_eq!(names, ["None", "Camera a", "Camera gone (Not Connected)"]);
         assert_eq!(index, 2);

@@ -32,7 +32,7 @@
 //!   Audio picks from; the preview plays through the chosen monitoring
 //!   device.
 //! - **Cameras and sound inputs** ([`video_inputs`], [`sound_inputs`],
-//!   ADR-0073): the lists a Live Video element picks from. Only the output
+//!   ADR-0073): the lists a Live Input picks from. Only the output
 //!   engine opens them.
 
 mod audio;

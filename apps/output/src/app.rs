@@ -150,15 +150,33 @@ enum PieceSource {
     Live(LivePiece),
 }
 
-/// What to show for a Live Video element (ADR-0073).
+/// What to show for a live picture (ADR-0073, ADR-0076).
 #[derive(Debug, Clone, PartialEq)]
 struct LivePiece {
-    /// The camera's id; `None` if none is chosen (nothing shows).
-    camera: Option<String>,
-    /// The sound input's id, if its sound plays.
-    sound: Option<String>,
-    /// How much its sound is multiplied by.
+    /// Where it comes from; `None` if none is chosen (nothing shows).
+    picture: Option<LivePicture>,
+    /// How much its colors are multiplied by (ADR-0041).
+    brightness: f32,
+}
+
+/// Where a live picture comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum LivePicture {
+    /// The camera or capture card with this id.
+    Camera(String),
+    /// The display with this label, with or without the mouse pointer.
+    Display { label: String, pointer: bool },
+}
+
+/// A live sound input playing while its slide is live (ADR-0076).
+struct LiveSound {
+    /// Which input: it keeps playing when the next slide has it too.
+    device: String,
     volume: f64,
+    /// `None` if it couldn't start (logged).
+    player: Option<crate::live::LivePlayer>,
+    /// Where its sound goes (ADR-0046).
+    route: crate::audio::Route,
 }
 
 /// A sound playing while its slide is live (ADR-0055).
@@ -178,12 +196,9 @@ struct Sound {
 enum PieceKey {
     Video(model::MediaId),
     Gif(model::ImageId),
-    /// A camera and sound input: the same pair keeps playing when the
-    /// next slide shows it too.
-    Live {
-        camera: Option<String>,
-        sound: Option<String>,
-    },
+    /// A live picture: the same source keeps playing when the next slide
+    /// shows it too.
+    Live(Option<LivePicture>),
 }
 
 impl PieceSource {
@@ -191,10 +206,7 @@ impl PieceSource {
         match self {
             Self::Video(video) => PieceKey::Video(video.media.clone()),
             Self::Gif { image, .. } => PieceKey::Gif(image.clone()),
-            Self::Live(live) => PieceKey::Live {
-                camera: live.camera.clone(),
-                sound: live.sound.clone(),
-            },
+            Self::Live(live) => PieceKey::Live(live.picture.clone()),
         }
     }
 
@@ -202,7 +214,8 @@ impl PieceSource {
     fn brightness(&self) -> f32 {
         match self {
             Self::Video(video) => video.brightness,
-            Self::Gif { .. } | Self::Live(_) => 1.0,
+            Self::Gif { .. } => 1.0,
+            Self::Live(live) => live.brightness,
         }
     }
 }
@@ -400,6 +413,12 @@ struct Running {
     sounds_of: HashMap<(u64, usize), Vec<prerender::FoundSound>>,
     /// The sounds playing: those of the slide on screen.
     sounds: Vec<Sound>,
+    /// The live sound inputs playing (ADR-0076), and each slide's.
+    live_sounds: Vec<LiveSound>,
+    live_sounds_of: HashMap<(u64, usize), Vec<prerender::FoundLiveSound>>,
+    /// The connected displays, as last listed: what display capture
+    /// finds a display by (ADR-0076).
+    connected: Vec<ConnectedDisplay>,
     /// For each moving piece of the slide on screen, in its order, which
     /// of `playing` draws it. Copies of one GIF share a player and its
     /// texture (they show the same frames, ADR-0054); each video has its
@@ -489,6 +508,9 @@ impl App {
             piece_players: Vec::new(),
             sounds_of: HashMap::new(),
             sounds: Vec::new(),
+            live_sounds: Vec::new(),
+            live_sounds_of: HashMap::new(),
+            connected: Vec::new(),
             playing_serial: 0,
             playing_for: None,
             next_player: 0,
@@ -1127,6 +1149,7 @@ impl Running {
     /// connected displays have one, then sends clients the display list if
     /// it changed.
     fn refresh_outputs(&mut self, event_loop: &ActiveEventLoop, connected: &[ConnectedDisplay]) {
+        self.connected = connected.to_vec();
         let mut wanted = self.setup.labels();
         for (label, _) in &self.trials {
             if !wanted.contains(label) {
@@ -1431,10 +1454,16 @@ impl Running {
         let version = self.presentation_version;
         self.sounds_of
             .retain(|(presentation_version, _), _| *presentation_version == version);
+        self.live_sounds_of
+            .retain(|(presentation_version, _), _| *presentation_version == version);
         if request.presentation_version == version {
             self.sounds_of.insert(
                 (request.presentation_version, request.slide_index),
                 finished.sounds,
+            );
+            self.live_sounds_of.insert(
+                (request.presentation_version, request.slide_index),
+                finished.live_sounds,
             );
         }
         match finished.result {
@@ -1494,18 +1523,11 @@ impl Running {
                                                 PieceSource::Gif { image, size }
                                             }
                                             (
-                                                model::Element::LiveVideo(live),
+                                                model::Element::LiveInput(live),
                                                 prerender::FoundPiece::Live,
                                             ) => PieceSource::Live(LivePiece {
-                                                camera: live
-                                                    .camera
-                                                    .as_ref()
-                                                    .map(|camera| camera.id.clone()),
-                                                sound: live
-                                                    .sound
-                                                    .as_ref()
-                                                    .map(|sound| sound.id.clone()),
-                                                volume: live.volume_factor(),
+                                                picture: live_picture(live),
+                                                brightness: live.brightness_factor(),
                                             }),
                                             _ => return None,
                                         };
@@ -1678,16 +1700,10 @@ impl Running {
             piece_players.push(playing.len());
             if let Some(index) = old.iter().position(|playing| playing.key == key) {
                 let kept = old.remove(index);
-                let mut kept = kept;
                 if let (Some(player), PieceSource::Video(video)) = (&kept.player, &source) {
                     player.set_looping(video.looping);
                     player.set_trim(video.trim.clone());
                     player.set_volume(video.volume);
-                }
-                if let (Some((player, shown)), PieceSource::Live(live)) = (&mut kept.live, &source)
-                {
-                    player.set_volume(live.volume);
-                    shown.volume = live.volume;
                 }
                 playing.push(kept);
                 continue;
@@ -1780,6 +1796,7 @@ impl Running {
     /// others (ADR-0055). A sound that was playing carries on when the next
     /// slide has it too; its Loop, Trim and Volume follow the slide.
     fn play_target_sounds(&mut self, target: Content) {
+        self.play_target_live_sounds(target);
         let wanted = match target {
             Content::Slide {
                 presentation_version,
@@ -1850,7 +1867,8 @@ impl Running {
             self.playing
                 .iter()
                 .any(|playing| playing.player.is_some() || playing.live.is_some())
-                || self.sounds.iter().any(|sound| sound.player.is_some()),
+                || self.sounds.iter().any(|sound| sound.player.is_some())
+                || self.live_sounds.iter().any(|sound| sound.player.is_some()),
         );
     }
 
@@ -1918,20 +1936,32 @@ impl Running {
         }
     }
 
-    /// Opens the camera (and sound input) `live` names, its pictures made
-    /// at `size` (ADR-0073); `None` if no camera is chosen. Its pictures
-    /// wake the window thread like videos'.
+    /// Opens the camera or display `live` shows, its pictures made at
+    /// `size` (ADR-0073, ADR-0076); `None` if none is chosen, or the display
+    /// isn't connected. Its pictures wake the window thread like videos'.
     fn start_live(&self, live: &LivePiece, size: (u32, u32)) -> Option<crate::live::LivePlayer> {
-        let camera = live.camera.clone()?;
+        let picture = match live.picture.as_ref()? {
+            LivePicture::Camera(id) => crate::live::Picture::Camera(id.clone()),
+            LivePicture::Display { label, pointer } => {
+                let Some(display) = self
+                    .connected
+                    .iter()
+                    .find(|display| display.label == *label)
+                else {
+                    tracing::info!(display = label, "a display to capture isn't connected");
+                    return None;
+                };
+                crate::live::Picture::Screen(screen_of(display, *pointer)?)
+            }
+        };
         let frames = self.proxy.clone();
         let pending = self.frames_pending.clone();
-        let lost = self.proxy.clone();
         crate::live::LivePlayer::start(
             crate::live::LiveSettings {
-                camera,
-                sound: live.sound.clone(),
-                volume: live.volume,
-                audio_sink: live.sound.as_ref().and_then(|_| self.audio.sink()),
+                picture: Some(picture),
+                sound: None,
+                volume: 1.0,
+                audio_sink: None,
                 size,
             },
             move || {
@@ -1939,12 +1969,75 @@ impl Running {
                     let _ = frames.send_event(UserEvent::VideoFrame);
                 }
             },
+            || {},
+        )
+        .map_err(|error| tracing::error!(%error, "couldn't start the live input"))
+        .ok()
+    }
+
+    /// Opens the sound input `device`, playing at `volume` through Audio
+    /// Output (ADR-0076).
+    fn start_live_sound(&self, device: &str, volume: f64) -> Option<crate::live::LivePlayer> {
+        let lost = self.proxy.clone();
+        crate::live::LivePlayer::start(
+            crate::live::LiveSettings {
+                picture: None,
+                sound: Some(device.into()),
+                volume,
+                audio_sink: self.audio.sink(),
+                size: (2, 2),
+            },
+            || {},
             move || {
                 let _ = lost.send_event(UserEvent::AudioLost);
             },
         )
-        .map_err(|error| tracing::error!(%error, "couldn't start the live video"))
+        .map_err(|error| tracing::error!(%error, "couldn't start the live sound"))
         .ok()
+    }
+
+    /// Plays the live sound inputs of the slide on screen and stops any
+    /// others (ADR-0076). One that was playing carries on; its volume
+    /// follows the slide.
+    fn play_target_live_sounds(&mut self, target: Content) {
+        let wanted = match target {
+            Content::Slide {
+                presentation_version,
+                index,
+            } if !self.outputs.is_empty() => self
+                .live_sounds_of
+                .get(&(presentation_version, index))
+                .cloned()
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        let mut old = std::mem::take(&mut self.live_sounds);
+        let mut sounds = Vec::with_capacity(wanted.len());
+        for found in wanted {
+            if sounds
+                .iter()
+                .any(|sound: &LiveSound| sound.device == found.device)
+            {
+                continue;
+            }
+            if let Some(index) = old.iter().position(|sound| sound.device == found.device) {
+                let mut kept = old.remove(index);
+                if let Some(player) = &kept.player {
+                    player.set_volume(found.volume);
+                }
+                kept.volume = found.volume;
+                sounds.push(kept);
+                continue;
+            }
+            sounds.push(LiveSound {
+                player: self.start_live_sound(&found.device, found.volume),
+                device: found.device,
+                volume: found.volume,
+                route: self.audio.route(),
+            });
+        }
+        drop(old);
+        self.live_sounds = sounds;
     }
 
     /// Settings → Audio → Audio Output (ADR-0046): videos play their sound
@@ -1989,26 +2082,18 @@ impl Running {
             playing.player = player;
             playing.route = route;
         }
-        // Live pictures with sound open again with the new sound sink
-        // (ADR-0073); the last picture stays until the next comes.
-        for index in 0..self.playing.len() {
-            let playing = &self.playing[index];
-            if !force && playing.route == route {
+        // Live sound inputs open again with the new sound sink (ADR-0076).
+        for index in 0..self.live_sounds.len() {
+            let sound = &self.live_sounds[index];
+            if !force && sound.route == route {
                 continue;
             }
-            let Some((_, live)) = &playing.live else {
-                continue;
-            };
-            if live.sound.is_none() {
-                continue;
-            }
-            let live = live.clone();
-            let size = playing.texture.size();
-            self.playing[index].live = None;
-            let player = self.start_live(&live, size).map(|player| (player, live));
-            let playing = &mut self.playing[index];
-            playing.live = player;
-            playing.route = route;
+            let (device, volume) = (sound.device.clone(), sound.volume);
+            self.live_sounds[index].player = None;
+            let player = self.start_live_sound(&device, volume);
+            let sound = &mut self.live_sounds[index];
+            sound.player = player;
+            sound.route = route;
         }
         // Sounds on slides move too (ADR-0055).
         for index in 0..self.sounds.len() {
@@ -2506,6 +2591,40 @@ impl Running {
 /// `macos::cover_display`. That is plain text, not a doc link, because the
 /// `macos` module only exists in macOS builds and the docs are also built
 /// on Linux.
+/// Where a live input's picture comes from (ADR-0076): `None` for a sound
+/// input, or before a source is chosen.
+fn live_picture(live: &model::LiveInputBox) -> Option<LivePicture> {
+    let source = live.source.as_ref()?;
+    match live.kind {
+        model::LiveKind::Video => Some(LivePicture::Camera(source.id.clone())),
+        model::LiveKind::Display => Some(LivePicture::Display {
+            label: source.id.clone(),
+            pointer: live.show_pointer,
+        }),
+        model::LiveKind::Audio | model::LiveKind::None => None,
+    }
+}
+
+/// How the system's capture source finds `display` (ADR-0076). Must be
+/// called on the main thread (macOS reads its screen list there).
+fn screen_of(display: &ConnectedDisplay, pointer: bool) -> Option<crate::live::Screen> {
+    let geometry = display.geometry();
+    #[cfg(target_os = "macos")]
+    let index = crate::macos::screen_index(&display.monitor)? as u64;
+    #[cfg(target_os = "windows")]
+    let index = {
+        use winit::platform::windows::MonitorHandleExtWindows;
+        display.monitor.hmonitor() as u64
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let index = 0;
+    Some(crate::live::Screen {
+        index,
+        rect: (geometry.x, geometry.y, geometry.width, geometry.height),
+        pointer,
+    })
+}
+
 fn output_window_attributes(monitor: &MonitorHandle) -> winit::window::WindowAttributes {
     // Hidden until it is in place, so it never flashes up somewhere else.
     let attributes = Window::default_attributes()

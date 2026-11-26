@@ -1,16 +1,21 @@
-//! Showing a camera or capture card on a slide (ADR-0073), with
-//! GStreamer.
+//! Live inputs on a slide (ADR-0073, ADR-0076), with GStreamer: a camera
+//! or capture card, a display of this computer, or a sound input.
 //!
-//! The camera's pictures go to an app sink as RGBA at the size the element
-//! is shown, like a video's (`video.rs`): only the newest is kept, and the
-//! window thread is woken to copy it to the GPU. A sound input chosen with
-//! it plays through Audio Output in a pipeline of its own, so a sound
-//! input that fails doesn't stop the picture.
+//! A picture goes to an app sink as RGBA at the size the element is shown,
+//! like a video's (`video.rs`): only the newest is kept, and the window
+//! thread is woken to copy it to the GPU. A sound input plays through Audio
+//! Output in a pipeline of its own.
 //!
 //! Finding a device takes GStreamer up to about 150 ms, so the pipelines
 //! are made, run and stopped on a thread of their own: starting or
-//! stopping a live picture never holds up the window thread. A camera that
+//! stopping a live input never holds up the window thread. A source that
 //! isn't plugged in shows nothing (its texture stays see-through).
+//!
+//! Displays are captured with each system's own source: `avfvideosrc` in
+//! screen mode on macOS (it needs the Screen Recording permission),
+//! `d3d11screencapturesrc` on Windows and `ximagesrc` on Linux under X11.
+//! Under Wayland apps can't capture a display without asking each time, so
+//! nothing shows there.
 
 use crate::audio::device_id;
 use gstreamer as gst;
@@ -20,11 +25,11 @@ use gstreamer_video as gst_video;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-/// What a live picture shows and plays.
+/// What a live input shows and plays.
 pub struct LiveSettings {
-    /// The camera's id ([`device_id`]).
-    pub camera: String,
-    /// The sound input's id, if its sound plays.
+    /// The picture, if it shows one.
+    pub picture: Option<Picture>,
+    /// The sound input's id ([`device_id`]), if it plays one.
     pub sound: Option<String>,
     /// How loud: 1.0 as it comes in, 0.0 silent, 2.0 twice as loud.
     pub volume: f64,
@@ -35,8 +40,30 @@ pub struct LiveSettings {
     pub size: (u32, u32),
 }
 
-/// One live picture. Dropping it closes the camera and the sound input
-/// (on its thread, a moment later).
+/// Where a live picture comes from.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Picture {
+    /// The camera or capture card with this id ([`device_id`]).
+    Camera(String),
+    /// A display of this computer.
+    Screen(Screen),
+}
+
+/// A display to capture, as each system's capture source finds it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Screen {
+    /// Its place in AppKit's screen list (macOS), its `HMONITOR`
+    /// (Windows), or unused (Linux).
+    pub index: u64,
+    /// Where it is, in physical pixels (Linux under X11): left, top,
+    /// width, height.
+    pub rect: (i32, i32, u32, u32),
+    /// The mouse pointer shows.
+    pub pointer: bool,
+}
+
+/// One live input. Dropping it closes its devices (on its thread, a moment
+/// later).
 pub struct LivePlayer {
     latest: Arc<Mutex<Option<gst::Sample>>>,
     /// The sound's volume element, once made; and the volume asked for.
@@ -45,8 +72,8 @@ pub struct LivePlayer {
 }
 
 impl LivePlayer {
-    /// Opens the camera (and sound input) `settings` name on a thread of
-    /// its own. `wake` is called (on a GStreamer thread) whenever a new
+    /// Opens the camera, display or sound input `settings` name on a thread
+    /// of its own. `wake` is called (on a GStreamer thread) whenever a new
     /// picture is ready; `audio_lost` once if the Audio Output device fails
     /// (unplugged), which stops the sound.
     pub fn start(
@@ -111,8 +138,17 @@ fn run(
         tracing::error!("couldn't start GStreamer for a live picture");
         return;
     }
-    let picture = find_device("Video/Source", &settings.camera)
-        .and_then(|camera| picture_pipeline(&camera, settings.size, latest, wake));
+    let source = match &settings.picture {
+        Some(Picture::Camera(id)) => find_device("Video/Source", id).and_then(|camera| {
+            camera
+                .create_element(None)
+                .map_err(|error| tracing::error!(%error, "couldn't open the camera"))
+                .ok()
+        }),
+        Some(Picture::Screen(screen)) => screen_source(*screen),
+        None => None,
+    };
+    let picture = source.and_then(|source| picture_pipeline(source, settings.size, latest, wake));
     let sound = settings.sound.as_deref().and_then(|id| {
         let input = find_device("Audio/Source", id)?;
         sound_pipeline(&input, settings.audio_sink.clone(), &volume)
@@ -123,7 +159,7 @@ fn run(
     tracing::info!(
         camera = picture.is_some(),
         sound = sound.is_some(),
-        "live video playing"
+        "live input playing"
     );
     let mut sound = sound;
     let mut picture = picture;
@@ -165,7 +201,7 @@ fn run(
     for pipeline in picture.iter().chain(sound.iter()) {
         let _ = pipeline.set_state(gst::State::Null);
     }
-    tracing::info!("live video stopped");
+    tracing::info!("live input stopped");
 }
 
 /// Waits up to 100 ms (only if nothing waited yet this round) for an
@@ -186,7 +222,7 @@ fn find_device(class: &str, id: &str) -> Option<gst::Device> {
     let monitor = gst::DeviceMonitor::new();
     monitor.add_filter(Some(class), None);
     if let Err(error) = monitor.start() {
-        tracing::warn!(%error, "couldn't look for the live video's devices");
+        tracing::warn!(%error, "couldn't look for the live input.s devices");
         return None;
     }
     let device = monitor
@@ -195,20 +231,74 @@ fn find_device(class: &str, id: &str) -> Option<gst::Device> {
         .find(|device| device_id(device) == id);
     monitor.stop();
     if device.is_none() {
-        tracing::info!(device = id, "a live video's device isn't plugged in");
+        tracing::info!(device = id, "a live input.s source isn't plugged in");
     }
     device
 }
 
-/// Camera → convert and scale to `size` → app sink, playing.
+/// The system's source capturing `screen`; `None` where there is none
+/// (logged).
+fn screen_source(screen: Screen) -> Option<gst::Element> {
+    let made = platform::screen_source(screen);
+    if let Err(error) = &made {
+        tracing::warn!(%error, "can't capture the display here");
+    }
+    made.ok()
+}
+
+/// Each system's display capture source.
+mod platform {
+    use super::Screen;
+    use gstreamer as gst;
+
+    #[cfg(target_os = "macos")]
+    pub fn screen_source(screen: Screen) -> anyhow::Result<gst::Element> {
+        Ok(gst::ElementFactory::make("avfvideosrc")
+            .property("capture-screen", true)
+            .property("capture-screen-cursor", screen.pointer)
+            .property("device-index", i32::try_from(screen.index)?)
+            .build()?)
+    }
+
+    #[cfg(target_os = "windows")]
+    pub fn screen_source(screen: Screen) -> anyhow::Result<gst::Element> {
+        Ok(gst::ElementFactory::make("d3d11screencapturesrc")
+            .property("monitor-handle", screen.index)
+            .property("show-cursor", screen.pointer)
+            .build()?)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn screen_source(screen: Screen) -> anyhow::Result<gst::Element> {
+        if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+            anyhow::bail!("Wayland doesn't let apps capture a display");
+        }
+        let (left, top, width, height) = screen.rect;
+        let (left, top) = (u32::try_from(left)?, u32::try_from(top)?);
+        Ok(gst::ElementFactory::make("ximagesrc")
+            .property("startx", left)
+            .property("starty", top)
+            .property("endx", left + width.saturating_sub(1))
+            .property("endy", top + height.saturating_sub(1))
+            .property("show-pointer", screen.pointer)
+            .property("use-damage", false)
+            .build()?)
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    pub fn screen_source(_screen: Screen) -> anyhow::Result<gst::Element> {
+        anyhow::bail!("no display capture on this system")
+    }
+}
+
+/// A picture source → convert and scale to `size` → app sink, playing.
 fn picture_pipeline(
-    camera: &gst::Device,
+    source: gst::Element,
     size: (u32, u32),
     latest: Arc<Mutex<Option<gst::Sample>>>,
     wake: impl Fn() + Send + Sync + 'static,
 ) -> Option<gst::Pipeline> {
     let made = || -> anyhow::Result<gst::Pipeline> {
-        let source = camera.create_element(None)?;
         let convert = gst::ElementFactory::make("videoconvert").build()?;
         let scale = gst::ElementFactory::make("videoscale").build()?;
         let caps = gst_video::VideoCapsBuilder::new()
@@ -243,7 +333,7 @@ fn picture_pipeline(
         Ok(pipeline)
     };
     made()
-        .map_err(|error| tracing::error!(%error, "couldn't open the camera"))
+        .map_err(|error| tracing::error!(%error, "couldn't show the live picture"))
         .ok()
 }
 
@@ -290,7 +380,7 @@ mod tests {
 
     fn settings(camera: &str) -> LiveSettings {
         LiveSettings {
-            camera: camera.into(),
+            picture: Some(Picture::Camera(camera.into())),
             sound: None,
             volume: 1.0,
             audio_sink: None,

@@ -46,6 +46,21 @@ fn ns_screen(monitor: &MonitorHandle) -> Option<&NSScreen> {
     unsafe { screen.cast::<NSScreen>().as_ref() }
 }
 
+/// The display's place in AppKit's screen list: what `avfvideosrc`'s
+/// screen capture counts by (ADR-0076). `None` if AppKit no longer lists
+/// it, or not on the main thread.
+pub fn screen_index(monitor: &MonitorHandle) -> Option<usize> {
+    let wanted = monitor.ns_screen()?;
+    let main_thread = objc2_foundation::MainThreadMarker::new()?;
+    let screens = NSScreen::screens(main_thread);
+    screens.iter().position(|screen| {
+        std::ptr::eq(
+            std::ptr::from_ref::<NSScreen>(screen).cast::<std::ffi::c_void>(),
+            wanted.cast_const(),
+        )
+    })
+}
+
 /// Raises `window` above the menu bar and Dock, keeps it on its display
 /// across Space switches, and sizes it to exactly cover `monitor`.
 ///

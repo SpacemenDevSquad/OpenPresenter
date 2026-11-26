@@ -132,19 +132,26 @@ export global Editor {
     // How bright the videos play, in percent: 50 as recorded (ADR-0041).
     in-out property <float> video-brightness: 50;
     callback set-video-brightness(int);
-    // Only Live Video elements are selected (ADR-0073): the LIVE VIDEO
-    // section. Its menus: None, then each device (a chosen one that isn't
-    // plugged in is marked so).
+    // Only Live Inputs are selected (ADR-0076): CONFIG chooses what they
+    // take in (0 nothing, 1 Video, 2 Audio, 3 Display Capture; -1 when the
+    // selected ones differ), then that type's section shows.
     in property <bool> live-shown;
-    in property <[string]> live-camera-names: ["None"];
-    in-out property <int> live-camera-index;
-    callback set-live-camera(int);
-    in property <[string]> live-sound-names: ["None"];
-    in-out property <int> live-sound-index;
-    callback set-live-sound(int);
-    // How loud its sound plays, in percent: 50 as it comes in.
+    in-out property <int> live-kind;
+    callback set-live-kind(int);
+    // The type's Source menu: None, then each camera, sound input or
+    // display (a chosen one that isn't plugged in is marked so).
+    in property <[string]> live-source-names: ["None"];
+    in-out property <int> live-source-index;
+    callback set-live-source(int);
+    // How bright a picture shows and how loud a sound plays, in percent:
+    // 50 as it comes in.
+    in-out property <float> live-brightness: 50;
+    callback set-live-brightness(int);
     in-out property <float> live-volume: 50;
     callback set-live-volume(int);
+    // A display capture shows the mouse pointer.
+    in-out property <bool> live-pointer;
+    callback set-live-pointer(bool);
     // What the Delete button names for one element ("text box", "circle"…).
     in property <string> selected-name;
     // False when only circles are selected: they have no corners.
@@ -463,6 +470,8 @@ component ElementIcon inherits Path {
         : root.kind == 4 ? "M 2 4 L 11 4 L 11 12 L 2 12 Z M 11 7 L 14 5 L 14 11 L 11 9"
         : root.kind == 5 ? "M 2 6 L 5 6 L 9 3 L 9 13 L 5 10 L 2 10 Z M 11 6 A 3 3 0 0 1 11 10"
         : root.kind == 6 ? "M 8 2 L 14 13 L 2 13 Z"
+        : root.kind == 10 ? "M 6.5 2.5 A 1.5 1.5 0 0 1 9.5 2.5 L 9.5 7.5 A 1.5 1.5 0 0 1 6.5 7.5 Z M 4 7 A 4 4 0 0 0 12 7 M 8 11 L 8 14 M 5.5 14 L 10.5 14"
+        : root.kind == 11 ? "M 1.5 2.5 L 14.5 2.5 L 14.5 11 L 1.5 11 Z M 8 11 L 8 13.5 M 5 13.5 L 11 13.5"
         : root.kind == 9 ? "M 1.5 4.5 L 10 4.5 L 10 11.5 L 1.5 11.5 Z M 10 7 L 14.5 5 L 14.5 11 L 10 9 M 4.5 8 A 1.3 1.3 0 1 1 7.1 8 A 1.3 1.3 0 1 1 4.5 8 Z"
         : root.kind == 7 ? "M 8 1.5 L 9.8 6 L 14.5 6.2 L 10.8 9.2 L 12 14 L 8 11.3 L 4 14 L 5.2 9.2 L 1.5 6.2 L 6.2 6 Z"
         : "M 8 14 C 3 10 1.5 8 1.5 5.5 C 1.5 3.5 3 2 5 2 C 6.3 2 7.4 2.7 8 3.8 C 8.6 2.7 9.7 2 11 2 C 13 2 14.5 3.5 14.5 5.5 C 14.5 8 13 10 8 14 Z";
@@ -1650,7 +1659,7 @@ export component SlideEditor inherits Rectangle {
                         // Turned with the element (ADR-0060): each handle
                         // then works along the element's own sides.
                         transform-rotation: element.rotation * 1deg;
-                        if element.selected && Editor.selected-count == 1 && Editor.typing != index && element.kind != 5: Rectangle {
+                        if element.selected && Editor.selected-count == 1 && Editor.typing != index && element.kind != 5 && element.kind != 10: Rectangle {
                             // The turn handle, on a stem above the top edge.
                             Rectangle {
                                 x: parent.width / 2 - 0.75px;
@@ -2140,7 +2149,7 @@ export component SlideEditor inherits Rectangle {
                                     activated => { Editor.add-element(5); }
                                 }
                                 MenuItem {
-                                    title: "Live Video";
+                                    title: "Live Input";
                                     activated => { Editor.add-element(9); }
                                 }
                                 MenuSeparator { }
@@ -2260,6 +2269,14 @@ export component SlideEditor inherits Rectangle {
                             Divider { }
                             Section {
                                 title: "CONFIG";
+                                if Editor.live-shown: FieldRow {
+                                    label: "Input";
+                                    ComboBox {
+                                        model: ["None", "Video", "Audio", "Display Capture"];
+                                        current-index <=> Editor.live-kind;
+                                        selected => { Editor.set-live-kind(self.current-index); }
+                                    }
+                                }
                                 if Editor.text-source-shown: FieldRow {
                                     label: "Content";
                                     ComboBox {
@@ -2498,28 +2515,70 @@ export component SlideEditor inherits Rectangle {
                             }
                         }
 
-                        // ----- live video (ADR-0073) -----
-                        if Editor.live-shown: VerticalLayout {
+                        // ----- live input (ADR-0076) -----
+                        // On a screen, Input is in the screen's CONFIG.
+                        if Editor.live-shown && !Editor.screen-config-shown: VerticalLayout {
                             Divider { }
                             Section {
-                                title: "LIVE VIDEO";
+                                title: "CONFIG";
                                 FieldRow {
-                                    label: "Camera";
+                                    label: "Input";
                                     ComboBox {
-                                        model: Editor.live-camera-names;
-                                        current-index <=> Editor.live-camera-index;
-                                        selected => { Editor.set-live-camera(self.current-index); }
+                                        model: ["None", "Video", "Audio", "Display Capture"];
+                                        current-index <=> Editor.live-kind;
+                                        selected => { Editor.set-live-kind(self.current-index); }
+                                    }
+                                }
+                            }
+                        }
+                        if Editor.live-shown && Editor.live-kind == 1: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "VIDEO";
+                                FieldRow {
+                                    label: "Source";
+                                    ComboBox {
+                                        model: Editor.live-source-names;
+                                        current-index <=> Editor.live-source-index;
+                                        selected => { Editor.set-live-source(self.current-index); }
                                     }
                                 }
                                 FieldRow {
-                                    label: "Sound";
-                                    ComboBox {
-                                        model: Editor.live-sound-names;
-                                        current-index <=> Editor.live-sound-index;
-                                        selected => { Editor.set-live-sound(self.current-index); }
+                                    label: "Brightness";
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Slider {
+                                            minimum: 0;
+                                            maximum: 100;
+                                            step: 1;
+                                            value <=> Editor.live-brightness;
+                                            // Applied when let go, not on every step.
+                                            released(value) => { Editor.set-live-brightness(Math.round(value)); }
+                                        }
+                                        Text {
+                                            min-width: 38px;
+                                            text: Math.round(Editor.live-brightness) + "%";
+                                            color: Theme.text;
+                                            vertical-alignment: center;
+                                            horizontal-alignment: right;
+                                        }
                                     }
                                 }
-                                if Editor.live-sound-index > 0: FieldRow {
+                            }
+                        }
+                        if Editor.live-shown && Editor.live-kind == 2: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "AUDIO";
+                                FieldRow {
+                                    label: "Source";
+                                    ComboBox {
+                                        model: Editor.live-source-names;
+                                        current-index <=> Editor.live-source-index;
+                                        selected => { Editor.set-live-source(self.current-index); }
+                                    }
+                                }
+                                FieldRow {
                                     label: "Volume";
                                     HorizontalLayout {
                                         spacing: 8px;
@@ -2539,6 +2598,46 @@ export component SlideEditor inherits Rectangle {
                                             horizontal-alignment: right;
                                         }
                                     }
+                                }
+                            }
+                        }
+                        if Editor.live-shown && Editor.live-kind == 3: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "DISPLAY CAPTURE";
+                                FieldRow {
+                                    label: "Display";
+                                    ComboBox {
+                                        model: Editor.live-source-names;
+                                        current-index <=> Editor.live-source-index;
+                                        selected => { Editor.set-live-source(self.current-index); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Brightness";
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Slider {
+                                            minimum: 0;
+                                            maximum: 100;
+                                            step: 1;
+                                            value <=> Editor.live-brightness;
+                                            // Applied when let go, not on every step.
+                                            released(value) => { Editor.set-live-brightness(Math.round(value)); }
+                                        }
+                                        Text {
+                                            min-width: 38px;
+                                            text: Math.round(Editor.live-brightness) + "%";
+                                            color: Theme.text;
+                                            vertical-alignment: center;
+                                            horizontal-alignment: right;
+                                        }
+                                    }
+                                }
+                                CheckBox {
+                                    text: "Show Pointer";
+                                    checked <=> Editor.live-pointer;
+                                    toggled => { Editor.set-live-pointer(self.checked); }
                                 }
                             }
                         }

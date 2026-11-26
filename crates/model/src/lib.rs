@@ -1195,9 +1195,9 @@ pub enum Element {
     Audio(AudioBox),
     /// A triangle, star or heart (ADR-0061).
     Shape(Shape),
-    /// A camera or capture card's live picture (ADR-0073), and optionally
-    /// a sound input's sound.
-    LiveVideo(LiveVideoBox),
+    /// A live input (ADR-0073, ADR-0076): a camera, a sound input or a
+    /// display.
+    LiveInput(LiveInputBox),
 }
 
 /// A video file's name: a fingerprint of its bytes, as 32 hexadecimal
@@ -1295,7 +1295,7 @@ pub struct VideoBox {
     pub volume: u32,
 }
 
-/// A camera, capture card or sound input, as the system names it
+/// A camera, capture card, sound input or display, as the system names it
 /// (ADR-0073).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct InputDevice {
@@ -1306,22 +1306,29 @@ pub struct InputDevice {
     pub name: String,
 }
 
-/// A live picture on a slide (ADR-0073): a camera or capture card,
-/// stretched to its frame, with the background and outline every element
-/// has. The output engine shows it while its slide is live; the operator
-/// shows a placeholder. A camera that isn't plugged in shows nothing.
+/// A live input on a slide (ADR-0073, ADR-0076): a camera or capture card,
+/// a sound input, or a display of this computer. It starts with no type;
+/// the editor's CONFIG section chooses one. The output engine shows (or
+/// plays) it while its slide is live; the operator shows a placeholder, or
+/// for sound a small microphone icon only the operator sees. A source that
+/// isn't plugged in shows (or plays) nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct LiveVideoBox {
-    /// Where the picture is.
+pub struct LiveInputBox {
+    /// Where the picture is; a sound's icon is at its corner, always
+    /// [`AudioBox::ICON_SIZE`] square.
     pub frame: Frame,
-    /// Which camera or capture card; `None` until one is chosen.
-    pub camera: Option<InputDevice>,
-    /// Which sound input plays with it (a capture card's sound is a
-    /// separate input); `None` for no sound.
-    pub sound: Option<InputDevice>,
-    /// How loud its sound plays, in percent: 50 as it comes in, 0 silent,
-    /// 100 twice as loud (like a video's, ADR-0045).
+    /// What it takes in.
+    pub kind: LiveKind,
+    /// Which camera, sound input or display (`None` until one is chosen).
+    /// A display is named by its label, as the output engine gives it.
+    pub source: Option<InputDevice>,
+    /// How bright a picture shows, in percent: 50 as it comes in (like a
+    /// video's, ADR-0041).
+    pub brightness: u32,
+    /// How loud a sound plays, in percent: 50 as it comes in (ADR-0045).
     pub volume: u32,
+    /// A display capture shows the mouse pointer.
+    pub show_pointer: bool,
     /// Background color behind the picture.
     pub fill: Color,
     /// Outline width in slide pixels; 0 for no outline.
@@ -1338,16 +1345,45 @@ pub struct LiveVideoBox {
     pub hidden: bool,
 }
 
-impl LiveVideoBox {
-    /// A live picture with no camera chosen yet, 16:9, centered on a slide
-    /// of `size` and as large as fits in 60% of it, like a new video.
+/// What a [`LiveInputBox`] takes in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum LiveKind {
+    /// Nothing chosen yet: it shows nothing on the outputs.
+    #[default]
+    None,
+    /// A camera or capture card's picture.
+    Video,
+    /// A sound input (a microphone, or a capture card's sound).
+    Audio,
+    /// A display of this computer.
+    Display,
+}
+
+impl LiveKind {
+    /// In the order of the editor's Input menu.
+    pub const ALL: [Self; 4] = [Self::None, Self::Video, Self::Audio, Self::Display];
+
+    /// Its place in [`Self::ALL`].
+    pub fn index(self) -> usize {
+        Self::ALL
+            .iter()
+            .position(|kind| *kind == self)
+            .unwrap_or_default()
+    }
+}
+
+impl LiveInputBox {
+    /// A live input with no type yet, 16:9, centered on a slide of `size`
+    /// and as large as fits in 60% of it, like a new video.
     pub fn new_on(size: SlideSize) -> Self {
         let picture = ImageBox::new_on(size, ImageId(String::new()), 16, 9);
         Self {
             frame: picture.frame,
-            camera: None,
-            sound: None,
+            kind: LiveKind::None,
+            source: None,
+            brightness: VideoBox::NATURAL_BRIGHTNESS,
             volume: VideoBox::NATURAL_VOLUME,
+            show_pointer: false,
             fill: Color::transparent(),
             stroke_width: 0,
             stroke_style: StrokeStyle::Solid,
@@ -1358,9 +1394,30 @@ impl LiveVideoBox {
         }
     }
 
+    /// True for a picture: a camera or a display.
+    pub fn is_picture(&self) -> bool {
+        matches!(self.kind, LiveKind::Video | LiveKind::Display)
+    }
+
+    /// Where its icon is drawn when it takes in sound: at `frame`'s corner,
+    /// [`AudioBox::ICON_SIZE`] square, like a sound's.
+    pub fn icon_frame(&self) -> Frame {
+        Frame {
+            width: AudioBox::ICON_SIZE,
+            height: AudioBox::ICON_SIZE,
+            rotation: 0,
+            ..self.frame
+        }
+    }
+
     /// How much its sound is multiplied by: 1.0 at 50%.
     pub fn volume_factor(&self) -> f64 {
         f64::from(self.volume.min(100)) / f64::from(VideoBox::NATURAL_VOLUME)
+    }
+
+    /// How much its colors are multiplied by: 1.0 at 50%.
+    pub fn brightness_factor(&self) -> f32 {
+        self.brightness.min(100) as f32 / VideoBox::NATURAL_BRIGHTNESS as f32
     }
 }
 
@@ -1576,7 +1633,7 @@ impl Element {
             Self::Audio(audio) => &audio.frame,
             Self::Ellipse(ellipse) => &ellipse.frame,
             Self::Shape(shape) => &shape.frame,
-            Self::LiveVideo(live) => &live.frame,
+            Self::LiveInput(live) => &live.frame,
         }
     }
 
@@ -1590,7 +1647,7 @@ impl Element {
             Self::Audio(audio) => &mut audio.frame,
             Self::Ellipse(ellipse) => &mut ellipse.frame,
             Self::Shape(shape) => &mut shape.frame,
-            Self::LiveVideo(live) => &mut live.frame,
+            Self::LiveInput(live) => &mut live.frame,
         }
     }
 
@@ -1634,7 +1691,7 @@ impl Element {
                 stroke_color: video.stroke_color,
                 corner_radius: video.corner_radius,
             },
-            Self::LiveVideo(live) => Outline {
+            Self::LiveInput(live) => Outline {
                 fill: live.fill,
                 stroke_width: live.stroke_width,
                 stroke_style: live.stroke_style,
@@ -1696,7 +1753,7 @@ impl Element {
                 video.stroke_color = stroke_color;
                 video.corner_radius = corner_radius;
             }
-            Self::LiveVideo(live) => {
+            Self::LiveInput(live) => {
                 live.fill = fill;
                 live.stroke_width = stroke_width;
                 live.stroke_style = stroke_style;
@@ -1762,7 +1819,7 @@ impl Element {
                 corner_radius: by(video.corner_radius),
                 ..video.clone()
             }),
-            Self::LiveVideo(live) => Self::LiveVideo(LiveVideoBox {
+            Self::LiveInput(live) => Self::LiveInput(LiveInputBox {
                 frame: live.frame.scaled(scale_x, scale_y),
                 stroke_width: by(live.stroke_width),
                 corner_radius: by(live.corner_radius),
@@ -1804,7 +1861,7 @@ impl Element {
             Self::Shape(shape) => shape.hidden,
             Self::Video(video) => video.hidden,
             Self::Audio(audio) => audio.hidden,
-            Self::LiveVideo(live) => live.hidden,
+            Self::LiveInput(live) => live.hidden,
         }
     }
 
@@ -1818,7 +1875,28 @@ impl Element {
             Self::Shape(shape) => shape.hidden = hidden,
             Self::Video(video) => video.hidden = hidden,
             Self::Audio(audio) => audio.hidden = hidden,
-            Self::LiveVideo(live) => live.hidden = hidden,
+            Self::LiveInput(live) => live.hidden = hidden,
+        }
+    }
+
+    /// True for an element shown as a fixed-size icon only the operator
+    /// sees: a sound (ADR-0055) or a live sound input (ADR-0076). It can be
+    /// moved, but not resized or turned.
+    pub fn is_icon(&self) -> bool {
+        match self {
+            Self::Audio(_) => true,
+            Self::LiveInput(live) => live.kind == LiveKind::Audio,
+            _ => false,
+        }
+    }
+
+    /// Where the element shows in the editor: its frame, or an icon's
+    /// fixed-size square at its corner.
+    pub fn shown_frame(&self) -> Frame {
+        match self {
+            Self::Audio(audio) => audio.icon_frame(),
+            Self::LiveInput(live) if live.kind == LiveKind::Audio => live.icon_frame(),
+            _ => *self.frame(),
         }
     }
 
@@ -1832,7 +1910,7 @@ impl Element {
             Self::Shape(shape) => &shape.class,
             Self::Video(video) => &video.class,
             Self::Audio(audio) => &audio.class,
-            Self::LiveVideo(live) => &live.class,
+            Self::LiveInput(live) => &live.class,
         }
     }
 
@@ -1846,7 +1924,7 @@ impl Element {
             Self::Shape(shape) => shape.class = class,
             Self::Video(video) => video.class = class,
             Self::Audio(audio) => audio.class = class,
-            Self::LiveVideo(live) => live.class = class,
+            Self::LiveInput(live) => live.class = class,
         }
     }
 
@@ -1860,7 +1938,7 @@ impl Element {
             | Self::Shape(_)
             | Self::Video(_)
             | Self::Audio(_)
-            | Self::LiveVideo(_) => None,
+            | Self::LiveInput(_) => None,
         }
     }
 
@@ -2065,7 +2143,7 @@ impl Slide {
             | Element::Shape(_)
             | Element::Video(_)
             | Element::Audio(_)
-            | Element::LiveVideo(_) => None,
+            | Element::LiveInput(_) => None,
         })
     }
 
@@ -2354,7 +2432,8 @@ impl HiddenKinds {
             Element::Text(_) => self.text,
             Element::Rectangle(_) | Element::Ellipse(_) | Element::Shape(_) => self.shapes,
             Element::Image(_) => self.images,
-            Element::Video(_) | Element::LiveVideo(_) => self.videos,
+            Element::Video(_) => self.videos,
+            Element::LiveInput(live) => live.kind != LiveKind::Audio && self.videos,
             Element::Audio(_) => false,
         }
     }
@@ -3866,12 +3945,20 @@ mod tests {
     }
 
     #[test]
-    fn live_video_counts_as_a_video_and_scales_like_one() {
+    fn live_input_counts_as_a_video_and_scales_like_one() {
         let size = SlideSize::STANDARD;
-        let mut live = LiveVideoBox::new_on(size);
+        let mut live = LiveInputBox::new_on(size);
         live.stroke_width = 10;
-        let element = Element::LiveVideo(live.clone());
+        live.kind = LiveKind::Video;
+        let element = Element::LiveInput(live.clone());
         assert!(HiddenKinds::ALL.hides(&element));
+        assert!(!element.is_icon());
+        live.kind = LiveKind::Audio;
+        let sound = Element::LiveInput(live.clone());
+        assert!(!HiddenKinds::ALL.hides(&sound), "sound isn't drawn");
+        assert!(sound.is_icon());
+        assert_eq!(sound.shown_frame().width, AudioBox::ICON_SIZE);
+        live.kind = LiveKind::Video;
         assert!(
             !HiddenKinds {
                 videos: false,

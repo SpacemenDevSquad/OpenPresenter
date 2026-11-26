@@ -275,6 +275,8 @@ impl Controller {
             LinkEvent::Event(Event::DisplaysChanged { displays }) => {
                 self.displays = displays;
                 self.show_displays();
+                // A display capture's Display menu lists them (ADR-0076).
+                self.show_live_section();
             }
             // Which props are on screen, for macros' conditions (ADR-0071).
             LinkEvent::Event(Event::PropsChanged { props }) => self.props_on_screen = props,

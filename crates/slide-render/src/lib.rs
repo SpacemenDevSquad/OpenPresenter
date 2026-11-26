@@ -366,8 +366,9 @@ impl SlideRenderer {
     ) -> Result<RenderedSlide, RenderError> {
         let mut alone = element.clone();
         // A sound's icon is always the same size (ADR-0055).
-        if let Element::Audio(audio) = &mut alone {
-            audio.frame = audio.icon_frame();
+        if alone.is_icon() {
+            let icon = alone.shown_frame();
+            *alone.frame_mut() = icon;
         }
         let frame = alone.frame_mut();
         frame.x = 0;
@@ -414,7 +415,7 @@ impl SlideRenderer {
             }
             // A turned element (ADR-0060) is drawn upright on its own, then
             // turned onto the slide. Sounds are never turned.
-            if element.frame().is_rotated() && !matches!(element, Element::Audio(_)) {
+            if element.frame().is_rotated() && !element.is_icon() {
                 let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
                 self.draw_rotated(element, placement, mask.as_ref(), &mut pixmap)?;
                 continue;
@@ -448,8 +449,21 @@ impl SlideRenderer {
             }
             // A live picture is a placeholder here too (ADR-0073): only
             // the output engine opens the camera.
-            if let Element::LiveVideo(live) = element {
+            if let Element::LiveInput(live) = element {
                 let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                // A sound input is an icon for the operator (ADR-0076),
+                // nothing for the audience.
+                if live.kind == model::LiveKind::Audio {
+                    if self.show_audio {
+                        draw_microphone_icon(
+                            live.icon_frame(),
+                            placement,
+                            mask.as_ref(),
+                            &mut pixmap,
+                        );
+                    }
+                    continue;
+                }
                 let line = Outline {
                     fill: model::Color::transparent(),
                     ..outline
@@ -582,7 +596,7 @@ impl SlideRenderer {
                 | Element::Shape(_)
                 | Element::Video(_)
                 | Element::Audio(_)
-                | Element::LiveVideo(_) => 0,
+                | Element::LiveInput(_) => 0,
             })
             .collect()
     }
@@ -1468,11 +1482,11 @@ fn draw_video_placeholder(
     draw_outline(video.frame, line, Form::Box, placement, mask, pixmap);
 }
 
-/// A live picture where it doesn't play (ADR-0073): its background, a
-/// gray box and a camera symbol above the middle. Its name and outline go
+/// A live picture where it doesn't play (ADR-0073, ADR-0076): its
+/// background, a gray box and its type's symbol above the middle. Its name and outline go
 /// on top ([`live_label`]).
 fn draw_live_placeholder(
-    live: &model::LiveVideoBox,
+    live: &model::LiveInputBox,
     outline: Outline,
     placement: Placement,
     mask: Option<&tiny_skia::Mask>,
@@ -1489,9 +1503,9 @@ fn draw_live_placeholder(
         ..outline
     };
     draw_outline(live.frame, box_color, Form::Box, placement, mask, pixmap);
-    // A video camera: a rounded body and a cone to its right, a third of
-    // the box's shorter side, a little above the middle (the name goes
-    // under it).
+    // Its symbol, a third of the box's shorter side, a little above the
+    // middle (the name goes under it): a video camera for a camera, a
+    // screen on a stand for a display; none before a type is chosen.
     let scale = placement.scale;
     let left = placement.left + live.frame.x as f32 * scale;
     let top = placement.top + live.frame.y as f32 * scale;
@@ -1500,45 +1514,167 @@ fn draw_live_placeholder(
     let side = width.min(height) / 3.0;
     let (center_x, center_y) = (left + width / 2.0, top + height * 0.42);
     let color = paint(model::Color::rgba(0xFF, 0xFF, 0xFF, 0xB0));
-    if let Some(body) = rounded_rectangle(
-        center_x - side * 0.55,
-        center_y - side * 0.32,
-        side * 0.75,
-        side * 0.64,
-        side * 0.08,
-    ) {
+    let fill = |path: Option<tiny_skia::Path>, pixmap: &mut tiny_skia::Pixmap| {
+        if let Some(path) = path {
+            pixmap.fill_path(
+                &path,
+                &color,
+                tiny_skia::FillRule::EvenOdd,
+                tiny_skia::Transform::identity(),
+                mask,
+            );
+        }
+    };
+    match live.kind {
+        model::LiveKind::Video => {
+            fill(
+                rounded_rectangle(
+                    center_x - side * 0.55,
+                    center_y - side * 0.32,
+                    side * 0.75,
+                    side * 0.64,
+                    side * 0.08,
+                ),
+                pixmap,
+            );
+            let mut cone = tiny_skia::PathBuilder::new();
+            cone.move_to(center_x + side * 0.25, center_y - side * 0.08);
+            cone.line_to(center_x + side * 0.55, center_y - side * 0.28);
+            cone.line_to(center_x + side * 0.55, center_y + side * 0.28);
+            cone.line_to(center_x + side * 0.25, center_y + side * 0.08);
+            cone.close();
+            fill(cone.finish(), pixmap);
+        }
+        model::LiveKind::Display => {
+            // The screen as a frame (its middle left open), then the stand.
+            let mut screen = tiny_skia::PathBuilder::new();
+            let (half_width, half_height) = (side * 0.55, side * 0.34);
+            let edge = side * 0.07;
+            let top_y = center_y - half_height - side * 0.1;
+            if let Some(outer) = tiny_skia::Rect::from_xywh(
+                center_x - half_width,
+                top_y,
+                half_width * 2.0,
+                half_height * 2.0,
+            ) {
+                screen.push_rect(outer);
+            }
+            if let Some(inner) = tiny_skia::Rect::from_xywh(
+                center_x - half_width + edge,
+                top_y + edge,
+                half_width * 2.0 - 2.0 * edge,
+                half_height * 2.0 - 2.0 * edge,
+            ) {
+                screen.push_rect(inner);
+            }
+            fill(screen.finish(), pixmap);
+            let stand_top = top_y + half_height * 2.0;
+            let mut stand = tiny_skia::PathBuilder::new();
+            if let Some(neck) =
+                tiny_skia::Rect::from_xywh(center_x - edge, stand_top, edge * 2.0, side * 0.14)
+            {
+                stand.push_rect(neck);
+            }
+            if let Some(foot) = tiny_skia::Rect::from_xywh(
+                center_x - side * 0.25,
+                stand_top + side * 0.14,
+                side * 0.5,
+                edge,
+            ) {
+                stand.push_rect(foot);
+            }
+            fill(stand.finish(), pixmap);
+        }
+        model::LiveKind::None | model::LiveKind::Audio => {}
+    }
+}
+
+/// A live sound input's icon (ADR-0076): a dark circle with a white
+/// microphone, filling `frame`, like a sound's.
+fn draw_microphone_icon(
+    frame: model::Frame,
+    placement: Placement,
+    mask: Option<&tiny_skia::Mask>,
+    pixmap: &mut tiny_skia::Pixmap,
+) {
+    let scale = placement.scale;
+    let size = frame.width.min(frame.height) as f32 * scale;
+    let left = placement.left + frame.x as f32 * scale;
+    let top = placement.top + frame.y as f32 * scale;
+    let (center_x, center_y) = (left + size / 2.0, top + size / 2.0);
+    if let Some(circle) = tiny_skia::PathBuilder::from_circle(center_x, center_y, size / 2.0) {
         pixmap.fill_path(
-            &body,
-            &color,
+            &circle,
+            &paint(model::Color::rgba(0x1D, 0x1D, 0x28, 0xE6)),
             tiny_skia::FillRule::Winding,
             tiny_skia::Transform::identity(),
             mask,
         );
     }
-    let mut cone = tiny_skia::PathBuilder::new();
-    cone.move_to(center_x + side * 0.25, center_y - side * 0.08);
-    cone.line_to(center_x + side * 0.55, center_y - side * 0.28);
-    cone.line_to(center_x + side * 0.55, center_y + side * 0.28);
-    cone.line_to(center_x + side * 0.25, center_y + side * 0.08);
-    cone.close();
-    if let Some(cone) = cone.finish() {
+    let unit = size / 10.0;
+    // The head: a capsule above the middle.
+    if let Some(head) = rounded_rectangle(
+        center_x - 1.2 * unit,
+        center_y - 3.2 * unit,
+        2.4 * unit,
+        4.2 * unit,
+        1.2 * unit,
+    ) {
         pixmap.fill_path(
-            &cone,
-            &color,
+            &head,
+            &paint(model::Color::WHITE),
             tiny_skia::FillRule::Winding,
+            tiny_skia::Transform::identity(),
+            mask,
+        );
+    }
+    // The holder (a cup around the head's bottom), the stem and the foot.
+    let stroke = tiny_skia::Stroke {
+        width: (0.6 * unit).max(1.0),
+        line_cap: tiny_skia::LineCap::Round,
+        ..tiny_skia::Stroke::default()
+    };
+    let mut holder = tiny_skia::PathBuilder::new();
+    holder.move_to(center_x - 2.1 * unit, center_y - 0.4 * unit);
+    holder.quad_to(
+        center_x - 2.1 * unit,
+        center_y + 2.4 * unit,
+        center_x,
+        center_y + 2.4 * unit,
+    );
+    holder.quad_to(
+        center_x + 2.1 * unit,
+        center_y + 2.4 * unit,
+        center_x + 2.1 * unit,
+        center_y - 0.4 * unit,
+    );
+    holder.move_to(center_x, center_y + 2.4 * unit);
+    holder.line_to(center_x, center_y + 3.4 * unit);
+    holder.move_to(center_x - 1.4 * unit, center_y + 3.4 * unit);
+    holder.line_to(center_x + 1.4 * unit, center_y + 3.4 * unit);
+    if let Some(holder) = holder.finish() {
+        pixmap.stroke_path(
+            &holder,
+            &paint(model::Color::WHITE),
+            &stroke,
             tiny_skia::Transform::identity(),
             mask,
         );
     }
 }
 
-/// The name a live picture's placeholder shows under its camera symbol:
-/// the camera's, or "No Camera" until one is chosen.
-fn live_label(live: &model::LiveVideoBox) -> model::TextBox {
+/// The name a live picture's placeholder shows under its symbol: its
+/// source's, or what is missing.
+fn live_label(live: &model::LiveInputBox) -> model::TextBox {
+    let missing = match live.kind {
+        model::LiveKind::Video => "No Source",
+        model::LiveKind::Display => "No Display",
+        model::LiveKind::None | model::LiveKind::Audio => "No Input",
+    };
     let name = live
-        .camera
+        .source
         .as_ref()
-        .map_or("No Camera", |camera| camera.name.as_str());
+        .map_or(missing, |source| source.name.as_str());
     let frame = live.frame;
     let mut label = model::TextBox::filling(
         model::SlideSize {
@@ -1651,7 +1787,7 @@ impl Form {
             | Element::Image(_)
             | Element::Video(_)
             | Element::Audio(_)
-            | Element::LiveVideo(_) => Self::Box,
+            | Element::LiveInput(_) => Self::Box,
         }
     }
 }
@@ -2935,8 +3071,9 @@ mod tests {
     }
 
     #[test]
-    fn live_video_is_a_gray_placeholder_that_moves_on_the_output() {
-        let mut live = model::LiveVideoBox::new_on(SIZE);
+    fn live_inputs_are_placeholders_and_a_sound_input_an_icon() {
+        let mut live = model::LiveInputBox::new_on(SIZE);
+        live.kind = model::LiveKind::Video;
         live.frame = model::Frame {
             x: 0,
             y: 0,
@@ -2944,12 +3081,14 @@ mod tests {
             height: SIZE.height,
             rotation: 0,
         };
-        let slide = Slide {
-            elements: vec![Element::LiveVideo(live.clone())],
+        let slide = |live: &model::LiveInputBox| Slide {
+            elements: vec![Element::LiveInput(live.clone())],
             ..Slide::default()
         };
         let mut renderer = SlideRenderer::new();
-        let image = renderer.render(&slide, SIZE, 160, 90).expect("draws");
+        let image = renderer
+            .render(&slide(&live), SIZE, 160, 90)
+            .expect("draws");
         assert_eq!(
             pixel(&image, 4, 4),
             [0x3A, 0x3A, 0x45, 255],
@@ -2959,19 +3098,39 @@ mod tests {
         assert!(symbol[0] > 0x80, "the camera symbol: {symbol:?}");
         // The output plays it between the still images (ADR-0073).
         let layers = renderer
-            .render_moving(&slide, SIZE, 160, 90, |element| {
-                matches!(element, Element::LiveVideo(_))
+            .render_moving(&slide(&live), SIZE, 160, 90, |element| {
+                matches!(element, Element::LiveInput(_))
             })
             .expect("draws")
             .expect("it moves");
         assert_eq!(layers.moving().count(), 1);
-        // The label names the camera, or says none is chosen.
-        assert_eq!(live_label(&live).text, "No Camera");
-        live.camera = Some(model::InputDevice {
+        // The label names the source, or says what is missing.
+        assert_eq!(live_label(&live).text, "No Source");
+        live.kind = model::LiveKind::Display;
+        assert_eq!(live_label(&live).text, "No Display");
+        live.kind = model::LiveKind::None;
+        assert_eq!(live_label(&live).text, "No Input");
+        live.kind = model::LiveKind::Video;
+        live.source = Some(model::InputDevice {
             id: "x".into(),
             name: "Capture Card".into(),
         });
         assert_eq!(live_label(&live).text, "Capture Card");
+        // A sound input: an icon for the operator, nothing on the outputs.
+        live.kind = model::LiveKind::Audio;
+        let image = renderer
+            .render(&slide(&live), SIZE, 160, 90)
+            .expect("draws");
+        assert_eq!(
+            pixel(&image, 4, 4),
+            [0, 0, 0, 255],
+            "nothing for the audience"
+        );
+        renderer.set_show_audio(true);
+        let image = renderer
+            .render(&slide(&live), SIZE, 160, 90)
+            .expect("draws");
+        assert_ne!(pixel(&image, 10, 10), [0, 0, 0, 255], "the operator's icon");
     }
 
     #[test]

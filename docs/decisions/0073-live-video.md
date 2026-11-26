@@ -1,6 +1,6 @@
 # 0073 — Live Video: a camera or capture card on a slide
 
-- **Status:** Accepted
+- **Status:** Accepted; changed by ADR-0076 (Live Input)
 - **Date:** 2026-11-26
 - **Phase:** 11 (step 10)
 
