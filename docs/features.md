@@ -64,6 +64,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Media bin: browse imported images and videos with thumbnails | Later |
 | ✅ | Audio-only playback (walk-in music): a sound on a slide plays while it is live (ADR-0055) | P9 |
 | ✅ | Live camera / capture card input, sound input and display capture: a Live Input element on slides, props and screens (ADR-0073, ADR-0076) | P11 |
+| ✅ | Cropping pictures, videos and live pictures, by number or by dragging (ADR-0077) | P11 |
 
 ## 3. Deck library
 

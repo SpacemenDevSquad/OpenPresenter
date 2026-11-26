@@ -134,6 +134,9 @@ struct Piece {
     rect: [f32; 4],
     /// How far it is turned clockwise, in degrees (ADR-0060).
     rotation: f32,
+    /// How much of its picture is cut off on each side, as fractions
+    /// (ADR-0077).
+    crop: [f32; 4],
     source: PieceSource,
 }
 
@@ -1534,6 +1537,9 @@ impl Running {
                                         pieces.push(Piece {
                                             rect: *rect,
                                             rotation: element.frame().rotation as f32,
+                                            crop: element
+                                                .crop()
+                                                .map_or([0.0; 4], |crop| crop.fractions()),
                                             source,
                                         });
                                         Some(GpuDraw::Piece(pieces.len() - 1))
@@ -1599,7 +1605,7 @@ impl Running {
                     let layers: Vec<crate::gpu::ComposerLayer<'_>> = draws
                         .iter()
                         .filter_map(|draw| match draw {
-                            GpuDraw::Still(view) => Some((view, None, 1.0, 0.0)),
+                            GpuDraw::Still(view) => Some((view, None, 1.0, 0.0, [0.0; 4])),
                             GpuDraw::Piece(index) => {
                                 let piece = pieces.get(*index)?;
                                 let playing = self
@@ -1612,6 +1618,7 @@ impl Running {
                                     Some(piece.rect),
                                     piece.source.brightness(),
                                     piece.rotation,
+                                    piece.crop,
                                 ))
                             }
                         })
@@ -1664,8 +1671,13 @@ impl Running {
                     .collect()
             });
             for ((_, shown), piece) in wanted.iter_mut().zip(pieces) {
-                shown.0 = shown.0.max(piece.rect[2].round() as u32);
-                shown.1 = shown.1.max(piece.rect[3].round() as u32);
+                // Cropped (ADR-0077), only part of its picture shows: the
+                // whole is made larger, so that part stays sharp.
+                let [left, top, right, bottom] = piece.crop;
+                let width = piece.rect[2] / (1.0 - left - right).max(0.01);
+                let height = piece.rect[3] / (1.0 - top - bottom).max(0.01);
+                shown.0 = shown.0.max(width.round() as u32);
+                shown.1 = shown.1.max(height.round() as u32);
             }
         }
         let Some(wanted) = wanted else {

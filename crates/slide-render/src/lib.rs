@@ -1428,14 +1428,7 @@ fn draw_video_placeholder(
         ..outline
     };
     draw_outline(video.frame, background, Form::Box, placement, mask, pixmap);
-    let has_poster = images.draw_poster(
-        &video.media,
-        video.frame,
-        video.corner_radius,
-        placement,
-        mask,
-        pixmap,
-    );
+    let has_poster = images.draw_poster(video, placement, mask, pixmap);
     if !has_poster {
         let box_color = Outline {
             fill: model::Color::rgb(0x3A, 0x3A, 0x45),
@@ -3381,6 +3374,40 @@ mod tests {
             "the outline is on top"
         );
         assert_eq!(pixel(&image, 120, 135), [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn a_cropped_picture_shows_only_the_part_left() {
+        // Red on the left half, blue on the right.
+        let mut picture = image::RgbaImage::new(8, 4);
+        for (x, _, pixel) in picture.enumerate_pixels_mut() {
+            *pixel = if x < 4 {
+                image::Rgba([255, 0, 0, 255])
+            } else {
+                image::Rgba([0, 0, 255, 255])
+            };
+        }
+        let mut bytes = Vec::new();
+        image::codecs::webp::WebPEncoder::new_lossless(&mut bytes)
+            .encode(&picture, 8, 4, image::ExtendedColorType::Rgba8)
+            .expect("encodes");
+        let stored = model::StoredImage {
+            id: model::ImageId::of(&bytes),
+            kind: model::ImageKind::WebP,
+            width: 8,
+            height: 4,
+            bytes,
+        };
+        // Its left half cut off (ADR-0077): only blue, all over its box.
+        let slide = left_half(&stored, |image| {
+            image.crop = model::Crop {
+                left: 5000,
+                ..model::Crop::NONE
+            };
+        });
+        let image = render_with(&slide, vec![stored]);
+        assert_eq!(pixel(&image, 70, 135), [0, 0, 255, 255]);
+        assert_eq!(pixel(&image, 150, 135), [0, 0, 255, 255]);
     }
 
     #[test]

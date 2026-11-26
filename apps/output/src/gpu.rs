@@ -17,9 +17,9 @@ use std::time::{Duration, Instant};
 use wgpu::util::DeviceExt;
 use winit::window::Window;
 
-/// Size of each uniform buffer: two `vec4<f32>` (the overlay's rectangle
-/// and brightness; the crossfade uses the first).
-const PARAMS_SIZE: u64 = 32;
+/// Size of each uniform buffer: three `vec4<f32>` (the overlay's
+/// rectangle, brightness and crop; the crossfade uses the first).
+const PARAMS_SIZE: u64 = 48;
 
 /// What happened when a frame was requested.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -682,8 +682,9 @@ impl OutputSurface {
     }
 
     /// Makes a composer for this window: draws `layers` (an image, where it
-    /// goes in pixels, `None` for the whole window, how bright, and how far
-    /// it is turned clockwise in degrees, ADR-0060) bottom to top into one
+    /// goes in pixels, `None` for the whole window, how bright, how far
+    /// it is turned clockwise in degrees, ADR-0060, and how much of it is
+    /// cut off on each side, ADR-0077) bottom to top into one
     /// image of the window's size, again for every new frame of a moving
     /// picture (ADR-0037, ADR-0053).
     pub fn composer(&self, gpu: &Gpu, layers: &[ComposerLayer<'_>]) -> Composer {
@@ -705,7 +706,7 @@ impl OutputSurface {
         let whole = [0.0, 0.0, size.0 as f32, size.1 as f32];
         let layers = layers
             .iter()
-            .map(|(view, rect, brightness, rotation)| {
+            .map(|(view, rect, brightness, rotation, crop)| {
                 let [left, top, width, height] = rect.unwrap_or(whole);
                 let [left, top, right, bottom] =
                     to_clip([left, top, left + width, top + height], size);
@@ -723,6 +724,10 @@ impl OutputSurface {
                             size.0 as f32 / size.1.max(1) as f32,
                             // Fully opaque.
                             1.0,
+                            crop[0],
+                            crop[1],
+                            crop[2],
+                            crop[3],
                         ]),
                         usage: wgpu::BufferUsages::UNIFORM,
                     });
@@ -943,7 +948,7 @@ fn badge_pixels(corner: Corner, width: u32, height: u32, screen: (u32, u32)) -> 
 /// A layer for [`OutputSurface::composer`]: the image, where it goes in
 /// pixels (`None` for the whole window), how bright, and how far it is
 /// turned clockwise in degrees.
-pub type ComposerLayer<'a> = (&'a wgpu::TextureView, Option<[f32; 4]>, f32, f32);
+pub type ComposerLayer<'a> = (&'a wgpu::TextureView, Option<[f32; 4]>, f32, f32, [f32; 4]);
 
 fn to_clip(rect: [f32; 4], screen: (u32, u32)) -> [f32; 4] {
     let to_clip_x = |pixels: f32| pixels / screen.0 as f32 * 2.0 - 1.0;

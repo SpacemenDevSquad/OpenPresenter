@@ -37,7 +37,8 @@
 //! triangles, stars and hearts (`model::Element::Shape`); since format 21
 //! (ADR-0063), elements can be hidden; since format 22 (ADR-0073), slides
 //! can show a camera; since format 23 (ADR-0076), a live input is a camera,
-//! a sound input or a display (`model::Element::LiveInput`).
+//! a sound input or a display (`model::Element::LiveInput`); since format
+//! 24 (ADR-0077), pictures, videos and live pictures can be cropped.
 //!
 //! Playlist bundles (`.opb`, ADR-0052) are a presentation with its pictures
 //! and videos, packed like a library (magic `OPENPBND`), to take a whole
@@ -67,7 +68,7 @@ pub const EXTENSION: &str = "opp";
 
 /// The format version this build reads and writes, for both `.opp` and
 /// `.oplib` files.
-pub const FORMAT_VERSION: u16 = 23;
+pub const FORMAT_VERSION: u16 = 24;
 
 /// File extension of library files, without the dot.
 pub const LIBRARY_EXTENSION: &str = "oplib";
@@ -829,6 +830,13 @@ mod tests {
             name: "Capture Card".into(),
         });
         live.brightness = 60;
+        // Cropped (ADR-0077).
+        live.crop = model::Crop {
+            left: 1000,
+            top: 250,
+            right: 0,
+            bottom: 1250,
+        };
         slide.elements.push(Element::LiveInput(live.clone()));
         live.kind = model::LiveKind::Audio;
         live.source = Some(model::InputDevice {
@@ -920,7 +928,7 @@ mod tests {
         slide
     }
 
-    /// The presentation stored in `tests/fixtures/amazing-grace-v23.opp`.
+    /// The presentation stored in `tests/fixtures/amazing-grace-v24.opp`.
     fn sample() -> Presentation {
         let size = SlideSize::STANDARD;
         let mut welcome = Item::deck("Welcome", size, vec![styled_slide(size)]);
@@ -956,7 +964,7 @@ mod tests {
     fn header_matches_adr_0006() {
         let bytes = encode(&sample(), &[], &[]).expect("encodes");
         assert_eq!(&bytes[..8], b"OPENPRES");
-        assert_eq!(read_u16(&bytes, 8), 23, "format version");
+        assert_eq!(read_u16(&bytes, 8), 24, "format version");
         assert_eq!(read_u16(&bytes, 10), 1, "one section");
         assert_eq!(read_u16(&bytes, 12), KIND_DATA);
         assert_eq!(read_u16(&bytes, 14), ENCODING_BROTLI);
@@ -979,11 +987,11 @@ mod tests {
     }
 
     /// Files saved today must open in later versions (once 1.0 is out).
-    /// The fixture was written by format version 23 and is never regenerated.
+    /// The fixture was written by format version 24 and is never regenerated.
     #[test]
-    fn opens_the_version_23_fixture() {
+    fn opens_the_version_24_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v23.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v24.opp");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(
             decode(&bytes).expect("decodes"),
@@ -1180,7 +1188,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// The library stored in `tests/fixtures/library-v23.oplib`.
+    /// The library stored in `tests/fixtures/library-v24.oplib`.
     fn sample_library() -> Library {
         Library {
             categories: vec!["Hymns".into(), "Empty".into()],
@@ -1248,9 +1256,9 @@ mod tests {
     }
 
     #[test]
-    fn opens_the_version_23_deck_fixture() {
+    fn opens_the_version_24_deck_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v23.opd");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v24.opd");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(
             decode_deck(&bytes).expect("decodes").0,
@@ -1260,9 +1268,9 @@ mod tests {
 
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_23_deck_fixture() {
+    fn write_version_24_deck_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v23.opd");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v24.opd");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(
             path,
@@ -1272,8 +1280,8 @@ mod tests {
     }
 
     #[test]
-    fn opens_the_version_23_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v23.oplib");
+    fn opens_the_version_24_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v24.oplib");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(
             decode_library(&bytes).expect("decodes"),
@@ -1283,8 +1291,8 @@ mod tests {
 
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_23_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v23.oplib");
+    fn write_version_24_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v24.oplib");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(
             path,
@@ -1297,9 +1305,9 @@ mod tests {
     /// introduced (with a new file name); never overwrite an old fixture.
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_23_fixture() {
+    fn write_version_24_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v23.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v24.opp");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(
             path,

@@ -854,6 +854,10 @@ impl Controller {
             self.sprite_drawn(drag, index, &drawn.image);
             return;
         }
+        if let Purpose::CropWhole { serial } = drawn.purpose {
+            self.crop_whole_drawn(serial, &drawn.image);
+            return;
+        }
         if let Purpose::ImportPreview { serial } = drawn.purpose {
             self.theme_preview_drawn(serial, &drawn.image);
             return;
@@ -888,6 +892,7 @@ impl Controller {
             }
             Purpose::Editor { .. }
             | Purpose::Sprite { .. }
+            | Purpose::CropWhole { .. }
             | Purpose::Design { .. }
             | Purpose::ImportPreview { .. } => {}
         }

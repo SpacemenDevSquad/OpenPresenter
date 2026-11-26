@@ -21,6 +21,7 @@ use model::{
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
 
+mod crop;
 mod dragging;
 mod live;
 mod snapping;
@@ -143,6 +144,11 @@ pub(super) struct EditorState {
     live_inputs: live::LiveInputs,
     /// What the LIVE VIDEO section's menus choose.
     live_choices: std::cell::RefCell<live::LiveChoices>,
+    /// The element in crop mode (ADR-0077), its whole picture drawn
+    /// (shown faintly around it), and that drawing's number.
+    cropping: std::cell::Cell<Option<usize>>,
+    crop_whole: std::cell::RefCell<Option<slint::Image>>,
+    crop_serial: u64,
     /// True once the devices were listed for the Live Inputs
     /// selected now; listed again for the next selection.
     inputs_listed: std::cell::Cell<bool>,
@@ -258,6 +264,9 @@ impl Default for EditorState {
             live_inputs: live::LiveInputs::default(),
             live_choices: Default::default(),
             inputs_listed: Default::default(),
+            cropping: Default::default(),
+            crop_whole: Default::default(),
+            crop_serial: 0,
         }
     }
 }
@@ -2427,6 +2436,7 @@ impl Controller {
         let video_shown = all_sounds || (!videos.is_empty() && videos.len() == selected.len());
         editor.set_video_shown(video_shown);
         self.show_live_section();
+        self.show_crop_section();
         editor.set_media_is_audio(all_sounds);
         if video_shown {
             let media: Vec<&model::MediaId> = if all_sounds {

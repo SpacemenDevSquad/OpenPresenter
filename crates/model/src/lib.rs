@@ -1109,6 +1109,9 @@ pub struct ImageBox {
     /// The element's class name, for macros (ADR-0035). Empty for none.
     #[serde(default)]
     pub class: String,
+    /// How much of each side is cut off (ADR-0077); none to start.
+    #[serde(default)]
+    pub crop: Crop,
     /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
     /// never played; the editor can't select or move it.
     #[serde(default)]
@@ -1136,6 +1139,7 @@ impl ImageBox {
             corner_radius: 0,
             class: String::new(),
             hidden: false,
+            crop: Crop::NONE,
         }
     }
 
@@ -1158,6 +1162,7 @@ impl ImageBox {
             corner_radius: 0,
             class: String::new(),
             hidden: false,
+            crop: Crop::NONE,
         }
     }
 }
@@ -1269,6 +1274,9 @@ pub struct VideoBox {
     pub corner_radius: u32,
     /// The element's class name, for macros (ADR-0035). Empty for none.
     pub class: String,
+    /// How much of each side is cut off (ADR-0077); none to start.
+    #[serde(default)]
+    pub crop: Crop,
     /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
     /// never played; the editor can't select or move it.
     #[serde(default)]
@@ -1306,6 +1314,112 @@ pub struct InputDevice {
     pub name: String,
 }
 
+/// How much of a picture, video or live picture is cut off on each side
+/// (ADR-0077), in hundredths of a percent of its whole size: 1000 is 10%.
+/// The element's frame is what is left, so cropping shrinks the box and
+/// the picture stays where it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct Crop {
+    /// Cut off the left side.
+    pub left: u32,
+    /// Cut off the top.
+    pub top: u32,
+    /// Cut off the right side.
+    pub right: u32,
+    /// Cut off the bottom.
+    pub bottom: u32,
+}
+
+impl Crop {
+    /// Nothing cut off.
+    pub const NONE: Self = Self {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+
+    /// The whole size, in the crop's units (100%).
+    pub const WHOLE: u32 = 10_000;
+
+    /// At least this much of each direction stays (1%).
+    pub const LEAST_LEFT: u32 = 100;
+
+    /// True if nothing is cut off.
+    pub fn is_none(&self) -> bool {
+        *self == Self::NONE
+    }
+
+    /// This crop with at least [`Self::LEAST_LEFT`] left of each direction:
+    /// a side that would cut too much is cut less.
+    pub fn clamped(self) -> Self {
+        let most = Self::WHOLE - Self::LEAST_LEFT;
+        let left = self.left.min(most);
+        let top = self.top.min(most);
+        Self {
+            left,
+            top,
+            right: self.right.min(most - left),
+            bottom: self.bottom.min(most - top),
+        }
+    }
+
+    /// The part left, as fractions of the whole: left, top, right and
+    /// bottom cut off (0.0 to 1.0).
+    pub fn fractions(&self) -> [f32; 4] {
+        let whole = Self::WHOLE as f32;
+        [
+            self.left as f32 / whole,
+            self.top as f32 / whole,
+            self.right as f32 / whole,
+            self.bottom as f32 / whole,
+        ]
+    }
+
+    /// The whole picture's place for an element at `frame` cropped like
+    /// this: left, top, width, height, in the frame's units, upright (the
+    /// frame's turn applies to it too).
+    pub fn whole(&self, frame: Frame) -> [f64; 4] {
+        let [left, top, right, bottom] = self.fractions().map(f64::from);
+        let width = f64::from(frame.width) / (1.0 - left - right).max(0.01);
+        let height = f64::from(frame.height) / (1.0 - top - bottom).max(0.01);
+        [
+            f64::from(frame.x) - width * left,
+            f64::from(frame.y) - height * top,
+            width,
+            height,
+        ]
+    }
+
+    /// The frame an element at `frame`, cropped like this, has once it is
+    /// cropped like `new` instead: the picture stays where it is (also
+    /// when the element is turned), and only the box changes.
+    pub fn reframe(&self, frame: Frame, new: Crop) -> Frame {
+        let new = new.clamped();
+        let [_, _, whole_width, whole_height] = self.whole(frame);
+        let [old_left, old_top, old_right, old_bottom] = self.fractions().map(f64::from);
+        let [left, top, right, bottom] = new.fractions().map(f64::from);
+        let width = (whole_width * (1.0 - left - right)).round().max(1.0);
+        let height = (whole_height * (1.0 - top - bottom)).round().max(1.0);
+        // How far the box's center moves, in its own (unturned) directions.
+        let shift_x = whole_width * ((left - old_left) - (right - old_right)) / 2.0;
+        let shift_y = whole_height * ((top - old_top) - (bottom - old_bottom)) / 2.0;
+        let angle = f64::from(frame.rotation).to_radians();
+        let (sin, cos) = angle.sin_cos();
+        let center_x =
+            f64::from(frame.x) + f64::from(frame.width) / 2.0 + shift_x * cos - shift_y * sin;
+        let center_y =
+            f64::from(frame.y) + f64::from(frame.height) / 2.0 + shift_x * sin + shift_y * cos;
+        Frame {
+            x: (center_x - width / 2.0).round() as i32,
+            y: (center_y - height / 2.0).round() as i32,
+            width: width as u32,
+            height: height as u32,
+            rotation: frame.rotation,
+        }
+    }
+}
+
 /// A live input on a slide (ADR-0073, ADR-0076): a camera or capture card,
 /// a sound input, or a display of this computer. It starts with no type;
 /// the editor's CONFIG section chooses one. The output engine shows (or
@@ -1341,6 +1455,9 @@ pub struct LiveInputBox {
     pub corner_radius: u32,
     /// The element's class name, for macros (ADR-0035). Empty for none.
     pub class: String,
+    /// How much of each side is cut off (ADR-0077); none to start.
+    #[serde(default)]
+    pub crop: Crop,
     /// Hidden with the element list's eye (ADR-0063).
     pub hidden: bool,
 }
@@ -1391,6 +1508,7 @@ impl LiveInputBox {
             corner_radius: 0,
             class: String::new(),
             hidden: false,
+            crop: Crop::NONE,
         }
     }
 
@@ -1613,6 +1731,7 @@ impl VideoBox {
             skips: Vec::new(),
             volume: Self::NATURAL_VOLUME,
             hidden: false,
+            crop: Crop::NONE,
         }
     }
 
@@ -1876,6 +1995,34 @@ impl Element {
             Self::Video(video) => video.hidden = hidden,
             Self::Audio(audio) => audio.hidden = hidden,
             Self::LiveInput(live) => live.hidden = hidden,
+        }
+    }
+
+    /// How it is cropped, if it can be (ADR-0077): pictures, videos and
+    /// live pictures.
+    pub fn crop(&self) -> Option<Crop> {
+        match self {
+            Self::Image(image) => Some(image.crop),
+            Self::Video(video) => Some(video.crop),
+            Self::LiveInput(live) if live.is_picture() => Some(live.crop),
+            _ => None,
+        }
+    }
+
+    /// Crops it like `crop` (nothing for elements that can't be): its box
+    /// shrinks or grows, the picture staying where it is.
+    pub fn set_crop(&mut self, crop: Crop) {
+        let crop = crop.clamped();
+        let Some(old) = self.crop() else {
+            return;
+        };
+        let frame = old.reframe(*self.frame(), crop);
+        *self.frame_mut() = frame;
+        match self {
+            Self::Image(image) => image.crop = crop,
+            Self::Video(video) => video.crop = crop,
+            Self::LiveInput(live) => live.crop = crop,
+            _ => {}
         }
     }
 
@@ -3971,5 +4118,95 @@ mod tests {
         assert_eq!(scaled.outline().stroke_width, 5);
         assert_eq!(live.volume_factor(), 1.0, "50% is as it comes in");
         assert!(element.media().is_none(), "nothing stored to carry");
+    }
+
+    #[test]
+    fn cropping_shrinks_the_box_and_the_picture_stays() {
+        let frame = Frame {
+            x: 100,
+            y: 50,
+            width: 1000,
+            height: 500,
+            rotation: 0,
+        };
+        // A tenth off the left and a fifth off the bottom.
+        let crop = Crop {
+            left: 1000,
+            bottom: 2000,
+            ..Crop::NONE
+        };
+        let cropped = Crop::NONE.reframe(frame, crop);
+        assert_eq!(
+            cropped,
+            Frame {
+                x: 200,
+                y: 50,
+                width: 900,
+                height: 400,
+                rotation: 0
+            }
+        );
+        // The whole picture is where it was.
+        assert_eq!(
+            crop.whole(cropped).map(f64::round),
+            [100.0, 50.0, 1000.0, 500.0]
+        );
+        // Taking the crop off gives the box back.
+        assert_eq!(crop.reframe(cropped, Crop::NONE), frame);
+    }
+
+    #[test]
+    fn a_turned_picture_stays_put_while_cropped() {
+        let frame = Frame {
+            x: 0,
+            y: 0,
+            width: 1000,
+            height: 1000,
+            rotation: 90,
+        };
+        // Cutting the left half of a picture turned a quarter clockwise:
+        // its left is now at the top, so the box's center moves down.
+        let cropped = Crop::NONE.reframe(
+            frame,
+            Crop {
+                left: 5000,
+                ..Crop::NONE
+            },
+        );
+        assert_eq!((cropped.width, cropped.height), (500, 1000));
+        let center = (
+            cropped.x + cropped.width as i32 / 2,
+            cropped.y + cropped.height as i32 / 2,
+        );
+        assert_eq!(center, (500, 750));
+    }
+
+    #[test]
+    fn at_least_a_little_is_left_after_cropping() {
+        let crop = Crop {
+            left: 8000,
+            right: 8000,
+            top: 20_000,
+            bottom: 0,
+        }
+        .clamped();
+        assert_eq!(crop.left + crop.right, Crop::WHOLE - Crop::LEAST_LEFT);
+        assert_eq!(crop.top, Crop::WHOLE - Crop::LEAST_LEFT);
+        let mut element = Element::Image(ImageBox::new_on(
+            SlideSize::STANDARD,
+            ImageId(String::new()),
+            16,
+            9,
+        ));
+        element.set_crop(Crop {
+            top: 5000,
+            ..Crop::NONE
+        });
+        assert_eq!(element.crop().map(|crop| crop.top), Some(5000));
+        assert!(
+            Element::Text(TextBox::filling(SlideSize::STANDARD, ""))
+                .crop()
+                .is_none()
+        );
     }
 }

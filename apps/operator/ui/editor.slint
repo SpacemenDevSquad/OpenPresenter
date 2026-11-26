@@ -152,6 +152,31 @@ export global Editor {
     // A display capture shows the mouse pointer.
     in-out property <bool> live-pointer;
     callback set-live-pointer(bool);
+    // Cropping (ADR-0077): the CROP section's sides in percent (0 top,
+    // 1 bottom, 2 left, 3 right), the element in crop mode (-1 none), and
+    // in crop mode its whole picture, shown faintly around it (slide
+    // pixels, upright about its center, then turned).
+    in property <bool> crop-shown;
+    in-out property <string> crop-top-text;
+    in-out property <string> crop-bottom-text;
+    in-out property <string> crop-left-text;
+    in-out property <string> crop-right-text;
+    callback set-crop-text(int, string);
+    callback step-crop(int, int);
+    in property <int> cropping: -1;
+    // Crop mode on or off for an element (-1: the selected one).
+    callback toggle-crop(int);
+    callback stop-cropping();
+    // A crop handle of an element was dragged: which edges it cuts (1
+    // left, 2 right, 4 top, 8 bottom) and how far, along its sides.
+    callback crop-element(int, int, int, int);
+    in property <bool> has-crop-whole;
+    in property <image> crop-whole;
+    in property <float> crop-whole-x;
+    in property <float> crop-whole-y;
+    in property <float> crop-whole-width;
+    in property <float> crop-whole-height;
+    in property <float> crop-whole-rotation;
     // What the Delete button names for one element ("text box", "circle"…).
     in property <string> selected-name;
     // False when only circles are selected: they have no corners.
@@ -444,6 +469,34 @@ component Handle inherits Rectangle {
         pointer-event(event) => {
             root.shift = event.modifiers.shift;
             root.free = event.modifiers.control;
+            if (event.kind == PointerEventKind.up) {
+                root.released();
+            }
+        }
+    }
+}
+
+// A crop handle (ADR-0077): a dark bar on an edge or corner of an element
+// in crop mode. Reports how far it was dragged, in slide pixels.
+component CropHandle inherits Rectangle {
+    in property <float> scale;
+    in property <MouseCursor> cursor;
+    callback dragged(int, int);
+    callback released();
+    background: #18181C;
+    border-width: 1.5px;
+    border-color: white;
+    border-radius: 1px;
+    TouchArea {
+        mouse-cursor: root.cursor;
+        moved => {
+            if (self.pressed) {
+                root.dragged(
+                    Math.round((self.mouse-x - self.pressed-x) / 1px / root.scale),
+                    Math.round((self.mouse-y - self.pressed-y) / 1px / root.scale));
+            }
+        }
+        pointer-event(event) => {
             if (event.kind == PointerEventKind.up) {
                 root.released();
             }
@@ -1306,6 +1359,10 @@ export component SlideEditor inherits Rectangle {
                     Editor.select-all();
                     return accept;
                 }
+                if (event.text == Key.Escape && Editor.cropping >= 0) {
+                    Editor.stop-cropping();
+                    return accept;
+                }
                 if (event.text == Key.Escape) {
                     Editor.select-element(-1);
                     return accept;
@@ -1519,6 +1576,10 @@ export component SlideEditor inherits Rectangle {
                             double-clicked => {
                                 if (element.kind == 0) {
                                     Editor.start-typing(index);
+                                } else if (element.kind == 2 || element.kind == 4 || element.kind == 9 || element.kind == 11) {
+                                    // Pictures, videos and live pictures:
+                                    // crop mode (ADR-0077).
+                                    Editor.toggle-crop(index);
                                 }
                             }
                         }
@@ -1648,6 +1709,19 @@ export component SlideEditor inherits Rectangle {
 
                     }
 
+                    // Crop mode (ADR-0077): the whole picture, faintly, so the
+                    // part cut off shows around what is left.
+                    if Editor.cropping >= 0 && Editor.has-crop-whole: Image {
+                        x: Editor.crop-whole-x * canvas.scale * 1px;
+                        y: Editor.crop-whole-y * canvas.scale * 1px;
+                        width: Editor.crop-whole-width * canvas.scale * 1px;
+                        height: Editor.crop-whole-height * canvas.scale * 1px;
+                        source: Editor.crop-whole;
+                        image-fit: fill;
+                        opacity: 0.35;
+                        transform-rotation: Editor.crop-whole-rotation * 1deg;
+                    }
+
                     // The resize handles, over every element: one in front of
                     // the selected element doesn't hide them or take their
                     // clicks.
@@ -1659,7 +1733,67 @@ export component SlideEditor inherits Rectangle {
                         // Turned with the element (ADR-0060): each handle
                         // then works along the element's own sides.
                         transform-rotation: element.rotation * 1deg;
-                        if element.selected && Editor.selected-count == 1 && Editor.typing != index && element.kind != 5 && element.kind != 10: Rectangle {
+                        // In crop mode, crop handles: each cuts from the edges
+                        // it sits on (1 left, 2 right, 4 top, 8 bottom).
+                        if element.selected && Editor.cropping == index: Rectangle {
+                            CropHandle {
+                                x: -4px; y: -4px; width: 14px; height: 14px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nwse-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 5, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: parent.width / 2 - 10px; y: -4px; width: 20px; height: 7px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ns-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 4, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: parent.width - 10px; y: -4px; width: 14px; height: 14px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nesw-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 6, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: parent.width - 3px; y: parent.height / 2 - 10px; width: 7px; height: 20px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ew-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 2, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: parent.width - 10px; y: parent.height - 10px; width: 14px; height: 14px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nwse-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 10, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: parent.width / 2 - 10px; y: parent.height - 3px; width: 20px; height: 7px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ns-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 8, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: -4px; y: parent.height - 10px; width: 14px; height: 14px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nesw-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 9, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: -4px; y: parent.height / 2 - 10px; width: 7px; height: 20px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ew-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 1, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                        }
+                        if element.selected && Editor.selected-count == 1 && Editor.typing != index && Editor.cropping != index && element.kind != 5 && element.kind != 10: Rectangle {
                             // The turn handle, on a stem above the top edge.
                             Rectangle {
                                 x: parent.width / 2 - 0.75px;
@@ -2676,6 +2810,52 @@ export component SlideEditor inherits Rectangle {
                                         apply(text) => { Editor.set-element-size-text(1, text); }
                                         step(step) => { Editor.step-element-size(1, step); }
                                     }
+                                }
+                            }
+                        }
+
+                        // ----- crop (pictures, videos, live pictures; ADR-0077) -----
+                        if Editor.crop-shown: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "CROP";
+                                FieldRow {
+                                    label: "Top (%)";
+                                    NumberField {
+                                        text <=> Editor.crop-top-text;
+                                        apply(text) => { Editor.set-crop-text(0, text); }
+                                        step(step) => { Editor.step-crop(0, step); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Bottom (%)";
+                                    NumberField {
+                                        text <=> Editor.crop-bottom-text;
+                                        apply(text) => { Editor.set-crop-text(1, text); }
+                                        step(step) => { Editor.step-crop(1, step); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Left (%)";
+                                    NumberField {
+                                        text <=> Editor.crop-left-text;
+                                        apply(text) => { Editor.set-crop-text(2, text); }
+                                        step(step) => { Editor.step-crop(2, step); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Right (%)";
+                                    NumberField {
+                                        text <=> Editor.crop-right-text;
+                                        apply(text) => { Editor.set-crop-text(3, text); }
+                                        step(step) => { Editor.step-crop(3, step); }
+                                    }
+                                }
+                                ThemeButton {
+                                    text: Editor.cropping >= 0 ? "Done" : "Crop";
+                                    primary: Editor.cropping >= 0;
+                                    enabled: Editor.selected-count == 1;
+                                    clicked => { Editor.toggle-crop(-1); }
                                 }
                             }
                         }

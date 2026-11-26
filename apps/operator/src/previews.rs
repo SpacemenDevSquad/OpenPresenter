@@ -46,6 +46,12 @@ pub enum Purpose {
         /// The design's place in the list.
         index: usize,
     },
+    /// The editor's element in crop mode drawn whole (ADR-0077), its
+    /// only element: shown faintly around the cropped one.
+    CropWhole {
+        /// The drawing's number (older ones are ignored).
+        serial: u64,
+    },
     /// One element of the editor's slide drawn alone (transparent around
     /// it), which the editor moves while the element is dragged.
     Sprite {
@@ -128,6 +134,13 @@ impl Previews {
                         continue;
                     }
                     let drawn = match job.purpose {
+                        Purpose::CropWhole { .. } => match job.slide.elements.first() {
+                            Some(element) => {
+                                renderer.set_show_audio(false);
+                                renderer.render_element(element, job.width, job.height)
+                            }
+                            None => continue,
+                        },
                         Purpose::Sprite { index, .. } => match job.slide.elements.get(index) {
                             Some(element) => {
                                 // A dragged sound shows its icon (ADR-0055).
@@ -212,7 +225,7 @@ impl Queues {
             Purpose::Thumbnail { .. } | Purpose::Design { .. } | Purpose::ImportPreview { .. } => {
                 self.thumbnails.push_back(job)
             }
-            Purpose::Sprite { .. } => self.sprites.push_back(job),
+            Purpose::Sprite { .. } | Purpose::CropWhole { .. } => self.sprites.push_back(job),
         }
     }
 

@@ -79,6 +79,8 @@
 //!   ADR-0073).
 //! - 30: Phase 11. A live input is a camera, a sound input or a display
 //!   (`model::LiveInputBox`, ADR-0076).
+//! - 31: Phase 11. Pictures, videos and live pictures can be cropped
+//!   (`model::Crop`, ADR-0077).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -90,7 +92,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 30;
+pub const PROTOCOL_VERSION: u32 = 31;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
