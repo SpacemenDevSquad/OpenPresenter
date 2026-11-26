@@ -846,7 +846,11 @@ component PaletteBlock inherits Rectangle {
     // the palette a display's box isn't shown, so those blocks are
     // measured a little narrow; close enough for selecting and panning.)
     init => { Macros.block-width(root.kind, shape.width / 1px); }
+    // Placed at the corner: unplaced, it would be centered at full size
+    // in the 80% space, shifting each block left by a tenth of its width.
     shape := BlockShape {
+        x: 0;
+        y: 0;
         kind: root.kind;
         in-palette: true;
         value: Macros.default-value(root.kind);
