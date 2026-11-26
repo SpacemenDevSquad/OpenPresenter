@@ -20,6 +20,14 @@ pub(super) const CLEAR_DISPLAY: i32 = 5;
 pub(super) const CLEAR: i32 = 6;
 pub(super) const WAIT: i32 = 7;
 pub(super) const REPEAT: i32 = 8;
+pub(super) const END_MACRO: i32 = 9;
+pub(super) const START_MACRO: i32 = 10;
+pub(super) const START_MACRO_AND_WAIT: i32 = 11;
+pub(super) const SHOW_PROP_ON: i32 = 12;
+pub(super) const SHOW_PROP: i32 = 13;
+pub(super) const HIDE_PROP_FROM: i32 = 14;
+pub(super) const HIDE_PROP: i32 = 15;
+pub(super) const HIDE_ALL_PROPS: i32 = 16;
 
 /// A block's height, without the tab under it.
 const BLOCK_HEIGHT: f32 = 48.0;
@@ -40,26 +48,42 @@ fn is_hat(kind: i32) -> bool {
     kind == WHEN_MACRO_RUNS
 }
 
-/// What a block holds besides its kind: a count, a time or a display.
+/// What a block holds in one of its two places besides its words: a
+/// count, a time, or a display, macro or prop chosen from a menu.
 #[derive(Debug, Clone, PartialEq)]
-enum Value {
+pub(super) enum Value {
     None,
     /// Slides or times.
     Count(u32),
     /// Tenths of a second.
     Tenths(u32),
-    /// A display's label.
+    /// A display's label (empty: none chosen).
     Display(String),
+    /// A macro's id (ADR-0069).
+    Macro(Option<i64>),
+    /// A prop's id (ADR-0069).
+    Prop(Option<i64>),
 }
 
-/// A block of `kind` as it comes out of the palette.
-fn default_value(kind: i32) -> Value {
+/// What a menu chooses: a macro or a prop (shown by name).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Choice {
+    Macro,
+    Prop,
+}
+
+/// What a block of `kind` holds as it comes out of the palette, in its
+/// two places.
+fn default_value(kind: i32) -> [Value; 2] {
     match kind {
-        FORWARD | BACK => Value::Count(1),
-        REPEAT => Value::Count(3),
-        WAIT => Value::Tenths(10),
-        BLACK_DISPLAY | CLEAR_DISPLAY => Value::Display(String::new()),
-        _ => Value::None,
+        FORWARD | BACK => [Value::Count(1), Value::None],
+        REPEAT => [Value::Count(3), Value::None],
+        WAIT => [Value::Tenths(10), Value::None],
+        BLACK_DISPLAY | CLEAR_DISPLAY => [Value::Display(String::new()), Value::None],
+        START_MACRO | START_MACRO_AND_WAIT => [Value::Macro(None), Value::None],
+        SHOW_PROP_ON | HIDE_PROP_FROM => [Value::Prop(None), Value::Display(String::new())],
+        SHOW_PROP | HIDE_PROP => [Value::Prop(None), Value::None],
+        _ => [Value::None, Value::None],
     }
 }
 
@@ -105,8 +129,10 @@ pub(super) struct Place {
     pub shown: bool,
     pub dragged: bool,
     pub selected: bool,
-    /// Its value as the block shows it ("" for none, or no display yet).
+    /// Its values as the block shows them ("" for none, or nothing
+    /// chosen yet).
     pub value: String,
+    pub value2: String,
     /// A "repeat" block's body height (0 for others).
     pub body_height: f32,
 }
@@ -118,7 +144,7 @@ pub(super) struct Canvas {
     /// never reused: a deleted block keeps its place, so the window's rows
     /// stay put while dragging.
     kinds: Vec<i32>,
-    values: Vec<Value>,
+    values: Vec<[Value; 2]>,
     bodies: Vec<Vec<usize>>,
     deleted: Vec<bool>,
     pub(super) stacks: Vec<Stack>,
@@ -181,19 +207,40 @@ impl Canvas {
 
     /// Adds `block` (and its body) as new blocks. Returns its id.
     fn add_block(&mut self, block: &Block) -> usize {
-        let (kind, value) = match block {
-            Block::WhenMacroRuns => (WHEN_MACRO_RUNS, Value::None),
-            Block::Forward { slides } => (FORWARD, Value::Count(*slides)),
-            Block::Back { slides } => (BACK, Value::Count(*slides)),
-            Block::BlackDisplay { display } => (BLACK_DISPLAY, Value::Display(display.clone())),
-            Block::Black => (BLACK, Value::None),
-            Block::ClearDisplay { display } => (CLEAR_DISPLAY, Value::Display(display.clone())),
-            Block::Clear => (CLEAR, Value::None),
-            Block::Wait { tenths } => (WAIT, Value::Tenths(*tenths)),
-            Block::Repeat { times, .. } => (REPEAT, Value::Count(*times)),
+        let one = |value: Value| [value, Value::None];
+        let (kind, values) = match block {
+            Block::WhenMacroRuns => (WHEN_MACRO_RUNS, one(Value::None)),
+            Block::Forward { slides } => (FORWARD, one(Value::Count(*slides))),
+            Block::Back { slides } => (BACK, one(Value::Count(*slides))),
+            Block::BlackDisplay { display } => {
+                (BLACK_DISPLAY, one(Value::Display(display.clone())))
+            }
+            Block::Black => (BLACK, one(Value::None)),
+            Block::ClearDisplay { display } => {
+                (CLEAR_DISPLAY, one(Value::Display(display.clone())))
+            }
+            Block::Clear => (CLEAR, one(Value::None)),
+            Block::Wait { tenths } => (WAIT, one(Value::Tenths(*tenths))),
+            Block::Repeat { times, .. } => (REPEAT, one(Value::Count(*times))),
+            Block::EndMacro => (END_MACRO, one(Value::None)),
+            Block::StartMacro { macro_id } => (START_MACRO, one(Value::Macro(*macro_id))),
+            Block::StartMacroAndWait { macro_id } => {
+                (START_MACRO_AND_WAIT, one(Value::Macro(*macro_id)))
+            }
+            Block::ShowPropOn { prop, display } => (
+                SHOW_PROP_ON,
+                [Value::Prop(*prop), Value::Display(display.clone())],
+            ),
+            Block::ShowProp { prop } => (SHOW_PROP, one(Value::Prop(*prop))),
+            Block::HidePropFrom { prop, display } => (
+                HIDE_PROP_FROM,
+                [Value::Prop(*prop), Value::Display(display.clone())],
+            ),
+            Block::HideProp { prop } => (HIDE_PROP, one(Value::Prop(*prop))),
+            Block::HideAllProps => (HIDE_ALL_PROPS, one(Value::None)),
         };
         let id = self.add(kind);
-        self.values[id] = value;
+        self.values[id] = values;
         if let Block::Repeat { body, .. } = block {
             self.bodies[id] = body.iter().map(|inner| self.add_block(inner)).collect();
         }
@@ -202,13 +249,18 @@ impl Canvas {
 
     /// Block `id` (and its body) as a macro keeps it.
     fn to_block(&self, id: usize) -> Block {
-        let count = || match self.values[id] {
+        let count = || match self.values[id][0] {
             Value::Count(count) => count,
             _ => 1,
         };
-        let display = || match &self.values[id] {
+        let display_in = |slot: usize| match &self.values[id][slot] {
             Value::Display(display) => display.clone(),
             _ => String::new(),
+        };
+        let display = || display_in(0);
+        let chosen = || match self.values[id][0] {
+            Value::Macro(chosen) | Value::Prop(chosen) => chosen,
+            _ => None,
         };
         match self.kinds[id] {
             FORWARD => Block::Forward { slides: count() },
@@ -218,7 +270,7 @@ impl Canvas {
             CLEAR_DISPLAY => Block::ClearDisplay { display: display() },
             CLEAR => Block::Clear,
             WAIT => Block::Wait {
-                tenths: match self.values[id] {
+                tenths: match self.values[id][0] {
                     Value::Tenths(tenths) => tenths,
                     _ => 10,
                 },
@@ -230,6 +282,20 @@ impl Canvas {
                     .map(|inner| self.to_block(*inner))
                     .collect(),
             },
+            END_MACRO => Block::EndMacro,
+            START_MACRO => Block::StartMacro { macro_id: chosen() },
+            START_MACRO_AND_WAIT => Block::StartMacroAndWait { macro_id: chosen() },
+            SHOW_PROP_ON => Block::ShowPropOn {
+                prop: chosen(),
+                display: display_in(1),
+            },
+            SHOW_PROP => Block::ShowProp { prop: chosen() },
+            HIDE_PROP_FROM => Block::HidePropFrom {
+                prop: chosen(),
+                display: display_in(1),
+            },
+            HIDE_PROP => Block::HideProp { prop: chosen() },
+            HIDE_ALL_PROPS => Block::HideAllProps,
             _ => Block::WhenMacroRuns,
         }
     }
@@ -350,7 +416,14 @@ impl Canvas {
     }
 
     /// Where every block is drawn, by id.
+    #[cfg(test)]
     pub(super) fn places(&self) -> Vec<Place> {
+        self.places_named(&|_, id| id.to_string())
+    }
+
+    /// Where every block is drawn, by id, with chosen macros and props
+    /// shown by name (`name_of`).
+    pub(super) fn places_named(&self, name_of: &dyn Fn(Choice, i64) -> String) -> Vec<Place> {
         self.corners()
             .into_iter()
             .enumerate()
@@ -363,7 +436,8 @@ impl Canvas {
                     shown: corner.is_some() && !self.deleted[id],
                     dragged,
                     selected: self.selected.contains(&id),
-                    value: self.value_text(id),
+                    value: self.value_text(id, 0, name_of),
+                    value2: self.value_text(id, 1, name_of),
                     body_height: if self.kinds[id] == REPEAT {
                         self.body_height(id)
                     } else {
@@ -374,14 +448,22 @@ impl Canvas {
             .collect()
     }
 
-    /// Block `id`'s value as it shows it: "3", "0.5", a display's label, or
-    /// "" (no value, or no display chosen yet).
-    fn value_text(&self, id: usize) -> String {
-        match &self.values[id] {
-            Value::None => String::new(),
+    /// Block `id`'s value in place `slot` as it shows it: "3", "0.5", a
+    /// display's label, a macro's or prop's name, or "" (no value, or
+    /// nothing chosen yet).
+    fn value_text(
+        &self,
+        id: usize,
+        slot: usize,
+        name_of: &dyn Fn(Choice, i64) -> String,
+    ) -> String {
+        match &self.values[id][slot] {
+            Value::None | Value::Macro(None) | Value::Prop(None) => String::new(),
             Value::Count(count) => count.to_string(),
             Value::Tenths(tenths) => tenths_text(*tenths),
             Value::Display(display) => display.clone(),
+            Value::Macro(Some(chosen)) => name_of(Choice::Macro, *chosen),
+            Value::Prop(Some(chosen)) => name_of(Choice::Prop, *chosen),
         }
     }
 
@@ -686,7 +768,7 @@ impl Canvas {
     /// 999), or seconds to one decimal (0.1 to 3600). Something that isn't
     /// a number keeps the old value. Returns whether it changed.
     pub(super) fn set_value(&mut self, id: usize, text: &str) -> bool {
-        let Some(old) = self.values.get(id).cloned() else {
+        let Some(old) = self.values.get(id).map(|values| values[0].clone()) else {
             return false;
         };
         let new = match old {
@@ -702,22 +784,40 @@ impl Canvas {
                 ),
                 _ => old.clone(),
             },
-            Value::None | Value::Display(_) => old.clone(),
+            Value::None | Value::Display(_) | Value::Macro(_) | Value::Prop(_) => old.clone(),
         };
-        self.values[id] = new.clone();
+        self.values[id][0] = new.clone();
         new != old
     }
 
-    /// Display `display` was chosen in block `id`. Returns whether it
-    /// changed.
-    pub(super) fn set_display(&mut self, id: usize, display: &str) -> bool {
-        match self.values.get_mut(id) {
-            Some(Value::Display(old)) if old != display => {
-                *old = display.to_string();
-                true
-            }
-            _ => false,
+    /// What block `id` chooses in place `slot` from a menu: a display
+    /// (`None` here), a macro or a prop; `None` outside, if it chooses
+    /// nothing there.
+    pub(super) fn menu_of(&self, id: usize, slot: usize) -> Option<Option<Choice>> {
+        match self.values.get(id)?.get(slot)? {
+            Value::Display(_) => Some(None),
+            Value::Macro(_) => Some(Some(Choice::Macro)),
+            Value::Prop(_) => Some(Some(Choice::Prop)),
+            _ => None,
         }
+    }
+
+    /// `chosen` was picked from block `id`'s menu in place `slot` (of the
+    /// same kind as what is there). Returns whether it changed.
+    pub(super) fn set_choice(&mut self, id: usize, slot: usize, chosen: Value) -> bool {
+        let Some(old) = self
+            .values
+            .get_mut(id)
+            .and_then(|values| values.get_mut(slot))
+        else {
+            return false;
+        };
+        let same_kind = std::mem::discriminant(old) == std::mem::discriminant(&chosen);
+        if !same_kind || *old == chosen {
+            return false;
+        }
+        *old = chosen;
+        true
     }
 
     /// Where the grabbed blocks would snap on, as their first block drawn
@@ -911,16 +1011,20 @@ mod tests {
         let wait = canvas.add(WAIT);
         let black = canvas.add(BLACK_DISPLAY);
         assert!(canvas.set_value(forward, "4"));
-        assert_eq!(canvas.value_text(forward), "4");
+        assert_eq!(canvas.places()[forward].value, "4");
         canvas.set_value(forward, "0");
-        assert_eq!(canvas.value_text(forward), "1", "at least one slide");
+        assert_eq!(canvas.places()[forward].value, "1", "at least one slide");
         assert!(!canvas.set_value(forward, "lots"), "not a number: kept");
-        assert_eq!(canvas.value_text(wait), "1", "a second to start with");
+        assert_eq!(canvas.places()[wait].value, "1", "a second to start with");
         canvas.set_value(wait, "2.54");
-        assert_eq!(canvas.value_text(wait), "2.5", "to a tenth");
+        assert_eq!(canvas.places()[wait].value, "2.5", "to a tenth");
         canvas.set_value(wait, "0");
-        assert_eq!(canvas.value_text(wait), "0.1");
-        assert!(canvas.set_display(black, "SHARP DLP PJ"));
+        assert_eq!(canvas.places()[wait].value, "0.1");
+        assert!(canvas.set_choice(black, 0, Value::Display("SHARP DLP PJ".into())));
+        assert!(
+            !canvas.set_choice(black, 0, Value::Prop(Some(1))),
+            "not a prop place"
+        );
         assert_eq!(
             canvas.to_block(black),
             Block::BlackDisplay {
@@ -1007,6 +1111,40 @@ mod tests {
         canvas.drop(false);
         assert_eq!(canvas.bounds(), Some((100.0, 100.0, 700.0, 548.0)));
         assert_eq!(Canvas::default().bounds(), None);
+    }
+
+    #[test]
+    fn prop_and_macro_blocks_keep_what_was_chosen() {
+        let mut canvas = Canvas::default();
+        let overlay = canvas.add(SHOW_PROP_ON);
+        assert_eq!(canvas.menu_of(overlay, 0), Some(Some(Choice::Prop)));
+        assert_eq!(canvas.menu_of(overlay, 1), Some(None), "a display");
+        canvas.set_choice(overlay, 0, Value::Prop(Some(7)));
+        canvas.set_choice(overlay, 1, Value::Display("Front".into()));
+        let start = canvas.add(START_MACRO_AND_WAIT);
+        canvas.set_choice(start, 0, Value::Macro(Some(3)));
+        assert_eq!(
+            canvas.to_block(overlay),
+            Block::ShowPropOn {
+                prop: Some(7),
+                display: "Front".into()
+            }
+        );
+        assert_eq!(
+            canvas.to_block(start),
+            Block::StartMacroAndWait { macro_id: Some(3) }
+        );
+        let names = canvas.places_named(&|choice, id| format!("{choice:?} {id}"));
+        assert_eq!(
+            (names[0].value.as_str(), names[0].value2.as_str()),
+            ("Prop 7", "Front")
+        );
+        assert_eq!(names[1].value, "Macro 3");
+        // Read back, every block comes out as it went in.
+        let block = canvas.to_block(overlay);
+        let mut again = Canvas::default();
+        let id = again.add_block(&block);
+        assert_eq!(again.to_block(id), block);
     }
 
     #[test]

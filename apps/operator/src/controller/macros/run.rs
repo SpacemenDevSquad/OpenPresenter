@@ -19,6 +19,24 @@ pub(super) enum Action {
     Clear(Option<String>),
     /// Waits this long before the next action.
     Wait(Duration),
+    /// Stops this run of the macro, every stack of it (ADR-0069).
+    End,
+    /// Starts another macro (`None`: none chosen), and with `wait` waits
+    /// for it to finish.
+    StartMacro { macro_id: Option<i64>, wait: bool },
+    /// Lays a prop (`None`: none chosen) over one display (by label) or
+    /// every display.
+    ShowProp {
+        prop: Option<i64>,
+        display: Option<String>,
+    },
+    /// Takes a prop off one display or every display.
+    HideProp {
+        prop: Option<i64>,
+        display: Option<String>,
+    },
+    /// Takes every prop off every display.
+    HideAllProps,
 }
 
 /// A list of blocks being run: the blocks, the next one, and how many
@@ -80,6 +98,32 @@ impl Runner {
                 Block::Black => Action::Black(None),
                 Block::ClearDisplay { display } => Action::Clear(Some(display)),
                 Block::Clear => Action::Clear(None),
+                Block::EndMacro => Action::End,
+                Block::StartMacro { macro_id } => Action::StartMacro {
+                    macro_id,
+                    wait: false,
+                },
+                Block::StartMacroAndWait { macro_id } => Action::StartMacro {
+                    macro_id,
+                    wait: true,
+                },
+                Block::ShowPropOn { prop, display } => Action::ShowProp {
+                    prop,
+                    display: Some(display),
+                },
+                Block::ShowProp { prop } => Action::ShowProp {
+                    prop,
+                    display: None,
+                },
+                Block::HidePropFrom { prop, display } => Action::HideProp {
+                    prop,
+                    display: Some(display),
+                },
+                Block::HideProp { prop } => Action::HideProp {
+                    prop,
+                    display: None,
+                },
+                Block::HideAllProps => Action::HideAllProps,
                 Block::Wait { tenths } => {
                     Action::Wait(Duration::from_millis(u64::from(tenths) * 100))
                 }
@@ -163,6 +207,38 @@ mod tests {
                 body: Vec::new()
             }]),
             Vec::new()
+        );
+    }
+
+    #[test]
+    fn prop_and_macro_blocks_hand_out_their_actions() {
+        assert_eq!(
+            actions(vec![
+                Block::StartMacroAndWait { macro_id: Some(4) },
+                Block::ShowPropOn {
+                    prop: Some(2),
+                    display: "Front".into()
+                },
+                Block::HideProp { prop: Some(2) },
+                Block::HideAllProps,
+                Block::EndMacro,
+            ]),
+            vec![
+                Action::StartMacro {
+                    macro_id: Some(4),
+                    wait: true
+                },
+                Action::ShowProp {
+                    prop: Some(2),
+                    display: Some("Front".into())
+                },
+                Action::HideProp {
+                    prop: Some(2),
+                    display: None
+                },
+                Action::HideAllProps,
+                Action::End,
+            ]
         );
     }
 

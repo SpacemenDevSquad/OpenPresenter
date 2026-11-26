@@ -496,6 +496,10 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
    - The blocks: When this macro runs; forward X slides; back X slides; black screen (on display X); clear screen (on display X); Wait X seconds; repeat X times (holding blocks inside it). Each has a tooltip.
    - Values are typed into blocks, and displays chosen from a menu. Control is now Logic.
    - Protocol 24 (black on one display), database schema 19 (old sample blocks cleared).
+6. **Props on screen and macro control** — built (ADR-0069), being tried by the owner:
+   - Blocks put props on screen and take them off, on one display or all. Props fade on and off over their own fade time (the new Fade (s) field in the Overlays tab, 0.5 s by default), stay through slide changes, and hide while their display is black.
+   - "end macro", "start macro X", and "start macro X and wait for finish": macros started by blocks run on their own, alongside any run from a pinned button.
+   - The palette is wider, folds to a strip, and shows its blocks at 80%. Block spacing is even. Protocol 25, database schema 20.
 
 **Done when**
 - [ ] Criteria agreed with the owner at the start of the phase

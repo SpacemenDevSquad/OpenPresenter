@@ -2531,6 +2531,47 @@ pub enum Block {
         /// The blocks inside, top to bottom.
         body: Vec<Block>,
     },
+    /// "end macro" (ADR-0069): stops this run of the macro at once, every
+    /// one of its stacks.
+    EndMacro,
+    /// "start macro X": starts another macro (by its id in the library),
+    /// which runs on its own; this one carries on at once.
+    StartMacro {
+        /// Which macro; `None` until one is chosen.
+        macro_id: Option<i64>,
+    },
+    /// "start macro X and wait for finish": starts another macro and
+    /// carries on when it is done.
+    StartMacroAndWait {
+        /// Which macro; `None` until one is chosen.
+        macro_id: Option<i64>,
+    },
+    /// "overlay prop X on display X": lays a prop over one display.
+    ShowPropOn {
+        /// Which prop (its id in the library); `None` until chosen.
+        prop: Option<i64>,
+        /// The display's label; empty until chosen.
+        display: String,
+    },
+    /// "overlay prop X": lays a prop over every display.
+    ShowProp {
+        /// Which prop; `None` until chosen.
+        prop: Option<i64>,
+    },
+    /// "remove prop X from display X": takes a prop off one display.
+    HidePropFrom {
+        /// Which prop; `None` until chosen.
+        prop: Option<i64>,
+        /// The display's label; empty until chosen.
+        display: String,
+    },
+    /// "remove prop X": takes a prop off every display.
+    HideProp {
+        /// Which prop; `None` until chosen.
+        prop: Option<i64>,
+    },
+    /// "remove all props": takes every prop off every display.
+    HideAllProps,
 }
 
 /// The title for a duplicate of `title`: `Title [1]`, or the next number

@@ -15,8 +15,8 @@ mod run;
 use super::Controller;
 use super::library::Pending;
 use crate::ui::{MacroBlock, MacroEntry, Macros};
-use canvas::{Canvas, CopiedBlocks};
-use database::MacroId;
+use canvas::{Canvas, Choice, CopiedBlocks, Value};
+use database::{DesignKind, MacroId};
 use model::{Macro, MacroSymbol};
 use protocol::Command;
 use run::{Action, Runner};
@@ -35,12 +35,24 @@ const SHORTEST_LIGHT: Duration = Duration::from_millis(400);
 /// A running macro: its stacks being run (each with the timer of the
 /// "Wait" it is in, if any), and when it started.
 struct Running {
-    id: MacroId,
+    /// Which run (a macro can run more than once at the same time).
+    run: u64,
+    macro_id: MacroId,
+    /// Started from its pinned button (lit, and not started again from
+    /// there until done); otherwise by a block.
+    from_pin: bool,
     started: Instant,
     stacks: Vec<(Option<Runner>, slint::Timer)>,
     /// Keeps it lit until [`SHORTEST_LIGHT`] has passed, once done.
     linger: slint::Timer,
+    /// A run's stack waiting for this one to finish ("start macro X and
+    /// wait for finish").
+    notify: Option<(u64, usize)>,
 }
+
+/// The most macro runs at once: a macro that starts itself stops here
+/// rather than forever.
+const MOST_RUNS: usize = 32;
 
 /// A macro as the list shows it.
 #[derive(Debug, Clone)]
@@ -83,8 +95,12 @@ pub(super) struct MacrosState {
     /// Blocks copied with ⌘C, and how many times they were pasted since.
     clipboard: Option<CopiedBlocks>,
     pastes: u32,
-    /// The macros running now.
+    /// The macros running now, and the last run's number.
     running: Vec<Running>,
+    next_run: u64,
+    /// The props the prop blocks offer (ADR-0069): id and name, read when
+    /// the tab opens.
+    props: Vec<(database::DesignId, String)>,
 }
 
 impl Controller {
@@ -126,6 +142,7 @@ impl Controller {
             let first = self.macros.list.first().map(|entry| entry.id);
             self.open_macro(first);
         }
+        self.show_macro_choices();
         self.show_macro_list();
         self.show_macro_canvas();
     }
@@ -435,11 +452,52 @@ impl Controller {
         }
     }
 
-    /// Display `display` was chosen in block `id`.
-    pub fn macros_set_display(&mut self, id: usize, display: &str) {
-        if self.macros.canvas.set_display(id, display) {
+    /// Something was chosen from block `id`'s menu in place `slot`: entry
+    /// `index` of the displays, macros or props it offers.
+    pub fn macros_choose(&mut self, id: usize, slot: usize, index: usize) {
+        let chosen = match self.macros.canvas.menu_of(id, slot) {
+            Some(None) => self
+                .displays
+                .iter()
+                .filter(|display| display.added)
+                .nth(index)
+                .map(|display| Value::Display(display.label.clone())),
+            Some(Some(Choice::Macro)) => self
+                .macros
+                .list
+                .get(index)
+                .map(|entry| Value::Macro(Some(entry.id))),
+            Some(Some(Choice::Prop)) => self
+                .macros
+                .props
+                .get(index)
+                .map(|(prop, _)| Value::Prop(Some(*prop))),
+            None => None,
+        };
+        if let Some(chosen) = chosen
+            && self.macros.canvas.set_choice(id, slot, chosen)
+        {
             self.show_macro_canvas();
             self.save_canvas();
+        }
+    }
+
+    /// The props the prop blocks offer, and the macros the start blocks
+    /// offer.
+    fn show_macro_choices(&mut self) {
+        self.macros.props = self
+            .database()
+            .and_then(|database| database.design_names(DesignKind::Prop).ok())
+            .unwrap_or_default();
+        if let Some(ui) = self.ui.upgrade() {
+            let macros = ui.global::<Macros>();
+            let props: Vec<SharedString> = self
+                .macros
+                .props
+                .iter()
+                .map(|(_, name)| name.as_str().into())
+                .collect();
+            macros.set_prop_names(ModelRc::new(VecModel::from(props)));
         }
     }
 
@@ -459,7 +517,9 @@ impl Controller {
     }
 
     /// A pinned macro was clicked (its place among the pinned ones): it
-    /// runs, unless it is running already.
+    /// runs, unless a run started from its pinned button is still going
+    /// (no double runs from a panicked double click). Runs started by
+    /// blocks don't count: they are separate.
     pub fn macros_run_pinned(&mut self, index: usize) {
         let Some(id) = self
             .macros
@@ -471,53 +531,109 @@ impl Controller {
         else {
             return;
         };
-        if self.macros.running.iter().any(|run| run.id == id) {
+        if self
+            .macros
+            .running
+            .iter()
+            .any(|run| run.macro_id == id && run.from_pin)
+        {
             return;
         }
-        let stacks = self
-            .read_macro(id)
-            .map(|found| found.stacks)
-            .unwrap_or_default();
-        let runners = run::runnable(&stacks);
+        self.start_run(id, true, None);
+    }
+
+    /// Starts a run of macro `id` (from its pinned button, or a block);
+    /// when it is done, stack `notify` of another run carries on. Returns
+    /// whether it started.
+    fn start_run(&mut self, id: MacroId, from_pin: bool, notify: Option<(u64, usize)>) -> bool {
+        if self.macros.running.len() >= MOST_RUNS {
+            tracing::warn!(
+                macro_id = id,
+                "too many macros running at once; not started"
+            );
+            return false;
+        }
+        let Some(found) = self.read_macro(id) else {
+            tracing::warn!(macro_id = id, "a macro to start isn't there");
+            return false;
+        };
+        let runners = run::runnable(&found.stacks);
+        self.macros.next_run += 1;
+        let run = self.macros.next_run;
         tracing::info!(macro_id = id, stacks = runners.len(), "running a macro");
         self.macros.running.push(Running {
-            id,
+            run,
+            macro_id: id,
+            from_pin,
             started: Instant::now(),
             stacks: runners
                 .into_iter()
                 .map(|blocks| (Some(Runner::new(blocks)), slint::Timer::default()))
                 .collect(),
             linger: slint::Timer::default(),
+            notify,
         });
         self.show_macro_list();
-        let count = self.macros.running.last().map_or(0, |run| run.stacks.len());
+        let count = self
+            .macros
+            .running
+            .last()
+            .map_or(0, |found| found.stacks.len());
         for stack in 0..count {
-            self.continue_macro(id, stack);
+            self.continue_macro(run, stack);
         }
-        self.finish_macro_if_done(id);
+        self.finish_macro_if_done(run);
+        true
     }
 
-    /// Carries on running stack `stack` of running macro `id` until it
-    /// waits or is done.
-    fn continue_macro(&mut self, id: MacroId, stack: usize) {
+    /// Carries on running stack `stack` of run `run` until it waits (a
+    /// "Wait" block, or a macro it waits for) or is done.
+    fn continue_macro(&mut self, run: u64, stack: usize) {
         loop {
-            let Some(run) = self.macros.running.iter_mut().find(|run| run.id == id) else {
+            let Some(running) = self
+                .macros
+                .running
+                .iter_mut()
+                .find(|found| found.run == run)
+            else {
                 return;
             };
-            let Some((Some(runner), timer)) = run.stacks.get_mut(stack) else {
+            let Some((Some(runner), timer)) = running.stacks.get_mut(stack) else {
                 return;
             };
             let Some(action) = runner.next_action() else {
-                run.stacks[stack].0 = None;
-                self.finish_macro_if_done(id);
+                running.stacks[stack].0 = None;
+                self.finish_macro_if_done(run);
                 return;
             };
             match action {
                 Action::Wait(duration) => {
                     timer.start(slint::TimerMode::SingleShot, duration, move || {
-                        crate::with_controller(|controller| controller.continue_macro(id, stack));
+                        crate::with_controller(|controller| controller.continue_macro(run, stack));
                     });
                     return;
+                }
+                Action::End => {
+                    // Every stack of this run stops (and its waits).
+                    for (runner, timer) in &mut running.stacks {
+                        *runner = None;
+                        timer.stop();
+                    }
+                    self.finish_macro_if_done(run);
+                    return;
+                }
+                Action::StartMacro { macro_id: None, .. } => {
+                    tracing::warn!("a start macro block has no macro chosen");
+                }
+                Action::StartMacro {
+                    macro_id: Some(id),
+                    wait,
+                } => {
+                    let notify = wait.then_some((run, stack));
+                    // Waiting: this stack carries on when that run is done.
+                    if self.start_run(id, false, notify) && wait {
+                        return;
+                    }
                 }
                 other => self.perform(other),
             }
@@ -550,38 +666,83 @@ impl Controller {
                 self.link
                     .send(Command::SetDisplayBlack { display, on: false });
             }
-            Action::Wait(_) => {}
+            Action::ShowProp { prop: None, .. } | Action::HideProp { prop: None, .. } => {
+                tracing::warn!("a prop block has no prop chosen");
+            }
+            Action::ShowProp { display, .. } | Action::HideProp { display, .. }
+                if display.as_deref() == Some("") =>
+            {
+                tracing::warn!("a prop block has no display chosen");
+            }
+            Action::ShowProp {
+                prop: Some(prop),
+                display,
+            } => {
+                let design = self.database().and_then(|database| {
+                    database
+                        .designs(DesignKind::Prop)
+                        .ok()?
+                        .into_iter()
+                        .find(|(id, _)| *id == prop)
+                        .map(|(_, design)| design)
+                });
+                match design {
+                    Some(design) => self.link.send(Command::ShowProp {
+                        prop,
+                        design: Box::new(design),
+                        display,
+                    }),
+                    None => tracing::warn!(prop, "a prop to show isn't there"),
+                }
+            }
+            Action::HideProp {
+                prop: Some(prop),
+                display,
+            } => self.link.send(Command::HideProp { prop, display }),
+            Action::HideAllProps => self.link.send(Command::HideAllProps),
+            Action::Wait(_) | Action::End | Action::StartMacro { .. } => {}
         }
     }
 
-    /// Once every stack of running macro `id` is done (and it has been lit
-    /// long enough to see), it stops being lit and can run again.
-    fn finish_macro_if_done(&mut self, id: MacroId) {
-        let Some(index) = self.macros.running.iter().position(|run| run.id == id) else {
+    /// Once every stack of run `run` is done it ends: a run from a pinned
+    /// button stays lit until it has been lit long enough to see. A run
+    /// that was waited for lets its waiting stack carry on.
+    fn finish_macro_if_done(&mut self, run: u64) {
+        let Some(running) = self.macros.running.iter().find(|found| found.run == run) else {
             return;
         };
-        let run = &self.macros.running[index];
-        if run.stacks.iter().any(|(runner, _)| runner.is_some()) {
+        if running.stacks.iter().any(|(runner, _)| runner.is_some()) {
             return;
         }
-        let lit = run.started.elapsed();
-        if lit < SHORTEST_LIGHT {
-            run.linger.start(
+        let lit = running.started.elapsed();
+        if running.from_pin && lit < SHORTEST_LIGHT {
+            running.linger.start(
                 slint::TimerMode::SingleShot,
                 SHORTEST_LIGHT - lit,
                 move || {
-                    crate::with_controller(|controller| controller.stop_macro(id));
+                    crate::with_controller(|controller| controller.stop_macro(run));
                 },
             );
             return;
         }
-        self.stop_macro(id);
+        self.stop_macro(run);
     }
 
-    /// Running macro `id` is done.
-    fn stop_macro(&mut self, id: MacroId) {
-        self.macros.running.retain(|run| run.id != id);
+    /// Run `run` is done.
+    fn stop_macro(&mut self, run: u64) {
+        let Some(index) = self
+            .macros
+            .running
+            .iter()
+            .position(|found| found.run == run)
+        else {
+            return;
+        };
+        let done = self.macros.running.remove(index);
         self.show_macro_list();
+        if let Some((waiting, stack)) = done.notify {
+            self.continue_macro(waiting, stack);
+        }
     }
 
     /// Saves the open macro's blocks.
@@ -687,7 +848,13 @@ impl Controller {
             return;
         };
         let macros = ui.global::<Macros>();
-        let running = |id: MacroId| self.macros.running.iter().any(|run| run.id == id);
+        // Lit while a run from its pinned button goes.
+        let running = |id: MacroId| {
+            self.macros
+                .running
+                .iter()
+                .any(|run| run.macro_id == id && run.from_pin)
+        };
         let row = |entry: &Entry| MacroEntry {
             name: entry.name.as_str().into(),
             symbol: entry.symbol.index() as i32,
@@ -720,8 +887,24 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
+        let macros_list = &self.macros.list;
+        let props = &self.macros.props;
+        let name_of = |choice: Choice, chosen: i64| -> String {
+            match choice {
+                Choice::Macro => macros_list
+                    .iter()
+                    .find(|entry| entry.id == chosen)
+                    .map(|entry| entry.name.clone()),
+                Choice::Prop => props
+                    .iter()
+                    .find(|(prop, _)| *prop == chosen)
+                    .map(|(_, name)| name.clone()),
+            }
+            .unwrap_or_else(|| "(deleted)".into())
+        };
+        let places = self.macros.canvas.places_named(&name_of);
         let rows = &self.macros.rows;
-        for (id, place) in self.macros.canvas.places().into_iter().enumerate() {
+        for (id, place) in places.into_iter().enumerate() {
             let row = MacroBlock {
                 kind: place.kind,
                 x: place.x,
@@ -730,6 +913,7 @@ impl Controller {
                 dragged: place.dragged,
                 selected: place.selected,
                 value: place.value.as_str().into(),
+                value2: place.value2.as_str().into(),
                 body_height: place.body_height,
             };
             if id >= rows.row_count() {
