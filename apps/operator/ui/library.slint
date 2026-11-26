@@ -57,7 +57,8 @@ component ReflowField inherits Rectangle {
     callback edited(string);
     callback focused();
     callback cursor-moved(int);
-    // ⌘Enter: split at the cursor. Backspace at the start: join.
+    // ⌘Enter: split at the cursor. Backspace at the start of any of a
+    // slide's fields: join.
     callback split(int);
     callback merge();
     // ⌘Z, ⌘⇧Z and ⌘Y: the app's undo, not the field's own.
@@ -157,7 +158,7 @@ component ReflowField inherits Rectangle {
                                 root.split(input.cursor-position-byte-offset);
                                 return accept;
                             }
-                            if (event.text == Key.Backspace && root.entry.first
+                            if (event.text == Key.Backspace
                                 && input.cursor-position-byte-offset == 0
                                 && input.anchor-position-byte-offset == 0) {
                                 root.merge();

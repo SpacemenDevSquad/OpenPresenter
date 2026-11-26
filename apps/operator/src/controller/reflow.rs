@@ -11,8 +11,8 @@
 //! undo step.
 //!
 //! **Insert Slide Break** (or ⌘Enter) splits a slide at the cursor into
-//! two that look the same; **Backspace** at the very start of a slide's
-//! first field joins it onto the slide before (in the same deck). ⌘Z in a
+//! two that look the same; **Backspace** at the very start of any of a
+//! slide's fields joins it onto the slide before (in the same deck). ⌘Z in a
 //! field undoes the last change to the slides, as everywhere in the Show
 //! tab, not just the field's typing.
 
@@ -38,6 +38,8 @@ pub(super) struct ReflowState {
     /// Edits are being applied: the grid is redrawn, but the rows (and the
     /// field being typed in) stay as they are.
     applying: bool,
+    /// The window shows `rows` (given to it once, then changed in place).
+    attached: bool,
 }
 
 impl Controller {
@@ -118,8 +120,24 @@ impl Controller {
                 index += 1;
             }
         }
-        self.reflow.rows.set_vec(rows);
-        ui.set_reflow_rows(ModelRc::from(self.reflow.rows.clone()));
+        // Changed in place, not replaced: the fields stay, so the one being
+        // typed in keeps the cursor (through an undo, say).
+        let model = &self.reflow.rows;
+        let count = rows.len();
+        for (index, row) in rows.into_iter().enumerate() {
+            if index >= model.row_count() {
+                model.push(row);
+            } else if model.row_data(index).as_ref() != Some(&row) {
+                model.set_row_data(index, row);
+            }
+        }
+        while model.row_count() > count {
+            model.remove(model.row_count() - 1);
+        }
+        if !self.reflow.attached {
+            self.reflow.attached = true;
+            ui.set_reflow_rows(ModelRc::from(self.reflow.rows.clone()));
+        }
     }
 
     /// A field was typed in: applies once typing pauses.
@@ -229,12 +247,12 @@ impl Controller {
         self.focus_reflow(slide + 1, Some(element), 0);
     }
 
-    /// Backspace at the start of field `row`, a slide's first: the slide
-    /// joins onto the one before, in the same deck (ADR-0059).
+    /// Backspace at the start of field `row` (any of a slide's fields):
+    /// the slide joins onto the one before, in the same deck (ADR-0059).
     pub fn reflow_merge(&mut self, row: i32) {
         let Some(found) = self
             .reflow_row(row)
-            .filter(|found| found.slide > 0 && found.first)
+            .filter(|found| found.slide > 0 && found.element >= 0)
         else {
             return;
         };
@@ -246,25 +264,27 @@ impl Controller {
         let Some(next) = self.shown_slide(slide) else {
             return;
         };
+        // Which text box Backspace was pressed in, counted among them.
+        let joining = text_box_indices(&next)
+            .iter()
+            .position(|&index| index == found.element as usize)
+            .unwrap_or(0);
         let Some(previous) = self.shown_slide_mut(slide - 1) else {
             return;
         };
-        // Where the joined text starts in the first box (the one Backspace
-        // was pressed in), to put the cursor there.
-        let join = previous
-            .text_boxes()
-            .next()
-            .map_or(0, |text_box| text_box.text.len());
-        let first_box = previous
-            .elements
-            .iter()
-            .position(|element| matches!(element, Element::Text(_)));
-        if !previous.merge(&next) {
+        // The box it joins into, and where the joined text starts there,
+        // to put the cursor.
+        let boxes = text_box_indices(previous);
+        let target = boxes.get(joining).or(boxes.last()).copied();
+        let join = match target.and_then(|index| previous.elements.get(index)) {
+            Some(Element::Text(text_box)) if !text_box.text.is_empty() => text_box.text.len() + 1,
+            _ => 0,
+        };
+        if !previous.merge(&next, joining) {
             return;
         }
-        let join = if join == 0 { 0 } else { join + 1 };
         self.delete_slides(&[slide]);
-        self.focus_reflow(slide - 1, first_box, join as i32);
+        self.focus_reflow(slide - 1, target, join as i32);
     }
 
     /// Inserts `next` (split from slide `slide`) right after it.
@@ -319,4 +339,15 @@ impl Controller {
             }
         }
     }
+}
+
+/// Where `slide`'s text boxes are among its elements.
+fn text_box_indices(slide: &model::Slide) -> Vec<usize> {
+    slide
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, element)| matches!(element, Element::Text(_)))
+        .map(|(index, _)| index)
+        .collect()
 }
