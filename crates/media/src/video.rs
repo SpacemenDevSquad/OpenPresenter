@@ -677,6 +677,31 @@ mod tests {
         assert_eq!(limit(720).name(), "720p");
     }
 
+    /// Runs `description` (a pipeline ending in `filesink name=sink`) to
+    /// write `path`, waiting up to `seconds`. The path is set as a property,
+    /// not written into the description: there, a Windows path's
+    /// backslashes would be read as escapes and the file would land
+    /// elsewhere. Returns false if it couldn't be made.
+    fn make_test_file(description: &str, path: &Path, seconds: u64) -> bool {
+        let made = (|| {
+            let pipeline = gst::parse::launch(description)
+                .ok()?
+                .downcast::<gst::Bin>()
+                .ok()?;
+            pipeline
+                .by_name("sink")?
+                .set_property("location", path_text(path));
+            pipeline.set_state(gst::State::Playing).ok()?;
+            let done = pipeline.bus()?.timed_pop_filtered(
+                gst::ClockTime::from_seconds(seconds),
+                &[gst::MessageType::Eos, gst::MessageType::Error],
+            );
+            let _ = pipeline.set_state(gst::State::Null);
+            done.filter(|message| message.type_() == gst::MessageType::Eos)
+        })();
+        made.is_some()
+    }
+
     /// Makes a short WebM (VP8 picture, Vorbis sound) with GStreamer's
     /// test sources, or `None` if this computer can't.
     fn test_webm(folder: &Path, seconds: u32) -> Option<PathBuf> {
@@ -696,23 +721,10 @@ mod tests {
             "videotestsrc num-buffers={frames} ! video/x-raw,width=640,height=360,framerate=30/1 \
              ! vp8enc deadline=1 ! queue ! mux. \
              audiotestsrc num-buffers={} ! audioconvert ! vorbisenc ! queue ! mux. \
-             webmmux name=mux ! filesink location={}",
+             webmmux name=mux ! filesink name=sink",
             seconds * 44100 / 1024,
-            path.display()
         );
-        let pipeline = gst::parse::launch(&description).ok()?;
-        pipeline.set_state(gst::State::Playing).ok()?;
-        let bus = pipeline.bus()?;
-        let done = bus.timed_pop_filtered(
-            gst::ClockTime::from_seconds(60),
-            &[gst::MessageType::Eos, gst::MessageType::Error],
-        );
-        let _ = pipeline.set_state(gst::State::Null);
-        matches!(
-            done.map(|message| message.type_()),
-            Some(gst::MessageType::Eos)
-        )
-        .then_some(path)
+        make_test_file(&description, &path, 60).then_some(path)
     }
 
     /// Converts a sound file to AAC in M4A and checks it (ADR-0055).
@@ -754,21 +766,12 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("media-sound-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("temp folder");
         let wav = folder.join("tone.wav");
-        let made = gst::parse::launch(&format!(
-            "audiotestsrc num-buffers=100 ! audioconvert ! wavenc ! filesink location={}",
-            wav.display()
-        ))
-        .ok()
-        .and_then(|pipeline| {
-            pipeline.set_state(gst::State::Playing).ok()?;
-            let done = pipeline.bus()?.timed_pop_filtered(
-                gst::ClockTime::from_seconds(30),
-                &[gst::MessageType::Eos, gst::MessageType::Error],
-            );
-            let _ = pipeline.set_state(gst::State::Null);
-            done.filter(|message| message.type_() == gst::MessageType::Eos)
-        });
-        if made.is_some() {
+        let made = make_test_file(
+            "audiotestsrc num-buffers=100 ! audioconvert ! wavenc ! filesink name=sink",
+            &wav,
+            30,
+        );
+        if made {
             check_sound(&wav, &folder);
         }
         assert!(add_audio(&folder.join("missing.mp3"), &folder, true, |_| None).is_err());
