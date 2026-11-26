@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The Macros tab** (⌘4; Settings is now ⌘5, ADR-0064): a dotted grid to build macros on, from blocks snapped together as in Scratch. Drag or scroll to pan, and pinch, ⌘-scroll or the round buttons in the corner to zoom or center on the blocks; the view never pans away from them. The macro list and the block palette float over its edges.
 - **Macros are saved** (ADR-0065): + adds one; right-click to rename, duplicate or delete it, or press Enter to rename the selected one. Each keeps its blocks in the library database (schema 17). The blocks don't run yet.
 - **Selecting blocks** (ADR-0066): drag a box on the Macros grid to select blocks (⌘/Shift-click adds one); move them together, delete them with ⌘Delete, or copy, paste and duplicate them. Pan with the right button (a two-finger click on a trackpad).
+- **Macro symbols and pinning** (ADR-0067): a new macro is given a name and one of 24 symbols (right-click → Change Symbol… later). Right-click → Pin This Macro shows it in the Show tab's Macros area, as a grid of buttons or a list (Settings → Configuration → Macros). With nothing pinned, the area offers **Add a Macro**. Database schema 18.
 
 ### Changed
 - Reflow's text is 2.5 times larger.

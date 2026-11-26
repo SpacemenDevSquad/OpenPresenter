@@ -487,6 +487,10 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
    - The view pans only as far as the blocks, so they never leave it, and an empty macro doesn't pan. The zoom buttons are drawn symbols: zoom in, zoom out, and center on the blocks.
    - Block colors: Events in the app's violet, Slides dark blue, Output dark green, Control dark red.
 3. **Selecting blocks** — built (ADR-0066), being tried by the owner: the right button (a two-finger click) pans; a left-button drag on the grid selects blocks with a box (⌘/Shift-click adds one). Selected blocks move together, ⌘Delete deletes them, and ⌘C / ⌘V / ⌘D copy, paste and duplicate them. Reflow's text is 2.5 times larger.
+4. **Symbols and pinned macros** — built (ADR-0067), being tried by the owner:
+   - **+** asks for a new macro's name and symbol (24 drawn icons); right-click → Change Symbol… changes it.
+   - Right-click → Pin This Macro shows it in the Show tab's Macros area: a grid of buttons or a list (Settings → Configuration → Macros; grid by default). With none pinned, **Add a Macro** opens the Macros tab.
+   - Database schema 18. Pinned macros don't run yet.
 
 **Done when**
 - [ ] Criteria agreed with the owner at the start of the phase

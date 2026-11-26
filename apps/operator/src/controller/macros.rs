@@ -14,10 +14,10 @@
 
 use super::Controller;
 use super::library::Pending;
-use crate::ui::{MacroBlock, Macros};
+use crate::ui::{MacroBlock, MacroEntry, Macros};
 use database::MacroId;
-use model::{Block, BlockStack, Macro};
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use model::{Block, BlockStack, Macro, MacroSymbol};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
 
 /// The sample blocks (the window names and colors them the same way).
@@ -529,14 +529,38 @@ impl Canvas {
     }
 }
 
+/// A macro as the list shows it.
+#[derive(Debug, Clone)]
+struct Entry {
+    id: MacroId,
+    name: String,
+    symbol: MacroSymbol,
+    pinned: bool,
+}
+
+/// What the name-and-symbol dialog is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Dialog {
+    /// + was clicked: a new macro.
+    New,
+    /// Right-click → Change Symbol…: this macro.
+    Edit(MacroId),
+}
+
+/// Settings key: "list" shows pinned macros as a list (a grid otherwise).
+const PINNED_LAYOUT_SETTING: &str = "macros.pinned_layout";
+
 /// The Macros tab's state.
 #[derive(Default)]
 pub(super) struct MacrosState {
-    /// The macros, as listed: id and name. Read the first time the tab
-    /// opens.
-    list: Option<Vec<(MacroId, String)>>,
+    /// The macros, as listed (read at startup, for the pinned ones).
+    list: Vec<Entry>,
+    /// The tab has been opened (it opens the first macro then).
+    opened: bool,
     /// The macro shown on the canvas.
     selected: Option<MacroId>,
+    /// The name-and-symbol dialog, while open.
+    dialog: Option<Dialog>,
     canvas: Canvas,
     /// The window's rows, one per block id, changed in place so the block
     /// being dragged keeps the mouse.
@@ -549,43 +573,159 @@ pub(super) struct MacrosState {
 }
 
 impl Controller {
-    /// The Macros tab opened: reads the macros the first time, and shows
-    /// them.
+    /// At startup: reads the macros (the Show tab shows the pinned ones)
+    /// and how pinned macros are shown.
+    pub(super) fn load_macros(&mut self) {
+        self.macros.list = self
+            .database()
+            .map(|database| match database.macros() {
+                Ok(macros) => macros
+                    .into_iter()
+                    .map(|(id, found)| Entry {
+                        id,
+                        name: found.name,
+                        symbol: found.symbol,
+                        pinned: found.pinned,
+                    })
+                    .collect(),
+                Err(error) => {
+                    tracing::warn!(%error, "couldn't read the macros");
+                    Vec::new()
+                }
+            })
+            .unwrap_or_default();
+        let grid = self
+            .database()
+            .and_then(|database| database.setting(PINNED_LAYOUT_SETTING).ok().flatten())
+            .is_none_or(|layout| layout != "list");
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<Macros>().set_pinned_grid(grid);
+        }
+        self.show_macro_list();
+    }
+
+    /// The Macros tab opened: the first macro opens the first time.
     pub fn macros_shown(&mut self) {
-        if self.macros.list.is_none() {
-            let list = self
-                .database()
-                .map(|database| match database.macros() {
-                    Ok(macros) => macros
-                        .into_iter()
-                        .map(|(id, found)| (id, found.name))
-                        .collect(),
-                    Err(error) => {
-                        tracing::warn!(%error, "couldn't read the macros");
-                        Vec::new()
-                    }
-                })
-                .unwrap_or_default();
-            self.macros.list = Some(list);
-            let first = self.macro_list().first().map(|(id, _)| *id);
+        if !self.macros.opened {
+            self.macros.opened = true;
+            let first = self.macros.list.first().map(|entry| entry.id);
             self.open_macro(first);
         }
         self.show_macro_list();
         self.show_macro_canvas();
     }
 
-    /// The + above the macro list: a new, empty macro, opened.
+    /// The + above the macro list: asks for the new macro's name and
+    /// symbol.
     pub fn macros_add(&mut self) {
         let name = self.free_macro_name(NEW_NAME);
-        self.add_macro(Macro {
-            name,
-            stacks: Vec::new(),
-        });
+        self.open_macro_dialog(
+            Dialog::New,
+            "New Macro",
+            &name,
+            MacroSymbol::default(),
+            "Create",
+        );
+    }
+
+    /// Right-click → Change Symbol…: the dialog, for this macro.
+    pub fn macros_change_symbol(&mut self, index: usize) {
+        let Some(entry) = self.macros.list.get(index).cloned() else {
+            return;
+        };
+        self.open_macro_dialog(
+            Dialog::Edit(entry.id),
+            "Change Symbol",
+            &entry.name,
+            entry.symbol,
+            "Done",
+        );
+    }
+
+    fn open_macro_dialog(
+        &mut self,
+        dialog: Dialog,
+        title: &str,
+        name: &str,
+        symbol: MacroSymbol,
+        button: &str,
+    ) {
+        self.macros.dialog = Some(dialog);
+        if let Some(ui) = self.ui.upgrade() {
+            let macros = ui.global::<Macros>();
+            macros.set_dialog_title(title.into());
+            macros.set_dialog_name(name.into());
+            macros.set_dialog_symbol(symbol.index() as i32);
+            macros.set_dialog_button(button.into());
+            macros.set_dialog_open(true);
+        }
+    }
+
+    /// The dialog's Create (or Done): a new macro with this name and
+    /// symbol, opened; or the edited macro's new name and symbol. An empty
+    /// name keeps the old one (or the usual new name).
+    pub fn macros_dialog_done(&mut self, name: &str, symbol: i32) {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<Macros>().set_dialog_open(false);
+        }
+        let symbol = MacroSymbol::from_index(usize::try_from(symbol).unwrap_or_default());
+        let name = name.trim();
+        match self.macros.dialog.take() {
+            Some(Dialog::New) => {
+                let name = if name.is_empty() {
+                    self.free_macro_name(NEW_NAME)
+                } else {
+                    name.to_string()
+                };
+                self.add_macro(Macro {
+                    name,
+                    symbol,
+                    ..Macro::default()
+                });
+            }
+            Some(Dialog::Edit(id)) => self.change_macro(id, |found| {
+                if !name.is_empty() {
+                    found.name = name.to_string();
+                }
+                found.symbol = symbol;
+            }),
+            None => {}
+        }
+    }
+
+    /// The dialog's Cancel.
+    pub fn macros_dialog_cancel(&mut self) {
+        self.macros.dialog = None;
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<Macros>().set_dialog_open(false);
+        }
+    }
+
+    /// Right-click → Pin (or Unpin): the macro shows in the Show tab's
+    /// Macros area (or not).
+    pub fn macros_toggle_pin(&mut self, index: usize) {
+        if let Some(entry) = self.macros.list.get(index) {
+            let pinned = !entry.pinned;
+            self.change_macro(entry.id, |found| found.pinned = pinned);
+        }
+    }
+
+    /// Settings → Macros: pinned macros as a grid (or a list).
+    pub fn macros_set_pinned_grid(&mut self, grid: bool) {
+        if let Some(database) = self.database()
+            && let Err(error) =
+                database.set_setting(PINNED_LAYOUT_SETTING, if grid { "grid" } else { "list" })
+        {
+            tracing::warn!(%error, "couldn't save the pinned macros' layout");
+        }
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<Macros>().set_pinned_grid(grid);
+        }
     }
 
     /// A macro of the list was clicked: it is shown on the canvas.
     pub fn macros_select(&mut self, index: usize) {
-        let id = self.macro_list().get(index).map(|(id, _)| *id);
+        let id = self.macros.list.get(index).map(|entry| entry.id);
         if id.is_some() && id != self.macros.selected {
             self.open_macro(id);
         }
@@ -594,44 +734,39 @@ impl Controller {
 
     /// A macro was renamed (in place). An empty name keeps the old one.
     pub fn macros_rename(&mut self, index: usize, name: &str) {
-        let name = name.trim();
-        let Some((id, old)) = self.macro_list().get(index).cloned() else {
-            return;
-        };
-        if !name.is_empty() && name != old {
-            if let Some(mut found) = self.read_macro(id) {
-                found.name = name.to_string();
-                self.write_macro(id, &found);
+        let name = name.trim().to_string();
+        match self.macros.list.get(index) {
+            Some(entry) if !name.is_empty() && name != entry.name => {
+                self.change_macro(entry.id, |found| found.name = name);
             }
-            if let Some(list) = &mut self.macros.list {
-                list[index].1 = name.to_string();
-            }
+            _ => self.show_macro_list(),
         }
-        self.show_macro_list();
     }
 
-    /// Right-click → Duplicate: a copy named `Name [1]`, opened.
+    /// Right-click → Duplicate: a copy named `Name [1]`, opened (not
+    /// pinned).
     pub fn macros_duplicate(&mut self, index: usize) {
-        let Some((id, name)) = self.macro_list().get(index).cloned() else {
+        let Some(entry) = self.macros.list.get(index).cloned() else {
             return;
         };
-        let Some(mut copy) = self.read_macro(id) else {
+        let Some(mut copy) = self.read_macro(entry.id) else {
             return;
         };
-        copy.name = self.free_macro_name(&name);
+        copy.name = self.free_macro_name(&entry.name);
+        copy.pinned = false;
         self.add_macro(copy);
     }
 
     /// Right-click → Delete: asks first (macros have no undo).
     pub fn macros_delete(&mut self, index: usize) {
-        let Some((id, name)) = self.macro_list().get(index).cloned() else {
+        let Some(entry) = self.macros.list.get(index).cloned() else {
             return;
         };
         self.open_confirm_dialog(
-            &format!("Delete “{name}”?"),
+            &format!("Delete “{}”?", entry.name),
             "This can't be undone.",
             "Delete",
-            Pending::DeleteMacro(id),
+            Pending::DeleteMacro(entry.id),
         );
     }
 
@@ -644,8 +779,8 @@ impl Controller {
             super::show_error("Couldn't delete the macro", &error.to_string());
             return;
         }
-        let list = self.macros.list.get_or_insert_with(Vec::new);
-        let Some(index) = list.iter().position(|(found, _)| *found == id) else {
+        let list = &mut self.macros.list;
+        let Some(index) = list.iter().position(|entry| entry.id == id) else {
             return;
         };
         list.remove(index);
@@ -653,7 +788,7 @@ impl Controller {
             let next = list
                 .get(index)
                 .or_else(|| index.checked_sub(1).and_then(|before| list.get(before)))
-                .map(|(next, _)| *next);
+                .map(|entry| entry.id);
             self.open_macro(next);
         }
         self.show_macro_list();
@@ -784,13 +919,9 @@ impl Controller {
         }
     }
 
-    fn macro_list(&self) -> &[(MacroId, String)] {
-        self.macros.list.as_deref().unwrap_or_default()
-    }
-
     /// `wanted`, or `wanted [1]` (and so on) if a macro has that name.
     fn free_macro_name(&self, wanted: &str) -> String {
-        let taken = |name: &str| self.macro_list().iter().any(|(_, known)| known == name);
+        let taken = |name: &str| self.macros.list.iter().any(|entry| entry.name == name);
         if taken(wanted) {
             model::duplicate_title(wanted, taken)
         } else {
@@ -805,15 +936,32 @@ impl Controller {
         };
         match database.add_macro(&added) {
             Ok(id) => {
-                self.macros
-                    .list
-                    .get_or_insert_with(Vec::new)
-                    .push((id, added.name));
+                self.macros.list.push(Entry {
+                    id,
+                    name: added.name,
+                    symbol: added.symbol,
+                    pinned: added.pinned,
+                });
                 self.open_macro(Some(id));
                 self.show_macro_list();
             }
             Err(error) => super::show_error("Couldn't add the macro", &error.to_string()),
         }
+    }
+
+    /// Changes macro `id` with `change` (its name, symbol or pin), saves
+    /// it, and shows the list again.
+    fn change_macro(&mut self, id: MacroId, change: impl FnOnce(&mut Macro)) {
+        if let Some(mut found) = self.read_macro(id) {
+            change(&mut found);
+            self.write_macro(id, &found);
+            if let Some(entry) = self.macros.list.iter_mut().find(|entry| entry.id == id) {
+                entry.name = found.name;
+                entry.symbol = found.symbol;
+                entry.pinned = found.pinned;
+            }
+        }
+        self.show_macro_list();
     }
 
     fn read_macro(&self, id: MacroId) -> Option<Macro> {
@@ -857,23 +1005,34 @@ impl Controller {
         }
     }
 
-    /// Shows the macro list, and which one is open.
+    /// Shows the macro list (which one is open), and the pinned macros in
+    /// the Show tab.
     fn show_macro_list(&self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
         let macros = ui.global::<Macros>();
-        let names: Vec<SharedString> = self
-            .macro_list()
+        let row = |entry: &Entry| MacroEntry {
+            name: entry.name.as_str().into(),
+            symbol: entry.symbol.index() as i32,
+            pinned: entry.pinned,
+        };
+        let entries: Vec<MacroEntry> = self.macros.list.iter().map(row).collect();
+        let pinned: Vec<MacroEntry> = self
+            .macros
+            .list
             .iter()
-            .map(|(_, name)| name.as_str().into())
+            .filter(|entry| entry.pinned)
+            .map(row)
             .collect();
         let selected = self
-            .macro_list()
+            .macros
+            .list
             .iter()
-            .position(|(id, _)| Some(*id) == self.macros.selected)
+            .position(|entry| Some(entry.id) == self.macros.selected)
             .map_or(-1, |index| index as i32);
-        macros.set_names(ModelRc::new(VecModel::from(names)));
+        macros.set_entries(ModelRc::new(VecModel::from(entries)));
+        macros.set_pinned(ModelRc::new(VecModel::from(pinned)));
         macros.set_selected(selected);
         macros.set_has_macro(self.macros.selected.is_some());
     }

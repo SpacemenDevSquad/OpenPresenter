@@ -23,9 +23,9 @@ import { LabelField, NumberField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData, GuideLine } from "editor.slint";
 import { PlaybackWindow, SkipData } from "playback.slint";
-import { MacrosView, Macros, MacroBlock } from "macros.slint";
+import { MacrosView, Macros, MacroBlock, MacroEntry, PinnedMacros } from "macros.slint";
 
-export { Macros, MacroBlock, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
+export { Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
 
 export struct DisplayData {
     label: string,
@@ -181,7 +181,7 @@ export component AppWindow inherits Window {
     // (displays).
     in-out property <int> settings-page: 1;
     // The Configuration section last jumped to (0 Library, 1 Deck, 2 Saving,
-    // 3 Video, 4 Audio, 5 Debug), and a counter that changes with every
+    // 3 Video, 4 Audio, 5 Macros, 6 Debug), and a counter that changes with every
     // jump.
     in-out property <int> settings-section: 0;
     in-out property <int> settings-jump: 0;
@@ -1101,15 +1101,10 @@ export component AppWindow inherits Window {
                             padding: 14px;
                             spacing: 10px;
                             SectionTitle { text: "MACROS"; }
-                            Rectangle {
+                            // The pinned macros (ADR-0067).
+                            PinnedMacros {
                                 vertical-stretch: 1;
-                                border-width: 1px;
-                                border-color: Theme.line;
-                                border-radius: 8px;
-                                Text {
-                                    text: "Coming soon";
-                                    color: Theme.muted-text;
-                                }
+                                add-clicked => { root.current-tab = 4; }
                             }
                         }
                     }
@@ -1144,7 +1139,7 @@ export component AppWindow inherits Window {
                             active: root.settings-page == 1;
                             clicked => { root.jump-to-settings(0); }
                         }
-                        for section[index] in ["Library", "Deck", "Saving", "Video", "Audio", "Debug"]: SidebarLink {
+                        for section[index] in ["Library", "Deck", "Saving", "Video", "Audio", "Macros", "Debug"]: SidebarLink {
                             text: section;
                             clicked => { root.jump-to-settings(index); }
                         }
@@ -1261,7 +1256,7 @@ export component AppWindow inherits Window {
                     // Jumps when a section name is clicked (also the same
                     // one again: the counter changes).
                     property <int> jump: root.settings-jump;
-                    property <length> target: [library-section.y, deck-section.y, saving-section.y, video-section.y, audio-section.y, debug-section.y][root.settings-section];
+                    property <length> target: [library-section.y, deck-section.y, saving-section.y, video-section.y, audio-section.y, macros-section.y, debug-section.y][root.settings-section];
                     changed jump => {
                         self.viewport-y = -Math.min(self.target, Math.max(0px, self.viewport-height - self.visible-height));
                     }
@@ -1662,6 +1657,33 @@ export component AppWindow inherits Window {
                                 text: "Where you hear the Playback window's preview.";
                                 color: Theme.muted-text;
                                 wrap: word-wrap;
+                            }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        macros-section := VerticalLayout {
+                            padding: 22px;
+                            spacing: 10px;
+                            alignment: start;
+                            Text {
+                                text: "Macros";
+                                font-size: 18px;
+                                font-weight: 700;
+                                color: Theme.text;
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Text {
+                                    text: "Show pinned macros as";
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                }
+                                ComboBox {
+                                    width: 120px;
+                                    model: ["Grid", "List"];
+                                    current-index: Macros.pinned-grid ? 0 : 1;
+                                    selected(choice) => { Macros.set-pinned-grid(choice == "Grid"); }
+                                }
                             }
                         }
                         Rectangle { height: 1px; background: Theme.line; }

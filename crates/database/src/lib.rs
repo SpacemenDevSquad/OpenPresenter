@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 17, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 18, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -54,6 +54,7 @@
 //!   (ADR-0044).
 //! - 17: macros (ADR-0065): a `macros` table, written by the operator, each
 //!   with its name, its place in the list and its blocks (JSON).
+//! - 18: macros have a symbol and can be pinned (ADR-0067).
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
@@ -70,7 +71,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 17;
+pub const SCHEMA_VERSION: u32 = 18;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -513,6 +514,15 @@ impl Database {
                      stacks TEXT NOT NULL
                  );
                  PRAGMA user_version = 17;
+                 COMMIT;",
+            )?;
+        }
+        if version < 18 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE macros ADD COLUMN symbol TEXT NOT NULL DEFAULT 'Star';
+                 ALTER TABLE macros ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+                 PRAGMA user_version = 18;
                  COMMIT;",
             )?;
         }
@@ -1173,22 +1183,26 @@ impl Database {
     pub fn macros(&self) -> Result<Vec<(MacroId, model::Macro)>, DbError> {
         let mut statement = self
             .connection
-            .prepare("SELECT id, name, stacks FROM macros ORDER BY position, id")?;
+            .prepare("SELECT id, name, stacks, symbol, pinned FROM macros ORDER BY position, id")?;
         let rows = statement.query_map([], |row| {
             Ok((
                 row.get::<_, MacroId>(0)?,
                 row.get::<_, String>(1)?,
                 row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, bool>(4)?,
             ))
         })?;
         let mut macros = Vec::new();
         for row in rows {
-            let (id, name, stacks) = row?;
+            let (id, name, stacks, symbol, pinned) = row?;
             macros.push((
                 id,
                 model::Macro {
                     name,
                     stacks: serde_json::from_str(&stacks)?,
+                    symbol: symbol_of(&symbol),
+                    pinned,
                 },
             ));
         }
@@ -1198,9 +1212,14 @@ impl Database {
     /// Adds a macro at the end of the list.
     pub fn add_macro(&self, added: &model::Macro) -> Result<MacroId, DbError> {
         self.connection.execute(
-            "INSERT INTO macros (position, name, stacks)
-             VALUES ((SELECT COALESCE(MAX(position), -1) + 1 FROM macros), ?1, ?2)",
-            params![added.name, serde_json::to_string(&added.stacks)?],
+            "INSERT INTO macros (position, name, stacks, symbol, pinned)
+             VALUES ((SELECT COALESCE(MAX(position), -1) + 1 FROM macros), ?1, ?2, ?3, ?4)",
+            params![
+                added.name,
+                serde_json::to_string(&added.stacks)?,
+                symbol_name(added.symbol),
+                added.pinned
+            ],
         )?;
         Ok(self.connection.last_insert_rowid())
     }
@@ -1208,8 +1227,14 @@ impl Database {
     /// Saves an edited macro (its name and blocks).
     pub fn save_macro(&self, id: MacroId, saved: &model::Macro) -> Result<(), DbError> {
         self.connection.execute(
-            "UPDATE macros SET name = ?1, stacks = ?2 WHERE id = ?3",
-            params![saved.name, serde_json::to_string(&saved.stacks)?, id],
+            "UPDATE macros SET name = ?1, stacks = ?2, symbol = ?3, pinned = ?4 WHERE id = ?5",
+            params![
+                saved.name,
+                serde_json::to_string(&saved.stacks)?,
+                symbol_name(saved.symbol),
+                saved.pinned,
+                id
+            ],
         )?;
         Ok(())
     }
@@ -1660,6 +1685,19 @@ fn files_used(slides: &[Slide]) -> Vec<String> {
         .into_iter()
         .map(|id| id.as_str().to_string());
     pictures.chain(videos).collect()
+}
+
+/// How a macro's symbol is stored: its name ("Star").
+fn symbol_name(symbol: model::MacroSymbol) -> String {
+    format!("{symbol:?}")
+}
+
+/// A stored symbol name; the default symbol if it isn't known.
+fn symbol_of(name: &str) -> model::MacroSymbol {
+    model::MacroSymbol::ALL
+        .into_iter()
+        .find(|symbol| symbol_name(*symbol) == name)
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -2390,12 +2428,13 @@ mod tests {
                 y: -20,
                 blocks: vec![model::Block::WhenMacroRuns, model::Block::NextSlide],
             }],
+            ..model::Macro::default()
         };
         let first_id = database.add_macro(&first).expect("adds");
         let second_id = database
             .add_macro(&model::Macro {
                 name: "Clear".into(),
-                stacks: Vec::new(),
+                ..model::Macro::default()
             })
             .expect("adds");
         let listed = database.macros().expect("reads");
@@ -2404,6 +2443,8 @@ mod tests {
         assert_eq!(listed[1].0, second_id);
         first.name = "Walk-in music".into();
         first.stacks[0].blocks.push(model::Block::Wait);
+        first.symbol = model::MacroSymbol::Music;
+        first.pinned = true;
         database.save_macro(first_id, &first).expect("saves");
         assert_eq!(database.macros().expect("reads")[0].1, first);
         database.delete_macro(first_id).expect("deletes");

@@ -2384,6 +2384,88 @@ pub struct Macro {
     pub name: String,
     /// Its stacks of blocks, in the order they were placed.
     pub stacks: Vec<BlockStack>,
+    /// The symbol shown with its name, to find it quickly (ADR-0067).
+    #[serde(default)]
+    pub symbol: MacroSymbol,
+    /// Pinned: shown in the Show tab's Macros area (ADR-0067).
+    #[serde(default)]
+    pub pinned: bool,
+}
+
+/// The symbols a macro can have (ADR-0067): simple line icons the
+/// operator draws the same on every computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[allow(missing_docs)] // Each is named after what it shows.
+pub enum MacroSymbol {
+    Play,
+    Pause,
+    Stop,
+    Next,
+    Back,
+    Music,
+    Microphone,
+    Speaker,
+    Mute,
+    Light,
+    #[default]
+    Star,
+    Heart,
+    Cross,
+    Book,
+    Clock,
+    Bell,
+    Megaphone,
+    Camera,
+    Video,
+    Picture,
+    Sun,
+    Moon,
+    Flag,
+    Lightning,
+}
+
+impl MacroSymbol {
+    /// Every symbol, in the order the symbol picker shows them.
+    pub const ALL: [MacroSymbol; 24] = [
+        MacroSymbol::Play,
+        MacroSymbol::Pause,
+        MacroSymbol::Stop,
+        MacroSymbol::Next,
+        MacroSymbol::Back,
+        MacroSymbol::Music,
+        MacroSymbol::Microphone,
+        MacroSymbol::Speaker,
+        MacroSymbol::Mute,
+        MacroSymbol::Light,
+        MacroSymbol::Star,
+        MacroSymbol::Heart,
+        MacroSymbol::Cross,
+        MacroSymbol::Book,
+        MacroSymbol::Clock,
+        MacroSymbol::Bell,
+        MacroSymbol::Megaphone,
+        MacroSymbol::Camera,
+        MacroSymbol::Video,
+        MacroSymbol::Picture,
+        MacroSymbol::Sun,
+        MacroSymbol::Moon,
+        MacroSymbol::Flag,
+        MacroSymbol::Lightning,
+    ];
+
+    /// Its place in [`MacroSymbol::ALL`].
+    pub fn index(self) -> usize {
+        Self::ALL
+            .iter()
+            .position(|symbol| *symbol == self)
+            .unwrap_or_default()
+    }
+
+    /// The symbol at `index` of [`MacroSymbol::ALL`] (the default one if
+    /// there is none).
+    pub fn from_index(index: usize) -> Self {
+        Self::ALL.get(index).copied().unwrap_or_default()
+    }
 }
 
 /// A column of blocks on the Macros canvas: each block's top sits on the
@@ -2601,6 +2683,15 @@ mod tests {
         let mut accented = TextBox::filling(size, "é");
         assert_eq!(accented.split_off(1).text, "é");
         assert_eq!(accented.text, "");
+    }
+
+    #[test]
+    fn every_macro_symbol_has_its_own_number() {
+        for (index, symbol) in MacroSymbol::ALL.into_iter().enumerate() {
+            assert_eq!(symbol.index(), index);
+            assert_eq!(MacroSymbol::from_index(index), symbol);
+        }
+        assert_eq!(MacroSymbol::from_index(999), MacroSymbol::default());
     }
 
     #[test]

@@ -11,8 +11,17 @@
 // delete them. The controller keeps the macros and blocks; this file only
 // draws them and reports what was done. The blocks don't run yet.
 
-import { Theme, IconButton, SectionTitle } from "theme.slint";
+import { Theme, IconButton, SectionTitle, ThemeButton, Dialog, DialogTitle } from "theme.slint";
 import { LineEdit } from "std-widgets.slint";
+import { MacroIcon, Symbols } from "symbols.slint";
+
+// A macro in the list (and in the Show tab when pinned, ADR-0067).
+export struct MacroEntry {
+    name: string,
+    // Its place in `model::MacroSymbol::ALL`.
+    symbol: int,
+    pinned: bool,
+}
 
 // A block on the canvas, by id. Positions are canvas units (before zoom).
 export struct MacroBlock {
@@ -29,7 +38,22 @@ export struct MacroBlock {
 
 export global Macros {
     // The macro list, and which one is open (-1: none).
-    in property <[string]> names;
+    in property <[MacroEntry]> entries;
+    // The pinned macros, for the Show tab, and whether they show as a grid
+    // (Settings → Macros; a list otherwise).
+    in property <[MacroEntry]> pinned;
+    in-out property <bool> pinned-grid: true;
+    callback set-pinned-grid(bool);
+    // The name-and-symbol dialog (a new macro, or Change Symbol…).
+    in-out property <bool> dialog-open;
+    in property <string> dialog-title;
+    in-out property <string> dialog-name;
+    in-out property <int> dialog-symbol;
+    in property <string> dialog-button;
+    callback dialog-done(string, int);
+    callback dialog-cancel();
+    callback change-symbol(int);
+    callback toggle-pin(int);
     in property <int> selected: -1;
     in property <bool> has-macro;
     // The row being renamed in place (-1: none).
@@ -215,23 +239,37 @@ component ZoomButton inherits Rectangle {
     if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
 }
 
-// A row of the macro list: click to open, right-click to rename,
-// duplicate or delete; renamed in place.
+// A row of the macro list: its symbol and name (and a pin when pinned).
+// Click to open; right-click to pin, change its symbol, rename, duplicate
+// or delete it; renamed in place.
 component MacroRow inherits Rectangle {
     in property <string> name;
+    in property <int> symbol;
+    in property <bool> pinned;
     in property <bool> active;
     in property <bool> renaming;
     callback clicked();
+    callback pin-toggled();
+    callback change-symbol();
     callback rename-asked();
     callback duplicate();
     callback delete();
     callback renamed(string);
     callback rename-cancelled();
-    height: 32px;
+    height: 34px;
     border-radius: 6px;
     background: root.active ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
     ContextMenuArea {
         Menu {
+            MenuItem {
+                title: root.pinned ? "Unpin This Macro" : "Pin This Macro";
+                activated => { root.pin-toggled(); }
+            }
+            MenuItem {
+                title: "Change Symbol…";
+                activated => { root.change-symbol(); }
+            }
+            MenuSeparator {}
             MenuItem {
                 title: "Rename";
                 activated => { root.rename-asked(); }
@@ -246,14 +284,35 @@ component MacroRow inherits Rectangle {
                 activated => { root.delete(); }
             }
         }
+        MacroIcon {
+            x: 8px;
+            y: (parent.height - self.height) / 2;
+            width: 18px;
+            height: 18px;
+            symbol: root.symbol;
+            tint: Theme.text;
+        }
         if !root.renaming: Text {
-            x: 10px;
-            width: parent.width - 20px;
+            x: 34px;
+            width: parent.width - 34px - (root.pinned ? 24px : 8px);
             text: root.name;
             color: Theme.text;
             font-weight: root.active ? 700 : 400;
             vertical-alignment: center;
             overflow: elide;
+        }
+        // Pinned: shown in the Show tab.
+        if root.pinned && !root.renaming: Path {
+            x: parent.width - 20px;
+            y: (parent.height - self.height) / 2;
+            width: 12px;
+            height: 12px;
+            viewbox-width: 12;
+            viewbox-height: 12;
+            stroke: Theme.muted-text;
+            stroke-width: 1.3px;
+            fill: transparent;
+            commands: "M 4 1 L 8 1 L 7.5 5 L 9.5 7 L 2.5 7 L 4.5 5 Z M 6 7 L 6 11.5";
         }
         touch := TouchArea {
             enabled: !root.renaming;
@@ -286,6 +345,27 @@ component MacroRow inherits Rectangle {
             }
         }
     }
+}
+
+// A symbol to pick in the macro dialog.
+component SymbolChoice inherits Rectangle {
+    in property <int> symbol;
+    in property <bool> chosen;
+    callback clicked();
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: root.chosen ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
+    border-width: root.chosen ? 0px : 1px;
+    border-color: Theme.line;
+    MacroIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        symbol: root.symbol;
+        tint: Theme.text;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    Tooltip { text: @markdown("\{Symbols.name(root.symbol)}"); }
 }
 
 // A palette category: its color and name, to jump to its blocks.
@@ -684,13 +764,17 @@ export component MacrosView inherits Rectangle {
                         }
                     }
                 }
-                if Macros.names.length == 0: Text {
+                if Macros.entries.length == 0: Text {
                     text: "No macros yet.";
                     color: Theme.muted-text;
                     font-size: 12px;
                 }
-                for name[index] in Macros.names: MacroRow {
-                    name: name;
+                for entry[index] in Macros.entries: MacroRow {
+                    name: entry.name;
+                    symbol: entry.symbol;
+                    pinned: entry.pinned;
+                    pin-toggled => { Macros.toggle-pin(index); }
+                    change-symbol => { Macros.change-symbol(index); }
                     active: index == Macros.selected;
                     renaming: index == Macros.renaming;
                     clicked => {
@@ -793,6 +877,128 @@ export component MacrosView inherits Rectangle {
                     }
                 }
             }
+        }
+    }
+
+    // ----- the name-and-symbol dialog (ADR-0067) -----
+    if Macros.dialog-open: Dialog {
+        card-width: 420px;
+        DialogTitle { text: Macros.dialog-title; }
+        name-field := LineEdit {
+            text <=> Macros.dialog-name;
+            init => { self.focus(); }
+            accepted(text) => { Macros.dialog-done(text, Macros.dialog-symbol); }
+        }
+        // The symbols, eight to a row.
+        Rectangle {
+            height: 3 * 40px + 2 * 6px;
+            for symbol in Symbols.count: SymbolChoice {
+                x: Math.mod(symbol, 8) * 46px;
+                y: Math.floor(symbol / 8) * 46px;
+                symbol: symbol;
+                chosen: symbol == Macros.dialog-symbol;
+                clicked => { Macros.dialog-symbol = symbol; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: end;
+            ThemeButton {
+                text: "Cancel";
+                clicked => { Macros.dialog-cancel(); }
+            }
+            ThemeButton {
+                text: Macros.dialog-button;
+                primary: true;
+                clicked => { Macros.dialog-done(name-field.text, Macros.dialog-symbol); }
+            }
+        }
+    }
+}
+
+// The Show tab's Macros area (ADR-0067): the pinned macros, as a grid of
+// buttons (symbol above name) or a list (Settings → Macros); with none
+// pinned, a button to the Macros tab. Macros don't run yet: the buttons
+// only show what is pinned.
+export component PinnedMacros inherits Rectangle {
+    callback add-clicked();
+    property <length> tile: 76px;
+    property <length> gap: 8px;
+    // How many tiles fit across.
+    property <int> columns: Math.max(1, Math.floor((root.width - 16px + root.gap) / (root.tile + root.gap)));
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: 8px;
+    clip: true;
+    if Macros.pinned.length == 0: VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            ThemeButton {
+                text: "Add a Macro";
+                clicked => { root.add-clicked(); }
+            }
+        }
+    }
+    if Macros.pinned.length > 0 && Macros.pinned-grid: Flickable {
+        content-height: Math.ceil(Macros.pinned.length / root.columns) * (root.tile + root.gap) + 8px;
+        for entry[index] in Macros.pinned: Rectangle {
+            x: 8px + Math.mod(index, root.columns) * (root.tile + root.gap);
+            y: 8px + Math.floor(index / root.columns) * (root.tile + root.gap);
+            width: root.tile;
+            height: root.tile;
+            border-radius: 8px;
+            background: tile-touch.has-hover ? Theme.surface-raised : Theme.surface;
+            border-width: 1px;
+            border-color: Theme.line;
+            MacroIcon {
+                x: (parent.width - self.width) / 2;
+                y: 14px;
+                width: 26px;
+                height: 26px;
+                symbol: entry.symbol;
+                tint: Theme.text;
+            }
+            Text {
+                x: 4px;
+                y: 48px;
+                width: parent.width - 8px;
+                text: entry.name;
+                color: Theme.text;
+                font-size: 11px;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            tile-touch := TouchArea {}
+        }
+    }
+    if Macros.pinned.length > 0 && !Macros.pinned-grid: Flickable {
+        content-height: Macros.pinned.length * 36px + 8px;
+        for entry[index] in Macros.pinned: Rectangle {
+            x: 4px;
+            y: 4px + index * 36px;
+            width: parent.width - 8px;
+            height: 34px;
+            border-radius: 6px;
+            background: row-touch.has-hover ? Theme.surface-raised : transparent;
+            MacroIcon {
+                x: 8px;
+                y: (parent.height - self.height) / 2;
+                width: 18px;
+                height: 18px;
+                symbol: entry.symbol;
+                tint: Theme.text;
+            }
+            Text {
+                x: 34px;
+                width: parent.width - 42px;
+                height: parent.height;
+                text: entry.name;
+                color: Theme.text;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            row-touch := TouchArea {}
         }
     }
 }

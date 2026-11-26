@@ -170,7 +170,7 @@ impl Controller {
         previews: Previews,
         file_to_open: Option<PathBuf>,
     ) -> Self {
-        let controller = Self {
+        let mut controller = Self {
             ui: ui.as_weak(),
             link,
             previews,
@@ -230,6 +230,8 @@ impl Controller {
         controller.attach_designs();
         controller.restart_autosave();
         controller.show_recent_files();
+        // The Show tab shows the pinned macros (ADR-0067).
+        controller.load_macros();
         controller
     }
 
