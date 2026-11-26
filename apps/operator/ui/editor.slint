@@ -1419,6 +1419,16 @@ export component SlideEditor inherits Rectangle {
                             }
                         }
 
+                    }
+
+                    // The resize handles, over every element: one in front of
+                    // the selected element doesn't hide them or take their
+                    // clicks.
+                    for element[index] in Editor.elements: Rectangle {
+                        x: element.x * canvas.scale * 1px;
+                        y: element.y * canvas.scale * 1px;
+                        width: element.width * canvas.scale * 1px;
+                        height: element.height * canvas.scale * 1px;
                         if element.selected && Editor.selected-count == 1 && Editor.typing != index && element.kind != 5: Rectangle {
                             // Corners and edge middles. `dragged` gives the
                             // distance in slide pixels; each handle moves
