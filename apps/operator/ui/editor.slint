@@ -1349,6 +1349,12 @@ export component SlideEditor inherits Rectangle {
                                         Editor.caret-key(3, event.modifiers.shift);
                                         return accept;
                                     }
+                                    // The editor selects all itself, so its caret and
+                                    // drawn selection follow.
+                                    if (event.modifiers.control && (event.text == "a" || event.text == "A")) {
+                                        Editor.caret-key(4, false);
+                                        return accept;
+                                    }
                                     if (event.modifiers.control && (event.text == "b" || event.text == "B")) {
                                         Editor.style-shortcut(0);
                                         return accept;
