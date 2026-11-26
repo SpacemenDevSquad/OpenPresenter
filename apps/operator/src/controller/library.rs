@@ -243,7 +243,9 @@ impl Controller {
             path.set_extension(presentation_file::DECK_EXTENSION);
         }
         let images = self.images_of(&deck.slides);
-        match presentation_file::save_deck(&path, &deck, &images) {
+        // Its sounds go in too, like its pictures (ADR-0056).
+        let sounds = self.packed_sounds(&deck.slides);
+        match presentation_file::save_deck(&path, &deck, &images, &sounds) {
             Ok(()) => {
                 tracing::info!(file = %path.display(), title = %deck.title, "exported a deck")
             }
@@ -270,10 +272,11 @@ impl Controller {
         let mut decks = Vec::new();
         for path in paths {
             match presentation_file::load_deck(&path) {
-                Ok((deck, images)) => {
-                    // Pictures a skipped deck brought are removed once
-                    // adding ends (ADR-0023).
+                Ok((deck, images, sounds)) => {
+                    // Pictures and sounds a skipped deck brought are
+                    // removed once adding ends (ADR-0023, ADR-0056).
                     self.store_images(&images);
+                    self.store_sounds(sounds);
                     decks.push(deck);
                 }
                 Err(error) => show_error(
@@ -529,10 +532,14 @@ impl Controller {
         // The videos its decks use go in too (ADR-0050). Copying them in
         // can take a while: it happens in the background.
         let videos = self.library_videos(library.decks.iter().flat_map(|deck| &deck.slides));
+        // Sounds go inside, like pictures (ADR-0056); read on the thread.
+        let sound_files = self.sound_files(library.decks.iter().flat_map(|deck| &deck.slides));
         let spawned = std::thread::Builder::new()
             .name("export-library".into())
             .spawn(move || {
-                let result = presentation_file::save_library(&path, &library, &images, &videos);
+                let sounds = super::sounds::read_sounds(sound_files);
+                let result =
+                    presentation_file::save_library(&path, &library, &images, &sounds, &videos);
                 let decks = library.decks.len();
                 let _ = slint::invoke_from_event_loop(move || match result {
                     Ok(()) => tracing::info!(
@@ -573,6 +580,7 @@ impl Controller {
             }
         };
         self.store_images(&file.images);
+        self.store_sounds(std::mem::take(&mut file.sounds));
         let library = std::mem::take(&mut file.data);
         // Its videos are copied into the video folder in the background
         // (ADR-0050); slides using one show it once it is there.

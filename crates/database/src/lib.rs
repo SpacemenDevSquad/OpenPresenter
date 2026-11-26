@@ -1350,6 +1350,34 @@ impl Database {
         Ok(removed)
     }
 
+    /// Forgets every sound (ADR-0056) that no library deck, prop, theme or
+    /// screen uses and that isn't in `in_use` (what the operator has open),
+    /// and returns their records, for the caller to delete their files.
+    /// Sounds are cleaned up like pictures, since files carry them;
+    /// videos aren't (a saved playlist only refers to them, ADR-0040).
+    pub fn remove_unused_sounds(&self, in_use: &[MediaId]) -> Result<Vec<StoredMedia>, DbError> {
+        let unused: Vec<StoredMedia> = self
+            .connection
+            .prepare(
+                "SELECT width, height, duration_ms, file, state, name, kind, id FROM media
+                 WHERE kind = 'audio'
+                   AND id NOT IN (SELECT image_id FROM deck_images)
+                   AND id NOT IN (SELECT image_id FROM prop_images)
+                   AND id NOT IN (SELECT image_id FROM theme_images)
+                   AND id NOT IN (SELECT image_id FROM screen_images)",
+            )?
+            .query_map([], media_row_with_id)?
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .filter(|sound| !in_use.contains(&sound.id))
+            .collect();
+        for sound in &unused {
+            self.connection
+                .execute("DELETE FROM media WHERE id = ?1", [sound.id.as_str()])?;
+        }
+        Ok(unused)
+    }
+
     /// Records a video in the media folder (ADR-0037), or updates its
     /// record (when it has been converted, ADR-0039).
     pub fn put_media(&self, media: &StoredMedia) -> Result<(), DbError> {
@@ -2472,6 +2500,24 @@ mod tests {
             Some(sound.clone())
         );
         assert!(database.media_without_poster().expect("reads").is_empty());
+        // Sounds go when nothing uses them, like pictures; videos stay.
+        assert!(
+            database
+                .remove_unused_sounds(std::slice::from_ref(&sound_id))
+                .expect("cleans")
+                .is_empty(),
+            "in use"
+        );
+        assert_eq!(
+            database.remove_unused_sounds(&[]).expect("cleans"),
+            std::slice::from_ref(&sound)
+        );
+        assert_eq!(database.media(&sound_id).expect("reads"), None);
+        assert!(
+            database.media(&id).expect("reads").is_some(),
+            "the video stays"
+        );
+        database.put_media(&sound).expect("records again");
         assert_eq!(
             database.clear_media().expect("purges").len(),
             2,

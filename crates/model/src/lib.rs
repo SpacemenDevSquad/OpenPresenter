@@ -1146,7 +1146,18 @@ pub struct AudioBox {
 
 impl AudioBox {
     /// The icon's size, in slide pixels (on a 1920-wide slide).
-    pub const ICON_SIZE: u32 = 96;
+    pub const ICON_SIZE: u32 = 240;
+
+    /// Where its icon is drawn: at `frame`'s corner, always
+    /// [`Self::ICON_SIZE`] square (sounds saved when the icon was smaller
+    /// show at today's size).
+    pub fn icon_frame(&self) -> Frame {
+        Frame {
+            width: Self::ICON_SIZE,
+            height: Self::ICON_SIZE,
+            ..self.frame
+        }
+    }
 
     /// A sound, its icon in the middle of a slide of `size`.
     pub fn new_on(size: SlideSize, media: MediaId) -> Self {
@@ -1622,6 +1633,20 @@ pub fn media_used<'a>(slides: impl IntoIterator<Item = &'a Slide>) -> Vec<MediaI
         }
     }
     media
+}
+
+/// Every video used on `slides`, without sounds (each once, in order of
+/// first use): what a bundle carries (ADR-0052, ADR-0056).
+pub fn videos_used<'a>(slides: impl IntoIterator<Item = &'a Slide>) -> Vec<MediaId> {
+    let mut videos: Vec<MediaId> = Vec::new();
+    for slide in slides {
+        for video in slide.elements.iter().filter_map(Element::video) {
+            if !videos.contains(video) {
+                videos.push(video.clone());
+            }
+        }
+    }
+    videos
 }
 
 /// One slide: what is shown on screen at a time.
@@ -2397,6 +2422,10 @@ mod tests {
         assert_eq!(
             media_used([&with_audio]),
             std::slice::from_ref(&audio.media)
+        );
+        assert!(
+            videos_used([&with_audio]).is_empty(),
+            "a sound isn't a video"
         );
         let scaled = Element::Audio(audio.clone()).scaled(2.0, 2.0, 2.0);
         assert_eq!(

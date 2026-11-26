@@ -29,6 +29,7 @@ mod propresenter;
 mod recent;
 mod saving;
 mod slides;
+mod sounds;
 mod themes;
 mod videos;
 
@@ -530,11 +531,12 @@ impl Controller {
             return;
         }
         match presentation_file::load(path) {
-            Ok((presentation, images)) => {
+            Ok((presentation, images, sounds)) => {
                 tracing::info!(file = %path.display(), "opened presentation");
                 // Its pictures go into the database first: the output reads
-                // them from there (ADR-0023).
+                // them from there (ADR-0023). Its sounds too (ADR-0056).
                 self.store_images(&images);
+                self.store_sounds(sounds);
                 self.file = Some(path.to_path_buf());
                 self.remember_recent(path);
                 self.replace_presentation(presentation);
@@ -561,6 +563,7 @@ impl Controller {
         };
         tracing::info!(file = %path.display(), videos = bundle.videos.len(), "opened a bundle");
         self.store_images(&bundle.images);
+        self.store_sounds(std::mem::take(&mut bundle.sounds));
         let presentation = std::mem::take(&mut bundle.data);
         self.file = None;
         self.replace_presentation(presentation);
@@ -599,7 +602,8 @@ impl Controller {
     /// out only if the user agrees.
     pub fn file_export_bundle(&mut self) {
         // No videos: a bundle adds nothing to a playlist file (.opp).
-        if model::media_used(self.presentation.slides()).is_empty() {
+        // Sounds don't count: they travel in .opp files (ADR-0056).
+        if model::videos_used(self.presentation.slides()).is_empty() {
             let answer = rfd::MessageDialog::new()
                 .set_level(rfd::MessageLevel::Info)
                 .set_title("This playlist has no videos")
@@ -674,11 +678,15 @@ impl Controller {
         let presentation = self.presentation.clone();
         let images = self.images_of(presentation.slides());
         let videos = self.library_videos(presentation.slides());
+        // Its sounds travel inside, as in a playlist file (ADR-0056).
+        let sound_files = self.sound_files(presentation.slides());
         // Copying the videos in can take a while: in the background.
         let spawned = std::thread::Builder::new()
             .name("export-bundle".into())
             .spawn(move || {
-                let result = presentation_file::save_bundle(&path, &presentation, &images, &videos);
+                let sounds = sounds::read_sounds(sound_files);
+                let result =
+                    presentation_file::save_bundle(&path, &presentation, &images, &sounds, &videos);
                 let _ = slint::invoke_from_event_loop(move || match result {
                     Ok(()) => tracing::info!(
                         file = %path.display(),
@@ -734,7 +742,9 @@ impl Controller {
 
     fn save_to(&mut self, path: &Path) -> bool {
         let images = self.images_of(self.presentation.slides());
-        match presentation_file::save(path, &self.presentation, &images) {
+        // Its sounds go inside, like its pictures (ADR-0056).
+        let sounds = self.packed_sounds(self.presentation.slides());
+        match presentation_file::save(path, &self.presentation, &images, &sounds) {
             Ok(()) => {
                 tracing::info!(file = %path.display(), "saved presentation");
                 let renamed = self.file.as_deref() != Some(path);

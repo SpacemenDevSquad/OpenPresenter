@@ -1835,7 +1835,15 @@ impl Controller {
     }
 
     fn editor_element_row(&self, element: &Element, fitted_size: Option<u32>) -> EditorElement {
-        let frame = element.frame();
+        // A sound's icon is always the same size (ADR-0055).
+        let icon;
+        let frame = match element {
+            Element::Audio(audio) => {
+                icon = audio.icon_frame();
+                &icon
+            }
+            _ => element.frame(),
+        };
         let mut row = EditorElement {
             kind: match element {
                 Element::Text(_) => 0,

@@ -348,6 +348,10 @@ impl SlideRenderer {
         height: u32,
     ) -> Result<RenderedSlide, RenderError> {
         let mut alone = element.clone();
+        // A sound's icon is always the same size (ADR-0055).
+        if let Element::Audio(audio) = &mut alone {
+            audio.frame = audio.icon_frame();
+        }
         let frame = alone.frame_mut();
         frame.x = 0;
         frame.y = 0;
@@ -395,7 +399,7 @@ impl SlideRenderer {
                 if self.show_audio {
                     let mask =
                         shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
-                    draw_audio_icon(audio.frame, placement, mask.as_ref(), &mut pixmap);
+                    draw_audio_icon(audio.icon_frame(), placement, mask.as_ref(), &mut pixmap);
                 }
                 continue;
             }

@@ -122,11 +122,14 @@ impl Controller {
         }
         let presentation = self.presentation.clone();
         let images = self.images_of(presentation.slides());
+        // Sounds go inside (ADR-0056), read on the thread.
+        let sound_files = self.sound_files(presentation.slides());
         self.autosaving = true;
         let spawned = std::thread::Builder::new()
             .name("autosave".into())
             .spawn(move || {
-                let result = presentation_file::save(&path, &presentation, &images)
+                let sounds = super::sounds::read_sounds(sound_files);
+                let result = presentation_file::save(&path, &presentation, &images, &sounds)
                     .map_err(|error| error.to_string());
                 let _ = slint::invoke_from_event_loop(move || {
                     crate::with_controller(|controller| {

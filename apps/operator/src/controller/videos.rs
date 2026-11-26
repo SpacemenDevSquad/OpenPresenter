@@ -611,7 +611,7 @@ impl Controller {
         let Ok(folder) = database::media_folder() else {
             return Vec::new();
         };
-        model::media_used(slides)
+        model::videos_used(slides)
             .into_iter()
             .filter_map(|id| {
                 let stored = self
@@ -627,9 +627,31 @@ impl Controller {
             .collect()
     }
 
+    /// Videos and sounds being converted or waiting to be: they stay.
+    pub(super) fn media_converting_now(&self) -> Vec<model::MediaId> {
+        self.conversions
+            .current
+            .iter()
+            .map(|(id, _, _)| id.clone())
+            .chain(self.conversions.queue.iter().map(|media| media.id.clone()))
+            .collect()
+    }
+
+    /// Converts a stored video or sound that waits for it (it came from an
+    /// opened file), unless it is converting already.
+    pub(super) fn convert_stored(&mut self, media: StoredMedia) {
+        if self.is_queued(&media) {
+            return;
+        }
+        self.conversions
+            .names
+            .insert(media.id.clone(), media.name.clone());
+        self.queue_conversion(media);
+    }
+
     /// The videos `slides` use, each with its file, for exporting a
     /// library or a bundle. Videos whose file is missing are left out
-    /// (logged).
+    /// (logged). Sounds travel inside files instead (ADR-0056).
     pub(super) fn library_videos<'a>(
         &self,
         slides: impl IntoIterator<Item = &'a model::Slide>,
@@ -640,7 +662,11 @@ impl Controller {
         model::media_used(slides)
             .into_iter()
             .filter_map(|id| {
-                let media = database.media(&id).ok().flatten()?;
+                let media = database
+                    .media(&id)
+                    .ok()
+                    .flatten()
+                    .filter(|media| media.kind == model::MediaKind::Video)?;
                 let file = folder.join(&media.file);
                 if !file.is_file() {
                     tracing::warn!(file = media.file, "a video to export isn't there");
