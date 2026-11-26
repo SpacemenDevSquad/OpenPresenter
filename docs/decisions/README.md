@@ -72,3 +72,4 @@ Write an ADR when you:
 | [0050](0050-videos-in-library-files.md) | Videos in library files | Accepted |
 | [0051](0051-recent-files.md) | Recent files, and reopening the last file | Accepted |
 | [0052](0052-playlist-bundles.md) | Playlist bundles (`.opb`) | Accepted |
+| [0053](0053-many-moving-elements-per-slide.md) | Any number of videos (and other moving elements) on a slide | Accepted |

@@ -5,7 +5,7 @@
 //! [`SlideRenderer`] and sends finished images back through the event loop.
 
 use model::{Slide, SlideSize};
-use slide_render::{RenderedSlide, SlideRenderer, VideoLayers};
+use slide_render::{MovingLayers, RenderedSlide, SlideRenderer};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -56,19 +56,15 @@ pub struct Finished {
 pub enum Drawn {
     /// One image.
     Plain(RenderedSlide),
-    /// A slide with a video (ADR-0037): the layers under and over it, and
-    /// the file to play between them (a message shows instead if it is
-    /// missing or can't play, ADR-0041).
-    Video {
-        /// The images around the video, and where it goes.
-        layers: Box<VideoLayers>,
-        /// The video file, or `None` if it is missing (then its message
-        /// shows, ADR-0041).
-        file: Option<PathBuf>,
-        /// The video's size in pixels, as recorded when it was added.
-        size: (u32, u32),
-        /// Converted yet, or kept as it was (what to say if it can't play).
-        state: model::MediaState,
+    /// A slide with moving elements (ADR-0037, ADR-0053): still images and
+    /// the moving elements between them, with what the database says about
+    /// each video, in the order of [`MovingLayers::moving`] (a message
+    /// shows instead of a video that is missing or can't play, ADR-0041).
+    Moving {
+        /// What to draw, bottom to top.
+        layers: Box<MovingLayers>,
+        /// Each moving element's video, `None` if it isn't recorded.
+        videos: Vec<Option<FoundVideo>>,
     },
 }
 
@@ -108,31 +104,31 @@ impl Prerenderer {
                     });
                     let shown = view.as_ref().unwrap_or(slide);
                     let (size, width, height) = (request.slide_size, request.width, request.height);
-                    // A slide with a video is always drawn as layers, so
-                    // the video (or its message, if it can't play) goes
-                    // between them (ADR-0041).
-                    let result =
-                        renderer
-                            .render_layers(shown, size, width, height)
-                            .and_then(|layers| match layers {
-                                Some(layers) => {
-                                    let found = video_file(&layers.video.media);
-                                    let frame =
-                                        (layers.video.frame.width, layers.video.frame.height);
-                                    Ok(Drawn::Video {
-                                        file: found.as_ref().and_then(|found| found.file.clone()),
-                                        size: found.as_ref().map_or(frame, |found| found.size),
-                                        state: found
-                                            .map_or(model::MediaState::Converted, |found| {
-                                                found.state
-                                            }),
-                                        layers: Box::new(layers),
+                    // A slide with videos is always drawn as layers, so
+                    // each video (or its message, if it can't play) goes
+                    // between them (ADR-0041, ADR-0053).
+                    let result = renderer
+                        .render_moving(shown, size, width, height, |element| {
+                            matches!(element, model::Element::Video(_))
+                        })
+                        .and_then(|layers| match layers {
+                            Some(layers) => {
+                                let videos = layers
+                                    .moving()
+                                    .map(|(element, _)| match element {
+                                        model::Element::Video(video) => video_file(&video.media),
+                                        _ => None,
                                     })
-                                }
-                                None => renderer
-                                    .render(shown, size, width, height)
-                                    .map(Drawn::Plain),
-                            });
+                                    .collect();
+                                Ok(Drawn::Moving {
+                                    layers: Box::new(layers),
+                                    videos,
+                                })
+                            }
+                            None => renderer
+                                .render(shown, size, width, height)
+                                .map(Drawn::Plain),
+                        });
                     deliver(Finished {
                         request,
                         result,
@@ -177,12 +173,14 @@ fn database_images() -> Box<dyn slide_render::ImageSource> {
 }
 
 /// What the database says about a video.
-struct FoundVideo {
+#[derive(Debug, Clone)]
+pub struct FoundVideo {
     /// Its file, `None` if missing.
-    file: Option<PathBuf>,
+    pub file: Option<PathBuf>,
     /// Its size in pixels.
-    size: (u32, u32),
-    state: model::MediaState,
+    pub size: (u32, u32),
+    /// Converted yet, or kept as it was (what to say if it can't play).
+    pub state: model::MediaState,
 }
 
 /// Where a video's file is in the media folder (ADR-0037), if it is there,

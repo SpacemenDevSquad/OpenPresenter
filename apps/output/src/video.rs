@@ -114,6 +114,11 @@ pub struct PlaySettings {
     /// Where its sound goes ([`crate::audio::AudioOutput::sink`]); `None`
     /// for the computer's default output.
     pub audio_sink: Option<gst::Element>,
+    /// The size its pictures are made at, in pixels (ADR-0053): the size
+    /// it is shown at when that is smaller than the video, so a small video
+    /// box costs less to convert and copy to the GPU. `None`: the video's
+    /// own size.
+    pub size: Option<(u32, u32)>,
 }
 
 /// The first part to play from `from_ms` (or from the start), and the
@@ -137,6 +142,8 @@ fn first_part(
 /// One playing video. Dropping it stops the video and its sound.
 pub struct Player {
     pipeline: gst::Element,
+    /// The size its pictures are made at, if not the video's own.
+    size: Option<(u32, u32)>,
     /// Start again at the end; can change while it plays.
     looping: Arc<AtomicBool>,
     /// The part that plays; a change is used the next time it starts or
@@ -166,16 +173,20 @@ impl Player {
             volume,
             from_ms,
             audio_sink,
+            size,
         } = settings;
         gst::init().context("couldn't start GStreamer")?;
         let uri = gst::glib::filename_to_uri(path, None).context("not a file path")?;
         let latest: Arc<Mutex<Option<gst::Sample>>> = Arc::new(Mutex::new(None));
+        let mut caps = gst_video::VideoCapsBuilder::new().format(gst_video::VideoFormat::Rgba);
+        if let Some((width, height)) = size {
+            caps = caps
+                .width(width.max(2) as i32)
+                .height(height.max(2) as i32)
+                .pixel_aspect_ratio(gst::Fraction::new(1, 1));
+        }
         let sink = gst_app::AppSink::builder()
-            .caps(
-                &gst_video::VideoCapsBuilder::new()
-                    .format(gst_video::VideoFormat::Rgba)
-                    .build(),
-            )
+            .caps(&caps.build())
             // Behind? Show the newest picture, never a queue of old ones.
             .max_buffers(1)
             .drop(true)
@@ -325,6 +336,7 @@ impl Player {
             .context("couldn't start watching the video")?;
         Ok(Self {
             pipeline,
+            size,
             looping,
             trim,
             latest,
@@ -353,6 +365,7 @@ impl Player {
             volume: self.pipeline.property::<f64>("volume"),
             from_ms: self.position_ms(),
             audio_sink: None,
+            size: self.size,
         }
     }
 
@@ -455,6 +468,7 @@ mod tests {
                         volume: 1.0,
                         from_ms: None,
                         audio_sink: None,
+                        size: None,
                     },
                     move || {
                         let _ = wake.send(());
@@ -516,6 +530,8 @@ mod tests {
                     volume: 1.0,
                     from_ms: Some(1500),
                     audio_sink: Some(silent),
+                    // Shown small: made small (ADR-0053).
+                    size: Some((320, 180)),
                 },
                 move || {
                     let _ = wake.send(());
@@ -539,6 +555,20 @@ mod tests {
                 first + 100 >= 1500,
                 "{}: started at {first} ms",
                 path.display()
+            );
+            let mut small = None;
+            while small.is_none() {
+                woken
+                    .recv_timeout(std::time::Duration::from_secs(10))
+                    .expect("a picture arrives");
+                if let Some(frame) = player.take_frame() {
+                    frame.with_pixels(|width, height, _, _| small = Some((width, height)));
+                }
+            }
+            assert_eq!(
+                small,
+                Some((320, 180)),
+                "pictures are made at the size asked"
             );
             drop(player);
             played += 1;

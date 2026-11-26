@@ -105,18 +105,43 @@ impl std::fmt::Debug for RenderedSlide {
     }
 }
 
-/// A slide with a video, drawn for playing it ([`SlideRenderer::render_layers`]).
+/// A slide with moving elements (videos, animated pictures), drawn for
+/// playing them ([`SlideRenderer::render_moving`], ADR-0053): what to draw,
+/// bottom to top.
 #[derive(Debug, Clone)]
-pub struct VideoLayers {
-    /// Everything under the video, on black.
-    pub below: RenderedSlide,
-    /// Everything over the video, on transparency (premultiplied).
-    pub above: RenderedSlide,
-    /// Where the video goes in the image, in pixels: left, top, width,
-    /// height.
-    pub rect: [f32; 4],
-    /// The video element.
-    pub video: model::VideoBox,
+pub struct MovingLayers {
+    /// Still images and moving elements, bottom to top. The first is always
+    /// a still image (the slide's background); still images between moving
+    /// elements are left out when nothing is in them.
+    pub draws: Vec<LayerDraw>,
+}
+
+/// One step of drawing a slide with moving elements.
+#[derive(Debug, Clone)]
+pub enum LayerDraw {
+    /// Still elements: the first on the slide's background, the others on
+    /// transparency (premultiplied).
+    Still(RenderedSlide),
+    /// A moving element, drawn by the caller frame by frame: the element,
+    /// and where it goes in the image, in pixels (left, top, width,
+    /// height). Its background is in the still image under it and its
+    /// outline in the one over it.
+    Moving {
+        /// The element (a video, or an animated picture).
+        element: Element,
+        /// Where it goes, in pixels.
+        rect: [f32; 4],
+    },
+}
+
+impl MovingLayers {
+    /// The moving elements, bottom to top.
+    pub fn moving(&self) -> impl Iterator<Item = (&Element, [f32; 4])> {
+        self.draws.iter().filter_map(|draw| match draw {
+            LayerDraw::Moving { element, rect } => Some((element, *rect)),
+            LayerDraw::Still(_) => None,
+        })
+    }
 }
 
 /// Where a slide lands in an image: scaled to fit, centered.
@@ -214,66 +239,91 @@ impl SlideRenderer {
         self.render_on(slide, slide_size, width, height, true)
     }
 
-    /// The slide in two images for playing its video (ADR-0037): `below`,
-    /// everything under the first video (on black, with the video's own
-    /// background), and `above`, everything over it (with the video's
-    /// outline, on transparency). The output engine puts the video's frames
-    /// between them. `None` if the slide has no video.
-    pub fn render_layers(
+    /// The slide split around its moving elements (those `moving` says
+    /// yes to: videos, animated pictures), for playing them (ADR-0037,
+    /// ADR-0053). Still elements are drawn into images between them, in the
+    /// slide's order. Each moving element's background goes into the image
+    /// under it and its outline into the one over it. `None` if nothing on
+    /// the slide moves.
+    ///
+    /// Images between moving elements that would show nothing are left
+    /// out, so videos side by side cost no images of their own.
+    pub fn render_moving(
         &mut self,
         slide: &Slide,
         slide_size: SlideSize,
         width: u32,
         height: u32,
-    ) -> Result<Option<VideoLayers>, RenderError> {
-        let Some((position, video)) =
-            slide
-                .elements
-                .iter()
-                .enumerate()
-                .find_map(|(position, element)| match element {
-                    Element::Video(video) => Some((position, video.clone())),
-                    _ => None,
-                })
-        else {
+        moving: impl Fn(&Element) -> bool,
+    ) -> Result<Option<MovingLayers>, RenderError> {
+        if !slide.elements.iter().any(&moving) {
             return Ok(None);
-        };
-        let shape = |fill, stroke_width| {
+        }
+        let placement = Placement::fit(slide_size, width, height);
+        let scale = placement.scale;
+        // A plain rectangle with the moving element's frame: its
+        // background (under it) or its outline (over it).
+        let shape = |element: &Element, fill, stroke_width| {
+            let outline = element.outline();
             Element::Rectangle(model::Rectangle {
-                frame: video.frame,
+                frame: *element.frame(),
                 fill,
                 stroke_width,
-                stroke_style: video.stroke_style,
-                stroke_color: video.stroke_color,
-                corner_radius: video.corner_radius,
+                stroke_style: outline.stroke_style,
+                stroke_color: outline.stroke_color,
+                corner_radius: outline.corner_radius,
                 class: String::new(),
             })
         };
-        let mut below = Slide {
-            elements: slide.elements[..position].to_vec(),
-            ..slide.clone()
+        let shows_nothing = |element: &Element| {
+            matches!(element, Element::Rectangle(rectangle)
+                if rectangle.fill.alpha == 0 && rectangle.stroke_width == 0)
         };
-        below.elements.push(shape(video.fill, 0));
-        let mut above = Slide {
-            elements: vec![shape(model::Color::transparent(), video.stroke_width)],
-            ..slide.clone()
-        };
-        above
-            .elements
-            .extend(slide.elements[position + 1..].iter().cloned());
-        let placement = Placement::fit(slide_size, width, height);
-        let scale = placement.scale;
-        Ok(Some(VideoLayers {
-            below: self.render_on(&below, slide_size, width, height, true)?,
-            above: self.render_on(&above, slide_size, width, height, false)?,
-            rect: [
-                placement.left + video.frame.x as f32 * scale,
-                placement.top + video.frame.y as f32 * scale,
-                video.frame.width as f32 * scale,
-                video.frame.height as f32 * scale,
-            ],
-            video,
-        }))
+        let mut draws = Vec::new();
+        let mut group: Vec<Element> = Vec::new();
+        for element in &slide.elements {
+            if !moving(element) {
+                group.push(element.clone());
+                continue;
+            }
+            group.push(shape(element, element.outline().fill, 0));
+            let first = draws.is_empty();
+            if first || !group.iter().all(shows_nothing) {
+                let still = Slide {
+                    elements: std::mem::take(&mut group),
+                    ..slide.clone()
+                };
+                draws.push(LayerDraw::Still(
+                    self.render_on(&still, slide_size, width, height, first)?,
+                ));
+            }
+            group.clear();
+            let frame = element.frame();
+            draws.push(LayerDraw::Moving {
+                element: element.clone(),
+                rect: [
+                    placement.left + frame.x as f32 * scale,
+                    placement.top + frame.y as f32 * scale,
+                    frame.width as f32 * scale,
+                    frame.height as f32 * scale,
+                ],
+            });
+            group.push(shape(
+                element,
+                model::Color::transparent(),
+                element.outline().stroke_width,
+            ));
+        }
+        if !group.iter().all(shows_nothing) {
+            let still = Slide {
+                elements: group,
+                ..slide.clone()
+            };
+            draws.push(LayerDraw::Still(
+                self.render_on(&still, slide_size, width, height, false)?,
+            ));
+        }
+        Ok(Some(MovingLayers { draws }))
     }
 
     /// Draws one element alone, filling a `width` x `height` image, on a
@@ -330,7 +380,7 @@ impl SlideRenderer {
             // outline.
             let outline = element.outline();
             // A video is drawn as a placeholder here: the output engine
-            // plays it between `render_layers`'s two images (ADR-0037).
+            // plays it between `render_moving`'s images (ADR-0037).
             if let Element::Video(video) = element {
                 let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
                 draw_video_placeholder(
@@ -2510,21 +2560,34 @@ mod tests {
         assert_eq!(pixel(&image, WIDTH * 3 / 4, HEIGHT / 2), [255, 0, 0, 255]);
     }
 
+    fn is_video(element: &Element) -> bool {
+        matches!(element, Element::Video(_))
+    }
+
+    fn still(draw: &LayerDraw) -> &RenderedSlide {
+        match draw {
+            LayerDraw::Still(image) => image,
+            LayerDraw::Moving { .. } => panic!("a still image was expected"),
+        }
+    }
+
     #[test]
     fn a_video_slide_splits_into_layers_around_the_video() {
         let layers = SlideRenderer::new()
-            .render_layers(&video_slide(), SIZE, WIDTH, HEIGHT)
+            .render_moving(&video_slide(), SIZE, WIDTH, HEIGHT, is_video)
             .expect("draws")
             .expect("has a video");
+        assert_eq!(layers.draws.len(), 3, "below, the video, above");
         // Below: the red rectangle everywhere, no placeholder.
-        assert_eq!(
-            pixel(&layers.below, WIDTH / 4, HEIGHT / 2),
-            [255, 0, 0, 255]
-        );
+        let below = still(&layers.draws[0]);
+        assert_eq!(pixel(below, WIDTH / 4, HEIGHT / 2), [255, 0, 0, 255]);
         // Above: only the green square, the rest see-through.
-        assert_eq!(pixel(&layers.above, 2, 2), [0, 255, 0, 255]);
-        assert_eq!(pixel(&layers.above, WIDTH / 4, HEIGHT / 2)[3], 0);
-        let [left, top, width, height] = layers.rect;
+        let above = still(&layers.draws[2]);
+        assert_eq!(pixel(above, 2, 2), [0, 255, 0, 255]);
+        assert_eq!(pixel(above, WIDTH / 4, HEIGHT / 2)[3], 0);
+        let [(_, [left, top, width, height])] = layers.moving().collect::<Vec<_>>()[..] else {
+            panic!("one moving element");
+        };
         assert_eq!((left, top), (0.0, 0.0));
         assert!((width - WIDTH as f32 / 2.0).abs() < 1.0, "{width}");
         assert!((height - HEIGHT as f32).abs() < 1.0, "{height}");
@@ -2532,10 +2595,43 @@ mod tests {
         let plain = Slide::from_text("Hello", SIZE);
         assert!(
             SlideRenderer::new()
-                .render_layers(&plain, SIZE, WIDTH, HEIGHT)
+                .render_moving(&plain, SIZE, WIDTH, HEIGHT, is_video)
                 .expect("draws")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn many_videos_need_only_the_images_between_them() {
+        let media = model::MediaId::from_hex(&"cd".repeat(16)).expect("hex");
+        let mut slide = video_slide();
+        // Four more videos side by side, then the green square on top.
+        let green = slide.elements.pop().expect("the green square");
+        for _ in 0..4 {
+            slide.elements.push(Element::Video(model::VideoBox::new_on(
+                SIZE,
+                media.clone(),
+                16,
+                9,
+            )));
+        }
+        slide.elements.push(green);
+        let layers = SlideRenderer::new()
+            .render_moving(&slide, SIZE, WIDTH, HEIGHT, is_video)
+            .expect("draws")
+            .expect("has videos");
+        assert_eq!(layers.moving().count(), 5);
+        let stills = layers
+            .draws
+            .iter()
+            .filter(|draw| matches!(draw, LayerDraw::Still(_)))
+            .count();
+        assert_eq!(
+            stills, 2,
+            "the background and the green square, nothing between"
+        );
+        assert!(matches!(layers.draws[0], LayerDraw::Still(_)));
+        assert!(matches!(layers.draws.last(), Some(LayerDraw::Still(_))));
     }
 
     #[test]

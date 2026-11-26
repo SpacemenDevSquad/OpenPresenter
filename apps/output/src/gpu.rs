@@ -500,16 +500,22 @@ impl VideoTexture {
     pub fn size(&self) -> (u32, u32) {
         (self.width, self.height)
     }
+
+    /// The texture, to draw from.
+    pub fn view(&self) -> &wgpu::TextureView {
+        &self.view
+    }
 }
 
-/// Draws a slide with a playing video into one image for one window
-/// ([`OutputSurface::composer`]). Its bind groups are made once, so each
-/// new frame costs one small render pass and no allocations.
+/// Draws a slide with moving elements into one image for one window
+/// ([`OutputSurface::composer`], ADR-0053). Its bind groups are made once,
+/// so each new frame costs one render pass (a quad per layer) and no
+/// allocations, however many videos play.
 pub struct Composer {
     view: wgpu::TextureView,
     format: wgpu::TextureFormat,
-    /// Below, the video, above.
-    layers: [wgpu::BindGroup; 3],
+    /// Still images and moving pictures, bottom to top.
+    layers: Vec<wgpu::BindGroup>,
 }
 
 impl Composer {
@@ -518,7 +524,7 @@ impl Composer {
         self.view.clone()
     }
 
-    /// Draws the layers again, with the video texture's current frame.
+    /// Draws the layers again, with the moving pictures' current frames.
     pub fn compose(&self, gpu: &Gpu) {
         let pipelines = gpu.pipelines(self.format);
         let mut encoder = gpu
@@ -664,22 +670,18 @@ impl OutputSurface {
         view
     }
 
-    /// A composer for a slide with a playing video on this window
-    /// (ADR-0037): it draws `below`, the video's frame in `video_rect`
-    /// (pixels: left, top, width, height) and `above` into one image of the
-    /// window's size, which the crossfade then shows like any slide image.
+    /// Makes a composer for this window: draws `layers` (an image, where it
+    /// goes in pixels, `None` for the whole window, and how bright) bottom
+    /// to top into one image of the window's size, again for every new
+    /// frame of a moving picture (ADR-0037, ADR-0053).
     pub fn composer(
         &self,
         gpu: &Gpu,
-        below: &wgpu::TextureView,
-        video: &VideoTexture,
-        above: &wgpu::TextureView,
-        video_rect: [f32; 4],
-        brightness: f32,
+        layers: &[(&wgpu::TextureView, Option<[f32; 4]>, f32)],
     ) -> Composer {
         let size = self.size();
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("slide with video"),
+            label: Some("slide with moving elements"),
             size: wgpu::Extent3d {
                 width: size.0,
                 height: size.1,
@@ -693,32 +695,35 @@ impl OutputSurface {
             view_formats: &[],
         });
         let whole = [0.0, 0.0, size.0 as f32, size.1 as f32];
-        let [left, top, width, height] = video_rect;
-        let layer = |view: &wgpu::TextureView, rect: [f32; 4], brightness: f32| {
-            let [left, top, right, bottom] = to_clip(rect, size);
-            let params = gpu
-                .device
-                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("layer"),
-                    contents: bytemuck::bytes_of(&[
-                        left, top, right, bottom, brightness, 0.0, 0.0, 0.0,
-                    ]),
-                    usage: wgpu::BufferUsages::UNIFORM,
-                });
-            gpu.overlay_bind_group(view, &params)
-        };
+        let layers = layers
+            .iter()
+            .map(|(view, rect, brightness)| {
+                let [left, top, width, height] = rect.unwrap_or(whole);
+                let [left, top, right, bottom] =
+                    to_clip([left, top, left + width, top + height], size);
+                let params = gpu
+                    .device
+                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some("layer"),
+                        contents: bytemuck::bytes_of(&[
+                            left,
+                            top,
+                            right,
+                            bottom,
+                            *brightness,
+                            0.0,
+                            0.0,
+                            0.0,
+                        ]),
+                        usage: wgpu::BufferUsages::UNIFORM,
+                    });
+                gpu.overlay_bind_group(view, &params)
+            })
+            .collect();
         Composer {
             view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
             format: self.config.format,
-            layers: [
-                layer(below, whole, 1.0),
-                layer(
-                    &video.view,
-                    [left, top, left + width, top + height],
-                    brightness,
-                ),
-                layer(above, whole, 1.0),
-            ],
+            layers,
         }
     }
 
