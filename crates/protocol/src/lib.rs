@@ -73,6 +73,8 @@
 //!   [`Command::SetClassHidden`] (ADR-0070).
 //! - 27: Phase 11. [`Event::PropsChanged`] and [`OutputState::props`]:
 //!   which props are on screen, for macros' conditions (ADR-0071).
+//! - 28: Phase 11. Screens choose which kinds of the slide's elements Hide
+//!   slide content leaves out (`model::Design::hidden_kinds`, ADR-0072).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -84,7 +86,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 27;
+pub const PROTOCOL_VERSION: u32 = 28;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

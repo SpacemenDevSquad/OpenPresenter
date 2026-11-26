@@ -424,6 +424,32 @@ impl Controller {
         self.show_current_design();
     }
 
+    /// A row of the screen's list of kinds to hide was ticked or unticked
+    /// (ADR-0072): 0 "Select All" (every kind), then text boxes, shapes,
+    /// images and videos.
+    pub fn set_design_hidden_kind(&mut self, row: usize, on: bool) {
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        let kinds = &mut design.hidden_kinds;
+        match row {
+            0 => {
+                *kinds = if on {
+                    model::HiddenKinds::ALL
+                } else {
+                    model::HiddenKinds::from_bits(0)
+                };
+            }
+            1 => kinds.text = on,
+            2 => kinds.shapes = on,
+            3 => kinds.images = on,
+            4 => kinds.videos = on,
+            _ => return,
+        }
+        self.save_design();
+        self.show_current_design();
+    }
+
     /// What the editor says it is editing.
     pub(super) fn design_title(&self) -> String {
         match (self.design_kind(), self.current_design()) {
@@ -611,6 +637,20 @@ impl Controller {
             super::deck_defaults::preset_index(design.slide_size)
         }));
         editor.set_design_hide_slide(design.is_some_and(|design| design.hide_slide));
+        // A new list each time, so every box shows what is saved.
+        let kinds = design.map(|design| design.hidden_kinds).unwrap_or_default();
+        let row = |name: &str, checked: bool| crate::ui::KindRow {
+            name: name.into(),
+            checked,
+        };
+        let rows = vec![
+            row("Select All", kinds == model::HiddenKinds::ALL),
+            row("Text boxes", kinds.text),
+            row("Shapes", kinds.shapes),
+            row("Images", kinds.images),
+            row("Videos", kinds.videos),
+        ];
+        editor.set_design_hidden_kinds(slint::ModelRc::new(slint::VecModel::from(rows)));
         let fade_ms = design.and_then(|design| design.fade_ms);
         editor.set_design_fade_override(fade_ms.is_some());
         editor.set_design_fade_text(

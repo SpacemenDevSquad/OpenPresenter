@@ -506,6 +506,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
    - "is" says what it checks from its sides: a prop on a display or a display set to a screen, "is currently overlaying"; a display and a screen, "is set to"; two of a kind, the same one.
    - "is" blocks go into "if" and "if … else" (Logic). The output engine reports which props are on screen (protocol 27).
    - Palette blocks line up on the left.
+9. **Undo on the Macros tab, and what screens hide** — built (ADR-0072), being tried by the owner: ⌘Z / ⌘⇧Z on the Macros tab (an undo history for each macro). A screen with Hide slide content chooses which kinds of the slide's elements it leaves out (text boxes, shapes, images, videos; Select All), in a box under the checkbox. Database schema 21, protocol 28.
 
 **Done when**
 - [ ] Criteria agreed with the owner at the start of the phase

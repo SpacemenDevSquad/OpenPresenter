@@ -88,6 +88,13 @@ export struct EditorElement {
     hidden: bool,
 }
 
+// A row of a screen's list of kinds of slide elements to hide
+// (ADR-0072); the first is "Select All".
+export struct KindRow {
+    name: string,
+    checked: bool,
+}
+
 export global Editor {
     // What is being edited, for example "Presentation: Sunday.opp".
     in property <string> title;
@@ -164,6 +171,11 @@ export global Editor {
     // A screen's Hide slide setting (ADR-0035).
     in-out property <bool> design-hide-slide;
     callback set-design-hide-slide(bool);
+    // With Hide slide content: which kinds of the slide's elements are
+    // left out ("Select All" first; ADR-0072). Row `index` was ticked or
+    // unticked.
+    in property <[KindRow]> design-hidden-kinds;
+    callback set-design-hidden-kind(int, bool);
     // A screen's own fade time, in seconds (ADR-0036).
     in-out property <bool> design-fade-override;
     in-out property <string> design-fade-text;
@@ -1923,6 +1935,26 @@ export component SlideEditor inherits Rectangle {
                                         text: "Hide slide content";
                                         checked <=> Editor.design-hide-slide;
                                         toggled => { Editor.set-design-hide-slide(self.checked); }
+                                    }
+                                }
+                                // Which kinds of the slide's elements are left
+                                // out (ADR-0072), in a box of its own height.
+                                if Editor.overlay-section == 2 && Editor.design-hide-slide: Rectangle {
+                                    height: 150px;
+                                    border-width: 1px;
+                                    border-color: Theme.line;
+                                    border-radius: 6px;
+                                    ScrollView {
+                                        VerticalLayout {
+                                            padding: 8px;
+                                            spacing: 4px;
+                                            alignment: start;
+                                            for kind[index] in Editor.design-hidden-kinds: CheckBox {
+                                                text: kind.name;
+                                                checked: kind.checked;
+                                                toggled => { Editor.set-design-hidden-kind(index, self.checked); }
+                                            }
+                                        }
                                     }
                                 }
                                 if Editor.overlay-section == 2: FieldRow {

@@ -468,6 +468,9 @@ fn wire_editor(ui: &AppWindow) {
     });
     editor.on_open_playback(|| with_controller(|c| c.open_playback()));
     editor.on_set_design_hide_slide(|on| with_controller(|c| c.set_design_hide_slide(on)));
+    editor.on_set_design_hidden_kind(|row, on| {
+        with_controller(|c| c.set_design_hidden_kind(usize::try_from(row).unwrap_or_default(), on))
+    });
     editor.on_set_text_source(|choice| with_controller(|c| c.editor_set_text_source(choice)));
     editor.on_set_element_class(|class| with_controller(|c| c.editor_set_element_class(&class)));
     editor.on_set_design_size(|preset| with_controller(|c| c.set_design_size(index(preset))));

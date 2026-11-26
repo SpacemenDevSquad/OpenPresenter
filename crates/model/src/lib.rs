@@ -2197,9 +2197,15 @@ pub struct Design {
     pub slide: Slide,
     /// On a screen (ADR-0035): the live slide isn't shown on displays
     /// using it, only the screen's own elements (on black), such as the
-    /// lyrics alone for a band's confidence monitor.
+    /// lyrics alone for a band's confidence monitor. Only the kinds of the
+    /// slide's elements in [`hidden_kinds`](Self::hidden_kinds) are left
+    /// out (ADR-0072).
     #[serde(default)]
     pub hide_slide: bool,
+    /// On a screen with [`hide_slide`](Self::hide_slide): which kinds of
+    /// the live slide's elements are left out (all, unless changed).
+    #[serde(default)]
+    pub hidden_kinds: HiddenKinds,
     /// On a screen (ADR-0036): displays using it fade this long (in
     /// milliseconds) instead of the deck's fade time. `None`: the deck's.
     /// On a prop (ADR-0069): how long it takes to fade on and off a
@@ -2211,6 +2217,67 @@ pub struct Design {
 /// How long a prop takes to fade on and off a display unless it says
 /// otherwise (ADR-0069), in milliseconds.
 pub const PROP_FADE_MS: u32 = 500;
+
+/// Which kinds of the live slide's elements a screen with Hide slide
+/// content leaves out (ADR-0072). Sounds aren't drawn anyway.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct HiddenKinds {
+    /// Text boxes.
+    pub text: bool,
+    /// Rectangles, circles, triangles, stars and hearts.
+    pub shapes: bool,
+    /// Pictures.
+    pub images: bool,
+    /// Videos.
+    pub videos: bool,
+}
+
+impl Default for HiddenKinds {
+    /// Everything left out, as Hide slide content did before.
+    fn default() -> Self {
+        Self::ALL
+    }
+}
+
+impl HiddenKinds {
+    /// Every kind left out.
+    pub const ALL: Self = Self {
+        text: true,
+        shapes: true,
+        images: true,
+        videos: true,
+    };
+
+    /// Whether `element` is left out.
+    pub fn hides(&self, element: &Element) -> bool {
+        match element {
+            Element::Text(_) => self.text,
+            Element::Rectangle(_) | Element::Ellipse(_) | Element::Shape(_) => self.shapes,
+            Element::Image(_) => self.images,
+            Element::Video(_) => self.videos,
+            Element::Audio(_) => false,
+        }
+    }
+
+    /// As a number for storing: one bit each for text, shapes, images and
+    /// videos.
+    pub fn bits(&self) -> u8 {
+        u8::from(self.text)
+            | u8::from(self.shapes) << 1
+            | u8::from(self.images) << 2
+            | u8::from(self.videos) << 3
+    }
+
+    /// From [`HiddenKinds::bits`].
+    pub fn from_bits(bits: u8) -> Self {
+        Self {
+            text: bits & 1 != 0,
+            shapes: bits & 2 != 0,
+            images: bits & 4 != 0,
+            videos: bits & 8 != 0,
+        }
+    }
+}
 
 impl Design {
     /// The text box imported text goes into, and how many lines it holds
@@ -2277,20 +2344,28 @@ impl Design {
             slide_size: SlideSize::default(),
             slide: Slide::default(),
             hide_slide: false,
+            hidden_kinds: HiddenKinds::default(),
             fade_ms: None,
         }
     }
 
     /// What a display using this screen shows while slide `index` of
     /// `slides` is live, for slides of `size` (ADR-0035): the live slide
-    /// (unless [`hide_slide`](Self::hide_slide)), with the screen's
+    /// (with [`hide_slide`](Self::hide_slide), without the kinds of
+    /// elements it hides), with the screen's
     /// elements on top, scaled to `size`. A text box with a
     /// [`TextSource`] shows that slide's text in its own style (empty if
     /// there is no such slide).
     pub fn screen_view(&self, slides: &[Slide], index: usize, size: SlideSize) -> Slide {
         let mut view = match slides.get(index) {
-            Some(live) if !self.hide_slide => live.clone(),
-            _ => Slide::default(),
+            Some(live) if self.hide_slide => {
+                let mut kept = live.clone();
+                kept.elements
+                    .retain(|element| !self.hidden_kinds.hides(element));
+                kept
+            }
+            Some(live) => live.clone(),
+            None => Slide::default(),
         };
         let screen = if self.slide_size == size {
             self.slide.clone()
@@ -3046,6 +3121,22 @@ mod tests {
             view.text_boxes()
                 .all(|text_box| text_box.text_source.is_none())
         );
+        // Only some kinds hidden (ADR-0072): the slide's text stays.
+        screen.hidden_kinds = HiddenKinds {
+            text: false,
+            ..HiddenKinds::ALL
+        };
+        let view = screen.screen_view(&slides, 0, size);
+        let texts: Vec<&str> = view
+            .text_boxes()
+            .map(|text_box| text_box.text.as_str())
+            .collect();
+        assert_eq!(texts, ["One\nlines", "", "One\nlines", "Two"]);
+        assert_eq!(
+            HiddenKinds::from_bits(HiddenKinds::ALL.bits()),
+            HiddenKinds::ALL
+        );
+        assert_eq!(HiddenKinds::from_bits(0b1010).bits(), 0b1010);
     }
 
     #[test]

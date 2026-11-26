@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 20, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 21, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -59,6 +59,8 @@
 //!   (ADR-0068): every macro's blocks are cleared (before 1.0, old data
 //!   isn't converted); names, symbols and pins stay.
 //! - 20: props have a fade time (`props.fade_ms`, ADR-0069).
+//! - 21: screens choose which kinds of the slide's elements Hide slide
+//!   content leaves out (`screens.hidden_kinds`, ADR-0072).
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
@@ -75,7 +77,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 20;
+pub const SCHEMA_VERSION: u32 = 21;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -193,6 +195,15 @@ impl DesignKind {
         match self {
             Self::Screen => "hide_slide",
             Self::Prop | Self::Theme => "0",
+        }
+    }
+
+    /// What to read for which kinds of the slide's elements a screen's
+    /// Hide slide content leaves out (ADR-0072): only screens have it.
+    fn hidden_kinds_column(self) -> &'static str {
+        match self {
+            Self::Screen => "hidden_kinds",
+            Self::Prop | Self::Theme => "15",
         }
     }
 
@@ -543,6 +554,15 @@ impl Database {
                 "BEGIN;
                  ALTER TABLE props ADD COLUMN fade_ms INTEGER;
                  PRAGMA user_version = 20;
+                 COMMIT;",
+            )?;
+        }
+        if version < 21 {
+            // Everything left out, as Hide slide content did before.
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE screens ADD COLUMN hidden_kinds INTEGER NOT NULL DEFAULT 15;
+                 PRAGMA user_version = 21;
                  COMMIT;",
             )?;
         }
@@ -1125,9 +1145,10 @@ impl Database {
     /// Every design of `kind`, in the order they are listed.
     pub fn designs(&self, kind: DesignKind) -> Result<Vec<(DesignId, Design)>, DbError> {
         let mut statement = self.connection.prepare(&format!(
-            "SELECT id, name, slide_width, slide_height, slide, {}, {} FROM {} ORDER BY position, id",
+            "SELECT id, name, slide_width, slide_height, slide, {}, {}, {} FROM {} ORDER BY position, id",
             kind.hide_slide_column(),
             kind.fade_column(),
+            kind.hidden_kinds_column(),
             kind.table()
         ))?;
         let rows = statement.query_map([], |row| {
@@ -1139,11 +1160,12 @@ impl Database {
                 row.get::<_, String>(4)?,
                 row.get::<_, bool>(5)?,
                 row.get::<_, Option<u32>>(6)?,
+                row.get::<_, u8>(7)?,
             ))
         })?;
         let mut designs = Vec::new();
         for row in rows {
-            let (id, name, width, height, slide, hide_slide, fade_ms) = row?;
+            let (id, name, width, height, slide, hide_slide, fade_ms, hidden_kinds) = row?;
             designs.push((
                 id,
                 Design {
@@ -1151,6 +1173,7 @@ impl Database {
                     slide_size: SlideSize { width, height },
                     slide: serde_json::from_str(&slide)?,
                     hide_slide,
+                    hidden_kinds: model::HiddenKinds::from_bits(hidden_kinds),
                     fade_ms,
                 },
             ));
@@ -1323,8 +1346,13 @@ impl Database {
     ) -> Result<(), DbError> {
         if kind == DesignKind::Screen {
             self.connection.execute(
-                "UPDATE screens SET hide_slide = ?1, fade_ms = ?2 WHERE id = ?3",
-                params![design.hide_slide, design.fade_ms, id],
+                "UPDATE screens SET hide_slide = ?1, fade_ms = ?2, hidden_kinds = ?3 WHERE id = ?4",
+                params![
+                    design.hide_slide,
+                    design.fade_ms,
+                    design.hidden_kinds.bits(),
+                    id
+                ],
             )?;
         }
         // A prop's fade on and off (ADR-0069).
@@ -2598,6 +2626,7 @@ mod tests {
         let mut back = Design::new("Back");
         back.hide_slide = true;
         back.fade_ms = Some(250);
+        back.hidden_kinds.text = false;
         let back_id = database
             .add_design(DesignKind::Screen, &back)
             .expect("adds");
@@ -2608,7 +2637,9 @@ mod tests {
                 .iter()
                 .any(|(id, design)| *id == back_id
                     && design.hide_slide
-                    && design.fade_ms == Some(250))
+                    && design.fade_ms == Some(250)
+                    && !design.hidden_kinds.text
+                    && design.hidden_kinds.images)
         );
         // Deleting a screen puts its displays back on the default look.
         database
