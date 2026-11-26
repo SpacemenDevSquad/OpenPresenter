@@ -32,3 +32,7 @@ The owner asked for snapping while editing slides, "how any other element editin
 ## Consequences
 
 - No file format or protocol change.
+
+## Later change (same step): arrow keys
+
+The owner asked for the arrow keys to fine-tune: with elements selected (and no text being typed), each press moves them **2 slide pixels** in that direction, without snapping. Each press is saved, so it can be undone. With nothing selected, the arrows do what they did before.

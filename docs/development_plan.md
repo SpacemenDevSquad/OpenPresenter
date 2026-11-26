@@ -441,6 +441,7 @@ The steps were refined with the owner as they came. The "Built (…), being trie
    - **Holding ⌘** (Ctrl on Windows and Linux) while dragging turns snapping off, for fine positioning.
    - **Guide lines** in the logo's violet show what an element snapped to, while dragging: across the slide for the slide's edges and centers, between the elements for another element.
    - Works the same in the Edit tab and the Overlays tab (props, themes, screens).
+   - The **arrow keys** fine-tune: the selected elements move 2 slide pixels a press, without snapping.
 2. **The Reflow editor** — to be designed with the owner: how it looks, how text maps to slides and text boxes, and how it relates to slide labels and sections (Phase 5).
 
 **Done when**

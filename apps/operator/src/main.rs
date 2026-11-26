@@ -481,6 +481,7 @@ fn wire_editor(ui: &AppWindow) {
         })
     });
     editor.on_finish_change(|| with_controller(|c| c.editor_finish_change()));
+    editor.on_nudge(|dx, dy| with_controller(|c| c.editor_nudge(dx, dy)));
     editor.on_start_typing(|element| with_controller(|c| c.editor_start_typing(index(element))));
     editor.on_text_edited(|element, text| {
         with_controller(|c| c.editor_text_edited(index(element), &text))

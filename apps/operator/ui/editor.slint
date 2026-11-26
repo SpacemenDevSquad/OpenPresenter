@@ -271,6 +271,9 @@ export global Editor {
     // released.
     // The last argument: ⌘ is held, so it doesn't snap (ADR-0058).
     callback move-element(int, int, int, bool);
+    // An arrow key: move the selected elements by this much, in slide
+    // pixels (ADR-0058).
+    callback nudge(int, int);
     // The element, its new frame, whether to keep its shape (Shift), and
     // which edges the handle moves: 1 left, 2 right, 4 top, 8 bottom.
     callback resize-element(int, int, int, int, int, bool, int, bool);
@@ -1094,6 +1097,26 @@ export component SlideEditor inherits Rectangle {
                 if (event.text == Key.Escape) {
                     Editor.select-element(-1);
                     return accept;
+                }
+                // The arrows fine-tune where the selected elements are
+                // (ADR-0058): 2 slide pixels a press.
+                if (Editor.selected-count > 0) {
+                    if (event.text == Key.LeftArrow) {
+                        Editor.nudge(-2, 0);
+                        return accept;
+                    }
+                    if (event.text == Key.RightArrow) {
+                        Editor.nudge(2, 0);
+                        return accept;
+                    }
+                    if (event.text == Key.UpArrow) {
+                        Editor.nudge(0, -2);
+                        return accept;
+                    }
+                    if (event.text == Key.DownArrow) {
+                        Editor.nudge(0, 2);
+                        return accept;
+                    }
                 }
                 return reject;
             }

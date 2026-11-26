@@ -88,7 +88,7 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature | Phase |
 |---|---|---|
-| ✅ | Snapping while moving and resizing: to the slide's edges and center lines and to other elements' edges and centers, with guide lines; hold ⌘ to turn it off (ADR-0058) | P10 |
+| ✅ | Snapping while moving and resizing: to the slide's edges and center lines and to other elements' edges and centers, with guide lines; hold ⌘ to turn it off; arrow keys move the selection 2 pixels (ADR-0058) | P10 |
 | ⬜ | Create a deck by pasting lyrics; blank lines split them into slides | Future |
 | ✅ | Slide editor (Edit tab): add elements (text boxes, rectangles), type on the slide, move, resize, restyle, reorder layers and delete them | P4 |
 | ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline color, corner radius | P4 |

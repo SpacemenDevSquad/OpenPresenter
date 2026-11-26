@@ -559,6 +559,28 @@ impl Controller {
         }
     }
 
+    /// An arrow key (ADR-0058): the selected elements move by `dx`, `dy`
+    /// slide pixels, without snapping (it is for fine-tuning). Saved, so
+    /// each press can be undone.
+    pub fn editor_nudge(&mut self, dx: i32, dy: i32) {
+        if self.editor.selected.is_empty() || self.editor.typing.is_some() {
+            return;
+        }
+        let selected = self.editor.selected.clone();
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        for index in selected {
+            if let Some(element) = slide.elements.get_mut(index) {
+                let frame = element.frame_mut();
+                frame.x += dx;
+                frame.y += dy;
+            }
+        }
+        self.editor_slide_changed(true);
+        self.show_size_fields();
+    }
+
     /// A drag ended: the slide is drawn whole again and saved.
     pub fn editor_finish_change(&mut self) {
         self.show_guides(&[]);
