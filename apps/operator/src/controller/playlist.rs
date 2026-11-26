@@ -85,6 +85,10 @@ impl Controller {
             (SlideAction::SetLabel, Some(index)) => self.open_label_dialog(vec![index]),
             (SlideAction::RemoveLabel, Some(index)) => self.set_slide_labels(&[index], None),
             (SlideAction::ApplyTheme, Some(index)) => self.open_apply_theme_dialog(vec![index]),
+            (SlideAction::ToggleDisabled, Some(index)) => {
+                let disable = !self.shown_slide_disabled(index);
+                self.set_slides_disabled(&[index], disable);
+            }
             _ => {}
         }
     }
