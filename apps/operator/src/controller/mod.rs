@@ -9,6 +9,7 @@
 //! output's events come back. The operator owns the presentation and its
 //! file.
 
+mod audio;
 mod deck_defaults;
 mod dropped;
 mod editor;
@@ -21,11 +22,17 @@ pub use editor::{ColorTarget, Reorder};
 pub use playlist::SlideAction;
 mod designs;
 mod library;
+mod playback;
 mod playlist;
 mod powerpoint;
 mod propresenter;
+mod recent;
+mod saving;
+mod show_drops;
 mod slides;
+mod sounds;
 mod themes;
+mod videos;
 
 use crate::connection::{Link, LinkEvent};
 use crate::previews::{self, Drawn, Previews, Purpose};
@@ -93,6 +100,18 @@ pub struct Controller {
     adding: Option<library::AddQueue>,
     /// The slide editor (Edit tab).
     editor: editor::EditorState,
+    /// Videos being converted in the background (ADR-0037).
+    conversions: videos::Conversions,
+    /// Saves the playlist every few seconds (ADR-0049).
+    autosave_timer: slint::Timer,
+    /// An autosave is being written.
+    autosaving: bool,
+    /// Settings → Audio's dropdowns as last shown (ADR-0046).
+    audio_choices: audio::AudioChoices,
+    /// The open Playback window (ADR-0042).
+    playback: Option<playback::PlaybackSession>,
+    /// Counts Playback windows opened, to ignore a closed one's reports.
+    playback_serial: u64,
     /// The screen each display uses, as last sent to the output engine
     /// (ADR-0035); the output preview draws the same.
     display_screens: Vec<protocol::DisplayScreen>,
@@ -178,6 +197,12 @@ impl Controller {
             adding: None,
             editor: editor::EditorState::default(),
             display_screens: Vec::new(),
+            conversions: videos::Conversions::default(),
+            playback: None,
+            audio_choices: audio::AudioChoices::default(),
+            autosave_timer: slint::Timer::default(),
+            autosaving: false,
+            playback_serial: 0,
             powerpoint_import: None,
             import_preview: 0,
             designs: designs::DesignsState::default(),
@@ -195,6 +220,8 @@ impl Controller {
         };
         controller.attach_editor();
         controller.attach_designs();
+        controller.restart_autosave();
+        controller.show_recent_files();
         controller
     }
 
@@ -219,6 +246,8 @@ impl Controller {
             LinkEvent::Event(Event::LiveChanged(live)) => {
                 self.live = live;
                 self.show_live();
+                // Converted videos' copies go once off screen (ADR-0040).
+                self.delete_old_copies();
                 if std::mem::take(&mut self.follow_live) {
                     self.scroll_to_live();
                 }
@@ -245,6 +274,8 @@ impl Controller {
             self.adopt(&state.name, state.presentation);
             self.live = state.live;
             self.show_live();
+        } else if first_connection && self.reopen_last_file() {
+            // The playlist open when OpenPresenter quit (ADR-0051).
         } else if !self.presentation.items.is_empty() {
             // The output engine restarted (it crashed): give it the
             // presentation and the live slide back.
@@ -265,6 +296,10 @@ impl Controller {
             self.live = state.live;
             self.show_live();
         }
+        // The overlay is the operator's setting (ADR-0040).
+        self.send_debug_overlay();
+        // So is the sound device slides play through (ADR-0046).
+        self.send_audio_output();
         // The output engine keeps no screens of its own (ADR-0035): send
         // them again even if they haven't changed here.
         self.display_screens.clear();
@@ -276,6 +311,8 @@ impl Controller {
             // Pictures left from a crash or forced quit go, now that what
             // is on screen is known (ADR-0023).
             self.clean_up_images();
+            // Videos left converting carry on, in the background (ADR-0039).
+            self.resume_conversions();
         }
     }
 
@@ -488,13 +525,21 @@ impl Controller {
     }
 
     fn open_path(&mut self, path: &Path) {
+        if path.extension().is_some_and(|extension| {
+            extension.eq_ignore_ascii_case(presentation_file::BUNDLE_EXTENSION)
+        }) {
+            self.open_bundle(path);
+            return;
+        }
         match presentation_file::load(path) {
-            Ok((presentation, images)) => {
+            Ok((presentation, images, sounds)) => {
                 tracing::info!(file = %path.display(), "opened presentation");
                 // Its pictures go into the database first: the output reads
-                // them from there (ADR-0023).
+                // them from there (ADR-0023). Its sounds too (ADR-0056).
                 self.store_images(&images);
+                self.store_sounds(sounds);
                 self.file = Some(path.to_path_buf());
+                self.remember_recent(path);
                 self.replace_presentation(presentation);
                 self.send_presentation(false);
                 self.presentation_changed();
@@ -502,6 +547,158 @@ impl Controller {
                 self.clean_up_images();
             }
             Err(error) => show_error("Couldn't open the presentation", &error.to_string()),
+        }
+    }
+
+    /// Opens a playlist bundle (ADR-0052) as a new playlist: it has no
+    /// file (bundles are only read), so it is unsaved and Save asks where,
+    /// suggesting the bundle's name. Its videos are copied into the video
+    /// folder in the background. Not listed in Open Recent.
+    fn open_bundle(&mut self, path: &Path) {
+        let mut bundle = match presentation_file::load_bundle(path) {
+            Ok(bundle) => bundle,
+            Err(error) => {
+                show_error("Couldn't open the bundle", &error.to_string());
+                return;
+            }
+        };
+        tracing::info!(file = %path.display(), videos = bundle.videos.len(), "opened a bundle");
+        self.store_images(&bundle.images);
+        self.store_sounds(std::mem::take(&mut bundle.sounds));
+        let presentation = std::mem::take(&mut bundle.data);
+        self.file = None;
+        self.replace_presentation(presentation);
+        self.unsaved = true;
+        self.import_name = path
+            .file_stem()
+            .map(|name| name.to_string_lossy().into_owned());
+        self.send_presentation(false);
+        self.presentation_changed();
+        self.clean_up_images();
+        self.unpack_videos(bundle);
+    }
+
+    /// File → Import Playlist → OpenPresenter Bundle (.opb)… (ADR-0052):
+    /// opens a bundle as a new playlist.
+    pub fn file_import_bundle(&mut self) {
+        if !self.confirm_discard() {
+            return;
+        }
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Import a playlist bundle")
+            .add_filter(
+                "OpenPresenter bundle",
+                &[presentation_file::BUNDLE_EXTENSION],
+            )
+            .pick_file()
+        else {
+            return;
+        };
+        self.open_bundle(&path);
+    }
+
+    /// File → Export → OpenPresenter Bundle (.opb)… (ADR-0052): the
+    /// playlist with its pictures and videos, in one file to take to
+    /// another computer. Videos that are missing are named first, and left
+    /// out only if the user agrees.
+    pub fn file_export_bundle(&mut self) {
+        // No videos: a bundle adds nothing to a playlist file (.opp).
+        // Sounds don't count: they travel in .opp files (ADR-0056).
+        if model::videos_used(self.presentation.slides()).is_empty() {
+            let answer = rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Info)
+                .set_title("This playlist has no videos")
+                .set_description(
+                    "A bundle is for taking a playlist's videos along. Without videos, a \
+                     playlist file (.opp) holds the same and can be saved to.",
+                )
+                .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
+                    "Save As .opp…".into(),
+                    "Export Anyway".into(),
+                    "Cancel".into(),
+                ))
+                .show();
+            match answer {
+                rfd::MessageDialogResult::Custom(choice) if choice == "Save As .opp…" => {
+                    self.file_save_as();
+                    return;
+                }
+                rfd::MessageDialogResult::Yes => {
+                    self.file_save_as();
+                    return;
+                }
+                rfd::MessageDialogResult::Custom(choice) if choice == "Export Anyway" => {}
+                rfd::MessageDialogResult::No => {}
+                _ => return,
+            }
+        }
+        let missing = self.missing_videos(self.presentation.slides());
+        if !missing.is_empty() {
+            let answer = rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Warning)
+                .set_title("Some videos are missing")
+                .set_description(format!(
+                    "These videos aren't in OpenPresenter's video folder, so they can't go in \
+                     the bundle:\n\n{}\n\nExport without them? Their slides will show \
+                     \"Video File Missing\".",
+                    missing.join("\n")
+                ))
+                .set_buttons(rfd::MessageButtons::OkCancelCustom(
+                    "Export".into(),
+                    "Cancel".into(),
+                ))
+                .show();
+            if !matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == "Export") {
+                return;
+            }
+        }
+        let name = self
+            .file
+            .as_ref()
+            .and_then(|path| path.file_stem())
+            .map(|name| name.to_string_lossy().into_owned())
+            .or_else(|| self.import_name.clone())
+            .unwrap_or_else(|| "Playlist".into());
+        let Some(mut path) = rfd::FileDialog::new()
+            .set_title("Export playlist bundle")
+            .add_filter(
+                "OpenPresenter bundle",
+                &[presentation_file::BUNDLE_EXTENSION],
+            )
+            .set_file_name(format!("{name}.{}", presentation_file::BUNDLE_EXTENSION))
+            .save_file()
+        else {
+            return;
+        };
+        if path
+            .extension()
+            .is_none_or(|extension| extension != presentation_file::BUNDLE_EXTENSION)
+        {
+            path.set_extension(presentation_file::BUNDLE_EXTENSION);
+        }
+        let presentation = self.presentation.clone();
+        let images = self.images_of(presentation.slides());
+        let videos = self.library_videos(presentation.slides());
+        // Its sounds travel inside, as in a playlist file (ADR-0056).
+        let sound_files = self.sound_files(presentation.slides());
+        // Copying the videos in can take a while: in the background.
+        let spawned = std::thread::Builder::new()
+            .name("export-bundle".into())
+            .spawn(move || {
+                let sounds = sounds::read_sounds(sound_files);
+                let result =
+                    presentation_file::save_bundle(&path, &presentation, &images, &sounds, &videos);
+                let _ = slint::invoke_from_event_loop(move || match result {
+                    Ok(()) => tracing::info!(
+                        file = %path.display(),
+                        videos = videos.len(),
+                        "exported a bundle"
+                    ),
+                    Err(error) => show_error("Couldn't export the bundle", &error.to_string()),
+                });
+            });
+        if let Err(error) = spawned {
+            show_error("Couldn't export the bundle", &error.to_string());
         }
     }
 
@@ -546,13 +743,17 @@ impl Controller {
 
     fn save_to(&mut self, path: &Path) -> bool {
         let images = self.images_of(self.presentation.slides());
-        match presentation_file::save(path, &self.presentation, &images) {
+        // Its sounds go inside, like its pictures (ADR-0056).
+        let sounds = self.packed_sounds(self.presentation.slides());
+        match presentation_file::save(path, &self.presentation, &images, &sounds) {
             Ok(()) => {
                 tracing::info!(file = %path.display(), "saved presentation");
                 let renamed = self.file.as_deref() != Some(path);
                 self.file = Some(path.to_path_buf());
                 self.unsaved = false;
                 if renamed {
+                    // A new file: it joins the recent files (ADR-0051).
+                    self.remember_recent(path);
                     self.send_presentation(true);
                 }
                 self.show_title();
@@ -574,6 +775,8 @@ impl Controller {
         // A normal quit closes the output engine too (ADR-0005), and the
         // open playlist's pictures leave the database (ADR-0023).
         self.link.shutdown();
+        self.remember_last_file();
+        self.delete_copies_on_quit();
         self.presentation = Presentation::default();
         self.presentation_history.reset(Presentation::default());
         self.viewing = None;
@@ -928,6 +1131,9 @@ impl Controller {
             .map(row)
             .collect();
         ui.set_added_displays(ModelRc::new(VecModel::from(added)));
+        // The status beside the tabs: green while the output shows on a
+        // display, blue ("Output disconnected") when it shows on none.
+        ui.set_outputs_showing(self.displays.iter().any(|display| display.has_output));
         ui.set_available_displays(ModelRc::new(VecModel::from(available)));
 
         // A display on trial opens the confirmation dialog; when the trial

@@ -1,4 +1,5 @@
-//! Pictures in the library database (ADR-0023).
+//! Pictures in the library database (ADR-0023). (Videos aren't removed
+//! automatically: a saved playlist may still need one, ADR-0040.)
 //!
 //! The operator stores every picture it adds or opens in the database's
 //! `images` table; slides refer to them by name, and the output engine
@@ -55,17 +56,32 @@ impl Controller {
         let Some(database) = self.database() else {
             return;
         };
-        let in_use = self.images_in_use();
-        match database.remove_unused_images(&in_use) {
+        match database.remove_unused_images(&self.images_in_use()) {
             Ok(0) => {}
             Ok(removed) => tracing::info!(removed, "removed pictures nothing uses"),
             Err(error) => tracing::warn!(%error, "couldn't remove unused pictures"),
         }
+        // Sounds go the same way (ADR-0056).
+        self.clean_up_sounds();
     }
 
     /// Every picture the operator has open: the playlist, the viewed
-    /// library deck, their undo history and the clipboard.
+    /// library deck, their undo history, the props', themes' and screens'
+    /// undo history, and the clipboards.
     fn images_in_use(&self) -> Vec<ImageId> {
+        self.with_slides_in_use(|slides| model::images_used(slides.iter().copied()))
+    }
+
+    /// Calls `use_slides` with every slide the operator has open (see
+    /// `images_in_use`).
+    pub(super) fn with_slides_in_use<T>(&self, use_slides: impl FnOnce(Vec<&Slide>) -> T) -> T {
+        let copied_elements = match &self.clipboard {
+            Some(Clipboard::Elements(elements)) => Some(Slide {
+                elements: elements.clone(),
+                ..Slide::default()
+            }),
+            _ => None,
+        };
         let mut slides: Vec<&Slide> = self.presentation.slides().collect();
         for state in self.presentation_history.states() {
             slides.extend(state.slides());
@@ -76,17 +92,11 @@ impl Controller {
         for state in self.deck_history.states() {
             slides.extend(&state.slides);
         }
-        let mut in_use = model::images_used(slides);
-        in_use.extend(self.design_images_in_use());
-        match &self.clipboard {
-            Some(Clipboard::Slides(copied)) => {
-                in_use.extend(model::images_used(copied.iter().map(|(slide, _)| slide)));
-            }
-            Some(Clipboard::Elements(elements)) => {
-                in_use.extend(elements.iter().filter_map(model::Element::image).cloned());
-            }
-            None => {}
+        slides.extend(self.design_slides_in_use());
+        if let Some(Clipboard::Slides(copied)) = &self.clipboard {
+            slides.extend(copied.iter().map(|(slide, _)| slide));
         }
-        in_use
+        slides.extend(copied_elements.as_ref());
+        use_slides(slides)
     }
 }

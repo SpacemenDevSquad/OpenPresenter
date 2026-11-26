@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 12, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 15, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -43,12 +43,22 @@
 //!   operator; a display without a row uses the default look).
 //! - 11: screens have a Hide slide setting (ADR-0035).
 //! - 12: screens can override the fade time (ADR-0036).
+//! - 13: videos (ADR-0037): a `media` table (the files are in the media
+//!   folder, [`media_folder`]). The `*_images` tables list every file a
+//!   deck or design uses, pictures and videos alike.
+//! - 14: `media.source`, the fingerprint of the file a video was made from
+//!   (ADR-0037; since 15 the same as its id).
+//! - 15: `media.state`: converting, converted or original (ADR-0039).
+//! - 16: `media.name`, the file a video was added from, and
+//!   `media.poster`, the picture (in `images`) the editor shows for it
+//!   (ADR-0044).
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
 
 use model::{
-    DeckInfo, Design, ImageId, ImageKind, LibraryDeck, Slide, SlideSize, StoredImage, title_key,
+    DeckInfo, Design, ImageId, ImageKind, LibraryDeck, MediaId, Slide, SlideSize, StoredImage,
+    StoredMedia, title_key,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use std::path::{Path, PathBuf};
@@ -58,7 +68,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 12;
+pub const SCHEMA_VERSION: u32 = 16;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -102,6 +112,15 @@ pub enum DbError {
 pub fn default_path() -> Result<PathBuf, DbError> {
     settings_folder()
         .map(|folder| folder.join(FILE_NAME))
+        .ok_or(DbError::NoSettingsFolder)
+}
+
+/// The media folder (ADR-0037): video files, each once, named by
+/// fingerprint, next to the database. Both apps read it; the operator
+/// writes it.
+pub fn media_folder() -> Result<PathBuf, DbError> {
+    settings_folder()
+        .map(|folder| folder.join("media"))
         .ok_or(DbError::NoSettingsFolder)
 }
 
@@ -436,6 +455,46 @@ impl Database {
                 "BEGIN;
                  ALTER TABLE screens ADD COLUMN fade_ms INTEGER;
                  PRAGMA user_version = 12;
+                 COMMIT;",
+            )?;
+        }
+        if version < 13 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 CREATE TABLE media (
+                     id TEXT PRIMARY KEY,
+                     kind TEXT NOT NULL,
+                     width INTEGER NOT NULL,
+                     height INTEGER NOT NULL,
+                     duration_ms INTEGER NOT NULL,
+                     file TEXT NOT NULL
+                 );
+                 PRAGMA user_version = 13;
+                 COMMIT;",
+            )?;
+        }
+        if version < 14 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE media ADD COLUMN source TEXT NOT NULL DEFAULT '';
+                 PRAGMA user_version = 14;
+                 COMMIT;",
+            )?;
+        }
+        if version < 15 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE media ADD COLUMN state TEXT NOT NULL DEFAULT 'converted';
+                 PRAGMA user_version = 15;
+                 COMMIT;",
+            )?;
+        }
+        if version < 16 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE media ADD COLUMN name TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE media ADD COLUMN poster TEXT;
+                 PRAGMA user_version = 16;
                  COMMIT;",
             )?;
         }
@@ -1174,10 +1233,10 @@ impl Database {
         let table = kind.images_table();
         self.connection
             .execute(&format!("DELETE FROM {table} WHERE design_id = ?1"), [id])?;
-        for image in model::images_used(std::slice::from_ref(slide)) {
+        for file in files_used(std::slice::from_ref(slide)) {
             self.connection.execute(
                 &format!("INSERT OR IGNORE INTO {table} (design_id, image_id) VALUES (?1, ?2)"),
-                params![id, image.as_str()],
+                params![id, file],
             )?;
         }
         Ok(())
@@ -1188,10 +1247,10 @@ impl Database {
     fn set_deck_images(&self, id: DeckId, slides: &[Slide]) -> Result<(), DbError> {
         self.connection
             .execute("DELETE FROM deck_images WHERE deck_id = ?1", [id])?;
-        for image in model::images_used(slides) {
+        for file in files_used(slides) {
             self.connection.execute(
                 "INSERT OR IGNORE INTO deck_images (deck_id, image_id) VALUES (?1, ?2)",
-                params![id, image.as_str()],
+                params![id, file],
             )?;
         }
         Ok(())
@@ -1211,6 +1270,26 @@ impl Database {
             ],
         )?;
         Ok(())
+    }
+
+    /// A stored picture's kind and size, without its bytes (the output
+    /// engine asks which pictures move, ADR-0054).
+    pub fn image_info(&self, id: &ImageId) -> Result<Option<(ImageKind, u32, u32)>, DbError> {
+        let row = self
+            .connection
+            .query_row(
+                "SELECT kind, width, height FROM images WHERE id = ?1",
+                [id.as_str()],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, u32>(1)?,
+                        row.get::<_, u32>(2)?,
+                    ))
+                },
+            )
+            .optional()?;
+        Ok(row.and_then(|(kind, width, height)| Some((kind_of(&kind)?, width, height))))
     }
 
     /// A stored picture, if it is there.
@@ -1241,7 +1320,8 @@ impl Database {
         }))
     }
 
-    /// Removes every stored picture that no library deck, prop, theme or screen uses and that
+    /// Removes every stored picture that no library deck, prop, theme or
+    /// screen uses, that isn't a video's poster, and that
     /// isn't in `in_use` (what the operator has open: the playlist, undo
     /// history, the clipboard). Returns how many were removed. This is how
     /// a playlist's pictures leave the database once it is closed, unless
@@ -1254,7 +1334,8 @@ impl Database {
                  WHERE id NOT IN (SELECT image_id FROM deck_images)
                    AND id NOT IN (SELECT image_id FROM prop_images)
                    AND id NOT IN (SELECT image_id FROM theme_images)
-                   AND id NOT IN (SELECT image_id FROM screen_images)",
+                   AND id NOT IN (SELECT image_id FROM screen_images)
+                   AND id NOT IN (SELECT poster FROM media WHERE poster IS NOT NULL)",
             )?
             .query_map([], |row| row.get(0))?
             .collect::<Result<_, _>>()?;
@@ -1267,6 +1348,141 @@ impl Database {
             }
         }
         Ok(removed)
+    }
+
+    /// Forgets every sound (ADR-0056) that no library deck, prop, theme or
+    /// screen uses and that isn't in `in_use` (what the operator has open),
+    /// and returns their records, for the caller to delete their files.
+    /// Sounds are cleaned up like pictures, since files carry them;
+    /// videos aren't (a saved playlist only refers to them, ADR-0040).
+    pub fn remove_unused_sounds(&self, in_use: &[MediaId]) -> Result<Vec<StoredMedia>, DbError> {
+        let unused: Vec<StoredMedia> = self
+            .connection
+            .prepare(
+                "SELECT width, height, duration_ms, file, state, name, kind, id FROM media
+                 WHERE kind = 'audio'
+                   AND id NOT IN (SELECT image_id FROM deck_images)
+                   AND id NOT IN (SELECT image_id FROM prop_images)
+                   AND id NOT IN (SELECT image_id FROM theme_images)
+                   AND id NOT IN (SELECT image_id FROM screen_images)",
+            )?
+            .query_map([], media_row_with_id)?
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .filter(|sound| !in_use.contains(&sound.id))
+            .collect();
+        for sound in &unused {
+            self.connection
+                .execute("DELETE FROM media WHERE id = ?1", [sound.id.as_str()])?;
+        }
+        Ok(unused)
+    }
+
+    /// Records a video in the media folder (ADR-0037), or updates its
+    /// record (when it has been converted, ADR-0039).
+    pub fn put_media(&self, media: &StoredMedia) -> Result<(), DbError> {
+        self.connection.execute(
+            "INSERT INTO media (id, kind, width, height, duration_ms, file, source, state, name)
+             VALUES (?1, ?8, ?2, ?3, ?4, ?5, ?1, ?6, ?7)
+             ON CONFLICT(id) DO UPDATE SET width = excluded.width, height = excluded.height,
+                 duration_ms = excluded.duration_ms, file = excluded.file, state = excluded.state,
+                 name = excluded.name, kind = excluded.kind",
+            params![
+                media.id.as_str(),
+                media.width,
+                media.height,
+                i64::try_from(media.duration_ms).unwrap_or(i64::MAX),
+                media.file,
+                media.state.name(),
+                media.name,
+                media.kind.name()
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// A recorded video, if it is there.
+    pub fn media(&self, id: &MediaId) -> Result<Option<StoredMedia>, DbError> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT width, height, duration_ms, file, state, name, kind FROM media WHERE id = ?1",
+                [id.as_str()],
+                |row| media_row(id.clone(), row),
+            )
+            .optional()?)
+    }
+
+    /// Every video still waiting to be converted (ADR-0039): their
+    /// conversion carries on after a restart.
+    pub fn media_converting(&self) -> Result<Vec<StoredMedia>, DbError> {
+        let mut statement = self.connection.prepare(
+            "SELECT width, height, duration_ms, file, state, name, kind, id FROM media
+             WHERE state = 'converting'",
+        )?;
+        let rows = statement.query_map([], media_row_with_id)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Every video without a poster yet (ADR-0044): added before posters
+    /// were made, or whose poster couldn't be made. Sounds have none.
+    pub fn media_without_poster(&self) -> Result<Vec<StoredMedia>, DbError> {
+        let mut statement = self.connection.prepare(
+            "SELECT width, height, duration_ms, file, state, name, kind, id FROM media
+             WHERE poster IS NULL AND kind = 'video'",
+        )?;
+        let rows = statement.query_map([], media_row_with_id)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Stores `poster` (a picture from the video, ADR-0044) and makes it
+    /// video `id`'s poster. Nothing happens if the video isn't recorded.
+    pub fn set_media_poster(&self, id: &MediaId, poster: &StoredImage) -> Result<(), DbError> {
+        self.in_transaction(|database| {
+            database.put_image(poster)?;
+            database.connection.execute(
+                "UPDATE media SET poster = ?2 WHERE id = ?1",
+                params![id.as_str(), poster.id.as_str()],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Video `id`'s poster, if it has one.
+    pub fn media_poster(&self, id: &MediaId) -> Result<Option<StoredImage>, DbError> {
+        let poster: Option<String> = self
+            .connection
+            .query_row(
+                "SELECT poster FROM media WHERE id = ?1",
+                [id.as_str()],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        match poster {
+            Some(poster) => match ImageId::from_hex(&poster) {
+                Some(poster) => self.image(&poster),
+                None => Ok(None),
+            },
+            None => Ok(None),
+        }
+    }
+
+    /// Forgets every video (Settings → Video → Purge, ADR-0040) and
+    /// returns their names and files, for the caller to delete from the
+    /// media folder. Videos aren't removed automatically like pictures: a
+    /// saved playlist may still need one.
+    pub fn clear_media(&self) -> Result<Vec<(MediaId, String)>, DbError> {
+        let stored: Vec<(String, String)> = self
+            .connection
+            .prepare("SELECT id, file FROM media")?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        self.connection.execute("DELETE FROM media", [])?;
+        Ok(stored
+            .into_iter()
+            .filter_map(|(id, file)| Some((MediaId::from_hex(&id)?, file)))
+            .collect())
     }
 
     /// How many pictures are stored.
@@ -1339,6 +1555,41 @@ fn kind_of(name: &str) -> Option<ImageKind> {
         "svg" => Some(ImageKind::Svg),
         _ => None,
     }
+}
+
+/// A `media` row (width, height, duration, file, state) as a video.
+fn media_row(id: MediaId, row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredMedia> {
+    Ok(StoredMedia {
+        id,
+        width: row.get(0)?,
+        height: row.get(1)?,
+        duration_ms: u64::try_from(row.get::<_, i64>(2)?).unwrap_or(0),
+        file: row.get(3)?,
+        state: model::MediaState::from_name(&row.get::<_, String>(4)?),
+        name: row.get(5)?,
+        kind: model::MediaKind::from_name(&row.get::<_, String>(6)?),
+    })
+}
+
+/// A video or sound from a row of `width, height, duration_ms, file,
+/// state, name, kind, id`.
+fn media_row_with_id(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredMedia> {
+    let id = MediaId::from_hex(&row.get::<_, String>(7)?).ok_or_else(|| {
+        rusqlite::Error::InvalidColumnType(7, "id".into(), rusqlite::types::Type::Text)
+    })?;
+    media_row(id, row)
+}
+
+/// The names of every picture and video `slides` use, as the `*_images`
+/// tables record them.
+fn files_used(slides: &[Slide]) -> Vec<String> {
+    let pictures = model::images_used(slides)
+        .into_iter()
+        .map(|id| id.as_str().to_string());
+    let videos = model::media_used(slides)
+        .into_iter()
+        .map(|id| id.as_str().to_string());
+    pictures.chain(videos).collect()
 }
 
 #[cfg(test)]
@@ -1835,7 +2086,8 @@ mod tests {
         // without slide sizes.
         let raw = Connection::open(&path).expect("opens raw");
         raw.execute_batch(
-            "DROP TABLE display_screens;
+            "DROP TABLE media;
+             DROP TABLE display_screens;
              DROP TABLE screen_images;
              DROP TABLE screens;
              DROP TABLE theme_images;
@@ -2114,7 +2366,8 @@ mod tests {
         database
             .connection
             .execute_batch(
-                "DROP TABLE display_screens;
+                "DROP TABLE media;
+                 DROP TABLE display_screens;
                  DROP TABLE screen_images;
                  DROP TABLE screens;
                  DROP TABLE theme_images;
@@ -2180,6 +2433,103 @@ mod tests {
             .delete_design(DesignKind::Screen, lobby)
             .expect("deletes");
         assert!(database.display_screens().expect("reads").is_empty());
+    }
+
+    #[test]
+    fn videos_are_recorded_updated_and_purged() {
+        let database = Database::open_in_memory().expect("opens");
+        let id = MediaId::from_hex(&"cd".repeat(16)).expect("hex");
+        let video = StoredMedia {
+            id: id.clone(),
+            width: 1920,
+            height: 1080,
+            duration_ms: 30_000,
+            file: format!("converting/{}.webm", id.as_str()),
+            state: model::MediaState::Converting,
+            name: "Welcome.webm".into(),
+            kind: model::MediaKind::Video,
+        };
+        database.put_media(&video).expect("records");
+        assert_eq!(database.media(&id).expect("reads"), Some(video.clone()));
+        assert_eq!(
+            database.media_converting().expect("reads"),
+            std::slice::from_ref(&video)
+        );
+        // Converted: the same name, a new file and state.
+        let video = StoredMedia {
+            file: format!("{}.mp4", id.as_str()),
+            state: model::MediaState::Converted,
+            ..video
+        };
+        database.put_media(&video).expect("updates");
+        assert_eq!(database.media(&id).expect("reads"), Some(video.clone()));
+        assert!(database.media_converting().expect("reads").is_empty());
+        // Its poster (ADR-0044): a picture that is kept while the video is.
+        assert_eq!(
+            database.media_without_poster().expect("reads"),
+            std::slice::from_ref(&video)
+        );
+        let poster = picture(b"poster");
+        assert_eq!(database.image_info(&poster.id).expect("reads"), None);
+        database.set_media_poster(&id, &poster).expect("stores");
+        assert_eq!(
+            database.media_poster(&id).expect("reads"),
+            Some(poster.clone())
+        );
+        assert!(database.media_without_poster().expect("reads").is_empty());
+        assert_eq!(
+            database.image_info(&poster.id).expect("reads"),
+            Some((poster.kind, poster.width, poster.height))
+        );
+        assert_eq!(database.remove_unused_images(&[]).expect("cleans"), 0);
+        // A sound (ADR-0055): its kind comes back, and it needs no poster.
+        let sound_id = MediaId::from_hex(&"ef".repeat(16)).expect("hex");
+        let sound = StoredMedia {
+            id: sound_id.clone(),
+            width: 0,
+            height: 0,
+            duration_ms: 180_000,
+            file: format!("{}.m4a", sound_id.as_str()),
+            state: model::MediaState::Converted,
+            name: "Walk-in.mp3".into(),
+            kind: model::MediaKind::Audio,
+        };
+        database.put_media(&sound).expect("records");
+        assert_eq!(
+            database.media(&sound_id).expect("reads"),
+            Some(sound.clone())
+        );
+        assert!(database.media_without_poster().expect("reads").is_empty());
+        // Sounds go when nothing uses them, like pictures; videos stay.
+        assert!(
+            database
+                .remove_unused_sounds(std::slice::from_ref(&sound_id))
+                .expect("cleans")
+                .is_empty(),
+            "in use"
+        );
+        assert_eq!(
+            database.remove_unused_sounds(&[]).expect("cleans"),
+            std::slice::from_ref(&sound)
+        );
+        assert_eq!(database.media(&sound_id).expect("reads"), None);
+        assert!(
+            database.media(&id).expect("reads").is_some(),
+            "the video stays"
+        );
+        database.put_media(&sound).expect("records again");
+        assert_eq!(
+            database.clear_media().expect("purges").len(),
+            2,
+            "the sound is purged with the videos"
+        );
+        database.put_media(&video).expect("records again");
+        // Videos stay until purged (a saved playlist may need one).
+        assert_eq!(
+            database.clear_media().expect("purges"),
+            [(id.clone(), video.file)]
+        );
+        assert_eq!(database.media(&id).expect("reads"), None);
     }
 
     #[test]

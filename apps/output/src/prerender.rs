@@ -5,7 +5,8 @@
 //! [`SlideRenderer`] and sends finished images back through the event loop.
 
 use model::{Slide, SlideSize};
-use slide_render::{RenderedSlide, SlideRenderer};
+use slide_render::{MovingLayers, RenderedSlide, SlideRenderer};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
@@ -45,9 +46,39 @@ pub struct Finished {
     /// The request this answers.
     pub request: Request,
     /// The image, or the error message.
-    pub result: Result<RenderedSlide, slide_render::RenderError>,
+    pub result: Result<Drawn, slide_render::RenderError>,
     /// How long drawing took (for logging).
     pub elapsed: Duration,
+    /// The slide's sounds (ADR-0055), which play while it is live.
+    pub sounds: Vec<FoundSound>,
+}
+
+/// A sound on a slide, and its file.
+#[derive(Debug, Clone)]
+pub struct FoundSound {
+    /// Which sound.
+    pub media: model::MediaId,
+    /// Its file, `None` if missing.
+    pub file: Option<PathBuf>,
+    /// How it plays (trim, skips, Loop, volume).
+    pub audio: model::AudioBox,
+}
+
+/// What a slide was drawn as.
+#[derive(Debug)]
+pub enum Drawn {
+    /// One image.
+    Plain(RenderedSlide),
+    /// A slide with moving elements (ADR-0037, ADR-0053): still images and
+    /// the moving elements between them, with what the database says about
+    /// each video, in the order of [`MovingLayers::moving`] (a message
+    /// shows instead of a video that is missing or can't play, ADR-0041).
+    Moving {
+        /// What to draw, bottom to top.
+        layers: Box<MovingLayers>,
+        /// What plays for each moving element.
+        pieces: Vec<FoundPiece>,
+    },
 }
 
 /// Handle to the drawing thread. Dropping it stops the thread once it has
@@ -72,6 +103,16 @@ impl Prerenderer {
             .spawn(move || {
                 let mut renderer = SlideRenderer::new();
                 renderer.set_image_source(database_images());
+                let video_file = database_media();
+                let image_info = database_image_info();
+                // Videos move, and so do animated GIFs (ADR-0054): GIFs
+                // are only kept as GIFs when they have several frames.
+                let gif_size = |element: &model::Element| match element {
+                    model::Element::Image(image) => image_info(&image.image)
+                        .filter(|(kind, _, _)| *kind == model::ImageKind::Gif)
+                        .map(|(_, width, height)| (width, height)),
+                    _ => None,
+                };
                 for request in receiver {
                     if request.generation < thread_generation.load(Ordering::Relaxed) {
                         continue;
@@ -83,16 +124,58 @@ impl Prerenderer {
                     let view = request.screen.as_ref().map(|screen| {
                         screen.screen_view(&request.slides, request.slide_index, request.slide_size)
                     });
-                    let result = renderer.render(
-                        view.as_ref().unwrap_or(slide),
-                        request.slide_size,
-                        request.width,
-                        request.height,
-                    );
+                    let shown = view.as_ref().unwrap_or(slide);
+                    let (size, width, height) = (request.slide_size, request.width, request.height);
+                    // A slide with videos is always drawn as layers, so
+                    // each video (or its message, if it can't play) goes
+                    // between them (ADR-0041, ADR-0053).
+                    let result = renderer
+                        .render_moving(shown, size, width, height, |element| {
+                            matches!(element, model::Element::Video(_))
+                                || gif_size(element).is_some()
+                        })
+                        .and_then(|layers| match layers {
+                            Some(layers) => {
+                                let pieces = layers
+                                    .moving()
+                                    .map(|(element, _)| match element {
+                                        model::Element::Video(video) => {
+                                            FoundPiece::Video(video_file(&video.media))
+                                        }
+                                        model::Element::Image(image) => FoundPiece::Gif {
+                                            image: image.image.clone(),
+                                            size: gif_size(element).unwrap_or((1, 1)),
+                                        },
+                                        _ => FoundPiece::Video(None),
+                                    })
+                                    .collect();
+                                Ok(Drawn::Moving {
+                                    layers: Box::new(layers),
+                                    pieces,
+                                })
+                            }
+                            None => renderer
+                                .render(shown, size, width, height)
+                                .map(Drawn::Plain),
+                        });
+                    // The slide's own sounds, whatever look it is shown in.
+                    let sounds = slide
+                        .elements
+                        .iter()
+                        .filter_map(|element| match element {
+                            model::Element::Audio(audio) => Some(FoundSound {
+                                media: audio.media.clone(),
+                                file: video_file(&audio.media).and_then(|found| found.file),
+                                audio: audio.clone(),
+                            }),
+                            _ => None,
+                        })
+                        .collect();
                     deliver(Finished {
                         request,
                         result,
                         elapsed: started.elapsed(),
+                        sounds,
                     });
                 }
             })?;
@@ -132,6 +215,64 @@ fn database_images() -> Box<dyn slide_render::ImageSource> {
     Box::new(move |id: &model::ImageId| database.as_ref()?.image(id).ok().flatten())
 }
 
+/// What plays for a moving element.
+#[derive(Debug, Clone)]
+pub enum FoundPiece {
+    /// A video, with what the database says about it (`None` if it isn't
+    /// recorded).
+    Video(Option<FoundVideo>),
+    /// An animated GIF (ADR-0054): which picture, and its size.
+    Gif {
+        /// The picture.
+        image: model::ImageId,
+        /// Its size in pixels.
+        size: (u32, u32),
+    },
+}
+
+/// A picture's kind and size, read from the database (ADR-0054). The
+/// thread opens its own connection.
+fn database_image_info() -> impl Fn(&model::ImageId) -> Option<(model::ImageKind, u32, u32)> {
+    let database = database::default_path()
+        .and_then(|path| database::Database::open(&path))
+        .ok();
+    move |id: &model::ImageId| database.as_ref()?.image_info(id).ok().flatten()
+}
+
+/// What the database says about a video.
+#[derive(Debug, Clone)]
+pub struct FoundVideo {
+    /// Its file, `None` if missing.
+    pub file: Option<PathBuf>,
+    /// Its size in pixels.
+    pub size: (u32, u32),
+    /// Converted yet, or kept as it was (what to say if it can't play).
+    pub state: model::MediaState,
+}
+
+/// Where a video's file is in the media folder (ADR-0037), if it is there,
+/// with its size and state (ADR-0039), if it is recorded and the file is there. The thread opens its own
+/// connection.
+fn database_media() -> impl Fn(&model::MediaId) -> Option<FoundVideo> {
+    let database = database::default_path()
+        .and_then(|path| database::Database::open(&path))
+        .map_err(|error| tracing::warn!(%error, "videos can't be found in the database"))
+        .ok();
+    let folder = database::media_folder().ok();
+    move |id: &model::MediaId| {
+        let media = database.as_ref()?.media(id).ok().flatten()?;
+        let file = folder.as_ref()?.join(media.file);
+        if !file.is_file() {
+            tracing::warn!(video = id.as_str(), "a video's file is missing");
+        }
+        Some(FoundVideo {
+            file: file.is_file().then_some(file),
+            size: (media.width, media.height),
+            state: media.state,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -166,7 +307,9 @@ mod tests {
         let second = receiver.recv().expect("second result");
         assert_eq!(first.request.slide_index, 1);
         assert_eq!(second.request.slide_index, 0);
-        let image = first.result.expect("drawn");
+        let Drawn::Plain(image) = first.result.expect("drawn") else {
+            panic!("a slide without a video is one image");
+        };
         assert_eq!((image.width, image.height), (64, 36));
         assert_eq!(first.request.generation, 7);
     }

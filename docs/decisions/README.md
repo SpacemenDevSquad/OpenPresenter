@@ -56,3 +56,24 @@ Write an ADR when you:
 | [0034](0034-screens.md) | Screens: designs in the Overlays tab, chosen per display | Accepted (what they show: 0035) |
 | [0035](0035-what-a-screen-shows.md) | What a screen shows: Hide slide, slide text in text boxes, class names | Accepted (the Text field is now Content: 0036) |
 | [0036](0036-screen-fade-time.md) | A screen's own fade time | Accepted |
+| [0037](0037-video-and-audio-files.md) | Video and audio: H.264 MP4, a media folder, GStreamer in both apps | Accepted |
+| [0038](0038-converting-videos.md) | Converting videos in the background, and the output status | Accepted (naming and finding videos replaced by 0039) |
+| [0039](0039-videos-play-while-converting.md) | Videos play while they convert; a setting to turn conversion off | Accepted (no live switch: 0040) |
+| [0040](0040-video-safety-and-the-video-folder.md) | No switch on screen, tidy after a crash, and managing the video folder by hand | Accepted |
+| [0041](0041-video-brightness-and-messages.md) | Video brightness, "Video File Missing", and conversion speed | Accepted |
+| [0042](0042-trimming-videos.md) | Trimming videos: start and end times, and a preview in the operator | Accepted (window changed: 0043) |
+| [0043](0043-the-playback-window.md) | The Playback window: Loop moves in, the preview plays only the trimmed part | Accepted |
+| [0044](0044-video-skips-posters-and-names.md) | Skip sections, video posters and video names | Accepted |
+| [0045](0045-video-volume-and-play-sign.md) | Video volume, and the play sign on posters | Accepted |
+| [0046](0046-audio-output-and-monitoring.md) | Settings → Audio: Audio Output and Audio Monitoring | Accepted |
+| [0047](0047-settings-pages-and-devices-coming-back.md) | Settings in two categories; noticing sound devices coming back | Accepted |
+| [0048](0048-max-imported-video-resolution.md) | A maximum resolution for imported videos | Accepted |
+| [0049](0049-autosaving.md) | Autosaving | Accepted |
+| [0050](0050-videos-in-library-files.md) | Videos in library files | Accepted |
+| [0051](0051-recent-files.md) | Recent files, and reopening the last file | Accepted |
+| [0052](0052-playlist-bundles.md) | Playlist bundles (`.opb`) | Accepted |
+| [0053](0053-many-moving-elements-per-slide.md) | Any number of videos (and other moving elements) on a slide | Accepted |
+| [0054](0054-animated-gifs-play.md) | Animated GIFs play on the output | Accepted |
+| [0055](0055-sounds-on-slides.md) | Sounds on slides | Accepted (stored like pictures: 0056) |
+| [0056](0056-sounds-stored-like-pictures.md) | Sounds are stored like pictures; a bigger sound icon | Accepted |
+| [0057](0057-dropping-files-into-show-slides.md) | Dropping pictures, videos and sounds into a slide of the Show grid | Accepted |

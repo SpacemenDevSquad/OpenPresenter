@@ -14,6 +14,7 @@ name = "openpresenter-output"
 path = "src/main.rs"
 
 [dependencies]
+image.workspace = true
 model.workspace = true
 protocol.workspace = true
 ipc.workspace = true
@@ -27,6 +28,9 @@ anyhow.workspace = true
 database.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+gstreamer.workspace = true
+gstreamer-app.workspace = true
+gstreamer-video.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit.workspace = true

@@ -2,7 +2,7 @@
 //!
 //! Turns a picture someone adds into what OpenPresenter stores (ADR-0023):
 //!
-//! - **Animated GIFs** stay GIFs (shown still until Phase 9), rewritten with
+//! - **Animated GIFs** stay GIFs (the output plays them, ADR-0054), rewritten with
 //!   only their frames and timing.
 //! - **SVG drawings** stay SVGs, rewritten in a plain form: no metadata,
 //!   comments or editor data, and text turned into shapes so it looks the
@@ -20,8 +20,30 @@
 //!   database.
 //! - Used by the operator only (the output engine only draws stored
 //!   pictures, in `slide-render`).
+//! - **Videos** (ADR-0037, ADR-0039, [`add_video`], [`convert_video`]): read with GStreamer (on a
+//!   background thread), named by a fingerprint and copied into the media
+//!   folder. This crate is the one place outside the output engine that
+//!   uses GStreamer (CLAUDE.md, Rule 3).
+//! - **Playback preview** (ADR-0042, [`VideoPreview`]): plays a video with
+//!   its sound in the operator's Playback window, so the user can choose
+//!   where it starts and stops; and **posters** ([`video_poster`],
+//!   ADR-0044): a picture from each video for the editor.
+//! - **Sound devices** ([`audio_devices`], ADR-0046): the list Settings →
+//!   Audio picks from; the preview plays through the chosen monitoring
+//!   device.
 
+mod audio;
 mod heic;
+mod preview;
+mod video;
+
+pub use audio::{AudioDevice, audio_devices};
+pub use preview::{PreviewEvent, PreviewFrame, VideoPreview, video_poster};
+
+pub use video::{
+    AUDIO_EXTENSIONS, CONVERTING_FOLDER, MaxResolution, VIDEO_EXTENSIONS, add_audio, add_video,
+    convert_video, remove_waiting_copy, tidy_media_folder,
+};
 
 use model::{ImageId, ImageKind, StoredImage};
 use std::io::Cursor;
@@ -68,6 +90,12 @@ pub enum MediaError {
     /// The picture couldn't be converted.
     #[error("the picture couldn't be converted: {0}")]
     Convert(String),
+    /// The file isn't a video OpenPresenter can read (ADR-0037).
+    #[error("this isn't a video OpenPresenter can read ({0})")]
+    NotAVideo(String),
+    /// The file isn't a sound OpenPresenter can read (ADR-0055).
+    #[error("this isn't a sound file OpenPresenter can read ({0})")]
+    NotAudio(String),
 }
 
 /// Reads and converts a picture file.

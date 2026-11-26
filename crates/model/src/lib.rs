@@ -809,10 +809,103 @@ impl ImageId {
 pub enum ImageKind {
     /// A still picture (photos and everything else), as WebP.
     WebP,
-    /// An animated GIF, kept as a GIF (shown still until Phase 9).
+    /// An animated GIF, kept as a GIF: it plays on the output (ADR-0054),
+    /// and shows its first frame in the editor and previews.
     Gif,
     /// A drawing, kept as SVG.
     Svg,
+}
+
+/// A video kept in the media folder (ADR-0037): what the database records
+/// about it. The bytes stay in the file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredMedia {
+    /// Its name: a fingerprint of the file it was added from. It never
+    /// changes, so slides keep pointing at it while it is converted
+    /// (ADR-0039).
+    pub id: MediaId,
+    /// Width in pixels.
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+    /// Length in milliseconds (0 if unknown).
+    pub duration_ms: u64,
+    /// The file, relative to the media folder: `<id>.mp4` once converted,
+    /// `converting/<id>.<extension>` while converting, `<id>.<extension>`
+    /// if kept as it was.
+    pub file: String,
+    /// Converted yet, or kept as it was.
+    pub state: MediaState,
+    /// The name of the file it was added from, such as `Welcome.mov`
+    /// (shown in the editor). Empty if unknown.
+    pub name: String,
+    /// A video, or a sound (ADR-0055).
+    #[serde(default)]
+    pub kind: MediaKind,
+}
+
+/// What a stored media file is (ADR-0055).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum MediaKind {
+    /// A video: H.264 with AAC sound, in MP4, once converted.
+    #[default]
+    Video,
+    /// A sound: AAC, in M4A, once converted.
+    Audio,
+}
+
+impl MediaKind {
+    /// The name stored in the database.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Video => "video",
+            Self::Audio => "audio",
+        }
+    }
+
+    /// From its stored name (anything unknown counts as a video).
+    pub fn from_name(name: &str) -> Self {
+        match name {
+            "audio" => Self::Audio,
+            _ => Self::Video,
+        }
+    }
+}
+
+/// Where a stored video is in being made ready (ADR-0039).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MediaState {
+    /// A copy waits in the media folder's `converting` folder while it is
+    /// converted to H.264 MP4.
+    Converting,
+    /// Stored as H.264 MP4.
+    Converted,
+    /// Kept as it was added (video conversion is turned off).
+    Original,
+    /// Converting failed; the copy is kept as it was added.
+    Unconvertible,
+}
+
+impl MediaState {
+    /// The name stored in the database.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Converting => "converting",
+            Self::Converted => "converted",
+            Self::Original => "original",
+            Self::Unconvertible => "unconvertible",
+        }
+    }
+
+    /// From its stored name (anything unknown counts as converted).
+    pub fn from_name(name: &str) -> Self {
+        match name {
+            "converting" => Self::Converting,
+            "original" => Self::Original,
+            "unconvertible" => Self::Unconvertible,
+            _ => Self::Converted,
+        }
+    }
 }
 
 /// A stored image: its bytes and what they are.
@@ -924,6 +1017,296 @@ pub enum Element {
     Image(ImageBox),
     /// An ellipse (the editor's "Circle").
     Ellipse(Ellipse),
+    /// A video (ADR-0037).
+    Video(VideoBox),
+    /// A sound (ADR-0055): plays while its slide is live; the operator
+    /// shows it as a small icon, the output not at all.
+    Audio(AudioBox),
+}
+
+/// A video file's name: a fingerprint of its bytes, as 32 hexadecimal
+/// digits, like [`ImageId`] (ADR-0037). The file itself lives in the
+/// media folder, named after it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct MediaId(String);
+
+impl MediaId {
+    /// A name read back from storage; `None` unless it is 32 hexadecimal
+    /// digits.
+    pub fn from_hex(text: &str) -> Option<Self> {
+        (text.len() == 32 && text.chars().all(|c| c.is_ascii_hexdigit()))
+            .then(|| Self(text.to_ascii_lowercase()))
+    }
+
+    /// The name as text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Works out a [`MediaId`] from a file's bytes, fed in pieces (videos are
+/// too big to hold at once): the same 128-bit FNV-1a as [`ImageId::of`].
+#[derive(Debug, Clone)]
+pub struct MediaHasher(u128);
+
+impl Default for MediaHasher {
+    fn default() -> Self {
+        Self(0x6c62272e07bb014262b821756295c58d)
+    }
+}
+
+impl MediaHasher {
+    /// Adds the next piece of the file.
+    pub fn update(&mut self, bytes: &[u8]) {
+        const PRIME: u128 = 0x0000000001000000000000000000013b;
+        for byte in bytes {
+            self.0 = (self.0 ^ u128::from(*byte)).wrapping_mul(PRIME);
+        }
+    }
+
+    /// The name of everything added.
+    pub fn finish(&self) -> MediaId {
+        MediaId(format!("{:032x}", self.0))
+    }
+}
+
+/// A video on a slide (ADR-0037), stretched to its frame, with the
+/// background and outline every element has.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct VideoBox {
+    /// Where the video is.
+    pub frame: Frame,
+    /// Which video file.
+    pub media: MediaId,
+    /// Start again at the end (motion backgrounds); otherwise the last
+    /// frame stays.
+    pub looping: bool,
+    /// Background color behind the video.
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline color.
+    pub stroke_color: Color,
+    /// Corner radius in slide pixels.
+    pub corner_radius: u32,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    pub class: String,
+    /// How bright it plays, in percent (ADR-0041): 50 is as recorded, 0
+    /// black, 100 twice as bright (for dim projectors).
+    #[serde(default = "VideoBox::natural_brightness")]
+    pub brightness: u32,
+    /// Where it starts playing, in milliseconds from the video's beginning
+    /// (ADR-0042). 0 plays from the beginning.
+    #[serde(default)]
+    pub start_ms: u64,
+    /// Where it stops (or loops back to `start_ms`), in milliseconds from
+    /// the video's beginning (ADR-0042). `None` plays to the end.
+    #[serde(default)]
+    pub end_ms: Option<u64>,
+    /// Parts left out while it plays (ADR-0044), in order, not
+    /// overlapping.
+    #[serde(default)]
+    pub skips: Vec<VideoSkip>,
+    /// How loud its sound plays, in percent (ADR-0045): 50 is as recorded,
+    /// 0 silent, 100 twice as loud.
+    #[serde(default = "VideoBox::natural_volume")]
+    pub volume: u32,
+}
+
+/// A sound on a slide (ADR-0055). It plays (through Settings → Audio →
+/// Audio Output) while its slide is live and stops when it leaves; the same
+/// sound on the next slide carries on. The operator shows it as a small
+/// icon at `frame`, which can be moved but not resized; the output never
+/// draws it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct AudioBox {
+    /// Where its icon is; always [`AudioBox::ICON_SIZE`] square.
+    pub frame: Frame,
+    /// Which sound file.
+    pub media: MediaId,
+    /// Start again at the end.
+    pub looping: bool,
+    /// Where it starts playing, in milliseconds (ADR-0042).
+    #[serde(default)]
+    pub start_ms: u64,
+    /// Where it stops; `None` at the end (ADR-0042).
+    #[serde(default)]
+    pub end_ms: Option<u64>,
+    /// Parts left out (ADR-0044).
+    #[serde(default)]
+    pub skips: Vec<VideoSkip>,
+    /// How loud, in percent: 50 is as recorded (ADR-0045).
+    #[serde(default = "VideoBox::natural_volume")]
+    pub volume: u32,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    pub class: String,
+}
+
+impl AudioBox {
+    /// The icon's size, in slide pixels (on a 1920-wide slide).
+    pub const ICON_SIZE: u32 = 240;
+
+    /// Where its icon is drawn: at `frame`'s corner, always
+    /// [`Self::ICON_SIZE`] square (sounds saved when the icon was smaller
+    /// show at today's size).
+    pub fn icon_frame(&self) -> Frame {
+        Frame {
+            width: Self::ICON_SIZE,
+            height: Self::ICON_SIZE,
+            ..self.frame
+        }
+    }
+
+    /// A sound, its icon in the middle of a slide of `size`.
+    pub fn new_on(size: SlideSize, media: MediaId) -> Self {
+        let side = Self::ICON_SIZE;
+        Self {
+            frame: Frame {
+                x: (size.width.saturating_sub(side) / 2) as i32,
+                y: (size.height.saturating_sub(side) / 2) as i32,
+                width: side,
+                height: side,
+            },
+            media,
+            looping: false,
+            start_ms: 0,
+            end_ms: None,
+            skips: Vec::new(),
+            volume: VideoBox::NATURAL_VOLUME,
+            class: String::new(),
+        }
+    }
+
+    /// The parts that play, in order ([`play_parts`]).
+    pub fn play_parts(&self) -> Vec<(u64, Option<u64>)> {
+        play_parts(self.start_ms, self.end_ms, &self.skips)
+    }
+
+    /// How much its sound is multiplied by: 1.0 at 50%.
+    pub fn volume_factor(&self) -> f64 {
+        f64::from(self.volume.min(100)) / f64::from(VideoBox::NATURAL_VOLUME)
+    }
+}
+
+/// How a video or sound plays: what the Playback window sets (ADR-0042 to
+/// ADR-0045, ADR-0055).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Playback {
+    /// Where it starts, in milliseconds.
+    pub start_ms: u64,
+    /// Where it stops; `None` at the end.
+    pub end_ms: Option<u64>,
+    /// Parts left out.
+    pub skips: Vec<VideoSkip>,
+    /// Start again at the end.
+    pub looping: bool,
+    /// How loud, in percent: 50 as recorded.
+    pub volume: u32,
+}
+
+/// A part of a video that is skipped while it plays (ADR-0044), in
+/// milliseconds from the video's beginning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct VideoSkip {
+    /// Where the skip begins.
+    pub start_ms: u64,
+    /// Where it ends: playing carries on from here.
+    pub end_ms: u64,
+}
+
+/// The parts of a video that play, in order (ADR-0044): from `start_ms` to
+/// `end_ms` (`None`: the video's end), without the `skips`. Each part is a
+/// start and an end (`None`: the video's end). Skips outside the played
+/// part, or overlapping, are allowed; a video that is all skipped plays
+/// nothing (an empty list).
+pub fn play_parts(
+    start_ms: u64,
+    end_ms: Option<u64>,
+    skips: &[VideoSkip],
+) -> Vec<(u64, Option<u64>)> {
+    let mut skips: Vec<VideoSkip> = skips
+        .iter()
+        .copied()
+        .filter(|skip| skip.end_ms > skip.start_ms)
+        .collect();
+    skips.sort_by_key(|skip| skip.start_ms);
+    let before_end = |ms: u64| end_ms.is_none_or(|end| ms < end);
+    let mut parts = Vec::new();
+    let mut from = start_ms;
+    for skip in skips {
+        if skip.end_ms <= from {
+            continue;
+        }
+        if !before_end(skip.start_ms) {
+            break;
+        }
+        if skip.start_ms > from {
+            parts.push((from, Some(skip.start_ms)));
+        }
+        from = skip.end_ms;
+    }
+    if before_end(from) {
+        parts.push((from, end_ms));
+    }
+    parts
+}
+
+impl VideoBox {
+    /// The brightness a video plays at as recorded: 50%.
+    pub const NATURAL_BRIGHTNESS: u32 = 50;
+
+    fn natural_brightness() -> u32 {
+        Self::NATURAL_BRIGHTNESS
+    }
+
+    /// The volume a video plays at as recorded: 50%.
+    pub const NATURAL_VOLUME: u32 = 50;
+
+    pub(crate) fn natural_volume() -> u32 {
+        Self::NATURAL_VOLUME
+    }
+
+    /// How much its sound is multiplied by: 1.0 at 50%, 0.0 at 0%, 2.0 at
+    /// 100%.
+    pub fn volume_factor(&self) -> f64 {
+        f64::from(self.volume.min(100)) / f64::from(Self::NATURAL_VOLUME)
+    }
+
+    /// How much its colors are multiplied by: 1.0 at 50%, 0.0 at 0%, 2.0
+    /// at 100%.
+    pub fn brightness_factor(&self) -> f32 {
+        self.brightness.min(100) as f32 / Self::NATURAL_BRIGHTNESS as f32
+    }
+
+    /// A video of `width` x `height` pixels, centered on a slide of `size`
+    /// and as large as fits in 60% of it, keeping its shape, like a new
+    /// picture.
+    pub fn new_on(size: SlideSize, media: MediaId, width: u32, height: u32) -> Self {
+        let picture = ImageBox::new_on(size, ImageId(String::new()), width, height);
+        Self {
+            frame: picture.frame,
+            media,
+            looping: false,
+            fill: Color::transparent(),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            corner_radius: 0,
+            class: String::new(),
+            brightness: Self::NATURAL_BRIGHTNESS,
+            start_ms: 0,
+            end_ms: None,
+            skips: Vec::new(),
+            volume: Self::NATURAL_VOLUME,
+        }
+    }
+
+    /// The parts that play, in order ([`play_parts`]).
+    pub fn play_parts(&self) -> Vec<(u64, Option<u64>)> {
+        play_parts(self.start_ms, self.end_ms, &self.skips)
+    }
 }
 
 impl Element {
@@ -933,6 +1316,8 @@ impl Element {
             Self::Text(text_box) => &text_box.frame,
             Self::Rectangle(rectangle) => &rectangle.frame,
             Self::Image(image) => &image.frame,
+            Self::Video(video) => &video.frame,
+            Self::Audio(audio) => &audio.frame,
             Self::Ellipse(ellipse) => &ellipse.frame,
         }
     }
@@ -943,6 +1328,8 @@ impl Element {
             Self::Text(text_box) => &mut text_box.frame,
             Self::Rectangle(rectangle) => &mut rectangle.frame,
             Self::Image(image) => &mut image.frame,
+            Self::Video(video) => &mut video.frame,
+            Self::Audio(audio) => &mut audio.frame,
             Self::Ellipse(ellipse) => &mut ellipse.frame,
         }
     }
@@ -970,6 +1357,22 @@ impl Element {
                 stroke_style: image.stroke_style,
                 stroke_color: image.stroke_color,
                 corner_radius: image.corner_radius,
+            },
+            // A sound has no background or outline: only its icon shows,
+            // and only in the operator.
+            Self::Audio(_) => Outline {
+                fill: Color::transparent(),
+                stroke_width: 0,
+                stroke_style: StrokeStyle::Solid,
+                stroke_color: Color::WHITE,
+                corner_radius: 0,
+            },
+            Self::Video(video) => Outline {
+                fill: video.fill,
+                stroke_width: video.stroke_width,
+                stroke_style: video.stroke_style,
+                stroke_color: video.stroke_color,
+                corner_radius: video.corner_radius,
             },
             Self::Ellipse(ellipse) => Outline {
                 fill: ellipse.fill,
@@ -1012,6 +1415,14 @@ impl Element {
                 image.stroke_color = stroke_color;
                 image.corner_radius = corner_radius;
             }
+            Self::Video(video) => {
+                video.fill = fill;
+                video.stroke_width = stroke_width;
+                video.stroke_style = stroke_style;
+                video.stroke_color = stroke_color;
+                video.corner_radius = corner_radius;
+            }
+            Self::Audio(_) => {}
             // An ellipse has no corners.
             Self::Ellipse(ellipse) => {
                 ellipse.fill = fill;
@@ -1057,11 +1468,29 @@ impl Element {
                 corner_radius: by(image.corner_radius),
                 ..image.clone()
             }),
+            Self::Video(video) => Self::Video(VideoBox {
+                frame: video.frame.scaled(scale_x, scale_y),
+                stroke_width: by(video.stroke_width),
+                corner_radius: by(video.corner_radius),
+                ..video.clone()
+            }),
             Self::Ellipse(ellipse) => Self::Ellipse(Ellipse {
                 frame: ellipse.frame.scaled(scale_x, scale_y),
                 stroke_width: by(ellipse.stroke_width),
                 ..ellipse.clone()
             }),
+            // Its icon moves with the slide but keeps its size.
+            Self::Audio(audio) => {
+                let moved = audio.frame.scaled(scale_x, scale_y);
+                Self::Audio(AudioBox {
+                    frame: Frame {
+                        width: audio.frame.width,
+                        height: audio.frame.height,
+                        ..moved
+                    },
+                    ..audio.clone()
+                })
+            }
         }
     }
 
@@ -1072,6 +1501,8 @@ impl Element {
             Self::Rectangle(rectangle) => &rectangle.class,
             Self::Image(image) => &image.class,
             Self::Ellipse(ellipse) => &ellipse.class,
+            Self::Video(video) => &video.class,
+            Self::Audio(audio) => &audio.class,
         }
     }
 
@@ -1082,6 +1513,8 @@ impl Element {
             Self::Rectangle(rectangle) => rectangle.class = class,
             Self::Image(image) => image.class = class,
             Self::Ellipse(ellipse) => ellipse.class = class,
+            Self::Video(video) => video.class = class,
+            Self::Audio(audio) => audio.class = class,
         }
     }
 
@@ -1089,7 +1522,89 @@ impl Element {
     pub fn image(&self) -> Option<&ImageId> {
         match self {
             Self::Image(image) => Some(&image.image),
-            Self::Text(_) | Self::Rectangle(_) | Self::Ellipse(_) => None,
+            Self::Text(_)
+            | Self::Rectangle(_)
+            | Self::Ellipse(_)
+            | Self::Video(_)
+            | Self::Audio(_) => None,
+        }
+    }
+
+    /// The video this element plays, if it is one.
+    pub fn video(&self) -> Option<&MediaId> {
+        match self {
+            Self::Video(video) => Some(&video.media),
+            _ => None,
+        }
+    }
+
+    /// How this video or sound plays (the Playback window's settings), if
+    /// it is one (ADR-0042 to ADR-0045, ADR-0055).
+    pub fn playback(&self) -> Option<Playback> {
+        let (start_ms, end_ms, skips, looping, volume) = match self {
+            Self::Video(video) => (
+                video.start_ms,
+                video.end_ms,
+                &video.skips,
+                video.looping,
+                video.volume,
+            ),
+            Self::Audio(audio) => (
+                audio.start_ms,
+                audio.end_ms,
+                &audio.skips,
+                audio.looping,
+                audio.volume,
+            ),
+            _ => return None,
+        };
+        Some(Playback {
+            start_ms,
+            end_ms,
+            skips: skips.clone(),
+            looping,
+            volume,
+        })
+    }
+
+    /// Changes how this video or sound plays; nothing for other elements.
+    pub fn set_playback(&mut self, playback: Playback) {
+        let Playback {
+            start_ms,
+            end_ms,
+            skips,
+            looping,
+            volume,
+        } = playback;
+        match self {
+            Self::Video(video) => {
+                (
+                    video.start_ms,
+                    video.end_ms,
+                    video.skips,
+                    video.looping,
+                    video.volume,
+                ) = (start_ms, end_ms, skips, looping, volume);
+            }
+            Self::Audio(audio) => {
+                (
+                    audio.start_ms,
+                    audio.end_ms,
+                    audio.skips,
+                    audio.looping,
+                    audio.volume,
+                ) = (start_ms, end_ms, skips, looping, volume);
+            }
+            _ => {}
+        }
+    }
+
+    /// The video or sound this element plays, if any (ADR-0055).
+    pub fn media(&self) -> Option<&MediaId> {
+        match self {
+            Self::Video(video) => Some(&video.media),
+            Self::Audio(audio) => Some(&audio.media),
+            _ => None,
         }
     }
 }
@@ -1107,10 +1622,37 @@ pub fn images_used<'a>(slides: impl IntoIterator<Item = &'a Slide>) -> Vec<Image
     images
 }
 
+/// Every video used on `slides` (each once, in order of first use).
+pub fn media_used<'a>(slides: impl IntoIterator<Item = &'a Slide>) -> Vec<MediaId> {
+    let mut media: Vec<MediaId> = Vec::new();
+    for slide in slides {
+        for used in slide.elements.iter().filter_map(Element::media) {
+            if !media.contains(used) {
+                media.push(used.clone());
+            }
+        }
+    }
+    media
+}
+
+/// Every video used on `slides`, without sounds (each once, in order of
+/// first use): what a bundle carries (ADR-0052, ADR-0056).
+pub fn videos_used<'a>(slides: impl IntoIterator<Item = &'a Slide>) -> Vec<MediaId> {
+    let mut videos: Vec<MediaId> = Vec::new();
+    for slide in slides {
+        for video in slide.elements.iter().filter_map(Element::video) {
+            if !videos.contains(video) {
+                videos.push(video.clone());
+            }
+        }
+    }
+    videos
+}
+
 /// One slide: what is shown on screen at a time.
 ///
 /// A slide is a list of [`Element`]s on black, drawn in order: later
-/// elements are on top. Video comes in a later phase.
+/// elements are on top, including videos (ADR-0037).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct Slide {
     /// The slide's elements, back to front.
@@ -1183,7 +1725,11 @@ impl Slide {
     pub fn text_boxes(&self) -> impl Iterator<Item = &TextBox> {
         self.elements.iter().filter_map(|element| match element {
             Element::Text(text_box) => Some(text_box),
-            Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) => None,
+            Element::Rectangle(_)
+            | Element::Image(_)
+            | Element::Ellipse(_)
+            | Element::Video(_)
+            | Element::Audio(_) => None,
         })
     }
 
@@ -1796,6 +2342,103 @@ mod tests {
             view.text_boxes()
                 .all(|text_box| text_box.text_source.is_none())
         );
+    }
+
+    #[test]
+    fn skips_leave_parts_out() {
+        let skip = |start_ms, end_ms| VideoSkip { start_ms, end_ms };
+        assert_eq!(play_parts(0, None, &[]), [(0, None)]);
+        assert_eq!(
+            play_parts(
+                1_000,
+                Some(9_000),
+                &[skip(6_000, 7_000), skip(2_000, 3_000)]
+            ),
+            [
+                (1_000, Some(2_000)),
+                (3_000, Some(6_000)),
+                (7_000, Some(9_000))
+            ],
+            "sorted"
+        );
+        assert_eq!(
+            play_parts(2_000, None, &[skip(0, 3_000), skip(8_000, 20_000)]),
+            [(3_000, Some(8_000)), (20_000, None)],
+            "a skip over the start moves it; one to the video's end can't be known"
+        );
+        assert_eq!(
+            play_parts(0, Some(5_000), &[skip(4_000, 6_000), skip(5_500, 7_000)]),
+            [(0, Some(4_000))],
+            "a skip over the end ends it; skips after it are ignored"
+        );
+        assert_eq!(
+            play_parts(0, Some(5_000), &[skip(1_000, 3_000), skip(2_000, 4_000)]),
+            [(0, Some(1_000)), (4_000, Some(5_000))],
+            "overlapping skips join"
+        );
+        assert_eq!(play_parts(1_000, Some(2_000), &[skip(0, 3_000)]), []);
+    }
+
+    fn id_for_brightness() -> MediaId {
+        MediaId::from_hex(&"9a".repeat(16)).expect("hex")
+    }
+
+    #[test]
+    fn video_names_match_picture_names_and_are_listed_once() {
+        let mut hasher = MediaHasher::default();
+        hasher.update(b"some ");
+        hasher.update(b"video bytes");
+        let id = hasher.finish();
+        assert_eq!(id.as_str(), ImageId::of(b"some video bytes").as_str());
+        assert_eq!(MediaId::from_hex(id.as_str()), Some(id.clone()));
+        let size = SlideSize::default();
+        let mut slide = Slide::default();
+        for _ in 0..2 {
+            slide.elements.push(Element::Video(VideoBox::new_on(
+                size,
+                id.clone(),
+                1920,
+                1080,
+            )));
+        }
+        assert_eq!(media_used([&slide]), [id]);
+        let mut video = VideoBox::new_on(size, id_for_brightness(), 1920, 1080);
+        assert_eq!(video.brightness_factor(), 1.0, "50% is as recorded");
+        video.brightness = 0;
+        assert_eq!(video.brightness_factor(), 0.0);
+        video.brightness = 100;
+        assert_eq!(video.brightness_factor(), 2.0);
+        assert_eq!((video.start_ms, video.end_ms), (0, None), "plays it all");
+        assert_eq!(video.play_parts(), [(0, None)]);
+        // A sound (ADR-0055): a fixed-size icon, listed with the videos.
+        let audio = AudioBox::new_on(size, id_for_brightness());
+        assert_eq!(
+            (audio.frame.width, audio.frame.height),
+            (AudioBox::ICON_SIZE, AudioBox::ICON_SIZE)
+        );
+        assert_eq!(audio.volume_factor(), 1.0);
+        let mut with_audio = Slide::default();
+        with_audio.elements.push(Element::Audio(audio.clone()));
+        assert_eq!(
+            media_used([&with_audio]),
+            std::slice::from_ref(&audio.media)
+        );
+        assert!(
+            videos_used([&with_audio]).is_empty(),
+            "a sound isn't a video"
+        );
+        let scaled = Element::Audio(audio.clone()).scaled(2.0, 2.0, 2.0);
+        assert_eq!(
+            (scaled.frame().width, scaled.frame().x),
+            (AudioBox::ICON_SIZE, audio.frame.x * 2),
+            "the icon moves but keeps its size"
+        );
+        assert_eq!(video.volume_factor(), 1.0, "as recorded");
+        video.volume = 0;
+        assert_eq!(video.volume_factor(), 0.0);
+        video.volume = 100;
+        assert_eq!(video.volume_factor(), 2.0);
+        assert!(images_used([&slide]).is_empty());
     }
 
     #[test]

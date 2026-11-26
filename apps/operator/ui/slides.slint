@@ -117,13 +117,19 @@ export component SlideCard inherits Rectangle {
     callback drag-started();
     callback drag-moved(length, length);
     callback drag-ended(bool);
+    // The pointer passed over it (also a move the app sends where a file
+    // was dropped, to find the slide under it, ADR-0057).
+    callback pointed();
+    // Files hovering over the window would be dropped into it (ADR-0057).
+    in property <bool> drop-target;
     // Drawn faded while it is being dragged.
     in property <bool> dragged;
     opacity: root.dragged ? 0.45 : root.slide.disabled ? 0.35 : 1;
     background: black;
     border-radius: 5px;
-    border-width: root.live || root.selected ? 3px : touch.has-hover ? 2px : 1px;
-    border-color: root.live ? Theme.live
+    border-width: root.live || root.selected || root.drop-target ? 3px : touch.has-hover ? 2px : 1px;
+    border-color: root.drop-target ? Theme.accent-blue
+        : root.live ? Theme.live
         : root.selected || touch.has-hover ? Theme.accent-violet : Theme.line;
     clip: true;
     if root.slide.has-thumbnail: Image {
@@ -168,6 +174,11 @@ export component SlideCard inherits Rectangle {
         text: root.slide.index + 1;
         color: Theme.muted-text;
         font-size: 10px;
+    }
+    // Where hovering files would be dropped: tinted (ADR-0057).
+    if root.drop-target: Rectangle {
+        background: Theme.accent-soft;
+        border-radius: 5px;
     }
     // Live and selected: the selection outline just inside the red live
     // border, like the other selected slides.
@@ -216,6 +227,10 @@ export component SlideCard inherits Rectangle {
     touch := TouchArea {
         property <bool> dragging;
         pointer-event(event) => {
+            if (event.kind == PointerEventKind.move) {
+                root.pointed();
+                return;
+            }
             if (event.kind == PointerEventKind.cancel && self.dragging) {
                 self.dragging = false;
                 root.drag-ended(false);

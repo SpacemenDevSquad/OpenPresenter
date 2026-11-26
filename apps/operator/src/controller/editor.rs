@@ -92,7 +92,7 @@ pub(super) struct EditorState {
     edit_slide: Option<usize>,
     /// The selected elements, in order (several with ⌘-click, Shift-click
     /// or by dragging a box around them).
-    selected: Vec<usize>,
+    pub(super) selected: Vec<usize>,
     /// The text box being typed into.
     typing: Option<usize>,
     /// While typing: the caret and where the selection starts, as byte
@@ -143,6 +143,17 @@ struct ShapeSize {
     shape: (u32, u32),
     /// Width and height last set from the Size fields.
     last: (u32, u32),
+}
+
+/// Where a video being converted will go (ADR-0037): a slide of what was
+/// being edited when it was added.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct EditorPlace {
+    overlays: bool,
+    source: Option<database::DeckId>,
+    /// In the Overlays tab: the section and the design.
+    design: Option<(usize, usize)>,
+    slide: usize,
 }
 
 /// What a size typed into the size field applies to.
@@ -499,6 +510,14 @@ impl Controller {
             self.editor_add_image();
             return;
         }
+        if kind == 4 {
+            self.editor_add_video();
+            return;
+        }
+        if kind == 5 {
+            self.editor_add_sound();
+            return;
+        }
         let size = self.editor_slide_size();
         let element = match kind {
             0 => {
@@ -526,6 +545,165 @@ impl Controller {
     /// "+ Add Element" → Image…: a picture is chosen, converted on another
     /// thread (a large photo takes a moment), stored, and put in the middle
     /// of the slide (ADR-0023).
+    /// Add Element → Video: chooses a video to add to the slide (ADR-0037).
+    fn editor_add_video(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Add a video")
+            .add_filter("Videos", media::VIDEO_EXTENSIONS)
+            .pick_file()
+        else {
+            return;
+        };
+        self.editor_add_videos(vec![path]);
+    }
+
+    /// Adds video files to the slide being edited (Add Element → Video, or
+    /// videos dropped on the window in the Edit tab): each is copied and put
+    /// on the slide, then converted in the background (ADR-0039).
+    pub(in crate::controller) fn editor_add_videos(&mut self, paths: Vec<std::path::PathBuf>) {
+        self.end_typing();
+        let Some(place) = self.editor_place() else {
+            return;
+        };
+        self.add_videos(
+            paths,
+            super::show_drops::MediaTarget::Editor(place),
+            model::MediaKind::Video,
+        );
+    }
+
+    /// Add Element → Audio: chooses a sound to add to the slide (ADR-0055).
+    fn editor_add_sound(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Add a sound")
+            .add_filter("Sounds", media::AUDIO_EXTENSIONS)
+            .pick_file()
+        else {
+            return;
+        };
+        self.editor_add_sounds(vec![path]);
+    }
+
+    /// Adds sound files to the slide being edited (Add Element → Audio, or
+    /// sounds dropped on the window in the Edit tab), as videos are added
+    /// (ADR-0055): each is copied and put on the slide as an icon, then
+    /// converted to AAC in the background.
+    pub(in crate::controller) fn editor_add_sounds(&mut self, paths: Vec<std::path::PathBuf>) {
+        self.end_typing();
+        let Some(place) = self.editor_place() else {
+            return;
+        };
+        self.add_videos(
+            paths,
+            super::show_drops::MediaTarget::Editor(place),
+            model::MediaKind::Audio,
+        );
+    }
+
+    /// Where a video being added will go: the slide being edited, in what
+    /// is being edited now.
+    pub(super) fn editor_place(&self) -> Option<EditorPlace> {
+        Some(EditorPlace {
+            overlays: self.editor.overlays_mode,
+            source: self.editor.source,
+            design: if self.editor.overlays_mode {
+                self.design_place()
+            } else {
+                None
+            },
+            slide: self.editor.slide?,
+        })
+    }
+
+    /// Puts a converted video on the slide it was added to (`place`), if
+    /// that deck (or design) is still the one being edited, even if another
+    /// of its slides is shown now. Returns false if it couldn't be placed.
+    pub(super) fn editor_put_video(
+        &mut self,
+        place: &EditorPlace,
+        video: &model::StoredMedia,
+    ) -> bool {
+        let Some(here) = self.editor_place() else {
+            return false;
+        };
+        if (here.overlays, here.source, here.design) != (place.overlays, place.source, place.design)
+        {
+            return false;
+        }
+        let shown = self.editor.slide;
+        // The slide it was added to, briefly, so it is saved like any
+        // change to it.
+        self.editor.slide = Some(place.slide);
+        let size = self.editor_slide_size();
+        let element = match video.kind {
+            model::MediaKind::Video => Element::Video(model::VideoBox::new_on(
+                size,
+                video.id.clone(),
+                video.width,
+                video.height,
+            )),
+            model::MediaKind::Audio => {
+                Element::Audio(model::AudioBox::new_on(size, video.id.clone()))
+            }
+        };
+        let Some(slide) = self.editor_slide_mut() else {
+            self.editor.slide = shown;
+            return false;
+        };
+        slide.elements.push(element);
+        let index = slide.elements.len() - 1;
+        self.editor_slide_changed(true);
+        self.editor.slide = shown;
+        if shown == Some(place.slide) {
+            self.editor.selected = vec![index];
+            self.show_editor_selection();
+            self.show_editor_toolbar();
+        } else {
+            self.editor_refresh();
+        }
+        true
+    }
+
+    /// Changes the video or sound `element` of the slide at `place` with
+    /// `change` (the Playback window's Done, ADR-0042, ADR-0044, ADR-0055),
+    /// if that slide is still being edited and the element still plays
+    /// `media`. Returns false if it couldn't be found.
+    pub(super) fn editor_change_media(
+        &mut self,
+        place: &EditorPlace,
+        element: usize,
+        media: &model::MediaId,
+        change: impl FnOnce(&mut Element),
+    ) -> bool {
+        let Some(here) = self.editor_place() else {
+            return false;
+        };
+        if (here.overlays, here.source, here.design) != (place.overlays, place.source, place.design)
+        {
+            return false;
+        }
+        let shown = self.editor.slide;
+        // The slide it is on, briefly, so it is saved like any change to
+        // it.
+        self.editor.slide = Some(place.slide);
+        let mut found = false;
+        let mut changed = false;
+        if let Some(slide) = self.editor_slide_mut()
+            && let Some(found_element) = slide.elements.get_mut(element)
+            && found_element.media() == Some(media)
+        {
+            found = true;
+            let before = found_element.clone();
+            change(found_element);
+            changed = *found_element != before;
+        }
+        if changed {
+            self.editor_slide_changed(true);
+        }
+        self.editor.slide = shown;
+        found
+    }
+
     fn editor_add_image(&mut self) {
         let Some(path) = rfd::FileDialog::new()
             .set_title("Add a picture")
@@ -1034,6 +1212,28 @@ impl Controller {
         self.ui
             .upgrade()
             .is_none_or(|ui| ui.global::<Editor>().get_size_locked())
+    }
+
+    /// The VIDEO section's Brightness slider was let go (ADR-0041): every
+    /// selected video plays at `brightness` percent (50 as recorded).
+    pub fn editor_set_video_brightness(&mut self, brightness: i32) {
+        let brightness = brightness.clamp(0, 100) as u32;
+        let selected = self.editor.selected.clone();
+        let mut changed = false;
+        if let Some(slide) = self.editor_slide_mut() {
+            for index in selected {
+                if let Some(Element::Video(video)) = slide.elements.get_mut(index)
+                    && video.brightness != brightness
+                {
+                    video.brightness = brightness;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.editor_slide_changed(true);
+        }
+        self.show_editor_toolbar();
     }
 
     /// A screen's Config section → Text (ADR-0035): 0 the box's own text,
@@ -1643,13 +1843,23 @@ impl Controller {
     }
 
     fn editor_element_row(&self, element: &Element, fitted_size: Option<u32>) -> EditorElement {
-        let frame = element.frame();
+        // A sound's icon is always the same size (ADR-0055).
+        let icon;
+        let frame = match element {
+            Element::Audio(audio) => {
+                icon = audio.icon_frame();
+                &icon
+            }
+            _ => element.frame(),
+        };
         let mut row = EditorElement {
             kind: match element {
                 Element::Text(_) => 0,
                 Element::Rectangle(_) => 1,
                 Element::Image(_) => 2,
                 Element::Ellipse(_) => 3,
+                Element::Video(_) => 4,
+                Element::Audio(_) => 5,
             },
             x: frame.x,
             y: frame.y,
@@ -1732,7 +1942,11 @@ impl Controller {
             .iter()
             .filter_map(|(index, element)| match element {
                 Element::Text(text_box) => Some((*index, text_box)),
-                Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) => None,
+                Element::Rectangle(_)
+                | Element::Image(_)
+                | Element::Ellipse(_)
+                | Element::Video(_)
+                | Element::Audio(_) => None,
             })
             .collect();
         let kind = if selected.is_empty() {
@@ -1782,6 +1996,55 @@ impl Controller {
                 Some(model::TextSource::NextSlide) => 3,
             });
         }
+        // Only videos: the VIDEO section; only sounds: the AUDIO section
+        // (ADR-0055), the same without Brightness.
+        let videos: Vec<&model::VideoBox> = selected
+            .iter()
+            .filter_map(|(_, element)| match element {
+                Element::Video(video) => Some(video),
+                _ => None,
+            })
+            .collect();
+        let sounds: Vec<&model::MediaId> = selected
+            .iter()
+            .filter_map(|(_, element)| match element {
+                Element::Audio(audio) => Some(&audio.media),
+                _ => None,
+            })
+            .collect();
+        let all_sounds = !sounds.is_empty() && sounds.len() == selected.len();
+        let video_shown = all_sounds || (!videos.is_empty() && videos.len() == selected.len());
+        editor.set_video_shown(video_shown);
+        editor.set_media_is_audio(all_sounds);
+        if video_shown {
+            let media: Vec<&model::MediaId> = if all_sounds {
+                sounds
+            } else {
+                // Several: the first one's (changing it sets them all).
+                editor.set_video_brightness(videos[0].brightness as f32);
+                videos.iter().map(|video| &video.media).collect()
+            };
+            editor.set_video_playback_enabled(media.len() == 1);
+            // Which file it is: the one it was added from (ADR-0044).
+            let missing = if all_sounds {
+                "Audio File Missing"
+            } else {
+                "Video File Missing"
+            };
+            let name = match &media[..] {
+                [media] => match self
+                    .database()
+                    .and_then(|database| database.media(media).ok().flatten())
+                {
+                    Some(stored) if !stored.name.is_empty() => stored.name,
+                    Some(stored) => stored.file,
+                    None => missing.into(),
+                },
+                several if all_sounds => format!("{} sounds", several.len()),
+                several => format!("{} videos", several.len()),
+            };
+            editor.set_video_name(name.into());
+        }
         // What the Delete button names.
         editor.set_selected_name(
             match selected.as_slice() {
@@ -1789,6 +2052,8 @@ impl Controller {
                 [(_, Element::Rectangle(_))] => "rectangle",
                 [(_, Element::Ellipse(_))] => "circle",
                 [(_, Element::Image(_))] => "picture",
+                [(_, Element::Video(_))] => "video",
+                [(_, Element::Audio(_))] => "sound",
                 _ => "",
             }
             .into(),
@@ -2076,7 +2341,7 @@ impl Controller {
     }
 
     /// The slide being edited.
-    fn editor_slide(&self) -> Option<&Slide> {
+    pub(super) fn editor_slide(&self) -> Option<&Slide> {
         let index = self.editor.slide?;
         if self.editor.overlays_mode {
             return self.current_design().map(|design| &design.slide);

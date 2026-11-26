@@ -105,6 +105,45 @@ impl std::fmt::Debug for RenderedSlide {
     }
 }
 
+/// A slide with moving elements (videos, animated pictures), drawn for
+/// playing them ([`SlideRenderer::render_moving`], ADR-0053): what to draw,
+/// bottom to top.
+#[derive(Debug, Clone)]
+pub struct MovingLayers {
+    /// Still images and moving elements, bottom to top. The first is always
+    /// a still image (the slide's background); still images between moving
+    /// elements are left out when nothing is in them.
+    pub draws: Vec<LayerDraw>,
+}
+
+/// One step of drawing a slide with moving elements.
+#[derive(Debug, Clone)]
+pub enum LayerDraw {
+    /// Still elements: the first on the slide's background, the others on
+    /// transparency (premultiplied).
+    Still(RenderedSlide),
+    /// A moving element, drawn by the caller frame by frame: the element,
+    /// and where it goes in the image, in pixels (left, top, width,
+    /// height). Its background is in the still image under it and its
+    /// outline in the one over it.
+    Moving {
+        /// The element (a video, or an animated picture).
+        element: Element,
+        /// Where it goes, in pixels.
+        rect: [f32; 4],
+    },
+}
+
+impl MovingLayers {
+    /// The moving elements, bottom to top.
+    pub fn moving(&self) -> impl Iterator<Item = (&Element, [f32; 4])> {
+        self.draws.iter().filter_map(|draw| match draw {
+            LayerDraw::Moving { element, rect } => Some((element, *rect)),
+            LayerDraw::Still(_) => None,
+        })
+    }
+}
+
 /// Where a slide lands in an image: scaled to fit, centered.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placement {
@@ -153,6 +192,9 @@ pub struct SlideRenderer {
     /// Pictures (ADR-0023): where they come from, and the ones already
     /// decoded.
     images: images::Images,
+    /// Sounds show as an icon (the operator's editor and thumbnails); the
+    /// output and the live preview leave it off (ADR-0055).
+    show_audio: bool,
 }
 
 impl Default for SlideRenderer {
@@ -179,7 +221,15 @@ impl SlideRenderer {
             font_system,
             system_fonts_loaded: !bundled,
             images: images::Images::default(),
+            show_audio: false,
         }
+    }
+
+    /// Whether sounds on slides show as an icon (ADR-0055): on in the
+    /// operator's editor and thumbnails, off (the default) for what the
+    /// audience sees.
+    pub fn set_show_audio(&mut self, show: bool) {
+        self.show_audio = show;
     }
 
     /// Where pictures come from (the library database, a file's own
@@ -200,6 +250,93 @@ impl SlideRenderer {
         self.render_on(slide, slide_size, width, height, true)
     }
 
+    /// The slide split around its moving elements (those `moving` says
+    /// yes to: videos, animated pictures), for playing them (ADR-0037,
+    /// ADR-0053). Still elements are drawn into images between them, in the
+    /// slide's order. Each moving element's background goes into the image
+    /// under it and its outline into the one over it. `None` if nothing on
+    /// the slide moves.
+    ///
+    /// Images between moving elements that would show nothing are left
+    /// out, so videos side by side cost no images of their own.
+    pub fn render_moving(
+        &mut self,
+        slide: &Slide,
+        slide_size: SlideSize,
+        width: u32,
+        height: u32,
+        moving: impl Fn(&Element) -> bool,
+    ) -> Result<Option<MovingLayers>, RenderError> {
+        if !slide.elements.iter().any(&moving) {
+            return Ok(None);
+        }
+        let placement = Placement::fit(slide_size, width, height);
+        let scale = placement.scale;
+        // A plain rectangle with the moving element's frame: its
+        // background (under it) or its outline (over it).
+        let shape = |element: &Element, fill, stroke_width| {
+            let outline = element.outline();
+            Element::Rectangle(model::Rectangle {
+                frame: *element.frame(),
+                fill,
+                stroke_width,
+                stroke_style: outline.stroke_style,
+                stroke_color: outline.stroke_color,
+                corner_radius: outline.corner_radius,
+                class: String::new(),
+            })
+        };
+        let shows_nothing = |element: &Element| {
+            matches!(element, Element::Rectangle(rectangle)
+                if rectangle.fill.alpha == 0 && rectangle.stroke_width == 0)
+        };
+        let mut draws = Vec::new();
+        let mut group: Vec<Element> = Vec::new();
+        for element in &slide.elements {
+            if !moving(element) {
+                group.push(element.clone());
+                continue;
+            }
+            group.push(shape(element, element.outline().fill, 0));
+            let first = draws.is_empty();
+            if first || !group.iter().all(shows_nothing) {
+                let still = Slide {
+                    elements: std::mem::take(&mut group),
+                    ..slide.clone()
+                };
+                draws.push(LayerDraw::Still(
+                    self.render_on(&still, slide_size, width, height, first)?,
+                ));
+            }
+            group.clear();
+            let frame = element.frame();
+            draws.push(LayerDraw::Moving {
+                element: element.clone(),
+                rect: [
+                    placement.left + frame.x as f32 * scale,
+                    placement.top + frame.y as f32 * scale,
+                    frame.width as f32 * scale,
+                    frame.height as f32 * scale,
+                ],
+            });
+            group.push(shape(
+                element,
+                model::Color::transparent(),
+                element.outline().stroke_width,
+            ));
+        }
+        if !group.iter().all(shows_nothing) {
+            let still = Slide {
+                elements: group,
+                ..slide.clone()
+            };
+            draws.push(LayerDraw::Still(
+                self.render_on(&still, slide_size, width, height, false)?,
+            ));
+        }
+        Ok(Some(MovingLayers { draws }))
+    }
+
     /// Draws one element alone, filling a `width` x `height` image, on a
     /// transparent background. The slide editor moves this image while an
     /// element is dragged, so it follows the mouse without redrawing the
@@ -211,6 +348,10 @@ impl SlideRenderer {
         height: u32,
     ) -> Result<RenderedSlide, RenderError> {
         let mut alone = element.clone();
+        // A sound's icon is always the same size (ADR-0055).
+        if let Element::Audio(audio) = &mut alone {
+            audio.frame = audio.icon_frame();
+        }
         let frame = alone.frame_mut();
         frame.x = 0;
         frame.y = 0;
@@ -253,6 +394,29 @@ impl SlideRenderer {
             // picture goes between them: on its background, under its
             // outline.
             let outline = element.outline();
+            // A sound is an icon for the operator, nothing for the audience.
+            if let Element::Audio(audio) = element {
+                if self.show_audio {
+                    let mask =
+                        shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                    draw_audio_icon(audio.icon_frame(), placement, mask.as_ref(), &mut pixmap);
+                }
+                continue;
+            }
+            // A video is drawn as a placeholder here: the output engine
+            // plays it between `render_moving`'s images (ADR-0037).
+            if let Element::Video(video) = element {
+                let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                draw_video_placeholder(
+                    video,
+                    outline,
+                    placement,
+                    mask.as_ref(),
+                    &mut self.images,
+                    &mut pixmap,
+                );
+                continue;
+            }
             if let Element::Image(image) = element {
                 let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
                 let background = Outline {
@@ -329,7 +493,11 @@ impl SlideRenderer {
                     size as u32
                 }
                 Element::Text(text_box) => text_box.style.font_size,
-                Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) => 0,
+                Element::Rectangle(_)
+                | Element::Image(_)
+                | Element::Ellipse(_)
+                | Element::Video(_)
+                | Element::Audio(_) => 0,
             })
             .collect()
     }
@@ -1139,6 +1307,149 @@ fn clip_mask(clip: Clip, width: u32, height: u32) -> Option<tiny_skia::Mask> {
         tiny_skia::Transform::identity(),
     );
     Some(mask)
+}
+
+/// A video where it doesn't play (the editor, thumbnails, the preview):
+/// its poster (ADR-0044) on its background, or without a poster a gray box
+/// (so its shape shows on black); a play sign; then its outline.
+fn draw_video_placeholder(
+    video: &model::VideoBox,
+    outline: Outline,
+    placement: Placement,
+    mask: Option<&tiny_skia::Mask>,
+    images: &mut images::Images,
+    pixmap: &mut tiny_skia::Pixmap,
+) {
+    let line = Outline {
+        fill: model::Color::transparent(),
+        ..outline
+    };
+    let background = Outline {
+        stroke_width: 0,
+        ..outline
+    };
+    draw_outline(video.frame, background, false, placement, mask, pixmap);
+    let has_poster = images.draw_poster(
+        &video.media,
+        video.frame,
+        video.corner_radius,
+        placement,
+        mask,
+        pixmap,
+    );
+    if !has_poster {
+        let box_color = Outline {
+            fill: model::Color::rgb(0x3A, 0x3A, 0x45),
+            stroke_width: 0,
+            ..outline
+        };
+        draw_outline(video.frame, box_color, false, placement, mask, pixmap);
+    }
+    // The play sign, so a video doesn't look like a picture: a triangle, a
+    // third of the box's shorter side; on a poster, on a dark circle so it
+    // shows on bright pictures too.
+    let scale = placement.scale;
+    let left = placement.left + video.frame.x as f32 * scale;
+    let top = placement.top + video.frame.y as f32 * scale;
+    let width = video.frame.width as f32 * scale;
+    let height = video.frame.height as f32 * scale;
+    let side = width.min(height) / 3.0;
+    let (center_x, center_y) = (left + width / 2.0, top + height / 2.0);
+    if has_poster
+        && let Some(circle) = tiny_skia::PathBuilder::from_circle(center_x, center_y, side * 0.75)
+    {
+        pixmap.fill_path(
+            &circle,
+            &paint(model::Color::rgba(0, 0, 0, 0x90)),
+            tiny_skia::FillRule::Winding,
+            tiny_skia::Transform::identity(),
+            mask,
+        );
+    }
+    let mut path = tiny_skia::PathBuilder::new();
+    path.move_to(center_x - side * 0.4, center_y - side / 2.0);
+    path.line_to(center_x + side * 0.55, center_y);
+    path.line_to(center_x - side * 0.4, center_y + side / 2.0);
+    path.close();
+    if let Some(path) = path.finish() {
+        pixmap.fill_path(
+            &path,
+            &paint(model::Color::rgba(0xFF, 0xFF, 0xFF, 0xB0)),
+            tiny_skia::FillRule::Winding,
+            tiny_skia::Transform::identity(),
+            mask,
+        );
+    }
+    draw_outline(video.frame, line, false, placement, mask, pixmap);
+}
+
+/// A sound's icon (ADR-0055): a dark circle with a white speaker and two
+/// sound waves, filling `frame`.
+fn draw_audio_icon(
+    frame: model::Frame,
+    placement: Placement,
+    mask: Option<&tiny_skia::Mask>,
+    pixmap: &mut tiny_skia::Pixmap,
+) {
+    let scale = placement.scale;
+    let size = frame.width.min(frame.height) as f32 * scale;
+    let left = placement.left + frame.x as f32 * scale;
+    let top = placement.top + frame.y as f32 * scale;
+    let (center_x, center_y) = (left + size / 2.0, top + size / 2.0);
+    let fill = |path: &tiny_skia::Path, color: model::Color, pixmap: &mut tiny_skia::Pixmap| {
+        pixmap.fill_path(
+            path,
+            &paint(color),
+            tiny_skia::FillRule::Winding,
+            tiny_skia::Transform::identity(),
+            mask,
+        );
+    };
+    if let Some(circle) = tiny_skia::PathBuilder::from_circle(center_x, center_y, size / 2.0) {
+        fill(&circle, model::Color::rgba(0x1D, 0x1D, 0x28, 0xE6), pixmap);
+    }
+    // The speaker: a small box and a cone, left of center.
+    let unit = size / 10.0;
+    let mut speaker = tiny_skia::PathBuilder::new();
+    speaker.move_to(center_x - 3.0 * unit, center_y - 1.2 * unit);
+    speaker.line_to(center_x - 1.6 * unit, center_y - 1.2 * unit);
+    speaker.line_to(center_x + 0.2 * unit, center_y - 3.0 * unit);
+    speaker.line_to(center_x + 0.2 * unit, center_y + 3.0 * unit);
+    speaker.line_to(center_x - 1.6 * unit, center_y + 1.2 * unit);
+    speaker.line_to(center_x - 3.0 * unit, center_y + 1.2 * unit);
+    speaker.close();
+    if let Some(speaker) = speaker.finish() {
+        fill(&speaker, model::Color::WHITE, pixmap);
+    }
+    // Two sound waves: arcs to the right.
+    let stroke = tiny_skia::Stroke {
+        width: (0.6 * unit).max(1.0),
+        line_cap: tiny_skia::LineCap::Round,
+        ..tiny_skia::Stroke::default()
+    };
+    for radius in [1.6 * unit, 3.0 * unit] {
+        let mut wave = tiny_skia::PathBuilder::new();
+        let start = (-0.9f32, 0.9f32);
+        wave.move_to(
+            center_x + 0.6 * unit + radius * start.0.cos(),
+            center_y + radius * start.0.sin(),
+        );
+        wave.quad_to(
+            center_x + 0.6 * unit + radius / 0.9f32.cos(),
+            center_y,
+            center_x + 0.6 * unit + radius * start.1.cos(),
+            center_y + radius * start.1.sin(),
+        );
+        if let Some(wave) = wave.finish() {
+            pixmap.stroke_path(
+                &wave,
+                &paint(model::Color::WHITE),
+                &stroke,
+                tiny_skia::Transform::identity(),
+                mask,
+            );
+        }
+    }
 }
 
 /// Draws an element's background (fill), then its outline inside `frame`:
@@ -2262,6 +2573,178 @@ mod tests {
         assert_eq!(pixel(&image, 50, 50)[3], 0, "empty inside");
         assert_eq!(pixel(&image, 3, 3)[3], 0, "empty outside");
         assert_eq!(pixel(&image, 50, 1)[3], 255, "the ring at the edge");
+    }
+
+    /// A slide: a red rectangle, a video on the left half, then a green
+    /// square on top of the video.
+    fn video_slide() -> Slide {
+        let media = model::MediaId::from_hex(&"ab".repeat(16)).expect("hex");
+        let mut video = model::VideoBox::new_on(SIZE, media, 16, 9);
+        video.frame = model::Frame {
+            x: 0,
+            y: 0,
+            width: SIZE.width / 2,
+            height: SIZE.height,
+        };
+        let mut red = Rectangle::new_on(SIZE);
+        red.frame = model::Frame {
+            x: 0,
+            y: 0,
+            width: SIZE.width,
+            height: SIZE.height,
+        };
+        red.fill = model::Color::rgb(255, 0, 0);
+        let mut green = Rectangle::new_on(SIZE);
+        green.frame = model::Frame {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 100,
+        };
+        green.fill = model::Color::rgb(0, 255, 0);
+        Slide {
+            elements: vec![
+                Element::Rectangle(red),
+                Element::Video(video),
+                Element::Rectangle(green),
+            ],
+            ..Slide::default()
+        }
+    }
+
+    #[test]
+    fn a_video_is_a_placeholder_where_it_cant_play() {
+        let image = render_slide(&video_slide());
+        // The dark box covers the red behind it; the play sign is white-ish.
+        let middle_of_video = pixel(&image, WIDTH / 4, HEIGHT / 2);
+        assert!(
+            middle_of_video[0] > 150 && middle_of_video[1] > 150,
+            "{middle_of_video:?}"
+        );
+        let corner_of_video = pixel(&image, WIDTH / 2 - 20, HEIGHT - 20);
+        assert_eq!(corner_of_video, [0x3A, 0x3A, 0x45, 255], "the dark box");
+        assert_eq!(pixel(&image, WIDTH * 3 / 4, HEIGHT / 2), [255, 0, 0, 255]);
+    }
+
+    /// Pictures from nowhere, and every video's poster in `poster`.
+    struct Posters(model::StoredImage);
+
+    impl ImageSource for Posters {
+        fn load(&self, _id: &model::ImageId) -> Option<model::StoredImage> {
+            None
+        }
+
+        fn poster(&self, _media: &model::MediaId) -> Option<model::StoredImage> {
+            Some(self.0.clone())
+        }
+    }
+
+    #[test]
+    fn a_video_with_a_poster_shows_it() {
+        let mut renderer = SlideRenderer::new();
+        renderer.set_image_source(Box::new(Posters(webp_picture(4, 4, [0, 0, 255, 255]))));
+        let image = renderer
+            .render(&video_slide(), SIZE, WIDTH, HEIGHT)
+            .expect("draws");
+        // The blue poster fills the video's box, no gray…
+        assert_eq!(pixel(&image, WIDTH / 2 - 20, HEIGHT - 20), [0, 0, 255, 255]);
+        // …with the play sign in the middle, so it isn't taken for a picture.
+        let middle = pixel(&image, WIDTH / 4, HEIGHT / 2);
+        assert!(middle[0] > 150 && middle[1] > 150, "{middle:?}");
+        assert_eq!(pixel(&image, WIDTH * 3 / 4, HEIGHT / 2), [255, 0, 0, 255]);
+    }
+
+    fn is_video(element: &Element) -> bool {
+        matches!(element, Element::Video(_))
+    }
+
+    fn still(draw: &LayerDraw) -> &RenderedSlide {
+        match draw {
+            LayerDraw::Still(image) => image,
+            LayerDraw::Moving { .. } => panic!("a still image was expected"),
+        }
+    }
+
+    #[test]
+    fn a_sound_shows_as_an_icon_only_for_the_operator() {
+        let media = model::MediaId::from_hex(&"ab".repeat(16)).expect("hex");
+        let slide = Slide {
+            elements: vec![Element::Audio(model::AudioBox::new_on(SIZE, media))],
+            ..Slide::default()
+        };
+        let middle = (WIDTH / 2, HEIGHT / 2);
+        // The audience sees nothing.
+        let mut renderer = SlideRenderer::new();
+        let image = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("draws");
+        assert_eq!(pixel(&image, middle.0, middle.1), [0, 0, 0, 255]);
+        // The operator sees the icon.
+        renderer.set_show_audio(true);
+        let image = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("draws");
+        let corner = pixel(&image, middle.0 - 6, middle.1);
+        assert_ne!(corner, [0, 0, 0, 255], "the icon is drawn");
+    }
+
+    #[test]
+    fn a_video_slide_splits_into_layers_around_the_video() {
+        let layers = SlideRenderer::new()
+            .render_moving(&video_slide(), SIZE, WIDTH, HEIGHT, is_video)
+            .expect("draws")
+            .expect("has a video");
+        assert_eq!(layers.draws.len(), 3, "below, the video, above");
+        // Below: the red rectangle everywhere, no placeholder.
+        let below = still(&layers.draws[0]);
+        assert_eq!(pixel(below, WIDTH / 4, HEIGHT / 2), [255, 0, 0, 255]);
+        // Above: only the green square, the rest see-through.
+        let above = still(&layers.draws[2]);
+        assert_eq!(pixel(above, 2, 2), [0, 255, 0, 255]);
+        assert_eq!(pixel(above, WIDTH / 4, HEIGHT / 2)[3], 0);
+        let [(_, [left, top, width, height])] = layers.moving().collect::<Vec<_>>()[..] else {
+            panic!("one moving element");
+        };
+        assert_eq!((left, top), (0.0, 0.0));
+        assert!((width - WIDTH as f32 / 2.0).abs() < 1.0, "{width}");
+        assert!((height - HEIGHT as f32).abs() < 1.0, "{height}");
+        // No video: no layers.
+        let plain = Slide::from_text("Hello", SIZE);
+        assert!(
+            SlideRenderer::new()
+                .render_moving(&plain, SIZE, WIDTH, HEIGHT, is_video)
+                .expect("draws")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn many_videos_need_only_the_images_between_them() {
+        let media = model::MediaId::from_hex(&"cd".repeat(16)).expect("hex");
+        let mut slide = video_slide();
+        // Four more videos side by side, then the green square on top.
+        let green = slide.elements.pop().expect("the green square");
+        for _ in 0..4 {
+            slide.elements.push(Element::Video(model::VideoBox::new_on(
+                SIZE,
+                media.clone(),
+                16,
+                9,
+            )));
+        }
+        slide.elements.push(green);
+        let layers = SlideRenderer::new()
+            .render_moving(&slide, SIZE, WIDTH, HEIGHT, is_video)
+            .expect("draws")
+            .expect("has videos");
+        assert_eq!(layers.moving().count(), 5);
+        let stills = layers
+            .draws
+            .iter()
+            .filter(|draw| matches!(draw, LayerDraw::Still(_)))
+            .count();
+        assert_eq!(
+            stills, 2,
+            "the background and the green square, nothing between"
+        );
+        assert!(matches!(layers.draws[0], LayerDraw::Still(_)));
+        assert!(matches!(layers.draws.last(), Some(LayerDraw::Still(_))));
     }
 
     #[test]

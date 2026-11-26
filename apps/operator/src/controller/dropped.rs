@@ -14,8 +14,11 @@
 //! - Anything else: "Unsupported file type".
 
 use super::{Controller, show_error};
+use slint::ComponentHandle;
 use std::path::{Path, PathBuf};
 
+/// The Show tab's number in the window's tab bar.
+const SHOW_TAB: i32 = 0;
 /// The Edit tab's number in the window's tab bar.
 const EDIT_TAB: i32 = 1;
 /// The Overlays tab (it edits props and themes with the same editor).
@@ -30,6 +33,9 @@ enum Dropped {
     Deck,
     Picture,
     PowerPoint,
+    Video,
+    /// A sound (ADR-0055).
+    Audio,
     ProPresenterPlaylist,
     Presentation,
     Other,
@@ -46,7 +52,10 @@ fn kind_of(path: &Path) -> Dropped {
         Dropped::Song
     } else if import_propresenter::is_playlist_file(path) {
         Dropped::ProPresenterPlaylist
-    } else if extension(presentation_file::EXTENSION) {
+    } else if extension(presentation_file::EXTENSION)
+        || extension(presentation_file::BUNDLE_EXTENSION)
+    {
+        // A bundle opens like a presentation, as a new playlist (ADR-0052).
         Dropped::Presentation
     } else if extension("txt") {
         Dropped::Text
@@ -56,19 +65,44 @@ fn kind_of(path: &Path) -> Dropped {
         Dropped::Picture
     } else if import_pptx::EXTENSIONS.iter().any(|kind| extension(kind)) {
         Dropped::PowerPoint
+    } else if media::VIDEO_EXTENSIONS.iter().any(|kind| extension(kind)) {
+        Dropped::Video
+    } else if media::AUDIO_EXTENSIONS.iter().any(|kind| extension(kind)) {
+        Dropped::Audio
     } else {
         Dropped::Other
     }
 }
 
 impl Controller {
-    /// Files and folders were dropped on the window.
-    pub fn files_dropped(&mut self, paths: Vec<PathBuf>) {
+    /// The Show grid's slide files were dropped on, if the Show tab is open:
+    /// the slide under the mouse, found by moving Slint's pointer there (a
+    /// slide card reports it). Where the mouse position is unknown (Linux),
+    /// the selected slide.
+    fn show_slide_dropped_on(&self, position: Option<slint::LogicalPosition>) -> Option<usize> {
+        let ui = self.ui.upgrade()?;
+        if ui.get_current_tab() != SHOW_TAB {
+            return None;
+        }
+        let Some(position) = position else {
+            return self.slide_selection.first().copied();
+        };
+        ui.set_pointed_slide(-1);
+        ui.window()
+            .dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        usize::try_from(ui.get_pointed_slide()).ok()
+    }
+
+    /// Files and folders were dropped on the window; `position` is where
+    /// the mouse was, in the window, if the system tells (ADR-0057).
+    pub fn files_dropped(&mut self, paths: Vec<PathBuf>, position: Option<slint::LogicalPosition>) {
         let mut songs = Vec::new();
         let mut texts = Vec::new();
         let mut decks = Vec::new();
         let mut pictures = Vec::new();
         let mut powerpoints = Vec::new();
+        let mut videos = Vec::new();
+        let mut sounds = Vec::new();
         let mut to_open: Vec<(PathBuf, Dropped)> = Vec::new();
         let mut others = Vec::new();
         for path in paths {
@@ -79,6 +113,8 @@ impl Controller {
                 Dropped::Deck => decks.push(path),
                 Dropped::Picture => pictures.push(path),
                 Dropped::PowerPoint => powerpoints.push(path),
+                Dropped::Video => videos.push(path),
+                Dropped::Audio => sounds.push(path),
                 kind @ (Dropped::ProPresenterPlaylist | Dropped::Presentation) => {
                     to_open.push((path, kind));
                 }
@@ -109,6 +145,18 @@ impl Controller {
         if !decks.is_empty() {
             self.import_deck_files(decks);
         }
+        // On the Show tab, pictures, videos and sounds go into the slide
+        // they were dropped on (ADR-0057).
+        if !(pictures.is_empty() && videos.is_empty() && sounds.is_empty())
+            && let Some(index) = self.show_slide_dropped_on(position)
+        {
+            self.drop_into_show_slide(
+                index,
+                std::mem::take(&mut pictures),
+                std::mem::take(&mut videos),
+                std::mem::take(&mut sounds),
+            );
+        }
         if !pictures.is_empty() {
             let editing = self
                 .ui
@@ -120,6 +168,34 @@ impl Controller {
                 show_error(
                     "Pictures go on slides",
                     "Drop them on a slide in the Edit tab, or on a prop or theme in the Overlays tab.",
+                );
+            }
+        }
+        if !videos.is_empty() {
+            let editing = self
+                .ui
+                .upgrade()
+                .is_some_and(|ui| matches!(ui.get_current_tab(), EDIT_TAB | OVERLAYS_TAB));
+            if editing && self.editor_current_slide().is_some() {
+                self.editor_add_videos(videos);
+            } else {
+                show_error(
+                    "Videos go on slides",
+                    "Drop them on a slide in the Edit tab, or on a prop or screen in the Overlays tab.",
+                );
+            }
+        }
+        if !sounds.is_empty() {
+            let editing = self
+                .ui
+                .upgrade()
+                .is_some_and(|ui| matches!(ui.get_current_tab(), EDIT_TAB | OVERLAYS_TAB));
+            if editing && self.editor_current_slide().is_some() {
+                self.editor_add_sounds(sounds);
+            } else {
+                show_error(
+                    "Sounds go on slides",
+                    "Drop them on a slide in the Edit tab, or on a prop or screen in the Overlays tab.",
                 );
             }
         }
@@ -143,6 +219,9 @@ mod tests {
             Dropped::ProPresenterPlaylist
         );
         assert_eq!(kind_of(Path::new("Sunday.opp")), Dropped::Presentation);
+        assert_eq!(kind_of(Path::new("Sunday.opb")), Dropped::Presentation);
+        assert_eq!(kind_of(Path::new("Walk-in.mp3")), Dropped::Audio);
+        assert_eq!(kind_of(Path::new("Intro.MOV")), Dropped::Video);
         assert_eq!(kind_of(Path::new("lyrics.txt")), Dropped::Text);
         assert_eq!(kind_of(Path::new("Amazing Grace.opd")), Dropped::Deck);
         assert_eq!(kind_of(Path::new("photo.jpg")), Dropped::Picture);

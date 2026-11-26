@@ -15,7 +15,7 @@
 // global. Positions are in slide pixels; `canvas.scale` turns them into
 // window pixels (ADR-0009, ADR-0010).
 
-import { ScrollView, LineEdit, ComboBox, CheckBox, ListView } from "std-widgets.slint";
+import { ScrollView, LineEdit, ComboBox, CheckBox, ListView, Slider } from "std-widgets.slint";
 import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, TabButton, TabLine } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
@@ -39,7 +39,8 @@ export struct SelectionRect {
 
 // One element of the slide being edited.
 export struct EditorElement {
-    // 0 text box, 1 rectangle, 2 picture, 3 circle.
+    // 0 text box, 1 rectangle, 2 picture, 3 circle, 4 video, 5 sound (an
+    // icon: moved, never resized, ADR-0055).
     kind: int,
     // Position and size, in slide pixels.
     x: int,
@@ -87,6 +88,19 @@ export global Editor {
     // "Multiple") and the lock that keeps each one's shape (on until
     // turned off).
     in property <bool> size-shown;
+    // Only videos (or only sounds) are selected: the VIDEO (or AUDIO)
+    // section.
+    in property <bool> video-shown;
+    // They are sounds (ADR-0055): AUDIO, without Brightness.
+    in property <bool> media-is-audio;
+    // Exactly one video is selected: its Playback… button works (ADR-0042).
+    in property <bool> video-playback-enabled;
+    // The file the video was added from ("2 videos" for several).
+    in property <string> video-name;
+    callback open-playback();
+    // How bright the videos play, in percent: 50 as recorded (ADR-0041).
+    in-out property <float> video-brightness: 50;
+    callback set-video-brightness(int);
     // What the Delete button names for one element ("text box", "circle"…).
     in property <string> selected-name;
     // False when only circles are selected: they have no corners.
@@ -273,7 +287,8 @@ export global Editor {
     in property <int> caret-request-cursor;
     in property <int> caret-request-anchor;
     callback stop-typing();
-    // 0 text box, 1 rectangle, 2 image (asks for a file), 3 circle.
+    // 0 text box, 1 rectangle, 2 image (asks for a file), 3 circle,
+    // 4 video (asks for a file).
     callback add-element(int);
     callback delete-element();
     // 0 to front, 1 forward, 2 backward, 3 to back.
@@ -1351,7 +1366,7 @@ export component SlideEditor inherits Rectangle {
                             }
                         }
 
-                        if element.selected && Editor.selected-count == 1 && Editor.typing != index: Rectangle {
+                        if element.selected && Editor.selected-count == 1 && Editor.typing != index && element.kind != 5: Rectangle {
                             // Corners and edge middles. `dragged` gives the
                             // distance in slide pixels; each handle moves
                             // the edges it sits on.
@@ -1690,6 +1705,14 @@ export component SlideEditor inherits Rectangle {
                                     title: "Image";
                                     activated => { Editor.add-element(2); }
                                 }
+                                MenuItem {
+                                    title: "Video";
+                                    activated => { Editor.add-element(4); }
+                                }
+                                MenuItem {
+                                    title: "Audio";
+                                    activated => { Editor.add-element(5); }
+                                }
                             }
                             ThemeButton {
                                 width: parent.width;
@@ -1959,6 +1982,45 @@ export component SlideEditor inherits Rectangle {
                                         text <=> Editor.autosize-max-text;
                                         apply(text) => { Editor.set-autosize-limit-text(1, text); }
                                         step(step) => { Editor.step-autosize-limit(1, step); }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ----- video (ADR-0037) -----
+                        if Editor.video-shown: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: Editor.media-is-audio ? "AUDIO" : "VIDEO";
+                                Text {
+                                    text: Editor.video-name;
+                                    color: Theme.text;
+                                    overflow: elide;
+                                }
+                                ThemeButton {
+                                    text: "Playback…";
+                                    enabled: Editor.video-playback-enabled;
+                                    clicked => { Editor.open-playback(); }
+                                }
+                                if !Editor.media-is-audio: FieldRow {
+                                    label: "Brightness";
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Slider {
+                                            minimum: 0;
+                                            maximum: 100;
+                                            step: 1;
+                                            value <=> Editor.video-brightness;
+                                            // Applied when let go, not on every step.
+                                            released(value) => { Editor.set-video-brightness(Math.round(value)); }
+                                        }
+                                        Text {
+                                            min-width: 38px;
+                                            text: Math.round(Editor.video-brightness) + "%";
+                                            color: Theme.text;
+                                            vertical-alignment: center;
+                                            horizontal-alignment: right;
+                                        }
                                     }
                                 }
                             }

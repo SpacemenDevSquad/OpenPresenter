@@ -68,9 +68,31 @@ const OVERLAY_FONT_SIZE: f32 = 22.0;
 #[derive(Debug)]
 pub enum UserEvent {
     /// A slide finished drawing in the background.
-    SlideFinished(prerender::Finished),
+    SlideFinished(Box<prerender::Finished>),
+    /// Playing videos have new pictures (ADR-0037). Sent once until the
+    /// window thread takes them, however many videos play (ADR-0053).
+    VideoFrame,
+    /// A playing video can't be played (ADR-0039): which player.
+    VideoFailed(u64),
+    /// Sound devices were found, plugged in or out (ADR-0046).
+    AudioDevicesChanged,
+    /// The chosen sound device failed while a video played (ADR-0046).
+    AudioLost,
     /// A client connected, sent a command or left.
     Client(ClientEvent),
+}
+
+/// The size a video's pictures are made at (ADR-0053): the size it is
+/// shown at, but never larger than the video itself, in even pixels.
+fn made_size(video: (u32, u32), shown: (u32, u32)) -> (u32, u32) {
+    let even = |side: u32| (side.max(2) + 1) & !1;
+    if shown.0 == 0 || shown.1 == 0 {
+        return (even(video.0), even(video.1));
+    }
+    (
+        even(shown.0.min(video.0.max(2))),
+        even(shown.1.min(video.1.max(2))),
+    )
 }
 
 /// What an on-screen image shows.
@@ -84,7 +106,123 @@ enum Content {
     Black,
 }
 
-/// A slide image: presentation version, slide index, size.
+/// A slide's image on the GPU.
+enum SlideImage {
+    /// One image.
+    Plain(wgpu::TextureView),
+    /// A slide with moving elements (ADR-0037, ADR-0053): still images
+    /// and the moving pieces between them, bottom to top.
+    Moving {
+        draws: Vec<GpuDraw>,
+        pieces: Vec<Piece>,
+    },
+}
+
+/// One step of drawing a slide with moving elements.
+enum GpuDraw {
+    /// A still image.
+    Still(wgpu::TextureView),
+    /// The moving piece with this index (into `SlideImage::Moving::pieces`,
+    /// and the playing list while the slide is on screen).
+    Piece(usize),
+}
+
+/// A moving element of a slide and where it goes (pixels: left, top,
+/// width, height).
+#[derive(Debug, Clone)]
+struct Piece {
+    rect: [f32; 4],
+    source: PieceSource,
+}
+
+/// What moves: a video, or an animated GIF (ADR-0054).
+#[derive(Debug, Clone)]
+enum PieceSource {
+    Video(VideoPiece),
+    Gif {
+        image: model::ImageId,
+        /// Its size in pixels.
+        size: (u32, u32),
+    },
+}
+
+/// A sound playing while its slide is live (ADR-0055).
+struct Sound {
+    /// Which sound: it keeps playing when the next slide has it too.
+    media: model::MediaId,
+    file: Option<std::path::PathBuf>,
+    /// `None` if it couldn't start (logged).
+    player: Option<crate::video::Player>,
+    /// Where its sound goes (ADR-0046).
+    route: crate::audio::Route,
+}
+
+/// Tells players apart: the same video or GIF keeps playing when the next
+/// slide has it too.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum PieceKey {
+    Video(model::MediaId),
+    Gif(model::ImageId),
+}
+
+impl PieceSource {
+    fn key(&self) -> PieceKey {
+        match self {
+            Self::Video(video) => PieceKey::Video(video.media.clone()),
+            Self::Gif { image, .. } => PieceKey::Gif(image.clone()),
+        }
+    }
+
+    /// How much its colors are multiplied by (ADR-0041; GIFs as they are).
+    fn brightness(&self) -> f32 {
+        match self {
+            Self::Video(video) => video.brightness,
+            Self::Gif { .. } => 1.0,
+        }
+    }
+}
+
+/// What to play for a video on a slide.
+#[derive(Debug, Clone)]
+struct VideoPiece {
+    /// Which video.
+    media: model::MediaId,
+    /// `None` if the file is missing.
+    file: Option<std::path::PathBuf>,
+    /// Its size in pixels, as recorded.
+    size: (u32, u32),
+    looping: bool,
+    /// The parts that play (ADR-0042, ADR-0044).
+    trim: crate::video::Trim,
+    state: model::MediaState,
+    /// How much its colors are multiplied by (ADR-0041).
+    brightness: f32,
+    /// How much its sound is multiplied by (ADR-0045).
+    volume: f64,
+}
+
+/// A video or GIF being played (ADR-0037, ADR-0054): one decoder for every
+/// output, its pictures in one texture.
+struct Playing {
+    /// Tells its reports (it failed) from other players'.
+    id: u64,
+    /// Which video or GIF. While its slide stays live a video keeps playing
+    /// the same file, even if it was converted meanwhile (ADR-0040).
+    key: PieceKey,
+    /// The GIF's player (then `player` is `None`).
+    gif: Option<crate::gif::GifPlayer>,
+    /// Its file, `None` if missing (to tell a missing file from one that
+    /// can't play).
+    file: Option<std::path::PathBuf>,
+    /// `None` once it failed: its texture then shows a message.
+    player: Option<crate::video::Player>,
+    texture: crate::gpu::VideoTexture,
+    /// Converted yet, or kept as it was: what the message says.
+    state: model::MediaState,
+    /// Where its sound goes (ADR-0046).
+    route: crate::audio::Route,
+}
+
 /// A slide image: presentation version, slide, size and look (which of
 /// `Running::looks` it is drawn with; `None` for the default look).
 type ImageKey = (u64, usize, (u32, u32), Option<usize>);
@@ -120,6 +258,9 @@ struct Output {
     showing: Option<Content>,
     /// True if the last frame drawn was part of a crossfade.
     animating: bool,
+    /// True if the last frame drawn was part of a crossfade or a playing
+    /// video (for the overlay's frames per second).
+    moving: bool,
     /// True if a frame was skipped because the window wasn't visible, so it
     /// must be drawn when the window becomes visible.
     missed_frame: bool,
@@ -129,6 +270,10 @@ struct Output {
     pointer_position: Option<(f32, f32)>,
     /// Frame-time statistics, only with `--debug`.
     stats: Option<FrameStats>,
+    /// While it shows a slide with moving elements: which image, for which
+    /// playing list (`Running::playing_serial`), and what draws them into
+    /// it (ADR-0037, ADR-0053).
+    composer: Option<(ImageKey, u64, crate::gpu::Composer)>,
 }
 
 /// The red ring along a display's edges (see `ring`).
@@ -202,7 +347,34 @@ struct Running {
     /// default look.
     look_of: HashMap<String, usize>,
     /// Uploaded slide images.
-    textures: HashMap<ImageKey, wgpu::TextureView>,
+    textures: HashMap<ImageKey, SlideImage>,
+    /// The videos being played, one per moving piece of the slide on
+    /// screen, in its order (ADR-0037, ADR-0053).
+    playing: Vec<Playing>,
+    /// Each slide's sounds (ADR-0055), by presentation version and slide,
+    /// as the drawing thread found them.
+    sounds_of: HashMap<(u64, usize), Vec<prerender::FoundSound>>,
+    /// The sounds playing: those of the slide on screen.
+    sounds: Vec<Sound>,
+    /// For each moving piece of the slide on screen, in its order, which
+    /// of `playing` draws it. Copies of one GIF share a player and its
+    /// texture (they show the same frames, ADR-0054); each video has its
+    /// own (copies may be trimmed differently).
+    piece_players: Vec<usize>,
+    /// Changes whenever `playing` changes, so composers are made again.
+    playing_serial: u64,
+    /// What `playing` was chosen for: the slide its videos belong to, once
+    /// a window showed it. `None` while no window could (none open yet).
+    playing_for: Option<Content>,
+    /// The next player's id.
+    next_player: u64,
+    /// Set while a `VideoFrame` event is on its way: players' new pictures
+    /// wake the window thread once, however many videos play.
+    frames_pending: Arc<std::sync::atomic::AtomicBool>,
+    /// The sound device videos play through (ADR-0046).
+    audio: crate::audio::AudioOutput,
+    /// Wakes the window thread when the video has a new picture.
+    proxy: EventLoopProxy<UserEvent>,
     /// Images requested from the drawing thread and not yet received.
     pending: HashSet<ImageKey>,
     /// What every output shows, or is fading to.
@@ -239,7 +411,7 @@ impl App {
         let prerenderer = Prerenderer::start(move |finished| {
             // Fails only if the event loop has already closed; then nobody
             // needs the slide.
-            let _ = proxy.send_event(UserEvent::SlideFinished(finished));
+            let _ = proxy.send_event(UserEvent::SlideFinished(Box::new(finished)));
         })?;
         let mut running = Running {
             gpu: None,
@@ -264,6 +436,16 @@ impl App {
             looks: Vec::new(),
             look_of: HashMap::new(),
             textures: HashMap::new(),
+            playing: Vec::new(),
+            piece_players: Vec::new(),
+            sounds_of: HashMap::new(),
+            sounds: Vec::new(),
+            playing_serial: 0,
+            playing_for: None,
+            next_player: 0,
+            frames_pending: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            audio: crate::audio::AudioOutput::default(),
+            proxy: self.proxy.clone(),
             pending: HashSet::new(),
             shown: Content::Black,
             transition: None,
@@ -321,7 +503,14 @@ impl ApplicationHandler<UserEvent> for App {
             return;
         };
         match event {
-            UserEvent::SlideFinished(finished) => running.slide_finished(finished),
+            UserEvent::SlideFinished(finished) => running.slide_finished(*finished),
+            UserEvent::VideoFrame => running.video_frame(),
+            UserEvent::VideoFailed(player) => running.video_failed(player),
+            UserEvent::AudioDevicesChanged => running.move_sound(false),
+            UserEvent::AudioLost => {
+                running.audio.lost();
+                running.move_sound(true);
+            }
             UserEvent::Client(event) => {
                 if running.client_event(event) == Outcome::Shutdown {
                     tracing::info!("shutting down at the operator's request");
@@ -587,6 +776,9 @@ impl Running {
             Command::ConfirmDisplay { display } => self.confirm_display(&display),
             Command::RemoveDisplay { display } => self.remove_display(&display),
             Command::SetScreens { screens } => self.set_screens(screens),
+            Command::MediaChanged { media } => self.media_changed(&media),
+            Command::SetDebugOverlay { on } => self.set_debug_overlay(on),
+            Command::SetAudioOutput { device } => self.set_audio_output(device),
             Command::HighlightDisplay { display } => {
                 self.highlight = display;
                 // The ring is drawn by the next check, which has the event
@@ -949,9 +1141,11 @@ impl Running {
             surface,
             showing: None,
             animating: false,
+            moving: false,
             missed_frame: false,
             pointer_until: None,
             pointer_position: None,
+            composer: None,
             stats: self
                 .label_renderer
                 .is_some()
@@ -1126,6 +1320,16 @@ impl Running {
         if request.generation == self.generation {
             self.pending.remove(&key);
         }
+        // Only the current presentation's sounds are worth keeping.
+        let version = self.presentation_version;
+        self.sounds_of
+            .retain(|(presentation_version, _), _| *presentation_version == version);
+        if request.presentation_version == version {
+            self.sounds_of.insert(
+                (request.presentation_version, request.slide_index),
+                finished.sounds,
+            );
+        }
         match finished.result {
             Ok(image) => {
                 tracing::debug!(
@@ -1139,7 +1343,63 @@ impl Running {
                     && self.wanted_images().contains(&key)
                     && !self.textures.contains_key(&key)
                 {
-                    self.textures.insert(key, gpu.upload(&image));
+                    let image = match image {
+                        prerender::Drawn::Plain(image) => SlideImage::Plain(gpu.upload(&image)),
+                        prerender::Drawn::Moving {
+                            layers,
+                            pieces: found,
+                        } => {
+                            let mut pieces = Vec::new();
+                            let mut found = found.into_iter();
+                            let draws = layers
+                                .draws
+                                .iter()
+                                .filter_map(|draw| match draw {
+                                    slide_render::LayerDraw::Still(image) => {
+                                        Some(GpuDraw::Still(gpu.upload(image)))
+                                    }
+                                    slide_render::LayerDraw::Moving { element, rect } => {
+                                        let source = match (element, found.next()?) {
+                                            (
+                                                model::Element::Video(video),
+                                                prerender::FoundPiece::Video(found),
+                                            ) => PieceSource::Video(VideoPiece {
+                                                media: video.media.clone(),
+                                                file: found
+                                                    .as_ref()
+                                                    .and_then(|found| found.file.clone()),
+                                                size: found.as_ref().map_or(
+                                                    (video.frame.width, video.frame.height),
+                                                    |found| found.size,
+                                                ),
+                                                looping: video.looping,
+                                                trim: crate::video::Trim {
+                                                    parts: video.play_parts(),
+                                                },
+                                                state: found.map_or(
+                                                    model::MediaState::Converted,
+                                                    |found| found.state,
+                                                ),
+                                                brightness: video.brightness_factor(),
+                                                volume: video.volume_factor(),
+                                            }),
+                                            (_, prerender::FoundPiece::Gif { image, size }) => {
+                                                PieceSource::Gif { image, size }
+                                            }
+                                            _ => return None,
+                                        };
+                                        pieces.push(Piece {
+                                            rect: *rect,
+                                            source,
+                                        });
+                                        Some(GpuDraw::Piece(pieces.len() - 1))
+                                    }
+                                })
+                                .collect();
+                            SlideImage::Moving { draws, pieces }
+                        }
+                    };
+                    self.textures.insert(key, image);
                 }
             }
             Err(error) => {
@@ -1149,21 +1409,568 @@ impl Running {
         self.update(Instant::now());
     }
 
-    /// The image of `content` at `size` in `look`, if it's ready.
-    fn image(
-        &self,
-        content: Content,
-        (size, look): ((u32, u32), Option<usize>),
-    ) -> Option<wgpu::TextureView> {
+    /// The key of `content`'s image for output `output`, or `None` for
+    /// black.
+    fn key_of(&self, content: Content, output: &Output) -> Option<ImageKey> {
         match content {
-            Content::Black => self.gpu.as_ref().map(Gpu::black),
+            Content::Black => None,
             Content::Slide {
                 presentation_version,
                 index,
-            } => self
-                .textures
-                .get(&(presentation_version, index, size, look))
-                .cloned(),
+            } => {
+                let (size, look) = self.view_of(output);
+                Some((presentation_version, index, size, look))
+            }
+        }
+    }
+
+    /// True if `content`'s image for output `output` is ready.
+    fn ready(&self, content: Content, output: &Output) -> bool {
+        self.key_of(content, output)
+            .is_none_or(|key| self.textures.contains_key(&key))
+    }
+
+    /// The image of `content` for output `index`, if it's ready. For a slide
+    /// with moving elements, the output's composer draws their current
+    /// pictures into it (ADR-0037, ADR-0053).
+    fn output_image(&mut self, content: Content, index: usize) -> Option<wgpu::TextureView> {
+        let gpu = self.gpu.as_ref()?;
+        let Some(key) = self.key_of(content, &self.outputs[index]) else {
+            return Some(gpu.black());
+        };
+        match self.textures.get(&key)? {
+            SlideImage::Plain(view) => Some(view.clone()),
+            SlideImage::Moving { draws, pieces } => {
+                let serial = self.playing_serial;
+                let output = &mut self.outputs[index];
+                let current = output
+                    .composer
+                    .as_ref()
+                    .is_some_and(|(shown, shown_serial, _)| {
+                        *shown == key && *shown_serial == serial
+                    });
+                if !current {
+                    // A piece whose video isn't playing (it couldn't start,
+                    // logged) is left out: its background shows.
+                    let layers: Vec<(&wgpu::TextureView, Option<[f32; 4]>, f32)> = draws
+                        .iter()
+                        .filter_map(|draw| match draw {
+                            GpuDraw::Still(view) => Some((view, None, 1.0)),
+                            GpuDraw::Piece(index) => {
+                                let piece = pieces.get(*index)?;
+                                let playing = self
+                                    .piece_players
+                                    .get(*index)
+                                    .and_then(|player| self.playing.get(*player))
+                                    .filter(|playing| playing.key == piece.source.key())?;
+                                Some((
+                                    playing.texture.view(),
+                                    Some(piece.rect),
+                                    piece.source.brightness(),
+                                ))
+                            }
+                        })
+                        .collect();
+                    let composer = output.surface.composer(gpu, &layers);
+                    output.composer = Some((key, serial, composer));
+                }
+                let (_, _, composer) = output.composer.as_ref()?;
+                composer.compose(gpu);
+                Some(composer.view())
+            }
+        }
+    }
+
+    /// Plays the videos of the slide that should be on screen, one player
+    /// per moving piece, and stops any others (ADR-0037, ADR-0053). A video
+    /// that was playing already carries on (motion backgrounds across
+    /// slides), even from its old copy if it was converted meanwhile:
+    /// never a switch on screen (ADR-0040). Only its Loop, Trim and Volume
+    /// settings follow the slide (Trim from its next loop).
+    fn play_target_video(&mut self, target: Content) {
+        self.play_target_sounds(target);
+        // No window yet (or none any more): nothing to play into. The
+        // first window to open starts the videos (see `update`).
+        if self.outputs.is_empty() {
+            self.playing_for = None;
+            if !self.playing.is_empty() {
+                self.playing.clear();
+                self.piece_players.clear();
+                self.playing_serial += 1;
+            }
+            self.note_playing();
+            return;
+        }
+        self.playing_for = Some(target);
+        // The pieces, and the size each is shown at: the largest of the
+        // outputs showing it.
+        let mut wanted: Option<Vec<(PieceSource, (u32, u32))>> = None;
+        for output in &self.outputs {
+            let Some(SlideImage::Moving { pieces, .. }) = self
+                .key_of(target, output)
+                .and_then(|key| self.textures.get(&key))
+            else {
+                continue;
+            };
+            let wanted = wanted.get_or_insert_with(|| {
+                pieces
+                    .iter()
+                    .map(|piece| (piece.source.clone(), (0, 0)))
+                    .collect()
+            });
+            for ((_, shown), piece) in wanted.iter_mut().zip(pieces) {
+                shown.0 = shown.0.max(piece.rect[2].round() as u32);
+                shown.1 = shown.1.max(piece.rect[3].round() as u32);
+            }
+        }
+        let Some(wanted) = wanted else {
+            if !self.playing.is_empty() {
+                tracing::info!("videos stopped");
+                self.playing.clear();
+                self.piece_players.clear();
+                self.playing_serial += 1;
+                for output in &mut self.outputs {
+                    output.composer = None;
+                }
+            }
+            self.note_playing();
+            return;
+        };
+        let Some(gpu) = &self.gpu else {
+            return;
+        };
+        let mut old = std::mem::take(&mut self.playing);
+        let mut playing: Vec<Playing> = Vec::with_capacity(wanted.len());
+        let mut piece_players = Vec::with_capacity(wanted.len());
+        let mut failed = Vec::new();
+        for (source, shown) in wanted {
+            let key = source.key();
+            // Another copy of this GIF on the slide: the same player.
+            if let PieceKey::Gif(_) = key
+                && let Some(index) = playing.iter().position(|playing| playing.key == key)
+            {
+                piece_players.push(index);
+                continue;
+            }
+            piece_players.push(playing.len());
+            if let Some(index) = old.iter().position(|playing| playing.key == key) {
+                let kept = old.remove(index);
+                if let (Some(player), PieceSource::Video(video)) = (&kept.player, &source) {
+                    player.set_looping(video.looping);
+                    player.set_trim(video.trim.clone());
+                    player.set_volume(video.volume);
+                }
+                playing.push(kept);
+                continue;
+            }
+            let id = self.next_player;
+            self.next_player += 1;
+            let video = match source {
+                PieceSource::Video(video) => video,
+                PieceSource::Gif { image, size } => {
+                    // At its own size: GIFs are small, and the GPU
+                    // stretches it to its box.
+                    playing.push(Playing {
+                        id,
+                        key,
+                        gif: self.start_gif(image),
+                        file: None,
+                        player: None,
+                        texture: gpu.video_texture(size.0, size.1),
+                        state: model::MediaState::Converted,
+                        route: self.audio.route(),
+                    });
+                    continue;
+                }
+            };
+            let size = made_size(video.size, shown);
+            let route = self.audio.route();
+            let player = video.file.as_deref().and_then(|path| {
+                self.start_player(
+                    id,
+                    path,
+                    crate::video::PlaySettings {
+                        looping: video.looping,
+                        trim: video.trim.clone(),
+                        volume: video.volume,
+                        from_ms: None,
+                        audio_sink: self.audio.sink(),
+                        size: Some(size),
+                        sound_only: false,
+                    },
+                )
+            });
+            if player.is_none() {
+                failed.push(id);
+            }
+            playing.push(Playing {
+                id,
+                key,
+                gif: None,
+                file: video.file,
+                player,
+                texture: gpu.video_texture(size.0, size.1),
+                state: video.state,
+                route,
+            });
+        }
+        // Videos no longer wanted stop here (their sound too).
+        drop(old);
+        tracing::info!(videos = playing.len(), "playing the slide's videos");
+        self.playing = playing;
+        self.piece_players = piece_players;
+        self.playing_serial += 1;
+        for output in &mut self.outputs {
+            output.composer = None;
+        }
+        self.note_playing();
+        for id in failed {
+            self.show_video_message(id);
+        }
+    }
+
+    /// Plays the sounds of the slide that should be on screen and stops any
+    /// others (ADR-0055). A sound that was playing carries on when the next
+    /// slide has it too; its Loop, Trim and Volume follow the slide.
+    fn play_target_sounds(&mut self, target: Content) {
+        let wanted = match target {
+            Content::Slide {
+                presentation_version,
+                index,
+            } if !self.outputs.is_empty() => self
+                .sounds_of
+                .get(&(presentation_version, index))
+                .cloned()
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        let mut old = std::mem::take(&mut self.sounds);
+        let mut sounds = Vec::with_capacity(wanted.len());
+        for found in wanted {
+            let trim = crate::video::Trim {
+                parts: found.audio.play_parts(),
+            };
+            if let Some(index) = old.iter().position(|sound| sound.media == found.media) {
+                let kept = old.remove(index);
+                if let Some(player) = &kept.player {
+                    player.set_looping(found.audio.looping);
+                    player.set_trim(trim);
+                    player.set_volume(found.audio.volume_factor());
+                }
+                sounds.push(kept);
+                continue;
+            }
+            let id = self.next_player;
+            self.next_player += 1;
+            let route = self.audio.route();
+            let player = found.file.as_deref().and_then(|path| {
+                self.start_player(
+                    id,
+                    path,
+                    crate::video::PlaySettings {
+                        looping: found.audio.looping,
+                        trim,
+                        volume: found.audio.volume_factor(),
+                        from_ms: None,
+                        audio_sink: self.audio.sink(),
+                        size: None,
+                        sound_only: true,
+                    },
+                )
+            });
+            if found.file.is_none() {
+                tracing::warn!(sound = found.media.as_str(), "a sound's file is missing");
+            }
+            sounds.push(Sound {
+                media: found.media,
+                file: found.file,
+                player,
+                route,
+            });
+        }
+        // Sounds no longer wanted stop here.
+        drop(old);
+        if !sounds.is_empty() {
+            tracing::info!(sounds = sounds.len(), "playing the slide's sounds");
+        }
+        self.sounds = sounds;
+        self.note_playing();
+    }
+
+    /// Tells the sound device watcher whether anything plays (ADR-0047).
+    fn note_playing(&self) {
+        self.audio.set_playing(
+            self.playing.iter().any(|playing| playing.player.is_some())
+                || self.sounds.iter().any(|sound| sound.player.is_some()),
+        );
+    }
+
+    /// Starts playing the animated GIF `image` (ADR-0054). Its bytes are
+    /// read from the database on its own thread, never the window's. Its
+    /// new frames wake the window thread like videos' (`frames_pending`).
+    fn start_gif(&self, image: model::ImageId) -> Option<crate::gif::GifPlayer> {
+        let frames = self.proxy.clone();
+        let pending = self.frames_pending.clone();
+        let load = move || {
+            database::default_path()
+                .and_then(|path| database::Database::open(&path))
+                .ok()?
+                .image(&image)
+                .ok()
+                .flatten()
+                .map(|stored| stored.bytes)
+        };
+        crate::gif::GifPlayer::start(load, move || {
+            if !pending.swap(true, std::sync::atomic::Ordering::AcqRel) {
+                let _ = frames.send_event(UserEvent::VideoFrame);
+            }
+        })
+        .map_err(|error| tracing::warn!(%error, "couldn't play an animated GIF"))
+        .ok()
+    }
+
+    /// Starts player `id` for the file at `path`, or `None` (logged) if it
+    /// can't start. Its new pictures wake the window thread through
+    /// `frames_pending`, once for all players.
+    fn start_player(
+        &self,
+        id: u64,
+        path: &std::path::Path,
+        settings: crate::video::PlaySettings,
+    ) -> Option<crate::video::Player> {
+        let frames = self.proxy.clone();
+        let pending = self.frames_pending.clone();
+        let failures = self.proxy.clone();
+        let lost = self.proxy.clone();
+        let looping = settings.looping;
+        match crate::video::Player::start(
+            path,
+            settings,
+            move || {
+                if !pending.swap(true, std::sync::atomic::Ordering::AcqRel) {
+                    let _ = frames.send_event(UserEvent::VideoFrame);
+                }
+            },
+            move || {
+                let _ = failures.send_event(UserEvent::VideoFailed(id));
+            },
+            move || {
+                let _ = lost.send_event(UserEvent::AudioLost);
+            },
+        ) {
+            Ok(player) => {
+                tracing::info!(file = %path.display(), looping, "video playing");
+                Some(player)
+            }
+            Err(error) => {
+                tracing::error!(%error, file = %path.display(), "couldn't play the video");
+                None
+            }
+        }
+    }
+
+    /// Settings → Audio → Audio Output (ADR-0046): videos play their sound
+    /// through `device` (`None`: the default output), playing ones at once.
+    fn set_audio_output(&mut self, device: Option<String>) {
+        tracing::info!(?device, "sound device chosen");
+        let proxy = self.proxy.clone();
+        self.audio.choose(device, move || {
+            let _ = proxy.send_event(UserEvent::AudioDevicesChanged);
+        });
+        self.move_sound(false);
+    }
+
+    /// Moves playing videos' sound to where it should go now (another
+    /// device chosen, or the chosen one plugged in or out): each starts
+    /// again from where it was, with the new sound sink (a moment's
+    /// stutter). With `force`, even if the route looks the same (its
+    /// device failed).
+    fn move_sound(&mut self, force: bool) {
+        let route = self.audio.route();
+        let mut failed = Vec::new();
+        for index in 0..self.playing.len() {
+            let playing = &self.playing[index];
+            if !force && playing.route == route {
+                continue;
+            }
+            let (Some(old), Some(path)) = (&playing.player, playing.file.clone()) else {
+                continue;
+            };
+            let settings = crate::video::PlaySettings {
+                audio_sink: self.audio.sink(),
+                ..old.settings_now()
+            };
+            let id = playing.id;
+            // The old one lets go of its device first.
+            self.playing[index].player = None;
+            let player = self.start_player(id, &path, settings);
+            if player.is_none() {
+                failed.push(id);
+            }
+            let playing = &mut self.playing[index];
+            playing.player = player;
+            playing.route = route;
+        }
+        // Sounds on slides move too (ADR-0055).
+        for index in 0..self.sounds.len() {
+            let sound = &self.sounds[index];
+            if !force && sound.route == route {
+                continue;
+            }
+            let (Some(old), Some(path)) = (&sound.player, sound.file.clone()) else {
+                continue;
+            };
+            let settings = crate::video::PlaySettings {
+                audio_sink: self.audio.sink(),
+                ..old.settings_now()
+            };
+            self.sounds[index].player = None;
+            let id = self.next_player;
+            self.next_player += 1;
+            let player = self.start_player(id, &path, settings);
+            let sound = &mut self.sounds[index];
+            sound.player = player;
+            sound.route = route;
+        }
+        tracing::info!(?route, "the sound moved");
+        for id in failed {
+            self.show_video_message(id);
+        }
+    }
+
+    /// Player `id` can't play its video (ADR-0039): it stops, and a message
+    /// shows in its place, saying why as far as is known.
+    fn video_failed(&mut self, id: u64) {
+        if let Some(playing) = self.playing.iter_mut().find(|playing| playing.id == id) {
+            playing.player = None;
+        }
+        self.show_video_message(id);
+    }
+
+    /// Draws the message for player `id`'s video, which can't play, into
+    /// its texture, and shows it on every output.
+    fn show_video_message(&mut self, id: u64) {
+        let Some(playing) = self.playing.iter().find(|playing| playing.id == id) else {
+            return;
+        };
+        let (width, height) = playing.texture.size();
+        let missing = playing.file.as_ref().is_none_or(|file| !file.is_file());
+        let text = match playing.state {
+            // The most useful thing to say first.
+            _ if missing => "Video File Missing\nPlease add video",
+            model::MediaState::Converting => {
+                "This video is still converting.\nIt will play here once it's ready."
+            }
+            model::MediaState::Original => {
+                "This computer can't play this video.\nTurn on video conversion in Settings → Video to play it."
+            }
+            model::MediaState::Unconvertible => {
+                "This video couldn't be converted or played on this computer."
+            }
+            model::MediaState::Converted => "This video can't be played.",
+        };
+        let renderer = self.badge_renderer.get_or_insert_with(SlideRenderer::new);
+        let message = match video_message(renderer, text, width, height) {
+            Ok(message) => message,
+            Err(error) => {
+                tracing::warn!(%error, "couldn't draw the video's message");
+                return;
+            }
+        };
+        let Some(gpu) = &self.gpu else {
+            return;
+        };
+        let Some(playing) = self.playing.iter().find(|playing| playing.id == id) else {
+            return;
+        };
+        gpu.write_video_frame(&playing.texture, width, height, width * 4, &message.rgba);
+        for output in &self.outputs {
+            if let Some((_, _, composer)) = &output.composer {
+                composer.compose(gpu);
+                output.window().request_redraw();
+            }
+        }
+    }
+
+    /// Shows or hides the frame-time overlay on every output (Settings →
+    /// Debug, ADR-0040).
+    fn set_debug_overlay(&mut self, on: bool) {
+        if on {
+            self.label_renderer.get_or_insert_with(SlideRenderer::new);
+        } else {
+            self.label_renderer = None;
+        }
+        let now = Instant::now();
+        for output in &mut self.outputs {
+            output.stats = on.then(|| FrameStats::new(now));
+            if !on && let Some(gpu) = &self.gpu {
+                output.surface.set_badge(gpu, Corner::TopLeft, None);
+            }
+            output.window().request_redraw();
+        }
+    }
+
+    /// A video's file changed (it finished converting, ADR-0039): every
+    /// image is drawn again, so slides showing it use the new file, and the
+    /// video starts again from it.
+    fn media_changed(&mut self, media: &model::MediaId) {
+        tracing::info!(video = media.as_str(), "a video's file changed");
+        self.textures.clear();
+        self.pending.clear();
+        self.generation += 1;
+        for output in &mut self.outputs {
+            output.showing = None;
+            output.composer = None;
+        }
+        self.update(Instant::now());
+    }
+
+    /// Playing videos have new pictures: copies each to the GPU once, then
+    /// draws every output showing them once (however many videos moved),
+    /// and asks those windows to redraw (ADR-0053).
+    fn video_frame(&mut self) {
+        self.frames_pending
+            .store(false, std::sync::atomic::Ordering::Release);
+        let Some(gpu) = &self.gpu else {
+            return;
+        };
+        let mut moved = false;
+        for playing in &self.playing {
+            if let Some(frame) = playing
+                .gif
+                .as_ref()
+                .and_then(crate::gif::GifPlayer::take_frame)
+            {
+                gpu.write_video_frame(
+                    &playing.texture,
+                    frame.width,
+                    frame.height,
+                    frame.width * 4,
+                    &frame.rgba,
+                );
+                moved = true;
+                continue;
+            }
+            let Some(frame) = playing
+                .player
+                .as_ref()
+                .and_then(crate::video::Player::take_frame)
+            else {
+                continue;
+            };
+            frame.with_pixels(|width, height, stride, pixels| {
+                gpu.write_video_frame(&playing.texture, width, height, stride, pixels);
+            });
+            moved = true;
+        }
+        if !moved {
+            return;
+        }
+        for output in &self.outputs {
+            if let Some((_, _, composer)) = &output.composer {
+                composer.compose(gpu);
+                output.window().request_redraw();
+            }
         }
     }
 
@@ -1173,17 +1980,15 @@ impl Running {
     fn update(&mut self, now: Instant) {
         let target = self.target_content();
 
-        if target != self.shown
-            && self
-                .outputs
-                .iter()
-                .all(|output| self.image(target, self.view_of(output)).is_some())
-        {
+        if target != self.shown && self.outputs.iter().all(|output| self.ready(target, output)) {
+            self.play_target_video(target);
             for index in 0..self.outputs.len() {
-                let view = self.view_of(&self.outputs[index]);
                 let fading_amount = Some(self.fade_amount(&self.outputs[index].label, now))
                     .filter(|amount| *amount < 1.0);
-                let (Some(image), Some(gpu)) = (self.image(target, view), &self.gpu) else {
+                let Some(image) = self.output_image(target, index) else {
+                    continue;
+                };
+                let Some(gpu) = &self.gpu else {
                     continue;
                 };
                 let output = &mut self.outputs[index];
@@ -1209,13 +2014,27 @@ impl Running {
             });
         }
 
+        // A window opened while a slide was already live (a display
+        // connected, or the first one opened): its videos start now.
+        if !self.outputs.is_empty()
+            && self.playing_for != Some(self.shown)
+            && self
+                .outputs
+                .iter()
+                .all(|output| self.ready(self.shown, output))
+        {
+            self.play_target_video(self.shown);
+        }
+
         // New or resized outputs: cut straight to what the others show.
         for index in 0..self.outputs.len() {
             if self.outputs[index].showing == Some(self.shown) {
                 continue;
             }
-            let view = self.view_of(&self.outputs[index]);
-            let (Some(image), Some(gpu)) = (self.image(self.shown, view), &self.gpu) else {
+            let Some(image) = self.output_image(self.shown, index) else {
+                continue;
+            };
+            let Some(gpu) = &self.gpu else {
                 continue;
             };
             let output = &mut self.outputs[index];
@@ -1317,11 +2136,14 @@ impl Running {
         let outcome = output.surface.draw(gpu, amount);
         let finished = Instant::now();
         let animating = amount < 1.0;
+        // A playing video draws frame after frame too: they count towards
+        // the overlay's frames per second like a fade's.
+        let moving = animating || output.composer.is_some();
 
         if let FrameOutcome::Presented { waited } = outcome {
             if let Some(stats) = &mut output.stats {
                 let work = (finished - now).saturating_sub(waited);
-                stats.record(finished, work, output.animating);
+                stats.record(finished, work, output.moving);
             }
             if !self.startup_logged && matches!(output.showing, Some(Content::Slide { .. })) {
                 self.startup_logged = true;
@@ -1342,6 +2164,7 @@ impl Running {
             }
         }
         output.animating = animating;
+        output.moving = moving;
     }
 
     /// The OS says a window became visible: draw the frame it missed.
@@ -1424,9 +2247,53 @@ fn keep_display_awake() -> mpsc::Sender<()> {
     stop
 }
 
+/// A video's message (ADR-0039, ADR-0041), drawn at the video's size:
+/// light text, centered, on gray (so the video's shape shows on black).
+fn video_message(
+    renderer: &mut SlideRenderer,
+    text: &str,
+    width: u32,
+    height: u32,
+) -> Result<slide_render::RenderedSlide, slide_render::RenderError> {
+    let size = model::SlideSize {
+        width: width.max(1),
+        height: height.max(1),
+    };
+    let mut background = model::Rectangle::new_on(size);
+    background.frame = model::Frame {
+        x: 0,
+        y: 0,
+        width: size.width,
+        height: size.height,
+    };
+    background.fill = model::Color::rgb(0x3A, 0x3A, 0x45);
+    let mut message = model::TextBox::filling(size, text);
+    message.style.font_size = (size.height / 18).max(8);
+    message.style.color = model::Color::rgb(0xE8, 0xE8, 0xEE);
+    let slide = Slide {
+        elements: vec![
+            model::Element::Rectangle(background),
+            model::Element::Text(message),
+        ],
+        ..Slide::default()
+    };
+    renderer.render(&slide, size, size.width, size.height)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn videos_are_made_at_the_size_shown_but_never_larger() {
+        // A quarter of a 4K screen: a 1080p video is made at that size.
+        assert_eq!(made_size((1920, 1080), (1028, 664)), (1028, 664));
+        // Full screen on a bigger display: the video's own size.
+        assert_eq!(made_size((1920, 786), (4112, 2658)), (1920, 786));
+        // Odd sizes become even; nothing known yet: the video's size.
+        assert_eq!(made_size((1920, 1080), (641, 361)), (642, 362));
+        assert_eq!(made_size((1280, 720), (0, 0)), (1280, 720));
+    }
 
     fn geometry(x: i32, width: u32) -> Geometry {
         Geometry {
@@ -1439,6 +2306,24 @@ mod tests {
 
     fn labels(labels: &[&str]) -> Vec<String> {
         labels.iter().map(|label| label.to_string()).collect()
+    }
+
+    #[test]
+    fn a_video_message_fills_the_video_with_text_on_gray() {
+        let mut renderer = SlideRenderer::new();
+        let message = video_message(&mut renderer, "This video is still converting.", 640, 360)
+            .expect("draws");
+        assert_eq!((message.width, message.height), (640, 360));
+        assert_eq!(message.rgba.len(), 640 * 360 * 4);
+        assert_eq!(&message.rgba[..4], &[0x3A, 0x3A, 0x45, 255], "gray, opaque");
+        let light = message
+            .rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|pixel| pixel[0] > 200)
+            .count();
+        assert!(light > 100, "the text is drawn ({light} light pixels)");
     }
 
     #[test]

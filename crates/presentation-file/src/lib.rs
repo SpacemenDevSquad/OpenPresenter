@@ -21,7 +21,20 @@
 //! they give [`FileError::OlderVersion`].
 //!
 //! Library files (`.oplib`, ADR-0008) use the same container with their own
-//! magic, `OPENPLIB`, and a [`model::Library`] as the data.
+//! magic, `OPENPLIB`, and a [`model::Library`] as the data. Since format 16
+//! (ADR-0050) they also carry the videos their decks use: a list of them
+//! ([`PackedVideo`]), then each video file's bytes as they are, in a
+//! section of its own. Those are written and read a piece at a time
+//! ([`save_library`], [`LibraryFile::copy_video`]), so a library with
+//! gigabytes of video never has to fit in memory.
+//!
+//! Since format 18 (ADR-0056), sounds travel inside `.opp`, `.opd` and
+//! `.oplib` files as pictures do: each with its record and bytes, in one
+//! section. Videos never do: they go in bundles and libraries only.
+//!
+//! Playlist bundles (`.opb`, ADR-0052) are a presentation with its pictures
+//! and videos, packed like a library (magic `OPENPBND`), to take a whole
+//! playlist to another computer. They are only read, never saved to.
 //!
 //! Deck files (`.opd`, ADR-0020) hold one library deck to share: magic
 //! `OPENPDCK`, a [`model::LibraryDeck`] as the data.
@@ -34,10 +47,12 @@
 //! - Used by the operator only. The output engine never opens files
 //!   (ADR-0005).
 
-use model::{ImageId, Item, Library, LibraryDeck, Presentation, SlideSize, StoredImage};
-use serde::Serialize;
+use model::{
+    ImageId, Item, Library, LibraryDeck, Presentation, SlideSize, StoredImage, StoredMedia,
+};
 use serde::de::DeserializeOwned;
-use std::io::{Read, Write};
+use serde::{Deserialize, Serialize};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 /// File extension, without the dot.
@@ -45,7 +60,7 @@ pub const EXTENSION: &str = "opp";
 
 /// The format version this build reads and writes, for both `.opp` and
 /// `.oplib` files.
-pub const FORMAT_VERSION: u16 = 10;
+pub const FORMAT_VERSION: u16 = 18;
 
 /// File extension of library files, without the dot.
 pub const LIBRARY_EXTENSION: &str = "oplib";
@@ -60,6 +75,12 @@ const MAGIC: &[u8; 8] = b"OPENPRES";
 /// First bytes of every `.oplib` file (ADR-0008).
 const LIBRARY_MAGIC: &[u8; 8] = b"OPENPLIB";
 
+/// File extension of playlist bundles (ADR-0052), without the dot.
+pub const BUNDLE_EXTENSION: &str = "opb";
+
+/// First bytes of every `.opb` bundle (ADR-0052).
+const BUNDLE_MAGIC: &[u8; 8] = b"OPENPBND";
+
 /// First bytes of every `.opd` file (ADR-0020).
 const DECK_MAGIC: &[u8; 8] = b"OPENPDCK";
 
@@ -68,6 +89,19 @@ const HEADER_SIZE: usize = 12;
 
 /// Section kind: the pictures the data uses (ADR-0023).
 const KIND_IMAGES: u16 = 2;
+
+/// Section kind: the list of videos packed in the file (ADR-0050), in the
+/// order of their [`KIND_VIDEO`] sections.
+const KIND_VIDEOS: u16 = 3;
+
+/// Section kind: one video file's bytes, stored as they are (H.264 is
+/// compressed already).
+const KIND_VIDEO: u16 = 4;
+
+/// Section kind: the sounds the data uses (ADR-0056), with their bytes,
+/// stored as they are (AAC is compressed already). Sounds travel inside
+/// files like pictures; videos only in bundles and libraries.
+const KIND_SOUNDS: u16 = 5;
 
 /// Size of one section table entry.
 const SECTION_ENTRY_SIZE: usize = 24;
@@ -109,6 +143,9 @@ pub enum FileError {
     /// The file doesn't start like an `.oplib` file.
     #[error("this is not an OpenPresenter library (.oplib) file")]
     NotALibrary,
+    /// The file doesn't start like an `.opb` bundle.
+    #[error("this is not an OpenPresenter playlist bundle (.opb) file")]
+    NotABundle,
     /// The file doesn't start like an `.opd` file.
     #[error("this is not an OpenPresenter deck (.opd) file")]
     NotADeck,
@@ -141,12 +178,18 @@ pub enum FileError {
 
 /// Encodes a presentation and the pictures its slides use as the bytes of
 /// a `.opp` file.
-pub fn encode(presentation: &Presentation, images: &[StoredImage]) -> Result<Vec<u8>, FileError> {
-    encode_container(MAGIC, presentation, images)
+pub fn encode(
+    presentation: &Presentation,
+    images: &[StoredImage],
+    sounds: &[PackedSound],
+) -> Result<Vec<u8>, FileError> {
+    encode_container(MAGIC, presentation, images, sounds)
 }
 
 /// Reads a presentation and its pictures from the bytes of a `.opp` file.
-pub fn decode(bytes: &[u8]) -> Result<(Presentation, Vec<StoredImage>), FileError> {
+pub fn decode(
+    bytes: &[u8],
+) -> Result<(Presentation, Vec<StoredImage>, Vec<PackedSound>), FileError> {
     decode_container(MAGIC, bytes, FileError::NotAPresentation)
 }
 
@@ -157,68 +200,286 @@ pub fn save(
     path: &Path,
     presentation: &Presentation,
     images: &[StoredImage],
+    sounds: &[PackedSound],
 ) -> Result<(), FileError> {
-    write_atomically(path, &encode(presentation, images)?)
+    write_atomically(path, &encode(presentation, images, sounds)?)
 }
 
 /// Opens a presentation file: the presentation and its pictures.
-pub fn load(path: &Path) -> Result<(Presentation, Vec<StoredImage>), FileError> {
+pub fn load(path: &Path) -> Result<(Presentation, Vec<StoredImage>, Vec<PackedSound>), FileError> {
     decode(&read_file(path)?)
 }
 
 /// Encodes a whole library and its pictures as the bytes of a `.oplib`
 /// file (ADR-0008).
-pub fn encode_library(library: &Library, images: &[StoredImage]) -> Result<Vec<u8>, FileError> {
-    encode_container(LIBRARY_MAGIC, library, images)
+pub fn encode_library(
+    library: &Library,
+    images: &[StoredImage],
+    sounds: &[PackedSound],
+) -> Result<Vec<u8>, FileError> {
+    encode_container(LIBRARY_MAGIC, library, images, sounds)
 }
 
 /// Reads a library and its pictures from the bytes of a `.oplib` file.
-pub fn decode_library(bytes: &[u8]) -> Result<(Library, Vec<StoredImage>), FileError> {
+pub fn decode_library(
+    bytes: &[u8],
+) -> Result<(Library, Vec<StoredImage>, Vec<PackedSound>), FileError> {
     decode_container(LIBRARY_MAGIC, bytes, FileError::NotALibrary)
 }
 
-/// Exports a library to a `.oplib` file, atomically like [`save`].
+/// A sound packed in a file (ADR-0056): what the database records about it,
+/// and the file's bytes (small: AAC).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackedSound {
+    /// Its record; `file` is its name in the media folder.
+    pub media: StoredMedia,
+    /// The sound file.
+    pub bytes: Vec<u8>,
+}
+
+/// A video packed in a library file (ADR-0050): what the database records
+/// about it, and its poster.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackedVideo {
+    /// Its record; `file` is its name in the media folder it came from.
+    pub media: StoredMedia,
+    /// Its poster (ADR-0044), if it had one.
+    pub poster: Option<StoredImage>,
+}
+
+/// Exports a library to a `.oplib` file with its pictures and the videos
+/// its decks use (ADR-0050): each video with the file it is copied from.
+/// The videos are copied in as they are, a piece at a time, so a library
+/// with gigabytes of video never has to fit in memory. Written to a
+/// temporary file first, like [`save`]. Slow with videos: call it off the
+/// UI thread.
 pub fn save_library(
     path: &Path,
     library: &Library,
     images: &[StoredImage],
+    sounds: &[PackedSound],
+    videos: &[(PackedVideo, PathBuf)],
 ) -> Result<(), FileError> {
-    write_atomically(path, &encode_library(library, images)?)
+    save_packed(path, LIBRARY_MAGIC, library, (images, sounds), videos)
 }
 
-/// Opens a `.oplib` library file.
-pub fn load_library(path: &Path) -> Result<(Library, Vec<StoredImage>), FileError> {
-    decode_library(&read_file(path)?)
+/// Exports a playlist as a bundle (`.opb`, ADR-0052): the presentation,
+/// its pictures and the videos its slides use, each video with the file it
+/// is copied from, written like [`save_library`]. Slow with videos: call it
+/// off the UI thread.
+pub fn save_bundle(
+    path: &Path,
+    presentation: &Presentation,
+    images: &[StoredImage],
+    sounds: &[PackedSound],
+    videos: &[(PackedVideo, PathBuf)],
+) -> Result<(), FileError> {
+    save_packed(path, BUNDLE_MAGIC, presentation, (images, sounds), videos)
+}
+
+/// Writes a container with videos (ADR-0050), a piece at a time.
+fn save_packed<T: Serialize>(
+    path: &Path,
+    magic: &[u8; 8],
+    value: &T,
+    (images, sounds): (&[StoredImage], &[PackedSound]),
+    videos: &[(PackedVideo, PathBuf)],
+) -> Result<(), FileError> {
+    let io_error = |file: &Path| {
+        let file = file.to_path_buf();
+        move |source| FileError::Io { path: file, source }
+    };
+    let packed: Vec<PackedVideo> = videos.iter().map(|(video, _)| video.clone()).collect();
+    let sections = memory_sections(value, images, sounds, &packed)?;
+    let mut entries: Vec<(u16, u16, u64)> = sections
+        .iter()
+        .map(|(kind, encoding, bytes)| (*kind, *encoding, bytes.len() as u64))
+        .collect();
+    for (_, file) in videos {
+        let length = std::fs::metadata(file).map_err(io_error(file))?.len();
+        entries.push((KIND_VIDEO, ENCODING_STORED, length));
+    }
+    let mut temporary = path.as_os_str().to_owned();
+    temporary.push(".saving");
+    let temporary = PathBuf::from(temporary);
+    let written = (|| -> Result<(), FileError> {
+        let output = std::fs::File::create(&temporary).map_err(io_error(&temporary))?;
+        let mut output = std::io::BufWriter::new(output);
+        output
+            .write_all(&container_header(magic, &entries))
+            .map_err(io_error(&temporary))?;
+        for (_, _, section) in &sections {
+            output.write_all(section).map_err(io_error(&temporary))?;
+        }
+        for ((_, file), (_, _, length)) in videos.iter().zip(&entries[sections.len()..]) {
+            let input = std::fs::File::open(file).map_err(io_error(file))?;
+            // Exactly the length in the table, even if the file changed.
+            let copied = std::io::copy(&mut input.take(*length), &mut output)
+                .map_err(io_error(&temporary))?;
+            if copied != *length {
+                return Err(FileError::Encode(format!(
+                    "{} changed while it was exported",
+                    file.display()
+                )));
+            }
+        }
+        output
+            .into_inner()
+            .map_err(|error| error.into_error())
+            .and_then(|file| file.sync_all())
+            .map_err(io_error(&temporary))?;
+        std::fs::rename(&temporary, path).map_err(io_error(path))
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    written
+}
+
+/// An opened file with videos (`.oplib`, `.opb`): its data and pictures,
+/// and the videos packed in it, which are copied out one at a time with
+/// [`PackedFile::copy_video`].
+#[derive(Debug)]
+pub struct PackedFile<T> {
+    /// The library, or the presentation.
+    pub data: T,
+    /// Its pictures.
+    pub images: Vec<StoredImage>,
+    /// Its sounds (ADR-0056).
+    pub sounds: Vec<PackedSound>,
+    /// The videos its slides use (ADR-0050).
+    pub videos: Vec<PackedVideo>,
+    path: PathBuf,
+    video_ranges: Vec<(u64, u64)>,
+}
+
+impl<T> PackedFile<T> {
+    /// Copies video `index` (of [`Self::videos`]) out of the file to `to`,
+    /// a piece at a time: under a temporary name first, so a cut-short copy
+    /// is never taken for the video. Slow for big videos: call it off the
+    /// UI thread.
+    pub fn copy_video(&self, index: usize, to: &Path) -> Result<(), FileError> {
+        let &(offset, length) = self
+            .video_ranges
+            .get(index)
+            .ok_or_else(|| FileError::Damaged(format!("there is no video {index}")))?;
+        let io_error = |file: &Path| {
+            let file = file.to_path_buf();
+            move |source| FileError::Io { path: file, source }
+        };
+        if let Some(folder) = to.parent() {
+            std::fs::create_dir_all(folder).map_err(io_error(folder))?;
+        }
+        let mut partial = to.as_os_str().to_owned();
+        partial.push(".partial");
+        let partial = PathBuf::from(partial);
+        let copied = (|| -> Result<(), FileError> {
+            let mut input = std::fs::File::open(&self.path).map_err(io_error(&self.path))?;
+            input
+                .seek(SeekFrom::Start(offset))
+                .map_err(io_error(&self.path))?;
+            let mut output = std::fs::File::create(&partial).map_err(io_error(&partial))?;
+            let copied =
+                std::io::copy(&mut input.take(length), &mut output).map_err(io_error(&partial))?;
+            if copied != length {
+                return Err(FileError::Damaged("a video is cut off".into()));
+            }
+            std::fs::rename(&partial, to).map_err(io_error(to))
+        })();
+        if copied.is_err() {
+            let _ = std::fs::remove_file(&partial);
+        }
+        copied
+    }
+}
+
+/// Opens a `.oplib` library file: reads its library, pictures and list of
+/// videos, not the videos themselves.
+pub fn load_library(path: &Path) -> Result<LibraryFile, FileError> {
+    load_packed(path, LIBRARY_MAGIC, FileError::NotALibrary)
+}
+
+/// An opened `.oplib` file.
+pub type LibraryFile = PackedFile<Library>;
+
+/// An opened `.opb` bundle (ADR-0052).
+pub type BundleFile = PackedFile<Presentation>;
+
+/// Opens a playlist bundle (`.opb`, ADR-0052): reads its presentation,
+/// pictures and list of videos, not the videos themselves. A bundle is
+/// read-only: it opens as a new playlist, saved elsewhere as `.opp`.
+pub fn load_bundle(path: &Path) -> Result<BundleFile, FileError> {
+    load_packed(path, BUNDLE_MAGIC, FileError::NotABundle)
+}
+
+fn load_packed<T: DeserializeOwned>(
+    path: &Path,
+    magic: &[u8; 8],
+    wrong_file: FileError,
+) -> Result<PackedFile<T>, FileError> {
+    let io_error = |source| FileError::Io {
+        path: path.to_path_buf(),
+        source,
+    };
+    let mut file = std::fs::File::open(path).map_err(io_error)?;
+    let length = file.metadata().map_err(io_error)?.len();
+    let container: Container<T> = read_container(&mut file, length, magic, wrong_file)?;
+    Ok(PackedFile {
+        data: container.value,
+        images: container.images,
+        sounds: container.sounds,
+        videos: container.videos,
+        path: path.to_path_buf(),
+        video_ranges: container.video_ranges,
+    })
 }
 
 /// Encodes one library deck and its pictures as the bytes of a `.opd` file
 /// (ADR-0020): its title, category, size, fade, song details and slides.
-pub fn encode_deck(deck: &LibraryDeck, images: &[StoredImage]) -> Result<Vec<u8>, FileError> {
-    encode_container(DECK_MAGIC, deck, images)
+pub fn encode_deck(
+    deck: &LibraryDeck,
+    images: &[StoredImage],
+    sounds: &[PackedSound],
+) -> Result<Vec<u8>, FileError> {
+    encode_container(DECK_MAGIC, deck, images, sounds)
 }
 
 /// Reads a deck and its pictures from the bytes of a `.opd` file.
-pub fn decode_deck(bytes: &[u8]) -> Result<(LibraryDeck, Vec<StoredImage>), FileError> {
+pub fn decode_deck(
+    bytes: &[u8],
+) -> Result<(LibraryDeck, Vec<StoredImage>, Vec<PackedSound>), FileError> {
     decode_container(DECK_MAGIC, bytes, FileError::NotADeck)
 }
 
 /// Exports a deck to a `.opd` file, atomically like [`save`].
-pub fn save_deck(path: &Path, deck: &LibraryDeck, images: &[StoredImage]) -> Result<(), FileError> {
-    write_atomically(path, &encode_deck(deck, images)?)
+pub fn save_deck(
+    path: &Path,
+    deck: &LibraryDeck,
+    images: &[StoredImage],
+    sounds: &[PackedSound],
+) -> Result<(), FileError> {
+    write_atomically(path, &encode_deck(deck, images, sounds)?)
 }
 
 /// Opens a `.opd` deck file.
-pub fn load_deck(path: &Path) -> Result<(LibraryDeck, Vec<StoredImage>), FileError> {
+pub fn load_deck(
+    path: &Path,
+) -> Result<(LibraryDeck, Vec<StoredImage>, Vec<PackedSound>), FileError> {
     decode_deck(&read_file(path)?)
 }
 
-/// Writes the container from ADR-0006: header, one data section (postcard,
-/// then Brotli).
-fn encode_container<T: Serialize>(
-    magic: &[u8; 8],
+/// A section to write: its kind, encoding and bytes.
+type Section = (u16, u16, Vec<u8>);
+
+/// The sections every container has: the data (postcard, then Brotli), the
+/// pictures if any (stored: WebP and GIF are compressed already,
+/// ADR-0023), and the list of videos if any (ADR-0050).
+fn memory_sections<T: Serialize>(
     value: &T,
     images: &[StoredImage],
-) -> Result<Vec<u8>, FileError> {
+    sounds: &[PackedSound],
+    videos: &[PackedVideo],
+) -> Result<Vec<Section>, FileError> {
     let encode_error = |error: &dyn std::fmt::Display| FileError::Encode(error.to_string());
     let data = postcard::to_stdvec(value).map_err(|error| encode_error(&error))?;
     let mut sections = vec![(
@@ -226,125 +487,220 @@ fn encode_container<T: Serialize>(
         ENCODING_BROTLI,
         compress(&data).map_err(|error| encode_error(&error))?,
     )];
-    // Pictures are already compressed (WebP, GIF), so they are stored as
-    // they are (ADR-0023).
     if !images.is_empty() {
         let images = postcard::to_stdvec(images).map_err(|error| encode_error(&error))?;
         sections.push((KIND_IMAGES, ENCODING_STORED, images));
     }
+    if !sounds.is_empty() {
+        let sounds = postcard::to_stdvec(sounds).map_err(|error| encode_error(&error))?;
+        sections.push((KIND_SOUNDS, ENCODING_STORED, sounds));
+    }
+    if !videos.is_empty() {
+        let videos = postcard::to_stdvec(videos).map_err(|error| encode_error(&error))?;
+        sections.push((KIND_VIDEOS, ENCODING_STORED, videos));
+    }
+    Ok(sections)
+}
 
-    let table_end = (HEADER_SIZE + sections.len() * SECTION_ENTRY_SIZE) as u64;
-    let total: usize = sections.iter().map(|(_, _, section)| section.len()).sum();
-    let mut bytes = Vec::with_capacity(table_end as usize + total);
+/// The header and section table for sections of these kinds, encodings
+/// and lengths, laid out one after another after the table.
+fn container_header(magic: &[u8; 8], entries: &[(u16, u16, u64)]) -> Vec<u8> {
+    let table_end = (HEADER_SIZE + entries.len() * SECTION_ENTRY_SIZE) as u64;
+    let mut bytes = Vec::with_capacity(table_end as usize);
     bytes.extend_from_slice(magic);
     bytes.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
-    bytes.extend_from_slice(&(sections.len() as u16).to_le_bytes());
+    bytes.extend_from_slice(&(entries.len() as u16).to_le_bytes());
     let mut offset = table_end;
-    for (kind, encoding, section) in &sections {
+    for (kind, encoding, length) in entries {
         bytes.extend_from_slice(&kind.to_le_bytes());
         bytes.extend_from_slice(&encoding.to_le_bytes());
         bytes.extend_from_slice(&0u32.to_le_bytes());
         bytes.extend_from_slice(&offset.to_le_bytes());
-        bytes.extend_from_slice(&(section.len() as u64).to_le_bytes());
-        offset += section.len() as u64;
+        bytes.extend_from_slice(&length.to_le_bytes());
+        offset += length;
     }
+    bytes
+}
+
+/// Writes the container from ADR-0006 into memory: header, data section,
+/// pictures.
+fn encode_container<T: Serialize>(
+    magic: &[u8; 8],
+    value: &T,
+    images: &[StoredImage],
+    sounds: &[PackedSound],
+) -> Result<Vec<u8>, FileError> {
+    let sections = memory_sections(value, images, sounds, &[])?;
+    let entries: Vec<(u16, u16, u64)> = sections
+        .iter()
+        .map(|(kind, encoding, bytes)| (*kind, *encoding, bytes.len() as u64))
+        .collect();
+    let mut bytes = container_header(magic, &entries);
     for (_, _, section) in &sections {
         bytes.extend_from_slice(section);
     }
     Ok(bytes)
 }
 
-/// Reads the container from ADR-0006. `wrong_file` is returned when the
-/// magic doesn't match (a different kind of file).
-fn decode_container<T: DeserializeOwned>(
+/// What a container holds.
+struct Container<T> {
+    value: T,
+    images: Vec<StoredImage>,
+    sounds: Vec<PackedSound>,
+    videos: Vec<PackedVideo>,
+    /// Where each video's bytes are in the file (offset, length), in the
+    /// order of `videos`.
+    video_ranges: Vec<(u64, u64)>,
+}
+
+/// Reads the container from ADR-0006 from `reader` (`length` bytes long).
+/// Video sections aren't read, only found: copy them with
+/// [`LibraryFile::copy_video`]. `wrong_file` is returned when the magic
+/// doesn't match (a different kind of file).
+fn read_container<T: DeserializeOwned>(
+    reader: &mut (impl Read + Seek),
+    length: u64,
     magic: &[u8; 8],
-    bytes: &[u8],
     wrong_file: FileError,
-) -> Result<(T, Vec<StoredImage>), FileError> {
-    if bytes.len() < HEADER_SIZE || &bytes[..8] != magic {
+) -> Result<Container<T>, FileError> {
+    let damaged = FileError::Damaged;
+    if length < HEADER_SIZE as u64 {
         return Err(wrong_file);
     }
-    let version = read_u16(bytes, 8);
+    let header = read_at(reader, 0, HEADER_SIZE as u64)?;
+    if &header[..8] != magic {
+        return Err(wrong_file);
+    }
+    let version = read_u16(&header, 8);
     if version > FORMAT_VERSION {
         return Err(FileError::NewerVersion { found: version });
     }
     if version == 0 {
-        return Err(FileError::Damaged("format version 0".into()));
+        return Err(damaged("format version 0".into()));
     }
     if version < FORMAT_VERSION {
         return Err(FileError::OlderVersion { found: version });
     }
-    let section_count = usize::from(read_u16(bytes, 10));
-    let table_end = HEADER_SIZE + section_count * SECTION_ENTRY_SIZE;
-    if bytes.len() < table_end {
-        return Err(FileError::Damaged("the section table is cut off".into()));
+    let section_count = usize::from(read_u16(&header, 10));
+    let table_size = (section_count * SECTION_ENTRY_SIZE) as u64;
+    if length < HEADER_SIZE as u64 + table_size {
+        return Err(damaged("the section table is cut off".into()));
     }
+    let table = read_at(reader, HEADER_SIZE as u64, table_size)?;
 
     let mut value = None;
     let mut images: Option<Vec<StoredImage>> = None;
+    let mut videos: Option<Vec<PackedVideo>> = None;
+    let mut sounds: Option<Vec<PackedSound>> = None;
+    let mut video_ranges = Vec::new();
     for index in 0..section_count {
-        let entry = HEADER_SIZE + index * SECTION_ENTRY_SIZE;
-        let kind = read_u16(bytes, entry);
-        let encoding = read_u16(bytes, entry + 2);
-        let reserved = read_u32(bytes, entry + 4);
-        let offset = read_u64(bytes, entry + 8);
-        let length = read_u64(bytes, entry + 16);
+        let entry = index * SECTION_ENTRY_SIZE;
+        let kind = read_u16(&table, entry);
+        let encoding = read_u16(&table, entry + 2);
+        let reserved = read_u32(&table, entry + 4);
+        let offset = read_u64(&table, entry + 8);
+        let size = read_u64(&table, entry + 16);
         if reserved != 0 {
-            return Err(FileError::Damaged(format!(
-                "section {index} has unexpected data"
-            )));
+            return Err(damaged(format!("section {index} has unexpected data")));
         }
-        let section = offset
-            .checked_add(length)
-            .filter(|end| *end <= bytes.len() as u64)
-            .map(|end| &bytes[offset as usize..end as usize])
-            .ok_or_else(|| FileError::Damaged(format!("section {index} is cut off")))?;
+        if offset.checked_add(size).is_none_or(|end| end > length) {
+            return Err(damaged(format!("section {index} is cut off")));
+        }
         match kind {
             KIND_DATA if value.is_none() => {
+                let section = read_at(reader, offset, size)?;
                 let data = match encoding {
-                    ENCODING_BROTLI => decompress(section)?,
-                    ENCODING_STORED => section.to_vec(),
+                    ENCODING_BROTLI => decompress(&section)?,
+                    ENCODING_STORED => section,
                     other => {
-                        return Err(FileError::Damaged(format!(
+                        return Err(damaged(format!(
                             "unknown encoding {other} in section {index}"
                         )));
                     }
                 };
-                let decoded: T = postcard::from_bytes(&data).map_err(|error| {
-                    FileError::Damaged(format!("the data can't be read ({error})"))
-                })?;
+                let decoded: T = postcard::from_bytes(&data)
+                    .map_err(|error| damaged(format!("the data can't be read ({error})")))?;
                 value = Some(decoded);
             }
-            KIND_DATA => {
-                return Err(FileError::Damaged("two data sections".into()));
-            }
+            KIND_DATA => return Err(damaged("two data sections".into())),
             KIND_IMAGES if images.is_none() && encoding == ENCODING_STORED => {
-                let read: Vec<StoredImage> = postcard::from_bytes(section).map_err(|error| {
-                    FileError::Damaged(format!("the pictures can't be read ({error})"))
-                })?;
+                let section = read_at(reader, offset, size)?;
+                let read: Vec<StoredImage> = postcard::from_bytes(&section)
+                    .map_err(|error| damaged(format!("the pictures can't be read ({error})")))?;
                 // A picture's name is the fingerprint of its bytes: one that
                 // doesn't match is damaged.
                 if let Some(bad) = read
                     .iter()
                     .find(|image| ImageId::of(&image.bytes) != image.id)
                 {
-                    return Err(FileError::Damaged(format!(
-                        "picture {} is damaged",
-                        bad.id.as_str()
-                    )));
+                    return Err(damaged(format!("picture {} is damaged", bad.id.as_str())));
                 }
                 images = Some(read);
             }
-            KIND_IMAGES => {
-                return Err(FileError::Damaged("an unexpected pictures section".into()));
+            KIND_IMAGES => return Err(damaged("an unexpected pictures section".into())),
+            KIND_VIDEOS if videos.is_none() && encoding == ENCODING_STORED => {
+                let section = read_at(reader, offset, size)?;
+                videos = Some(postcard::from_bytes(&section).map_err(|error| {
+                    damaged(format!("the list of videos can't be read ({error})"))
+                })?);
             }
-            other => {
-                return Err(FileError::Damaged(format!("unknown section kind {other}")));
+            KIND_VIDEOS => return Err(damaged("an unexpected videos section".into())),
+            KIND_SOUNDS if sounds.is_none() && encoding == ENCODING_STORED => {
+                let section = read_at(reader, offset, size)?;
+                sounds = Some(
+                    postcard::from_bytes(&section)
+                        .map_err(|error| damaged(format!("the sounds can't be read ({error})")))?,
+                );
             }
+            KIND_SOUNDS => return Err(damaged("an unexpected sounds section".into())),
+            KIND_VIDEO if encoding == ENCODING_STORED => video_ranges.push((offset, size)),
+            other => return Err(damaged(format!("unknown section kind {other}"))),
         }
     }
-    let value = value.ok_or_else(|| FileError::Damaged("no data section".into()))?;
-    Ok((value, images.unwrap_or_default()))
+    let value = value.ok_or_else(|| damaged("no data section".into()))?;
+    let videos = videos.unwrap_or_default();
+    if videos.len() != video_ranges.len() {
+        return Err(damaged("the videos don't match their list".into()));
+    }
+    Ok(Container {
+        value,
+        images: images.unwrap_or_default(),
+        sounds: sounds.unwrap_or_default(),
+        videos,
+        video_ranges,
+    })
+}
+
+/// Reads `size` bytes at `offset`.
+fn read_at(reader: &mut (impl Read + Seek), offset: u64, size: u64) -> Result<Vec<u8>, FileError> {
+    let size =
+        usize::try_from(size).map_err(|_| FileError::Damaged("a section is too large".into()))?;
+    let mut bytes = vec![0; size];
+    reader
+        .seek(SeekFrom::Start(offset))
+        .and_then(|_| reader.read_exact(&mut bytes))
+        .map_err(|error| FileError::Damaged(format!("a section can't be read ({error})")))?;
+    Ok(bytes)
+}
+
+/// What a file holds besides its data (ADR-0023, ADR-0056): the pictures
+/// and sounds it uses.
+pub type Attachments = (Vec<StoredImage>, Vec<PackedSound>);
+
+/// Reads the container from bytes in memory: the data, its pictures and
+/// its sounds.
+fn decode_container<T: DeserializeOwned>(
+    magic: &[u8; 8],
+    bytes: &[u8],
+    wrong_file: FileError,
+) -> Result<(T, Vec<StoredImage>, Vec<PackedSound>), FileError> {
+    let container = read_container(
+        &mut std::io::Cursor::new(bytes),
+        bytes.len() as u64,
+        magic,
+        wrong_file,
+    )?;
+    Ok((container.value, container.images, container.sounds))
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, FileError> {
@@ -435,6 +791,31 @@ mod tests {
         let mut picture = model::ImageBox::new_on(size, sample_image().id, 580, 580);
         picture.corner_radius = 16;
         slide.elements.push(Element::Image(picture));
+        let mut video = model::VideoBox::new_on(
+            size,
+            model::MediaId::from_hex(&"0f".repeat(16)).expect("hex"),
+            1920,
+            1080,
+        );
+        video.looping = true;
+        video.brightness = 70;
+        video.volume = 80;
+        video.start_ms = 1_500;
+        video.end_ms = Some(9_250);
+        video.skips = vec![model::VideoSkip {
+            start_ms: 3_000,
+            end_ms: 4_500,
+        }];
+        video.class = "background".into();
+        slide.elements.push(Element::Video(video));
+        // A sound on the slide (ADR-0055).
+        let mut sound = model::AudioBox::new_on(
+            size,
+            model::MediaId::from_hex(&"a0".repeat(16)).expect("hex"),
+        );
+        sound.looping = true;
+        sound.volume = 30;
+        slide.elements.push(Element::Audio(sound));
         slide.elements.push(Element::Ellipse(model::Ellipse {
             stroke_width: 4,
             stroke_style: StrokeStyle::Dotted,
@@ -506,7 +887,7 @@ mod tests {
         slide
     }
 
-    /// The presentation stored in `tests/fixtures/amazing-grace-v10.opp`.
+    /// The presentation stored in `tests/fixtures/amazing-grace-v18.opp`.
     fn sample() -> Presentation {
         let size = SlideSize::STANDARD;
         let mut welcome = Item::deck("Welcome", size, vec![styled_slide(size)]);
@@ -530,19 +911,19 @@ mod tests {
     #[test]
     fn round_trips() {
         let presentation = sample();
-        let bytes = encode(&presentation, &[]).expect("encodes");
+        let bytes = encode(&presentation, &[], &[]).expect("encodes");
         assert_eq!(decode(&bytes).expect("decodes").0, presentation);
         assert_eq!(
-            decode(&encode(&Presentation::default(), &[]).expect("encodes")).expect("decodes"),
-            (Presentation::default(), Vec::new())
+            decode(&encode(&Presentation::default(), &[], &[]).expect("encodes")).expect("decodes"),
+            (Presentation::default(), Vec::new(), Vec::new())
         );
     }
 
     #[test]
     fn header_matches_adr_0006() {
-        let bytes = encode(&sample(), &[]).expect("encodes");
+        let bytes = encode(&sample(), &[], &[]).expect("encodes");
         assert_eq!(&bytes[..8], b"OPENPRES");
-        assert_eq!(read_u16(&bytes, 8), 10, "format version");
+        assert_eq!(read_u16(&bytes, 8), 18, "format version");
         assert_eq!(read_u16(&bytes, 10), 1, "one section");
         assert_eq!(read_u16(&bytes, 12), KIND_DATA);
         assert_eq!(read_u16(&bytes, 14), ENCODING_BROTLI);
@@ -560,20 +941,20 @@ mod tests {
             )],
         };
         let raw = postcard::to_stdvec(&presentation).expect("encodes").len();
-        let file = encode(&presentation, &[]).expect("encodes").len();
+        let file = encode(&presentation, &[], &[]).expect("encodes").len();
         assert!(file * 10 < raw, "file {file} bytes vs raw {raw} bytes");
     }
 
     /// Files saved today must open in later versions (once 1.0 is out).
-    /// The fixture was written by format version 10 and is never regenerated.
+    /// The fixture was written by format version 18 and is never regenerated.
     #[test]
-    fn opens_the_version_10_fixture() {
+    fn opens_the_version_18_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v10.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v18.opp");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(
             decode(&bytes).expect("decodes"),
-            (sample(), vec![sample_image()])
+            (sample(), vec![sample_image()], Vec::new())
         );
     }
 
@@ -593,16 +974,19 @@ mod tests {
     #[test]
     fn pictures_travel_with_the_file() {
         let images = vec![sample_image()];
-        let bytes = encode(&sample(), &images).expect("encodes");
+        let bytes = encode(&sample(), &images, &[]).expect("encodes");
         assert_eq!(read_u16(&bytes, 10), 2, "a data and a pictures section");
-        assert_eq!(decode(&bytes).expect("decodes"), (sample(), images));
+        assert_eq!(
+            decode(&bytes).expect("decodes"),
+            (sample(), images, Vec::new())
+        );
     }
 
     #[test]
     fn a_damaged_picture_is_reported() {
         let mut image = sample_image();
         image.bytes.push(b'!');
-        let bytes = encode(&sample(), &[image]).expect("encodes");
+        let bytes = encode(&sample(), &[image], &[]).expect("encodes");
         assert!(matches!(decode(&bytes), Err(FileError::Damaged(_))));
     }
 
@@ -617,7 +1001,7 @@ mod tests {
 
     #[test]
     fn rejects_newer_versions() {
-        let mut bytes = encode(&sample(), &[]).expect("encodes");
+        let mut bytes = encode(&sample(), &[], &[]).expect("encodes");
         let newer = FORMAT_VERSION + 1;
         bytes[8..10].copy_from_slice(&newer.to_le_bytes());
         assert!(matches!(
@@ -628,13 +1012,13 @@ mod tests {
 
     #[test]
     fn rejects_older_versions() {
-        let mut bytes = encode(&sample(), &[]).expect("encodes");
+        let mut bytes = encode(&sample(), &[], &[]).expect("encodes");
         bytes[8..10].copy_from_slice(&2u16.to_le_bytes());
         assert!(matches!(
             decode(&bytes),
             Err(FileError::OlderVersion { found: 2 })
         ));
-        let mut library = encode_library(&sample_library(), &[]).expect("encodes");
+        let mut library = encode_library(&sample_library(), &[], &[]).expect("encodes");
         library[8..10].copy_from_slice(&2u16.to_le_bytes());
         assert!(matches!(
             decode_library(&library),
@@ -644,7 +1028,7 @@ mod tests {
 
     #[test]
     fn rejects_damaged_files() {
-        let good = encode(&sample(), &[]).expect("encodes");
+        let good = encode(&sample(), &[], &[]).expect("encodes");
 
         let truncated = &good[..good.len() - 10];
         assert!(matches!(decode(truncated), Err(FileError::Damaged(_))));
@@ -670,13 +1054,100 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("opp-test-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("temp folder");
         let path = folder.join("service.opp");
-        save(&path, &sample(), &[]).expect("saves");
+        save(&path, &sample(), &[], &[]).expect("saves");
         assert_eq!(load(&path).expect("loads").0, sample());
         assert!(!folder.join("service.opp.saving").exists());
         let _ = std::fs::remove_dir_all(folder);
     }
 
-    /// The library stored in `tests/fixtures/library-v10.oplib`.
+    #[test]
+    fn sounds_travel_inside_files_like_pictures() {
+        let id = model::MediaId::from_hex(&"5d".repeat(16)).expect("hex");
+        let sound = PackedSound {
+            media: StoredMedia {
+                id: id.clone(),
+                width: 0,
+                height: 0,
+                duration_ms: 3_000,
+                file: format!("{}.m4a", id.as_str()),
+                state: model::MediaState::Converted,
+                name: "Chime.mp3".into(),
+                kind: model::MediaKind::Audio,
+            },
+            bytes: (0..5_000u32).map(|n| (n % 251) as u8).collect(),
+        };
+        let sounds = vec![sound];
+        let bytes = encode(&sample(), &[], &sounds).expect("encodes");
+        assert_eq!(
+            decode(&bytes).expect("decodes"),
+            (sample(), Vec::new(), sounds.clone())
+        );
+        let deck = encode_deck(&sample_library().decks[0], &[], &sounds).expect("encodes");
+        assert_eq!(decode_deck(&deck).expect("decodes").2, sounds);
+        let library = encode_library(&sample_library(), &[], &sounds).expect("encodes");
+        assert_eq!(decode_library(&library).expect("decodes").2, sounds);
+    }
+
+    #[test]
+    fn a_library_carries_its_videos() {
+        let folder = std::env::temp_dir().join(format!("oplib-videos-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("temp folder");
+        // A stand-in for a video file: its bytes are copied in as they are.
+        let bytes: Vec<u8> = (0..200_000u32).map(|n| (n % 251) as u8).collect();
+        let source = folder.join("video.mp4");
+        std::fs::write(&source, &bytes).expect("writes");
+        let id = model::MediaId::from_hex(&"5e".repeat(16)).expect("hex");
+        let packed = PackedVideo {
+            media: StoredMedia {
+                id: id.clone(),
+                width: 1920,
+                height: 1080,
+                duration_ms: 4_000,
+                file: format!("{}.mp4", id.as_str()),
+                state: model::MediaState::Converted,
+                name: "Welcome.mp4".into(),
+                kind: model::MediaKind::Video,
+            },
+            poster: None,
+        };
+        let path = folder.join("Library.oplib");
+        let library = sample_library();
+        save_library(&path, &library, &[], &[], &[(packed.clone(), source)]).expect("saves");
+        assert!(!folder.join("Library.oplib.saving").exists());
+
+        let opened = load_library(&path).expect("opens");
+        assert_eq!(opened.data, library);
+        assert_eq!(opened.videos, [packed]);
+        let copy = folder.join("media").join("copy.mp4");
+        opened.copy_video(0, &copy).expect("copies");
+        assert_eq!(std::fs::read(&copy).expect("reads"), bytes);
+        assert!(opened.copy_video(1, &copy).is_err(), "no such video");
+
+        // A playlist bundle packs the same way (ADR-0052).
+        let bundle = folder.join("Sunday.opb");
+        let presentation = sample();
+        save_bundle(
+            &bundle,
+            &presentation,
+            &[],
+            &[],
+            &[(opened.videos[0].clone(), copy.clone())],
+        )
+        .expect("saves");
+        let opened_bundle = load_bundle(&bundle).expect("opens");
+        assert_eq!(opened_bundle.data, presentation);
+        assert_eq!(opened_bundle.videos, opened.videos);
+        assert!(matches!(load_bundle(&path), Err(FileError::NotABundle)));
+        assert!(matches!(load_library(&bundle), Err(FileError::NotALibrary)));
+
+        // Cut short: the videos don't fit in the file any more.
+        let whole = std::fs::read(&path).expect("reads");
+        std::fs::write(&path, &whole[..whole.len() - 10]).expect("writes");
+        assert!(matches!(load_library(&path), Err(FileError::Damaged(_))));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// The library stored in `tests/fixtures/library-v18.oplib`.
     fn sample_library() -> Library {
         Library {
             categories: vec!["Hymns".into(), "Empty".into()],
@@ -708,15 +1179,15 @@ mod tests {
     #[test]
     fn libraries_round_trip() {
         let library = sample_library();
-        let bytes = encode_library(&library, &[]).expect("encodes");
+        let bytes = encode_library(&library, &[], &[]).expect("encodes");
         assert_eq!(&bytes[..8], b"OPENPLIB");
         assert_eq!(decode_library(&bytes).expect("decodes").0, library);
     }
 
     #[test]
     fn presentations_and_libraries_are_not_confused() {
-        let presentation = encode(&sample(), &[]).expect("encodes");
-        let library = encode_library(&sample_library(), &[]).expect("encodes");
+        let presentation = encode(&sample(), &[], &[]).expect("encodes");
+        let library = encode_library(&sample_library(), &[], &[]).expect("encodes");
         assert!(matches!(
             decode_library(&presentation),
             Err(FileError::NotALibrary)
@@ -729,11 +1200,11 @@ mod tests {
     #[test]
     fn decks_round_trip_and_are_not_confused_with_other_files() {
         let deck = sample_library().decks[0].clone();
-        let bytes = encode_deck(&deck, &[]).expect("encodes");
+        let bytes = encode_deck(&deck, &[], &[]).expect("encodes");
         assert_eq!(&bytes[..8], b"OPENPDCK");
         assert_eq!(decode_deck(&bytes).expect("decodes").0, deck);
         assert!(matches!(
-            decode_deck(&encode_library(&sample_library(), &[]).expect("encodes")),
+            decode_deck(&encode_library(&sample_library(), &[], &[]).expect("encodes")),
             Err(FileError::NotADeck)
         ));
         assert!(matches!(
@@ -744,9 +1215,9 @@ mod tests {
     }
 
     #[test]
-    fn opens_the_version_10_deck_fixture() {
+    fn opens_the_version_18_deck_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v10.opd");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v18.opd");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(
             decode_deck(&bytes).expect("decodes").0,
@@ -756,35 +1227,35 @@ mod tests {
 
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_10_deck_fixture() {
+    fn write_version_18_deck_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v10.opd");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v18.opd");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(
             path,
-            encode_deck(&sample_library().decks[0], &[]).expect("encodes"),
+            encode_deck(&sample_library().decks[0], &[], &[]).expect("encodes"),
         )
         .expect("writes");
     }
 
     #[test]
-    fn opens_the_version_10_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v10.oplib");
+    fn opens_the_version_18_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v18.oplib");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(
             decode_library(&bytes).expect("decodes"),
-            (sample_library(), vec![sample_image()])
+            (sample_library(), vec![sample_image()], Vec::new())
         );
     }
 
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_10_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v10.oplib");
+    fn write_version_18_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v18.oplib");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(
             path,
-            encode_library(&sample_library(), &[sample_image()]).expect("encodes"),
+            encode_library(&sample_library(), &[sample_image()], &[]).expect("encodes"),
         )
         .expect("writes");
     }
@@ -793,11 +1264,14 @@ mod tests {
     /// introduced (with a new file name); never overwrite an old fixture.
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_10_fixture() {
+    fn write_version_18_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v10.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v18.opp");
         assert!(!path.exists(), "fixtures must never be overwritten");
-        std::fs::write(path, encode(&sample(), &[sample_image()]).expect("encodes"))
-            .expect("writes");
+        std::fs::write(
+            path,
+            encode(&sample(), &[sample_image()], &[]).expect("encodes"),
+        )
+        .expect("writes");
     }
 }

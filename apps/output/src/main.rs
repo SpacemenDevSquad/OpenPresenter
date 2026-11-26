@@ -24,10 +24,12 @@
 //! - **keep-awake**: holds the "don't sleep the display" request.
 
 mod app;
+mod audio;
 mod cli;
 mod commands;
 mod displays;
 mod frame_stats;
+mod gif;
 mod gpu;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -35,6 +37,7 @@ mod prerender;
 mod ring;
 mod server;
 mod show;
+mod video;
 
 use anyhow::Context;
 use std::process::ExitCode;

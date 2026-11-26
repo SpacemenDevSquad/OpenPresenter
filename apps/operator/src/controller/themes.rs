@@ -122,7 +122,7 @@ impl Controller {
     }
 
     /// The size of slide `index`'s deck in what the grid shows.
-    fn shown_slide_size(&self, index: usize) -> SlideSize {
+    pub(super) fn shown_slide_size(&self, index: usize) -> SlideSize {
         match &self.viewing {
             Some((_, deck)) => deck.slide_size,
             None => self.slide_size_at(index),

@@ -130,11 +130,22 @@ impl Previews {
                     let drawn = match job.purpose {
                         Purpose::Sprite { index, .. } => match job.slide.elements.get(index) {
                             Some(element) => {
+                                // A dragged sound shows its icon (ADR-0055).
+                                renderer.set_show_audio(true);
                                 renderer.render_element(element, job.width, job.height)
                             }
                             None => continue,
                         },
-                        _ => renderer.render(&job.slide, job.slide_size, job.width, job.height),
+                        _ => {
+                            // Sounds are icons for the operator, but not in
+                            // the preview of what the audience sees
+                            // (ADR-0055).
+                            renderer.set_show_audio(!matches!(
+                                job.purpose,
+                                Purpose::OutputPreview { .. }
+                            ));
+                            renderer.render(&job.slide, job.slide_size, job.width, job.height)
+                        }
                     };
                     let geometry =
                         job.caret_box
@@ -217,7 +228,8 @@ impl Queues {
     }
 }
 
-/// Pictures for a renderer, read from the shared database (ADR-0023). The
+/// Pictures for a renderer, and videos' posters, read from the shared
+/// database (ADR-0023, ADR-0044). The
 /// thread opens its own connection; a picture that can't be read is left
 /// off the slide (and logged by the renderer).
 fn database_images() -> Box<dyn slide_render::ImageSource> {
@@ -231,7 +243,20 @@ fn database_images() -> Box<dyn slide_render::ImageSource> {
         })
         .map_err(|error| tracing::warn!(%error, "pictures can't be read from the database"))
         .ok();
-    Box::new(move |id: &model::ImageId| database.as_ref()?.image(id).ok().flatten())
+    Box::new(DatabaseImages(database))
+}
+
+/// Pictures and videos' posters (ADR-0044) from the database.
+struct DatabaseImages(Option<database::Database>);
+
+impl slide_render::ImageSource for DatabaseImages {
+    fn load(&self, id: &model::ImageId) -> Option<model::StoredImage> {
+        self.0.as_ref()?.image(id).ok().flatten()
+    }
+
+    fn poster(&self, media: &model::MediaId) -> Option<model::StoredImage> {
+        self.0.as_ref()?.media_poster(media).ok().flatten()
+    }
 }
 
 #[cfg(test)]

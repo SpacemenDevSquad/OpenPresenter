@@ -14,10 +14,12 @@ use anyhow::{Context, anyhow};
 use slide_render::RenderedSlide;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use wgpu::util::DeviceExt;
 use winit::window::Window;
 
-/// Size of each uniform buffer: one `vec4<f32>`.
-const PARAMS_SIZE: u64 = 16;
+/// Size of each uniform buffer: two `vec4<f32>` (the overlay's rectangle
+/// and brightness; the crossfade uses the first).
+const PARAMS_SIZE: u64 = 32;
 
 /// What happened when a frame was requested.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +43,8 @@ struct Pipelines {
     format: wgpu::TextureFormat,
     crossfade: wgpu::RenderPipeline,
     overlay: wgpu::RenderPipeline,
+    /// A slide's layers and its video, as they are (ADR-0037).
+    layer: wgpu::RenderPipeline,
 }
 
 /// The shared GPU device and everything that doesn't belong to one window.
@@ -153,7 +157,7 @@ impl Gpu {
             entries: &[
                 texture_entry(0),
                 sampler_entry(1),
-                uniform_entry(2, wgpu::ShaderStages::VERTEX),
+                uniform_entry(2, wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT),
             ],
         });
 
@@ -319,10 +323,17 @@ impl Gpu {
             "overlay",
             Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
         );
+        let layer = make_pipeline(
+            "layer",
+            &self.overlay_layout,
+            "layer",
+            Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        );
         self.pipelines.push(Pipelines {
             format,
             crossfade,
             overlay,
+            layer,
         });
     }
 
@@ -357,6 +368,94 @@ impl Gpu {
         upload_texture(&self.device, &self.queue, self.slide_format, image)
     }
 
+    /// A texture for a playing video's frames (ADR-0037), shared by every
+    /// output showing it. Fully transparent until the first frame arrives,
+    /// so the video's background shows through.
+    pub fn video_texture(&self, width: u32, height: u32) -> VideoTexture {
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("video frame"),
+            size: wgpu::Extent3d {
+                width: width.max(1),
+                height: height.max(1),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.slide_format,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        VideoTexture {
+            texture,
+            view,
+            width: width.max(1),
+            height: height.max(1),
+        }
+    }
+
+    /// Copies a decoded frame (RGBA, `stride` bytes per row) into `video`.
+    /// Frames of another size are skipped.
+    pub fn write_video_frame(
+        &self,
+        video: &VideoTexture,
+        width: u32,
+        height: u32,
+        stride: u32,
+        rgba: &[u8],
+    ) {
+        if (width, height) != (video.width, video.height) {
+            return;
+        }
+        self.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &video.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            rgba,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(stride),
+                rows_per_image: Some(height),
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+
+    /// A bind group drawing `view` with the overlay pipeline, placed by
+    /// `params`.
+    fn overlay_bind_group(
+        &self,
+        view: &wgpu::TextureView,
+        params: &wgpu::Buffer,
+    ) -> wgpu::BindGroup {
+        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("overlay"),
+            layout: &self.overlay_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: params.as_entire_binding(),
+                },
+            ],
+        })
+    }
+
     fn crossfade_bind_group(
         &self,
         params: &wgpu::Buffer,
@@ -385,6 +484,78 @@ impl Gpu {
                 },
             ],
         })
+    }
+}
+
+/// A playing video's frames on the GPU ([`Gpu::video_texture`]).
+pub struct VideoTexture {
+    texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    width: u32,
+    height: u32,
+}
+
+impl VideoTexture {
+    /// Its size in pixels.
+    pub fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+
+    /// The texture, to draw from.
+    pub fn view(&self) -> &wgpu::TextureView {
+        &self.view
+    }
+}
+
+/// Draws a slide with moving elements into one image for one window
+/// ([`OutputSurface::composer`], ADR-0053). Its bind groups are made once,
+/// so each new frame costs one render pass (a quad per layer) and no
+/// allocations, however many videos play.
+pub struct Composer {
+    view: wgpu::TextureView,
+    format: wgpu::TextureFormat,
+    /// Still images and moving pictures, bottom to top.
+    layers: Vec<wgpu::BindGroup>,
+}
+
+impl Composer {
+    /// The composed image (redrawn in place by [`Composer::compose`]).
+    pub fn view(&self) -> wgpu::TextureView {
+        self.view.clone()
+    }
+
+    /// Draws the layers again, with the moving pictures' current frames.
+    pub fn compose(&self, gpu: &Gpu) {
+        let pipelines = gpu.pipelines(self.format);
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("compose video"),
+            });
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("compose video"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &self.view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&pipelines.layer);
+            for layer in &self.layers {
+                pass.set_bind_group(0, layer, &[]);
+                pass.draw(0..6, 0..1);
+            }
+        }
+        gpu.queue.submit([encoder.finish()]);
     }
 }
 
@@ -499,30 +670,73 @@ impl OutputSurface {
         view
     }
 
+    /// Makes a composer for this window: draws `layers` (an image, where it
+    /// goes in pixels, `None` for the whole window, and how bright) bottom
+    /// to top into one image of the window's size, again for every new
+    /// frame of a moving picture (ADR-0037, ADR-0053).
+    pub fn composer(
+        &self,
+        gpu: &Gpu,
+        layers: &[(&wgpu::TextureView, Option<[f32; 4]>, f32)],
+    ) -> Composer {
+        let size = self.size();
+        let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("slide with moving elements"),
+            size: wgpu::Extent3d {
+                width: size.0,
+                height: size.1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.config.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let whole = [0.0, 0.0, size.0 as f32, size.1 as f32];
+        let layers = layers
+            .iter()
+            .map(|(view, rect, brightness)| {
+                let [left, top, width, height] = rect.unwrap_or(whole);
+                let [left, top, right, bottom] =
+                    to_clip([left, top, left + width, top + height], size);
+                let params = gpu
+                    .device
+                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some("layer"),
+                        contents: bytemuck::bytes_of(&[
+                            left,
+                            top,
+                            right,
+                            bottom,
+                            *brightness,
+                            0.0,
+                            0.0,
+                            0.0,
+                        ]),
+                        usage: wgpu::BufferUsages::UNIFORM,
+                    });
+                gpu.overlay_bind_group(view, &params)
+            })
+            .collect();
+        Composer {
+            view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
+            format: self.config.format,
+            layers,
+        }
+    }
+
     /// Shows `label` in a corner, or hides that corner's badge with `None`.
     pub fn set_badge(&mut self, gpu: &Gpu, corner: Corner, label: Option<&RenderedSlide>) {
         let params = &self.badges[corner as usize].params;
         self.badges[corner as usize].shown = label.map(|label| {
             let view = gpu.upload(label);
-            let bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("overlay"),
-                layout: &gpu.overlay_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&gpu.sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: params.as_entire_binding(),
-                    },
-                ],
-            });
-            (bind_group, label.width, label.height)
+            (
+                gpu.overlay_bind_group(&view, params),
+                label.width,
+                label.height,
+            )
         });
     }
 

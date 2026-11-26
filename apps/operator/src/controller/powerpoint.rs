@@ -259,8 +259,9 @@ pub(super) fn offer_install(engine: import_pptx::Engine) {
 }
 
 /// Opens `url` in the default web browser (only when the user clicks a
-/// link button: OpenPresenter itself makes no network calls).
-fn open_link(url: &str) -> std::io::Result<()> {
+/// link button: OpenPresenter itself makes no network calls), or a folder
+/// path in the file manager (Finder, Explorer).
+pub(super) fn open_link(url: &str) -> std::io::Result<()> {
     #[cfg(target_os = "macos")]
     let mut command = std::process::Command::new("open");
     #[cfg(target_os = "windows")]

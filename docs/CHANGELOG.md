@@ -6,6 +6,45 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-11-25 — Phase 9: Video, audio and autosaving (pre-release)
+
+Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built, with their own videos (including a 1080p 60 fps one), an animated GIF, an MP3, an AirPlay TV as a sound device and an external drive. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+**Performance** (macOS Apple Silicon M1 Pro, release build, output on a 4112 × 2658 display at 120 Hz, ADR-0053, ADR-0054): one H.264 video uses about 0.2 of a processor core; 25 videos on one slide about 1.3 cores and 790 MB, all smooth; 25 copies of an animated GIF about 0.25 of a core and 276 MB; 12 videos and 13 GIFs together about 0.95 of a core. Frames draw in about 0.2 ms, and the display kept above 100 frames per second in every case. A 1080p 60 fps video showed 60 frames per second on the overlay. The operator is 28.8 MB (27.7 MB in 0.8.0) and the output engine 11.7 MB, plus GStreamer (installed separately for now).
+
+### Added
+- **Videos on slides** (ADR-0037): + Add Element → Video (or drop a video on the Edit tab) adds a video. It is copied once into OpenPresenter's **media folder** (named by a fingerprint) and plays on the output with **GStreamer**, between the slide's other elements (lyrics over a motion background), with its sound. The editor, thumbnails and preview show its poster, and the output a message when the file is missing.
+- **Videos play while they convert** (ADR-0039): an added video goes on its slide at once and plays from a temporary copy while it converts; when it is done, the copy is deleted and the slide plays the converted video. A video that can't play shows a message in its place (wait for it to finish converting, or turn conversion on). **Settings → Video** can turn conversion off (videos are then kept as they are).
+- **Videos are stored as H.264 MP4** (ADR-0038): H.264 videos are rewritten into MP4 without metadata; others are converted with the computer's own encoder, shrunk to 4K. They convert one at a time in the background while you keep working, with a **progress bar** beside the output's status (hover for details). Adding the same video again doesn't convert it twice.
+- **Output status:** a green dot and "Output connected" while the output shows on a display; a red dot and "Output disconnected" when it shows on none.
+- **The video folder** (ADR-0040): videos are never deleted on their own (a saved playlist may still use one); **Settings → Video** shows the folder's size, opens it and purges it. After a crash, leftovers are tidied away at startup and unfinished conversions start again. A live video keeps playing its original copy until its slide leaves the screen; the converted video is used from then on.
+- **Settings → Debug:** show the output's frame times (draw time and frames per second) on every display, also while a video plays.
+- **Loop** for videos: makes them start again at their end, for motion backgrounds; it takes effect on a live video at once.
+- **Brightness** for videos (ADR-0041): a slider in the editor's VIDEO section; 50% is as recorded, lower is darker, higher is brighter (for dim projectors).
+- A video whose file is gone says **"Video File Missing"**; a video that can't play shows a gray box in its shape behind the message.
+- **Playback** for videos (ADR-0042, ADR-0043): VIDEO → Playback… opens a window that plays the video with a timebar, only between its start and end bars; drag the bars or type the times, tick Loop, then Done. The video plays (and loops) only between them.
+- **Skip sections** (ADR-0044): Add Skip in the Playback window leaves a part of the video out (drag its red bars or type its times; Remove Skip or Delete). The output jumps over it seamlessly.
+- The editor shows a video's **poster** (its picture 1 second in, with a play sign) instead of a gray box, and its **file name** above Playback….
+- **Settings → Audio** (ADR-0046): **Audio Output** chooses the sound device slides play through (a playing video moves there at once) and **Audio Monitoring** the one the Playback window plays through. A chosen device that isn't plugged in plays nothing until it is, and is used again within 2 seconds of coming back (ADR-0047).
+- **Drop files into a slide** (ADR-0057): drag pictures, videos or sounds from Finder or Explorer onto a slide in the Show tab. Pictures and videos fill it as far as they can without changing shape; a sound's icon goes to its top-right corner. While files hover, the slide they would go into is highlighted. On Linux they go into the selected slide.
+- **Sounds on slides** (ADR-0055): + Add Element → Audio (or drop an audio file) puts a small speaker icon on the slide, shown only to the operator. The sound is converted to AAC (`.m4a`) in the background, plays through Audio Output while its slide is live, and has the same Playback window as videos (trim, skips, Loop, volume). Sounds are kept like pictures (ADR-0056): saved inside `.opp`, `.opd` and `.oplib` files, and deleted when nothing uses them.
+- **Animated GIFs play** on the output (ADR-0054), any number on a slide along with videos; copies of one GIF share one player.
+- **Any number of videos on one slide** (ADR-0053), each made at the size it is shown; 25 at once on a 4K display took about 1.3 processor cores on an M1 Pro. A display connected while a video slide is live now plays its videos.
+- **Playlist bundles** (ADR-0052): **File → Export Playlist → OpenPresenter Bundle (.opb)** packs the playlist with its pictures and videos, to take a service to another computer. **File → Import Playlist → OpenPresenter Bundle** opens one as a new playlist (save it as `.opp` to keep it) and copies its videos into the video folder. A playlist without videos is pointed to Save As .opp instead.
+- **File → Open Recent** (ADR-0051) lists the last 10 playlists opened or saved; the playlist open when OpenPresenter quit opens again when it starts.
+- **Library files carry their videos** (ADR-0050): exporting a library packs the videos its decks use into the `.oplib` (as they are; the rest stays Brotli-compressed), and importing copies them back into the video folder, in the background.
+- **Autosave** (ADR-0049): Settings → Saving saves the open playlist to its file every 15 seconds (on by default; the time can be changed), in the background. Playlists never saved, or on a drive that isn't connected, aren't autosaved.
+- **Set max imported video resolution** (ADR-0048) in Settings → Video: videos added from then on are converted down to 1440p, 1080p, 720p or 480p if larger, for older computers.
+- **Settings** has two categories (ADR-0047): **Configuration**, one page to scroll through, with its sections (Library, Deck, Saving, Video, Audio, Debug) in the sidebar to jump to; and **Connections**, with Displays.
+- **Volume** for videos (ADR-0045): a slider in the Playback window; 50% is as recorded, 0% silent, 100% twice as loud. It takes effect on a live video at once.
+
+### Fixed
+- Video slides were drawn darker than the video (the debug overlay's dark box was drawn behind them).
+
+### Changed
+- **`.opp`/`.oplib`/`.opd` format 18, protocol version 20, database schema 16** (videos).
+- Developers need **GStreamer** installed (see the README); CI installs it on every OS.
+
 ## [0.8.0] — 2026-11-24 — Phase 8: Images, props, themes, PowerPoint and screens (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built, with their own pictures, a real SongSelect download and their own PowerPoint (through both PowerPoint and LibreOffice). CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.

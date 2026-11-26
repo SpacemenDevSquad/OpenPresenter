@@ -11,7 +11,7 @@ use super::{Controller, THUMBNAIL_SIZE, to_slint_image};
 use crate::previews::{self, Purpose};
 use crate::{DesignData, Editor};
 use database::{DesignId, DesignKind};
-use model::{Design, ImageId, SlideSize};
+use model::{Design, SlideSize};
 use slide_render::RenderedSlide;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::collections::HashMap;
@@ -333,6 +333,13 @@ impl Controller {
             .map(|(_, design)| design)
     }
 
+    /// The Overlays tab's section and the design being edited in it, to
+    /// tell designs apart.
+    pub(super) fn design_place(&self) -> Option<(usize, usize)> {
+        let kind = self.design_kind()?;
+        Some((self.designs.section, *self.designs.current.get(&kind)?))
+    }
+
     /// True while a theme is being edited (its text boxes have the Config
     /// section, ADR-0026).
     pub(super) fn editing_theme(&self) -> bool {
@@ -444,12 +451,13 @@ impl Controller {
         }
     }
 
-    /// Pictures the designs' undo history uses (the designs themselves
-    /// keep theirs in the database).
-    pub(super) fn design_images_in_use(&self) -> Vec<ImageId> {
+    /// The slides of the designs' undo history and clipboard, whose
+    /// pictures and videos must be kept (the designs themselves keep theirs
+    /// in the database).
+    pub(super) fn design_slides_in_use(&self) -> Vec<&model::Slide> {
         let states = self.designs.history.states();
         let copied = self.designs.clipboard.iter().map(|(_, design)| design);
-        model::images_used(states.chain(copied).map(|design| &design.slide))
+        states.chain(copied).map(|design| &design.slide).collect()
     }
 
     /// A design's thumbnail was drawn.

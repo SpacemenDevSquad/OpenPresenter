@@ -50,6 +50,17 @@
 //!   with class names and text boxes showing another slide's text
 //!   (ADR-0035).
 //! - 11: Phase 8. A screen can override the fade time (ADR-0036).
+//! - 12: Phase 9. Slides can show videos, named by fingerprint; the files
+//!   are in the shared media folder (ADR-0037).
+//! - 13: Phase 9. [`Command::MediaChanged`]: a video finished converting
+//!   (ADR-0039).
+//! - 14: Phase 9. [`Command::SetDebugOverlay`] (ADR-0040).
+//! - 15: Phase 9. Videos have a brightness (ADR-0041).
+//! - 16: Phase 9. Videos have a start and an end (ADR-0042).
+//! - 17: Phase 9. Videos have skips (ADR-0044).
+//! - 18: Phase 9. Videos have a volume (ADR-0045).
+//! - 19: Phase 9. [`Command::SetAudioOutput`] (ADR-0046).
+//! - 20: Phase 9. Sounds on slides (`model::Element::Audio`, ADR-0055).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -61,7 +72,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 11;
+pub const PROTOCOL_VERSION: u32 = 20;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,6 +162,30 @@ pub enum Command {
     SetScreens {
         /// Each display that has a screen, by display label.
         screens: Vec<DisplayScreen>,
+    },
+    /// A video's file changed (ADR-0039): it finished converting, so slides
+    /// showing it now play the converted file. The output engine reads the
+    /// video's new file from the database and draws again.
+    MediaChanged {
+        /// The video.
+        media: model::MediaId,
+    },
+    /// Shows or hides the frame-time overlay (draw time and frames per
+    /// second) in a corner of every output window (Settings → Debug,
+    /// ADR-0040), as `--debug` does.
+    SetDebugOverlay {
+        /// Shown.
+        on: bool,
+    },
+    /// The sound device slides play their sound through (Settings → Audio
+    /// → Audio Output, ADR-0046). Sent after connecting and whenever it
+    /// changes; a playing video moves to it at once.
+    SetAudioOutput {
+        /// The device's id as GStreamer's device monitor gives it (on
+        /// macOS its Core Audio unique id), or `None` for the computer's
+        /// default output. A device that isn't plugged in plays nothing
+        /// until it is.
+        device: Option<String>,
     },
     /// Close the output engine. Sent when the operator quits normally.
     Shutdown,
@@ -349,6 +384,14 @@ mod tests {
                     },
                 }],
             },
+            Command::MediaChanged {
+                media: model::MediaId::from_hex(&"ab".repeat(16)).expect("hex"),
+            },
+            Command::SetDebugOverlay { on: true },
+            Command::SetAudioOutput {
+                device: Some("BuiltInSpeakerDevice".into()),
+            },
+            Command::SetAudioOutput { device: None },
             Command::Shutdown,
         ] {
             round_trip(ClientMessage::Command(command));

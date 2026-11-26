@@ -219,6 +219,22 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
             c.set_display_screen(&label, usize::try_from(index).unwrap_or_default())
         })
     });
+    ui.on_open_video_folder(|| with_controller(|c| c.open_video_folder()));
+    ui.on_purge_videos(|| with_controller(|c| c.purge_videos()));
+    ui.on_set_debug_overlay(|on| with_controller(|c| c.set_debug_overlay(on)));
+    ui.on_set_video_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
+    ui.on_video_settings_shown(|| with_controller(|c| c.show_video_settings()));
+    ui.on_set_video_max(|on, index| with_controller(|c| c.set_max_resolution(on, index)));
+    ui.on_file_export_bundle(|| with_controller(|c| c.file_export_bundle()));
+    ui.on_file_import_bundle(|| with_controller(|c| c.file_import_bundle()));
+    ui.on_open_recent(|index| with_controller(|c| c.open_recent(index)));
+    ui.on_saving_settings_shown(|| with_controller(|c| c.show_saving_settings()));
+    ui.on_set_autosave(|on| with_controller(|c| c.set_autosave(on)));
+    ui.on_set_autosave_seconds(|text| with_controller(|c| c.set_autosave_seconds_text(&text)));
+    ui.on_step_autosave_seconds(|step| with_controller(|c| c.step_autosave_seconds(step)));
+    ui.on_audio_settings_shown(|| with_controller(|c| c.show_audio_settings()));
+    ui.on_set_audio_output(|index, name| with_controller(|c| c.set_audio_output(index, &name)));
+    ui.on_set_audio_monitor(|index, name| with_controller(|c| c.set_audio_monitor(index, &name)));
     ui.on_deck_settings_shown(|| with_controller(|c| c.deck_settings_shown()));
     ui.on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));
     ui.on_importing_cancel(|| with_controller(|c| c.importing_cancel()));
@@ -339,7 +355,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
             let _ = slint::quit_event_loop();
         }
     });
-    drops::watch(ui.window());
+    drops::watch(&ui);
     ui.window().on_close_requested(|| {
         let mut quit = false;
         with_controller(|c| quit = c.quit());
@@ -401,6 +417,10 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_set_design_fade_override(|on| with_controller(|c| c.set_design_fade_override(on)));
     editor.on_set_design_fade_text(|text| with_controller(|c| c.set_design_fade_text(&text)));
     editor.on_step_design_fade(|step| with_controller(|c| c.step_design_fade(step)));
+    editor.on_set_video_brightness(|brightness| {
+        with_controller(|c| c.editor_set_video_brightness(brightness))
+    });
+    editor.on_open_playback(|| with_controller(|c| c.open_playback()));
     editor.on_set_design_hide_slide(|on| with_controller(|c| c.set_design_hide_slide(on)));
     editor.on_set_text_source(|choice| with_controller(|c| c.editor_set_text_source(choice)));
     editor.on_set_element_class(|class| with_controller(|c| c.editor_set_element_class(&class)));
