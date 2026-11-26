@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added — Phase 10: Reflow editor and snapping (in progress)
+- **Snapping in the slide editor** (ADR-0058): moving elements snaps their edges and centers to the slide's edges and center lines and to other elements' edges and centers; resizing snaps the dragged edges. Violet guide lines show what they snapped to. Hold ⌘ (Ctrl on Windows and Linux) while dragging to move freely.
+
 ## [0.9.0] — 2026-11-25 — Phase 9: Video, audio and autosaving (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built, with their own videos (including a 1080p 60 fps one), an animated GIF, an MP3, an AirPlay TV as a sound device and an external drive. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.

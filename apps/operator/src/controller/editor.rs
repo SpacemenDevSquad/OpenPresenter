@@ -22,6 +22,7 @@ use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
 
 mod dragging;
+mod snapping;
 mod typing;
 
 /// The smallest an element can be resized to, in slide pixels.
@@ -154,6 +155,15 @@ pub(super) struct EditorPlace {
     /// In the Overlays tab: the section and the design.
     design: Option<(usize, usize)>,
     slide: usize,
+}
+
+/// An element's frame for snapping: a sound's icon frame, which is always
+/// the same size (ADR-0055).
+fn snapped_frame(element: &Element) -> model::Frame {
+    match element {
+        Element::Audio(audio) => audio.icon_frame(),
+        _ => *element.frame(),
+    }
 }
 
 /// What a size typed into the size field applies to.
@@ -381,9 +391,10 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
-    /// An element is being dragged to (`x`, `y`). Every selected element
-    /// moves by the same amount.
-    pub fn editor_move_element(&mut self, index: usize, x: i32, y: i32) {
+    /// An element is being dragged to (`x`, `y`): where the mouse alone
+    /// puts it. Every selected element moves by the same amount, then they
+    /// snap together, unless `free` (⌘ held, ADR-0058).
+    pub fn editor_move_element(&mut self, index: usize, x: i32, y: i32, free: bool) {
         let Some(frame) = self
             .editor_slide()
             .and_then(|slide| slide.elements.get(index))
@@ -400,7 +411,7 @@ impl Controller {
         }
         self.drag_step(&moving);
         if let Some(slide) = self.editor_slide_mut() {
-            for index in moving {
+            for &index in &moving {
                 if let Some(element) = slide.elements.get_mut(index) {
                     let frame = element.frame_mut();
                     frame.x += dx;
@@ -408,7 +419,80 @@ impl Controller {
                 }
             }
         }
+        // Snap the box around everything moving, as one (ADR-0058).
+        let mut guides = Vec::new();
+        if !free
+            && let Some((targets, distance)) = self.snap_targets(&moving)
+            && let Some(slide) = self.editor_slide()
+            && let Some(around) = snapping::bounding(
+                moving
+                    .iter()
+                    .filter_map(|index| slide.elements.get(*index).map(snapped_frame)),
+            )
+        {
+            let ((shift_x, shift_y), found) = snapping::snap_move(around, &targets, distance);
+            guides = found;
+            if (shift_x, shift_y) != (0, 0)
+                && let Some(slide) = self.editor_slide_mut()
+            {
+                for &index in &moving {
+                    if let Some(element) = slide.elements.get_mut(index) {
+                        let frame = element.frame_mut();
+                        frame.x += shift_x;
+                        frame.y += shift_y;
+                    }
+                }
+            }
+        }
+        self.show_guides(&guides);
         self.editor_slide_changed(false);
+    }
+
+    /// What dragged elements (`moving`) can snap to (ADR-0058): the slide's
+    /// edges and centers and every other element's, and how close counts,
+    /// in slide pixels. `None` before the editor knows its size.
+    fn snap_targets(&self, moving: &[usize]) -> Option<(snapping::Targets, f32)> {
+        let slide = self.editor_slide()?;
+        let size = self.editor_slide_size();
+        let scale = self
+            .ui
+            .upgrade()
+            .map_or(1.0, |ui| ui.window().scale_factor());
+        let shown_width = self.editor.canvas.0 as f32 / scale;
+        if shown_width <= 0.0 {
+            return None;
+        }
+        let distance = snapping::SNAP_DISTANCE * size.width as f32 / shown_width;
+        let others = slide
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| !moving.contains(index))
+            .map(|(_, element)| snapped_frame(element));
+        Some((
+            snapping::Targets::new(size.width, size.height, others),
+            distance,
+        ))
+    }
+
+    /// Shows snapping guides on the slide (none: hides them).
+    fn show_guides(&self, guides: &[snapping::Guide]) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let rows: Vec<crate::ui::GuideLine> = guides
+            .iter()
+            .map(|guide| crate::ui::GuideLine {
+                vertical: guide.vertical,
+                at: guide.at,
+                from: guide.from,
+                to: guide.to,
+            })
+            .collect();
+        ui.global::<Editor>()
+            .set_guides(slint::ModelRc::from(std::rc::Rc::new(
+                slint::VecModel::from(rows),
+            )));
     }
 
     /// An element is being resized by a handle (only shown when one
@@ -423,11 +507,37 @@ impl Controller {
         proposed: (i32, i32, i32, i32),
         keep_aspect: bool,
         edges: i32,
+        free: bool,
     ) {
         let (x, y, width, height) = proposed;
         self.drag_step(&[index]);
         let start = self.drag_start_frame(index);
         let locked = self.size_locked();
+        // The edges being dragged snap (ADR-0058), unless ⌘ is held.
+        let mut guides = Vec::new();
+        let (x, y, width, height) = match self
+            .snap_targets(&[index])
+            .filter(|_| !free && width > 0 && height > 0)
+        {
+            Some((targets, distance)) => {
+                let proposed = model::Frame {
+                    x,
+                    y,
+                    width: width as u32,
+                    height: height as u32,
+                };
+                let (snapped, found) = snapping::snap_resize(proposed, edges, &targets, distance);
+                guides = found;
+                (
+                    snapped.x,
+                    snapped.y,
+                    snapped.width as i32,
+                    snapped.height as i32,
+                )
+            }
+            None => (x, y, width, height),
+        };
+        self.show_guides(&guides);
         if let Some(element) = self.editor_element_mut(index) {
             // The Size lock works like a held Shift for pictures and shapes
             // (text boxes have no Size section, so no lock).
@@ -451,6 +561,7 @@ impl Controller {
 
     /// A drag ended: the slide is drawn whole again and saved.
     pub fn editor_finish_change(&mut self) {
+        self.show_guides(&[]);
         self.drag_end();
         self.editor_slide_changed(true);
     }

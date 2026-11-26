@@ -435,7 +435,7 @@ The steps were refined with the owner as they came. The "Built (…), being trie
 *Snapping was added by the owner at the start of the phase.*
 
 **Steps**
-1. **Snapping in the slide editor** — decided with the owner, as in Keynote and PowerPoint:
+1. **Snapping in the slide editor** — built (ADR-0058), being tried by the owner; decided with the owner, as in Keynote and PowerPoint:
    - While **moving** elements, their edges and centers snap to the **slide's edges**, the **slide's center lines** (across and down), and **other elements' edges and centers**, once within a few screen pixels.
    - **Resizing** snaps the edge being dragged to the same targets.
    - **Holding ⌘** (Ctrl on Windows and Linux) while dragging turns snapping off, for fine positioning.

@@ -466,12 +466,18 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_step_deck_fade(|step| with_controller(|c| c.editor_step_deck_fade(step)));
     editor
         .on_set_deck_info(|field, text| with_controller(|c| c.editor_set_deck_info(field, &text)));
-    editor.on_move_element(|element, x, y| {
-        with_controller(|c| c.editor_move_element(index(element), x, y))
+    editor.on_move_element(|element, x, y, free| {
+        with_controller(|c| c.editor_move_element(index(element), x, y, free))
     });
-    editor.on_resize_element(|element, x, y, width, height, keep_aspect, edges| {
+    editor.on_resize_element(|element, x, y, width, height, keep_aspect, edges, free| {
         with_controller(|c| {
-            c.editor_resize_element(index(element), (x, y, width, height), keep_aspect, edges)
+            c.editor_resize_element(
+                index(element),
+                (x, y, width, height),
+                keep_aspect,
+                edges,
+                free,
+            )
         })
     });
     editor.on_finish_change(|| with_controller(|c| c.editor_finish_change()));

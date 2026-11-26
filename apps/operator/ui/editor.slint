@@ -37,6 +37,16 @@ export struct SelectionRect {
     height: float,
 }
 
+// A snapping guide (ADR-0058), in slide pixels: a vertical line at x =
+// `at` (or a horizontal one at y = `at`), from `from` to `to` along the
+// other axis.
+export struct GuideLine {
+    vertical: bool,
+    at: int,
+    from: int,
+    to: int,
+}
+
 // One element of the slide being edited.
 export struct EditorElement {
     // 0 text box, 1 rectangle, 2 picture, 3 circle, 4 video, 5 sound (an
@@ -259,10 +269,11 @@ export global Editor {
     // Element index and its new position or rectangle, in slide pixels.
     // Sent while dragging; `finish-change` follows when the mouse is
     // released.
-    callback move-element(int, int, int);
+    // The last argument: ⌘ is held, so it doesn't snap (ADR-0058).
+    callback move-element(int, int, int, bool);
     // The element, its new frame, whether to keep its shape (Shift), and
     // which edges the handle moves: 1 left, 2 right, 4 top, 8 bottom.
-    callback resize-element(int, int, int, int, int, bool, int);
+    callback resize-element(int, int, int, int, int, bool, int, bool);
     callback finish-change();
     callback start-typing(int);
     callback text-edited(int, string);
@@ -282,6 +293,8 @@ export global Editor {
     in property <float> caret-y;
     in property <float> caret-height;
     in property <[SelectionRect]> selection-rects;
+    // What a moving or resized element snapped to (ADR-0058).
+    in property <[GuideLine]> guides;
     // Bumped to move the invisible field's caret to the requested place.
     in property <int> caret-request;
     in property <int> caret-request-cursor;
@@ -343,11 +356,12 @@ export global Editor {
 component Handle inherits Rectangle {
     in property <float> scale;
     in property <MouseCursor> cursor;
-    // The distance dragged (slide pixels) and whether Shift is held (keep
-    // the element's shape).
-    callback dragged(int, int, bool);
+    // The distance dragged (slide pixels), whether Shift is held (keep
+    // the element's shape) and whether ⌘ is (no snapping, ADR-0058).
+    callback dragged(int, int, bool, bool);
     callback released();
     property <bool> shift;
+    property <bool> free;
     width: 10px;
     height: 10px;
     background: white;
@@ -361,11 +375,13 @@ component Handle inherits Rectangle {
                 root.dragged(
                     Math.round((self.mouse-x - self.pressed-x) / 1px / root.scale),
                     Math.round((self.mouse-y - self.pressed-y) / 1px / root.scale),
-                    root.shift);
+                    root.shift,
+                    root.free);
             }
         }
         pointer-event(event) => {
             root.shift = event.modifiers.shift;
+            root.free = event.modifiers.control;
             if (event.kind == PointerEventKind.up) {
                 root.released();
             }
@@ -1211,7 +1227,12 @@ export component SlideEditor inherits Rectangle {
                             property <bool> dragged;
                             // A ⌘/Shift-click only changes the selection.
                             property <bool> toggled;
+                            // ⌘ held while dragging: no snapping (ADR-0058).
+                            property <bool> free;
                             pointer-event(event) => {
+                                if (event.kind == PointerEventKind.move) {
+                                    self.free = event.modifiers.control;
+                                }
                                 if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
                                     if (Editor.typing >= 0) {
                                         Editor.stop-typing();
@@ -1239,7 +1260,8 @@ export component SlideEditor inherits Rectangle {
                                     self.dragged = true;
                                     Editor.move-element(index,
                                         element.x + Math.round((self.mouse-x - self.pressed-x) / 1px / canvas.scale),
-                                        element.y + Math.round((self.mouse-y - self.pressed-y) / 1px / canvas.scale));
+                                        element.y + Math.round((self.mouse-y - self.pressed-y) / 1px / canvas.scale),
+                                        self.free);
                                 }
                             }
                             double-clicked => {
@@ -1375,7 +1397,7 @@ export component SlideEditor inherits Rectangle {
                                 y: -5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.nwse-resize;
-                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x + dx, element.y + dy, element.width - dx, element.height - dy, keep, 5); }
+                                dragged(dx, dy, keep, free) => { Editor.resize-element(index, element.x + dx, element.y + dy, element.width - dx, element.height - dy, keep, 5, free); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1383,7 +1405,7 @@ export component SlideEditor inherits Rectangle {
                                 y: -5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.ns-resize;
-                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x, element.y + dy, element.width, element.height - dy, keep, 4); }
+                                dragged(dx, dy, keep, free) => { Editor.resize-element(index, element.x, element.y + dy, element.width, element.height - dy, keep, 4, free); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1391,7 +1413,7 @@ export component SlideEditor inherits Rectangle {
                                 y: -5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.nesw-resize;
-                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x, element.y + dy, element.width + dx, element.height - dy, keep, 6); }
+                                dragged(dx, dy, keep, free) => { Editor.resize-element(index, element.x, element.y + dy, element.width + dx, element.height - dy, keep, 6, free); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1399,7 +1421,7 @@ export component SlideEditor inherits Rectangle {
                                 y: parent.height / 2 - 5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.ew-resize;
-                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x, element.y, element.width + dx, element.height, keep, 2); }
+                                dragged(dx, dy, keep, free) => { Editor.resize-element(index, element.x, element.y, element.width + dx, element.height, keep, 2, free); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1407,7 +1429,7 @@ export component SlideEditor inherits Rectangle {
                                 y: parent.height - 5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.nwse-resize;
-                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x, element.y, element.width + dx, element.height + dy, keep, 10); }
+                                dragged(dx, dy, keep, free) => { Editor.resize-element(index, element.x, element.y, element.width + dx, element.height + dy, keep, 10, free); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1415,7 +1437,7 @@ export component SlideEditor inherits Rectangle {
                                 y: parent.height - 5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.ns-resize;
-                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x, element.y, element.width, element.height + dy, keep, 8); }
+                                dragged(dx, dy, keep, free) => { Editor.resize-element(index, element.x, element.y, element.width, element.height + dy, keep, 8, free); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1423,7 +1445,7 @@ export component SlideEditor inherits Rectangle {
                                 y: parent.height - 5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.nesw-resize;
-                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x + dx, element.y, element.width - dx, element.height + dy, keep, 9); }
+                                dragged(dx, dy, keep, free) => { Editor.resize-element(index, element.x + dx, element.y, element.width - dx, element.height + dy, keep, 9, free); }
                                 released => { Editor.finish-change(); }
                             }
                             Handle {
@@ -1431,10 +1453,19 @@ export component SlideEditor inherits Rectangle {
                                 y: parent.height / 2 - 5px;
                                 scale: canvas.scale;
                                 cursor: MouseCursor.ew-resize;
-                                dragged(dx, dy, keep) => { Editor.resize-element(index, element.x + dx, element.y, element.width - dx, element.height, keep, 1); }
+                                dragged(dx, dy, keep, free) => { Editor.resize-element(index, element.x + dx, element.y, element.width - dx, element.height, keep, 1, free); }
                                 released => { Editor.finish-change(); }
                             }
                         }
+                    }
+
+                    // Snapping guides (ADR-0058), over the elements.
+                    for guide in Editor.guides: Rectangle {
+                        x: guide.vertical ? guide.at * canvas.scale * 1px - 0.5px : guide.from * canvas.scale * 1px;
+                        y: guide.vertical ? guide.from * canvas.scale * 1px : guide.at * canvas.scale * 1px - 0.5px;
+                        width: guide.vertical ? 1px : (guide.to - guide.from) * canvas.scale * 1px;
+                        height: guide.vertical ? (guide.to - guide.from) * canvas.scale * 1px : 1px;
+                        background: Theme.accent-violet;
                     }
                 }
 
