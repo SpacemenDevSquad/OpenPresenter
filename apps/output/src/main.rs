@@ -29,6 +29,7 @@ mod cli;
 mod commands;
 mod displays;
 mod frame_stats;
+mod gif;
 mod gpu;
 #[cfg(target_os = "macos")]
 mod macos;

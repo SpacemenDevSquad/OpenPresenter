@@ -1272,6 +1272,26 @@ impl Database {
         Ok(())
     }
 
+    /// A stored picture's kind and size, without its bytes (the output
+    /// engine asks which pictures move, ADR-0054).
+    pub fn image_info(&self, id: &ImageId) -> Result<Option<(ImageKind, u32, u32)>, DbError> {
+        let row = self
+            .connection
+            .query_row(
+                "SELECT kind, width, height FROM images WHERE id = ?1",
+                [id.as_str()],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, u32>(1)?,
+                        row.get::<_, u32>(2)?,
+                    ))
+                },
+            )
+            .optional()?;
+        Ok(row.and_then(|(kind, width, height)| Some((kind_of(&kind)?, width, height))))
+    }
+
     /// A stored picture, if it is there.
     pub fn image(&self, id: &ImageId) -> Result<Option<StoredImage>, DbError> {
         let row = self
@@ -2419,12 +2439,17 @@ mod tests {
             std::slice::from_ref(&video)
         );
         let poster = picture(b"poster");
+        assert_eq!(database.image_info(&poster.id).expect("reads"), None);
         database.set_media_poster(&id, &poster).expect("stores");
         assert_eq!(
             database.media_poster(&id).expect("reads"),
             Some(poster.clone())
         );
         assert!(database.media_without_poster().expect("reads").is_empty());
+        assert_eq!(
+            database.image_info(&poster.id).expect("reads"),
+            Some((poster.kind, poster.width, poster.height))
+        );
         assert_eq!(database.remove_unused_images(&[]).expect("cleans"), 0);
         // Videos stay until purged (a saved playlist may need one).
         assert_eq!(

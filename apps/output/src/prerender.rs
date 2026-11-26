@@ -63,8 +63,8 @@ pub enum Drawn {
     Moving {
         /// What to draw, bottom to top.
         layers: Box<MovingLayers>,
-        /// Each moving element's video, `None` if it isn't recorded.
-        videos: Vec<Option<FoundVideo>>,
+        /// What plays for each moving element.
+        pieces: Vec<FoundPiece>,
     },
 }
 
@@ -91,6 +91,15 @@ impl Prerenderer {
                 let mut renderer = SlideRenderer::new();
                 renderer.set_image_source(database_images());
                 let video_file = database_media();
+                let image_info = database_image_info();
+                // Videos move, and so do animated GIFs (ADR-0054): GIFs
+                // are only kept as GIFs when they have several frames.
+                let gif_size = |element: &model::Element| match element {
+                    model::Element::Image(image) => image_info(&image.image)
+                        .filter(|(kind, _, _)| *kind == model::ImageKind::Gif)
+                        .map(|(_, width, height)| (width, height)),
+                    _ => None,
+                };
                 for request in receiver {
                     if request.generation < thread_generation.load(Ordering::Relaxed) {
                         continue;
@@ -110,19 +119,26 @@ impl Prerenderer {
                     let result = renderer
                         .render_moving(shown, size, width, height, |element| {
                             matches!(element, model::Element::Video(_))
+                                || gif_size(element).is_some()
                         })
                         .and_then(|layers| match layers {
                             Some(layers) => {
-                                let videos = layers
+                                let pieces = layers
                                     .moving()
                                     .map(|(element, _)| match element {
-                                        model::Element::Video(video) => video_file(&video.media),
-                                        _ => None,
+                                        model::Element::Video(video) => {
+                                            FoundPiece::Video(video_file(&video.media))
+                                        }
+                                        model::Element::Image(image) => FoundPiece::Gif {
+                                            image: image.image.clone(),
+                                            size: gif_size(element).unwrap_or((1, 1)),
+                                        },
+                                        _ => FoundPiece::Video(None),
                                     })
                                     .collect();
                                 Ok(Drawn::Moving {
                                     layers: Box::new(layers),
-                                    videos,
+                                    pieces,
                                 })
                             }
                             None => renderer
@@ -170,6 +186,30 @@ fn database_images() -> Box<dyn slide_render::ImageSource> {
         .map_err(|error| tracing::warn!(%error, "pictures can't be read from the database"))
         .ok();
     Box::new(move |id: &model::ImageId| database.as_ref()?.image(id).ok().flatten())
+}
+
+/// What plays for a moving element.
+#[derive(Debug, Clone)]
+pub enum FoundPiece {
+    /// A video, with what the database says about it (`None` if it isn't
+    /// recorded).
+    Video(Option<FoundVideo>),
+    /// An animated GIF (ADR-0054): which picture, and its size.
+    Gif {
+        /// The picture.
+        image: model::ImageId,
+        /// Its size in pixels.
+        size: (u32, u32),
+    },
+}
+
+/// A picture's kind and size, read from the database (ADR-0054). The
+/// thread opens its own connection.
+fn database_image_info() -> impl Fn(&model::ImageId) -> Option<(model::ImageKind, u32, u32)> {
+    let database = database::default_path()
+        .and_then(|path| database::Database::open(&path))
+        .ok();
+    move |id: &model::ImageId| database.as_ref()?.image_info(id).ok().flatten()
 }
 
 /// What the database says about a video.

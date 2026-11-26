@@ -1,5 +1,5 @@
 //! Pictures on slides (ADR-0023): decoding stored WebP, GIF (its first
-//! frame, until video playback in Phase 9) and SVG pictures, and drawing
+//! frame: the output engine plays them, ADR-0054) and SVG pictures, and drawing
 //! them stretched to their frame, with rounded corners if asked.
 //!
 //! Pictures come from an [`ImageSource`] the program provides (the library
@@ -211,7 +211,8 @@ fn decode(stored: &StoredImage) -> Option<Decoded> {
     };
     match stored.kind {
         ImageKind::WebP => raster(image::ImageFormat::WebP),
-        // The first frame, until Phase 9 plays animations.
+        // The first frame: the output engine plays the animation itself
+        // (ADR-0054).
         ImageKind::Gif => raster(image::ImageFormat::Gif),
         ImageKind::Svg => resvg::usvg::Tree::from_data(
             &stored.bytes,

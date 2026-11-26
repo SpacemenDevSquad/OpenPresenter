@@ -49,7 +49,7 @@ The core of the app: content on screens, smoothly.
 | Status | Feature | Phase |
 |---|---|---|
 | ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and (on macOS) HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; unused ones removed (ADR-0023) | P8 |
-| ⬜ | Animated GIFs play on screen (shown still until then) | P9 |
+| ✅ | Animated GIFs play on screen, any number on a slide with videos; copies of one GIF share one player (ADR-0054) | P9 |
 | ⬜ | HEIC pictures on Windows and Linux | Future |
 | ⬜ | Gradient backgrounds | Future |
 | 🚧 | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output (ADR-0037) | P9 |

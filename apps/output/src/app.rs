@@ -132,7 +132,43 @@ enum GpuDraw {
 #[derive(Debug, Clone)]
 struct Piece {
     rect: [f32; 4],
-    video: VideoPiece,
+    source: PieceSource,
+}
+
+/// What moves: a video, or an animated GIF (ADR-0054).
+#[derive(Debug, Clone)]
+enum PieceSource {
+    Video(VideoPiece),
+    Gif {
+        image: model::ImageId,
+        /// Its size in pixels.
+        size: (u32, u32),
+    },
+}
+
+/// Tells players apart: the same video or GIF keeps playing when the next
+/// slide has it too.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum PieceKey {
+    Video(model::MediaId),
+    Gif(model::ImageId),
+}
+
+impl PieceSource {
+    fn key(&self) -> PieceKey {
+        match self {
+            Self::Video(video) => PieceKey::Video(video.media.clone()),
+            Self::Gif { image, .. } => PieceKey::Gif(image.clone()),
+        }
+    }
+
+    /// How much its colors are multiplied by (ADR-0041; GIFs as they are).
+    fn brightness(&self) -> f32 {
+        match self {
+            Self::Video(video) => video.brightness,
+            Self::Gif { .. } => 1.0,
+        }
+    }
 }
 
 /// What to play for a video on a slide.
@@ -154,14 +190,16 @@ struct VideoPiece {
     volume: f64,
 }
 
-/// A video being played (ADR-0037): one decoder for every output, its
-/// pictures in one texture.
+/// A video or GIF being played (ADR-0037, ADR-0054): one decoder for every
+/// output, its pictures in one texture.
 struct Playing {
     /// Tells its reports (it failed) from other players'.
     id: u64,
-    /// Which video. While its slide stays live it keeps playing the same
-    /// file, even if the video was converted meanwhile (ADR-0040).
-    media: model::MediaId,
+    /// Which video or GIF. While its slide stays live a video keeps playing
+    /// the same file, even if it was converted meanwhile (ADR-0040).
+    key: PieceKey,
+    /// The GIF's player (then `player` is `None`).
+    gif: Option<crate::gif::GifPlayer>,
     /// Its file, `None` if missing (to tell a missing file from one that
     /// can't play).
     file: Option<std::path::PathBuf>,
@@ -302,6 +340,11 @@ struct Running {
     /// The videos being played, one per moving piece of the slide on
     /// screen, in its order (ADR-0037, ADR-0053).
     playing: Vec<Playing>,
+    /// For each moving piece of the slide on screen, in its order, which
+    /// of `playing` draws it. Copies of one GIF share a player and its
+    /// texture (they show the same frames, ADR-0054); each video has its
+    /// own (copies may be trimmed differently).
+    piece_players: Vec<usize>,
     /// Changes whenever `playing` changes, so composers are made again.
     playing_serial: u64,
     /// What `playing` was chosen for: the slide its videos belong to, once
@@ -378,6 +421,7 @@ impl App {
             look_of: HashMap::new(),
             textures: HashMap::new(),
             playing: Vec::new(),
+            piece_players: Vec::new(),
             playing_serial: 0,
             playing_for: None,
             next_player: 0,
@@ -1273,9 +1317,12 @@ impl Running {
                 {
                     let image = match image {
                         prerender::Drawn::Plain(image) => SlideImage::Plain(gpu.upload(&image)),
-                        prerender::Drawn::Moving { layers, videos } => {
+                        prerender::Drawn::Moving {
+                            layers,
+                            pieces: found,
+                        } => {
                             let mut pieces = Vec::new();
-                            let mut found = videos.into_iter();
+                            let mut found = found.into_iter();
                             let draws = layers
                                 .draws
                                 .iter()
@@ -1283,14 +1330,12 @@ impl Running {
                                     slide_render::LayerDraw::Still(image) => {
                                         Some(GpuDraw::Still(gpu.upload(image)))
                                     }
-                                    slide_render::LayerDraw::Moving {
-                                        element: model::Element::Video(video),
-                                        rect,
-                                    } => {
-                                        let found = found.next().flatten();
-                                        pieces.push(Piece {
-                                            rect: *rect,
-                                            video: VideoPiece {
+                                    slide_render::LayerDraw::Moving { element, rect } => {
+                                        let source = match (element, found.next()?) {
+                                            (
+                                                model::Element::Video(video),
+                                                prerender::FoundPiece::Video(found),
+                                            ) => PieceSource::Video(VideoPiece {
                                                 media: video.media.clone(),
                                                 file: found
                                                     .as_ref()
@@ -1309,11 +1354,18 @@ impl Running {
                                                 ),
                                                 brightness: video.brightness_factor(),
                                                 volume: video.volume_factor(),
-                                            },
+                                            }),
+                                            (_, prerender::FoundPiece::Gif { image, size }) => {
+                                                PieceSource::Gif { image, size }
+                                            }
+                                            _ => return None,
+                                        };
+                                        pieces.push(Piece {
+                                            rect: *rect,
+                                            source,
                                         });
                                         Some(GpuDraw::Piece(pieces.len() - 1))
                                     }
-                                    slide_render::LayerDraw::Moving { .. } => None,
                                 })
                                 .collect();
                             SlideImage::Moving { draws, pieces }
@@ -1377,16 +1429,16 @@ impl Running {
                         .filter_map(|draw| match draw {
                             GpuDraw::Still(view) => Some((view, None, 1.0)),
                             GpuDraw::Piece(index) => {
-                                // The players are in the pieces' order.
                                 let piece = pieces.get(*index)?;
                                 let playing = self
-                                    .playing
+                                    .piece_players
                                     .get(*index)
-                                    .filter(|playing| playing.media == piece.video.media)?;
+                                    .and_then(|player| self.playing.get(*player))
+                                    .filter(|playing| playing.key == piece.source.key())?;
                                 Some((
                                     playing.texture.view(),
                                     Some(piece.rect),
-                                    piece.video.brightness,
+                                    piece.source.brightness(),
                                 ))
                             }
                         })
@@ -1414,6 +1466,7 @@ impl Running {
             self.playing_for = None;
             if !self.playing.is_empty() {
                 self.playing.clear();
+                self.piece_players.clear();
                 self.playing_serial += 1;
             }
             self.audio.set_playing(false);
@@ -1422,7 +1475,7 @@ impl Running {
         self.playing_for = Some(target);
         // The pieces, and the size each is shown at: the largest of the
         // outputs showing it.
-        let mut wanted: Option<Vec<(VideoPiece, (u32, u32))>> = None;
+        let mut wanted: Option<Vec<(PieceSource, (u32, u32))>> = None;
         for output in &self.outputs {
             let Some(SlideImage::Moving { pieces, .. }) = self
                 .key_of(target, output)
@@ -1433,7 +1486,7 @@ impl Running {
             let wanted = wanted.get_or_insert_with(|| {
                 pieces
                     .iter()
-                    .map(|piece| (piece.video.clone(), (0, 0)))
+                    .map(|piece| (piece.source.clone(), (0, 0)))
                     .collect()
             });
             for ((_, shown), piece) in wanted.iter_mut().zip(pieces) {
@@ -1446,6 +1499,7 @@ impl Running {
             if !self.playing.is_empty() {
                 tracing::info!("videos stopped");
                 self.playing.clear();
+                self.piece_players.clear();
                 self.playing_serial += 1;
                 for output in &mut self.outputs {
                     output.composer = None;
@@ -1457,12 +1511,22 @@ impl Running {
             return;
         };
         let mut old = std::mem::take(&mut self.playing);
-        let mut playing = Vec::with_capacity(wanted.len());
+        let mut playing: Vec<Playing> = Vec::with_capacity(wanted.len());
+        let mut piece_players = Vec::with_capacity(wanted.len());
         let mut failed = Vec::new();
-        for (video, shown) in wanted {
-            if let Some(index) = old.iter().position(|playing| playing.media == video.media) {
+        for (source, shown) in wanted {
+            let key = source.key();
+            // Another copy of this GIF on the slide: the same player.
+            if let PieceKey::Gif(_) = key
+                && let Some(index) = playing.iter().position(|playing| playing.key == key)
+            {
+                piece_players.push(index);
+                continue;
+            }
+            piece_players.push(playing.len());
+            if let Some(index) = old.iter().position(|playing| playing.key == key) {
                 let kept = old.remove(index);
-                if let Some(player) = &kept.player {
+                if let (Some(player), PieceSource::Video(video)) = (&kept.player, &source) {
                     player.set_looping(video.looping);
                     player.set_trim(video.trim.clone());
                     player.set_volume(video.volume);
@@ -1470,9 +1534,27 @@ impl Running {
                 playing.push(kept);
                 continue;
             }
-            let size = made_size(video.size, shown);
             let id = self.next_player;
             self.next_player += 1;
+            let video = match source {
+                PieceSource::Video(video) => video,
+                PieceSource::Gif { image, size } => {
+                    // At its own size: GIFs are small, and the GPU
+                    // stretches it to its box.
+                    playing.push(Playing {
+                        id,
+                        key,
+                        gif: self.start_gif(image),
+                        file: None,
+                        player: None,
+                        texture: gpu.video_texture(size.0, size.1),
+                        state: model::MediaState::Converted,
+                        route: self.audio.route(),
+                    });
+                    continue;
+                }
+            };
+            let size = made_size(video.size, shown);
             let route = self.audio.route();
             let player = video.file.as_deref().and_then(|path| {
                 self.start_player(
@@ -1493,7 +1575,8 @@ impl Running {
             }
             playing.push(Playing {
                 id,
-                media: video.media,
+                key,
+                gif: None,
                 file: video.file,
                 player,
                 texture: gpu.video_texture(size.0, size.1),
@@ -1505,6 +1588,7 @@ impl Running {
         drop(old);
         tracing::info!(videos = playing.len(), "playing the slide's videos");
         self.playing = playing;
+        self.piece_players = piece_players;
         self.playing_serial += 1;
         for output in &mut self.outputs {
             output.composer = None;
@@ -1514,6 +1598,30 @@ impl Running {
         for id in failed {
             self.show_video_message(id);
         }
+    }
+
+    /// Starts playing the animated GIF `image` (ADR-0054). Its bytes are
+    /// read from the database on its own thread, never the window's. Its
+    /// new frames wake the window thread like videos' (`frames_pending`).
+    fn start_gif(&self, image: model::ImageId) -> Option<crate::gif::GifPlayer> {
+        let frames = self.proxy.clone();
+        let pending = self.frames_pending.clone();
+        let load = move || {
+            database::default_path()
+                .and_then(|path| database::Database::open(&path))
+                .ok()?
+                .image(&image)
+                .ok()
+                .flatten()
+                .map(|stored| stored.bytes)
+        };
+        crate::gif::GifPlayer::start(load, move || {
+            if !pending.swap(true, std::sync::atomic::Ordering::AcqRel) {
+                let _ = frames.send_event(UserEvent::VideoFrame);
+            }
+        })
+        .map_err(|error| tracing::warn!(%error, "couldn't play an animated GIF"))
+        .ok()
     }
 
     /// Starts player `id` for the file at `path`, or `None` (logged) if it
@@ -1702,6 +1810,21 @@ impl Running {
         };
         let mut moved = false;
         for playing in &self.playing {
+            if let Some(frame) = playing
+                .gif
+                .as_ref()
+                .and_then(crate::gif::GifPlayer::take_frame)
+            {
+                gpu.write_video_frame(
+                    &playing.texture,
+                    frame.width,
+                    frame.height,
+                    frame.width * 4,
+                    &frame.rgba,
+                );
+                moved = true;
+                continue;
+            }
             let Some(frame) = playing
                 .player
                 .as_ref()

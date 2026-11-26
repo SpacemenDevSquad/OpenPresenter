@@ -2,7 +2,7 @@
 //!
 //! Turns a picture someone adds into what OpenPresenter stores (ADR-0023):
 //!
-//! - **Animated GIFs** stay GIFs (shown still until Phase 9), rewritten with
+//! - **Animated GIFs** stay GIFs (the output plays them, ADR-0054), rewritten with
 //!   only their frames and timing.
 //! - **SVG drawings** stay SVGs, rewritten in a plain form: no metadata,
 //!   comments or editor data, and text turned into shapes so it looks the

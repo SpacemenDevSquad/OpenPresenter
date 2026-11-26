@@ -809,7 +809,8 @@ impl ImageId {
 pub enum ImageKind {
     /// A still picture (photos and everything else), as WebP.
     WebP,
-    /// An animated GIF, kept as a GIF (shown still until Phase 9).
+    /// An animated GIF, kept as a GIF: it plays on the output (ADR-0054),
+    /// and shows its first frame in the editor and previews.
     Gif,
     /// A drawing, kept as SVG.
     Svg,

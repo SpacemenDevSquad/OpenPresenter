@@ -73,3 +73,4 @@ Write an ADR when you:
 | [0051](0051-recent-files.md) | Recent files, and reopening the last file | Accepted |
 | [0052](0052-playlist-bundles.md) | Playlist bundles (`.opb`) | Accepted |
 | [0053](0053-many-moving-elements-per-slide.md) | Any number of videos (and other moving elements) on a slide | Accepted |
+| [0054](0054-animated-gifs-play.md) | Animated GIFs play on the output | Accepted |

@@ -4144,6 +4144,7 @@ dependencies = [
  "gstreamer",
  "gstreamer-app",
  "gstreamer-video",
+ "image",
  "ipc",
  "keepawake",
  "model",
