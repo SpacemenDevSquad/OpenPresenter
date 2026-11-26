@@ -395,6 +395,12 @@ fn wire_editor(ui: &AppWindow) {
     fn index(value: i32) -> usize {
         usize::try_from(value).unwrap_or_default()
     }
+    // The Macros tab's canvas (ADR-0064).
+    let macros = ui.global::<ui::Macros>();
+    macros.on_start_new(|kind, x, y| with_controller(|c| c.macros_start_new(kind, x, y)));
+    macros.on_drag_start(|id| with_controller(|c| c.macros_drag_start(index(id))));
+    macros.on_drag_to(|x, y| with_controller(|c| c.macros_drag_to(x, y)));
+    macros.on_drop(|delete| with_controller(|c| c.macros_drop(delete)));
     let editor = ui.global::<Editor>();
     editor.on_opened(|overlays| with_controller(|c| c.editor_opened(overlays)));
     editor.on_set_overlay_section(|section| {

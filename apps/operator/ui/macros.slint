@@ -1,0 +1,462 @@
+// The Macros tab (Phase 11, ADR-0064): where macros are built from blocks
+// snapped together, as in Scratch.
+//
+// A dotted grid fills the tab; drag empty space (or scroll) to pan it,
+// ⌘-scroll or pinch to zoom, or use the zoom buttons. The macro list
+// (left) and the block palette (right) float over its edges, slightly
+// see-through. Drag a block from the palette onto the grid; drag blocks to
+// snap them under or over others; drop them on the palette to delete them.
+// The controller keeps the blocks (`Macros.blocks`); this file only draws
+// them and reports drags. The blocks are samples: nothing runs yet.
+
+import { Theme, IconButton, SectionTitle, SidebarEntry } from "theme.slint";
+
+// A block on the canvas, by id. Positions are canvas units (before zoom).
+export struct MacroBlock {
+    kind: int,
+    x: float,
+    y: float,
+    // False once deleted.
+    shown: bool,
+    // Being dragged: drawn over everything else.
+    dragged: bool,
+}
+
+export global Macros {
+    in property <[MacroBlock]> blocks;
+    // Where the dragged blocks would snap on: the first one drawn there.
+    in property <bool> ghost-shown;
+    in property <int> ghost-kind;
+    in property <float> ghost-x;
+    in property <float> ghost-y;
+    // The view: kept here so it stays the same when the tab is reopened.
+    in-out property <float> zoom: 1;
+    in-out property <length> pan-x: 260px;
+    in-out property <length> pan-y: 40px;
+    // A block of `kind` dragged out of the palette, its top-left corner at
+    // (x, y) on the canvas.
+    callback start-new(int, float, float);
+    // Block `id` started being dragged (with the blocks under it).
+    callback drag-start(int);
+    // The dragged blocks' top-left corner moved to (x, y) on the canvas.
+    callback drag-to(float, float);
+    // The drag ended: on the palette (delete) or not.
+    callback drop(bool);
+
+    // What each sample block says, and its category's color (as Scratch's).
+    // 0 when this macro runs, 1 next slide, 2 previous slide, 3 clear,
+    // 4 black screen, 5 wait 1 second.
+    public pure function label(kind: int) -> string {
+        return ["when this macro runs", "next slide", "previous slide", "clear", "black screen", "wait 1 second"][kind];
+    }
+    public pure function color(kind: int) -> color {
+        return kind == 0 ? #FFBF00 : kind <= 2 ? #4C97FF : kind <= 4 ? #9966FF : #FFAB19;
+    }
+    // Hat blocks start a macro: a dome on top, nothing above them.
+    public pure function is-hat(kind: int) -> bool {
+        return kind == 0;
+    }
+}
+
+// A block's shape and words, as in Scratch: a notch on top, a tab under it
+// (to fit the next block's notch), and a dome on hat blocks. `ghost` draws
+// it gray, without words: where dragged blocks would go.
+component BlockShape inherits Rectangle {
+    in property <int> kind;
+    in property <bool> ghost;
+    property <bool> hat: Macros.is-hat(root.kind);
+    // Where the body starts (under a hat block's dome).
+    property <length> body-top: root.hat ? 16px : 0px;
+    property <float> w: root.width / 1px;
+    property <float> h: root.height / 1px;
+    width: Math.max(root.hat ? 140px : 96px, label.preferred-width + 30px);
+    height: root.hat ? 64px : 48px;
+    Path {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height + 6px;
+        viewbox-width: root.w;
+        viewbox-height: root.h + 6;
+        fill: root.ghost ? #FFFFFF30 : Macros.color(root.kind);
+        stroke: root.ghost ? #FFFFFF50 : Macros.color(root.kind).darker(0.25);
+        stroke-width: 1px;
+        commands: (root.hat
+                ? "M 0 20 C 24 -4 72 -4 96 16 L " + (root.w - 4) + " 16 Q " + root.w + " 16 " + root.w + " 20 "
+                : "M 0 4 Q 0 0 4 0 L 12 0 L 18 6 L 34 6 L 40 0 L " + (root.w - 4) + " 0 Q " + root.w + " 0 " + root.w + " 4 ")
+            + "L " + root.w + " " + (root.h - 4) + " Q " + root.w + " " + root.h + " " + (root.w - 4) + " " + root.h
+            + " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h
+            + " L 4 " + root.h + " Q 0 " + root.h + " 0 " + (root.h - 4) + " Z";
+    }
+    label := Text {
+        x: 14px;
+        y: root.body-top + (48px - self.height) / 2;
+        text: Macros.label(root.kind);
+        color: white;
+        font-size: 15px;
+        font-weight: 700;
+        visible: !root.ghost;
+    }
+}
+
+// A block in the palette. Dragging it out makes a new block on the canvas.
+// Reports window positions: where the new block's top-left corner goes,
+// and where the pointer is when it is let go.
+component PaletteBlock inherits Rectangle {
+    in property <int> kind;
+    callback dragged-out(length, length);
+    callback dragged-to(length, length);
+    callback released(length, length);
+    width: shape.width;
+    height: shape.height + 6px;
+    shape := BlockShape { kind: root.kind; }
+    TouchArea {
+        mouse-cursor: grab;
+        // Moved far enough to be a drag, not a click's wobble.
+        property <bool> far;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                self.far = false;
+            }
+            if (event.kind == PointerEventKind.up && self.far) {
+                self.far = false;
+                root.released(root.absolute-position.x + self.mouse-x, root.absolute-position.y + self.mouse-y);
+            }
+        }
+        moved => {
+            if (self.pressed && !self.far
+                    && (Math.abs(self.mouse-x - self.pressed-x) > 3px || Math.abs(self.mouse-y - self.pressed-y) > 3px)) {
+                self.far = true;
+                root.dragged-out(root.absolute-position.x + self.mouse-x - self.pressed-x,
+                    root.absolute-position.y + self.mouse-y - self.pressed-y);
+            } else if (self.pressed && self.far) {
+                root.dragged-to(root.absolute-position.x + self.mouse-x - self.pressed-x,
+                    root.absolute-position.y + self.mouse-y - self.pressed-y);
+            }
+        }
+    }
+}
+
+// A palette category: its color and name, to jump to its blocks.
+component CategoryButton inherits Rectangle {
+    in property <string> text;
+    in property <color> dot;
+    callback clicked();
+    height: 52px;
+    background: touch.has-hover ? #FFFFFF10 : transparent;
+    VerticalLayout {
+        alignment: center;
+        spacing: 4px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 9px;
+                background: root.dot;
+                border-width: 1px;
+                border-color: root.dot.darker(0.25);
+            }
+        }
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: 10px;
+            horizontal-alignment: center;
+        }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component MacrosView inherits Rectangle {
+    // The sidebars' widths.
+    property <length> list-width: 220px;
+    property <length> palette-width: 280px;
+    // Grid spacing, in canvas units (the dot image's size).
+    property <length> grid: 24px;
+    background: Theme.background;
+    clip: true;
+
+    // Zooms to `zoom` (kept between 25% and 300%), keeping the canvas point
+    // under (`center-x`, `center-y`) (view coordinates) in place.
+    function zoom-to(zoom: float, center-x: length, center-y: length) {
+        let kept = Math.max(0.25, Math.min(3, zoom));
+        Macros.pan-x = center-x - (center-x - Macros.pan-x) * kept / Macros.zoom;
+        Macros.pan-y = center-y - (center-y - Macros.pan-y) * kept / Macros.zoom;
+        Macros.zoom = kept;
+    }
+    // Whether a window x is over the palette (dropping there deletes).
+    function over-palette(window-x: length) -> bool {
+        return window-x - root.absolute-position.x > root.width - root.palette-width;
+    }
+    // A window position as a canvas position (canvas units).
+    function canvas-x(window-x: length) -> float {
+        return (window-x - root.absolute-position.x - Macros.pan-x) / Macros.zoom / 1px;
+    }
+    function canvas-y(window-y: length) -> float {
+        return (window-y - root.absolute-position.y - Macros.pan-y) / Macros.zoom / 1px;
+    }
+
+    // ----- the canvas: pinch to zoom, drag or scroll to pan -----
+    ScaleRotateGestureHandler {
+        property <float> start-zoom;
+        started => { self.start-zoom = Macros.zoom; }
+        updated => { root.zoom-to(self.start-zoom * self.scale, self.center.x, self.center.y); }
+        TouchArea {
+            mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.default;
+            property <length> last-x;
+            property <length> last-y;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.last-x = self.mouse-x;
+                    self.last-y = self.mouse-y;
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    Macros.pan-x += self.mouse-x - self.last-x;
+                    Macros.pan-y += self.mouse-y - self.last-y;
+                    self.last-x = self.mouse-x;
+                    self.last-y = self.mouse-y;
+                }
+            }
+            // ⌘-scroll (Ctrl-scroll) zooms around the pointer; scrolling pans.
+            scroll-event(event) => {
+                if (event.modifiers.control) {
+                    root.zoom-to(Macros.zoom * (1 + event.delta-y / 400px), self.mouse-x, self.mouse-y);
+                } else {
+                    Macros.pan-x += event.delta-x;
+                    Macros.pan-y += event.delta-y;
+                }
+                return accept;
+            }
+        }
+    }
+
+    // Everything on the canvas, in canvas units, zoomed as one: the dots,
+    // the blocks and their clicks scale together.
+    layer := Rectangle {
+        x: Macros.pan-x;
+        y: Macros.pan-y;
+        width: 0px;
+        height: 0px;
+        transform-scale: Macros.zoom;
+        transform-origin: { x: 0px, y: 0px };
+
+        // The dotted grid: one tiled image covering what is in view.
+        Image {
+            x: Math.floor(-Macros.pan-x / Macros.zoom / root.grid) * root.grid;
+            y: Math.floor(-Macros.pan-y / Macros.zoom / root.grid) * root.grid;
+            width: root.width / Macros.zoom + 2 * root.grid;
+            height: root.height / Macros.zoom + 2 * root.grid;
+            source: @image-url("images/grid-dot.svg");
+            horizontal-tiling: repeat;
+            vertical-tiling: repeat;
+            colorize: #FFFFFF2E;
+        }
+
+        // Every block, by id, so the one being dragged keeps the mouse. A
+        // dragged block is drawn again on top (below), so it shows over
+        // the others.
+        for block[id] in Macros.blocks: Rectangle {
+            x: block.x * 1px;
+            y: block.y * 1px;
+            width: shape.width;
+            height: shape.height;
+            visible: block.shown;
+            shape := BlockShape {
+                kind: block.kind;
+                opacity: block.dragged ? 0 : 1;
+            }
+            TouchArea {
+                enabled: block.shown;
+                mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+                property <bool> far;
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down) {
+                        self.far = false;
+                    }
+                    if (event.kind == PointerEventKind.up && self.far) {
+                        self.far = false;
+                        // Where the pointer is on screen: over the palette?
+                        Macros.drop(root.over-palette(root.absolute-position.x + Macros.pan-x
+                            + (block.x * 1px + self.mouse-x) * Macros.zoom));
+                    }
+                }
+                // The block follows the mouse, so the distance from where it
+                // was pressed is the step to move (in canvas units: the
+                // layer is zoomed).
+                moved => {
+                    if (self.pressed && !self.far
+                            && (Math.abs(self.mouse-x - self.pressed-x) > 3px || Math.abs(self.mouse-y - self.pressed-y) > 3px)) {
+                        self.far = true;
+                        Macros.drag-start(id);
+                    }
+                    if (self.pressed && self.far) {
+                        Macros.drag-to(block.x + (self.mouse-x - self.pressed-x) / 1px,
+                            block.y + (self.mouse-y - self.pressed-y) / 1px);
+                    }
+                }
+            }
+        }
+
+        // Where the dragged blocks would snap on.
+        if Macros.ghost-shown: BlockShape {
+            x: Macros.ghost-x * 1px;
+            y: Macros.ghost-y * 1px;
+            kind: Macros.ghost-kind;
+            ghost: true;
+        }
+
+        // The dragged blocks, over everything else.
+        for block in Macros.blocks: Rectangle {
+            if block.dragged && block.shown: BlockShape {
+                x: block.x * 1px;
+                y: block.y * 1px;
+                kind: block.kind;
+            }
+        }
+    }
+
+    // ----- zoom buttons (bottom right of the canvas) -----
+    VerticalLayout {
+        x: root.width - root.palette-width - self.width - 16px;
+        y: root.height - self.height - 16px;
+        spacing: 6px;
+        for button in [
+            { icon: "+", tip: "Zoom In" },
+            { icon: "−", tip: "Zoom Out" },
+            { icon: "=", tip: "Actual Size" },
+        ]: Rectangle {
+            width: 34px;
+            height: 34px;
+            border-radius: 17px;
+            background: Theme.surface.with-alpha(0.85);
+            border-width: 1px;
+            border-color: Theme.line;
+            IconButton {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                icon: button.icon;
+                tooltip: button.tip;
+                clicked => {
+                    // Around the middle of the canvas between the sidebars.
+                    let middle-x = (root.list-width + root.width - root.palette-width) / 2;
+                    if (button.icon == "+") {
+                        root.zoom-to(Macros.zoom * 1.25, middle-x, root.height / 2);
+                    } else if (button.icon == "=") {
+                        root.zoom-to(1, middle-x, root.height / 2);
+                    } else {
+                        root.zoom-to(Macros.zoom / 1.25, middle-x, root.height / 2);
+                    }
+                }
+            }
+        }
+    }
+
+    // ----- macro list (left, see-through) -----
+    Rectangle {
+        x: 0;
+        width: root.list-width;
+        height: root.height;
+        background: Theme.surface.with-alpha(0.82);
+        Rectangle {
+            x: parent.width - 1px;
+            width: 1px;
+            background: Theme.line;
+        }
+        // Swallows clicks, so they don't pan the canvas underneath.
+        TouchArea {}
+        VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            alignment: start;
+            SectionTitle { text: "MACROS"; }
+            SidebarEntry {
+                text: "Untitled Macro";
+                active: true;
+            }
+        }
+    }
+
+    // ----- block palette (right, see-through) -----
+    Rectangle {
+        x: root.width - root.palette-width;
+        width: root.palette-width;
+        height: root.height;
+        background: Theme.surface.with-alpha(0.82);
+        Rectangle {
+            width: 1px;
+            x: 0;
+            background: Theme.line;
+        }
+        TouchArea {}
+        HorizontalLayout {
+            // Categories, to jump to their blocks.
+            VerticalLayout {
+                width: 64px;
+                alignment: start;
+                padding-top: 8px;
+                CategoryButton {
+                    text: "Events";
+                    dot: Macros.color(0);
+                    clicked => { blocks.viewport-y = -events.y; }
+                }
+                CategoryButton {
+                    text: "Slides";
+                    dot: Macros.color(1);
+                    clicked => { blocks.viewport-y = -slides.y; }
+                }
+                CategoryButton {
+                    text: "Output";
+                    dot: Macros.color(3);
+                    clicked => { blocks.viewport-y = -output.y; }
+                }
+                CategoryButton {
+                    text: "Control";
+                    dot: Macros.color(5);
+                    clicked => { blocks.viewport-y = -control.y; }
+                }
+            }
+            Rectangle { width: 1px; background: Theme.line; }
+            // The blocks. Scrolled with the wheel only: a drag takes a block.
+            blocks := Flickable {
+                interactive: false;
+                viewport-height: list.preferred-height;
+                list := VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    alignment: start;
+                    events := SectionTitle { text: "EVENTS"; }
+                    PaletteBlock {
+                        kind: 0;
+                        dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
+                        dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
+                        released(x, y) => { Macros.drop(root.over-palette(x)); }
+                    }
+                    slides := SectionTitle { text: "SLIDES"; }
+                    for kind in [1, 2]: PaletteBlock {
+                        kind: kind;
+                        dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
+                        dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
+                        released(x, y) => { Macros.drop(root.over-palette(x)); }
+                    }
+                    output := SectionTitle { text: "OUTPUT"; }
+                    for kind in [3, 4]: PaletteBlock {
+                        kind: kind;
+                        dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
+                        dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
+                        released(x, y) => { Macros.drop(root.over-palette(x)); }
+                    }
+                    control := SectionTitle { text: "CONTROL"; }
+                    PaletteBlock {
+                        kind: 5;
+                        dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
+                        dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
+                        released(x, y) => { Macros.drop(root.over-palette(x)); }
+                    }
+                }
+            }
+        }
+    }
+}

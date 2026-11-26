@@ -474,6 +474,14 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 
 *To be designed with the owner at the start of the phase: what a macro can do, how one is made and triggered (buttons, keys, from slides), and how macros go through the protocol so future remotes can trigger them too.*
 
+**Decided with the owner:** users build their own macros, small "app shortcuts" like Apple Shortcuts, by snapping blocks together as on Scratch (scratch.mit.edu).
+
+**Steps**
+1. **The Macros tab** — built (ADR-0064), being tried by the owner: a new tab between Overlays and Settings (⌘4; Settings is now ⌘5).
+   - A dotted grid fills the tab. Drag or scroll to pan; pinch, ⌘-scroll or the +/−/= buttons to zoom.
+   - The macro list (left) and the block palette (right) float over the grid, slightly see-through.
+   - Sample blocks in Scratch's shapes and colors can be dragged onto the grid, snapped into stacks (hat blocks on top), pulled apart, and dropped on the palette to delete them. Nothing runs or is saved yet.
+
 **Done when**
 - [ ] Criteria agreed with the owner at the start of the phase
 - [ ] Tagged `v0.11.0`

@@ -22,6 +22,7 @@ pub use editor::{ColorTarget, Reorder};
 pub use playlist::SlideAction;
 mod designs;
 mod library;
+mod macros;
 mod playback;
 mod playlist;
 mod powerpoint;
@@ -109,6 +110,8 @@ pub struct Controller {
     autosaving: bool,
     /// The Reflow tab (ADR-0059).
     reflow: reflow::ReflowState,
+    /// The Macros tab's block canvas (ADR-0064).
+    macros: macros::MacrosState,
     /// Settings → Audio's dropdowns as last shown (ADR-0046).
     audio_choices: audio::AudioChoices,
     /// The open Playback window (ADR-0042).
@@ -204,6 +207,7 @@ impl Controller {
             playback: None,
             audio_choices: audio::AudioChoices::default(),
             reflow: reflow::ReflowState::default(),
+            macros: macros::MacrosState::default(),
             autosave_timer: slint::Timer::default(),
             autosaving: false,
             playback_serial: 0,

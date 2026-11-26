@@ -23,8 +23,9 @@ import { LabelField, NumberField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData, GuideLine } from "editor.slint";
 import { PlaybackWindow, SkipData } from "playback.slint";
+import { MacrosView, Macros, MacroBlock } from "macros.slint";
 
-export { ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
+export { Macros, MacroBlock, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
 
 export struct DisplayData {
     label: string,
@@ -537,9 +538,16 @@ export component AppWindow inherits Window {
                 shortcut: @keys(Control + "3");
                 activated => { root.current-tab = 2; }
             }
+            // Macros comes before Settings, as the tabs do (Settings
+            // keeps its tab number 3; Macros is 4).
+            MenuItem {
+                title: "Macros";
+                shortcut: @keys(Control + "4");
+                activated => { root.current-tab = 4; }
+            }
             MenuItem {
                 title: "Settings";
-                shortcut: @keys(Control + "4");
+                shortcut: @keys(Control + "5");
                 activated => { root.current-tab = 3; }
             }
             MenuSeparator {}
@@ -669,6 +677,12 @@ export component AppWindow inherits Window {
                         text: "Overlays";
                         active: root.current-tab == 2;
                         clicked => { root.current-tab = 2; }
+                    }
+                    TabButton {
+                        width: 104px;
+                        text: "Macros";
+                        active: root.current-tab == 4;
+                        clicked => { root.current-tab = 4; }
                     }
                     TabButton {
                         width: 104px;
@@ -1111,6 +1125,9 @@ export component AppWindow inherits Window {
             if root.current-tab == 2: SlideEditor {
                 overlays-mode: true;
             }
+
+            // ----- Macros (Phase 11, ADR-0064) -----
+            if root.current-tab == 4: MacrosView { }
 
             // ----- Settings -----
             if root.current-tab == 3: HorizontalLayout {
