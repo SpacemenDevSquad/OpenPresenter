@@ -499,6 +499,56 @@ impl TextBox {
         self.text = text;
     }
 
+    /// Splits the box at byte `at` (Reflow's Insert Slide Break, ADR-0059):
+    /// this box keeps the text before it and returns a copy with the text
+    /// after it. Styled parts go with their text. `at` past the end (or not
+    /// on a character boundary) is moved back to the nearest boundary.
+    pub fn split_off(&mut self, at: usize) -> TextBox {
+        let mut at = at.min(self.text.len());
+        while !self.text.is_char_boundary(at) {
+            at -= 1;
+        }
+        let mut after = self.clone();
+        after.text = self.text[at..].to_string();
+        after.spans = self
+            .spans
+            .iter()
+            .filter(|span| span.end > at)
+            .map(|span| TextSpan {
+                start: span.start.saturating_sub(at),
+                end: span.end - at,
+                ..span.clone()
+            })
+            .collect();
+        self.text.truncate(at);
+        self.spans.retain(|span| span.start < at);
+        for span in &mut self.spans {
+            span.end = span.end.min(at);
+        }
+        after
+    }
+
+    /// Adds `other`'s text (with its styled parts) after this box's, on a
+    /// new line (Reflow joining two slides, ADR-0059). Nothing is added
+    /// for an empty `other`; an empty box simply takes its text.
+    pub fn append(&mut self, other: &TextBox) {
+        if other.text.is_empty() {
+            return;
+        }
+        let shift = if self.text.is_empty() {
+            0
+        } else {
+            self.text.push('\n');
+            self.text.len()
+        };
+        self.text.push_str(&other.text);
+        self.spans.extend(other.spans.iter().map(|span| TextSpan {
+            start: span.start + shift,
+            end: span.end + shift,
+            ..span.clone()
+        }));
+    }
+
     /// Clears one setting from every span (the toolbar restyles the whole
     /// box), dropping spans that no longer change anything.
     pub fn clear_spans(&mut self, clear: impl Fn(&mut TextSpan)) {
@@ -1733,6 +1783,60 @@ impl Slide {
         })
     }
 
+    /// Splits the slide in two at byte `at` of its text box `element`
+    /// (Reflow's Insert Slide Break, ADR-0059). This slide keeps the text
+    /// before it; the returned slide looks the same (background, other
+    /// elements, styles) with the text after it, no section label and not
+    /// disabled. The slide's other text boxes keep their text on both. A
+    /// line break at the split goes (splitting between lines). `None` if
+    /// `element` isn't a text box.
+    pub fn split_at(&mut self, element: usize, at: usize) -> Option<Slide> {
+        let Some(Element::Text(text_box)) = self.elements.get_mut(element) else {
+            return None;
+        };
+        let mut after = text_box.split_off(at);
+        // Split between lines: the line break at the split goes.
+        if let Some(trimmed) = text_box.text.strip_suffix('\n') {
+            let trimmed = trimmed.to_string();
+            text_box.set_text(trimmed);
+        } else if let Some(trimmed) = after.text.strip_prefix('\n') {
+            let trimmed = trimmed.to_string();
+            after.set_text(trimmed);
+        }
+        let mut next = self.clone();
+        next.elements[element] = Element::Text(after);
+        next.label = None;
+        next.disabled = false;
+        Some(next)
+    }
+
+    /// Joins `next` onto this slide (Reflow's Backspace at the start of a
+    /// slide, ADR-0059): each of its text boxes' text goes, on a new line,
+    /// into this slide's text box in the same place among the text boxes;
+    /// text of boxes this slide doesn't have goes into its last text box.
+    /// The rest of `next` (its look) is dropped. A slide without text boxes
+    /// takes `next`'s whole text into nothing: it returns false then, and
+    /// nothing changes.
+    pub fn merge(&mut self, next: &Slide) -> bool {
+        let indices: Vec<usize> = self
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, element)| matches!(element, Element::Text(_)))
+            .map(|(index, _)| index)
+            .collect();
+        let Some(&last) = indices.last() else {
+            return next.text_boxes().all(|text_box| text_box.text.is_empty());
+        };
+        for (position, incoming) in next.text_boxes().enumerate() {
+            let target = indices.get(position).copied().unwrap_or(last);
+            if let Some(Element::Text(text_box)) = self.elements.get_mut(target) {
+                text_box.append(incoming);
+            }
+        }
+        true
+    }
+
     /// All the slide's text, box after box, separated by line breaks. Used
     /// for search and for labels where there is no image yet.
     pub fn text(&self) -> String {
@@ -2215,6 +2319,84 @@ pub fn slides_from_text(text: &str, size: SlideSize) -> Vec<Slide> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn bold(start: usize, end: usize) -> TextSpan {
+        TextSpan {
+            start,
+            end,
+            weight: Some(700),
+            ..TextSpan::default()
+        }
+    }
+
+    #[test]
+    fn a_text_box_splits_and_joins_with_its_styling() {
+        let size = SlideSize::default();
+        let mut text_box = TextBox::filling(size, "Amazing grace\nHow sweet");
+        // "grace" and "How" are bold.
+        text_box.spans = vec![bold(8, 13), bold(14, 17)];
+        let after = text_box.clone().split_off(14);
+        let mut before = text_box.clone();
+        before.split_off(14);
+        assert_eq!(before.text, "Amazing grace\n");
+        assert_eq!(before.spans, [bold(8, 13)]);
+        assert_eq!(after.text, "How sweet");
+        assert_eq!(after.spans, [bold(0, 3)]);
+        // A split inside a styled part splits it too.
+        let mut middle = text_box.clone();
+        let rest = middle.split_off(10);
+        assert_eq!(middle.spans, [bold(8, 10)]);
+        assert_eq!(rest.spans[0], bold(0, 3));
+        // Joined again, on a new line.
+        let mut joined = TextBox::filling(size, "Amazing grace");
+        joined.spans = vec![bold(8, 13)];
+        joined.append(&after);
+        assert_eq!(joined.text, "Amazing grace\nHow sweet");
+        assert_eq!(joined.spans, [bold(8, 13), bold(14, 17)]);
+        // Past the end, or inside a character: the nearest boundary.
+        let mut accented = TextBox::filling(size, "é");
+        assert_eq!(accented.split_off(1).text, "é");
+        assert_eq!(accented.text, "");
+    }
+
+    #[test]
+    fn a_slide_splits_and_merges_keeping_its_look() {
+        let size = SlideSize::default();
+        let mut slide = Slide::from_text("One\nTwo", size);
+        slide.label = Some(SlideLabel {
+            name: "Verse 1".into(),
+            color: Color::WHITE,
+        });
+        slide
+            .elements
+            .insert(0, Element::Rectangle(Rectangle::new_on(size)));
+        let next = slide.split_at(1, 4).expect("a text box");
+        assert_eq!(slide.text(), "One");
+        assert_eq!(next.text(), "Two");
+        assert_eq!(next.elements.len(), 2, "the same look");
+        assert!(next.label.is_none(), "the section carries on");
+        assert!(slide.split_at(0, 0).is_none(), "not a text box");
+        // At the end of a line (before its break): the break goes too.
+        let mut lines = Slide::from_text("One\nTwo", size);
+        let rest = lines.split_at(0, 3).expect("a text box");
+        assert_eq!((lines.text(), rest.text()), ("One".into(), "Two".into()));
+        // Merged back.
+        let mut first = Slide::from_text("One", size);
+        assert!(first.merge(&next));
+        assert_eq!(first.text(), "One\nTwo");
+        // Extra boxes of the next slide go into the last one.
+        let mut two_boxes = Slide::from_text("A", size);
+        two_boxes
+            .elements
+            .push(Element::Text(TextBox::filling(size, "B")));
+        let mut one_box = Slide::from_text("X", size);
+        assert!(one_box.merge(&two_boxes));
+        assert_eq!(one_box.text(), "X\nA\nB");
+        // Nothing to put text into: no merge.
+        let mut blank = Slide::default();
+        assert!(!blank.merge(&Slide::from_text("Lost", size)));
+        assert!(blank.merge(&Slide::default()));
+    }
 
     /// A theme with a picture-like rectangle and an import box (the
     /// second element) holding `lines` lines.
