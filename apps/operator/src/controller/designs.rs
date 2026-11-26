@@ -643,13 +643,14 @@ impl Controller {
             name: name.into(),
             checked,
         };
+        let all = vec![row("Select All", kinds == model::HiddenKinds::ALL)];
         let rows = vec![
-            row("Select All", kinds == model::HiddenKinds::ALL),
             row("Text boxes", kinds.text),
             row("Shapes", kinds.shapes),
             row("Images", kinds.images),
             row("Videos", kinds.videos),
         ];
+        editor.set_design_hide_all(slint::ModelRc::new(slint::VecModel::from(all)));
         editor.set_design_hidden_kinds(slint::ModelRc::new(slint::VecModel::from(rows)));
         let fade_ms = design.and_then(|design| design.fade_ms);
         editor.set_design_fade_override(fade_ms.is_some());

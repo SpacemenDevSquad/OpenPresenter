@@ -172,8 +172,10 @@ export global Editor {
     in-out property <bool> design-hide-slide;
     callback set-design-hide-slide(bool);
     // With Hide slide content: which kinds of the slide's elements are
-    // left out ("Select All" first; ADR-0072). Row `index` was ticked or
-    // unticked.
+    // left out (ADR-0072), and "Select All" (a list of one, made new each
+    // time so its box shows what is saved). Row 0 ("Select All") or 1 to
+    // 4 (the kinds) was ticked or unticked.
+    in property <[KindRow]> design-hide-all;
     in property <[KindRow]> design-hidden-kinds;
     callback set-design-hidden-kind(int, bool);
     // A screen's own fade time, in seconds (ADR-0036).
@@ -1929,8 +1931,9 @@ export component SlideEditor inherits Rectangle {
                                     }
                                 }
                                 // Screens only (ADR-0035).
-                                if Editor.overlay-section == 2: FieldRow {
-                                    label: "";
+                                // On the left edge, lined up with the labels.
+                                if Editor.overlay-section == 2: HorizontalLayout {
+                                    alignment: start;
                                     CheckBox {
                                         text: "Hide slide content";
                                         checked <=> Editor.design-hide-slide;
@@ -1940,25 +1943,43 @@ export component SlideEditor inherits Rectangle {
                                 // Which kinds of the slide's elements are left
                                 // out (ADR-0072), in a box of its own height.
                                 if Editor.overlay-section == 2 && Editor.design-hide-slide: Rectangle {
-                                    height: 150px;
+                                    height: 170px;
                                     border-width: 1px;
                                     border-color: Theme.line;
                                     border-radius: 6px;
-                                    ScrollView {
-                                        VerticalLayout {
-                                            padding: 8px;
-                                            spacing: 4px;
+                                    VerticalLayout {
+                                        // "Select All" stays at the top while the
+                                        // kinds scroll under it.
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 10px;
+                                            padding-top: 8px;
+                                            padding-bottom: 8px;
                                             alignment: start;
-                                            for kind[index] in Editor.design-hidden-kinds: CheckBox {
-                                                text: kind.name;
-                                                checked: kind.checked;
-                                                toggled => { Editor.set-design-hidden-kind(index, self.checked); }
+                                            for all in Editor.design-hide-all: CheckBox {
+                                                text: all.name;
+                                                checked: all.checked;
+                                                toggled => { Editor.set-design-hidden-kind(0, self.checked); }
+                                            }
+                                        }
+                                        Rectangle { height: 1px; background: Theme.line; }
+                                        ScrollView {
+                                            vertical-stretch: 1;
+                                            VerticalLayout {
+                                                padding: 10px;
+                                                spacing: 12px;
+                                                alignment: start;
+                                                for kind[index] in Editor.design-hidden-kinds: CheckBox {
+                                                    text: kind.name;
+                                                    checked: kind.checked;
+                                                    toggled => { Editor.set-design-hidden-kind(index + 1, self.checked); }
+                                                }
                                             }
                                         }
                                     }
                                 }
-                                if Editor.overlay-section == 2: FieldRow {
-                                    label: "";
+                                if Editor.overlay-section == 2: HorizontalLayout {
+                                    alignment: start;
                                     CheckBox {
                                         text: "Override fade time";
                                         checked <=> Editor.design-fade-override;
