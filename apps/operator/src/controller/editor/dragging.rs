@@ -144,6 +144,51 @@ impl Edges {
     }
 }
 
+/// Where a turned element's box goes (`x`, `y`) at its new `width` and
+/// `height`, while a handle moving `edges` resizes it (ADR-0060). The
+/// handle works along the element's own sides, so the side or corner
+/// opposite it must stay where it was on screen when the drag started
+/// (`start`): measured from the start, nothing drifts during a drag. Not
+/// turned, this is the usual "the opposite edge stays put".
+pub(super) fn turned_resize_origin(
+    start: Frame,
+    width: i32,
+    height: i32,
+    edges: Edges,
+) -> (i32, i32) {
+    // The point that stays, from the center along the element's own axes:
+    // the side opposite a moving one (the middle if neither moves).
+    let anchor = |low: bool, high: bool, size: f64| match (low, high) {
+        (true, false) => size / 2.0,
+        (false, true) => -size / 2.0,
+        _ => 0.0,
+    };
+    let (start_width, start_height) = (f64::from(start.width), f64::from(start.height));
+    let (width, height) = (f64::from(width), f64::from(height));
+    let radians = f64::from(start.rotation).to_radians();
+    let (sin, cos) = (radians.sin(), radians.cos());
+    // Turned clockwise on screen (y points down).
+    let turn = |(x, y): (f64, f64)| (x * cos - y * sin, x * sin + y * cos);
+    let center = (
+        f64::from(start.x) + start_width / 2.0,
+        f64::from(start.y) + start_height / 2.0,
+    );
+    let start_anchor = turn((
+        anchor(edges.left, edges.right, start_width),
+        anchor(edges.top, edges.bottom, start_height),
+    ));
+    let fixed = (center.0 + start_anchor.0, center.1 + start_anchor.1);
+    let new_anchor = turn((
+        anchor(edges.left, edges.right, width),
+        anchor(edges.top, edges.bottom, height),
+    ));
+    let new_center = (fixed.0 - new_anchor.0, fixed.1 - new_anchor.1);
+    (
+        (new_center.0 - width / 2.0).round() as i32,
+        (new_center.1 - height / 2.0).round() as i32,
+    )
+}
+
 /// A frame resized by a handle so it keeps the shape `start` had when the
 /// drag started.
 ///
@@ -209,10 +254,46 @@ mod tests {
         y: 100,
         width: 400,
         height: 200,
+        rotation: 0,
     };
 
     fn edges(bits: i32) -> Edges {
         Edges::from_bits(bits)
+    }
+
+    #[test]
+    fn upright_the_opposite_edge_stays() {
+        // Right edge dragged 100 wider: the left stays.
+        assert_eq!(turned_resize_origin(START, 500, 200, edges(2)), (100, 100));
+        // Left edge: the right stays (at 500).
+        assert_eq!(turned_resize_origin(START, 500, 200, edges(1)), (0, 100));
+        // Top-left corner: the bottom-right stays.
+        assert_eq!(turned_resize_origin(START, 500, 300, edges(1 | 4)), (0, 0));
+    }
+
+    #[test]
+    fn turned_the_opposite_side_stays_on_screen() {
+        // A 400 x 200 box turned a quarter, centered at (300, 200): on
+        // screen it is 200 wide and 400 tall, and its own right side faces
+        // down. Dragging that side 100 further keeps its left side (now
+        // facing up, at y 0) in place: the box grows downwards.
+        let turned = Frame {
+            rotation: 90,
+            ..START
+        };
+        let (x, y) = turned_resize_origin(turned, 500, 200, edges(2));
+        let center = (x as f64 + 250.0, y as f64 + 100.0);
+        assert_eq!(center, (300.0, 250.0), "the center moves down half of 100");
+        let bounds = Frame {
+            x,
+            y,
+            width: 500,
+            height: 200,
+            rotation: 90,
+        }
+        .bounds();
+        assert_eq!(bounds.y, 0, "its top on screen stays");
+        assert_eq!(bounds.height, 500);
     }
 
     #[test]
@@ -242,6 +323,7 @@ mod tests {
             y: first.1,
             width: first.2 as u32,
             height: first.3 as u32,
+            rotation: 0,
         };
         // Same mouse position: the right edge still at 700 (width 600); the
         // bottom handle now 80 px below the mouse.

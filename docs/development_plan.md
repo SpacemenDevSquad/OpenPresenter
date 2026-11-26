@@ -14,9 +14,9 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 10 — Reflow editor**
+## Current phase: **Phase 11 — Macros**
 
-Phase 9 is done (`v0.9.0`). Phase 10 is designed with the owner before any code.
+Phase 10 is done (`v0.10.0`). Phase 11 is designed with the owner before any code.
 
 ---
 
@@ -428,15 +428,41 @@ The steps were refined with the owner as they came. The "Built (…), being trie
 
 ---
 
-## Phase 10 — Reflow editor
+## Phase 10 — Reflow editor and snapping
 
-**Goal:** Edit a whole deck's text in one place (the sidebar's **Reflow** tab, a placeholder since Phase 4).
+**Goal:** Line elements up quickly in the slide editor, and edit a whole deck's text in one place (the sidebar's **Reflow** tab, a placeholder since Phase 4).
 
-*To be designed with the owner at the start of the phase: how it looks, how text maps to slides and text boxes, and how it relates to slide labels and sections (Phase 5).*
+*Snapping was added by the owner at the start of the phase. **Done**: every step below was built and tried by the owner on macOS (ADR-0058 to ADR-0063).*
+
+**Steps**
+1. **Snapping in the slide editor** — done (ADR-0058); decided with the owner, as in Keynote and PowerPoint:
+   - While **moving** elements, their edges and centers snap to the **slide's edges**, the **slide's center lines** (across and down), and **other elements' edges and centers**, once within a few screen pixels.
+   - **Resizing** snaps the edge being dragged to the same targets.
+   - **Holding ⌘** (Ctrl on Windows and Linux) while dragging turns snapping off, for fine positioning.
+   - **Guide lines** in the logo's violet show what an element snapped to, while dragging: across the slide for the slide's edges and centers, between the elements for another element.
+   - Works the same in the Edit tab and the Overlays tab (props, themes, screens).
+   - The **arrow keys** fine-tune: the selected elements move 2 slide pixels a press, without snapping.
+2. **The Reflow editor** — done (ADR-0059); decided with the owner: fix typos and change words without changing how anything looks.
+   - Shows **every slide the grid shows** (the playlist or an opened library deck), with each deck's title above its slides, and each slide's number, section label and section color.
+   - **Every text box** of a slide is its own field. Typing changes only the text; the box keeps its look.
+   - Edits **apply as you type** (a moment after typing stops), so the grid and a live slide follow.
+   - **Insert Slide Break** (or ⌘Enter) splits a slide at the cursor into two that look the same. **Backspace** at the very start of any of a slide's fields joins it onto the slide before (in the same deck); text boxes the split copied aren't doubled.
+   - **⌘Z** in a field undoes the last change to the slides (typing, a split or a join) and keeps the cursor there, so it can be pressed again and again. Changes made in the Edit tab show in Reflow at once.
+
+*Added by the owner during the phase:*
+- Deleting slides, elements and skips takes **⌘Delete** (the **Delete** key on Windows and Linux), so a stray Backspace deletes nothing. Backspace still deletes text.
+- **Rotating elements** (ADR-0060):
+  - every element but sounds can be turned;
+  - drag the handle above it (Shift steps by 15°; it snaps to right angles when close);
+  - or type an angle in the inspector;
+  - turned elements turn on screen too, videos included.
+- **Triangles, stars and hearts** (ADR-0061). The **+ Add Element** menu names its groups, **Content** then **Shapes**, and each entry starts with "Add".
+- **The slide's element list** above **+ Add Element** (ADR-0062): every element, front first, in a box that scrolls. A click selects one (⌘/Shift-click for several), and a drag moves it in front of or behind the others. Each row has an **eye**: shut, the element is hidden: drawn nowhere and never played, and it can't be selected or moved (ADR-0063).
 
 **Done when**
-- [ ] Criteria agreed with the owner at the start of the phase
-- [ ] Tagged `v0.10.0`
+- [x] Moving and resizing elements snap to the slide's edges and centers and to other elements' edges and centers, with guide lines, and ⌘ turns it off (tried by the owner on macOS)
+- [x] The Reflow tab edits every shown slide's text in place, keeping each box's look, with slide breaks and joins (tried by the owner on macOS)
+- [x] Tagged `v0.10.0` (pre-release, tagged by the owner when this phase is merged)
 
 ---
 

@@ -350,11 +350,12 @@ export component PlaybackWindow inherits Window {
         triggered => { root.tick(); }
     }
 
-    // Delete (or Backspace) removes the selected skip, unless a time is
+    // ⌘Delete (Delete on Windows and Linux) removes the selected skip, unless a time is
     // being typed.
     keys := FocusScope {
         key-pressed(event) => {
-            if ((event.text == Key.Delete || event.text == Key.Backspace) && root.selected-skip >= 0) {
+            // ⌘Delete on macOS, the Delete key elsewhere.
+            if ((event.text == Key.Delete || (event.modifiers.control && event.text == Key.Backspace)) && root.selected-skip >= 0) {
                 root.remove-skip();
                 return accept;
             }

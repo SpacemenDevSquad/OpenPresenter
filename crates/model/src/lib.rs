@@ -162,6 +162,10 @@ impl Color {
 
 /// Where an element sits on its slide, in slide pixels from the slide's
 /// top-left corner. An element may reach past the slide's edges.
+///
+/// A turned element (`rotation`, Phase 10, ADR-0060) is this box turned
+/// about its center: `x`, `y`, `width` and `height` are the box before
+/// turning.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Frame {
     /// Left edge.
@@ -172,6 +176,10 @@ pub struct Frame {
     pub width: u32,
     /// Height (at least 1).
     pub height: u32,
+    /// How far the element is turned clockwise about its center, in whole
+    /// degrees (0 to 359). Sounds are never turned.
+    #[serde(default)]
+    pub rotation: i32,
 }
 
 impl Frame {
@@ -182,18 +190,52 @@ impl Frame {
             y: (i64::from(size.height) - i64::from(height)) as i32 / 2,
             width: width.max(1),
             height: height.max(1),
+            rotation: 0,
         }
     }
 
-    /// The frame stretched by `scale_x` and `scale_y`.
+    /// The frame stretched by `scale_x` and `scale_y` (still turned as far).
     fn scaled(self, scale_x: f64, scale_y: f64) -> Self {
         Self {
             x: (f64::from(self.x) * scale_x).round() as i32,
             y: (f64::from(self.y) * scale_y).round() as i32,
             width: ((f64::from(self.width) * scale_x).round() as u32).max(1),
             height: ((f64::from(self.height) * scale_y).round() as u32).max(1),
+            rotation: self.rotation,
         }
     }
+
+    /// Whether the element is turned.
+    pub fn is_rotated(&self) -> bool {
+        self.rotation.rem_euclid(360) != 0
+    }
+
+    /// The upright box around the turned frame (itself when not turned),
+    /// for snapping and for selecting with a dragged box.
+    pub fn bounds(&self) -> Frame {
+        if !self.is_rotated() {
+            return *self;
+        }
+        let radians = f64::from(self.rotation).to_radians();
+        let (sin, cos) = (radians.sin().abs(), radians.cos().abs());
+        let (width, height) = (f64::from(self.width), f64::from(self.height));
+        let bounds_width = width * cos + height * sin;
+        let bounds_height = width * sin + height * cos;
+        let center_x = f64::from(self.x) + width / 2.0;
+        let center_y = f64::from(self.y) + height / 2.0;
+        Frame {
+            x: (center_x - bounds_width / 2.0).round() as i32,
+            y: (center_y - bounds_height / 2.0).round() as i32,
+            width: (bounds_width.round() as u32).max(1),
+            height: (bounds_height.round() as u32).max(1),
+            rotation: 0,
+        }
+    }
+}
+
+/// `degrees` as a turn between 0 and 359.
+pub fn normalized_rotation(degrees: i32) -> i32 {
+    degrees.rem_euclid(360)
 }
 
 /// How the lines of a text box line up across it.
@@ -372,6 +414,10 @@ pub struct TextBox {
     /// for none.
     #[serde(default)]
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 /// Which slide's text a screen's text box shows (ADR-0035): all the text
@@ -409,6 +455,7 @@ impl TextBox {
                 y: margin_y as i32,
                 width: size.width.saturating_sub(2 * margin_x).max(1),
                 height: size.height.saturating_sub(2 * margin_y).max(1),
+                rotation: 0,
             },
             text: text.into(),
             style: TextStyle::default_for(size),
@@ -421,6 +468,7 @@ impl TextBox {
             import_lines: None,
             text_source: None,
             class: String::new(),
+            hidden: false,
         }
     }
 
@@ -497,6 +545,56 @@ impl TextBox {
         }
         self.spans.retain(|span| span.start < span.end);
         self.text = text;
+    }
+
+    /// Splits the box at byte `at` (Reflow's Insert Slide Break, ADR-0059):
+    /// this box keeps the text before it and returns a copy with the text
+    /// after it. Styled parts go with their text. `at` past the end (or not
+    /// on a character boundary) is moved back to the nearest boundary.
+    pub fn split_off(&mut self, at: usize) -> TextBox {
+        let mut at = at.min(self.text.len());
+        while !self.text.is_char_boundary(at) {
+            at -= 1;
+        }
+        let mut after = self.clone();
+        after.text = self.text[at..].to_string();
+        after.spans = self
+            .spans
+            .iter()
+            .filter(|span| span.end > at)
+            .map(|span| TextSpan {
+                start: span.start.saturating_sub(at),
+                end: span.end - at,
+                ..span.clone()
+            })
+            .collect();
+        self.text.truncate(at);
+        self.spans.retain(|span| span.start < at);
+        for span in &mut self.spans {
+            span.end = span.end.min(at);
+        }
+        after
+    }
+
+    /// Adds `other`'s text (with its styled parts) after this box's, on a
+    /// new line (Reflow joining two slides, ADR-0059). Nothing is added
+    /// for an empty `other`; an empty box simply takes its text.
+    pub fn append(&mut self, other: &TextBox) {
+        if other.text.is_empty() {
+            return;
+        }
+        let shift = if self.text.is_empty() {
+            0
+        } else {
+            self.text.push('\n');
+            self.text.len()
+        };
+        self.text.push_str(&other.text);
+        self.spans.extend(other.spans.iter().map(|span| TextSpan {
+            start: span.start + shift,
+            end: span.end + shift,
+            ..span.clone()
+        }));
     }
 
     /// Clears one setting from every span (the toolbar restyles the whole
@@ -716,6 +814,10 @@ pub struct Rectangle {
     /// The element's class name, for macros (ADR-0035). Empty for none.
     #[serde(default)]
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 impl Rectangle {
@@ -730,6 +832,7 @@ impl Rectangle {
             stroke_color: Color::WHITE,
             corner_radius: 0,
             class: String::new(),
+            hidden: false,
         }
     }
 }
@@ -752,6 +855,10 @@ pub struct Ellipse {
     /// The element's class name, for macros (ADR-0035). Empty for none.
     #[serde(default)]
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 impl Ellipse {
@@ -766,6 +873,63 @@ impl Ellipse {
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,
             class: String::new(),
+            hidden: false,
+        }
+    }
+}
+
+/// What a [`Shape`] is (Phase 10, ADR-0061).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ShapeKind {
+    /// Pointing up, its base along the bottom of its frame.
+    Triangle,
+    /// Five points, one at the top.
+    Star,
+    /// A heart.
+    Heart,
+}
+
+/// A triangle, star or heart on a slide (Phase 10, ADR-0061). It fills its
+/// frame; stretched, it stretches. Like a circle, it has a fill and an
+/// outline but no corners.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Shape {
+    /// Which shape it is.
+    pub kind: ShapeKind,
+    /// The box the shape fills.
+    pub frame: Frame,
+    /// Fill color (fully transparent for no fill).
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline color.
+    pub stroke_color: Color,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    #[serde(default)]
+    pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
+}
+
+impl Shape {
+    /// A new `kind` in the middle of a slide of `size`, 30% of the slide's
+    /// height across, filled with the logo blue, no outline (as a new
+    /// circle).
+    pub fn new_on(size: SlideSize, kind: ShapeKind) -> Self {
+        let across = size.height * 3 / 10;
+        Self {
+            kind,
+            frame: Frame::centered(size, across, across),
+            fill: Color::rgb(0x3B, 0x6B, 0xFF),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            class: String::new(),
+            hidden: false,
         }
     }
 }
@@ -945,6 +1109,10 @@ pub struct ImageBox {
     /// The element's class name, for macros (ADR-0035). Empty for none.
     #[serde(default)]
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 impl ImageBox {
@@ -967,6 +1135,7 @@ impl ImageBox {
             stroke_color: Color::WHITE,
             corner_radius: 0,
             class: String::new(),
+            hidden: false,
         }
     }
 
@@ -979,6 +1148,7 @@ impl ImageBox {
                 y: 0,
                 width: size.width,
                 height: size.height,
+                rotation: 0,
             },
             image,
             fill: Color::transparent(),
@@ -987,6 +1157,7 @@ impl ImageBox {
             stroke_color: Color::WHITE,
             corner_radius: 0,
             class: String::new(),
+            hidden: false,
         }
     }
 }
@@ -1022,6 +1193,8 @@ pub enum Element {
     /// A sound (ADR-0055): plays while its slide is live; the operator
     /// shows it as a small icon, the output not at all.
     Audio(AudioBox),
+    /// A triangle, star or heart (ADR-0061).
+    Shape(Shape),
 }
 
 /// A video file's name: a fingerprint of its bytes, as 32 hexadecimal
@@ -1093,6 +1266,10 @@ pub struct VideoBox {
     pub corner_radius: u32,
     /// The element's class name, for macros (ADR-0035). Empty for none.
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
     /// How bright it plays, in percent (ADR-0041): 50 is as recorded, 0
     /// black, 100 twice as bright (for dim projectors).
     #[serde(default = "VideoBox::natural_brightness")]
@@ -1142,6 +1319,10 @@ pub struct AudioBox {
     pub volume: u32,
     /// The element's class name, for macros (ADR-0035). Empty for none.
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 impl AudioBox {
@@ -1168,6 +1349,7 @@ impl AudioBox {
                 y: (size.height.saturating_sub(side) / 2) as i32,
                 width: side,
                 height: side,
+                rotation: 0,
             },
             media,
             looping: false,
@@ -1176,6 +1358,7 @@ impl AudioBox {
             skips: Vec::new(),
             volume: VideoBox::NATURAL_VOLUME,
             class: String::new(),
+            hidden: false,
         }
     }
 
@@ -1300,6 +1483,7 @@ impl VideoBox {
             end_ms: None,
             skips: Vec::new(),
             volume: Self::NATURAL_VOLUME,
+            hidden: false,
         }
     }
 
@@ -1319,6 +1503,7 @@ impl Element {
             Self::Video(video) => &video.frame,
             Self::Audio(audio) => &audio.frame,
             Self::Ellipse(ellipse) => &ellipse.frame,
+            Self::Shape(shape) => &shape.frame,
         }
     }
 
@@ -1331,6 +1516,7 @@ impl Element {
             Self::Video(video) => &mut video.frame,
             Self::Audio(audio) => &mut audio.frame,
             Self::Ellipse(ellipse) => &mut ellipse.frame,
+            Self::Shape(shape) => &mut shape.frame,
         }
     }
 
@@ -1379,6 +1565,13 @@ impl Element {
                 stroke_width: ellipse.stroke_width,
                 stroke_style: ellipse.stroke_style,
                 stroke_color: ellipse.stroke_color,
+                corner_radius: 0,
+            },
+            Self::Shape(shape) => Outline {
+                fill: shape.fill,
+                stroke_width: shape.stroke_width,
+                stroke_style: shape.stroke_style,
+                stroke_color: shape.stroke_color,
                 corner_radius: 0,
             },
         }
@@ -1430,6 +1623,13 @@ impl Element {
                 ellipse.stroke_style = stroke_style;
                 ellipse.stroke_color = stroke_color;
             }
+            // Nor does a triangle, star or heart.
+            Self::Shape(shape) => {
+                shape.fill = fill;
+                shape.stroke_width = stroke_width;
+                shape.stroke_style = stroke_style;
+                shape.stroke_color = stroke_color;
+            }
         }
     }
 
@@ -1479,6 +1679,11 @@ impl Element {
                 stroke_width: by(ellipse.stroke_width),
                 ..ellipse.clone()
             }),
+            Self::Shape(shape) => Self::Shape(Shape {
+                frame: shape.frame.scaled(scale_x, scale_y),
+                stroke_width: by(shape.stroke_width),
+                ..shape.clone()
+            }),
             // Its icon moves with the slide but keeps its size.
             Self::Audio(audio) => {
                 let moved = audio.frame.scaled(scale_x, scale_y);
@@ -1494,6 +1699,33 @@ impl Element {
         }
     }
 
+    /// Whether the element is hidden (ADR-0063): drawn nowhere, never
+    /// played, and not selectable in the editor.
+    pub fn hidden(&self) -> bool {
+        match self {
+            Self::Text(text_box) => text_box.hidden,
+            Self::Rectangle(rectangle) => rectangle.hidden,
+            Self::Image(image) => image.hidden,
+            Self::Ellipse(ellipse) => ellipse.hidden,
+            Self::Shape(shape) => shape.hidden,
+            Self::Video(video) => video.hidden,
+            Self::Audio(audio) => audio.hidden,
+        }
+    }
+
+    /// Hides or shows the element.
+    pub fn set_hidden(&mut self, hidden: bool) {
+        match self {
+            Self::Text(text_box) => text_box.hidden = hidden,
+            Self::Rectangle(rectangle) => rectangle.hidden = hidden,
+            Self::Image(image) => image.hidden = hidden,
+            Self::Ellipse(ellipse) => ellipse.hidden = hidden,
+            Self::Shape(shape) => shape.hidden = hidden,
+            Self::Video(video) => video.hidden = hidden,
+            Self::Audio(audio) => audio.hidden = hidden,
+        }
+    }
+
     /// The element's class name (ADR-0035); empty for none.
     pub fn class(&self) -> &str {
         match self {
@@ -1501,6 +1733,7 @@ impl Element {
             Self::Rectangle(rectangle) => &rectangle.class,
             Self::Image(image) => &image.class,
             Self::Ellipse(ellipse) => &ellipse.class,
+            Self::Shape(shape) => &shape.class,
             Self::Video(video) => &video.class,
             Self::Audio(audio) => &audio.class,
         }
@@ -1513,6 +1746,7 @@ impl Element {
             Self::Rectangle(rectangle) => rectangle.class = class,
             Self::Image(image) => image.class = class,
             Self::Ellipse(ellipse) => ellipse.class = class,
+            Self::Shape(shape) => shape.class = class,
             Self::Video(video) => video.class = class,
             Self::Audio(audio) => audio.class = class,
         }
@@ -1525,6 +1759,7 @@ impl Element {
             Self::Text(_)
             | Self::Rectangle(_)
             | Self::Ellipse(_)
+            | Self::Shape(_)
             | Self::Video(_)
             | Self::Audio(_) => None,
         }
@@ -1728,9 +1963,70 @@ impl Slide {
             Element::Rectangle(_)
             | Element::Image(_)
             | Element::Ellipse(_)
+            | Element::Shape(_)
             | Element::Video(_)
             | Element::Audio(_) => None,
         })
+    }
+
+    /// Splits the slide in two at byte `at` of its text box `element`
+    /// (Reflow's Insert Slide Break, ADR-0059). This slide keeps the text
+    /// before it; the returned slide looks the same (background, other
+    /// elements, styles) with the text after it, no section label and not
+    /// disabled. The slide's other text boxes keep their text on both. A
+    /// line break at the split goes (splitting between lines). `None` if
+    /// `element` isn't a text box.
+    pub fn split_at(&mut self, element: usize, at: usize) -> Option<Slide> {
+        let Some(Element::Text(text_box)) = self.elements.get_mut(element) else {
+            return None;
+        };
+        let mut after = text_box.split_off(at);
+        // Split between lines: the line break at the split goes.
+        if let Some(trimmed) = text_box.text.strip_suffix('\n') {
+            let trimmed = trimmed.to_string();
+            text_box.set_text(trimmed);
+        } else if let Some(trimmed) = after.text.strip_prefix('\n') {
+            let trimmed = trimmed.to_string();
+            after.set_text(trimmed);
+        }
+        let mut next = self.clone();
+        next.elements[element] = Element::Text(after);
+        next.label = None;
+        next.disabled = false;
+        Some(next)
+    }
+
+    /// Joins `next` onto this slide (Reflow's Backspace at the start of a
+    /// slide, ADR-0059): each of its text boxes' text goes, on a new line,
+    /// into this slide's text box in the same place among the text boxes;
+    /// text of boxes this slide doesn't have goes into its last text box.
+    /// Apart from `next`'s text box number `joining` (counted among its
+    /// text boxes: the one the join was asked from), a box whose text is
+    /// the same on both slides stays as it is: a split copies the other
+    /// boxes, so joining back gives the slide it was split from.
+    /// The rest of `next` (its look) is dropped. A slide without text boxes
+    /// takes `next`'s whole text into nothing: it returns false then, and
+    /// nothing changes.
+    pub fn merge(&mut self, next: &Slide, joining: usize) -> bool {
+        let indices: Vec<usize> = self
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, element)| matches!(element, Element::Text(_)))
+            .map(|(index, _)| index)
+            .collect();
+        let Some(&last) = indices.last() else {
+            return next.text_boxes().all(|text_box| text_box.text.is_empty());
+        };
+        for (position, incoming) in next.text_boxes().enumerate() {
+            let target = indices.get(position).copied().unwrap_or(last);
+            if let Some(Element::Text(text_box)) = self.elements.get_mut(target)
+                && (position == joining || text_box.text != incoming.text)
+            {
+                text_box.append(incoming);
+            }
+        }
+        true
     }
 
     /// All the slide's text, box after box, separated by line breaks. Used
@@ -2216,6 +2512,110 @@ pub fn slides_from_text(text: &str, size: SlideSize) -> Vec<Slide> {
 mod tests {
     use super::*;
 
+    fn bold(start: usize, end: usize) -> TextSpan {
+        TextSpan {
+            start,
+            end,
+            weight: Some(700),
+            ..TextSpan::default()
+        }
+    }
+
+    #[test]
+    fn a_text_box_splits_and_joins_with_its_styling() {
+        let size = SlideSize::default();
+        let mut text_box = TextBox::filling(size, "Amazing grace\nHow sweet");
+        // "grace" and "How" are bold.
+        text_box.spans = vec![bold(8, 13), bold(14, 17)];
+        let after = text_box.clone().split_off(14);
+        let mut before = text_box.clone();
+        before.split_off(14);
+        assert_eq!(before.text, "Amazing grace\n");
+        assert_eq!(before.spans, [bold(8, 13)]);
+        assert_eq!(after.text, "How sweet");
+        assert_eq!(after.spans, [bold(0, 3)]);
+        // A split inside a styled part splits it too.
+        let mut middle = text_box.clone();
+        let rest = middle.split_off(10);
+        assert_eq!(middle.spans, [bold(8, 10)]);
+        assert_eq!(rest.spans[0], bold(0, 3));
+        // Joined again, on a new line.
+        let mut joined = TextBox::filling(size, "Amazing grace");
+        joined.spans = vec![bold(8, 13)];
+        joined.append(&after);
+        assert_eq!(joined.text, "Amazing grace\nHow sweet");
+        assert_eq!(joined.spans, [bold(8, 13), bold(14, 17)]);
+        // Past the end, or inside a character: the nearest boundary.
+        let mut accented = TextBox::filling(size, "é");
+        assert_eq!(accented.split_off(1).text, "é");
+        assert_eq!(accented.text, "");
+    }
+
+    #[test]
+    fn a_slide_splits_and_merges_keeping_its_look() {
+        let size = SlideSize::default();
+        let mut slide = Slide::from_text("One\nTwo", size);
+        slide.label = Some(SlideLabel {
+            name: "Verse 1".into(),
+            color: Color::WHITE,
+        });
+        slide
+            .elements
+            .insert(0, Element::Rectangle(Rectangle::new_on(size)));
+        let next = slide.split_at(1, 4).expect("a text box");
+        assert_eq!(slide.text(), "One");
+        assert_eq!(next.text(), "Two");
+        assert_eq!(next.elements.len(), 2, "the same look");
+        assert!(next.label.is_none(), "the section carries on");
+        assert!(slide.split_at(0, 0).is_none(), "not a text box");
+        // At the end of a line (before its break): the break goes too.
+        let mut lines = Slide::from_text("One\nTwo", size);
+        let rest = lines.split_at(0, 3).expect("a text box");
+        assert_eq!((lines.text(), rest.text()), ("One".into(), "Two".into()));
+        // Merged back.
+        let mut first = Slide::from_text("One", size);
+        assert!(first.merge(&next, 0));
+        assert_eq!(first.text(), "One\nTwo");
+        // Extra boxes of the next slide go into the last one.
+        let mut two_boxes = Slide::from_text("A", size);
+        two_boxes
+            .elements
+            .push(Element::Text(TextBox::filling(size, "B")));
+        let mut one_box = Slide::from_text("X", size);
+        assert!(one_box.merge(&two_boxes, 0));
+        assert_eq!(one_box.text(), "X\nA\nB");
+        // A split copies the other boxes: joining back doesn't double them.
+        let mut lyrics = Slide::from_text("One\nTwo", size);
+        lyrics
+            .elements
+            .push(Element::Text(TextBox::filling(size, "bob")));
+        let after = lyrics.split_at(0, 4).expect("a text box");
+        assert!(lyrics.clone().merge(&after, 0));
+        let mut joined = lyrics.clone();
+        joined.merge(&after, 0);
+        assert_eq!(joined.text(), "One\nTwo\nbob");
+        // Joined from the second box: the first ones stay as they are when
+        // the same, and the second box joins even with the same text.
+        let mut from_second = lyrics.clone();
+        let mut same_first = after.clone();
+        if let Some(Element::Text(text_box)) = same_first.elements.first_mut() {
+            text_box.set_text("One".into());
+        }
+        if let Some(Element::Text(text_box)) = from_second.elements.first_mut() {
+            text_box.set_text("One".into());
+        }
+        assert!(from_second.merge(&same_first, 1));
+        assert_eq!(from_second.text(), "One\nbob\nbob");
+        // The box joined from always joins, even with the same text.
+        let mut repeated = Slide::from_text("Hallelujah", size);
+        assert!(repeated.merge(&Slide::from_text("Hallelujah", size), 0));
+        assert_eq!(repeated.text(), "Hallelujah\nHallelujah");
+        // Nothing to put text into: no merge.
+        let mut blank = Slide::default();
+        assert!(!blank.merge(&Slide::from_text("Lost", size), 0));
+        assert!(blank.merge(&Slide::default(), 0));
+    }
+
     /// A theme with a picture-like rectangle and an import box (the
     /// second element) holding `lines` lines.
     fn theme_with_import_box(lines: u32) -> Design {
@@ -2685,7 +3085,8 @@ mod tests {
                 x: 96,
                 y: 54,
                 width: 1728,
-                height: 972
+                height: 972,
+                rotation: 0
             }
         );
         assert_eq!(text_box.style.font_size, 108);
@@ -2706,7 +3107,8 @@ mod tests {
                 x: 72,
                 y: 54,
                 width: 1296,
-                height: 972
+                height: 972,
+                rotation: 0
             }
         );
         // 1440/1920 = 0.75 is the smaller stretch.

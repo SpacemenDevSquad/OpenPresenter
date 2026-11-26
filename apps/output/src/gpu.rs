@@ -671,14 +671,11 @@ impl OutputSurface {
     }
 
     /// Makes a composer for this window: draws `layers` (an image, where it
-    /// goes in pixels, `None` for the whole window, and how bright) bottom
-    /// to top into one image of the window's size, again for every new
-    /// frame of a moving picture (ADR-0037, ADR-0053).
-    pub fn composer(
-        &self,
-        gpu: &Gpu,
-        layers: &[(&wgpu::TextureView, Option<[f32; 4]>, f32)],
-    ) -> Composer {
+    /// goes in pixels, `None` for the whole window, how bright, and how far
+    /// it is turned clockwise in degrees, ADR-0060) bottom to top into one
+    /// image of the window's size, again for every new frame of a moving
+    /// picture (ADR-0037, ADR-0053).
+    pub fn composer(&self, gpu: &Gpu, layers: &[ComposerLayer<'_>]) -> Composer {
         let size = self.size();
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("slide with moving elements"),
@@ -697,7 +694,7 @@ impl OutputSurface {
         let whole = [0.0, 0.0, size.0 as f32, size.1 as f32];
         let layers = layers
             .iter()
-            .map(|(view, rect, brightness)| {
+            .map(|(view, rect, brightness, rotation)| {
                 let [left, top, width, height] = rect.unwrap_or(whole);
                 let [left, top, right, bottom] =
                     to_clip([left, top, left + width, top + height], size);
@@ -711,8 +708,8 @@ impl OutputSurface {
                             right,
                             bottom,
                             *brightness,
-                            0.0,
-                            0.0,
+                            rotation.to_radians(),
+                            size.0 as f32 / size.1.max(1) as f32,
                             0.0,
                         ]),
                         usage: wgpu::BufferUsages::UNIFORM,
@@ -880,6 +877,11 @@ fn badge_pixels(corner: Corner, width: u32, height: u32, screen: (u32, u32)) -> 
 }
 
 /// Converts a pixel rectangle to clip space (-1..1, y up).
+/// A layer for [`OutputSurface::composer`]: the image, where it goes in
+/// pixels (`None` for the whole window), how bright, and how far it is
+/// turned clockwise in degrees.
+pub type ComposerLayer<'a> = (&'a wgpu::TextureView, Option<[f32; 4]>, f32, f32);
+
 fn to_clip(rect: [f32; 4], screen: (u32, u32)) -> [f32; 4] {
     let to_clip_x = |pixels: f32| pixels / screen.0 as f32 * 2.0 - 1.0;
     let to_clip_y = |pixels: f32| 1.0 - pixels / screen.1 as f32 * 2.0;

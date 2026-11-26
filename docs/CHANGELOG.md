@@ -6,6 +6,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-11-26 — Phase 10: Reflow editor and snapping (pre-release)
+
+Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+**Size** (macOS Apple Silicon, release build): the operator is 29.2 MB (28.8 MB in 0.9.0) and the output engine 11.7 MB (unchanged). A turned element costs one extra image only when its slide is drawn, and a turned video is turned by the GPU as it is shown, so frame rates are unchanged.
+
+### Added
+- **Snapping in the slide editor** (ADR-0058): moving elements snaps their edges and centers to the slide's edges and center lines and to other elements' edges and centers; resizing snaps the dragged edges. Violet guide lines show what they snapped to. Hold ⌘ (Ctrl on Windows and Linux) while dragging to move freely. The **arrow keys** move the selected elements 2 pixels at a time.
+- **The Reflow editor** (ADR-0059), the sidebar's **Reflow** tab: every slide the grid shows, as plain text, one field per text box, under each deck's title and each slide's number, section label and section color. Fix typos and change words without changing how anything looks; edits apply a moment after you stop typing. **Insert Slide Break** (or ⌘Enter) splits a slide at the cursor; **Backspace** at the start of a slide's field joins it onto the one before. ⌘Z undoes, again and again, without leaving the field.
+- **Rotate elements** (ADR-0060): every element but sounds can be turned with the handle above it (Shift for 15° steps; it snaps to right angles when close) or the **Angle** field. Turned elements are turned on every display, videos and animated GIFs included.
+- **Triangles, stars and hearts** (ADR-0061), with a fill and an outline like circles.
+- **The slide's element list** (ADR-0062) above **+ Add Element**: every element, front first. Click to select one (⌘/Shift-click for several), even when it is hidden behind others; drag a row to move it in front of or behind the others.
+- **Hide elements** (ADR-0063) with the eye in the element list: a hidden element is drawn on no display or preview, never plays, and can't be selected or moved.
+- **⌘A** selects all the text while typing in a text box.
+
+### Changed
+- **Deleting takes ⌘Delete** (the **Delete** key on Windows and Linux): slides, elements and skips. A stray Backspace deletes nothing; Backspace still deletes text.
+- The **+ Add Element** menu says "Add …" on every entry and lists **Content** before **Shapes**, each under its name.
+- **+ Add to presentation** on a library deck you opened now goes back to the playlist, scrolled to the deck just added.
+- **`.opp`/`.oplib`/`.opd` format 21, protocol version 23** (rotation, shapes, hidden elements). Older files aren't converted before 1.0; the library is kept.
+
+### Fixed
+- **Disable** in the Edit tab's slide menu did nothing.
+- An element's resize handles couldn't be grabbed where an element in front of it covered them.
+- Media tests failed on Windows (paths with backslashes).
+
 ## [0.9.0] — 2026-11-25 — Phase 9: Video, audio and autosaving (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built, with their own videos (including a 1080p 60 fps one), an animated GIF, an MP3, an AirPlay TV as a sound device and an external drive. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.

@@ -77,3 +77,4 @@ Write an ADR when you:
 | [0055](0055-sounds-on-slides.md) | Sounds on slides | Accepted (stored like pictures: 0056) |
 | [0056](0056-sounds-stored-like-pictures.md) | Sounds are stored like pictures; a bigger sound icon | Accepted |
 | [0057](0057-dropping-files-into-show-slides.md) | Dropping pictures, videos and sounds into a slide of the Show grid | Accepted |
+| [0058](0058-snapping-in-the-editor.md) | Snapping in the slide editor | Accepted |

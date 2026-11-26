@@ -129,10 +129,15 @@ impl Controller {
         self.append_to_presentation(deck);
     }
 
-    /// "+ Add to presentation" on an opened library deck.
+    /// "+ Add to presentation" on an opened library deck: adds it, then
+    /// goes back to the playlist, scrolled to where it was added (the
+    /// owner's request).
     pub fn add_viewed_deck(&mut self) {
         if let Some((_, deck)) = self.viewing.clone() {
             self.append_to_presentation(deck);
+            self.close_deck_view();
+            let added = self.presentation.items.len().saturating_sub(1);
+            self.scroll_grid_to(added, None);
         }
     }
 

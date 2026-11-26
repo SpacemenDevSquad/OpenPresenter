@@ -227,6 +227,10 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_set_video_max(|on, index| with_controller(|c| c.set_max_resolution(on, index)));
     ui.on_file_export_bundle(|| with_controller(|c| c.file_export_bundle()));
     ui.on_file_import_bundle(|| with_controller(|c| c.file_import_bundle()));
+    ui.on_reflow_edited(|row, text| with_controller(|c| c.reflow_edited(row, &text)));
+    ui.on_reflow_focused(|row| with_controller(|c| c.reflow_focused(row)));
+    ui.on_reflow_break(|row, at| with_controller(|c| c.reflow_break(row, at)));
+    ui.on_reflow_merge(|row| with_controller(|c| c.reflow_merge(row)));
     ui.on_open_recent(|index| with_controller(|c| c.open_recent(index)));
     ui.on_saving_settings_shown(|| with_controller(|c| c.show_saving_settings()));
     ui.on_set_autosave(|on| with_controller(|c| c.set_autosave(on)));
@@ -466,15 +470,25 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_step_deck_fade(|step| with_controller(|c| c.editor_step_deck_fade(step)));
     editor
         .on_set_deck_info(|field, text| with_controller(|c| c.editor_set_deck_info(field, &text)));
-    editor.on_move_element(|element, x, y| {
-        with_controller(|c| c.editor_move_element(index(element), x, y))
+    editor.on_move_element(|element, x, y, free| {
+        with_controller(|c| c.editor_move_element(index(element), x, y, free))
     });
-    editor.on_resize_element(|element, x, y, width, height, keep_aspect, edges| {
+    editor.on_resize_element(|element, x, y, width, height, keep_aspect, edges, free| {
         with_controller(|c| {
-            c.editor_resize_element(index(element), (x, y, width, height), keep_aspect, edges)
+            c.editor_resize_element(
+                index(element),
+                (x, y, width, height),
+                keep_aspect,
+                edges,
+                free,
+            )
         })
     });
     editor.on_finish_change(|| with_controller(|c| c.editor_finish_change()));
+    editor.on_toggle_hidden(|element| with_controller(|c| c.editor_toggle_hidden(index(element))));
+    editor
+        .on_move_layer(|from, to| with_controller(|c| c.editor_move_layer(index(from), index(to))));
+    editor.on_nudge(|dx, dy| with_controller(|c| c.editor_nudge(dx, dy)));
     editor.on_start_typing(|element| with_controller(|c| c.editor_start_typing(index(element))));
     editor.on_text_edited(|element, text| {
         with_controller(|c| c.editor_text_edited(index(element), &text))
@@ -523,6 +537,11 @@ fn wire_editor(ui: &AppWindow) {
     });
     editor.on_step_element_size(|side, step| {
         with_controller(|c| c.editor_step_element_size(side, step))
+    });
+    editor.on_set_rotation_text(|text| with_controller(|c| c.editor_set_rotation_text(&text)));
+    editor.on_step_rotation(|step| with_controller(|c| c.editor_step_rotation(step)));
+    editor.on_rotate_element(|element, degrees, steps| {
+        with_controller(|c| c.editor_rotate_element(index(element), degrees, steps))
     });
     editor.on_set_stroke_width_text(|text| {
         with_controller(|c| c.editor_set_stroke_width_text(&text))

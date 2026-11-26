@@ -49,7 +49,9 @@ struct OverlayParams {
     // Left, top, right, bottom in clip space (-1..1, y up).
     rect: vec4<f32>,
     // x: how bright (1.0 as it is, 0.0 black, 2.0 twice as bright). Used by
-    // `layer` only. y, z, w unused.
+    // `layer` only. y: how far the rectangle is turned clockwise about its
+    // center, in radians (ADR-0060). z: the screen's width / height, to
+    // turn it without stretching. w unused.
     brightness: vec4<f32>,
 }
 
@@ -74,13 +76,28 @@ fn rectangle_corner(index: u32) -> VertexOutput {
         vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0),
     );
     let uv = corners[index];
-    var output: VertexOutput;
-    output.position = vec4<f32>(
+    var corner = vec2<f32>(
         mix(overlay.rect.x, overlay.rect.z, uv.x),
         mix(overlay.rect.y, overlay.rect.w, uv.y),
-        0.0,
-        1.0,
     );
+    let angle = overlay.brightness.y;
+    if (angle != 0.0) {
+        // Turned in screen proportions (clip space is stretched to the
+        // screen), clockwise on screen (clip space's y points up).
+        let aspect = overlay.brightness.z;
+        let center = vec2<f32>(
+            (overlay.rect.x + overlay.rect.z) * 0.5,
+            (overlay.rect.y + overlay.rect.w) * 0.5,
+        );
+        let offset = (corner - center) * vec2<f32>(aspect, 1.0);
+        let turned = vec2<f32>(
+            offset.x * cos(angle) + offset.y * sin(angle),
+            -offset.x * sin(angle) + offset.y * cos(angle),
+        );
+        corner = center + turned / vec2<f32>(aspect, 1.0);
+    }
+    var output: VertexOutput;
+    output.position = vec4<f32>(corner, 0.0, 1.0);
     output.uv = uv;
     return output;
 }

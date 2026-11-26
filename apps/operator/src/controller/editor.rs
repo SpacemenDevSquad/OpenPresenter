@@ -22,6 +22,7 @@ use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
 
 mod dragging;
+mod snapping;
 mod typing;
 
 /// The smallest an element can be resized to, in slide pixels.
@@ -134,6 +135,9 @@ pub(super) struct EditorState {
     loading_fonts: bool,
     /// What's typed in the font search box.
     font_query: String,
+    /// Video and sound names for the element list, looked up once each
+    /// (the rows are rebuilt while dragging).
+    media_names: std::cell::RefCell<std::collections::HashMap<model::MediaId, String>>,
 }
 
 /// A shape's proportions for the Size lock (see `shape_sizes`).
@@ -154,6 +158,55 @@ pub(super) struct EditorPlace {
     /// In the Overlays tab: the section and the design.
     design: Option<(usize, usize)>,
     slide: usize,
+}
+
+/// An element's frame for snapping: a sound's icon frame, which is always
+/// the same size (ADR-0055); the upright box around a turned element
+/// (ADR-0060).
+fn snapped_frame(element: &Element) -> model::Frame {
+    match element {
+        Element::Audio(audio) => audio.icon_frame(),
+        _ => element.frame().bounds(),
+    }
+}
+
+/// A text's first line, cut to a few words, for the element list (`None`
+/// if it has no text).
+fn first_words(text: &str) -> Option<String> {
+    const MOST: usize = 40;
+    let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
+    if line.chars().count() <= MOST {
+        return Some(line.into());
+    }
+    let cut: String = line.chars().take(MOST).collect();
+    Some(format!("{}…", cut.trim_end()))
+}
+
+/// Whether `element` is drawn without corners (a circle, triangle, star or
+/// heart), so the Corners field doesn't apply to it.
+fn has_no_corners(element: &Element) -> bool {
+    matches!(element, Element::Ellipse(_) | Element::Shape(_))
+}
+
+/// How close (in degrees) a turn dragged with the handle comes to a right
+/// angle before it snaps to it (ADR-0060).
+const RIGHT_ANGLE_SNAP: f32 = 4.0;
+
+/// A turn dragged with the handle to `degrees`, in whole degrees from 0 to
+/// 359: in 15° steps with `steps` (Shift held), otherwise snapped to a
+/// right angle when within [`RIGHT_ANGLE_SNAP`] of one.
+fn handle_rotation(degrees: f32, steps: bool) -> i32 {
+    let turned = if steps {
+        (degrees / 15.0).round() * 15.0
+    } else {
+        let right_angle = (degrees / 90.0).round() * 90.0;
+        if (degrees - right_angle).abs() <= RIGHT_ANGLE_SNAP {
+            right_angle
+        } else {
+            degrees.round()
+        }
+    };
+    model::normalized_rotation(turned as i32)
 }
 
 /// What a size typed into the size field applies to.
@@ -192,6 +245,7 @@ impl Default for EditorState {
             font_families: None,
             loading_fonts: false,
             font_query: String::new(),
+            media_names: Default::default(),
         }
     }
 }
@@ -326,6 +380,10 @@ impl Controller {
     /// the selection (so dragging it moves them all).
     pub fn editor_select_element(&mut self, index: i32) {
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
+        // A hidden element can't be selected (ADR-0063).
+        if usize::try_from(index).is_ok_and(|index| self.element_hidden(index)) {
+            return;
+        }
         match usize::try_from(index).ok().filter(|index| *index < count) {
             Some(index) if self.editor.selected.contains(&index) => {}
             Some(index) => self.editor.selected = vec![index],
@@ -339,7 +397,7 @@ impl Controller {
     /// takes it out.
     pub fn editor_toggle_element(&mut self, index: usize) {
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
-        if index >= count {
+        if index >= count || self.element_hidden(index) {
             return;
         }
         match self
@@ -381,9 +439,10 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
-    /// An element is being dragged to (`x`, `y`). Every selected element
-    /// moves by the same amount.
-    pub fn editor_move_element(&mut self, index: usize, x: i32, y: i32) {
+    /// An element is being dragged to (`x`, `y`): where the mouse alone
+    /// puts it. Every selected element moves by the same amount, then they
+    /// snap together, unless `free` (⌘ held, ADR-0058).
+    pub fn editor_move_element(&mut self, index: usize, x: i32, y: i32, free: bool) {
         let Some(frame) = self
             .editor_slide()
             .and_then(|slide| slide.elements.get(index))
@@ -398,9 +457,14 @@ impl Controller {
         if !moving.contains(&index) {
             moving = vec![index];
         }
+        // Hidden elements never move (ADR-0063).
+        moving.retain(|index| !self.element_hidden(*index));
+        if moving.is_empty() {
+            return;
+        }
         self.drag_step(&moving);
         if let Some(slide) = self.editor_slide_mut() {
-            for index in moving {
+            for &index in &moving {
                 if let Some(element) = slide.elements.get_mut(index) {
                     let frame = element.frame_mut();
                     frame.x += dx;
@@ -408,7 +472,81 @@ impl Controller {
                 }
             }
         }
+        // Snap the box around everything moving, as one (ADR-0058).
+        let mut guides = Vec::new();
+        if !free
+            && let Some((targets, distance)) = self.snap_targets(&moving)
+            && let Some(slide) = self.editor_slide()
+            && let Some(around) = snapping::bounding(
+                moving
+                    .iter()
+                    .filter_map(|index| slide.elements.get(*index).map(snapped_frame)),
+            )
+        {
+            let ((shift_x, shift_y), found) = snapping::snap_move(around, &targets, distance);
+            guides = found;
+            if (shift_x, shift_y) != (0, 0)
+                && let Some(slide) = self.editor_slide_mut()
+            {
+                for &index in &moving {
+                    if let Some(element) = slide.elements.get_mut(index) {
+                        let frame = element.frame_mut();
+                        frame.x += shift_x;
+                        frame.y += shift_y;
+                    }
+                }
+            }
+        }
+        self.show_guides(&guides);
         self.editor_slide_changed(false);
+    }
+
+    /// What dragged elements (`moving`) can snap to (ADR-0058): the slide's
+    /// edges and centers and every other element's, and how close counts,
+    /// in slide pixels. `None` before the editor knows its size.
+    fn snap_targets(&self, moving: &[usize]) -> Option<(snapping::Targets, f32)> {
+        let slide = self.editor_slide()?;
+        let size = self.editor_slide_size();
+        let scale = self
+            .ui
+            .upgrade()
+            .map_or(1.0, |ui| ui.window().scale_factor());
+        let shown_width = self.editor.canvas.0 as f32 / scale;
+        if shown_width <= 0.0 {
+            return None;
+        }
+        let distance = snapping::SNAP_DISTANCE * size.width as f32 / shown_width;
+        // Hidden elements (ADR-0063) aren't there to line up with.
+        let others = slide
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(index, element)| !moving.contains(index) && !element.hidden())
+            .map(|(_, element)| snapped_frame(element));
+        Some((
+            snapping::Targets::new(size.width, size.height, others),
+            distance,
+        ))
+    }
+
+    /// Shows snapping guides on the slide (none: hides them).
+    fn show_guides(&self, guides: &[snapping::Guide]) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let rows: Vec<crate::ui::GuideLine> = guides
+            .iter()
+            .map(|guide| crate::ui::GuideLine {
+                vertical: guide.vertical,
+                at: guide.at,
+                from: guide.from,
+                to: guide.to,
+            })
+            .collect();
+        ui.global::<Editor>()
+            .set_guides(slint::ModelRc::from(std::rc::Rc::new(
+                slint::VecModel::from(rows),
+            )));
     }
 
     /// An element is being resized by a handle (only shown when one
@@ -423,11 +561,43 @@ impl Controller {
         proposed: (i32, i32, i32, i32),
         keep_aspect: bool,
         edges: i32,
+        free: bool,
     ) {
         let (x, y, width, height) = proposed;
         self.drag_step(&[index]);
         let start = self.drag_start_frame(index);
         let locked = self.size_locked();
+        // A turned element's sides aren't upright: they don't snap.
+        let turned = self
+            .editor_slide()
+            .and_then(|slide| slide.elements.get(index))
+            .is_some_and(|element| element.frame().is_rotated());
+        // The edges being dragged snap (ADR-0058), unless ⌘ is held.
+        let mut guides = Vec::new();
+        let (x, y, width, height) = match self
+            .snap_targets(&[index])
+            .filter(|_| !free && !turned && width > 0 && height > 0)
+        {
+            Some((targets, distance)) => {
+                let proposed = model::Frame {
+                    x,
+                    y,
+                    width: width as u32,
+                    height: height as u32,
+                    rotation: 0,
+                };
+                let (snapped, found) = snapping::snap_resize(proposed, edges, &targets, distance);
+                guides = found;
+                (
+                    snapped.x,
+                    snapped.y,
+                    snapped.width as i32,
+                    snapped.height as i32,
+                )
+            }
+            None => (x, y, width, height),
+        };
+        self.show_guides(&guides);
         if let Some(element) = self.editor_element_mut(index) {
             // The Size lock works like a held Shift for pictures and shapes
             // (text boxes have no Size section, so no lock).
@@ -444,13 +614,109 @@ impl Controller {
             };
             (frame.x, frame.width) = clamp_edge(frame.x, frame.width, x, width);
             (frame.y, frame.height) = clamp_edge(frame.y, frame.height, y, height);
+            // Turned (ADR-0060): the handle works along the element's own
+            // sides; the side opposite it stays where it was on screen.
+            if turned {
+                let start = start.unwrap_or(*frame);
+                (frame.x, frame.y) = dragging::turned_resize_origin(
+                    start,
+                    frame.width as i32,
+                    frame.height as i32,
+                    dragging::Edges::from_bits(edges),
+                );
+            }
             self.editor_slide_changed(false);
             self.show_size_fields();
         }
     }
 
+    /// The turn handle of element `index` is being dragged to `degrees`
+    /// clockwise (ADR-0060): in 15° steps with `steps` (Shift held),
+    /// otherwise snapping to right angles. Saved when the drag ends.
+    pub fn editor_rotate_element(&mut self, index: usize, degrees: f32, steps: bool) {
+        let rotation = handle_rotation(degrees, steps);
+        self.drag_step(&[index]);
+        if let Some(element) = self.editor_element_mut(index)
+            && !matches!(element, Element::Audio(_))
+            && element.frame().rotation != rotation
+        {
+            element.frame_mut().rotation = rotation;
+            self.editor_slide_changed(false);
+            self.show_size_fields();
+        }
+    }
+
+    /// The Angle field was typed in (applied on Enter or when left):
+    /// every selected element (but sounds) turns to it. Something that
+    /// isn't a number puts the old value back.
+    pub fn editor_set_rotation_text(&mut self, text: &str) {
+        let text = text.trim().trim_end_matches('°').trim();
+        match text.parse::<i32>() {
+            Ok(degrees) => self.set_rotation(|_| degrees),
+            Err(_) => self.show_size_fields(),
+        }
+    }
+
+    /// The Angle field's arrows: a degree more or less.
+    pub fn editor_step_rotation(&mut self, step: i32) {
+        self.set_rotation(|current| current + step);
+    }
+
+    /// Turns every selected element but sounds to `rotation(current)`
+    /// degrees, and saves.
+    fn set_rotation(&mut self, rotation: impl Fn(i32) -> i32) {
+        let selected = self.editor.selected.clone();
+        let mut changed = false;
+        if let Some(slide) = self.editor_slide_mut() {
+            for index in selected {
+                let Some(element) = slide.elements.get_mut(index) else {
+                    continue;
+                };
+                if matches!(element, Element::Audio(_)) {
+                    continue;
+                }
+                let frame = element.frame_mut();
+                let turned = model::normalized_rotation(rotation(frame.rotation));
+                if frame.rotation != turned {
+                    frame.rotation = turned;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.editor_slide_changed(true);
+        }
+        self.show_size_fields();
+    }
+
+    /// An arrow key (ADR-0058): the selected elements move by `dx`, `dy`
+    /// slide pixels, without snapping (it is for fine-tuning). Saved, so
+    /// each press can be undone.
+    pub fn editor_nudge(&mut self, dx: i32, dy: i32) {
+        if self.editor.selected.is_empty() || self.editor.typing.is_some() {
+            return;
+        }
+        let selected = self.editor.selected.clone();
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        for index in selected {
+            // Hidden elements never move (ADR-0063).
+            if let Some(element) = slide.elements.get_mut(index)
+                && !element.hidden()
+            {
+                let frame = element.frame_mut();
+                frame.x += dx;
+                frame.y += dy;
+            }
+        }
+        self.editor_slide_changed(true);
+        self.show_size_fields();
+    }
+
     /// A drag ended: the slide is drawn whole again and saved.
     pub fn editor_finish_change(&mut self) {
+        self.show_guides(&[]);
         self.drag_end();
         self.editor_slide_changed(true);
     }
@@ -459,7 +725,9 @@ impl Controller {
     /// selects every element on the slide.
     pub fn editor_select_all(&mut self) {
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
-        self.editor.selected = (0..count).collect();
+        self.editor.selected = (0..count)
+            .filter(|index| !self.element_hidden(*index))
+            .collect();
         self.show_editor_selection();
         self.show_editor_toolbar();
     }
@@ -502,8 +770,9 @@ impl Controller {
         self.request_editor_image();
     }
 
-    /// "+ Add Element" → Text Box (0) or Rectangle (1). A new text box is
-    /// ready to type into.
+    /// "+ Add Element": Text Box (0), Rectangle (1), Circle (3), Triangle
+    /// (6), Star (7) or Heart (8); Image (2), Video (4) and Audio (5) ask
+    /// for a file first. A new text box is ready to type into.
     pub fn editor_add_element(&mut self, kind: i32) {
         self.end_typing();
         if kind == 2 {
@@ -527,6 +796,9 @@ impl Controller {
             }
             1 => Element::Rectangle(Rectangle::new_on(size)),
             3 => Element::Ellipse(Ellipse::new_on(size)),
+            6 => Element::Shape(model::Shape::new_on(size, model::ShapeKind::Triangle)),
+            7 => Element::Shape(model::Shape::new_on(size, model::ShapeKind::Star)),
+            8 => Element::Shape(model::Shape::new_on(size, model::ShapeKind::Heart)),
             _ => return,
         };
         let is_text = matches!(element, Element::Text(_));
@@ -818,6 +1090,56 @@ impl Controller {
         self.editor.fitted.clear();
         self.editor_slide_changed(true);
         self.show_editor_selection();
+    }
+
+    /// Whether element `index` of the edited slide is hidden (ADR-0063).
+    fn element_hidden(&self, index: usize) -> bool {
+        self.editor_slide()
+            .and_then(|slide| slide.elements.get(index))
+            .is_some_and(Element::hidden)
+    }
+
+    /// The eye of element `index` in the element list was clicked
+    /// (ADR-0063): it is hidden (drawn nowhere, never played, and taken out
+    /// of the selection) or shown again. Saved, so it can be undone.
+    pub fn editor_toggle_hidden(&mut self, index: usize) {
+        if self.editor.typing == Some(index) {
+            self.end_typing();
+        }
+        let Some(element) = self.editor_element_mut(index) else {
+            return;
+        };
+        let hidden = !element.hidden();
+        element.set_hidden(hidden);
+        if hidden {
+            self.editor.selected.retain(|selected| *selected != index);
+        }
+        self.editor_slide_changed(true);
+        self.show_editor_selection();
+        self.show_editor_toolbar();
+    }
+
+    /// An element of the list was dragged to another place (ADR-0062):
+    /// element `from` goes to `to` (both counted back to front), in front
+    /// of or behind the others, and is selected.
+    pub fn editor_move_layer(&mut self, from: usize, to: usize) {
+        self.end_typing();
+        let Some(slide) = self.editor_slide_mut() else {
+            return;
+        };
+        if from >= slide.elements.len() || from == to {
+            return;
+        }
+        let to = to.min(slide.elements.len() - 1);
+        let element = slide.elements.remove(from);
+        slide.elements.insert(to, element);
+        self.editor.selected = vec![to];
+        // The rows change places: rebuild them.
+        self.editor.elements.set_vec(Vec::new());
+        self.editor.fitted.clear();
+        self.editor_slide_changed(true);
+        self.show_editor_selection();
+        self.show_editor_toolbar();
     }
 
     /// Typing in the font search box.
@@ -1195,6 +1517,19 @@ impl Controller {
             .collect();
         let size_shown = !selected.is_empty() && shapes.len() == selected.len();
         editor.set_size_shown(size_shown);
+        // The Angle field (ADR-0060): every selected element but sounds.
+        let turnable: Vec<i32> = selected
+            .iter()
+            .filter(|(_, element)| !matches!(element, Element::Audio(_)))
+            .map(|(_, element)| element.frame().rotation)
+            .collect();
+        editor.set_rotation_shown(!turnable.is_empty());
+        editor.set_rotation_text(
+            common(turnable.iter().copied())
+                .map(|degrees| degrees.to_string())
+                .unwrap_or_default()
+                .into(),
+        );
         if size_shown {
             // Empty shows the field's "Multiple" hint.
             let text = |size: Option<u32>| size.map(|size| size.to_string()).unwrap_or_default();
@@ -1676,6 +2011,8 @@ impl Controller {
             }
             remaining -= item.slides.len();
         }
+        // The Reflow tab shows the new text too.
+        self.show_reflow();
         if let Some((model, row)) = self.locate(index)
             && let Some(mut data) = model.row_data(row)
         {
@@ -1842,6 +2179,51 @@ impl Controller {
         }
     }
 
+    /// What the element list calls `element`: a text box's first words, a
+    /// video's or sound's name, otherwise what it is.
+    fn element_label(&self, element: &Element) -> String {
+        match element {
+            Element::Text(text_box) => {
+                first_words(&text_box.text).unwrap_or_else(|| "Text Box".into())
+            }
+            Element::Rectangle(_) => "Rectangle".into(),
+            Element::Ellipse(_) => "Circle".into(),
+            Element::Shape(shape) => match shape.kind {
+                model::ShapeKind::Triangle => "Triangle".into(),
+                model::ShapeKind::Star => "Star".into(),
+                model::ShapeKind::Heart => "Heart".into(),
+            },
+            // Pictures keep no file name.
+            Element::Image(_) => "Image".into(),
+            Element::Video(video) => self.media_label(&video.media, "Video"),
+            Element::Audio(audio) => self.media_label(&audio.media, "Audio"),
+        }
+    }
+
+    /// A video's or sound's name (its file's, if it has none), or
+    /// `fallback` if it isn't known.
+    fn media_label(&self, id: &model::MediaId, fallback: &str) -> String {
+        if let Some(name) = self.editor.media_names.borrow().get(id) {
+            return name.clone();
+        }
+        let Some(stored) = self
+            .database()
+            .and_then(|database| database.media(id).ok().flatten())
+        else {
+            return fallback.into();
+        };
+        let name = if stored.name.is_empty() {
+            stored.file
+        } else {
+            stored.name
+        };
+        self.editor
+            .media_names
+            .borrow_mut()
+            .insert(id.clone(), name.clone());
+        name
+    }
+
     fn editor_element_row(&self, element: &Element, fitted_size: Option<u32>) -> EditorElement {
         // A sound's icon is always the same size (ADR-0055).
         let icon;
@@ -1858,6 +2240,11 @@ impl Controller {
                 Element::Rectangle(_) => 1,
                 Element::Image(_) => 2,
                 Element::Ellipse(_) => 3,
+                Element::Shape(shape) => match shape.kind {
+                    model::ShapeKind::Triangle => 6,
+                    model::ShapeKind::Star => 7,
+                    model::ShapeKind::Heart => 8,
+                },
                 Element::Video(_) => 4,
                 Element::Audio(_) => 5,
             },
@@ -1865,6 +2252,9 @@ impl Controller {
             y: frame.y,
             width: frame.width as i32,
             height: frame.height as i32,
+            rotation: frame.rotation as f32,
+            label: self.element_label(element).into(),
+            hidden: element.hidden(),
             ..EditorElement::default()
         };
         if let Element::Text(text_box) = element {
@@ -1945,6 +2335,7 @@ impl Controller {
                 Element::Rectangle(_)
                 | Element::Image(_)
                 | Element::Ellipse(_)
+                | Element::Shape(_)
                 | Element::Video(_)
                 | Element::Audio(_) => None,
             })
@@ -2051,6 +2442,11 @@ impl Controller {
                 [(_, Element::Text(_))] => "text box",
                 [(_, Element::Rectangle(_))] => "rectangle",
                 [(_, Element::Ellipse(_))] => "circle",
+                [(_, Element::Shape(shape))] => match shape.kind {
+                    model::ShapeKind::Triangle => "triangle",
+                    model::ShapeKind::Star => "star",
+                    model::ShapeKind::Heart => "heart",
+                },
                 [(_, Element::Image(_))] => "picture",
                 [(_, Element::Video(_))] => "video",
                 [(_, Element::Audio(_))] => "sound",
@@ -2058,12 +2454,8 @@ impl Controller {
             }
             .into(),
         );
-        // Circles have no corners.
-        editor.set_corners_shown(
-            selected
-                .iter()
-                .any(|(_, element)| !matches!(element, Element::Ellipse(_))),
-        );
+        // Circles, triangles, stars and hearts have no corners.
+        editor.set_corners_shown(selected.iter().any(|(_, element)| !has_no_corners(element)));
         self.show_size_fields();
 
         if kind == 0 {
@@ -2248,11 +2640,11 @@ impl Controller {
                 editor.set_stroke_color(color);
                 editor.set_stroke_hex(hex);
             });
-            // Circles have no corners to compare.
+            // Circles and other drawn shapes have no corners to compare.
             let radius = common(
                 selected
                     .iter()
-                    .filter(|(_, element)| !matches!(element, Element::Ellipse(_)))
+                    .filter(|(_, element)| !has_no_corners(element))
                     .map(|(_, element)| element.outline().corner_radius),
             );
             if radius.is_none() && editor.get_corners_shown() {
@@ -2528,8 +2920,10 @@ fn elements_touching(
         .elements
         .iter()
         .enumerate()
+        .filter(|(_, element)| !element.hidden())
         .filter(|(_, element)| {
-            let frame = element.frame();
+            // A turned element: the upright box around it (ADR-0060).
+            let frame = element.frame().bounds();
             let (frame_right, frame_bottom) =
                 (frame.x + frame.width as i32, frame.y + frame.height as i32);
             frame.x <= right && frame_right >= left && frame.y <= bottom && frame_bottom >= top
@@ -2639,6 +3033,27 @@ pub(super) fn to_slint_color(color: Color) -> slint::Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_element_list_names_text_by_its_first_words() {
+        assert_eq!(
+            first_words("\n  Amazing grace  \nhow sweet"),
+            Some("Amazing grace".into())
+        );
+        assert_eq!(first_words("   \n"), None);
+        let long = "a".repeat(50);
+        assert_eq!(first_words(&long), Some(format!("{}…", "a".repeat(40))));
+    }
+
+    #[test]
+    fn the_turn_handle_snaps_to_right_angles_and_steps_with_shift() {
+        assert_eq!(handle_rotation(37.4, false), 37);
+        assert_eq!(handle_rotation(87.0, false), 90, "close to a right angle");
+        assert_eq!(handle_rotation(-2.0, false), 0);
+        assert_eq!(handle_rotation(-30.0, false), 330, "kept between 0 and 359");
+        assert_eq!(handle_rotation(37.4, true), 30, "15° steps");
+        assert_eq!(handle_rotation(361.0, false), 0);
+    }
 
     #[test]
     fn resizing_keeps_a_minimum_size() {
@@ -2786,6 +3201,7 @@ mod tests {
             y: 0,
             width: 100,
             height: 100,
+            rotation: 0,
         };
         let mut right = left.clone();
         right.frame.x = 500;

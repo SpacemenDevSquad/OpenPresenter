@@ -158,12 +158,13 @@ impl Prerenderer {
                                 .render(shown, size, width, height)
                                 .map(Drawn::Plain),
                         });
-                    // The slide's own sounds, whatever look it is shown in.
+                    // The slide's own sounds, whatever look it is shown in;
+                    // hidden ones (ADR-0063) don't play.
                     let sounds = slide
                         .elements
                         .iter()
                         .filter_map(|element| match element {
-                            model::Element::Audio(audio) => Some(FoundSound {
+                            model::Element::Audio(audio) if !audio.hidden => Some(FoundSound {
                                 media: audio.media.clone(),
                                 file: video_file(&audio.media).and_then(|found| found.file),
                                 audio: audio.clone(),

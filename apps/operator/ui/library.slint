@@ -8,10 +8,11 @@
 //   Playlist  every deck and divider of the open playlist, in order. A
 //             click scrolls the grid to it (the live slide doesn't change);
 //             + adds a deck or a divider after the selected one.
-//   Reflow    coming later.
+//   Reflow    every slide's text, to fix words without changing how
+//             anything looks (ADR-0059).
 
 import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
-import { Theme, IconButton, SectionTitle, TabButton, TabLine } from "theme.slint";
+import { Theme, IconButton, SectionTitle, TabButton, TabLine, ThemeButton } from "theme.slint";
 
 export struct LibraryRow {
     id: int,
@@ -26,6 +27,173 @@ export struct PlaylistRow {
     details: string,
     divider: bool,
     color: color,
+}
+
+// One row of the Reflow tab (ADR-0059): a deck's title (`heading` set), or
+// one text box of a slide (`element` -1 for a slide without text).
+export struct ReflowRow {
+    heading: string,
+    slide: int,
+    element: int,
+    // The slide's first row: shows its number and section label.
+    first: bool,
+    number: string,
+    label: string,
+    // The section the slide is in: its color runs down the side.
+    has-section: bool,
+    section-color: color,
+    text: string,
+}
+
+// A Reflow row: a deck's title, or a field for one text box.
+component ReflowField inherits Rectangle {
+    in property <ReflowRow> entry;
+    in property <int> index;
+    // A request to put the cursor in a field: which row, where, and a
+    // counter that changes with every request.
+    in property <int> focus-row;
+    in property <int> focus-offset;
+    in property <int> focus-serial;
+    callback edited(string);
+    callback focused();
+    callback cursor-moved(int);
+    // ⌘Enter: split at the cursor. Backspace at the start of any of a
+    // slide's fields: join.
+    callback split(int);
+    callback merge();
+    // ⌘Z, ⌘⇧Z and ⌘Y: the app's undo, not the field's own.
+    callback undo();
+    callback redo();
+    // The focus request was carried out.
+    callback focus-done();
+
+    function take-focus() {
+        if (root.focus-row == root.index && root.entry.element >= 0) {
+            input.focus();
+            input.set-selection-offsets(root.focus-offset, root.focus-offset);
+            root.focus-done();
+        }
+    }
+    init => { root.take-focus(); }
+    changed focus-serial => { root.take-focus(); }
+    // Typing in a field ends its binding to the row's text, and a field
+    // can be reused for another row: it follows the row by hand.
+    changed entry => {
+        if (input.text != root.entry.text) {
+            input.text = root.entry.text;
+        }
+    }
+
+    VerticalLayout {
+        if root.entry.heading != "": Rectangle {
+            height: 32px;
+            Text {
+                x: 8px;
+                width: parent.width - 16px;
+                text: root.entry.heading;
+                color: Theme.text;
+                font-weight: 700;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        // Always there (hidden for a heading), so `input` can be reached.
+        HorizontalLayout {
+            visible: root.entry.heading == "";
+            height: root.entry.heading == "" ? self.preferred-height : 0px;
+            // The section's color.
+            Rectangle {
+                width: 4px;
+                background: root.entry.has-section ? root.entry.section-color : transparent;
+            }
+            VerticalLayout {
+                padding-left: 6px;
+                padding-right: 8px;
+                padding-bottom: 4px;
+                spacing: 2px;
+                if root.entry.first: HorizontalLayout {
+                    spacing: 6px;
+                    padding-top: 4px;
+                    Text {
+                        text: root.entry.number;
+                        color: Theme.muted-text;
+                        font-size: 11px;
+                    }
+                    Text {
+                        text: root.entry.label;
+                        color: root.entry.has-section ? root.entry.section-color : Theme.muted-text;
+                        font-size: 11px;
+                        font-weight: 700;
+                        horizontal-stretch: 1;
+                    }
+                }
+                if root.entry.element < 0: Text {
+                    text: "No text";
+                    color: Theme.muted-text;
+                    font-italic: true;
+                }
+                Rectangle {
+                    visible: root.entry.element >= 0;
+                    height: root.entry.element >= 0 ? input.preferred-height + 10px : 0px;
+                    background: Theme.surface-raised;
+                    border-radius: 4px;
+                    border-width: input.has-focus ? 1px : 0px;
+                    border-color: Theme.accent-violet;
+                    FocusScope {
+                        capture-key-pressed(event) => {
+                            // ⌘ on macOS, Ctrl elsewhere.
+                            if (event.modifiers.control && (event.text == "z" || event.text == "Z")) {
+                                if (event.modifiers.shift) {
+                                    root.redo();
+                                } else {
+                                    root.undo();
+                                }
+                                return accept;
+                            }
+                            if (event.modifiers.control && (event.text == "y" || event.text == "Y")) {
+                                root.redo();
+                                return accept;
+                            }
+                            if (event.modifiers.control && event.text == Key.Return) {
+                                root.split(input.cursor-position-byte-offset);
+                                return accept;
+                            }
+                            if (event.text == Key.Backspace
+                                && input.cursor-position-byte-offset == 0
+                                && input.anchor-position-byte-offset == 0) {
+                                root.merge();
+                                return accept;
+                            }
+                            return reject;
+                        }
+                        input := TextInput {
+                            x: 6px;
+                            y: 5px;
+                            width: parent.width - 12px;
+                            text: root.entry.text;
+                            color: Theme.text;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                            single-line: false;
+                            horizontal-alignment: center;
+                            edited => { root.edited(self.text); }
+                            changed has-focus => {
+                                if (self.has-focus) {
+                                    root.focused();
+                                    root.cursor-moved(self.cursor-position-byte-offset);
+                                }
+                            }
+                            changed cursor-position-byte-offset => {
+                                if (self.has-focus) {
+                                    root.cursor-moved(self.cursor-position-byte-offset);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 export component LibrarySidebar inherits Rectangle {
@@ -70,7 +238,23 @@ export component LibrarySidebar inherits Rectangle {
     // 0 Library, 1 Playlist, 2 Reflow.
     in-out property <int> tab: 0;
 
-    width: root.open ? 280px : 36px;
+    // The Reflow tab (ADR-0059).
+    in property <[ReflowRow]> reflow-rows;
+    in-out property <int> reflow-focus: -1;
+    in property <int> reflow-focus-offset;
+    in property <int> reflow-focus-serial;
+    callback reflow-edited(int, string);
+    callback reflow-focused(int);
+    callback reflow-break(int, int);
+    callback reflow-merge(int);
+    callback reflow-undo();
+    callback reflow-redo();
+    // The field typed in last, and where its cursor is.
+    property <int> reflow-current: -1;
+    property <int> reflow-cursor;
+
+    // Wider for Reflow: lines of lyrics fit.
+    width: !root.open ? 36px : root.tab == 2 ? 460px : 280px;
     background: Theme.surface;
 
     if !root.open: VerticalLayout {
@@ -398,11 +582,45 @@ export component LibrarySidebar inherits Rectangle {
         }
 
         if root.tab == 2: VerticalLayout {
-            alignment: center;
-            Text {
-                text: "Reflow\nComing soon";
+            if root.reflow-rows.length == 0: Text {
+                vertical-stretch: 1;
+                text: "No slides yet.";
                 horizontal-alignment: center;
+                vertical-alignment: center;
                 color: Theme.muted-text;
+            }
+            if root.reflow-rows.length > 0: ListView {
+                vertical-stretch: 1;
+                for row[index] in root.reflow-rows: ReflowField {
+                    entry: row;
+                    index: index;
+                    focus-row: root.reflow-focus;
+                    focus-offset: root.reflow-focus-offset;
+                    focus-serial: root.reflow-focus-serial;
+                    edited(text) => { root.reflow-edited(index, text); }
+                    focused => {
+                        root.reflow-current = index;
+                        root.reflow-focused(index);
+                    }
+                    cursor-moved(at) => {
+                        root.reflow-current = index;
+                        root.reflow-cursor = at;
+                    }
+                    split(at) => { root.reflow-break(index, at); }
+                    merge => { root.reflow-merge(index); }
+                    undo => { root.reflow-undo(); }
+                    redo => { root.reflow-redo(); }
+                    focus-done => { root.reflow-focus = -1; }
+                }
+            }
+            HorizontalLayout {
+                padding: 8px;
+                alignment: start;
+                ThemeButton {
+                    text: "Insert Slide Break";
+                    enabled: root.reflow-current >= 0;
+                    clicked => { root.reflow-break(root.reflow-current, root.reflow-cursor); }
+                }
             }
         }
     }

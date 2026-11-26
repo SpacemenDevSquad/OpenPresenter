@@ -311,7 +311,7 @@ impl Controller {
     /// Inserts `slides` (each with the size it was made for) after slide
     /// `after`, or at the end of the first deck when `after` is `None`,
     /// scaled to that deck's slide size. They become the selection.
-    fn insert_slides(&mut self, after: Option<usize>, slides: Vec<(Slide, SlideSize)>) {
+    pub(super) fn insert_slides(&mut self, after: Option<usize>, slides: Vec<(Slide, SlideSize)>) {
         if slides.is_empty() {
             return;
         }
@@ -552,6 +552,8 @@ impl Controller {
     /// deck while one is open.
     pub fn undo(&mut self) {
         self.editor_end_typing();
+        // What was just typed in Reflow is saved first, so it is undone too.
+        self.reflow_apply();
         if self.editing_overlays() {
             self.undo_design();
             return;
@@ -573,6 +575,7 @@ impl Controller {
     /// ⌘⇧Z: redoes what was undone.
     pub fn redo(&mut self) {
         self.editor_end_typing();
+        self.reflow_apply();
         if self.editing_overlays() {
             self.redo_design();
             return;

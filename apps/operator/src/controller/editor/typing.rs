@@ -43,6 +43,8 @@ const KEY_UP: i32 = 0;
 const KEY_DOWN: i32 = 1;
 const KEY_LINE_START: i32 = 2;
 const KEY_LINE_END: i32 = 3;
+/// ⌘A: all the text.
+const KEY_ALL: i32 = 4;
 
 /// Style shortcuts while typing: ⌘B, ⌘I, ⌘U.
 const SHORTCUT_BOLD: i32 = 0;
@@ -72,12 +74,16 @@ impl Controller {
         }
     }
 
-    /// Up, Down, or the start or end of the drawn line (`key`), extending
+    /// Up, Down, the start or end of the drawn line, or all the text (`key`), extending
     /// the selection with Shift (`extend`).
     pub fn editor_caret_key(&mut self, key: i32, extend: bool) {
         let Some(text_length) = self.typed_box().map(|text_box| text_box.text.len()) else {
             return;
         };
+        if key == KEY_ALL {
+            self.set_caret(text_length, 0);
+            return;
+        }
         let (cursor, anchor) = self.editor.caret;
         let geometry = self.editor.geometry.as_ref();
         let target = match key {
@@ -205,6 +211,7 @@ impl Controller {
             Element::Rectangle(_)
             | Element::Image(_)
             | Element::Ellipse(_)
+            | Element::Shape(_)
             | Element::Video(_)
             | Element::Audio(_) => None,
         }
