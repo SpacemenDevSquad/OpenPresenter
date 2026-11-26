@@ -14,9 +14,9 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 10 — Reflow editor**
+## Current phase: **Phase 10 — Reflow editor and snapping**
 
-Phase 9 is done (`v0.9.0`). Phase 10 is designed with the owner before any code.
+Phase 9 is done (`v0.9.0`). Phase 10 is designed with the owner before any code: snapping first (designed), then the Reflow editor.
 
 ---
 
@@ -428,14 +428,24 @@ The steps were refined with the owner as they came. The "Built (…), being trie
 
 ---
 
-## Phase 10 — Reflow editor
+## Phase 10 — Reflow editor and snapping
 
-**Goal:** Edit a whole deck's text in one place (the sidebar's **Reflow** tab, a placeholder since Phase 4).
+**Goal:** Line elements up quickly in the slide editor, and edit a whole deck's text in one place (the sidebar's **Reflow** tab, a placeholder since Phase 4).
 
-*To be designed with the owner at the start of the phase: how it looks, how text maps to slides and text boxes, and how it relates to slide labels and sections (Phase 5).*
+*Snapping was added by the owner at the start of the phase.*
+
+**Steps**
+1. **Snapping in the slide editor** — decided with the owner, as in Keynote and PowerPoint:
+   - While **moving** elements, their edges and centers snap to the **slide's edges**, the **slide's center lines** (across and down), and **other elements' edges and centers**, once within a few screen pixels.
+   - **Resizing** snaps the edge being dragged to the same targets.
+   - **Holding ⌘** (Ctrl on Windows and Linux) while dragging turns snapping off, for fine positioning.
+   - **Guide lines** in the logo's violet show what an element snapped to, while dragging: across the slide for the slide's edges and centers, between the elements for another element.
+   - Works the same in the Edit tab and the Overlays tab (props, themes, screens).
+2. **The Reflow editor** — to be designed with the owner: how it looks, how text maps to slides and text boxes, and how it relates to slide labels and sections (Phase 5).
 
 **Done when**
-- [ ] Criteria agreed with the owner at the start of the phase
+- [ ] Moving and resizing elements snap to the slide's edges and centers and to other elements' edges and centers, with guide lines, and ⌘ turns it off
+- [ ] Reflow criteria agreed with the owner when it is designed
 - [ ] Tagged `v0.10.0`
 
 ---
