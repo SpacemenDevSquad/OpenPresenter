@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Screens choose what Hide slide content hides** (ADR-0072): text boxes, shapes, images and videos, or all of them. Database schema 21, protocol 28.
 - **Live Video** (ADR-0073): **+ Add Element → Live Video** puts a camera or capture card on a slide, prop or screen, sized, moved and layered like a video. Its **LIVE VIDEO** section chooses the camera and, optionally, a sound input (a capture card's sound) with a volume. The operator shows a placeholder with the camera's name; the outputs show the live picture while its slide is live. A camera that isn't plugged in shows nothing. File format 22, protocol 29.
 - **Hotkeys** (ADR-0074): **Settings → Hotkeys** gives any macro a key that runs it, even while another app is in front (on Linux under Wayland, only while OpenPresenter is in front). Click the key field and press the keys; Esc cancels. A key without ⌘, ⌃ or ⌥ warns that it blocks that key in other apps. New dependency: `global-hotkey`. Database schema 22.
+- **Command keys** (ADR-0075): Settings now has **Configuration**, **Connections** and **Hotkeys**. **Hotkeys → Commands** lists every command (File, Edit, View, Window, Show, Editor, Text, Reflow) with its key: the macOS or Windows/Linux default to start, changed by clicking its field and pressing the keys, with **Clear** and **Default**. Menu items without a key can be given one. **Hotkeys → Macros** has the macro hotkeys.
 
 ### Fixed
 - Words in macro blocks were spaced unevenly and could touch the block's edge.
@@ -29,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 - Reflow's text is 2.5 times larger.
 - The **+ Add Element** menu's entries drop their "Add" (Text Box, Image, …).
+- **Redo** is ⌘⇧Z on a Mac and Ctrl+Y on Windows and Linux; ⌘Y and Ctrl+Shift+Z no longer redo unless given to Redo (ADR-0075).
 
 ## [0.10.0] — 2026-11-26 — Phase 10: Reflow editor and snapping (pre-release)
 

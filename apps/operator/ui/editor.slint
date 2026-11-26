@@ -15,6 +15,7 @@
 // global. Positions are in slide pixels; `canvas.scale` turns them into
 // window pixels (ADR-0009, ADR-0010).
 
+import { Commands } from "commands.slint";
 import { ScrollView, LineEdit, ComboBox, CheckBox, ListView, Slider } from "std-widgets.slint";
 import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, TabButton, TabLine } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
@@ -1263,68 +1264,59 @@ export component SlideEditor inherits Rectangle {
                     }
                     return reject;
                 }
-                // ⌘Delete on macOS (whose Delete key is Backspace), the Delete key
-                // elsewhere: a stray Backspace deletes nothing.
-                if (event.text == Key.Delete || (event.modifiers.control && event.text == Key.Backspace)) {
+                // The command keys (Settings → Hotkeys, ADR-0075).
+                if (Commands.pressed("delete")) {
                     Editor.delete-selection();
                     return accept;
                 }
-                // ⌘ on macOS, Ctrl elsewhere.
-                if (event.modifiers.control) {
-                    if (event.text == "z" || event.text == "Z") {
-                        if (event.modifiers.shift) {
-                            Editor.redo();
-                        } else {
-                            Editor.undo();
-                        }
-                        return accept;
-                    }
-                    if (event.text == "y" || event.text == "Y") {
-                        Editor.redo();
-                        return accept;
-                    }
-                    if (event.text == "x" || event.text == "X") {
-                        Editor.cut();
-                        return accept;
-                    }
-                    if (event.text == "c" || event.text == "C") {
-                        Editor.copy();
-                        return accept;
-                    }
-                    if (event.text == "v" || event.text == "V") {
-                        Editor.paste();
-                        return accept;
-                    }
-                    if (event.text == "d" || event.text == "D") {
-                        Editor.duplicate();
-                        return accept;
-                    }
-                    if (event.text == "a" || event.text == "A") {
-                        Editor.select-all();
-                        return accept;
-                    }
-                    return reject;
+                if (Commands.pressed("undo")) {
+                    Editor.undo();
+                    return accept;
+                }
+                if (Commands.pressed("redo")) {
+                    Editor.redo();
+                    return accept;
+                }
+                if (Commands.pressed("cut")) {
+                    Editor.cut();
+                    return accept;
+                }
+                if (Commands.pressed("copy")) {
+                    Editor.copy();
+                    return accept;
+                }
+                if (Commands.pressed("paste")) {
+                    Editor.paste();
+                    return accept;
+                }
+                if (Commands.pressed("duplicate")) {
+                    Editor.duplicate();
+                    return accept;
+                }
+                if (Commands.pressed("select-all")) {
+                    Editor.select-all();
+                    return accept;
                 }
                 if (event.text == Key.Escape) {
                     Editor.select-element(-1);
                     return accept;
                 }
-                // The arrows fine-tune where the selected elements are
+                // Move keys fine-tune where the selected elements are
                 // (ADR-0058): 2 slide pixels a press.
                 if (Editor.selected-count > 0) {
-                    if (event.text == Key.LeftArrow) {
+                    if (Commands.pressed("nudge-left")) {
                         Editor.nudge(-2, 0);
                         return accept;
                     }
-                    if (event.text == Key.RightArrow) {
+                    if (Commands.pressed("nudge-right")) {
                         Editor.nudge(2, 0);
                         return accept;
                     }
-                    if (event.text == Key.UpArrow) {
+                    if (Commands.pressed("nudge-up")) {
                         Editor.nudge(0, -2);
                         return accept;
                     }
-                    if (event.text == Key.DownArrow) {
+                    if (Commands.pressed("nudge-down")) {
                         Editor.nudge(0, 2);
                         return accept;
                     }
@@ -1579,19 +1571,19 @@ export component SlideEditor inherits Rectangle {
                                     }
                                     // The editor selects all itself, so its caret and
                                     // drawn selection follow.
-                                    if (event.modifiers.control && (event.text == "a" || event.text == "A")) {
+                                    if (Commands.pressed("select-all")) {
                                         Editor.caret-key(4, false);
                                         return accept;
                                     }
-                                    if (event.modifiers.control && (event.text == "b" || event.text == "B")) {
+                                    if (Commands.pressed("bold")) {
                                         Editor.style-shortcut(0);
                                         return accept;
                                     }
-                                    if (event.modifiers.control && (event.text == "i" || event.text == "I")) {
+                                    if (Commands.pressed("italic")) {
                                         Editor.style-shortcut(1);
                                         return accept;
                                     }
-                                    if (event.modifiers.control && (event.text == "u" || event.text == "U")) {
+                                    if (Commands.pressed("underline")) {
                                         Editor.style-shortcut(2);
                                         return accept;
                                     }

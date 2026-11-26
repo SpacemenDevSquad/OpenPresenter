@@ -10,6 +10,7 @@
 //! file.
 
 mod audio;
+mod commands;
 mod deck_defaults;
 mod dropped;
 mod editor;
@@ -114,6 +115,9 @@ pub struct Controller {
     props_on_screen: Vec<protocol::PropShown>,
     /// The Macros tab's block canvas (ADR-0064).
     macros: macros::MacrosState,
+    /// Each command's chosen key (ADR-0075), in the order of
+    /// `crate::commands::COMMANDS`.
+    command_choices: Vec<crate::commands::Choice>,
     /// Settings → Audio's dropdowns as last shown (ADR-0046).
     audio_choices: audio::AudioChoices,
     /// The open Playback window (ADR-0042).
@@ -211,6 +215,7 @@ impl Controller {
             reflow: reflow::ReflowState::default(),
             props_on_screen: Vec::new(),
             macros: macros::MacrosState::default(),
+            command_choices: Vec::new(),
             autosave_timer: slint::Timer::default(),
             autosaving: false,
             playback_serial: 0,
@@ -235,6 +240,8 @@ impl Controller {
         controller.show_recent_files();
         // The Show tab shows the pinned macros (ADR-0067).
         controller.load_macros();
+        // The command keys, before any key is pressed (ADR-0075).
+        controller.load_commands();
         controller
     }
 

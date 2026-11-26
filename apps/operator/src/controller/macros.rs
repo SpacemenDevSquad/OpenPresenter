@@ -66,6 +66,16 @@ struct Entry {
     hotkey: Option<String>,
 }
 
+/// Whose key Settings → Hotkeys is recording.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Recording {
+    /// A macro's hotkey (ADR-0074).
+    Macro(MacroId),
+    /// A command's key: its place in `crate::commands::COMMANDS`
+    /// (ADR-0075).
+    Command(usize),
+}
+
 /// What the name-and-symbol dialog is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Dialog {
@@ -109,9 +119,9 @@ pub(super) struct MacrosState {
     /// opens.
     props: Vec<(database::DesignId, String)>,
     screens: Vec<(database::DesignId, String)>,
-    /// Settings → Hotkeys (ADR-0074): the macro whose hotkey is being
-    /// recorded, and the macros whose hotkey another app has.
-    recording: Option<MacroId>,
+    /// Settings → Hotkeys (ADR-0074, ADR-0075): the macro or command whose
+    /// key is being recorded, and the macros whose hotkey another app has.
+    pub(super) recording: Option<Recording>,
     refused: Vec<MacroId>,
 }
 

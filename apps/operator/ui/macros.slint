@@ -11,6 +11,7 @@
 // delete them. The controller keeps the macros and blocks; this file only
 // draws them and reports what was done. The blocks don't run yet.
 
+import { Commands } from "commands.slint";
 import { Theme, IconButton, SectionTitle, ThemeButton, Dialog, DialogTitle } from "theme.slint";
 import { LineEdit } from "std-widgets.slint";
 import { MacroIcon, Symbols } from "symbols.slint";
@@ -1264,12 +1265,12 @@ export component MacrosView inherits Rectangle {
     }
 
     // Keys on the selected blocks (once the canvas has been clicked).
-    // ⌘ is Ctrl on Windows and Linux.
     canvas-keys := FocusScope {
         width: 0px;
         height: 0px;
         key-pressed(event) => {
-            if (event.text == Key.Delete || (event.modifiers.control && event.text == Key.Backspace)) {
+            // The command keys (Settings → Hotkeys, ADR-0075).
+            if (Commands.pressed("delete")) {
                 Macros.delete-blocks();
                 return accept;
             }
@@ -1277,35 +1278,29 @@ export component MacrosView inherits Rectangle {
                 Macros.select-in(0, 0, 0, 0, false);
                 return accept;
             }
-            if (event.modifiers.control) {
-                if (event.text == "z" || event.text == "Z") {
-                    if (event.modifiers.shift) {
-                        Macros.redo();
-                    } else {
-                        Macros.undo();
-                    }
-                    return accept;
-                }
-                if (event.text == "y" || event.text == "Y") {
-                    Macros.redo();
-                    return accept;
-                }
-                if (event.text == "c" || event.text == "C") {
-                    Macros.copy-blocks();
-                    return accept;
-                }
-                if (event.text == "x" || event.text == "X") {
-                    Macros.cut-blocks();
-                    return accept;
-                }
-                if (event.text == "v" || event.text == "V") {
-                    Macros.paste-blocks();
-                    return accept;
-                }
-                if (event.text == "d" || event.text == "D") {
-                    Macros.duplicate-blocks();
-                    return accept;
-                }
+            if (Commands.pressed("undo")) {
+                Macros.undo();
+                return accept;
+            }
+            if (Commands.pressed("redo")) {
+                Macros.redo();
+                return accept;
+            }
+            if (Commands.pressed("copy")) {
+                Macros.copy-blocks();
+                return accept;
+            }
+            if (Commands.pressed("cut")) {
+                Macros.cut-blocks();
+                return accept;
+            }
+            if (Commands.pressed("paste")) {
+                Macros.paste-blocks();
+                return accept;
+            }
+            if (Commands.pressed("duplicate")) {
+                Macros.duplicate-blocks();
+                return accept;
             }
             return reject;
         }

@@ -122,9 +122,10 @@ fn macro_for(id: u32) -> Option<i64> {
 }
 
 /// A key event of the operator window (from the winit hook in
-/// [`crate::drops`]): recorded as a hotkey while recording; otherwise, where
-/// there are no system hotkeys, a hotkey runs its macro. Either way the
-/// window doesn't see that key.
+/// [`crate::drops`]): recorded as a hotkey or command key while recording;
+/// otherwise noted for the command keys ([`crate::commands`]), and, where
+/// there are no system hotkeys, a hotkey runs its macro. A recorded key or
+/// a macro's hotkey never reaches the window.
 pub fn window_event(event: &WindowEvent) -> EventResult {
     match event {
         WindowEvent::ModifiersChanged(modifiers) => {
@@ -132,21 +133,23 @@ pub fn window_event(event: &WindowEvent) -> EventResult {
             EventResult::Propagate
         }
         WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
-            let PhysicalKey::Code(code) = event.physical_key else {
-                return EventResult::Propagate;
-            };
             // winit's key names are the W3C codes (`KeyA`, `Digit1`, `F5`).
-            let Ok(code) = Code::from_str(&format!("{code:?}")) else {
+            let code = match event.physical_key {
+                PhysicalKey::Code(code) => Code::from_str(&format!("{code:?}")).ok(),
+                PhysicalKey::Unidentified(_) => None,
+            };
+            let Some(code) = code.filter(|code| !is_modifier(*code)) else {
+                crate::commands::note_pressed(None);
                 return EventResult::Propagate;
             };
-            if is_modifier(code) {
-                return EventResult::Propagate;
-            }
             let (recording, modifiers, in_app) = STATE.with(|state| {
                 let state = state.borrow();
                 (state.recording, state.modifiers, state.manager.is_none())
             });
             let hotkey = HotKey::new(Some(modifiers_of(modifiers)), code);
+            // Which commands it is, for the key handlers Slint runs next
+            // (ADR-0075).
+            crate::commands::note_pressed((!recording).then_some(hotkey));
             if recording {
                 if !event.repeat {
                     // Esc alone cancels.

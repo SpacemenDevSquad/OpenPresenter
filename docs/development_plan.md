@@ -510,6 +510,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 
 10. **Live video feed** — built (ADR-0073), being tried by the owner: **+ Add Element → Live Video** puts a camera or capture card on a slide, prop or screen, sized, moved and layered like a video. The LIVE VIDEO section chooses the camera, a sound input (a capture card's sound) and its volume. The operator shows a placeholder with the camera's name; the outputs show the live picture. A camera that isn't plugged in shows nothing. File format 22, protocol 29.
 11. **Hotkeys** — built (ADR-0074), being tried by the owner: keys that run macros, even while another app is in front (with the `global-hotkey` crate; on Linux Wayland only while OpenPresenter is in front). **Settings → Hotkeys** lists every macro: click its key field and press the keys (Esc cancels; Clear removes it). Any key can be one; a bare key warns "Blocks this key in other apps", and one another app has says "Used by another app". Database schema 22.
+    - **Command keys** (ADR-0075): Settings has three parts, Configuration, Connections and **Hotkeys**. Hotkeys has **Commands** (every command's key, starting with the macOS or Windows/Linux defaults; change, clear or reset any, and give keys to menu items without one) and **Macros** (the macro hotkeys above). Keys are matched by the key pressed, so ⌥ combinations work. The + Add Element menu's entries drop their "Add".
 12. **Timers in macros** — the owner will describe these when the time comes.
 
 **Done when**

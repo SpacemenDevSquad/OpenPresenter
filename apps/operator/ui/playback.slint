@@ -11,6 +11,7 @@
 // Times are in milliseconds; Rust checks every change and sends back the
 // values and their text.
 
+import { Commands } from "commands.slint";
 import { LineEdit, CheckBox, Slider } from "std-widgets.slint";
 import { Theme, ThemeButton } from "theme.slint";
 
@@ -354,8 +355,8 @@ export component PlaybackWindow inherits Window {
     // being typed.
     keys := FocusScope {
         key-pressed(event) => {
-            // ⌘Delete on macOS, the Delete key elsewhere.
-            if ((event.text == Key.Delete || (event.modifiers.control && event.text == Key.Backspace)) && root.selected-skip >= 0) {
+            // The Delete command (Settings → Hotkeys, ADR-0075).
+            if (Commands.pressed("delete") && root.selected-skip >= 0) {
                 root.remove-skip();
                 return accept;
             }

@@ -3,6 +3,7 @@
 //! [`crate::hotkeys`].
 
 use super::super::Controller;
+use super::Recording;
 use crate::ui::{HotkeyRow, Macros};
 use database::MacroId;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -47,7 +48,7 @@ impl Controller {
                     name: entry.name.as_str().into(),
                     symbol: entry.symbol.index() as i32,
                     keys: hotkey.map(crate::hotkeys::label).unwrap_or_default().into(),
-                    recording: self.macros.recording == Some(entry.id),
+                    recording: self.macros.recording == Some(Recording::Macro(entry.id)),
                     note: note.into(),
                 }
             })
@@ -62,28 +63,43 @@ impl Controller {
         let Some(id) = self.macros.list.get(index).map(|entry| entry.id) else {
             return;
         };
-        let recording = (self.macros.recording != Some(id)).then_some(id);
+        let recording = Recording::Macro(id);
+        self.record_key((self.macros.recording != Some(recording)).then_some(recording));
+    }
+
+    /// Another tab or Settings page was opened: recording stops, the key
+    /// unchanged.
+    pub fn macros_stop_recording(&mut self) {
+        if self.macros.recording.is_some() {
+            self.record_key(None);
+        }
+    }
+
+    /// Records the next key pressed for `recording` (or stops recording).
+    pub(in crate::controller) fn record_key(&mut self, recording: Option<Recording>) {
         self.macros.recording = recording;
         crate::hotkeys::record(recording.is_some());
         self.show_hotkeys();
-    }
-
-    /// Another tab was opened: recording stops, the hotkey unchanged.
-    pub fn macros_stop_recording(&mut self) {
-        if self.macros.recording.take().is_some() {
-            crate::hotkeys::record(false);
-            self.show_hotkeys();
-        }
+        self.show_commands();
     }
 
     /// A key was pressed while recording: it becomes the macro's hotkey
     /// (taken from any other macro that had it); `None` (Esc) keeps the
     /// one it had.
     pub fn hotkey_recorded(&mut self, hotkey: Option<global_hotkey::hotkey::HotKey>) {
-        let Some(id) = self.macros.recording.take() else {
+        let Some(recording) = self.macros.recording else {
             return;
         };
-        crate::hotkeys::record(false);
+        self.record_key(None);
+        let id = match recording {
+            Recording::Macro(id) => id,
+            Recording::Command(index) => {
+                if let Some(hotkey) = hotkey {
+                    self.command_recorded(index, hotkey);
+                }
+                return;
+            }
+        };
         if let Some(hotkey) = hotkey {
             let text = crate::hotkeys::text(hotkey);
             let others: Vec<MacroId> = self

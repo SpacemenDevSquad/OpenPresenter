@@ -16,6 +16,7 @@
 //! - **output-link**: connects to (and starts) the output engine.
 //! - **previews**: draws slide previews.
 
+mod commands;
 mod connection;
 mod controller;
 mod drops;
@@ -428,6 +429,10 @@ fn wire_editor(ui: &AppWindow) {
     macros.on_record_hotkey(|row| with_controller(|c| c.macros_record_hotkey(index(row))));
     macros.on_clear_hotkey(|row| with_controller(|c| c.macros_clear_hotkey(index(row))));
     macros.on_stop_recording(|| with_controller(|c| c.macros_stop_recording()));
+    let commands = ui.global::<ui::Commands>();
+    commands.on_record(|row| with_controller(|c| c.commands_record(index(row))));
+    commands.on_clear(|row| with_controller(|c| c.commands_clear(index(row))));
+    commands.on_reset(|row| with_controller(|c| c.commands_reset(index(row))));
     macros.on_press(|id, add| with_controller(|c| c.macros_press(index(id), add)));
     macros.on_select_in(|x1, y1, x2, y2, add| {
         with_controller(|c| c.macros_select_in(x1, y1, x2, y2, add))
