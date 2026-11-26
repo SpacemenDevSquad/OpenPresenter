@@ -12,7 +12,9 @@
 //!
 //! **Insert Slide Break** (or ⌘Enter) splits a slide at the cursor into
 //! two that look the same; **Backspace** at the very start of a slide's
-//! first field joins it onto the slide before (in the same deck).
+//! first field joins it onto the slide before (in the same deck). ⌘Z in a
+//! field undoes the last change to the slides, as everywhere in the Show
+//! tab, not just the field's typing.
 
 use super::Controller;
 use super::slides::locate_slide;
@@ -247,21 +249,22 @@ impl Controller {
         let Some(previous) = self.shown_slide_mut(slide - 1) else {
             return;
         };
-        // Where the joined text starts, to put the cursor there.
+        // Where the joined text starts in the first box (the one Backspace
+        // was pressed in), to put the cursor there.
         let join = previous
             .text_boxes()
-            .last()
+            .next()
             .map_or(0, |text_box| text_box.text.len());
-        let last_box = previous
+        let first_box = previous
             .elements
             .iter()
-            .rposition(|element| matches!(element, Element::Text(_)));
+            .position(|element| matches!(element, Element::Text(_)));
         if !previous.merge(&next) {
             return;
         }
         let join = if join == 0 { 0 } else { join + 1 };
         self.delete_slides(&[slide]);
-        self.focus_reflow(slide - 1, last_box, join as i32);
+        self.focus_reflow(slide - 1, first_box, join as i32);
     }
 
     /// Inserts `next` (split from slide `slide`) right after it.

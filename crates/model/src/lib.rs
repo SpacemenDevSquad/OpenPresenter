@@ -1814,6 +1814,9 @@ impl Slide {
     /// slide, ADR-0059): each of its text boxes' text goes, on a new line,
     /// into this slide's text box in the same place among the text boxes;
     /// text of boxes this slide doesn't have goes into its last text box.
+    /// Apart from the first box (where the join was asked for), a box whose
+    /// text is the same on both slides stays as it is: a split copies the
+    /// other boxes, so joining back gives the slide it was split from.
     /// The rest of `next` (its look) is dropped. A slide without text boxes
     /// takes `next`'s whole text into nothing: it returns false then, and
     /// nothing changes.
@@ -1830,7 +1833,9 @@ impl Slide {
         };
         for (position, incoming) in next.text_boxes().enumerate() {
             let target = indices.get(position).copied().unwrap_or(last);
-            if let Some(Element::Text(text_box)) = self.elements.get_mut(target) {
+            if let Some(Element::Text(text_box)) = self.elements.get_mut(target)
+                && (position == 0 || text_box.text != incoming.text)
+            {
                 text_box.append(incoming);
             }
         }
@@ -2392,6 +2397,18 @@ mod tests {
         let mut one_box = Slide::from_text("X", size);
         assert!(one_box.merge(&two_boxes));
         assert_eq!(one_box.text(), "X\nA\nB");
+        // A split copies the other boxes: joining back doesn't double them.
+        let mut lyrics = Slide::from_text("One\nTwo", size);
+        lyrics
+            .elements
+            .push(Element::Text(TextBox::filling(size, "bob")));
+        let after = lyrics.split_at(0, 4).expect("a text box");
+        assert!(lyrics.merge(&after));
+        assert_eq!(lyrics.text(), "One\nTwo\nbob");
+        // The first box always joins, even with the same text.
+        let mut repeated = Slide::from_text("Hallelujah", size);
+        assert!(repeated.merge(&Slide::from_text("Hallelujah", size)));
+        assert_eq!(repeated.text(), "Hallelujah\nHallelujah");
         // Nothing to put text into: no merge.
         let mut blank = Slide::default();
         assert!(!blank.merge(&Slide::from_text("Lost", size)));

@@ -20,7 +20,9 @@ The owner chose:
 - **Editing changes only the text:** `TextBox::set_text` keeps the box's font, size, color and place. Styled parts keep their style where their text didn't change.
 - **As you type:** an edit applies **250 ms** after typing stops. The playlist or deck is then saved like any other edit, so the grid, the thumbnails and a live slide follow. Each pause is one undo step. While Reflow's own edits apply, the rows are not rebuilt, so the field being typed in keeps its cursor.
 - **Insert Slide Break / ⌘Enter:** `Slide::split_at` cuts the text box at the cursor. One line break at the cut is dropped. The second half goes into a copy of the slide right after it: same elements and look, no label, not disabled. Its other text boxes keep their text on both slides, and the cursor moves to the start of the new slide.
-- **Backspace at the start of a slide's first field:** `Slide::merge` adds each text box's text to the same box of the slide before, on a new line, and keeps the earlier slide's look. Extra boxes go into its last box. Then the slide is deleted. This only works within one deck. The cursor goes to where the joined text starts.
+- **Backspace at the start of a slide's first field:** `Slide::merge` adds each text box's text to the same box of the slide before, on a new line, and keeps the earlier slide's look. Extra boxes go into its last box. The first box always joins. Another box joins only if its text differs: a split copies the other boxes, so joining back gives the slide it was split from, with no doubled text (the owner's choice). Then the slide is deleted. This only works within one deck. The cursor goes to where the joined text starts in the first box.
+- **Undo:** ⌘Z, ⌘⇧Z and ⌘Y in a field go to the Show tab's undo and redo, not the field's own. Text not yet applied is applied first, so a split, a join, or the last typing is one step back.
+- Changes made in the Edit tab show in Reflow as soon as they are saved.
 - Clicking into a field selects its slide in the grid (not live) and scrolls the grid there.
 - The sidebar is wider (460 px instead of 280 px) while Reflow is open, so lines of lyrics fit.
 
