@@ -162,6 +162,10 @@ impl Color {
 
 /// Where an element sits on its slide, in slide pixels from the slide's
 /// top-left corner. An element may reach past the slide's edges.
+///
+/// A turned element (`rotation`, Phase 10, ADR-0060) is this box turned
+/// about its center: `x`, `y`, `width` and `height` are the box before
+/// turning.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Frame {
     /// Left edge.
@@ -172,6 +176,10 @@ pub struct Frame {
     pub width: u32,
     /// Height (at least 1).
     pub height: u32,
+    /// How far the element is turned clockwise about its center, in whole
+    /// degrees (0 to 359). Sounds are never turned.
+    #[serde(default)]
+    pub rotation: i32,
 }
 
 impl Frame {
@@ -182,18 +190,52 @@ impl Frame {
             y: (i64::from(size.height) - i64::from(height)) as i32 / 2,
             width: width.max(1),
             height: height.max(1),
+            rotation: 0,
         }
     }
 
-    /// The frame stretched by `scale_x` and `scale_y`.
+    /// The frame stretched by `scale_x` and `scale_y` (still turned as far).
     fn scaled(self, scale_x: f64, scale_y: f64) -> Self {
         Self {
             x: (f64::from(self.x) * scale_x).round() as i32,
             y: (f64::from(self.y) * scale_y).round() as i32,
             width: ((f64::from(self.width) * scale_x).round() as u32).max(1),
             height: ((f64::from(self.height) * scale_y).round() as u32).max(1),
+            rotation: self.rotation,
         }
     }
+
+    /// Whether the element is turned.
+    pub fn is_rotated(&self) -> bool {
+        self.rotation.rem_euclid(360) != 0
+    }
+
+    /// The upright box around the turned frame (itself when not turned),
+    /// for snapping and for selecting with a dragged box.
+    pub fn bounds(&self) -> Frame {
+        if !self.is_rotated() {
+            return *self;
+        }
+        let radians = f64::from(self.rotation).to_radians();
+        let (sin, cos) = (radians.sin().abs(), radians.cos().abs());
+        let (width, height) = (f64::from(self.width), f64::from(self.height));
+        let bounds_width = width * cos + height * sin;
+        let bounds_height = width * sin + height * cos;
+        let center_x = f64::from(self.x) + width / 2.0;
+        let center_y = f64::from(self.y) + height / 2.0;
+        Frame {
+            x: (center_x - bounds_width / 2.0).round() as i32,
+            y: (center_y - bounds_height / 2.0).round() as i32,
+            width: (bounds_width.round() as u32).max(1),
+            height: (bounds_height.round() as u32).max(1),
+            rotation: 0,
+        }
+    }
+}
+
+/// `degrees` as a turn between 0 and 359.
+pub fn normalized_rotation(degrees: i32) -> i32 {
+    degrees.rem_euclid(360)
 }
 
 /// How the lines of a text box line up across it.
@@ -409,6 +451,7 @@ impl TextBox {
                 y: margin_y as i32,
                 width: size.width.saturating_sub(2 * margin_x).max(1),
                 height: size.height.saturating_sub(2 * margin_y).max(1),
+                rotation: 0,
             },
             text: text.into(),
             style: TextStyle::default_for(size),
@@ -1029,6 +1072,7 @@ impl ImageBox {
                 y: 0,
                 width: size.width,
                 height: size.height,
+                rotation: 0,
             },
             image,
             fill: Color::transparent(),
@@ -1218,6 +1262,7 @@ impl AudioBox {
                 y: (size.height.saturating_sub(side) / 2) as i32,
                 width: side,
                 height: side,
+                rotation: 0,
             },
             media,
             looping: false,
@@ -2899,7 +2944,8 @@ mod tests {
                 x: 96,
                 y: 54,
                 width: 1728,
-                height: 972
+                height: 972,
+                rotation: 0
             }
         );
         assert_eq!(text_box.style.font_size, 108);
@@ -2920,7 +2966,8 @@ mod tests {
                 x: 72,
                 y: 54,
                 width: 1296,
-                height: 972
+                height: 972,
+                rotation: 0
             }
         );
         // 1440/1920 = 0.75 is the smaller stretch.

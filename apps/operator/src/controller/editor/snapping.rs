@@ -217,6 +217,7 @@ pub(in crate::controller) fn snap_resize(
         y: top,
         width: (right - left) as u32,
         height: (bottom - top) as u32,
+        rotation: 0,
     };
     let moved_xs: Vec<i32> = [(LEFT, left), (RIGHT, right)]
         .into_iter()
@@ -255,6 +256,7 @@ pub(in crate::controller) fn bounding(frames: impl IntoIterator<Item = Frame>) -
         y: top,
         width: (right - left) as u32,
         height: (bottom - top) as u32,
+        rotation: 0,
     })
 }
 
@@ -268,6 +270,7 @@ mod tests {
             y,
             width,
             height,
+            rotation: 0,
         }
     }
 

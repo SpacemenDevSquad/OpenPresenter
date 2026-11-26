@@ -535,6 +535,11 @@ fn wire_editor(ui: &AppWindow) {
     editor.on_step_element_size(|side, step| {
         with_controller(|c| c.editor_step_element_size(side, step))
     });
+    editor.on_set_rotation_text(|text| with_controller(|c| c.editor_set_rotation_text(&text)));
+    editor.on_step_rotation(|step| with_controller(|c| c.editor_step_rotation(step)));
+    editor.on_rotate_element(|element, degrees, steps| {
+        with_controller(|c| c.editor_rotate_element(index(element), degrees, steps))
+    });
     editor.on_set_stroke_width_text(|text| {
         with_controller(|c| c.editor_set_stroke_width_text(&text))
     });

@@ -338,9 +338,9 @@ impl SlideRenderer {
     }
 
     /// Draws one element alone, filling a `width` x `height` image, on a
-    /// transparent background. The slide editor moves this image while an
-    /// element is dragged, so it follows the mouse without redrawing the
-    /// slide.
+    /// transparent background, upright (a turned element's turn is left
+    /// out). The slide editor moves this image while an element is
+    /// dragged, so it follows the mouse without redrawing the slide.
     pub fn render_element(
         &mut self,
         element: &Element,
@@ -355,6 +355,7 @@ impl SlideRenderer {
         let frame = alone.frame_mut();
         frame.x = 0;
         frame.y = 0;
+        frame.rotation = 0;
         let size = SlideSize {
             width: frame.width.max(1),
             height: frame.height.max(1),
@@ -390,6 +391,13 @@ impl SlideRenderer {
         // Shapes are clipped to the slide with a mask, made only if needed.
         let mut shape_clip = None;
         for element in &slide.elements {
+            // A turned element (ADR-0060) is drawn upright on its own, then
+            // turned onto the slide. Sounds are never turned.
+            if element.frame().is_rotated() && !matches!(element, Element::Audio(_)) {
+                let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                self.draw_rotated(element, placement, mask.as_ref(), &mut pixmap)?;
+                continue;
+            }
             // Every element has a background and outline (often none). A
             // picture goes between them: on its background, under its
             // outline.
@@ -472,6 +480,40 @@ impl SlideRenderer {
             height,
             rgba: pixmap.take(),
         })
+    }
+
+    /// Draws a turned `element`: upright into an image of its own, which is
+    /// then turned about the element's center onto `pixmap`. Its text is
+    /// kept inside its box.
+    fn draw_rotated(
+        &mut self,
+        element: &Element,
+        placement: Placement,
+        mask: Option<&tiny_skia::Mask>,
+        pixmap: &mut tiny_skia::Pixmap,
+    ) -> Result<(), RenderError> {
+        let frame = *element.frame();
+        let scale = placement.scale;
+        let width = ((frame.width as f32 * scale).round() as u32).max(1);
+        let height = ((frame.height as f32 * scale).round() as u32).max(1);
+        let upright = self.render_element(element, width, height)?;
+        let Some(size) = tiny_skia::IntSize::from_wh(width, height) else {
+            return Ok(());
+        };
+        let Some(image) = tiny_skia::Pixmap::from_vec(upright.rgba, size) else {
+            return Ok(());
+        };
+        let center_x = placement.left + (frame.x as f32 + frame.width as f32 / 2.0) * scale;
+        let center_y = placement.top + (frame.y as f32 + frame.height as f32 / 2.0) * scale;
+        let transform = tiny_skia::Transform::from_translate(center_x, center_y)
+            .pre_rotate(frame.rotation as f32)
+            .pre_translate(-(width as f32) / 2.0, -(height as f32) / 2.0);
+        let paint = tiny_skia::PixmapPaint {
+            quality: tiny_skia::FilterQuality::Bilinear,
+            ..tiny_skia::PixmapPaint::default()
+        };
+        pixmap.draw_pixmap(0, 0, image.as_ref(), &paint, transform, mask);
+        Ok(())
     }
 
     /// The font size each element of `slide` is drawn at, in slide pixels:
@@ -1681,6 +1723,41 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_turned_element_is_drawn_turned() {
+        // A wide bar in the middle of the slide, turned a quarter: it
+        // stands upright.
+        let slide = rectangle(|rectangle| {
+            rectangle.frame = Frame {
+                x: 760,
+                y: 490,
+                width: 400,
+                height: 100,
+                rotation: 90,
+            };
+        });
+        let image = render_slide(&slide);
+        let (sx, sy) = (WIDTH as f32 / 1920.0, HEIGHT as f32 / 1080.0);
+        let at = |x: f32, y: f32| pixel(&image, (x * sx) as u32, (y * sy) as u32);
+        let black = [0, 0, 0, 255];
+        assert_ne!(at(960.0, 540.0), black, "the center");
+        assert_ne!(at(960.0, 380.0), black, "above: it reaches up now");
+        assert_ne!(at(960.0, 700.0), black, "below");
+        assert_eq!(at(800.0, 540.0), black, "beside: not across any more");
+        assert_eq!(at(1120.0, 540.0), black);
+        // The upright box around it, for snapping.
+        assert_eq!(
+            slide.elements[0].frame().bounds(),
+            Frame {
+                x: 910,
+                y: 340,
+                width: 100,
+                height: 400,
+                rotation: 0,
+            }
+        );
+    }
+
     fn encode_png(image: &RenderedSlide) -> Vec<u8> {
         let mut bytes = Vec::new();
         let mut encoder = png::Encoder::new(&mut bytes, image.width, image.height);
@@ -1915,6 +1992,7 @@ mod tests {
                 y: 0,
                 width: 3000,
                 height: 1080,
+                rotation: 0,
             },
             ..Rectangle::new_on(SlideSize::STANDARD)
         }));
@@ -2511,6 +2589,7 @@ mod tests {
             y: 0,
             width: SIZE.width / 2,
             height: SIZE.height,
+            rotation: 0,
         };
         change(&mut image);
         Slide {
@@ -2585,6 +2664,7 @@ mod tests {
             y: 0,
             width: SIZE.width / 2,
             height: SIZE.height,
+            rotation: 0,
         };
         let mut red = Rectangle::new_on(SIZE);
         red.frame = model::Frame {
@@ -2592,6 +2672,7 @@ mod tests {
             y: 0,
             width: SIZE.width,
             height: SIZE.height,
+            rotation: 0,
         };
         red.fill = model::Color::rgb(255, 0, 0);
         let mut green = Rectangle::new_on(SIZE);
@@ -2600,6 +2681,7 @@ mod tests {
             y: 0,
             width: 100,
             height: 100,
+            rotation: 0,
         };
         green.fill = model::Color::rgb(0, 255, 0);
         Slide {
@@ -2852,6 +2934,7 @@ mod tests {
                 y: 40,
                 width: 1360,
                 height: 1000,
+                rotation: 0,
             },
             fill: model::Color::rgba(0x3B, 0x6B, 0xFF, 0x40),
             stroke_width: 12,
@@ -2866,6 +2949,7 @@ mod tests {
                 y: 100,
                 width: 1200,
                 height: 260,
+                rotation: 0,
             },
             ..TextBox::filling(size, "Montserrat Black")
         };
@@ -2880,6 +2964,7 @@ mod tests {
                 y: 420,
                 width: 1200,
                 height: 560,
+                rotation: 0,
             },
             ..TextBox::filling(
                 size,
@@ -2899,6 +2984,7 @@ mod tests {
                 y: 960,
                 width: 120,
                 height: 60,
+                rotation: 0,
             },
             fill: model::Color::rgba(0, 0, 0, 0),
             stroke_width: 8,

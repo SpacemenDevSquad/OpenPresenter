@@ -132,6 +132,8 @@ enum GpuDraw {
 #[derive(Debug, Clone)]
 struct Piece {
     rect: [f32; 4],
+    /// How far it is turned clockwise, in degrees (ADR-0060).
+    rotation: f32,
     source: PieceSource,
 }
 
@@ -1390,6 +1392,7 @@ impl Running {
                                         };
                                         pieces.push(Piece {
                                             rect: *rect,
+                                            rotation: element.frame().rotation as f32,
                                             source,
                                         });
                                         Some(GpuDraw::Piece(pieces.len() - 1))
@@ -1452,10 +1455,10 @@ impl Running {
                 if !current {
                     // A piece whose video isn't playing (it couldn't start,
                     // logged) is left out: its background shows.
-                    let layers: Vec<(&wgpu::TextureView, Option<[f32; 4]>, f32)> = draws
+                    let layers: Vec<crate::gpu::ComposerLayer<'_>> = draws
                         .iter()
                         .filter_map(|draw| match draw {
-                            GpuDraw::Still(view) => Some((view, None, 1.0)),
+                            GpuDraw::Still(view) => Some((view, None, 1.0, 0.0)),
                             GpuDraw::Piece(index) => {
                                 let piece = pieces.get(*index)?;
                                 let playing = self
@@ -1467,6 +1470,7 @@ impl Running {
                                     playing.texture.view(),
                                     Some(piece.rect),
                                     piece.source.brightness(),
+                                    piece.rotation,
                                 ))
                             }
                         })
@@ -2265,6 +2269,7 @@ fn video_message(
         y: 0,
         width: size.width,
         height: size.height,
+        rotation: 0,
     };
     background.fill = model::Color::rgb(0x3A, 0x3A, 0x45);
     let mut message = model::TextBox::filling(size, text);

@@ -52,11 +52,14 @@ export struct EditorElement {
     // 0 text box, 1 rectangle, 2 picture, 3 circle, 4 video, 5 sound (an
     // icon: moved, never resized, ADR-0055).
     kind: int,
-    // Position and size, in slide pixels.
+    // Position and size, in slide pixels (the box before turning).
     x: int,
     y: int,
     width: int,
     height: int,
+    // How far it is turned clockwise about its center, in degrees
+    // (ADR-0060).
+    rotation: float,
     // Text boxes only, for typing in place:
     text: string,
     // The family the box is drawn in (Noto Sans when its own is missing).
@@ -98,6 +101,9 @@ export global Editor {
     // "Multiple") and the lock that keeps each one's shape (on until
     // turned off).
     in property <bool> size-shown;
+    // The Angle field (ADR-0060): shown for any selection but sounds alone.
+    in property <bool> rotation-shown;
+    in-out property <string> rotation-text;
     // Only videos (or only sounds) are selected: the VIDEO (or AUDIO)
     // section.
     in property <bool> video-shown;
@@ -335,6 +341,12 @@ export global Editor {
     // stepped by the arrows.
     callback set-element-size-text(int, string);
     callback step-element-size(int, int);
+    // The Angle field: typed (applied on Enter or when left), or its arrows.
+    callback set-rotation-text(string);
+    callback step-rotation(int);
+    // The turn handle of an element dragged to an angle (degrees,
+    // clockwise), with Shift held (15° steps) or not.
+    callback rotate-element(int, float, bool);
     callback set-stroke-width-text(string);
     callback step-stroke-width(int);
     callback set-stroke-style(int);
@@ -385,6 +397,42 @@ component Handle inherits Rectangle {
         pointer-event(event) => {
             root.shift = event.modifiers.shift;
             root.free = event.modifiers.control;
+            if (event.kind == PointerEventKind.up) {
+                root.released();
+            }
+        }
+    }
+}
+
+// The turn handle above the selected element (ADR-0060). Reports the angle
+// of the mouse around the element's center, measured from straight up,
+// clockwise, along the element's own sides (add the element's turn for the
+// angle on the slide).
+component TurnHandle inherits Rectangle {
+    // From this handle's top-left corner to the element's center.
+    in property <length> to-center-x;
+    in property <length> to-center-y;
+    callback turned(float, bool);
+    callback released();
+    property <bool> shift;
+    width: 12px;
+    height: 12px;
+    background: white;
+    border-width: 1.5px;
+    border-color: Theme.accent-violet;
+    border-radius: 6px;
+    TouchArea {
+        mouse-cursor: MouseCursor.grab;
+        moved => {
+            if (self.pressed) {
+                root.turned(
+                    Math.atan2((self.mouse-x - root.to-center-x) / 1px,
+                        (root.to-center-y - self.mouse-y) / 1px) / 1deg,
+                    root.shift);
+            }
+        }
+        pointer-event(event) => {
+            root.shift = event.modifiers.shift;
             if (event.kind == PointerEventKind.up) {
                 root.released();
             }
@@ -1202,20 +1250,26 @@ export component SlideEditor inherits Rectangle {
 
                     // While typing: the selection and a blinking caret, on
                     // the drawn text (ADR-0018).
-                    if Editor.typing >= 0: Rectangle {
-                        width: parent.width;
-                        height: parent.height;
+                    // On the typed box, turned with it (ADR-0060): the caret
+                    // and selection are measured on the box before turning.
+                    if Editor.typing >= 0: typing-layer := Rectangle {
+                        property <EditorElement> typed: Editor.elements[Editor.typing];
+                        x: self.typed.x * canvas.scale * 1px;
+                        y: self.typed.y * canvas.scale * 1px;
+                        width: self.typed.width * canvas.scale * 1px;
+                        height: self.typed.height * canvas.scale * 1px;
+                        transform-rotation: self.typed.rotation * 1deg;
                         for rect in Editor.selection-rects: Rectangle {
-                            x: rect.x * canvas.scale * 1px;
-                            y: rect.y * canvas.scale * 1px;
+                            x: (rect.x - typing-layer.typed.x) * canvas.scale * 1px;
+                            y: (rect.y - typing-layer.typed.y) * canvas.scale * 1px;
                             width: rect.width * canvas.scale * 1px;
                             height: rect.height * canvas.scale * 1px;
                             background: #8B5CF670;
                         }
                         caret := Rectangle {
                             property <bool> blink-on: true;
-                            x: Editor.caret-x * canvas.scale * 1px - 1px;
-                            y: Editor.caret-y * canvas.scale * 1px;
+                            x: (Editor.caret-x - typing-layer.typed.x) * canvas.scale * 1px - 1px;
+                            y: (Editor.caret-y - typing-layer.typed.y) * canvas.scale * 1px;
                             width: 2px;
                             height: Math.max(8px, Editor.caret-height * canvas.scale * 1px);
                             background: Theme.accent-violet;
@@ -1236,6 +1290,9 @@ export component SlideEditor inherits Rectangle {
                         y: element.y * canvas.scale * 1px;
                         width: element.width * canvas.scale * 1px;
                         height: element.height * canvas.scale * 1px;
+                        // Turned about its center (ADR-0060); the mouse is
+                        // then measured along its own sides.
+                        transform-rotation: element.rotation * 1deg;
                         if element.has-sprite: Image {
                             width: parent.width;
                             height: parent.height;
@@ -1283,9 +1340,14 @@ export component SlideEditor inherits Rectangle {
                             moved => {
                                 if (self.pressed && !self.toggled) {
                                     self.dragged = true;
+                                    // Measured along a turned element's own
+                                    // sides: turned back onto the slide's.
+                                    let along-x = (self.mouse-x - self.pressed-x) / 1px / canvas.scale;
+                                    let along-y = (self.mouse-y - self.pressed-y) / 1px / canvas.scale;
+                                    let turn = element.rotation * 1deg;
                                     Editor.move-element(index,
-                                        element.x + Math.round((self.mouse-x - self.pressed-x) / 1px / canvas.scale),
-                                        element.y + Math.round((self.mouse-y - self.pressed-y) / 1px / canvas.scale),
+                                        element.x + Math.round(along-x * Math.cos(turn) - along-y * Math.sin(turn)),
+                                        element.y + Math.round(along-x * Math.sin(turn) + along-y * Math.cos(turn)),
                                         self.free);
                                 }
                             }
@@ -1429,7 +1491,26 @@ export component SlideEditor inherits Rectangle {
                         y: element.y * canvas.scale * 1px;
                         width: element.width * canvas.scale * 1px;
                         height: element.height * canvas.scale * 1px;
+                        // Turned with the element (ADR-0060): each handle
+                        // then works along the element's own sides.
+                        transform-rotation: element.rotation * 1deg;
                         if element.selected && Editor.selected-count == 1 && Editor.typing != index && element.kind != 5: Rectangle {
+                            // The turn handle, on a stem above the top edge.
+                            Rectangle {
+                                x: parent.width / 2 - 0.75px;
+                                y: -22px;
+                                width: 1.5px;
+                                height: 17px;
+                                background: Theme.accent-violet;
+                            }
+                            turn := TurnHandle {
+                                x: parent.width / 2 - 6px;
+                                y: -34px;
+                                to-center-x: parent.width / 2 - self.x;
+                                to-center-y: parent.height / 2 - self.y;
+                                turned(degrees, steps) => { Editor.rotate-element(index, element.rotation + degrees, steps); }
+                                released => { Editor.finish-change(); }
+                            }
                             // Corners and edge middles. `dragged` gives the
                             // distance in slide pixels; each handle moves
                             // the edges it sits on.
@@ -1849,6 +1930,23 @@ export component SlideEditor inherits Rectangle {
                                         kind: 3;
                                         tooltip: "Send to Back";
                                         clicked => { Editor.reorder(3); }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ----- rotation (ADR-0060) -----
+                        if Editor.rotation-shown: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "ROTATION";
+                                FieldRow {
+                                    label: "Angle";
+                                    NumberField {
+                                        placeholder: "Multiple";
+                                        text <=> Editor.rotation-text;
+                                        apply(text) => { Editor.set-rotation-text(text); }
+                                        step(step) => { Editor.step-rotation(step); }
                                     }
                                 }
                             }

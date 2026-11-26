@@ -115,6 +115,7 @@ pub(crate) fn convert_cue(
                 y: 0,
                 width: source.width,
                 height: source.height,
+                rotation: 0,
             };
             background.fill = color_of(color, 1.0);
             background.stroke_width = 0;
@@ -444,12 +445,14 @@ fn frame_of(bounds: Option<&proto::Rect>, source: SlideSize) -> Frame {
             y: origin.y.round() as i32,
             width: size.width.round() as u32,
             height: size.height.round() as u32,
+            rotation: 0,
         },
         _ => Frame {
             x: 0,
             y: 0,
             width: source.width,
             height: source.height,
+            rotation: 0,
         },
     }
 }
@@ -465,6 +468,7 @@ fn inset(frame: Frame, margins: &proto::EdgeInsets) -> Frame {
         y: frame.y + top as i32,
         width: frame.width.saturating_sub(left + right).max(1),
         height: frame.height.saturating_sub(top + bottom).max(1),
+        rotation: 0,
     }
 }
 

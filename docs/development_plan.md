@@ -448,7 +448,13 @@ The steps were refined with the owner as they came. The "Built (…), being trie
    - Edits **apply as you type** (a moment after typing stops), so the grid and a live slide follow.
    - **Insert Slide Break** (or ⌘Enter) splits a slide at the cursor into two that look the same; **Backspace** at the very start of a slide joins it onto the slide before (in the same deck).
 
-*Added by the owner during the phase:* deleting slides, elements and skips takes **⌘Delete** (the **Delete** key on Windows and Linux), so a stray Backspace deletes nothing; Backspace still deletes text.
+*Added by the owner during the phase:*
+- Deleting slides, elements and skips takes **⌘Delete** (the **Delete** key on Windows and Linux), so a stray Backspace deletes nothing. Backspace still deletes text.
+- **Rotating elements** (ADR-0060), built and being tried by the owner:
+  - every element but sounds can be turned;
+  - drag the handle above it (Shift steps by 15°; it snaps to right angles when close);
+  - or type an angle in the inspector;
+  - turned elements turn on screen too, videos included.
 
 **Done when**
 - [ ] Moving and resizing elements snap to the slide's edges and centers and to other elements' edges and centers, with guide lines, and ⌘ turns it off

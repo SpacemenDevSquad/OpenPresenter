@@ -158,12 +158,34 @@ pub(super) struct EditorPlace {
 }
 
 /// An element's frame for snapping: a sound's icon frame, which is always
-/// the same size (ADR-0055).
+/// the same size (ADR-0055); the upright box around a turned element
+/// (ADR-0060).
 fn snapped_frame(element: &Element) -> model::Frame {
     match element {
         Element::Audio(audio) => audio.icon_frame(),
-        _ => *element.frame(),
+        _ => element.frame().bounds(),
     }
+}
+
+/// How close (in degrees) a turn dragged with the handle comes to a right
+/// angle before it snaps to it (ADR-0060).
+const RIGHT_ANGLE_SNAP: f32 = 4.0;
+
+/// A turn dragged with the handle to `degrees`, in whole degrees from 0 to
+/// 359: in 15° steps with `steps` (Shift held), otherwise snapped to a
+/// right angle when within [`RIGHT_ANGLE_SNAP`] of one.
+fn handle_rotation(degrees: f32, steps: bool) -> i32 {
+    let turned = if steps {
+        (degrees / 15.0).round() * 15.0
+    } else {
+        let right_angle = (degrees / 90.0).round() * 90.0;
+        if (degrees - right_angle).abs() <= RIGHT_ANGLE_SNAP {
+            right_angle
+        } else {
+            degrees.round()
+        }
+    };
+    model::normalized_rotation(turned as i32)
 }
 
 /// What a size typed into the size field applies to.
@@ -513,11 +535,16 @@ impl Controller {
         self.drag_step(&[index]);
         let start = self.drag_start_frame(index);
         let locked = self.size_locked();
+        // A turned element's sides aren't upright: they don't snap.
+        let turned = self
+            .editor_slide()
+            .and_then(|slide| slide.elements.get(index))
+            .is_some_and(|element| element.frame().is_rotated());
         // The edges being dragged snap (ADR-0058), unless ⌘ is held.
         let mut guides = Vec::new();
         let (x, y, width, height) = match self
             .snap_targets(&[index])
-            .filter(|_| !free && width > 0 && height > 0)
+            .filter(|_| !free && !turned && width > 0 && height > 0)
         {
             Some((targets, distance)) => {
                 let proposed = model::Frame {
@@ -525,6 +552,7 @@ impl Controller {
                     y,
                     width: width as u32,
                     height: height as u32,
+                    rotation: 0,
                 };
                 let (snapped, found) = snapping::snap_resize(proposed, edges, &targets, distance);
                 guides = found;
@@ -554,9 +582,79 @@ impl Controller {
             };
             (frame.x, frame.width) = clamp_edge(frame.x, frame.width, x, width);
             (frame.y, frame.height) = clamp_edge(frame.y, frame.height, y, height);
+            // Turned (ADR-0060): the handle works along the element's own
+            // sides; the side opposite it stays where it was on screen.
+            if turned {
+                let start = start.unwrap_or(*frame);
+                (frame.x, frame.y) = dragging::turned_resize_origin(
+                    start,
+                    frame.width as i32,
+                    frame.height as i32,
+                    dragging::Edges::from_bits(edges),
+                );
+            }
             self.editor_slide_changed(false);
             self.show_size_fields();
         }
+    }
+
+    /// The turn handle of element `index` is being dragged to `degrees`
+    /// clockwise (ADR-0060): in 15° steps with `steps` (Shift held),
+    /// otherwise snapping to right angles. Saved when the drag ends.
+    pub fn editor_rotate_element(&mut self, index: usize, degrees: f32, steps: bool) {
+        let rotation = handle_rotation(degrees, steps);
+        self.drag_step(&[index]);
+        if let Some(element) = self.editor_element_mut(index)
+            && !matches!(element, Element::Audio(_))
+            && element.frame().rotation != rotation
+        {
+            element.frame_mut().rotation = rotation;
+            self.editor_slide_changed(false);
+            self.show_size_fields();
+        }
+    }
+
+    /// The Angle field was typed in (applied on Enter or when left):
+    /// every selected element (but sounds) turns to it. Something that
+    /// isn't a number puts the old value back.
+    pub fn editor_set_rotation_text(&mut self, text: &str) {
+        let text = text.trim().trim_end_matches('°').trim();
+        match text.parse::<i32>() {
+            Ok(degrees) => self.set_rotation(|_| degrees),
+            Err(_) => self.show_size_fields(),
+        }
+    }
+
+    /// The Angle field's arrows: a degree more or less.
+    pub fn editor_step_rotation(&mut self, step: i32) {
+        self.set_rotation(|current| current + step);
+    }
+
+    /// Turns every selected element but sounds to `rotation(current)`
+    /// degrees, and saves.
+    fn set_rotation(&mut self, rotation: impl Fn(i32) -> i32) {
+        let selected = self.editor.selected.clone();
+        let mut changed = false;
+        if let Some(slide) = self.editor_slide_mut() {
+            for index in selected {
+                let Some(element) = slide.elements.get_mut(index) else {
+                    continue;
+                };
+                if matches!(element, Element::Audio(_)) {
+                    continue;
+                }
+                let frame = element.frame_mut();
+                let turned = model::normalized_rotation(rotation(frame.rotation));
+                if frame.rotation != turned {
+                    frame.rotation = turned;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.editor_slide_changed(true);
+        }
+        self.show_size_fields();
     }
 
     /// An arrow key (ADR-0058): the selected elements move by `dx`, `dy`
@@ -1328,6 +1426,19 @@ impl Controller {
             .collect();
         let size_shown = !selected.is_empty() && shapes.len() == selected.len();
         editor.set_size_shown(size_shown);
+        // The Angle field (ADR-0060): every selected element but sounds.
+        let turnable: Vec<i32> = selected
+            .iter()
+            .filter(|(_, element)| !matches!(element, Element::Audio(_)))
+            .map(|(_, element)| element.frame().rotation)
+            .collect();
+        editor.set_rotation_shown(!turnable.is_empty());
+        editor.set_rotation_text(
+            common(turnable.iter().copied())
+                .map(|degrees| degrees.to_string())
+                .unwrap_or_default()
+                .into(),
+        );
         if size_shown {
             // Empty shows the field's "Multiple" hint.
             let text = |size: Option<u32>| size.map(|size| size.to_string()).unwrap_or_default();
@@ -2000,6 +2111,7 @@ impl Controller {
             y: frame.y,
             width: frame.width as i32,
             height: frame.height as i32,
+            rotation: frame.rotation as f32,
             ..EditorElement::default()
         };
         if let Element::Text(text_box) = element {
@@ -2664,7 +2776,8 @@ fn elements_touching(
         .iter()
         .enumerate()
         .filter(|(_, element)| {
-            let frame = element.frame();
+            // A turned element: the upright box around it (ADR-0060).
+            let frame = element.frame().bounds();
             let (frame_right, frame_bottom) =
                 (frame.x + frame.width as i32, frame.y + frame.height as i32);
             frame.x <= right && frame_right >= left && frame.y <= bottom && frame_bottom >= top
@@ -2774,6 +2887,16 @@ pub(super) fn to_slint_color(color: Color) -> slint::Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_turn_handle_snaps_to_right_angles_and_steps_with_shift() {
+        assert_eq!(handle_rotation(37.4, false), 37);
+        assert_eq!(handle_rotation(87.0, false), 90, "close to a right angle");
+        assert_eq!(handle_rotation(-2.0, false), 0);
+        assert_eq!(handle_rotation(-30.0, false), 330, "kept between 0 and 359");
+        assert_eq!(handle_rotation(37.4, true), 30, "15° steps");
+        assert_eq!(handle_rotation(361.0, false), 0);
+    }
 
     #[test]
     fn resizing_keeps_a_minimum_size() {
@@ -2921,6 +3044,7 @@ mod tests {
             y: 0,
             width: 100,
             height: 100,
+            rotation: 0,
         };
         let mut right = left.clone();
         right.frame.x = 500;
