@@ -508,8 +508,18 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
    - Palette blocks line up on the left.
 9. **Undo on the Macros tab, and what screens hide** — built (ADR-0072), being tried by the owner: ⌘Z / ⌘⇧Z on the Macros tab (an undo history for each macro). A screen with Hide slide content chooses which kinds of the slide's elements it leaves out (text boxes, shapes, images, videos; Select All), in a box under the checkbox. Database schema 21, protocol 28.
 
+10. **Live video feed** — to be designed with the owner: showing a camera or capture card on the outputs.
+11. **Hotkeys** — to be designed with the owner: keys that run macros.
+12. **Timers in macros** — to be designed with the owner.
+
 **Done when**
-- [ ] Criteria agreed with the owner at the start of the phase
+- [ ] Macros are built from blocks on the Macros tab, saved in the library, pinned to the Show tab and run from there (steps 1–5)
+- [ ] Macros put props on screen, change slides, decks, screens and classes, and use variables, conditions and if blocks (steps 6–8)
+- [ ] Undo works on the Macros tab, and screens choose what Hide slide content hides (step 9)
+- [ ] A live video feed can be shown (step 10)
+- [ ] Hotkeys run macros (step 11)
+- [ ] Macros have timers (step 12)
+- [ ] Tested by hand on macOS (Apple Silicon)
 - [ ] Tagged `v0.11.0`
 
 ---
