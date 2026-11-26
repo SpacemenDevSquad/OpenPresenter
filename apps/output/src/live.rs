@@ -138,17 +138,29 @@ fn run(
         tracing::error!("couldn't start GStreamer for a live picture");
         return;
     }
+    // A camera is asked for the mode that suits the element best: left to
+    // itself it may pick one that doesn't (the FaceTime camera picks a
+    // 1552 x 1552 square with a broken pixel shape, which comes out
+    // squeezed and blurry).
     let source = match &settings.picture {
         Some(Picture::Camera(id)) => find_device("Video/Source", id).and_then(|camera| {
+            let mode = camera
+                .caps()
+                .and_then(|caps| best_mode(&modes_of(&caps), settings.size));
+            if let Some(mode) = mode {
+                tracing::info!(?mode, "camera mode chosen");
+            }
             camera
                 .create_element(None)
                 .map_err(|error| tracing::error!(%error, "couldn't open the camera"))
                 .ok()
+                .map(|element| (element, mode))
         }),
-        Some(Picture::Screen(screen)) => screen_source(*screen),
+        Some(Picture::Screen(screen)) => screen_source(*screen).map(|element| (element, None)),
         None => None,
     };
-    let picture = source.and_then(|source| picture_pipeline(source, settings.size, latest, wake));
+    let picture = source
+        .and_then(|(source, mode)| picture_pipeline(source, mode, settings.size, latest, wake));
     let sound = settings.sound.as_deref().and_then(|id| {
         let input = find_device("Audio/Source", id)?;
         sound_pipeline(&input, settings.audio_sink.clone(), &volume)
@@ -291,16 +303,144 @@ mod platform {
     }
 }
 
-/// A picture source → convert and scale to `size` → app sink, playing.
+/// A camera mode: a size and frame rate it can give pictures at.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Mode {
+    width: u32,
+    height: u32,
+    /// Pictures a second.
+    rate: gst::Fraction,
+}
+
+impl Mode {
+    fn per_second(&self) -> f64 {
+        f64::from(self.rate.numer()) / f64::from(self.rate.denom().max(1))
+    }
+}
+
+/// The modes a camera offers in plain memory (not ones only for OpenGL),
+/// each at its fastest rate up to 60 a second.
+fn modes_of(caps: &gst::Caps) -> Vec<Mode> {
+    let mut modes = Vec::new();
+    for (structure, features) in caps.iter_with_features() {
+        if structure.name() != "video/x-raw"
+            || !(features.is_any() || features.contains("memory:SystemMemory"))
+        {
+            continue;
+        }
+        let (Ok(width), Ok(height)) = (
+            structure.get::<i32>("width"),
+            structure.get::<i32>("height"),
+        ) else {
+            continue;
+        };
+        let rates: Vec<gst::Fraction> =
+            if let Ok(rate) = structure.get::<gst::Fraction>("framerate") {
+                vec![rate]
+            } else if let Ok(range) = structure.get::<gst::FractionRange>("framerate") {
+                vec![range.min(), range.max()]
+            } else if let Ok(list) = structure.get::<gst::List>("framerate") {
+                list.iter()
+                    .filter_map(|value| value.get::<gst::Fraction>().ok())
+                    .collect()
+            } else {
+                Vec::new()
+            };
+        let sixty = gst::Fraction::new(60, 1);
+        let Some(rate) = rates
+            .into_iter()
+            .filter(|rate| *rate <= sixty && rate.numer() > 0)
+            .max()
+        else {
+            continue;
+        };
+        if let (Ok(width), Ok(height)) = (u32::try_from(width), u32::try_from(height)) {
+            modes.push(Mode {
+                width,
+                height,
+                rate,
+            });
+        }
+    }
+    modes
+}
+
+/// The mode that suits an element shown at `shown` best: the shape closest
+/// to its own (so nothing is squeezed), then the smallest that is still at
+/// least as large as it is shown (or else the largest), then the fastest.
+fn best_mode(modes: &[Mode], shown: (u32, u32)) -> Option<Mode> {
+    let (shown_width, shown_height) = (shown.0.max(1), shown.1.max(1));
+    let wanted = f64::from(shown_width) / f64::from(shown_height);
+    // How far a mode's shape is from the element's, in steps of 2%: shapes
+    // that close count as the same.
+    let shape = |mode: &Mode| {
+        let ratio = f64::from(mode.width) / f64::from(mode.height.max(1));
+        ((ratio / wanted).ln().abs() / 0.02).floor() as u64
+    };
+    let large_enough = |mode: &Mode| mode.width >= shown_width && mode.height >= shown_height;
+    let area = |mode: &Mode| u64::from(mode.width) * u64::from(mode.height);
+    modes.iter().copied().min_by(|a, b| {
+        shape(a)
+            .cmp(&shape(b))
+            .then_with(|| match (large_enough(a), large_enough(b)) {
+                (true, true) => area(a).cmp(&area(b)),
+                (false, false) => area(b).cmp(&area(a)),
+                (true, false) => std::cmp::Ordering::Less,
+                (false, true) => std::cmp::Ordering::Greater,
+            })
+            .then_with(|| b.per_second().total_cmp(&a.per_second()))
+    })
+}
+
+/// A picture source (in `mode`, for a camera) → its pixels made square →
+/// scale to `size` → convert to RGBA → app sink, playing. It is scaled
+/// before it is converted, so the conversion has fewer pixels to do.
 fn picture_pipeline(
     source: gst::Element,
+    mode: Option<Mode>,
     size: (u32, u32),
     latest: Arc<Mutex<Option<gst::Sample>>>,
     wake: impl Fn() + Send + Sync + 'static,
 ) -> Option<gst::Pipeline> {
     let made = || -> anyhow::Result<gst::Pipeline> {
-        let convert = gst::ElementFactory::make("videoconvert").build()?;
+        let mut wanted = gst::Caps::builder("video/x-raw");
+        if let Some(mode) = mode {
+            wanted = wanted
+                .field("width", mode.width as i32)
+                .field("height", mode.height as i32)
+                .field("framerate", mode.rate);
+        }
+        let chosen = gst::ElementFactory::make("capsfilter")
+            .property("caps", wanted.build())
+            .build()?;
+        // Some cameras say their pixels aren't square when they are
+        // (FaceTime: 1/2147483647): the scaler would squeeze the picture.
+        let square = gst::ElementFactory::make("capssetter")
+            .property(
+                "caps",
+                gst::Caps::builder("video/x-raw")
+                    .field("pixel-aspect-ratio", gst::Fraction::new(1, 1))
+                    .build(),
+            )
+            .build()
+            .map_err(|_| tracing::info!("no capssetter: a camera's pixel shape is trusted"))
+            .ok();
+        // A slow moment downstream drops a picture rather than holding up
+        // the camera.
+        let queue = gst::ElementFactory::make("queue")
+            .property("max-size-buffers", 1u32)
+            .property("max-size-bytes", 0u32)
+            .property("max-size-time", 0u64)
+            .property_from_str("leaky", "downstream")
+            .build()?;
         let scale = gst::ElementFactory::make("videoscale").build()?;
+        let convert = gst::ElementFactory::make("videoconvert").build()?;
+        // Use every core for scaling and converting where GStreamer can.
+        for element in [&scale, &convert] {
+            if element.has_property("n-threads") {
+                element.set_property("n-threads", 0u32);
+            }
+        }
         let caps = gst_video::VideoCapsBuilder::new()
             .format(gst_video::VideoFormat::Rgba)
             .width(size.0.max(2) as i32)
@@ -327,8 +467,13 @@ fn picture_pipeline(
                 .build(),
         );
         let pipeline = gst::Pipeline::new();
-        pipeline.add_many([&source, &convert, &scale, sink.upcast_ref()])?;
-        gst::Element::link_many([&source, &convert, &scale, sink.upcast_ref()])?;
+        let mut elements = vec![&source, &chosen];
+        if let Some(square) = &square {
+            elements.push(square);
+        }
+        elements.extend([&queue, &scale, &convert, sink.upcast_ref()]);
+        pipeline.add_many(elements.iter().copied())?;
+        gst::Element::link_many(elements.iter().copied())?;
         pipeline.set_state(gst::State::Playing)?;
         Ok(pipeline)
     };
@@ -386,6 +531,53 @@ mod tests {
             audio_sink: None,
             size: (320, 180),
         }
+    }
+
+    fn mode(width: u32, height: u32, rate: i32) -> Mode {
+        Mode {
+            width,
+            height,
+            rate: gst::Fraction::new(rate, 1),
+        }
+    }
+
+    #[test]
+    fn the_camera_mode_fits_the_elements_shape_and_size() {
+        // The FaceTime camera's modes.
+        let modes = [
+            mode(1552, 1552, 30),
+            mode(1328, 1760, 30),
+            mode(640, 480, 30),
+            mode(1280, 720, 30),
+            mode(1920, 1080, 30),
+        ];
+        assert_eq!(best_mode(&modes, (1600, 900)), Some(mode(1920, 1080, 30)));
+        assert_eq!(
+            best_mode(&modes, (640, 360)),
+            Some(mode(1280, 720, 30)),
+            "the smallest that is large enough"
+        );
+        assert_eq!(best_mode(&modes, (800, 800)), Some(mode(1552, 1552, 30)));
+        assert_eq!(best_mode(&modes, (400, 300)), Some(mode(640, 480, 30)));
+        assert_eq!(
+            best_mode(&[mode(1920, 1080, 30), mode(1920, 1080, 60)], (1920, 1080)),
+            Some(mode(1920, 1080, 60))
+        );
+        assert_eq!(best_mode(&[], (1920, 1080)), None);
+    }
+
+    #[test]
+    fn modes_are_read_from_a_cameras_caps() {
+        if gst::init().is_err() {
+            return;
+        }
+        let caps: gst::Caps =
+            "video/x-raw(memory:GLMemory), width=1920, height=1080, framerate=30/1; \
+             video/x-raw, width=1920, height=1080, framerate=[ 15/1, 30/1 ]; \
+             video/x-raw, width=640, height=480, framerate={ 15/1, 120/1 }"
+                .parse()
+                .expect("caps");
+        assert_eq!(modes_of(&caps), [mode(1920, 1080, 30), mode(640, 480, 15)]);
     }
 
     #[test]
