@@ -154,8 +154,10 @@ impl Prerenderer {
                     // between them (ADR-0041, ADR-0053).
                     let result = renderer
                         .render_moving(shown, size, width, height, |element| {
-                            matches!(element, model::Element::Video(_))
-                                || gif_size(element).is_some()
+                            matches!(
+                                element,
+                                model::Element::Video(_) | model::Element::LiveVideo(_)
+                            ) || gif_size(element).is_some()
                         })
                         .and_then(|layers| match layers {
                             Some(layers) => {
@@ -165,6 +167,7 @@ impl Prerenderer {
                                         model::Element::Video(video) => {
                                             FoundPiece::Video(video_file(&video.media))
                                         }
+                                        model::Element::LiveVideo(_) => FoundPiece::Live,
                                         model::Element::Image(image) => FoundPiece::Gif {
                                             image: image.image.clone(),
                                             size: gif_size(element).unwrap_or((1, 1)),
@@ -245,6 +248,8 @@ pub enum FoundPiece {
     /// A video, with what the database says about it (`None` if it isn't
     /// recorded).
     Video(Option<FoundVideo>),
+    /// A camera's live picture (ADR-0073): nothing to look up.
+    Live,
     /// An animated GIF (ADR-0054): which picture, and its size.
     Gif {
         /// The picture.

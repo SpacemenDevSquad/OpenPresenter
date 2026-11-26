@@ -18,10 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **forward / back X decks**, **set display X to screen X**, **set class X text boxes to Y** and **hide / show class X elements** (ADR-0070), in a new **Screens** category. **Output** is renamed **Props**. Protocol 26.
 - **Variables, conditions and if blocks** (ADR-0071): display, prop and screen variables go into **is** / **is not** blocks (which say what they check, such as "is currently overlaying" or "is set to") and into matching menus; "is" blocks go into **if** and **if … else**. The output engine reports which props are on screen (protocol 27).
 - Palette blocks line up on the left, so their notches line up.
-- **Undo and redo on the Macros tab** (⌘Z / ⌘⇧Z, ADR-0072), with a history for each macro.
-- A screen with **Hide slide content** chooses which kinds of the slide's elements it leaves out: text boxes, shapes, images and videos (or **Select All**). Database schema 21, protocol 28.
 - **Undo and redo on the Macros tab** (ADR-0072): ⌘Z, ⌘⇧Z and ⌘Y, for each macro.
 - **Screens choose what Hide slide content hides** (ADR-0072): text boxes, shapes, images and videos, or all of them. Database schema 21, protocol 28.
+- **Live Video** (ADR-0073): **+ Add Element → Add Live Video** puts a camera or capture card on a slide, prop or screen, sized, moved and layered like a video. Its **LIVE VIDEO** section chooses the camera and, optionally, a sound input (a capture card's sound) with a volume. The operator shows a placeholder with the camera's name; the outputs show the live picture while its slide is live. A camera that isn't plugged in shows nothing. File format 22, protocol 29.
 
 ### Fixed
 - Words in macro blocks were spaced unevenly and could touch the block's edge.

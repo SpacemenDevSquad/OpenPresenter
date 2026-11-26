@@ -31,13 +31,18 @@
 //! - **Sound devices** ([`audio_devices`], ADR-0046): the list Settings →
 //!   Audio picks from; the preview plays through the chosen monitoring
 //!   device.
+//! - **Cameras and sound inputs** ([`video_inputs`], [`sound_inputs`],
+//!   ADR-0073): the lists a Live Video element picks from. Only the output
+//!   engine opens them.
 
 mod audio;
 mod heic;
+mod inputs;
 mod preview;
 mod video;
 
 pub use audio::{AudioDevice, audio_devices};
+pub use inputs::{sound_inputs, video_inputs};
 pub use preview::{PreviewEvent, PreviewFrame, VideoPreview, video_poster};
 
 pub use video::{

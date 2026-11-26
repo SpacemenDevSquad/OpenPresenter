@@ -146,6 +146,19 @@ enum PieceSource {
         /// Its size in pixels.
         size: (u32, u32),
     },
+    /// A camera's live picture (ADR-0073).
+    Live(LivePiece),
+}
+
+/// What to show for a Live Video element (ADR-0073).
+#[derive(Debug, Clone, PartialEq)]
+struct LivePiece {
+    /// The camera's id; `None` if none is chosen (nothing shows).
+    camera: Option<String>,
+    /// The sound input's id, if its sound plays.
+    sound: Option<String>,
+    /// How much its sound is multiplied by.
+    volume: f64,
 }
 
 /// A sound playing while its slide is live (ADR-0055).
@@ -165,6 +178,12 @@ struct Sound {
 enum PieceKey {
     Video(model::MediaId),
     Gif(model::ImageId),
+    /// A camera and sound input: the same pair keeps playing when the
+    /// next slide shows it too.
+    Live {
+        camera: Option<String>,
+        sound: Option<String>,
+    },
 }
 
 impl PieceSource {
@@ -172,6 +191,10 @@ impl PieceSource {
         match self {
             Self::Video(video) => PieceKey::Video(video.media.clone()),
             Self::Gif { image, .. } => PieceKey::Gif(image.clone()),
+            Self::Live(live) => PieceKey::Live {
+                camera: live.camera.clone(),
+                sound: live.sound.clone(),
+            },
         }
     }
 
@@ -179,7 +202,7 @@ impl PieceSource {
     fn brightness(&self) -> f32 {
         match self {
             Self::Video(video) => video.brightness,
-            Self::Gif { .. } => 1.0,
+            Self::Gif { .. } | Self::Live(_) => 1.0,
         }
     }
 }
@@ -213,6 +236,9 @@ struct Playing {
     key: PieceKey,
     /// The GIF's player (then `player` is `None`).
     gif: Option<crate::gif::GifPlayer>,
+    /// A live picture's player and what it shows (then `player` is
+    /// `None`; both `None` when its camera isn't chosen).
+    live: Option<(crate::live::LivePlayer, LivePiece)>,
     /// Its file, `None` if missing (to tell a missing file from one that
     /// can't play).
     file: Option<std::path::PathBuf>,
@@ -1467,6 +1493,20 @@ impl Running {
                                             (_, prerender::FoundPiece::Gif { image, size }) => {
                                                 PieceSource::Gif { image, size }
                                             }
+                                            (
+                                                model::Element::LiveVideo(live),
+                                                prerender::FoundPiece::Live,
+                                            ) => PieceSource::Live(LivePiece {
+                                                camera: live
+                                                    .camera
+                                                    .as_ref()
+                                                    .map(|camera| camera.id.clone()),
+                                                sound: live
+                                                    .sound
+                                                    .as_ref()
+                                                    .map(|sound| sound.id.clone()),
+                                                volume: live.volume_factor(),
+                                            }),
                                             _ => return None,
                                         };
                                         pieces.push(Piece {
@@ -1638,10 +1678,16 @@ impl Running {
             piece_players.push(playing.len());
             if let Some(index) = old.iter().position(|playing| playing.key == key) {
                 let kept = old.remove(index);
+                let mut kept = kept;
                 if let (Some(player), PieceSource::Video(video)) = (&kept.player, &source) {
                     player.set_looping(video.looping);
                     player.set_trim(video.trim.clone());
                     player.set_volume(video.volume);
+                }
+                if let (Some((player, shown)), PieceSource::Live(live)) = (&mut kept.live, &source)
+                {
+                    player.set_volume(live.volume);
+                    shown.volume = live.volume;
                 }
                 playing.push(kept);
                 continue;
@@ -1657,6 +1703,23 @@ impl Running {
                         id,
                         key,
                         gif: self.start_gif(image),
+                        live: None,
+                        file: None,
+                        player: None,
+                        texture: gpu.video_texture(size.0, size.1),
+                        state: model::MediaState::Converted,
+                        route: self.audio.route(),
+                    });
+                    continue;
+                }
+                PieceSource::Live(live) => {
+                    // At the size shown: the GPU stretches it to its box.
+                    let size = (shown.0.max(2), shown.1.max(2));
+                    playing.push(Playing {
+                        id,
+                        key,
+                        gif: None,
+                        live: self.start_live(&live, size).map(|player| (player, live)),
                         file: None,
                         player: None,
                         texture: gpu.video_texture(size.0, size.1),
@@ -1690,6 +1753,7 @@ impl Running {
                 id,
                 key,
                 gif: None,
+                live: None,
                 file: video.file,
                 player,
                 texture: gpu.video_texture(size.0, size.1),
@@ -1783,7 +1847,9 @@ impl Running {
     /// Tells the sound device watcher whether anything plays (ADR-0047).
     fn note_playing(&self) {
         self.audio.set_playing(
-            self.playing.iter().any(|playing| playing.player.is_some())
+            self.playing
+                .iter()
+                .any(|playing| playing.player.is_some() || playing.live.is_some())
                 || self.sounds.iter().any(|sound| sound.player.is_some()),
         );
     }
@@ -1852,6 +1918,35 @@ impl Running {
         }
     }
 
+    /// Opens the camera (and sound input) `live` names, its pictures made
+    /// at `size` (ADR-0073); `None` if no camera is chosen. Its pictures
+    /// wake the window thread like videos'.
+    fn start_live(&self, live: &LivePiece, size: (u32, u32)) -> Option<crate::live::LivePlayer> {
+        let camera = live.camera.clone()?;
+        let frames = self.proxy.clone();
+        let pending = self.frames_pending.clone();
+        let lost = self.proxy.clone();
+        crate::live::LivePlayer::start(
+            crate::live::LiveSettings {
+                camera,
+                sound: live.sound.clone(),
+                volume: live.volume,
+                audio_sink: live.sound.as_ref().and_then(|_| self.audio.sink()),
+                size,
+            },
+            move || {
+                if !pending.swap(true, std::sync::atomic::Ordering::AcqRel) {
+                    let _ = frames.send_event(UserEvent::VideoFrame);
+                }
+            },
+            move || {
+                let _ = lost.send_event(UserEvent::AudioLost);
+            },
+        )
+        .map_err(|error| tracing::error!(%error, "couldn't start the live video"))
+        .ok()
+    }
+
     /// Settings → Audio → Audio Output (ADR-0046): videos play their sound
     /// through `device` (`None`: the default output), playing ones at once.
     fn set_audio_output(&mut self, device: Option<String>) {
@@ -1892,6 +1987,27 @@ impl Running {
             }
             let playing = &mut self.playing[index];
             playing.player = player;
+            playing.route = route;
+        }
+        // Live pictures with sound open again with the new sound sink
+        // (ADR-0073); the last picture stays until the next comes.
+        for index in 0..self.playing.len() {
+            let playing = &self.playing[index];
+            if !force && playing.route == route {
+                continue;
+            }
+            let Some((_, live)) = &playing.live else {
+                continue;
+            };
+            if live.sound.is_none() {
+                continue;
+            }
+            let live = live.clone();
+            let size = playing.texture.size();
+            self.playing[index].live = None;
+            let player = self.start_live(&live, size).map(|player| (player, live));
+            let playing = &mut self.playing[index];
+            playing.live = player;
             playing.route = route;
         }
         // Sounds on slides move too (ADR-0055).
@@ -2038,6 +2154,12 @@ impl Running {
                 .player
                 .as_ref()
                 .and_then(crate::video::Player::take_frame)
+                .or_else(|| {
+                    playing
+                        .live
+                        .as_ref()
+                        .and_then(|(player, _)| player.take_frame())
+                })
             else {
                 continue;
             };

@@ -508,7 +508,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
    - Palette blocks line up on the left.
 9. **Undo on the Macros tab, and what screens hide** — built (ADR-0072), being tried by the owner: ⌘Z / ⌘⇧Z on the Macros tab (an undo history for each macro). A screen with Hide slide content chooses which kinds of the slide's elements it leaves out (text boxes, shapes, images, videos; Select All), in a box under the checkbox. Database schema 21, protocol 28.
 
-10. **Live video feed** — decided with the owner: a **Live Video** element (a camera or capture card) that can go on slides, props and screens and be sized, moved and layered like a video.
+10. **Live video feed** — built (ADR-0073), being tried by the owner: **+ Add Element → Add Live Video** puts a camera or capture card on a slide, prop or screen, sized, moved and layered like a video. The LIVE VIDEO section chooses the camera, a sound input (a capture card's sound) and its volume. The operator shows a placeholder with the camera's name; the outputs show the live picture. A camera that isn't plugged in shows nothing. File format 22, protocol 29.
 11. **Hotkeys** — decided with the owner: keys that run macros, working even while another app is in front.
 12. **Timers in macros** — the owner will describe these when the time comes.
 

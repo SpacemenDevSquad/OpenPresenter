@@ -22,6 +22,7 @@ use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
 
 mod dragging;
+mod live;
 mod snapping;
 mod typing;
 
@@ -138,6 +139,13 @@ pub(super) struct EditorState {
     /// Video and sound names for the element list, looked up once each
     /// (the rows are rebuilt while dragging).
     media_names: std::cell::RefCell<std::collections::HashMap<model::MediaId, String>>,
+    /// The cameras and sound inputs, as last listed (ADR-0073).
+    live_inputs: live::LiveInputs,
+    /// What the LIVE VIDEO section's menus choose.
+    live_choices: std::cell::RefCell<live::LiveChoices>,
+    /// True once the devices were listed for the Live Video elements
+    /// selected now; listed again for the next selection.
+    inputs_listed: std::cell::Cell<bool>,
 }
 
 /// A shape's proportions for the Size lock (see `shape_sizes`).
@@ -246,6 +254,9 @@ impl Default for EditorState {
             loading_fonts: false,
             font_query: String::new(),
             media_names: Default::default(),
+            live_inputs: live::LiveInputs::default(),
+            live_choices: Default::default(),
+            inputs_listed: Default::default(),
         }
     }
 }
@@ -771,8 +782,8 @@ impl Controller {
     }
 
     /// "+ Add Element": Text Box (0), Rectangle (1), Circle (3), Triangle
-    /// (6), Star (7) or Heart (8); Image (2), Video (4) and Audio (5) ask
-    /// for a file first. A new text box is ready to type into.
+    /// (6), Star (7), Heart (8) or Live Video (9); Image (2), Video (4) and
+    /// Audio (5) ask for a file first. A new text box is ready to type into.
     pub fn editor_add_element(&mut self, kind: i32) {
         self.end_typing();
         if kind == 2 {
@@ -785,6 +796,10 @@ impl Controller {
         }
         if kind == 5 {
             self.editor_add_sound();
+            return;
+        }
+        if kind == 9 {
+            self.editor_add_live_video();
             return;
         }
         let size = self.editor_slide_size();
@@ -2197,6 +2212,10 @@ impl Controller {
             Element::Image(_) => "Image".into(),
             Element::Video(video) => self.media_label(&video.media, "Video"),
             Element::Audio(audio) => self.media_label(&audio.media, "Audio"),
+            Element::LiveVideo(live) => live
+                .camera
+                .as_ref()
+                .map_or_else(|| "Live Video".into(), |camera| camera.name.clone()),
         }
     }
 
@@ -2247,6 +2266,7 @@ impl Controller {
                 },
                 Element::Video(_) => 4,
                 Element::Audio(_) => 5,
+                Element::LiveVideo(_) => 9,
             },
             x: frame.x,
             y: frame.y,
@@ -2337,7 +2357,8 @@ impl Controller {
                 | Element::Ellipse(_)
                 | Element::Shape(_)
                 | Element::Video(_)
-                | Element::Audio(_) => None,
+                | Element::Audio(_)
+                | Element::LiveVideo(_) => None,
             })
             .collect();
         let kind = if selected.is_empty() {
@@ -2406,6 +2427,7 @@ impl Controller {
         let all_sounds = !sounds.is_empty() && sounds.len() == selected.len();
         let video_shown = all_sounds || (!videos.is_empty() && videos.len() == selected.len());
         editor.set_video_shown(video_shown);
+        self.show_live_section();
         editor.set_media_is_audio(all_sounds);
         if video_shown {
             let media: Vec<&model::MediaId> = if all_sounds {
@@ -2450,6 +2472,7 @@ impl Controller {
                 [(_, Element::Image(_))] => "picture",
                 [(_, Element::Video(_))] => "video",
                 [(_, Element::Audio(_))] => "sound",
+                [(_, Element::LiveVideo(_))] => "live video",
                 _ => "",
             }
             .into(),

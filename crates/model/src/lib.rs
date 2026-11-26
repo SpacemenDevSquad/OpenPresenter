@@ -1195,6 +1195,9 @@ pub enum Element {
     Audio(AudioBox),
     /// A triangle, star or heart (ADR-0061).
     Shape(Shape),
+    /// A camera or capture card's live picture (ADR-0073), and optionally
+    /// a sound input's sound.
+    LiveVideo(LiveVideoBox),
 }
 
 /// A video file's name: a fingerprint of its bytes, as 32 hexadecimal
@@ -1290,6 +1293,75 @@ pub struct VideoBox {
     /// 0 silent, 100 twice as loud.
     #[serde(default = "VideoBox::natural_volume")]
     pub volume: u32,
+}
+
+/// A camera, capture card or sound input, as the system names it
+/// (ADR-0073).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct InputDevice {
+    /// The system's own id for it, the same on every run: what finds it.
+    pub id: String,
+    /// What the user sees, such as "FaceTime HD Camera"; kept so the
+    /// editor can name it while it isn't plugged in.
+    pub name: String,
+}
+
+/// A live picture on a slide (ADR-0073): a camera or capture card,
+/// stretched to its frame, with the background and outline every element
+/// has. The output engine shows it while its slide is live; the operator
+/// shows a placeholder. A camera that isn't plugged in shows nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct LiveVideoBox {
+    /// Where the picture is.
+    pub frame: Frame,
+    /// Which camera or capture card; `None` until one is chosen.
+    pub camera: Option<InputDevice>,
+    /// Which sound input plays with it (a capture card's sound is a
+    /// separate input); `None` for no sound.
+    pub sound: Option<InputDevice>,
+    /// How loud its sound plays, in percent: 50 as it comes in, 0 silent,
+    /// 100 twice as loud (like a video's, ADR-0045).
+    pub volume: u32,
+    /// Background color behind the picture.
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline color.
+    pub stroke_color: Color,
+    /// Corner radius in slide pixels.
+    pub corner_radius: u32,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    pub class: String,
+    /// Hidden with the element list's eye (ADR-0063).
+    pub hidden: bool,
+}
+
+impl LiveVideoBox {
+    /// A live picture with no camera chosen yet, 16:9, centered on a slide
+    /// of `size` and as large as fits in 60% of it, like a new video.
+    pub fn new_on(size: SlideSize) -> Self {
+        let picture = ImageBox::new_on(size, ImageId(String::new()), 16, 9);
+        Self {
+            frame: picture.frame,
+            camera: None,
+            sound: None,
+            volume: VideoBox::NATURAL_VOLUME,
+            fill: Color::transparent(),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            corner_radius: 0,
+            class: String::new(),
+            hidden: false,
+        }
+    }
+
+    /// How much its sound is multiplied by: 1.0 at 50%.
+    pub fn volume_factor(&self) -> f64 {
+        f64::from(self.volume.min(100)) / f64::from(VideoBox::NATURAL_VOLUME)
+    }
 }
 
 /// A sound on a slide (ADR-0055). It plays (through Settings → Audio →
@@ -1504,6 +1576,7 @@ impl Element {
             Self::Audio(audio) => &audio.frame,
             Self::Ellipse(ellipse) => &ellipse.frame,
             Self::Shape(shape) => &shape.frame,
+            Self::LiveVideo(live) => &live.frame,
         }
     }
 
@@ -1517,6 +1590,7 @@ impl Element {
             Self::Audio(audio) => &mut audio.frame,
             Self::Ellipse(ellipse) => &mut ellipse.frame,
             Self::Shape(shape) => &mut shape.frame,
+            Self::LiveVideo(live) => &mut live.frame,
         }
     }
 
@@ -1559,6 +1633,13 @@ impl Element {
                 stroke_style: video.stroke_style,
                 stroke_color: video.stroke_color,
                 corner_radius: video.corner_radius,
+            },
+            Self::LiveVideo(live) => Outline {
+                fill: live.fill,
+                stroke_width: live.stroke_width,
+                stroke_style: live.stroke_style,
+                stroke_color: live.stroke_color,
+                corner_radius: live.corner_radius,
             },
             Self::Ellipse(ellipse) => Outline {
                 fill: ellipse.fill,
@@ -1614,6 +1695,13 @@ impl Element {
                 video.stroke_style = stroke_style;
                 video.stroke_color = stroke_color;
                 video.corner_radius = corner_radius;
+            }
+            Self::LiveVideo(live) => {
+                live.fill = fill;
+                live.stroke_width = stroke_width;
+                live.stroke_style = stroke_style;
+                live.stroke_color = stroke_color;
+                live.corner_radius = corner_radius;
             }
             Self::Audio(_) => {}
             // An ellipse has no corners.
@@ -1674,6 +1762,12 @@ impl Element {
                 corner_radius: by(video.corner_radius),
                 ..video.clone()
             }),
+            Self::LiveVideo(live) => Self::LiveVideo(LiveVideoBox {
+                frame: live.frame.scaled(scale_x, scale_y),
+                stroke_width: by(live.stroke_width),
+                corner_radius: by(live.corner_radius),
+                ..live.clone()
+            }),
             Self::Ellipse(ellipse) => Self::Ellipse(Ellipse {
                 frame: ellipse.frame.scaled(scale_x, scale_y),
                 stroke_width: by(ellipse.stroke_width),
@@ -1710,6 +1804,7 @@ impl Element {
             Self::Shape(shape) => shape.hidden,
             Self::Video(video) => video.hidden,
             Self::Audio(audio) => audio.hidden,
+            Self::LiveVideo(live) => live.hidden,
         }
     }
 
@@ -1723,6 +1818,7 @@ impl Element {
             Self::Shape(shape) => shape.hidden = hidden,
             Self::Video(video) => video.hidden = hidden,
             Self::Audio(audio) => audio.hidden = hidden,
+            Self::LiveVideo(live) => live.hidden = hidden,
         }
     }
 
@@ -1736,6 +1832,7 @@ impl Element {
             Self::Shape(shape) => &shape.class,
             Self::Video(video) => &video.class,
             Self::Audio(audio) => &audio.class,
+            Self::LiveVideo(live) => &live.class,
         }
     }
 
@@ -1749,6 +1846,7 @@ impl Element {
             Self::Shape(shape) => shape.class = class,
             Self::Video(video) => video.class = class,
             Self::Audio(audio) => audio.class = class,
+            Self::LiveVideo(live) => live.class = class,
         }
     }
 
@@ -1761,7 +1859,8 @@ impl Element {
             | Self::Ellipse(_)
             | Self::Shape(_)
             | Self::Video(_)
-            | Self::Audio(_) => None,
+            | Self::Audio(_)
+            | Self::LiveVideo(_) => None,
         }
     }
 
@@ -1965,7 +2064,8 @@ impl Slide {
             | Element::Ellipse(_)
             | Element::Shape(_)
             | Element::Video(_)
-            | Element::Audio(_) => None,
+            | Element::Audio(_)
+            | Element::LiveVideo(_) => None,
         })
     }
 
@@ -2254,7 +2354,7 @@ impl HiddenKinds {
             Element::Text(_) => self.text,
             Element::Rectangle(_) | Element::Ellipse(_) | Element::Shape(_) => self.shapes,
             Element::Image(_) => self.images,
-            Element::Video(_) => self.videos,
+            Element::Video(_) | Element::LiveVideo(_) => self.videos,
             Element::Audio(_) => false,
         }
     }
@@ -3757,5 +3857,26 @@ mod tests {
             },
         ];
         assert_eq!(images_used(&slides), [ImageId::of(b"a"), ImageId::of(b"b")]);
+    }
+
+    #[test]
+    fn live_video_counts_as_a_video_and_scales_like_one() {
+        let size = SlideSize::STANDARD;
+        let mut live = LiveVideoBox::new_on(size);
+        live.stroke_width = 10;
+        let element = Element::LiveVideo(live.clone());
+        assert!(HiddenKinds::ALL.hides(&element));
+        assert!(
+            !HiddenKinds {
+                videos: false,
+                ..HiddenKinds::ALL
+            }
+            .hides(&element)
+        );
+        let scaled = element.scaled(0.5, 0.5, 0.5);
+        assert_eq!(scaled.frame().width, live.frame.width / 2);
+        assert_eq!(scaled.outline().stroke_width, 5);
+        assert_eq!(live.volume_factor(), 1.0, "50% is as it comes in");
+        assert!(element.media().is_none(), "nothing stored to carry");
     }
 }

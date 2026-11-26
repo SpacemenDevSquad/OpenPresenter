@@ -63,7 +63,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Audio from videos to a chosen output device: Settings → Audio → Audio Output, and Audio Monitoring for the Playback window (ADR-0046) | P9 |
 | ⬜ | Media bin: browse imported images and videos with thumbnails | Later |
 | ✅ | Audio-only playback (walk-in music): a sound on a slide plays while it is live (ADR-0055) | P9 |
-| ⬜ | Live camera / capture card input (planned for Phase 11, step 10) | P11 |
+| ✅ | Live camera / capture card input: a Live Video element on slides, props and screens, with a sound input and volume (ADR-0073) | P11 |
 
 ## 3. Deck library
 

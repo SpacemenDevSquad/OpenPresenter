@@ -446,6 +446,26 @@ impl SlideRenderer {
                 );
                 continue;
             }
+            // A live picture is a placeholder here too (ADR-0073): only
+            // the output engine opens the camera.
+            if let Element::LiveVideo(live) = element {
+                let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                let line = Outline {
+                    fill: model::Color::transparent(),
+                    ..outline
+                };
+                draw_live_placeholder(live, outline, placement, mask.as_ref(), &mut pixmap);
+                self.draw_text_box(&live_label(live), placement, slide_clip, &mut pixmap);
+                draw_outline(
+                    live.frame,
+                    line,
+                    Form::Box,
+                    placement,
+                    mask.as_ref(),
+                    &mut pixmap,
+                );
+                continue;
+            }
             if let Element::Image(image) = element {
                 let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
                 let background = Outline {
@@ -561,7 +581,8 @@ impl SlideRenderer {
                 | Element::Ellipse(_)
                 | Element::Shape(_)
                 | Element::Video(_)
-                | Element::Audio(_) => 0,
+                | Element::Audio(_)
+                | Element::LiveVideo(_) => 0,
             })
             .collect()
     }
@@ -1447,6 +1468,97 @@ fn draw_video_placeholder(
     draw_outline(video.frame, line, Form::Box, placement, mask, pixmap);
 }
 
+/// A live picture where it doesn't play (ADR-0073): its background, a
+/// gray box and a camera symbol above the middle. Its name and outline go
+/// on top ([`live_label`]).
+fn draw_live_placeholder(
+    live: &model::LiveVideoBox,
+    outline: Outline,
+    placement: Placement,
+    mask: Option<&tiny_skia::Mask>,
+    pixmap: &mut tiny_skia::Pixmap,
+) {
+    let background = Outline {
+        stroke_width: 0,
+        ..outline
+    };
+    draw_outline(live.frame, background, Form::Box, placement, mask, pixmap);
+    let box_color = Outline {
+        fill: model::Color::rgb(0x3A, 0x3A, 0x45),
+        stroke_width: 0,
+        ..outline
+    };
+    draw_outline(live.frame, box_color, Form::Box, placement, mask, pixmap);
+    // A video camera: a rounded body and a cone to its right, a third of
+    // the box's shorter side, a little above the middle (the name goes
+    // under it).
+    let scale = placement.scale;
+    let left = placement.left + live.frame.x as f32 * scale;
+    let top = placement.top + live.frame.y as f32 * scale;
+    let width = live.frame.width as f32 * scale;
+    let height = live.frame.height as f32 * scale;
+    let side = width.min(height) / 3.0;
+    let (center_x, center_y) = (left + width / 2.0, top + height * 0.42);
+    let color = paint(model::Color::rgba(0xFF, 0xFF, 0xFF, 0xB0));
+    if let Some(body) = rounded_rectangle(
+        center_x - side * 0.55,
+        center_y - side * 0.32,
+        side * 0.75,
+        side * 0.64,
+        side * 0.08,
+    ) {
+        pixmap.fill_path(
+            &body,
+            &color,
+            tiny_skia::FillRule::Winding,
+            tiny_skia::Transform::identity(),
+            mask,
+        );
+    }
+    let mut cone = tiny_skia::PathBuilder::new();
+    cone.move_to(center_x + side * 0.25, center_y - side * 0.08);
+    cone.line_to(center_x + side * 0.55, center_y - side * 0.28);
+    cone.line_to(center_x + side * 0.55, center_y + side * 0.28);
+    cone.line_to(center_x + side * 0.25, center_y + side * 0.08);
+    cone.close();
+    if let Some(cone) = cone.finish() {
+        pixmap.fill_path(
+            &cone,
+            &color,
+            tiny_skia::FillRule::Winding,
+            tiny_skia::Transform::identity(),
+            mask,
+        );
+    }
+}
+
+/// The name a live picture's placeholder shows under its camera symbol:
+/// the camera's, or "No Camera" until one is chosen.
+fn live_label(live: &model::LiveVideoBox) -> model::TextBox {
+    let name = live
+        .camera
+        .as_ref()
+        .map_or("No Camera", |camera| camera.name.as_str());
+    let frame = live.frame;
+    let mut label = model::TextBox::filling(
+        model::SlideSize {
+            width: frame.width.max(1),
+            height: frame.height.max(1),
+        },
+        name,
+    );
+    label.frame = model::Frame {
+        x: frame.x,
+        y: frame.y + (frame.height as f32 * 0.62) as i32,
+        width: frame.width.max(1),
+        height: ((frame.height as f32 * 0.3) as u32).max(1),
+        rotation: 0,
+    };
+    label.style.font_size = (frame.height / 12).min(frame.width / 16).max(1);
+    label.style.color = model::Color::rgba(0xFF, 0xFF, 0xFF, 0xB0);
+    label
+}
+
 /// A sound's icon (ADR-0055): a dark circle with a white speaker and two
 /// sound waves, filling `frame`.
 fn draw_audio_icon(
@@ -1538,7 +1650,8 @@ impl Form {
             | Element::Rectangle(_)
             | Element::Image(_)
             | Element::Video(_)
-            | Element::Audio(_) => Self::Box,
+            | Element::Audio(_)
+            | Element::LiveVideo(_) => Self::Box,
         }
     }
 }
@@ -2819,6 +2932,46 @@ mod tests {
             0,
             "transparent inside, not black"
         );
+    }
+
+    #[test]
+    fn live_video_is_a_gray_placeholder_that_moves_on_the_output() {
+        let mut live = model::LiveVideoBox::new_on(SIZE);
+        live.frame = model::Frame {
+            x: 0,
+            y: 0,
+            width: SIZE.width,
+            height: SIZE.height,
+            rotation: 0,
+        };
+        let slide = Slide {
+            elements: vec![Element::LiveVideo(live.clone())],
+            ..Slide::default()
+        };
+        let mut renderer = SlideRenderer::new();
+        let image = renderer.render(&slide, SIZE, 160, 90).expect("draws");
+        assert_eq!(
+            pixel(&image, 4, 4),
+            [0x3A, 0x3A, 0x45, 255],
+            "a gray box, not black"
+        );
+        let symbol = pixel(&image, 75, 38);
+        assert!(symbol[0] > 0x80, "the camera symbol: {symbol:?}");
+        // The output plays it between the still images (ADR-0073).
+        let layers = renderer
+            .render_moving(&slide, SIZE, 160, 90, |element| {
+                matches!(element, Element::LiveVideo(_))
+            })
+            .expect("draws")
+            .expect("it moves");
+        assert_eq!(layers.moving().count(), 1);
+        // The label names the camera, or says none is chosen.
+        assert_eq!(live_label(&live).text, "No Camera");
+        live.camera = Some(model::InputDevice {
+            id: "x".into(),
+            name: "Capture Card".into(),
+        });
+        assert_eq!(live_label(&live).text, "Capture Card");
     }
 
     #[test]

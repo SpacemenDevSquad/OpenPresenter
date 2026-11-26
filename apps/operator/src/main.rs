@@ -467,6 +467,9 @@ fn wire_editor(ui: &AppWindow) {
         with_controller(|c| c.editor_set_video_brightness(brightness))
     });
     editor.on_open_playback(|| with_controller(|c| c.open_playback()));
+    editor.on_set_live_camera(|index| with_controller(|c| c.editor_set_live_camera(index)));
+    editor.on_set_live_sound(|index| with_controller(|c| c.editor_set_live_sound(index)));
+    editor.on_set_live_volume(|volume| with_controller(|c| c.editor_set_live_volume(volume)));
     editor.on_set_design_hide_slide(|on| with_controller(|c| c.set_design_hide_slide(on)));
     editor.on_set_design_hidden_kind(|row, on| {
         with_controller(|c| c.set_design_hidden_kind(usize::try_from(row).unwrap_or_default(), on))
