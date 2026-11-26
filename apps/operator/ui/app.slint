@@ -161,6 +161,9 @@ export component AppWindow inherits Window {
     in property <string> trial-display;
     in property <int> trial-seconds-left;
     in-out property <int> current-tab: 0;
+    // The Show grid's slide the pointer last passed over (ADR-0057): where
+    // a dropped file lands. -1 until one is.
+    in-out property <int> pointed-slide: -1;
     // Settings: 1 Configuration (one page of sections), 0 Connections
     // (displays).
     in-out property <int> settings-page: 1;
@@ -963,6 +966,7 @@ export component AppWindow inherits Window {
                                                     root.grid-dragging = slide.index;
                                                     root.grid-drag-selected = slide.selected;
                                                 }
+                                                pointed => { root.pointed-slide = slide.index; }
                                                 drag-moved(x, y) => {
                                                     root.drag-x = x;
                                                     root.drag-y = y;

@@ -565,7 +565,11 @@ impl Controller {
         let Some(place) = self.editor_place() else {
             return;
         };
-        self.add_videos(paths, place, model::MediaKind::Video);
+        self.add_videos(
+            paths,
+            super::show_drops::MediaTarget::Editor(place),
+            model::MediaKind::Video,
+        );
     }
 
     /// Add Element → Audio: chooses a sound to add to the slide (ADR-0055).
@@ -589,7 +593,11 @@ impl Controller {
         let Some(place) = self.editor_place() else {
             return;
         };
-        self.add_videos(paths, place, model::MediaKind::Audio);
+        self.add_videos(
+            paths,
+            super::show_drops::MediaTarget::Editor(place),
+            model::MediaKind::Audio,
+        );
     }
 
     /// Where a video being added will go: the slide being edited, in what

@@ -117,6 +117,9 @@ export component SlideCard inherits Rectangle {
     callback drag-started();
     callback drag-moved(length, length);
     callback drag-ended(bool);
+    // The pointer passed over it (also a move the app sends where a file
+    // was dropped, to find the slide under it, ADR-0057).
+    callback pointed();
     // Drawn faded while it is being dragged.
     in property <bool> dragged;
     opacity: root.dragged ? 0.45 : root.slide.disabled ? 0.35 : 1;
@@ -216,6 +219,10 @@ export component SlideCard inherits Rectangle {
     touch := TouchArea {
         property <bool> dragging;
         pointer-event(event) => {
+            if (event.kind == PointerEventKind.move) {
+                root.pointed();
+                return;
+            }
             if (event.kind == PointerEventKind.cancel && self.dragging) {
                 self.dragging = false;
                 root.drag-ended(false);

@@ -13,7 +13,7 @@
 //! it, and purges it.
 
 use super::Controller;
-use super::editor::EditorPlace;
+use super::show_drops::MediaTarget;
 use model::{MediaState, StoredMedia};
 use protocol::Command;
 use std::collections::VecDeque;
@@ -260,7 +260,7 @@ impl Controller {
     pub(super) fn add_videos(
         &mut self,
         paths: Vec<PathBuf>,
-        place: EditorPlace,
+        place: MediaTarget,
         kind: model::MediaKind,
     ) {
         let folder = match database::media_folder() {
@@ -317,7 +317,7 @@ impl Controller {
     /// conversion if it waits for one.
     fn video_added(
         &mut self,
-        place: EditorPlace,
+        place: MediaTarget,
         name: String,
         result: Result<StoredMedia, media::MediaError>,
         poster: Option<model::StoredImage>,
@@ -341,14 +341,17 @@ impl Controller {
         {
             tracing::warn!(%error, "couldn't store the video's poster");
         }
-        if !self.editor_put_video(&place, &video) {
-            super::show_error(
-                "Video not placed",
-                &format!(
-                    "{name} is added, but the deck it was dropped on isn't open in the editor \
-                     any more, so it wasn't placed. Add it again."
+        if !self.place_media(&place, &video) {
+            match place {
+                MediaTarget::Editor(_) => super::show_error(
+                    "Video not placed",
+                    &format!(
+                        "{name} is added, but the deck it was dropped on isn't open in the \
+                         editor any more, so it wasn't placed. Add it again."
+                    ),
                 ),
-            );
+                MediaTarget::Show(_) => super::show_drops::not_placed(&name),
+            }
         }
         if video.state == MediaState::Converting && !self.is_queued(&video) {
             self.conversions.names.insert(video.id.clone(), name);

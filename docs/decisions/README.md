@@ -76,3 +76,4 @@ Write an ADR when you:
 | [0054](0054-animated-gifs-play.md) | Animated GIFs play on the output | Accepted |
 | [0055](0055-sounds-on-slides.md) | Sounds on slides | Accepted (stored like pictures: 0056) |
 | [0056](0056-sounds-stored-like-pictures.md) | Sounds are stored like pictures; a bigger sound icon | Accepted |
+| [0057](0057-dropping-files-into-show-slides.md) | Dropping pictures, videos and sounds into a slide of the Show grid | Accepted |

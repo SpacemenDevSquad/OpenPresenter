@@ -51,6 +51,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and (on macOS) HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; unused ones removed (ADR-0023) | P8 |
 | ✅ | Animated GIFs play on screen, any number on a slide with videos; copies of one GIF share one player (ADR-0054) | P9 |
 | ✅ | Sounds on slides: an Audio element (an icon only the operator sees), converted to AAC, played through Audio Output while its slide is live, with trim, skips, Loop and volume (ADR-0055); kept like pictures, inside playlist files (ADR-0056) | P9 |
+| ✅ | Drop pictures, videos and sounds into a slide of the Show grid: they fill it (keeping their shape) or, for sounds, sit at its top-right corner (ADR-0057; the selected slide on Linux) | P9 |
 | ⬜ | HEIC pictures on Windows and Linux | Future |
 | ⬜ | Gradient backgrounds | Future |
 | 🚧 | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output (ADR-0037) | P9 |

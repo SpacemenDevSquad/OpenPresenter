@@ -14,8 +14,11 @@
 //! - Anything else: "Unsupported file type".
 
 use super::{Controller, show_error};
+use slint::ComponentHandle;
 use std::path::{Path, PathBuf};
 
+/// The Show tab's number in the window's tab bar.
+const SHOW_TAB: i32 = 0;
 /// The Edit tab's number in the window's tab bar.
 const EDIT_TAB: i32 = 1;
 /// The Overlays tab (it edits props and themes with the same editor).
@@ -72,8 +75,27 @@ fn kind_of(path: &Path) -> Dropped {
 }
 
 impl Controller {
-    /// Files and folders were dropped on the window.
-    pub fn files_dropped(&mut self, paths: Vec<PathBuf>) {
+    /// The Show grid's slide files were dropped on, if the Show tab is open:
+    /// the slide under the mouse, found by moving Slint's pointer there (a
+    /// slide card reports it). Where the mouse position is unknown (Linux),
+    /// the selected slide.
+    fn show_slide_dropped_on(&self, position: Option<slint::LogicalPosition>) -> Option<usize> {
+        let ui = self.ui.upgrade()?;
+        if ui.get_current_tab() != SHOW_TAB {
+            return None;
+        }
+        let Some(position) = position else {
+            return self.slide_selection.first().copied();
+        };
+        ui.set_pointed_slide(-1);
+        ui.window()
+            .dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        usize::try_from(ui.get_pointed_slide()).ok()
+    }
+
+    /// Files and folders were dropped on the window; `position` is where
+    /// the mouse was, in the window, if the system tells (ADR-0057).
+    pub fn files_dropped(&mut self, paths: Vec<PathBuf>, position: Option<slint::LogicalPosition>) {
         let mut songs = Vec::new();
         let mut texts = Vec::new();
         let mut decks = Vec::new();
@@ -122,6 +144,18 @@ impl Controller {
         }
         if !decks.is_empty() {
             self.import_deck_files(decks);
+        }
+        // On the Show tab, pictures, videos and sounds go into the slide
+        // they were dropped on (ADR-0057).
+        if !(pictures.is_empty() && videos.is_empty() && sounds.is_empty())
+            && let Some(index) = self.show_slide_dropped_on(position)
+        {
+            self.drop_into_show_slide(
+                index,
+                std::mem::take(&mut pictures),
+                std::mem::take(&mut videos),
+                std::mem::take(&mut sounds),
+            );
         }
         if !pictures.is_empty() {
             let editing = self

@@ -28,6 +28,7 @@ mod powerpoint;
 mod propresenter;
 mod recent;
 mod saving;
+mod show_drops;
 mod slides;
 mod sounds;
 mod themes;

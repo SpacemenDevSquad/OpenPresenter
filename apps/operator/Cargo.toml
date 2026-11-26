@@ -42,5 +42,9 @@ objc2.workspace = true
 objc2-app-kit.workspace = true
 objc2-foundation.workspace = true
 
+# Windows only: where the mouse is when a file is dropped (ADR-0057).
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys.workspace = true
+
 [lints]
 workspace = true

@@ -10,6 +10,12 @@
 //! winit reports each file of a drop separately, so they are collected for
 //! a moment and handled together: dropping twenty songs asks for a category
 //! once. A drop that arrives while a dialog is open waits until it closes.
+//!
+//! winit doesn't say *where* a file was dropped. To drop pictures, videos
+//! and sounds into a slide of the Show grid (ADR-0057), the mouse position
+//! is read from the system when the first file of a drop arrives: AppKit
+//! on macOS, `GetCursorPos` on Windows. Elsewhere it is unknown (Wayland
+//! doesn't tell apps), and the selected slide is used instead.
 
 use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
@@ -22,15 +28,26 @@ const COLLECT_FOR: Duration = Duration::from_millis(150);
 
 thread_local! {
     static DROPPED: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
+    /// Where the mouse was in the window when the drop started, in logical
+    /// pixels.
+    static POSITION: RefCell<Option<slint::LogicalPosition>> = const { RefCell::new(None) };
     static TIMER: slint::Timer = slint::Timer::default();
 }
 
 /// Starts watching `window` for dropped files.
 pub fn watch(window: &slint::Window) {
-    window.on_winit_window_event(|_, event| {
+    window.on_winit_window_event(|window, event| {
         if let WindowEvent::DroppedFile(path) = event {
             tracing::debug!(file = %path.display(), "file dropped on the window");
-            DROPPED.with(|dropped| dropped.borrow_mut().push(path.clone()));
+            let first = DROPPED.with(|dropped| {
+                let mut dropped = dropped.borrow_mut();
+                dropped.push(path.clone());
+                dropped.len() == 1
+            });
+            if first {
+                let position = window.with_winit_window(pointer::in_window).flatten();
+                POSITION.with(|stored| *stored.borrow_mut() = position);
+            }
             deliver_soon();
         }
         EventResult::Propagate
@@ -46,8 +63,10 @@ fn deliver() {
     if paths.is_empty() {
         return;
     }
-    let delivered =
-        crate::try_with_controller(|controller| controller.files_dropped(paths.clone()));
+    let position = POSITION.with(|stored| *stored.borrow());
+    let delivered = crate::try_with_controller(|controller| {
+        controller.files_dropped(paths.clone(), position);
+    });
     if !delivered {
         // The controller is busy (a dialog is open): try again later,
         // keeping the order the files arrived in.
@@ -57,5 +76,67 @@ fn deliver() {
             dropped.extend(newer);
         });
         deliver_soon();
+    }
+}
+
+/// Where the mouse is (ADR-0057), read from the system: winit doesn't say
+/// where files are dropped.
+mod pointer {
+    use slint::LogicalPosition;
+    use slint::winit_030::winit::window::Window;
+
+    /// The mouse position in `window`'s content, in logical pixels, if the
+    /// system tells.
+    pub fn in_window(window: &Window) -> Option<LogicalPosition> {
+        let scale = window.scale_factor();
+        let content = window.inner_position().ok()?;
+        let (x, y) = on_screen(scale)?;
+        Some(LogicalPosition::new(
+            (x - f64::from(content.x)) as f32 / scale as f32,
+            (y - f64::from(content.y)) as f32 / scale as f32,
+        ))
+    }
+
+    /// The mouse position on the screen, in physical pixels from the top
+    /// left of the main display (as winit's window positions are).
+    #[cfg(target_os = "macos")]
+    #[allow(unsafe_code)]
+    fn on_screen(scale: f64) -> Option<(f64, f64)> {
+        use objc2_app_kit::{NSEvent, NSScreen};
+        use objc2_foundation::MainThreadMarker;
+        // Drops are delivered on the main thread.
+        let main_thread = MainThreadMarker::new()?;
+        // SAFETY: `mouseLocation` is a class method with no arguments that
+        // only reads the current mouse position; called on the main
+        // thread (checked above).
+        let location = unsafe { NSEvent::mouseLocation() };
+        // AppKit counts points up from the bottom of the main display (the
+        // first screen).
+        let main_height = NSScreen::screens(main_thread)
+            .iter()
+            .next()?
+            .frame()
+            .size
+            .height;
+        Some((location.x * scale, (main_height - location.y) * scale))
+    }
+
+    #[cfg(target_os = "windows")]
+    #[allow(unsafe_code)]
+    fn on_screen(_scale: f64) -> Option<(f64, f64)> {
+        use windows_sys::Win32::Foundation::POINT;
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+        let mut point = POINT { x: 0, y: 0 };
+        // SAFETY: `GetCursorPos` writes the cursor's screen position (in
+        // physical pixels) into the `POINT` it is given, which lives for
+        // the whole call.
+        let found = unsafe { GetCursorPos(&mut point) };
+        (found != 0).then(|| (f64::from(point.x), f64::from(point.y)))
+    }
+
+    /// Unknown elsewhere (Wayland doesn't tell apps where the mouse is).
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    fn on_screen(_scale: f64) -> Option<(f64, f64)> {
+        None
     }
 }
