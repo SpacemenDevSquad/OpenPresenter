@@ -6,8 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Added — Phase 9: Video, audio and autosaving (in progress)
-- **Videos on slides** (ADR-0037): + Add Element → Video (or drop a video on the Edit tab) adds a video. It is copied once into OpenPresenter's **media folder** (named by a fingerprint, removed when nothing uses it) and plays on the output with **GStreamer**, between the slide's other elements (lyrics over a motion background), with its **sound on the default output**. The editor, thumbnails and preview show a placeholder, as does the output when the file is missing. Exporting playlists with videos, playback controls and choosing the sound device come next.
+## [0.9.0] — 2026-11-25 — Phase 9: Video, audio and autosaving (pre-release)
+
+Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built, with their own videos (including a 1080p 60 fps one), an animated GIF, an MP3, an AirPlay TV as a sound device and an external drive. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+**Performance** (macOS Apple Silicon M1 Pro, release build, output on a 4112 × 2658 display at 120 Hz, ADR-0053, ADR-0054): one H.264 video uses about 0.2 of a processor core; 25 videos on one slide about 1.3 cores and 790 MB, all smooth; 25 copies of an animated GIF about 0.25 of a core and 276 MB; 12 videos and 13 GIFs together about 0.95 of a core. Frames draw in about 0.2 ms, and the display kept above 100 frames per second in every case. A 1080p 60 fps video showed 60 frames per second on the overlay. The operator is 28.8 MB (27.7 MB in 0.8.0) and the output engine 11.7 MB, plus GStreamer (installed separately for now).
+
+### Added
+- **Videos on slides** (ADR-0037): + Add Element → Video (or drop a video on the Edit tab) adds a video. It is copied once into OpenPresenter's **media folder** (named by a fingerprint) and plays on the output with **GStreamer**, between the slide's other elements (lyrics over a motion background), with its sound. The editor, thumbnails and preview show its poster, and the output a message when the file is missing.
 - **Videos play while they convert** (ADR-0039): an added video goes on its slide at once and plays from a temporary copy while it converts; when it is done, the copy is deleted and the slide plays the converted video. A video that can't play shows a message in its place (wait for it to finish converting, or turn conversion on). **Settings → Video** can turn conversion off (videos are then kept as they are).
 - **Videos are stored as H.264 MP4** (ADR-0038): H.264 videos are rewritten into MP4 without metadata; others are converted with the computer's own encoder, shrunk to 4K. They convert one at a time in the background while you keep working, with a **progress bar** beside the output's status (hover for details). Adding the same video again doesn't convert it twice.
 - **Output status:** a green dot and "Output connected" while the output shows on a display; a red dot and "Output disconnected" when it shows on none.
@@ -32,10 +38,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Settings** has two categories (ADR-0047): **Configuration**, one page to scroll through, with its sections (Library, Deck, Saving, Video, Audio, Debug) in the sidebar to jump to; and **Connections**, with Displays.
 - **Volume** for videos (ADR-0045): a slider in the Playback window; 50% is as recorded, 0% silent, 100% twice as loud. It takes effect on a live video at once.
 
-### Fixed — Phase 9
+### Fixed
 - Video slides were drawn darker than the video (the debug overlay's dark box was drawn behind them).
 
-### Changed — Phase 9
+### Changed
 - **`.opp`/`.oplib`/`.opd` format 18, protocol version 20, database schema 16** (videos).
 - Developers need **GStreamer** installed (see the README); CI installs it on every OS.
 

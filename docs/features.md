@@ -54,14 +54,14 @@ The core of the app: content on screens, smoothly.
 | ✅ | Drop pictures, videos and sounds into a slide of the Show grid: they fill it (keeping their shape) or, for sounds, sit at its top-right corner (ADR-0057; the selected slide on Linux) | P9 |
 | ⬜ | HEIC pictures on Windows and Linux | Future |
 | ⬜ | Gradient backgrounds | Future |
-| 🚧 | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output (ADR-0037) | P9 |
+| ✅ | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output, any number per slide (ADR-0037, ADR-0053) | P9 |
 | ✅ | Playlist bundles: File → Export Playlist → OpenPresenter Bundle (.opb) takes a playlist with its pictures and videos to another computer; it opens as a new playlist (ADR-0052) | P9 |
-| ⬜ | Hardware video decoding (VideoToolbox / D3D11 / VA-API) | P9 |
-| ⬜ | Looping video backgrounds behind lyrics | P9 |
-| 🚧 | Video as foreground content (announcement videos, countdowns): videos play on slides, with a placeholder where they can't (ADR-0037), loop and brightness (ADR-0041), trim and skip sections in the Playback window (ADR-0042, ADR-0043, ADR-0044), posters in the editor, volume (ADR-0045); playback controls come next | P9 |
-| ⬜ | Video transport: play, pause, scrub, loop, end behavior | P9 |
+| 🚧 | Hardware video decoding (VideoToolbox / D3D11 / VA-API): GStreamer uses the computer's own decoder where it has one; choosing explicitly and converting frames on the GPU come later | Later |
+| ✅ | Looping video backgrounds behind lyrics: Loop in the Playback window, seamless (ADR-0043, ADR-0044) | P9 |
+| ✅ | Video as foreground content (announcement videos, countdowns): videos play on slides, with a placeholder where they can't (ADR-0037), loop and brightness (ADR-0041), trim and skip sections in the Playback window (ADR-0042, ADR-0043, ADR-0044), posters in the editor, volume (ADR-0045); playback controls during the show come later | P9 |
+| ⬜ | Video transport during the show: play, pause, scrub, end behavior (Loop, trim and skips are in the Playback window) | Later |
 | ✅ | Audio from videos to a chosen output device: Settings → Audio → Audio Output, and Audio Monitoring for the Playback window (ADR-0046) | P9 |
-| ⬜ | Media bin: browse imported images and videos with thumbnails | P9 |
+| ⬜ | Media bin: browse imported images and videos with thumbnails | Later |
 | ✅ | Audio-only playback (walk-in music): a sound on a slide plays while it is live (ADR-0055) | P9 |
 | ⬜ | Live camera / capture card input | Future |
 
