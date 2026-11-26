@@ -30,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 - Reflow's text is 2.5 times larger.
+- **Settings → Displays**: each display has **Rename**, to give it a name of your own (shown in the live preview, macro blocks and display capture; macros and screens still find it by its own label). The "Screen" word before its dropdown is gone.
 - The **+ Add Element** menu's entries drop their "Add" (Text Box, Image, …).
 - **Redo** is ⌘⇧Z on a Mac and Ctrl+Y on Windows and Linux; ⌘Y and Ctrl+Shift+Z no longer redo unless given to Redo (ADR-0075).
 

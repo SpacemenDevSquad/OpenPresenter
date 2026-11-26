@@ -142,7 +142,7 @@ impl Controller {
             .filter(|display| display.connected)
             .map(|display| InputDevice {
                 id: display.label.clone(),
-                name: display.label.clone(),
+                name: self.display_name(&display.label),
             })
             .collect()
     }

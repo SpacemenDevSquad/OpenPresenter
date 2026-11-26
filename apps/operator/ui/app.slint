@@ -30,7 +30,10 @@ import { Commands, CommandRow } from "commands.slint";
 export { Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
 
 export struct DisplayData {
+    // What finds it (ADR-0004).
     label: string,
+    // What the user calls it: their name for it, or its label.
+    name: string,
     details: string,
     // Shown after the details, e.g. "Confirming…".
     status: string,
@@ -333,6 +336,8 @@ export component AppWindow inherits Window {
     callback highlight-display(string);
     callback add-display(string);
     callback remove-display(string);
+    // Asks for a display's name (what the operator shows for it).
+    callback rename-display(string);
     // A display's screen was chosen (an index into `screen-names`).
     callback set-display-screen(string, int);
     // The Settings → Displays page opened.
@@ -1355,7 +1360,7 @@ export component AppWindow inherits Window {
                                     spacing: 8px;
                                     alignment: start;
                                     Text {
-                                        text: display.label;
+                                        text: display.name;
                                         color: display.connected ? Theme.text : Theme.live;
                                         font-weight: 700;
                                     }
@@ -1379,11 +1384,6 @@ export component AppWindow inherits Window {
                                 alignment: center;
                                 HorizontalLayout {
                                     spacing: 8px;
-                                    Text {
-                                        text: "Screen";
-                                        color: Theme.muted-text;
-                                        vertical-alignment: center;
-                                    }
                                     ComboBox {
                                         width: 170px;
                                         model: root.screen-names;
@@ -1391,6 +1391,10 @@ export component AppWindow inherits Window {
                                         selected => { root.set-display-screen(display.label, self.current-index); }
                                     }
                                 }
+                            }
+                            ThemeButton {
+                                text: "Rename";
+                                clicked => { root.rename-display(display.label); }
                             }
                             ThemeButton {
                                 text: "Remove";
@@ -1882,7 +1886,7 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     padding-left: 12px;
                     alignment: center;
-                    Text { text: display.label; color: Theme.text; font-weight: 700; }
+                    Text { text: display.name; color: Theme.text; font-weight: 700; }
                     Text { text: display.details; color: Theme.muted-text; font-size: 12px; }
                 }
                 row-touch := TouchArea {

@@ -199,6 +199,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_highlight_display(|label| with_controller(|c| c.highlight_display(&label)));
     ui.on_add_display(|label| with_controller(|c| c.add_display(&label)));
     ui.on_remove_display(|label| with_controller(|c| c.remove_display(&label)));
+    ui.on_rename_display(|label| with_controller(|c| c.rename_display(&label)));
     ui.on_keep_trial_display(|| with_controller(|c| c.keep_trial_display()));
     ui.on_revert_trial_display(|| with_controller(|c| c.revert_trial_display()));
     ui.on_file_new(|| with_controller(|c| c.file_new()));

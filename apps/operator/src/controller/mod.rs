@@ -12,6 +12,7 @@
 mod audio;
 mod commands;
 mod deck_defaults;
+mod display_names;
 mod dropped;
 mod editor;
 mod history;
@@ -68,6 +69,9 @@ pub struct Controller {
     unsaved: bool,
     live: LiveState,
     displays: Vec<DisplayInfo>,
+    /// The names the user gave displays, by label, as read (`None`: no
+    /// name).
+    display_names: std::cell::RefCell<std::collections::HashMap<String, Option<String>>>,
     /// The display shown in the sidebar preview.
     preview_display: Option<String>,
     preview_serial: u64,
@@ -186,6 +190,7 @@ impl Controller {
             unsaved: false,
             live: LiveState::default(),
             displays: Vec::new(),
+            display_names: Default::default(),
             preview_display: None,
             preview_serial: 0,
             connected_before: false,
@@ -490,7 +495,7 @@ impl Controller {
             Some((label, started)) => {
                 let left =
                     protocol::DISPLAY_TRIAL_SECONDS.saturating_sub(started.elapsed().as_secs());
-                ui.set_trial_display(label.clone().into());
+                ui.set_trial_display(self.display_name(label).into());
                 ui.set_trial_seconds_left(left as i32);
             }
             None => {
@@ -1144,6 +1149,7 @@ impl Controller {
         let row = |display: &DisplayInfo| DisplayData {
             screen: screen_of(&display.label),
             label: display.label.clone().into(),
+            name: self.display_name(&display.label).into(),
             details: describe(display).into(),
             status: if display.on_trial {
                 "Confirming…".into()
@@ -1225,7 +1231,7 @@ impl Controller {
         ui.set_preview_label(
             format!(
                 "{} ({} of {})",
-                display.label,
+                self.display_name(&display.label),
                 position + 1,
                 with_output.len()
             )

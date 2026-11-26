@@ -621,12 +621,16 @@ impl Canvas {
     /// Where every block is drawn, by id.
     #[cfg(test)]
     pub(super) fn places(&self) -> Vec<Place> {
-        self.places_named(&|_, id| id.to_string())
+        self.places_named(&|_, id| id.to_string(), &str::to_string)
     }
 
     /// Where every block is drawn, by id, with chosen macros and props
     /// shown by name (`name_of`).
-    pub(super) fn places_named(&self, name_of: &dyn Fn(Choice, i64) -> String) -> Vec<Place> {
+    pub(super) fn places_named(
+        &self,
+        name_of: &dyn Fn(Choice, i64) -> String,
+        display_name: &dyn Fn(&str) -> String,
+    ) -> Vec<Place> {
         self.corners()
             .into_iter()
             .enumerate()
@@ -639,8 +643,8 @@ impl Canvas {
                     shown: corner.is_some() && !self.deleted[id],
                     dragged,
                     selected: self.selected.contains(&id),
-                    value: self.value_text(id, 0, name_of),
-                    value2: self.value_text(id, 1, name_of),
+                    value: self.value_text(id, 0, name_of, display_name),
+                    value2: self.value_text(id, 1, name_of, display_name),
                     body_height: if holds_blocks(self.kinds[id]) {
                         self.body_height(id)
                     } else {
@@ -658,13 +662,13 @@ impl Canvas {
                             left: condition
                                 .left
                                 .as_ref()
-                                .map(|side| variable_text(side, name_of))
+                                .map(|side| variable_text(side, name_of, display_name))
                                 .unwrap_or_default(),
                             left_kind: condition.left.as_ref().map_or(-1, variable_kind),
                             right: condition
                                 .right
                                 .as_ref()
-                                .map(|side| variable_text(side, name_of))
+                                .map(|side| variable_text(side, name_of, display_name))
                                 .unwrap_or_default(),
                             right_kind: condition.right.as_ref().map_or(-1, variable_kind),
                             negated: condition.negated,
@@ -684,12 +688,14 @@ impl Canvas {
         id: usize,
         slot: usize,
         name_of: &dyn Fn(Choice, i64) -> String,
+        display_name: &dyn Fn(&str) -> String,
     ) -> String {
         match &self.values[id][slot] {
             Value::None | Value::Macro(None) | Value::Prop(None) => String::new(),
             Value::Count(count) => count.to_string(),
             Value::Tenths(tenths) => tenths_text(*tenths),
-            Value::Display(display) => display.clone(),
+            Value::Display(display) if display.is_empty() => String::new(),
+            Value::Display(display) => display_name(display),
             Value::Macro(Some(chosen)) => name_of(Choice::Macro, *chosen),
             Value::Prop(Some(chosen)) => name_of(Choice::Prop, *chosen),
             Value::Screen(None) => String::new(),
@@ -698,7 +704,7 @@ impl Canvas {
                 name_of(Choice::Screen, *chosen)
             }
             Value::Text(text) => text.clone(),
-            Value::Side(Some(side)) => variable_text(side, name_of),
+            Value::Side(Some(side)) => variable_text(side, name_of, display_name),
             Value::Side(None) | Value::Condition(_) => String::new(),
         }
     }
@@ -1305,9 +1311,14 @@ fn variable_of(value: &Value) -> Option<model::Variable> {
 
 /// A variable as a block shows it: a display's label, a prop's or
 /// screen's name ("" when none is chosen).
-fn variable_text(variable: &model::Variable, name_of: &dyn Fn(Choice, i64) -> String) -> String {
+fn variable_text(
+    variable: &model::Variable,
+    name_of: &dyn Fn(Choice, i64) -> String,
+    display_name: &dyn Fn(&str) -> String,
+) -> String {
     match variable {
-        model::Variable::Display(display) => display.clone(),
+        model::Variable::Display(display) if display.is_empty() => String::new(),
+        model::Variable::Display(display) => display_name(display),
         model::Variable::Prop(Some(prop)) => name_of(Choice::Prop, *prop),
         model::Variable::Screen(Some(model::ScreenChoice::Default)) => "Default".into(),
         model::Variable::Screen(Some(model::ScreenChoice::Screen(screen))) => {
@@ -1573,7 +1584,7 @@ mod tests {
             canvas.to_block(start),
             Block::StartMacroAndWait { macro_id: Some(3) }
         );
-        let names = canvas.places_named(&|choice, id| format!("{choice:?} {id}"));
+        let names = canvas.places_named(&|choice, id| format!("{choice:?} {id}"), &str::to_string);
         assert_eq!(
             (names[0].value.as_str(), names[0].value2.as_str()),
             ("Prop 7", "Front")

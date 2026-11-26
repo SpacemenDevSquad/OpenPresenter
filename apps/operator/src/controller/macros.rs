@@ -574,7 +574,7 @@ impl Controller {
                 .displays
                 .iter()
                 .filter(|display| display.added)
-                .map(|display| display.label.as_str().into())
+                .map(|display| self.display_name(&display.label).into())
                 .collect();
             ui.global::<Macros>()
                 .set_display_names(ModelRc::new(VecModel::from(names)));
@@ -1049,7 +1049,7 @@ impl Controller {
 
     /// Shows the canvas's blocks, where dragged ones would snap on, and
     /// the area the blocks cover (the view pans only over it).
-    fn show_macro_canvas(&mut self) {
+    pub(super) fn show_macro_canvas(&mut self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
@@ -1073,7 +1073,8 @@ impl Controller {
             }
             .unwrap_or_else(|| "(deleted)".into())
         };
-        let places = self.macros.canvas.places_named(&name_of);
+        let display_name = |label: &str| self.display_name(label);
+        let places = self.macros.canvas.places_named(&name_of, &display_name);
         let rows = &self.macros.rows;
         for (id, place) in places.into_iter().enumerate() {
             let row = MacroBlock {
