@@ -2611,6 +2611,54 @@ pub enum Block {
         /// The class name.
         class: String,
     },
+    /// A variable on its own on the canvas (ADR-0071): a display, prop or
+    /// screen, waiting to be dropped into a block. It doesn't run.
+    Variable(Variable),
+    /// "X is Y" (or "is not") on its own on the canvas, waiting to be
+    /// dropped into an "if". It doesn't run.
+    Compare(Condition),
+    /// "if (condition) then": runs the blocks inside it when the condition
+    /// holds (an empty condition doesn't).
+    If {
+        /// The condition; `None` until one is dropped in.
+        condition: Option<Condition>,
+        /// The blocks inside, top to bottom.
+        body: Vec<Block>,
+    },
+    /// "if (condition) then … else …": runs one stack of blocks or the
+    /// other.
+    IfElse {
+        /// The condition; `None` until one is dropped in.
+        condition: Option<Condition>,
+        /// The blocks run when it holds.
+        body: Vec<Block>,
+        /// The blocks run when it doesn't.
+        else_body: Vec<Block>,
+    },
+}
+
+/// A variable (ADR-0071): a display, prop or screen, chosen from a menu.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Variable {
+    /// A display, by label (empty: none chosen).
+    Display(String),
+    /// A prop, by id (`None`: none chosen).
+    Prop(Option<i64>),
+    /// A screen (`None`: none chosen).
+    Screen(Option<ScreenChoice>),
+}
+
+/// "X is Y" or "X is not Y" (ADR-0071): what it means depends on what X
+/// and Y are (a prop on a display: "is currently overlaying"; a display
+/// and a screen: "is set to"; two of a kind: the same one).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Condition {
+    /// The left side; `None` until a variable is dropped in.
+    pub left: Option<Variable>,
+    /// The right side.
+    pub right: Option<Variable>,
+    /// "is not".
+    pub negated: bool,
 }
 
 /// A screen a display can be given (ADR-0070).

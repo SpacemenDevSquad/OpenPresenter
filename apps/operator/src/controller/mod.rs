@@ -110,6 +110,8 @@ pub struct Controller {
     autosaving: bool,
     /// The Reflow tab (ADR-0059).
     reflow: reflow::ReflowState,
+    /// The props on screen, as the output engine reports them (ADR-0071).
+    props_on_screen: Vec<protocol::PropShown>,
     /// The Macros tab's block canvas (ADR-0064).
     macros: macros::MacrosState,
     /// Settings → Audio's dropdowns as last shown (ADR-0046).
@@ -207,6 +209,7 @@ impl Controller {
             playback: None,
             audio_choices: audio::AudioChoices::default(),
             reflow: reflow::ReflowState::default(),
+            props_on_screen: Vec::new(),
             macros: macros::MacrosState::default(),
             autosave_timer: slint::Timer::default(),
             autosaving: false,
@@ -266,12 +269,15 @@ impl Controller {
                 self.displays = displays;
                 self.show_displays();
             }
+            // Which props are on screen, for macros' conditions (ADR-0071).
+            LinkEvent::Event(Event::PropsChanged { props }) => self.props_on_screen = props,
         }
     }
 
     fn welcome(&mut self, state: OutputState) {
         self.set_connection(ConnectionState::Connected, "");
         self.displays = state.displays;
+        self.props_on_screen = state.props;
         self.show_displays();
 
         let first_connection = !self.connected_before;

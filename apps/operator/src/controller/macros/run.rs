@@ -79,8 +79,12 @@ impl Runner {
         }
     }
 
-    /// What to do next, or `None` when the stack is done.
-    pub(super) fn next_action(&mut self) -> Option<Action> {
+    /// What to do next, or `None` when the stack is done. `holds` says
+    /// whether an "if"'s condition holds now (ADR-0071).
+    pub(super) fn next_action(
+        &mut self,
+        holds: &dyn Fn(&model::Condition) -> bool,
+    ) -> Option<Action> {
         loop {
             let frame = self.frames.last_mut()?;
             let Some(block) = frame.blocks.get(frame.next).cloned() else {
@@ -94,7 +98,38 @@ impl Runner {
             };
             frame.next += 1;
             let action = match block {
-                Block::WhenMacroRuns => continue,
+                // Variables and "is" blocks only matter inside other blocks.
+                Block::WhenMacroRuns | Block::Variable(_) | Block::Compare(_) => continue,
+                Block::If { condition, body } => {
+                    // An empty condition doesn't hold.
+                    if condition.as_ref().is_some_and(holds) && !body.is_empty() {
+                        self.frames.push(Frame {
+                            blocks: body,
+                            next: 0,
+                            again: 0,
+                        });
+                    }
+                    continue;
+                }
+                Block::IfElse {
+                    condition,
+                    body,
+                    else_body,
+                } => {
+                    let chosen = if condition.as_ref().is_some_and(holds) {
+                        body
+                    } else {
+                        else_body
+                    };
+                    if !chosen.is_empty() {
+                        self.frames.push(Frame {
+                            blocks: chosen,
+                            next: 0,
+                            again: 0,
+                        });
+                    }
+                    continue;
+                }
                 Block::Repeat { times, body } => {
                     if times > 0 && !body.is_empty() {
                         self.frames.push(Frame {
@@ -168,6 +203,71 @@ pub(super) fn runnable(stacks: &[model::BlockStack]) -> Vec<Vec<Block>> {
         .collect()
 }
 
+/// What conditions are checked against (ADR-0071): the props on screen
+/// (as the output engine reports them), the displays added in Settings,
+/// and the screen each display is set to (missing: the default look).
+#[derive(Debug, Default)]
+pub(super) struct Facts {
+    pub props: Vec<protocol::PropShown>,
+    pub displays: Vec<String>,
+    pub screens: std::collections::HashMap<String, i64>,
+}
+
+impl Facts {
+    /// Whether `condition` holds:
+    /// - a prop and a display: the prop is overlaying that display;
+    /// - a prop and a screen: the prop is overlaying a display set to it;
+    /// - a display and a screen: the display is set to it;
+    /// - two of a kind: they are the same one.
+    ///
+    /// Either order reads the same; "is not" turns it around. A side left
+    /// empty, or nothing chosen, doesn't hold (nor does its "is not").
+    pub(super) fn holds(&self, condition: &model::Condition) -> bool {
+        use model::Variable::{Display, Prop, Screen};
+        let (Some(left), Some(right)) = (&condition.left, &condition.right) else {
+            return false;
+        };
+        let chosen = |variable: &model::Variable| match variable {
+            Display(display) => !display.is_empty(),
+            Prop(prop) => prop.is_some(),
+            Screen(screen) => screen.is_some(),
+        };
+        if !chosen(left) || !chosen(right) {
+            return false;
+        }
+        let holds =
+            match (left, right) {
+                (Prop(Some(prop)), Display(display)) | (Display(display), Prop(Some(prop))) => {
+                    self.overlaying(*prop, display)
+                }
+                (Prop(Some(prop)), Screen(Some(screen)))
+                | (Screen(Some(screen)), Prop(Some(prop))) => self.displays.iter().any(|display| {
+                    self.screen_of(display) == *screen && self.overlaying(*prop, display)
+                }),
+                (Display(display), Screen(Some(screen)))
+                | (Screen(Some(screen)), Display(display)) => self.screen_of(display) == *screen,
+                (left, right) => left == right,
+            };
+        holds != condition.negated
+    }
+
+    /// Whether prop `prop` is overlaying display `display`.
+    fn overlaying(&self, prop: i64, display: &str) -> bool {
+        self.props
+            .iter()
+            .any(|shown| shown.prop == prop && shown.place.on(display))
+    }
+
+    /// The screen display `display` is set to.
+    fn screen_of(&self, display: &str) -> model::ScreenChoice {
+        self.screens
+            .get(display)
+            .map_or(model::ScreenChoice::Default, |screen| {
+                model::ScreenChoice::Screen(*screen)
+            })
+    }
+}
+
 /// Where "forward / back X decks" goes (ADR-0070): from the deck of live
 /// slide `live` (numbered across the playlist), `decks` decks on (back
 /// when negative), its first slide that can go live. Dividers and decks
@@ -204,7 +304,8 @@ mod tests {
 
     fn actions(blocks: Vec<Block>) -> Vec<Action> {
         let mut runner = Runner::new(blocks);
-        std::iter::from_fn(|| runner.next_action()).collect()
+        // A condition holds when it is "is" (not "is not"), for the tests.
+        std::iter::from_fn(|| runner.next_action(&|condition| !condition.negated)).collect()
     }
 
     #[test]
@@ -326,6 +427,85 @@ mod tests {
         assert_eq!(deck_target(&items, Some(4), -5), Some(0));
         assert_eq!(deck_target(&items, Some(5), 1), None, "nowhere further");
         assert_eq!(deck_target(&items, None, 1), None, "nothing live");
+    }
+
+    #[test]
+    fn if_blocks_run_their_blocks_when_the_condition_holds() {
+        let holds = model::Condition {
+            left: None,
+            right: None,
+            negated: false,
+        };
+        let fails = model::Condition {
+            negated: true,
+            ..holds.clone()
+        };
+        assert_eq!(
+            actions(vec![
+                Block::If {
+                    condition: Some(holds.clone()),
+                    body: vec![Block::Black],
+                },
+                Block::If {
+                    condition: Some(fails.clone()),
+                    body: vec![Block::Clear],
+                },
+                Block::If {
+                    condition: None,
+                    body: vec![Block::Clear],
+                },
+                Block::IfElse {
+                    condition: Some(fails),
+                    body: vec![Block::Black],
+                    else_body: vec![Block::Forward { slides: 1 }],
+                },
+            ]),
+            vec![Action::Black(None), Action::Forward(1)]
+        );
+    }
+
+    #[test]
+    fn conditions_hold_as_the_props_and_screens_are() {
+        use model::{Condition, ScreenChoice, Variable};
+        let facts = Facts {
+            props: vec![protocol::PropShown {
+                prop: 7,
+                place: protocol::PropPlace::Only(vec!["Front".into()]),
+            }],
+            displays: vec!["Front".into(), "Back".into()],
+            screens: [("Front".to_string(), 3)].into_iter().collect(),
+        };
+        let is = |left: Variable, right: Variable| Condition {
+            left: Some(left),
+            right: Some(right),
+            negated: false,
+        };
+        let prop = || Variable::Prop(Some(7));
+        let front = || Variable::Display("Front".into());
+        let back = || Variable::Display("Back".into());
+        let lyrics = || Variable::Screen(Some(ScreenChoice::Screen(3)));
+        let default = || Variable::Screen(Some(ScreenChoice::Default));
+        assert!(facts.holds(&is(prop(), front())), "overlaying");
+        assert!(facts.holds(&is(front(), prop())), "either order");
+        assert!(!facts.holds(&is(prop(), back())));
+        assert!(facts.holds(&is(prop(), lyrics())), "on a display set to it");
+        assert!(!facts.holds(&is(prop(), default())));
+        assert!(facts.holds(&is(front(), lyrics())), "set to");
+        assert!(
+            facts.holds(&is(back(), default())),
+            "no screen: the default"
+        );
+        assert!(facts.holds(&is(front(), front())), "the same one");
+        assert!(!facts.holds(&is(front(), back())));
+        let mut not = is(prop(), back());
+        not.negated = true;
+        assert!(facts.holds(&not), "is not");
+        let empty = Condition {
+            left: Some(prop()),
+            right: None,
+            negated: true,
+        };
+        assert!(!facts.holds(&empty), "an empty side never holds");
     }
 
     #[test]

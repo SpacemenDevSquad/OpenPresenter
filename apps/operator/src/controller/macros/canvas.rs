@@ -34,6 +34,42 @@ pub(super) const SET_SCREEN: i32 = 19;
 pub(super) const SET_CLASS_TEXT: i32 = 20;
 pub(super) const HIDE_CLASS: i32 = 21;
 pub(super) const SHOW_CLASS: i32 = 22;
+pub(super) const VARIABLE_DISPLAY: i32 = 23;
+pub(super) const VARIABLE_PROP: i32 = 24;
+pub(super) const VARIABLE_SCREEN: i32 = 25;
+pub(super) const IS: i32 = 26;
+pub(super) const IS_NOT: i32 = 27;
+pub(super) const IF: i32 = 28;
+pub(super) const IF_ELSE: i32 = 29;
+
+/// The height of a variable (round) and an "is" block (pointed ends).
+const VALUE_HEIGHT: f32 = 40.0;
+/// An "if … else" block's middle bar (with "else").
+const ELSE_BAR: f32 = 40.0;
+
+/// Variables (ADR-0071): round blocks that go into other blocks.
+fn is_variable(kind: i32) -> bool {
+    (VARIABLE_DISPLAY..=VARIABLE_SCREEN).contains(&kind)
+}
+
+/// "is" and "is not": pointed blocks that go into an "if".
+fn is_compare(kind: i32) -> bool {
+    kind == IS || kind == IS_NOT
+}
+
+/// Blocks shaped like a C, with a stack of blocks inside.
+fn holds_blocks(kind: i32) -> bool {
+    matches!(kind, REPEAT | IF | IF_ELSE)
+}
+
+/// The kind of variable block `variable` is.
+fn variable_kind(variable: &model::Variable) -> i32 {
+    match variable {
+        model::Variable::Display(_) => VARIABLE_DISPLAY,
+        model::Variable::Prop(_) => VARIABLE_PROP,
+        model::Variable::Screen(_) => VARIABLE_SCREEN,
+    }
+}
 
 /// A block's height, without the tab under it.
 const BLOCK_HEIGHT: f32 = 48.0;
@@ -73,6 +109,10 @@ pub(super) enum Value {
     Screen(Option<model::ScreenChoice>),
     /// Text typed in: a class name, or what text boxes show (ADR-0070).
     Text(String),
+    /// A side of "is": a variable dropped in, if any (ADR-0071).
+    Side(Option<model::Variable>),
+    /// An "if"'s condition: an "is" block dropped in, if any.
+    Condition(Option<model::Condition>),
 }
 
 /// What a menu chooses: a macro or a prop (shown by name).
@@ -98,6 +138,11 @@ fn default_value(kind: i32) -> [Value; 2] {
         SET_SCREEN => [Value::Display(String::new()), Value::Screen(None)],
         SET_CLASS_TEXT => [Value::Text(String::new()), Value::Text(String::new())],
         HIDE_CLASS | SHOW_CLASS => [Value::Text(String::new()), Value::None],
+        VARIABLE_DISPLAY => [Value::Display(String::new()), Value::None],
+        VARIABLE_PROP => [Value::Prop(None), Value::None],
+        VARIABLE_SCREEN => [Value::Screen(None), Value::None],
+        IS | IS_NOT => [Value::Side(None), Value::Side(None)],
+        IF | IF_ELSE => [Value::Condition(None), Value::None],
         _ => [Value::None, Value::None],
     }
 }
@@ -114,11 +159,13 @@ pub(super) struct Stack {
     pub blocks: Vec<usize>,
 }
 
-/// A list of blocks: a stack on the canvas, or a "repeat" block's body.
+/// A list of blocks: a stack on the canvas, or the stack inside a block
+/// shaped like a C (an "if … else" block has two).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum List {
     Stack(usize),
     Body(usize),
+    Else(usize),
 }
 
 /// Where a dragged stack would snap on.
@@ -148,8 +195,27 @@ pub(super) struct Place {
     /// chosen yet).
     pub value: String,
     pub value2: String,
-    /// A "repeat" block's body height (0 for others).
+    /// A block shaped like a C: the height of the stack inside it (0 for
+    /// others), and of an "if … else" block's second stack.
     pub body_height: f32,
+    pub else_height: f32,
+    /// What kind of variable fills each place (a variable block's kind;
+    /// -1 for none): sides of "is", or a variable dropped in.
+    pub value_kind: i32,
+    pub value2_kind: i32,
+    /// An "if"'s condition: whether one is dropped in, its sides (shown,
+    /// and their kinds), and whether it is "is not".
+    pub condition: Option<ShownCondition>,
+}
+
+/// An "if"'s condition as it shows.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct ShownCondition {
+    pub left: String,
+    pub left_kind: i32,
+    pub right: String,
+    pub right_kind: i32,
+    pub negated: bool,
 }
 
 /// The blocks on the canvas.
@@ -161,7 +227,12 @@ pub(super) struct Canvas {
     kinds: Vec<i32>,
     values: Vec<[Value; 2]>,
     bodies: Vec<Vec<usize>>,
+    /// An "if … else" block's second stack, by id.
+    else_bodies: Vec<Vec<usize>>,
     deleted: Vec<bool>,
+    /// Where a dragged variable or "is" block would go in (ADR-0071): a
+    /// block and a place in it, as the window reports from the mouse.
+    slot_target: Option<(usize, usize)>,
     pub(super) stacks: Vec<Stack>,
     /// The stacks being dragged. The first is the one grabbed: it snaps;
     /// the others (the rest of the selection) keep their places beside it.
@@ -216,6 +287,7 @@ impl Canvas {
         self.kinds.push(kind);
         self.values.push(default_value(kind));
         self.bodies.push(Vec::new());
+        self.else_bodies.push(Vec::new());
         self.deleted.push(false);
         self.kinds.len() - 1
     }
@@ -265,11 +337,33 @@ impl Canvas {
             ),
             Block::HideClass { class } => (HIDE_CLASS, one(Value::Text(class.clone()))),
             Block::ShowClass { class } => (SHOW_CLASS, one(Value::Text(class.clone()))),
+            Block::Variable(variable) => (variable_kind(variable), one(variable_value(variable))),
+            Block::Compare(condition) => (
+                if condition.negated { IS_NOT } else { IS },
+                [
+                    Value::Side(condition.left.clone()),
+                    Value::Side(condition.right.clone()),
+                ],
+            ),
+            Block::If { condition, .. } => (IF, one(Value::Condition(condition.clone()))),
+            Block::IfElse { condition, .. } => (IF_ELSE, one(Value::Condition(condition.clone()))),
         };
         let id = self.add(kind);
         self.values[id] = values;
-        if let Block::Repeat { body, .. } = block {
-            self.bodies[id] = body.iter().map(|inner| self.add_block(inner)).collect();
+        match block {
+            Block::Repeat { body, .. } | Block::If { body, .. } => {
+                self.bodies[id] = body.iter().map(|inner| self.add_block(inner)).collect();
+            }
+            Block::IfElse {
+                body, else_body, ..
+            } => {
+                self.bodies[id] = body.iter().map(|inner| self.add_block(inner)).collect();
+                self.else_bodies[id] = else_body
+                    .iter()
+                    .map(|inner| self.add_block(inner))
+                    .collect();
+            }
+            _ => {}
         }
         id
     }
@@ -342,6 +436,40 @@ impl Canvas {
             },
             HIDE_CLASS => Block::HideClass { class: text_in(0) },
             SHOW_CLASS => Block::ShowClass { class: text_in(0) },
+            VARIABLE_DISPLAY | VARIABLE_PROP | VARIABLE_SCREEN => Block::Variable(
+                variable_of(&self.values[id][0]).unwrap_or(model::Variable::Display(String::new())),
+            ),
+            IS | IS_NOT => {
+                let side = |slot: usize| match &self.values[id][slot] {
+                    Value::Side(side) => side.clone(),
+                    _ => None,
+                };
+                Block::Compare(model::Condition {
+                    left: side(0),
+                    right: side(1),
+                    negated: self.kinds[id] == IS_NOT,
+                })
+            }
+            IF | IF_ELSE => {
+                let condition = match &self.values[id][0] {
+                    Value::Condition(condition) => condition.clone(),
+                    _ => None,
+                };
+                let blocks =
+                    |list: &[usize]| list.iter().map(|inner| self.to_block(*inner)).collect();
+                if self.kinds[id] == IF {
+                    Block::If {
+                        condition,
+                        body: blocks(&self.bodies[id]),
+                    }
+                } else {
+                    Block::IfElse {
+                        condition,
+                        body: blocks(&self.bodies[id]),
+                        else_body: blocks(&self.else_bodies[id]),
+                    }
+                }
+            }
             _ => Block::WhenMacroRuns,
         }
     }
@@ -359,17 +487,30 @@ impl Canvas {
     fn height(&self, id: usize) -> f32 {
         match self.kinds[id] {
             WHEN_MACRO_RUNS => HAT_HEIGHT,
-            REPEAT => BLOCK_HEIGHT + self.body_height(id) + REPEAT_FOOT,
+            REPEAT | IF => BLOCK_HEIGHT + self.body_height(id) + REPEAT_FOOT,
+            IF_ELSE => {
+                BLOCK_HEIGHT + self.body_height(id) + ELSE_BAR + self.else_height(id) + REPEAT_FOOT
+            }
+            kind if is_variable(kind) || is_compare(kind) => VALUE_HEIGHT,
             _ => BLOCK_HEIGHT,
         }
     }
 
-    /// The room a "repeat" block's body takes inside it.
+    /// The room the stack inside a block shaped like a C takes.
     fn body_height(&self, id: usize) -> f32 {
         if self.bodies[id].is_empty() {
             EMPTY_BODY
         } else {
             self.stack_height(&self.bodies[id])
+        }
+    }
+
+    /// The room an "if … else" block's second stack takes.
+    fn else_height(&self, id: usize) -> f32 {
+        if self.else_bodies[id].is_empty() {
+            EMPTY_BODY
+        } else {
+            self.stack_height(&self.else_bodies[id])
         }
     }
 
@@ -381,6 +522,7 @@ impl Canvas {
         match list {
             List::Stack(index) => &self.stacks[index].blocks,
             List::Body(id) => &self.bodies[id],
+            List::Else(id) => &self.else_bodies[id],
         }
     }
 
@@ -388,6 +530,7 @@ impl Canvas {
         match list {
             List::Stack(index) => &mut self.stacks[index].blocks,
             List::Body(id) => &mut self.bodies[id],
+            List::Else(id) => &mut self.else_bodies[id],
         }
     }
 
@@ -404,10 +547,15 @@ impl Canvas {
 
     fn body_lists(&self, blocks: &[usize], x: f32, mut y: f32, lists: &mut Vec<(List, f32, f32)>) {
         for &id in blocks {
-            if self.kinds[id] == REPEAT {
+            if holds_blocks(self.kinds[id]) {
                 let (body_x, body_y) = (x + INDENT, y + BLOCK_HEIGHT);
                 lists.push((List::Body(id), body_x, body_y));
                 self.body_lists(&self.bodies[id], body_x, body_y, lists);
+            }
+            if self.kinds[id] == IF_ELSE {
+                let else_y = y + BLOCK_HEIGHT + self.body_height(id) + ELSE_BAR;
+                lists.push((List::Else(id), x + INDENT, else_y));
+                self.body_lists(&self.else_bodies[id], x + INDENT, else_y, lists);
             }
             y += self.height(id);
         }
@@ -448,11 +596,20 @@ impl Canvas {
     ) {
         for &id in blocks {
             corners[id] = Some((x, y, dragged));
-            if self.kinds[id] == REPEAT {
+            if holds_blocks(self.kinds[id]) {
                 self.place_column(
                     &self.bodies[id],
                     x + INDENT,
                     y + BLOCK_HEIGHT,
+                    dragged,
+                    corners,
+                );
+            }
+            if self.kinds[id] == IF_ELSE {
+                self.place_column(
+                    &self.else_bodies[id],
+                    x + INDENT,
+                    y + BLOCK_HEIGHT + self.body_height(id) + ELSE_BAR,
                     dragged,
                     corners,
                 );
@@ -484,10 +641,35 @@ impl Canvas {
                     selected: self.selected.contains(&id),
                     value: self.value_text(id, 0, name_of),
                     value2: self.value_text(id, 1, name_of),
-                    body_height: if self.kinds[id] == REPEAT {
+                    body_height: if holds_blocks(self.kinds[id]) {
                         self.body_height(id)
                     } else {
                         0.0
+                    },
+                    else_height: if self.kinds[id] == IF_ELSE {
+                        self.else_height(id)
+                    } else {
+                        0.0
+                    },
+                    value_kind: self.side_kind(id, 0),
+                    value2_kind: self.side_kind(id, 1),
+                    condition: match &self.values[id][0] {
+                        Value::Condition(Some(condition)) => Some(ShownCondition {
+                            left: condition
+                                .left
+                                .as_ref()
+                                .map(|side| variable_text(side, name_of))
+                                .unwrap_or_default(),
+                            left_kind: condition.left.as_ref().map_or(-1, variable_kind),
+                            right: condition
+                                .right
+                                .as_ref()
+                                .map(|side| variable_text(side, name_of))
+                                .unwrap_or_default(),
+                            right_kind: condition.right.as_ref().map_or(-1, variable_kind),
+                            negated: condition.negated,
+                        }),
+                        _ => None,
                     },
                 }
             })
@@ -516,6 +698,16 @@ impl Canvas {
                 name_of(Choice::Screen, *chosen)
             }
             Value::Text(text) => text.clone(),
+            Value::Side(Some(side)) => variable_text(side, name_of),
+            Value::Side(None) | Value::Condition(_) => String::new(),
+        }
+    }
+
+    /// The kind of variable in block `id`'s place `slot` (-1 for none).
+    fn side_kind(&self, id: usize, slot: usize) -> i32 {
+        match &self.values[id][slot] {
+            Value::Side(Some(side)) => variable_kind(side),
+            _ => -1,
         }
     }
 
@@ -526,8 +718,9 @@ impl Canvas {
             .iter()
             .map(|id| {
                 let own = self.width(self.kinds[*id]);
-                if self.kinds[*id] == REPEAT {
+                if holds_blocks(self.kinds[*id]) {
                     own.max(INDENT + self.column_width(&self.bodies[*id]))
+                        .max(INDENT + self.column_width(&self.else_bodies[*id]))
                 } else {
                     own
                 }
@@ -595,7 +788,7 @@ impl Canvas {
             .any(|(index, (cut, from))| Some(index) != skip && *cut == list && position >= *from);
         cut_here
             || match list {
-                List::Body(owner) => self.covered(owner, cuts, None),
+                List::Body(owner) | List::Else(owner) => self.covered(owner, cuts, None),
                 List::Stack(_) => false,
             }
     }
@@ -683,6 +876,22 @@ impl Canvas {
     /// where they are), and so do the others; or all are deleted (dropped
     /// on the palette, `delete`).
     pub(super) fn drop(&mut self, delete: bool) {
+        // A variable or "is" block let go over a place it fits goes in.
+        let target = self.slot_target.take();
+        if !delete
+            && let [Stack { blocks, .. }] = self.dragging.as_slice()
+            && let [id] = blocks.as_slice()
+            && let Some((into, place)) = target
+        {
+            let id = *id;
+            if self.embed(id, into, place) {
+                self.dragging.clear();
+                self.snap = None;
+                self.deleted[id] = true;
+                self.selected = vec![into];
+                return;
+            }
+        }
         let dragged = std::mem::take(&mut self.dragging);
         let snap = self.snap.take();
         if delete {
@@ -720,9 +929,123 @@ impl Canvas {
     /// Marks block `id` and everything inside it deleted.
     fn delete_tree(&mut self, id: usize) {
         self.deleted[id] = true;
-        for inner in self.bodies[id].clone() {
+        let inside: Vec<usize> = self.bodies[id]
+            .iter()
+            .chain(&self.else_bodies[id])
+            .copied()
+            .collect();
+        for inner in inside {
             self.delete_tree(inner);
         }
+    }
+
+    /// The window reports that the dragged block is over place `place` of
+    /// block `into` (`over`), or no longer is.
+    pub(super) fn hover(&mut self, into: usize, place: usize, over: bool) {
+        if over {
+            self.slot_target = Some((into, place));
+        } else if self.slot_target == Some((into, place)) {
+            self.slot_target = None;
+        }
+    }
+
+    /// The block being dragged, if it is one variable or "is" block that
+    /// can go into another block's place: its kind and top-left corner,
+    /// for the window to see which place it is over.
+    pub(super) fn dragged_value(&self) -> Option<(i32, f32, f32)> {
+        let [Stack { x, y, blocks }] = self.dragging.as_slice() else {
+            return None;
+        };
+        let [id] = blocks.as_slice() else {
+            return None;
+        };
+        let kind = self.kinds[*id];
+        (is_variable(kind) || is_compare(kind)).then_some((kind, *x, *y))
+    }
+
+    /// Puts block `id` (a variable or "is" block) into place `place` of
+    /// block `into`, if it fits there. Returns whether it did.
+    fn embed(&mut self, id: usize, into: usize, place: usize) -> bool {
+        let kind = self.kinds[id];
+        if into == id || self.deleted.get(into) != Some(&false) {
+            return false;
+        }
+        let variable = variable_of(&self.values[id][0]);
+        let condition = match self.to_block(id) {
+            Block::Compare(condition) => Some(condition),
+            _ => None,
+        };
+        if place >= CONDITION_LEFT {
+            let side = place - CONDITION_LEFT;
+            if let (Value::Condition(Some(held)), Some(variable)) =
+                (&mut self.values[into][0], variable)
+            {
+                *(if side == 0 {
+                    &mut held.left
+                } else {
+                    &mut held.right
+                }) = Some(variable);
+                return true;
+            }
+            return false;
+        }
+        let Some(slot) = self.values[into].get_mut(place) else {
+            return false;
+        };
+        let new = match (&*slot, kind) {
+            (Value::Display(_), VARIABLE_DISPLAY)
+            | (Value::Prop(_), VARIABLE_PROP)
+            | (Value::Screen(_), VARIABLE_SCREEN) => variable.as_ref().map(variable_value),
+            (Value::Side(_), _) if is_variable(kind) => Some(Value::Side(variable)),
+            (Value::Condition(_), _) if is_compare(kind) => Some(Value::Condition(condition)),
+            _ => None,
+        };
+        match new {
+            Some(new) => {
+                *slot = new;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The variable or "is" block in place `place` of block `from` is
+    /// pulled out: it becomes a block of its own, dragged with its top-left
+    /// corner at (`x`, `y`). Returns whether there was one.
+    pub(super) fn detach(&mut self, from: usize, place: usize, x: f32, y: f32) -> bool {
+        let Some(values) = self.values.get_mut(from) else {
+            return false;
+        };
+        let block = if place >= CONDITION_LEFT {
+            let Value::Condition(Some(held)) = &mut values[0] else {
+                return false;
+            };
+            let side = if place == CONDITION_LEFT {
+                &mut held.left
+            } else {
+                &mut held.right
+            };
+            side.take().map(Block::Variable)
+        } else {
+            match values.get_mut(place) {
+                Some(Value::Side(side)) => side.take().map(Block::Variable),
+                Some(Value::Condition(condition)) => condition.take().map(Block::Compare),
+                _ => None,
+            }
+        };
+        let Some(block) = block else {
+            return false;
+        };
+        let id = self.add_block(&block);
+        self.dragging = vec![Stack {
+            x,
+            y,
+            blocks: vec![id],
+        }];
+        self.grab_offset = (0.0, 0.0);
+        self.selected = vec![id];
+        self.snap = None;
+        true
     }
 
     /// Selects the blocks the box from (`x1`, `y1`) to (`x2`, `y2`)
@@ -776,7 +1099,7 @@ impl Canvas {
         let corners = self.corners();
         let mut copied = Vec::new();
         for (list, _, _) in self.lists() {
-            if let List::Body(owner) = list
+            if let List::Body(owner) | List::Else(owner) = list
                 && self.inside_selected(owner)
             {
                 continue;
@@ -798,7 +1121,10 @@ impl Canvas {
     /// Whether block `id` is selected or inside a selected "repeat" block.
     fn inside_selected(&self, id: usize) -> bool {
         self.selected.contains(&id)
-            || matches!(self.find(id), Some((List::Body(owner), _)) if self.inside_selected(owner))
+            || matches!(
+                self.find(id),
+                Some((List::Body(owner) | List::Else(owner), _)) if self.inside_selected(owner)
+            )
     }
 
     /// Puts copies of `copied` on the canvas, `offset` canvas units right
@@ -842,6 +1168,7 @@ impl Canvas {
                 _ => old.clone(),
             },
             Value::Text(_) => Value::Text(text.trim().to_string()),
+            Value::Side(_) | Value::Condition(_) => old.clone(),
             Value::None
             | Value::Display(_)
             | Value::Macro(_)
@@ -910,6 +1237,10 @@ impl Canvas {
     fn find_snap(&self) -> Option<Snap> {
         let grabbed = self.dragging.first()?;
         let first = self.kinds[*grabbed.blocks.first()?];
+        // Variables and "is" blocks go into other blocks, not stacks.
+        if is_variable(first) || is_compare(first) {
+            return None;
+        }
         let dragged_height = self.stack_height(&grabbed.blocks);
         let distance = |x: f32, y: f32| ((grabbed.x - x).powi(2) + (grabbed.y - y).powi(2)).sqrt();
         let mut best: Option<(f32, Snap)> = None;
@@ -920,8 +1251,15 @@ impl Canvas {
         };
         for (list, x, y) in self.lists() {
             let blocks = self.list(list);
+            // Nothing stacks on a variable or "is" block.
+            if blocks
+                .first()
+                .is_some_and(|top| is_variable(self.kinds[*top]) || is_compare(self.kinds[*top]))
+            {
+                continue;
+            }
             if !is_hat(first) {
-                if matches!(list, List::Body(_)) {
+                if matches!(list, List::Body(_) | List::Else(_)) {
                     consider(distance(x, y), Snap::Insert { list, at: 0 });
                 }
                 let mut bottom = y;
@@ -945,6 +1283,44 @@ impl Canvas {
         best.map(|(_, snap)| snap)
     }
 }
+
+/// A variable block's place holding `variable`.
+fn variable_value(variable: &model::Variable) -> Value {
+    match variable {
+        model::Variable::Display(display) => Value::Display(display.clone()),
+        model::Variable::Prop(prop) => Value::Prop(*prop),
+        model::Variable::Screen(screen) => Value::Screen(*screen),
+    }
+}
+
+/// The variable a variable block's place holds.
+fn variable_of(value: &Value) -> Option<model::Variable> {
+    match value {
+        Value::Display(display) => Some(model::Variable::Display(display.clone())),
+        Value::Prop(prop) => Some(model::Variable::Prop(*prop)),
+        Value::Screen(screen) => Some(model::Variable::Screen(*screen)),
+        _ => None,
+    }
+}
+
+/// A variable as a block shows it: a display's label, a prop's or
+/// screen's name ("" when none is chosen).
+fn variable_text(variable: &model::Variable, name_of: &dyn Fn(Choice, i64) -> String) -> String {
+    match variable {
+        model::Variable::Display(display) => display.clone(),
+        model::Variable::Prop(Some(prop)) => name_of(Choice::Prop, *prop),
+        model::Variable::Screen(Some(model::ScreenChoice::Default)) => "Default".into(),
+        model::Variable::Screen(Some(model::ScreenChoice::Screen(screen))) => {
+            name_of(Choice::Screen, *screen)
+        }
+        model::Variable::Prop(None) | model::Variable::Screen(None) => String::new(),
+    }
+}
+
+/// Places in a block, as the window numbers them: 0 and 1 are its own
+/// places; 10 and 11 the left and right sides of the "is" block in an
+/// "if"'s condition.
+const CONDITION_LEFT: usize = 10;
 
 /// Tenths of a second as a block shows them: "1", "0.5", "2.5".
 fn tenths_text(tenths: u32) -> String {
@@ -1237,6 +1613,106 @@ mod tests {
         let decks = canvas.add(BACK_DECKS);
         canvas.set_value(decks, 0, "2");
         assert_eq!(canvas.to_block(decks), Block::BackDecks { decks: 2 });
+    }
+
+    #[test]
+    fn variables_go_into_is_blocks_and_is_blocks_into_ifs() {
+        let mut canvas = Canvas::default();
+        // An "if" on the canvas.
+        canvas.start_new(IF, 100.0, 100.0);
+        canvas.drop(false);
+        // An "is not" block let go over the "if"'s condition goes in.
+        canvas.start_new(IS_NOT, 150.0, 110.0);
+        canvas.hover(0, 0, true);
+        canvas.drop(false);
+        assert_eq!(canvas.stacks.len(), 1, "it went in, not onto the canvas");
+        // A prop variable into its left side, a display into its right.
+        let prop = canvas.start_new(VARIABLE_PROP, 0.0, 0.0);
+        canvas.set_choice(prop, 0, Value::Prop(Some(7)));
+        canvas.hover(0, CONDITION_LEFT, true);
+        canvas.drop(false);
+        let display = canvas.start_new(VARIABLE_DISPLAY, 0.0, 0.0);
+        canvas.set_choice(display, 0, Value::Display("Front".into()));
+        canvas.hover(0, CONDITION_LEFT + 1, true);
+        canvas.drop(false);
+        let condition = model::Condition {
+            left: Some(model::Variable::Prop(Some(7))),
+            right: Some(model::Variable::Display("Front".into())),
+            negated: true,
+        };
+        assert_eq!(
+            canvas.to_block(0),
+            Block::If {
+                condition: Some(condition.clone()),
+                body: Vec::new()
+            }
+        );
+        let shown = canvas.places()[0].condition.clone().expect("a condition");
+        assert_eq!(
+            (shown.left_kind, shown.right.as_str()),
+            (VARIABLE_PROP, "Front")
+        );
+        // Pulled out again: the display becomes a block of its own.
+        assert!(canvas.detach(0, CONDITION_LEFT + 1, 300.0, 300.0));
+        canvas.drop(false);
+        assert_eq!(canvas.stacks.len(), 2);
+        assert_eq!(
+            canvas.to_block(canvas.stacks[1].blocks[0]),
+            Block::Variable(model::Variable::Display("Front".into()))
+        );
+        // A variable doesn't go where it doesn't fit (an "if"'s condition).
+        let other = canvas.start_new(VARIABLE_SCREEN, 0.0, 0.0);
+        canvas.hover(0, 0, true);
+        canvas.drop(false);
+        assert!(!canvas.deleted[other], "left on the canvas");
+    }
+
+    #[test]
+    fn a_variable_fills_a_matching_menu() {
+        let mut canvas = Canvas::default();
+        canvas.start_new(SHOW_PROP_ON, 100.0, 100.0);
+        canvas.drop(false);
+        let display = canvas.start_new(VARIABLE_DISPLAY, 0.0, 0.0);
+        canvas.set_choice(display, 0, Value::Display("Front".into()));
+        // Not the prop's place...
+        canvas.hover(0, 0, true);
+        canvas.drop(false);
+        assert!(!canvas.deleted[display]);
+        // ...but the display's.
+        assert!(canvas.start_drag(display));
+        canvas.hover(0, 1, true);
+        canvas.drop(false);
+        assert_eq!(
+            canvas.to_block(0),
+            Block::ShowPropOn {
+                prop: None,
+                display: "Front".into()
+            }
+        );
+    }
+
+    #[test]
+    fn if_else_blocks_hold_two_stacks() {
+        let mut canvas = Canvas::default();
+        canvas.start_new(IF_ELSE, 100.0, 100.0);
+        canvas.drop(false);
+        // The first stack: inside, under the top bar.
+        canvas.start_new(BLACK, 116.0, 148.0);
+        canvas.drop(false);
+        // The second: under the first, past the "else" bar.
+        let else_y = 100.0 + 48.0 + 48.0 + 40.0;
+        canvas.start_new(CLEAR, 116.0, else_y);
+        canvas.drop(false);
+        assert_eq!(
+            canvas.to_block(0),
+            Block::IfElse {
+                condition: None,
+                body: vec![Block::Black],
+                else_body: vec![Block::Clear]
+            }
+        );
+        let saved = canvas.to_stacks();
+        assert_eq!(Canvas::from_stacks(&saved, Vec::new()).to_stacks(), saved);
     }
 
     #[test]

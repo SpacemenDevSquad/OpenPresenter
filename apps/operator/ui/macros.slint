@@ -42,6 +42,18 @@ export struct MacroBlock {
     value2: string,
     // A "repeat" block's room for the blocks inside (canvas units).
     body-height: float,
+    // An "if … else" block's room for its second stack.
+    else-height: float,
+    // The kinds of variable in its two places (sides of "is"; -1: none).
+    value-kind: int,
+    value2-kind: int,
+    // An "if"'s condition (ADR-0071).
+    has-condition: bool,
+    condition-left: string,
+    condition-left-kind: int,
+    condition-right: string,
+    condition-right-kind: int,
+    condition-negated: bool,
 }
 
 export global Macros {
@@ -130,16 +142,18 @@ export global Macros {
     // A pinned macro was clicked (its place among the pinned ones).
     callback run-pinned(int);
 
-    // How each block reads (ADR-0068, ADR-0069): three runs of words with
-    // up to two values between them, and what each value is (0 none, 1 a
-    // number, 2 a display, 3 a macro, 4 a prop, 5 text, 6 a screen). 0
-    // When this macro runs,
-    // 1 forward, 2 back, 3 black screen on display, 4 black screen, 5
-    // clear screen on display, 6 clear screen, 7 wait, 8 repeat, 9 end
-    // macro, 10 start macro, 11 start macro and wait, 12 overlay prop on
-    // display, 13 overlay prop, 14 remove prop from display, 15 remove
-    // prop, 16 remove all props, 17 forward decks, 18 back decks, 19 set
-    // display to screen, 20 set class text, 21 hide class, 22 show class.
+    // How each block reads (ADR-0068 to ADR-0071): three runs of words
+    // with up to two values between them, and what each value is (0 none,
+    // 1 a number, 2 a display, 3 a macro, 4 a prop, 5 text, 6 a screen, 7
+    // a side of "is" (a variable goes in), 8 an "if"'s condition (an "is"
+    // block goes in)). 0 When this macro runs, 1 forward, 2 back, 3 black
+    // screen on display, 4 black screen, 5 clear screen on display, 6
+    // clear screen, 7 wait, 8 repeat, 9 end macro, 10 start macro, 11
+    // start macro and wait, 12 overlay prop on display, 13 overlay prop, 14
+    // remove prop from display, 15 remove prop, 16 remove all props, 17
+    // forward decks, 18 back decks, 19 set display to screen, 20 set class
+    // text, 21 hide class, 22 show class, 23 display (variable), 24 prop,
+    // 25 screen, 26 is, 27 is not, 28 if, 29 if else.
     public pure function words(kind: int, part: int) -> string {
         return [
             ["When this macro runs", "", ""],
@@ -165,12 +179,20 @@ export global Macros {
             ["set class", "text boxes to", ""],
             ["hide class", "elements", ""],
             ["show class", "elements", ""],
+            ["display", "", ""],
+            ["prop", "", ""],
+            ["screen", "", ""],
+            ["", "is", ""],
+            ["", "is not", ""],
+            ["if", "then", ""],
+            ["if", "then", ""],
         ][kind][part];
     }
     public pure function input(kind: int, slot: int) -> int {
         return [[0, 0], [1, 0], [1, 0], [2, 0], [0, 0], [2, 0], [0, 0], [1, 0], [1, 0],
             [0, 0], [3, 0], [3, 0], [4, 2], [4, 0], [4, 2], [4, 0], [0, 0],
-            [1, 0], [1, 0], [2, 6], [5, 5], [5, 0], [5, 0]][kind][slot];
+            [1, 0], [1, 0], [2, 6], [5, 5], [5, 0], [5, 0],
+            [2, 0], [4, 0], [6, 0], [7, 7], [7, 7], [8, 0], [8, 0]][kind][slot];
     }
     // What the block does, for its tooltip.
     public pure function tooltip(kind: int) -> string {
@@ -196,24 +218,51 @@ export global Macros {
             "Gives the chosen display the chosen screen, as Settings → Displays does.",
             "Screens' text boxes with this class name show this text, until OpenPresenter restarts.",
             "Hides screens' elements with this class name, until shown again or OpenPresenter restarts.",
-            "Shows screens' elements with this class name again."][kind];
+            "Shows screens' elements with this class name again.",
+            "A display. Drop it into an \"is\" block, or into a block's display menu.",
+            "A prop. Drop it into an \"is\" block, or into a block's prop menu.",
+            "A screen. Drop it into an \"is\" block, or into a block's screen menu.",
+            "Compares two variables: what it checks depends on what they are. Drop it into an \"if\".",
+            "The opposite of \"is\". Drop it into an \"if\".",
+            "Runs the blocks inside it only when its condition holds.",
+            "Runs the first blocks inside it when its condition holds, and the others when it doesn't."][kind];
     }
     // Its category's color: Events the app's violet, Slides dark blue,
     // Props dark green, Screens dark purple, Logic dark red.
     public pure function color(kind: int) -> color {
         return kind == 0 || (kind >= 9 && kind <= 11) ? #8B5CF6
-            : kind <= 2 || kind == 17 || kind == 18 ? #1F4E9E
-            : kind == 7 || kind == 8 ? #A8322D
+            : kind <= 2 || kind == 17 || kind == 18 || kind == 23 ? #1F4E9E
+            : kind == 7 || kind == 8 || kind >= 26 ? #A8322D
+            : kind == 24 ? #1E7B45
             : kind >= 19 ? #5B2A86
             : #1E7B45;
+    }
+    // What "is" says, from the kinds of variable on its sides (ADR-0071):
+    // a prop and a display or screen, "is currently overlaying"; a
+    // display and a screen, "is set to" (reversed, "overlaid by", "set
+    // on"); otherwise (two of a kind, or a side empty) "is".
+    public pure function relation(left: int, right: int, negated: bool) -> string {
+        return (left == 24 && (right == 23 || right == 25)) ? (negated ? "is not currently overlaying" : "is currently overlaying")
+            : ((left == 23 || left == 25) && right == 24) ? (negated ? "is not currently overlaid by" : "is currently overlaid by")
+            : (left == 23 && right == 25) ? (negated ? "is not set to" : "is set to")
+            : (left == 25 && right == 23) ? (negated ? "is not set on" : "is set on")
+            : (negated ? "is not" : "is");
     }
     // Hat blocks start a macro: a dome on top, nothing above them.
     public pure function is-hat(kind: int) -> bool {
         return kind == 0;
     }
-    // "repeat" is shaped like a C, with blocks inside.
+    // "repeat", "if" and "if … else" are shaped like a C, with blocks
+    // inside ("if … else" has two).
     public pure function is-repeat(kind: int) -> bool {
-        return kind == 8;
+        return kind == 8 || kind == 28 || kind == 29;
+    }
+    // Variables (round) and "is" blocks (pointed) go into other blocks.
+    public pure function is-variable(kind: int) -> bool {
+        return kind >= 23 && kind <= 25;
+    }
+    public pure function is-compare(kind: int) -> bool {
+        return kind == 26 || kind == 27;
     }
     // The number a new block starts with, as the palette shows it.
     public pure function default-value(kind: int) -> string {
@@ -221,26 +270,230 @@ export global Macros {
     }
     // The palette is open (wide) or folded to a strip.
     in-out property <bool> palette-open: true;
+    // A variable or "is" block being dragged (-1: none): its kind and
+    // top-left corner on the canvas, so places it fits light up (ADR-0071).
+    in property <int> drag-kind: -1;
+    in property <float> drag-x;
+    in property <float> drag-y;
+    // The dragged block is over place `place` of block `id` (or no
+    // longer is): 0 and 1 its places, 10 and 11 the sides of an "if"'s
+    // condition.
+    callback hover(int, int, bool);
+    // The variable or "is" block in place `place` of block `id` is pulled
+    // out, its top-left corner at (x, y) on the canvas.
+    callback detach(int, int, float, float);
+}
+
+// Whether a dragged block of `drag-kind` fits a place of type `input`
+// (ADR-0071): a variable into a matching menu or a side of "is", an "is"
+// block into an "if".
+global Fits {
+    public pure function fits(input: int, drag-kind: int) -> bool {
+        return (input == 2 && drag-kind == 23) || (input == 4 && drag-kind == 24) || (input == 6 && drag-kind == 25)
+            || (input == 7 && drag-kind >= 23 && drag-kind <= 25)
+            || (input == 8 && (drag-kind == 26 || drag-kind == 27));
+    }
+    // Whether the dragged block is near a place whose top-left corner is
+    // at (x, y) on the canvas.
+    public pure function near(x: length, y: length) -> bool {
+        return Math.abs(Macros.drag-x * 1px - x) < 36px && Math.abs(Macros.drag-y * 1px - y) < 26px;
+    }
+}
+
+// A side of "is" (ADR-0071): a round variable, or an empty round hole for
+// one. A variable dragged near lights it; a variable in it can be dragged
+// back out.
+component SidePill inherits Rectangle {
+    in property <int> variable-kind: -1;
+    in property <string> value;
+    in property <bool> interactive;
+    // Its top-left corner on the canvas, and whether things can be dropped
+    // in (not in the palette).
+    in property <length> canvas-x;
+    in property <length> canvas-y;
+    in property <bool> takes-drops;
+    callback hovered(bool);
+    callback pull-started();
+    callback pulled(length, length);
+    callback let-go(length);
+    property <bool> filled: root.variable-kind >= 0;
+    property <bool> over: root.takes-drops && Fits.fits(7, Macros.drag-kind)
+        && Fits.near(root.canvas-x, root.canvas-y);
+    changed over => { root.hovered(self.over); }
+    width: root.filled ? label.preferred-width + 24px : 40px;
+    height: 28px;
+    border-radius: 14px;
+    background: root.filled ? Macros.color(root.variable-kind) : #00000040;
+    border-width: root.over ? 2px : 1px;
+    border-color: root.over ? white : root.filled ? Macros.color(root.variable-kind).brighter(0.3) : #FFFFFF50;
+    label := Text {
+        x: 12px;
+        visible: root.filled;
+        text: root.value != "" ? root.value : root.filled ? ["display", "prop", "screen"][root.variable-kind - 23] : "";
+        color: white;
+        font-size: 13px;
+        font-weight: 700;
+        vertical-alignment: center;
+    }
+    // Dragging a variable out (pressed while there was one in it).
+    TouchArea {
+        enabled: root.interactive;
+        mouse-cursor: root.filled ? MouseCursor.grab : MouseCursor.default;
+        property <bool> armed;
+        property <bool> far;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                self.armed = root.filled;
+                self.far = false;
+            }
+            if (event.kind == PointerEventKind.up && self.far) {
+                self.far = false;
+                root.let-go(root.canvas-x + self.mouse-x);
+            }
+        }
+        moved => {
+            if (self.pressed && self.armed && !self.far
+                    && (Math.abs(self.mouse-x - self.pressed-x) > 3px || Math.abs(self.mouse-y - self.pressed-y) > 3px)) {
+                self.far = true;
+                root.pull-started();
+            }
+            if (self.pressed && self.far) {
+                root.pulled(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+            }
+        }
+    }
+}
+
+// An "if"'s condition (ADR-0071): a pointed "is" block with its two sides,
+// or an empty pointed hole for one. An "is" block dragged near lights it;
+// it, or a variable in it, can be dragged back out.
+component ConditionSlot inherits Rectangle {
+    in property <bool> filled;
+    in property <bool> negated;
+    in property <string> left;
+    in property <int> left-kind: -1;
+    in property <string> right;
+    in property <int> right-kind: -1;
+    in property <bool> interactive;
+    in property <length> canvas-x;
+    in property <length> canvas-y;
+    in property <bool> takes-drops;
+    // Place 0 (the whole condition) or 10 / 11 (a side).
+    callback hovered(int, bool);
+    // Pulled out of place `place`, starting at this canvas corner.
+    callback pull-started(int, length, length);
+    callback pulled(length, length);
+    callback let-go(length);
+    property <bool> over: root.takes-drops && Fits.fits(8, Macros.drag-kind)
+        && Fits.near(root.canvas-x, root.canvas-y);
+    changed over => { root.hovered(0, self.over); }
+    property <float> w: root.width / 1px;
+    width: root.filled ? inside.preferred-width + 28px : 64px;
+    height: 36px;
+    Path {
+        width: root.width;
+        height: root.height;
+        viewbox-width: root.w;
+        viewbox-height: 36;
+        fill: root.filled ? Macros.color(26).brighter(0.15) : #00000040;
+        stroke: root.over ? white : root.filled ? Macros.color(26).brighter(0.45) : #FFFFFF50;
+        stroke-width: root.over ? 2px : 1px;
+        commands: "M 0 18 L 14 0 L " + (root.w - 14) + " 0 L " + root.w + " 18 L " + (root.w - 14) + " 36 L 14 36 Z";
+    }
+    // Dragging the whole condition out (pressed on it, not on a side).
+    TouchArea {
+        enabled: root.interactive;
+        mouse-cursor: root.filled ? MouseCursor.grab : MouseCursor.default;
+        property <bool> armed;
+        property <bool> far;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                self.armed = root.filled;
+                self.far = false;
+            }
+            if (event.kind == PointerEventKind.up && self.far) {
+                self.far = false;
+                root.let-go(root.canvas-x + self.mouse-x);
+            }
+        }
+        moved => {
+            if (self.pressed && self.armed && !self.far
+                    && (Math.abs(self.mouse-x - self.pressed-x) > 3px || Math.abs(self.mouse-y - self.pressed-y) > 3px)) {
+                self.far = true;
+                root.pull-started(0, root.canvas-x, root.canvas-y);
+            }
+            if (self.pressed && self.far) {
+                root.pulled(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+            }
+        }
+    }
+    inside := HorizontalLayout {
+        x: 14px;
+        y: (36px - self.preferred-height) / 2;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: 6px;
+        visible: root.filled;
+        left-side := SidePill {
+            variable-kind: root.left-kind;
+            value: root.left;
+            interactive: root.interactive && root.filled;
+            canvas-x: root.canvas-x + inside.x + self.x;
+            canvas-y: root.canvas-y + inside.y + self.y;
+            takes-drops: root.takes-drops && root.filled;
+            hovered(over) => { root.hovered(10, over); }
+            pull-started => { root.pull-started(10, self.canvas-x, self.canvas-y); }
+            pulled(dx, dy) => { root.pulled(dx, dy); }
+            let-go(at) => { root.let-go(at); }
+        }
+        Text {
+            text: Macros.relation(root.left-kind, root.right-kind, root.negated);
+            color: white;
+            font-size: 13px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        SidePill {
+            variable-kind: root.right-kind;
+            value: root.right;
+            interactive: root.interactive && root.filled;
+            canvas-x: root.canvas-x + inside.x + self.x;
+            canvas-y: root.canvas-y + inside.y + self.y;
+            takes-drops: root.takes-drops && root.filled;
+            hovered(over) => { root.hovered(11, over); }
+            pull-started => { root.pull-started(11, self.canvas-x, self.canvas-y); }
+            pulled(dx, dy) => { root.pulled(dx, dy); }
+            let-go(at) => { root.let-go(at); }
+        }
+    }
 }
 
 // A value in a block: a number in a white oval to type into, or a display,
-// macro or prop in a darker oval with an arrow, chosen from a menu.
+// macro or prop in a darker oval with an arrow, chosen from a menu. A
+// variable dragged near a menu it fits lights it up (ADR-0071).
 component ValueSlot inherits Rectangle {
     in property <int> input;
     in property <string> value;
     in property <bool> interactive;
     in property <color> tint;
+    in property <length> canvas-x;
+    in property <length> canvas-y;
+    in property <bool> takes-drops;
     callback typed(string);
     // The menu's oval was clicked, this far across the oval.
     callback opened(length);
+    callback hovered(bool);
+    property <bool> over: root.takes-drops && Fits.fits(root.input, Macros.drag-kind)
+        && Fits.near(root.canvas-x, root.canvas-y);
+    changed over => { root.hovered(self.over); }
     // Typed in: a number (1) or text (5); the others are chosen from a menu.
     property <bool> typed-in: root.input == 1 || root.input == 5;
     width: root.typed-in ? Math.max(root.input == 5 ? 48px : 32px, number.preferred-width + 18px) : chosen.preferred-width + 34px;
     height: 26px;
     border-radius: 13px;
     background: root.typed-in ? white : root.tint.darker(0.35);
-    border-width: root.typed-in ? 0px : 1px;
-    border-color: root.tint.brighter(0.3);
+    border-width: root.over ? 2px : root.typed-in ? 0px : 1px;
+    border-color: root.over ? white : root.tint.brighter(0.3);
     number := TextInput {
         x: 9px;
         width: parent.width - 18px;
@@ -322,23 +575,40 @@ component Grip inherits TouchArea {
     }
 }
 
-// A block's shape, words and value, as in Scratch: a notch on top, a tab
-// under it (to fit the next block's notch), a dome on hat blocks, and a C
-// around the blocks inside "repeat". `ghost` draws it gray, without
-// words: where dragged blocks would go. With `interactive`, it can be
-// grabbed and its value changed (on the canvas; not in the palette).
+// A block's shape, words and values, as in Scratch: a notch on top, a tab
+// under it (to fit the next block's notch), a dome on hat blocks, a C
+// around the blocks inside "repeat" and "if" (two for "if … else"), a
+// round shape for variables and pointed ends for "is" (they go into other
+// blocks, ADR-0071). `ghost` draws it gray, without words: where dragged
+// blocks would go. With `interactive`, it can be grabbed and its values
+// changed (on the canvas; not in the palette).
 component BlockShape inherits Rectangle {
     in property <int> kind;
     in property <bool> ghost;
     in property <bool> selected;
     in property <bool> interactive;
-    // In the palette: a display's box isn't shown (it is chosen once the
-    // block is on the grid).
+    // In the palette: menus aren't shown (they are chosen once the block
+    // is on the grid), and nothing can be dropped in.
     in property <bool> in-palette;
     in property <string> value;
     in property <string> value2;
-    // A "repeat" block's room for the blocks inside.
+    // The kinds of variable in its two places (-1: none; sides of "is").
+    in property <int> value-kind: -1;
+    in property <int> value2-kind: -1;
+    // An "if"'s condition.
+    in property <bool> has-condition;
+    in property <string> condition-left;
+    in property <int> condition-left-kind: -1;
+    in property <string> condition-right;
+    in property <int> condition-right-kind: -1;
+    in property <bool> condition-negated;
+    // Where it is on the canvas (to see which place a dragged variable or
+    // "is" block is near).
+    in property <length> origin-x;
+    in property <length> origin-y;
+    // The room for the blocks inside a C (and the second, "else").
     in property <length> body-height: 24px;
+    in property <length> else-height: 24px;
     callback grabbed(bool);
     callback drag-started();
     callback dragged(length, length);
@@ -347,26 +617,64 @@ component BlockShape inherits Rectangle {
     // A menu's box (in place 0 or 1) was clicked, at this point (the
     // block's units).
     callback menu-clicked(int, length, length);
+    // A dragged variable or "is" block is over one of its places (or no
+    // longer is); one in a place is pulled out (from this canvas corner),
+    // dragged, and let go.
+    callback hovered(int, bool);
+    callback pull-started(int, length, length);
+    callback pulled(length, length);
+    callback pull-let-go(length);
     property <bool> hat: Macros.is-hat(root.kind);
-    property <bool> repeat: Macros.is-repeat(root.kind);
+    property <bool> holds: Macros.is-repeat(root.kind);
+    property <bool> two: root.kind == 29;
+    property <bool> round: Macros.is-variable(root.kind);
+    property <bool> pointed: Macros.is-compare(root.kind);
+    // The top bar's height: variables and "is" blocks are lower.
+    property <length> bar: root.round || root.pointed ? 40px : 48px;
     // Where the top bar starts (under a hat block's dome).
     property <length> body-top: root.hat ? 16px : 0px;
     property <float> w: root.width / 1px;
     property <float> h: root.height / 1px;
     property <float> b: root.body-height / 1px;
-    width: Math.max(root.hat ? 160px : root.repeat ? 140px : 96px, words.preferred-width + 28px);
-    height: root.hat ? 64px : root.repeat ? 48px + root.body-height + 24px : 48px;
+    property <float> y1: 48 + root.b;
+    property <float> y2: root.y1 + 40;
+    property <float> y3: root.y2 + root.else-height / 1px;
+    width: Math.max(root.hat ? 160px : root.holds ? 140px : root.round || root.pointed ? 48px : 96px, words.preferred-width + 28px);
+    height: root.hat ? 64px
+        : root.two ? 48px + root.body-height + 40px + root.else-height + 24px
+        : root.holds ? 48px + root.body-height + 24px
+        : root.bar;
     Path {
         x: 0;
         y: 0;
         width: root.width;
-        height: root.height + 6px;
+        height: root.height + (root.round || root.pointed ? 0px : 6px);
         viewbox-width: root.w;
-        viewbox-height: root.h + 6;
+        viewbox-height: root.h + (root.round || root.pointed ? 0 : 6);
         fill: root.ghost ? #FFFFFF30 : Macros.color(root.kind);
         stroke: root.ghost ? #FFFFFF50 : root.selected ? white : Macros.color(root.kind).brighter(0.3);
         stroke-width: root.selected ? 2.5px : 1px;
-        commands: root.repeat
+        commands: root.round
+            ? "M 20 0 L " + (root.w - 20) + " 0 A 20 20 0 0 1 " + (root.w - 20) + " 40 L 20 40 A 20 20 0 0 1 20 0 Z"
+            : root.pointed
+            ? "M 0 20 L 18 0 L " + (root.w - 18) + " 0 L " + root.w + " 20 L " + (root.w - 18) + " 40 L 18 40 Z"
+            : root.two
+            ? "M 0 4 Q 0 0 4 0 L 12 0 L 18 6 L 34 6 L 40 0 L " + (root.w - 4) + " 0 Q " + root.w + " 0 " + root.w + " 4"
+                + " L " + root.w + " 44 Q " + root.w + " 48 " + (root.w - 4) + " 48"
+                + " L 56 48 L 50 54 L 34 54 L 28 48 L 20 48 Q 16 48 16 52"
+                + " L 16 " + (root.y1 - 4) + " Q 16 " + root.y1 + " 20 " + root.y1
+                + " L 28 " + root.y1 + " L 34 " + (root.y1 + 6) + " L 50 " + (root.y1 + 6) + " L 56 " + root.y1
+                + " L " + (root.w - 4) + " " + root.y1 + " Q " + root.w + " " + root.y1 + " " + root.w + " " + (root.y1 + 4)
+                + " L " + root.w + " " + (root.y2 - 4) + " Q " + root.w + " " + root.y2 + " " + (root.w - 4) + " " + root.y2
+                + " L 56 " + root.y2 + " L 50 " + (root.y2 + 6) + " L 34 " + (root.y2 + 6) + " L 28 " + root.y2
+                + " L 20 " + root.y2 + " Q 16 " + root.y2 + " 16 " + (root.y2 + 4)
+                + " L 16 " + (root.y3 - 4) + " Q 16 " + root.y3 + " 20 " + root.y3
+                + " L 28 " + root.y3 + " L 34 " + (root.y3 + 6) + " L 50 " + (root.y3 + 6) + " L 56 " + root.y3
+                + " L " + (root.w - 4) + " " + root.y3 + " Q " + root.w + " " + root.y3 + " " + root.w + " " + (root.y3 + 4)
+                + " L " + root.w + " " + (root.h - 4) + " Q " + root.w + " " + root.h + " " + (root.w - 4) + " " + root.h
+                + " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h
+                + " L 4 " + root.h + " Q 0 " + root.h + " 0 " + (root.h - 4) + " Z"
+            : root.holds
             ? "M 0 4 Q 0 0 4 0 L 12 0 L 18 6 L 34 6 L 40 0 L " + (root.w - 4) + " 0 Q " + root.w + " 0 " + root.w + " 4"
                 + " L " + root.w + " 44 Q " + root.w + " 48 " + (root.w - 4) + " 48"
                 + " L 56 48 L 50 54 L 34 54 L 28 48 L 20 48 Q 16 48 16 52"
@@ -383,63 +691,133 @@ component BlockShape inherits Rectangle {
                 + " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h
                 + " L 4 " + root.h + " Q 0 " + root.h + " 0 " + (root.h - 4) + " Z";
     }
-    // Grabbed by its bars ("repeat": the top and bottom, not the blocks
-    // inside), under its value so the value can be clicked.
+    // Grabbed by its bars (a C: the top, the bottom and "else", not the
+    // blocks inside), under its values so they can be clicked.
     if root.interactive: Grip {
         y: 0;
-        height: root.repeat ? 48px : root.height;
+        height: root.holds ? 48px : root.height;
         grabbed(add) => { root.grabbed(add); }
         drag-started => { root.drag-started(); }
         dragged(dx, dy) => { root.dragged(dx, dy); }
         let-go(at) => { root.let-go(at); }
     }
-    if root.interactive && root.repeat: Grip {
-        y: 48px + root.body-height;
+    if root.interactive && root.holds: Grip {
+        y: root.height - 24px;
         height: 24px;
         grabbed(add) => { root.grabbed(add); }
         drag-started => { root.drag-started(); }
         dragged(dx, dy) => { root.dragged(dx, dy); }
         let-go(at) => { root.let-go(at); }
     }
+    if root.interactive && root.two: Grip {
+        y: root.y1 * 1px;
+        height: 40px;
+        grabbed(add) => { root.grabbed(add); }
+        drag-started => { root.drag-started(); }
+        dragged(dx, dy) => { root.dragged(dx, dy); }
+        let-go(at) => { root.let-go(at); }
+    }
+    // "else", on its middle bar.
+    if root.two && !root.ghost: Text {
+        x: 14px;
+        y: root.y1 * 1px + (40px - self.height) / 2;
+        text: "else";
+        color: white;
+        font-size: 15px;
+        font-weight: 700;
+    }
     // Its own width, not the block's: the words keep even gaps, with the
     // same room left and right.
     words := HorizontalLayout {
         x: 14px;
-        y: root.body-top + (48px - self.preferred-height) / 2;
+        y: root.body-top + (root.bar - self.preferred-height) / 2;
         width: self.preferred-width;
         height: self.preferred-height;
         spacing: 8px;
         visible: !root.ghost;
-        Text {
+        if Macros.words(root.kind, 0) != "": Text {
             text: Macros.words(root.kind, 0);
             color: white;
             font-size: 15px;
             font-weight: 700;
             vertical-alignment: center;
         }
-        // In the palette, only numbers show: menus are chosen on the grid.
-        if Macros.input(root.kind, 0) != 0 && !(root.in-palette && Macros.input(root.kind, 0) != 1 && Macros.input(root.kind, 0) != 5): ValueSlot {
+        // In the palette, menus aren't shown: they are chosen on the grid.
+        if Macros.input(root.kind, 0) >= 1 && Macros.input(root.kind, 0) <= 6
+                && !(root.in-palette && Macros.input(root.kind, 0) != 1 && Macros.input(root.kind, 0) != 5): ValueSlot {
             input: Macros.input(root.kind, 0);
             value: root.value;
             interactive: root.interactive;
             tint: Macros.color(root.kind);
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
             typed(text) => { root.value-typed(0, text); }
             opened(at) => { root.menu-clicked(0, words.x + self.x + at, root.body-top + 37px); }
+            hovered(over) => { root.hovered(0, over); }
         }
-        if Macros.words(root.kind, 1) != "": Text {
-            text: Macros.words(root.kind, 1);
+        if Macros.input(root.kind, 0) == 7: SidePill {
+            variable-kind: root.value-kind;
+            value: root.value;
+            interactive: root.interactive;
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
+            hovered(over) => { root.hovered(0, over); }
+            pull-started => { root.pull-started(0, self.canvas-x, self.canvas-y); }
+            pulled(dx, dy) => { root.pulled(dx, dy); }
+            let-go(at) => { root.pull-let-go(at); }
+        }
+        if Macros.input(root.kind, 0) == 8: ConditionSlot {
+            filled: root.has-condition;
+            negated: root.condition-negated;
+            left: root.condition-left;
+            left-kind: root.condition-left-kind;
+            right: root.condition-right;
+            right-kind: root.condition-right-kind;
+            interactive: root.interactive;
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
+            hovered(place, over) => { root.hovered(place, over); }
+            pull-started(place, x, y) => { root.pull-started(place, x, y); }
+            pulled(dx, dy) => { root.pulled(dx, dy); }
+            let-go(at) => { root.pull-let-go(at); }
+        }
+        // "is": what it says depends on its sides' variables.
+        if Macros.is-compare(root.kind) || Macros.words(root.kind, 1) != "": Text {
+            text: Macros.is-compare(root.kind)
+                ? Macros.relation(root.value-kind, root.value2-kind, root.kind == 27)
+                : Macros.words(root.kind, 1);
             color: white;
             font-size: 15px;
             font-weight: 700;
             vertical-alignment: center;
         }
-        if Macros.input(root.kind, 1) != 0 && !(root.in-palette && Macros.input(root.kind, 1) != 5): ValueSlot {
+        if Macros.input(root.kind, 1) >= 1 && Macros.input(root.kind, 1) <= 6
+                && !(root.in-palette && Macros.input(root.kind, 1) != 5): ValueSlot {
             input: Macros.input(root.kind, 1);
             value: root.value2;
             interactive: root.interactive;
             tint: Macros.color(root.kind);
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
             typed(text) => { root.value-typed(1, text); }
             opened(at) => { root.menu-clicked(1, words.x + self.x + at, root.body-top + 37px); }
+            hovered(over) => { root.hovered(1, over); }
+        }
+        if Macros.input(root.kind, 1) == 7: SidePill {
+            variable-kind: root.value2-kind;
+            value: root.value2;
+            interactive: root.interactive;
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
+            hovered(over) => { root.hovered(1, over); }
+            pull-started => { root.pull-started(1, self.canvas-x, self.canvas-y); }
+            pulled(dx, dy) => { root.pulled(dx, dy); }
+            let-go(at) => { root.pull-let-go(at); }
         }
         if Macros.words(root.kind, 2) != "": Text {
             text: Macros.words(root.kind, 2);
@@ -932,6 +1310,30 @@ export component MacrosView inherits Rectangle {
                 value: block.value;
                 value2: block.value2;
                 body-height: block.body-height * 1px;
+                else-height: block.else-height * 1px;
+                value-kind: block.value-kind;
+                value2-kind: block.value2-kind;
+                has-condition: block.has-condition;
+                condition-left: block.condition-left;
+                condition-left-kind: block.condition-left-kind;
+                condition-right: block.condition-right;
+                condition-right-kind: block.condition-right-kind;
+                condition-negated: block.condition-negated;
+                origin-x: block.x * 1px;
+                origin-y: block.y * 1px;
+                hovered(place, over) => { Macros.hover(id, place, over); }
+                // Pulled out of a place: a block of its own, following the
+                // mouse from where it was.
+                pull-started(place, x, y) => {
+                    root.pull-x = x;
+                    root.pull-y = y;
+                    canvas-keys.focus();
+                    Macros.detach(id, place, x / 1px, y / 1px);
+                }
+                pulled(dx, dy) => { Macros.drag-to((root.pull-x + dx) / 1px, (root.pull-y + dy) / 1px); }
+                pull-let-go(at) => {
+                    Macros.drop(root.over-palette(root.absolute-position.x + Macros.pan-x + at * Macros.zoom));
+                }
                 // Kept while dragged (only hidden): the grip holds the mouse.
                 interactive: block.shown;
                 opacity: block.dragged ? 0 : 1;
@@ -975,12 +1377,25 @@ export component MacrosView inherits Rectangle {
                 kind: block.kind;
                 selected: block.selected;
                 value: block.value;
+                value2: block.value2;
                 body-height: block.body-height * 1px;
+                else-height: block.else-height * 1px;
+                value-kind: block.value-kind;
+                value2-kind: block.value2-kind;
+                has-condition: block.has-condition;
+                condition-left: block.condition-left;
+                condition-left-kind: block.condition-left-kind;
+                condition-right: block.condition-right;
+                condition-right-kind: block.condition-right-kind;
+                condition-negated: block.condition-negated;
             }
         }
     }
 
-    // The display blocks' menu: the displays added in Settings.
+    // Where a block pulled out of another started (canvas), to follow the
+    // mouse from there.
+    property <length> pull-x;
+    property <length> pull-y;
     // The blocks' menus: which block and place chose, and the displays
     // (added in Settings), macros or props to choose from.
     property <int> menu-block: -1;
@@ -1257,7 +1672,7 @@ export component MacrosView inherits Rectangle {
                         }
                     }
                     slides := SectionTitle { text: "SLIDES"; }
-                    for kind in [1, 2, 17, 18]: HorizontalLayout {
+                    for kind in [23, 1, 2, 17, 18]: HorizontalLayout {
                         // Lined up on the left, a little in, so their notches line up.
                         alignment: start;
                         padding-left: 10px;
@@ -1269,7 +1684,7 @@ export component MacrosView inherits Rectangle {
                         }
                     }
                     props := SectionTitle { text: "PROPS"; }
-                    for kind in [3, 4, 5, 6, 12, 13, 14, 15, 16]: HorizontalLayout {
+                    for kind in [24, 3, 4, 5, 6, 12, 13, 14, 15, 16]: HorizontalLayout {
                         // Lined up on the left, a little in, so their notches line up.
                         alignment: start;
                         padding-left: 10px;
@@ -1281,7 +1696,7 @@ export component MacrosView inherits Rectangle {
                         }
                     }
                     screens := SectionTitle { text: "SCREENS"; }
-                    for kind in [19, 20, 21, 22]: HorizontalLayout {
+                    for kind in [25, 19, 20, 21, 22]: HorizontalLayout {
                         // Lined up on the left, a little in, so their notches line up.
                         alignment: start;
                         padding-left: 10px;
@@ -1293,7 +1708,7 @@ export component MacrosView inherits Rectangle {
                         }
                     }
                     logic := SectionTitle { text: "LOGIC"; }
-                    for kind in [7, 8]: HorizontalLayout {
+                    for kind in [7, 8, 28, 29, 26, 27]: HorizontalLayout {
                         // Lined up on the left, a little in, so their notches line up.
                         alignment: start;
                         padding-left: 10px;

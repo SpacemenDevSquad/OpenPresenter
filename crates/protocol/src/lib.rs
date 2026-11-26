@@ -71,6 +71,8 @@
 //!   [`Command::HideProp`] and [`Command::HideAllProps`] (ADR-0069).
 //! - 26: Phase 11. [`Command::SetClassText`] and
 //!   [`Command::SetClassHidden`] (ADR-0070).
+//! - 27: Phase 11. [`Event::PropsChanged`] and [`OutputState::props`]:
+//!   which props are on screen, for macros' conditions (ADR-0071).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -82,7 +84,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 26;
+pub const PROTOCOL_VERSION: u32 = 27;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -295,6 +297,12 @@ pub enum Event {
     },
     /// The live slide, clear or black changed.
     LiveChanged(LiveState),
+    /// The props on screen changed (ADR-0071): every prop put on screen,
+    /// and where it shows.
+    PropsChanged {
+        /// The props.
+        props: Vec<PropShown>,
+    },
     /// Displays were connected, disconnected or (un)assigned.
     DisplaysChanged {
         /// Every connected display, then assigned ones that aren't connected.
@@ -313,6 +321,40 @@ pub struct OutputState {
     pub live: LiveState,
     /// The displays.
     pub displays: Vec<DisplayInfo>,
+    /// The props put on screen (ADR-0071).
+    #[serde(default)]
+    pub props: Vec<PropShown>,
+}
+
+/// Where a prop shows (ADR-0069, ADR-0071).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PropPlace {
+    /// On every display except these (by label).
+    Every {
+        /// The displays it was taken off.
+        except: Vec<String>,
+    },
+    /// On these displays only (none: off screen).
+    Only(Vec<String>),
+}
+
+impl PropPlace {
+    /// Whether it shows on display `label` (blacking out aside).
+    pub fn on(&self, label: &str) -> bool {
+        match self {
+            Self::Every { except } => !except.iter().any(|known| known == label),
+            Self::Only(displays) => displays.iter().any(|known| known == label),
+        }
+    }
+}
+
+/// A prop put on screen, and where it shows (ADR-0071).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PropShown {
+    /// Its id in the library.
+    pub prop: i64,
+    /// Where it shows.
+    pub place: PropPlace,
 }
 
 /// What is on screen.
@@ -489,6 +531,12 @@ mod tests {
                     clear: false,
                     black: true,
                 },
+                props: vec![PropShown {
+                    prop: 3,
+                    place: PropPlace::Every {
+                        except: vec!["Lobby".into()],
+                    },
+                }],
                 displays: vec![DisplayInfo {
                     label: "SHARP DLP PJ".into(),
                     width: 1024,
@@ -506,6 +554,12 @@ mod tests {
             reason: "version".into(),
             server_version: 2,
         });
+        round_trip(ServerMessage::Event(Event::PropsChanged {
+            props: vec![PropShown {
+                prop: 3,
+                place: PropPlace::Only(vec!["SHARP DLP PJ".into()]),
+            }],
+        }));
         round_trip(ServerMessage::Event(Event::LiveChanged(
             LiveState::default(),
         )));

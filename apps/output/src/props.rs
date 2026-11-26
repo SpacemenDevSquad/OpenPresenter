@@ -10,14 +10,8 @@ use protocol::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// Where a prop shows.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Where {
-    /// On every display except these.
-    Every { except: Vec<String> },
-    /// On these displays only (none: off screen).
-    Only(Vec<String>),
-}
+/// Where a prop shows (shared with the operator, ADR-0071).
+use protocol::PropPlace as Where;
 
 /// A prop the operator put on screen (and maybe took off since).
 #[derive(Debug, Clone)]
@@ -35,10 +29,7 @@ pub struct ShownProp {
 impl ShownProp {
     /// Whether it should show on display `label` (blacking out aside).
     pub fn on(&self, label: &str) -> bool {
-        match &self.on {
-            Where::Every { except } => !except.iter().any(|known| known == label),
-            Where::Only(displays) => displays.iter().any(|known| known == label),
-        }
+        self.on.on(label)
     }
 
     /// How long it takes to fade on and off.
@@ -61,6 +52,18 @@ impl Props {
     /// The props, bottom to top.
     pub fn iter(&self) -> impl Iterator<Item = &ShownProp> {
         self.shown.iter()
+    }
+
+    /// Every prop put on screen and where it shows, for the operator
+    /// (ADR-0071).
+    pub fn report(&self) -> Vec<protocol::PropShown> {
+        self.shown
+            .iter()
+            .map(|shown| protocol::PropShown {
+                prop: shown.id,
+                place: shown.on.clone(),
+            })
+            .collect()
     }
 
     /// Applies a prop command. Returns true if anything changed.

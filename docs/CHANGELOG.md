@@ -16,6 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **end macro**, **start macro X** and **start macro X and wait for finish** (ADR-0069). A macro started by a block runs on its own, alongside any run from its pinned button.
 - The block palette is wider, folds to a strip, and shows its blocks at 80%.
 - **forward / back X decks**, **set display X to screen X**, **set class X text boxes to Y** and **hide / show class X elements** (ADR-0070), in a new **Screens** category. **Output** is renamed **Props**. Protocol 26.
+- **Variables, conditions and if blocks** (ADR-0071): display, prop and screen variables go into **is** / **is not** blocks (which say what they check, such as "is currently overlaying" or "is set to") and into matching menus; "is" blocks go into **if** and **if … else**. The output engine reports which props are on screen (protocol 27).
+- Palette blocks line up on the left, so their notches line up.
 
 ### Fixed
 - Words in macro blocks were spaced unevenly and could touch the block's edge.

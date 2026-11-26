@@ -501,6 +501,11 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
    - "end macro", "start macro X", and "start macro X and wait for finish": macros started by blocks run on their own, alongside any run from a pinned button.
    - The palette is wider, folds to a strip, and shows its blocks at 80%. Block spacing is even. Protocol 25, database schema 20.
 7. **Deck, screen and class blocks** — built (ADR-0070), being tried by the owner: forward / back X decks; set display X to screen X (remembered); set class X text boxes to Y; hide / show class X elements (on the outputs only, until restart). A new dark purple Screens category; Output is renamed Props. Palette blocks are centered and show tooltips. Protocol 26.
+8. **Variables, conditions and if blocks** — built (ADR-0071), being tried by the owner:
+   - Display, prop and screen variables (round, first in their categories) go into "is" / "is not" blocks (pointed) and into matching menus.
+   - "is" says what it checks from its sides: a prop on a display or a display set to a screen, "is currently overlaying"; a display and a screen, "is set to"; two of a kind, the same one.
+   - "is" blocks go into "if" and "if … else" (Logic). The output engine reports which props are on screen (protocol 27).
+   - Palette blocks line up on the left.
 
 **Done when**
 - [ ] Criteria agreed with the owner at the start of the phase

@@ -493,6 +493,20 @@ impl Controller {
         }
     }
 
+    /// The window reports that the dragged variable or "is" block is over
+    /// place `place` of block `id` (`over`), or no longer is (ADR-0071).
+    pub fn macros_hover(&mut self, id: usize, place: usize, over: bool) {
+        self.macros.canvas.hover(id, place, over);
+    }
+
+    /// The variable or "is" block in place `place` of block `id` is being
+    /// dragged out, its top-left corner at (`x`, `y`) on the canvas.
+    pub fn macros_detach(&mut self, id: usize, place: usize, x: f32, y: f32) {
+        if self.macros.canvas.detach(id, place, x, y) {
+            self.show_macro_canvas();
+        }
+    }
+
     /// The props the prop blocks offer, and the macros the start blocks
     /// offer.
     fn show_macro_choices(&mut self) {
@@ -614,6 +628,8 @@ impl Controller {
     /// "Wait" block, or a macro it waits for) or is done.
     fn continue_macro(&mut self, run: u64, stack: usize) {
         loop {
+            // What conditions are checked against, as things are now.
+            let facts = self.condition_facts();
             let Some(running) = self
                 .macros
                 .running
@@ -625,7 +641,7 @@ impl Controller {
             let Some((Some(runner), timer)) = running.stacks.get_mut(stack) else {
                 return;
             };
-            let Some(action) = runner.next_action() else {
+            let Some(action) = runner.next_action(&|condition| facts.holds(condition)) else {
                 running.stacks[stack].0 = None;
                 self.finish_macro_if_done(run);
                 return;
@@ -661,6 +677,23 @@ impl Controller {
                 }
                 other => self.perform(other),
             }
+        }
+    }
+
+    /// What "if" blocks' conditions are checked against (ADR-0071).
+    fn condition_facts(&self) -> run::Facts {
+        run::Facts {
+            props: self.props_on_screen.clone(),
+            displays: self
+                .displays
+                .iter()
+                .filter(|display| display.added)
+                .map(|display| display.label.clone())
+                .collect(),
+            screens: self
+                .database()
+                .and_then(|database| database.display_screens().ok())
+                .unwrap_or_default(),
         }
     }
 
@@ -972,6 +1005,32 @@ impl Controller {
                 value: place.value.as_str().into(),
                 value2: place.value2.as_str().into(),
                 body_height: place.body_height,
+                else_height: place.else_height,
+                value_kind: place.value_kind,
+                value2_kind: place.value2_kind,
+                has_condition: place.condition.is_some(),
+                condition_left: place
+                    .condition
+                    .as_ref()
+                    .map(|condition| condition.left.as_str().into())
+                    .unwrap_or_default(),
+                condition_left_kind: place
+                    .condition
+                    .as_ref()
+                    .map_or(-1, |condition| condition.left_kind),
+                condition_right: place
+                    .condition
+                    .as_ref()
+                    .map(|condition| condition.right.as_str().into())
+                    .unwrap_or_default(),
+                condition_right_kind: place
+                    .condition
+                    .as_ref()
+                    .map_or(-1, |condition| condition.right_kind),
+                condition_negated: place
+                    .condition
+                    .as_ref()
+                    .is_some_and(|condition| condition.negated),
             };
             if id >= rows.row_count() {
                 rows.push(row);
@@ -983,6 +1042,16 @@ impl Controller {
         if !self.macros.attached {
             self.macros.attached = true;
             macros.set_blocks(ModelRc::from(self.macros.rows.clone()));
+        }
+        // A variable or "is" block being dragged: the window shows which
+        // place it would go into (ADR-0071).
+        match self.macros.canvas.dragged_value() {
+            Some((kind, x, y)) => {
+                macros.set_drag_kind(kind);
+                macros.set_drag_x(x);
+                macros.set_drag_y(y);
+            }
+            None => macros.set_drag_kind(-1),
         }
         match self.macros.canvas.ghost() {
             Some((kind, x, y)) => {

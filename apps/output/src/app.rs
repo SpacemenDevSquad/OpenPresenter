@@ -762,6 +762,7 @@ impl Running {
                         presentation: self.presentation.clone(),
                         live: self.show.live(),
                         displays: self.displays.clone(),
+                        props: self.props.report(),
                     }),
                 };
                 if sender.send(welcome).is_ok() {
@@ -819,6 +820,9 @@ impl Running {
             }
             Command::ShowProp { .. } | Command::HideProp { .. } | Command::HideAllProps => {
                 if self.props.apply(&command) {
+                    self.broadcast(Event::PropsChanged {
+                        props: self.props.report(),
+                    });
                     self.update(Instant::now());
                 }
             }
