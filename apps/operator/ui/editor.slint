@@ -39,7 +39,8 @@ export struct SelectionRect {
 
 // One element of the slide being edited.
 export struct EditorElement {
-    // 0 text box, 1 rectangle, 2 picture, 3 circle, 4 video.
+    // 0 text box, 1 rectangle, 2 picture, 3 circle, 4 video, 5 sound (an
+    // icon: moved, never resized, ADR-0055).
     kind: int,
     // Position and size, in slide pixels.
     x: int,
@@ -87,8 +88,11 @@ export global Editor {
     // "Multiple") and the lock that keeps each one's shape (on until
     // turned off).
     in property <bool> size-shown;
-    // Only videos are selected: the VIDEO section.
+    // Only videos (or only sounds) are selected: the VIDEO (or AUDIO)
+    // section.
     in property <bool> video-shown;
+    // They are sounds (ADR-0055): AUDIO, without Brightness.
+    in property <bool> media-is-audio;
     // Exactly one video is selected: its Playback… button works (ADR-0042).
     in property <bool> video-playback-enabled;
     // The file the video was added from ("2 videos" for several).
@@ -1362,7 +1366,7 @@ export component SlideEditor inherits Rectangle {
                             }
                         }
 
-                        if element.selected && Editor.selected-count == 1 && Editor.typing != index: Rectangle {
+                        if element.selected && Editor.selected-count == 1 && Editor.typing != index && element.kind != 5: Rectangle {
                             // Corners and edge middles. `dragged` gives the
                             // distance in slide pixels; each handle moves
                             // the edges it sits on.
@@ -1705,6 +1709,10 @@ export component SlideEditor inherits Rectangle {
                                     title: "Video";
                                     activated => { Editor.add-element(4); }
                                 }
+                                MenuItem {
+                                    title: "Audio";
+                                    activated => { Editor.add-element(5); }
+                                }
                             }
                             ThemeButton {
                                 width: parent.width;
@@ -1983,7 +1991,7 @@ export component SlideEditor inherits Rectangle {
                         if Editor.video-shown: VerticalLayout {
                             Divider { }
                             Section {
-                                title: "VIDEO";
+                                title: Editor.media-is-audio ? "AUDIO" : "VIDEO";
                                 Text {
                                     text: Editor.video-name;
                                     color: Theme.text;
@@ -1994,7 +2002,7 @@ export component SlideEditor inherits Rectangle {
                                     enabled: Editor.video-playback-enabled;
                                     clicked => { Editor.open-playback(); }
                                 }
-                                FieldRow {
+                                if !Editor.media-is-audio: FieldRow {
                                     label: "Brightness";
                                     HorizontalLayout {
                                         spacing: 8px;

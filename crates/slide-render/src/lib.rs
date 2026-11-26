@@ -192,6 +192,9 @@ pub struct SlideRenderer {
     /// Pictures (ADR-0023): where they come from, and the ones already
     /// decoded.
     images: images::Images,
+    /// Sounds show as an icon (the operator's editor and thumbnails); the
+    /// output and the live preview leave it off (ADR-0055).
+    show_audio: bool,
 }
 
 impl Default for SlideRenderer {
@@ -218,7 +221,15 @@ impl SlideRenderer {
             font_system,
             system_fonts_loaded: !bundled,
             images: images::Images::default(),
+            show_audio: false,
         }
+    }
+
+    /// Whether sounds on slides show as an icon (ADR-0055): on in the
+    /// operator's editor and thumbnails, off (the default) for what the
+    /// audience sees.
+    pub fn set_show_audio(&mut self, show: bool) {
+        self.show_audio = show;
     }
 
     /// Where pictures come from (the library database, a file's own
@@ -379,6 +390,15 @@ impl SlideRenderer {
             // picture goes between them: on its background, under its
             // outline.
             let outline = element.outline();
+            // A sound is an icon for the operator, nothing for the audience.
+            if let Element::Audio(audio) = element {
+                if self.show_audio {
+                    let mask =
+                        shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                    draw_audio_icon(audio.frame, placement, mask.as_ref(), &mut pixmap);
+                }
+                continue;
+            }
             // A video is drawn as a placeholder here: the output engine
             // plays it between `render_moving`'s images (ADR-0037).
             if let Element::Video(video) = element {
@@ -472,7 +492,8 @@ impl SlideRenderer {
                 Element::Rectangle(_)
                 | Element::Image(_)
                 | Element::Ellipse(_)
-                | Element::Video(_) => 0,
+                | Element::Video(_)
+                | Element::Audio(_) => 0,
             })
             .collect()
     }
@@ -1356,6 +1377,75 @@ fn draw_video_placeholder(
         );
     }
     draw_outline(video.frame, line, false, placement, mask, pixmap);
+}
+
+/// A sound's icon (ADR-0055): a dark circle with a white speaker and two
+/// sound waves, filling `frame`.
+fn draw_audio_icon(
+    frame: model::Frame,
+    placement: Placement,
+    mask: Option<&tiny_skia::Mask>,
+    pixmap: &mut tiny_skia::Pixmap,
+) {
+    let scale = placement.scale;
+    let size = frame.width.min(frame.height) as f32 * scale;
+    let left = placement.left + frame.x as f32 * scale;
+    let top = placement.top + frame.y as f32 * scale;
+    let (center_x, center_y) = (left + size / 2.0, top + size / 2.0);
+    let fill = |path: &tiny_skia::Path, color: model::Color, pixmap: &mut tiny_skia::Pixmap| {
+        pixmap.fill_path(
+            path,
+            &paint(color),
+            tiny_skia::FillRule::Winding,
+            tiny_skia::Transform::identity(),
+            mask,
+        );
+    };
+    if let Some(circle) = tiny_skia::PathBuilder::from_circle(center_x, center_y, size / 2.0) {
+        fill(&circle, model::Color::rgba(0x1D, 0x1D, 0x28, 0xE6), pixmap);
+    }
+    // The speaker: a small box and a cone, left of center.
+    let unit = size / 10.0;
+    let mut speaker = tiny_skia::PathBuilder::new();
+    speaker.move_to(center_x - 3.0 * unit, center_y - 1.2 * unit);
+    speaker.line_to(center_x - 1.6 * unit, center_y - 1.2 * unit);
+    speaker.line_to(center_x + 0.2 * unit, center_y - 3.0 * unit);
+    speaker.line_to(center_x + 0.2 * unit, center_y + 3.0 * unit);
+    speaker.line_to(center_x - 1.6 * unit, center_y + 1.2 * unit);
+    speaker.line_to(center_x - 3.0 * unit, center_y + 1.2 * unit);
+    speaker.close();
+    if let Some(speaker) = speaker.finish() {
+        fill(&speaker, model::Color::WHITE, pixmap);
+    }
+    // Two sound waves: arcs to the right.
+    let stroke = tiny_skia::Stroke {
+        width: (0.6 * unit).max(1.0),
+        line_cap: tiny_skia::LineCap::Round,
+        ..tiny_skia::Stroke::default()
+    };
+    for radius in [1.6 * unit, 3.0 * unit] {
+        let mut wave = tiny_skia::PathBuilder::new();
+        let start = (-0.9f32, 0.9f32);
+        wave.move_to(
+            center_x + 0.6 * unit + radius * start.0.cos(),
+            center_y + radius * start.0.sin(),
+        );
+        wave.quad_to(
+            center_x + 0.6 * unit + radius / 0.9f32.cos(),
+            center_y,
+            center_x + 0.6 * unit + radius * start.1.cos(),
+            center_y + radius * start.1.sin(),
+        );
+        if let Some(wave) = wave.finish() {
+            pixmap.stroke_path(
+                &wave,
+                &paint(model::Color::WHITE),
+                &stroke,
+                tiny_skia::Transform::identity(),
+                mask,
+            );
+        }
+    }
 }
 
 /// Draws an element's background (fill), then its outline inside `frame`:
@@ -2569,6 +2659,25 @@ mod tests {
             LayerDraw::Still(image) => image,
             LayerDraw::Moving { .. } => panic!("a still image was expected"),
         }
+    }
+
+    #[test]
+    fn a_sound_shows_as_an_icon_only_for_the_operator() {
+        let media = model::MediaId::from_hex(&"ab".repeat(16)).expect("hex");
+        let slide = Slide {
+            elements: vec![Element::Audio(model::AudioBox::new_on(SIZE, media))],
+            ..Slide::default()
+        };
+        let middle = (WIDTH / 2, HEIGHT / 2);
+        // The audience sees nothing.
+        let mut renderer = SlideRenderer::new();
+        let image = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("draws");
+        assert_eq!(pixel(&image, middle.0, middle.1), [0, 0, 0, 255]);
+        // The operator sees the icon.
+        renderer.set_show_audio(true);
+        let image = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("draws");
+        let corner = pixel(&image, middle.0 - 6, middle.1);
+        assert_ne!(corner, [0, 0, 0, 255], "the icon is drawn");
     }
 
     #[test]

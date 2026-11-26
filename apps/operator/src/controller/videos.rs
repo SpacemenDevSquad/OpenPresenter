@@ -257,7 +257,12 @@ impl Controller {
     /// Adds video files to `place`'s slide: each is copied into the media
     /// folder on its own thread (quick), put on the slide, then converted
     /// in the background if conversion is on.
-    pub(super) fn add_videos(&mut self, paths: Vec<PathBuf>, place: EditorPlace) {
+    pub(super) fn add_videos(
+        &mut self,
+        paths: Vec<PathBuf>,
+        place: EditorPlace,
+        kind: model::MediaKind,
+    ) {
         let folder = match database::media_folder() {
             Ok(folder) => folder,
             Err(error) => {
@@ -276,16 +281,25 @@ impl Controller {
                 .spawn(move || {
                     let database = own_database();
                     let known = |id: &model::MediaId| database.as_ref()?.media(id).ok().flatten();
-                    let result = media::add_video(&path, &folder, convert, known);
-                    // Its poster for the editor (ADR-0044), unless it has
-                    // one from being added before.
-                    let poster = result.as_ref().ok().and_then(|video| {
-                        let has_one = database
-                            .as_ref()
-                            .and_then(|database| database.media_poster(&video.id).ok().flatten())
-                            .is_some();
-                        (!has_one).then(|| make_poster(&folder, video)).flatten()
-                    });
+                    let result = match kind {
+                        model::MediaKind::Video => media::add_video(&path, &folder, convert, known),
+                        model::MediaKind::Audio => media::add_audio(&path, &folder, convert, known),
+                    };
+                    // A video's poster for the editor (ADR-0044), unless it
+                    // has one from being added before. Sounds have none.
+                    let poster = result
+                        .as_ref()
+                        .ok()
+                        .filter(|_| kind == model::MediaKind::Video)
+                        .and_then(|video| {
+                            let has_one = database
+                                .as_ref()
+                                .and_then(|database| {
+                                    database.media_poster(&video.id).ok().flatten()
+                                })
+                                .is_some();
+                            (!has_one).then(|| make_poster(&folder, video)).flatten()
+                        });
                     let _ = slint::invoke_from_event_loop(move || {
                         crate::with_controller(|controller| {
                             controller.video_added(place, name, result, poster);

@@ -31,6 +31,8 @@ enum Dropped {
     Picture,
     PowerPoint,
     Video,
+    /// A sound (ADR-0055).
+    Audio,
     ProPresenterPlaylist,
     Presentation,
     Other,
@@ -62,6 +64,8 @@ fn kind_of(path: &Path) -> Dropped {
         Dropped::PowerPoint
     } else if media::VIDEO_EXTENSIONS.iter().any(|kind| extension(kind)) {
         Dropped::Video
+    } else if media::AUDIO_EXTENSIONS.iter().any(|kind| extension(kind)) {
+        Dropped::Audio
     } else {
         Dropped::Other
     }
@@ -76,6 +80,7 @@ impl Controller {
         let mut pictures = Vec::new();
         let mut powerpoints = Vec::new();
         let mut videos = Vec::new();
+        let mut sounds = Vec::new();
         let mut to_open: Vec<(PathBuf, Dropped)> = Vec::new();
         let mut others = Vec::new();
         for path in paths {
@@ -87,6 +92,7 @@ impl Controller {
                 Dropped::Picture => pictures.push(path),
                 Dropped::PowerPoint => powerpoints.push(path),
                 Dropped::Video => videos.push(path),
+                Dropped::Audio => sounds.push(path),
                 kind @ (Dropped::ProPresenterPlaylist | Dropped::Presentation) => {
                     to_open.push((path, kind));
                 }
@@ -145,6 +151,20 @@ impl Controller {
                 );
             }
         }
+        if !sounds.is_empty() {
+            let editing = self
+                .ui
+                .upgrade()
+                .is_some_and(|ui| matches!(ui.get_current_tab(), EDIT_TAB | OVERLAYS_TAB));
+            if editing && self.editor_current_slide().is_some() {
+                self.editor_add_sounds(sounds);
+            } else {
+                show_error(
+                    "Sounds go on slides",
+                    "Drop them on a slide in the Edit tab, or on a prop or screen in the Overlays tab.",
+                );
+            }
+        }
         if !others.is_empty() {
             // The owner asked for a short message.
             show_error("Unsupported file type", "");
@@ -166,6 +186,8 @@ mod tests {
         );
         assert_eq!(kind_of(Path::new("Sunday.opp")), Dropped::Presentation);
         assert_eq!(kind_of(Path::new("Sunday.opb")), Dropped::Presentation);
+        assert_eq!(kind_of(Path::new("Walk-in.mp3")), Dropped::Audio);
+        assert_eq!(kind_of(Path::new("Intro.MOV")), Dropped::Video);
         assert_eq!(kind_of(Path::new("lyrics.txt")), Dropped::Text);
         assert_eq!(kind_of(Path::new("Amazing Grace.opd")), Dropped::Deck);
         assert_eq!(kind_of(Path::new("photo.jpg")), Dropped::Picture);

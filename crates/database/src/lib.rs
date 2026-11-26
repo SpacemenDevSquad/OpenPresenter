@@ -1355,10 +1355,10 @@ impl Database {
     pub fn put_media(&self, media: &StoredMedia) -> Result<(), DbError> {
         self.connection.execute(
             "INSERT INTO media (id, kind, width, height, duration_ms, file, source, state, name)
-             VALUES (?1, 'video', ?2, ?3, ?4, ?5, ?1, ?6, ?7)
+             VALUES (?1, ?8, ?2, ?3, ?4, ?5, ?1, ?6, ?7)
              ON CONFLICT(id) DO UPDATE SET width = excluded.width, height = excluded.height,
                  duration_ms = excluded.duration_ms, file = excluded.file, state = excluded.state,
-                 name = excluded.name",
+                 name = excluded.name, kind = excluded.kind",
             params![
                 media.id.as_str(),
                 media.width,
@@ -1366,7 +1366,8 @@ impl Database {
                 i64::try_from(media.duration_ms).unwrap_or(i64::MAX),
                 media.file,
                 media.state.name(),
-                media.name
+                media.name,
+                media.kind.name()
             ],
         )?;
         Ok(())
@@ -1377,7 +1378,7 @@ impl Database {
         Ok(self
             .connection
             .query_row(
-                "SELECT width, height, duration_ms, file, state, name FROM media WHERE id = ?1",
+                "SELECT width, height, duration_ms, file, state, name, kind FROM media WHERE id = ?1",
                 [id.as_str()],
                 |row| media_row(id.clone(), row),
             )
@@ -1388,7 +1389,7 @@ impl Database {
     /// conversion carries on after a restart.
     pub fn media_converting(&self) -> Result<Vec<StoredMedia>, DbError> {
         let mut statement = self.connection.prepare(
-            "SELECT width, height, duration_ms, file, state, name, id FROM media
+            "SELECT width, height, duration_ms, file, state, name, kind, id FROM media
              WHERE state = 'converting'",
         )?;
         let rows = statement.query_map([], media_row_with_id)?;
@@ -1396,11 +1397,11 @@ impl Database {
     }
 
     /// Every video without a poster yet (ADR-0044): added before posters
-    /// were made, or whose poster couldn't be made.
+    /// were made, or whose poster couldn't be made. Sounds have none.
     pub fn media_without_poster(&self) -> Result<Vec<StoredMedia>, DbError> {
         let mut statement = self.connection.prepare(
-            "SELECT width, height, duration_ms, file, state, name, id FROM media
-             WHERE poster IS NULL",
+            "SELECT width, height, duration_ms, file, state, name, kind, id FROM media
+             WHERE poster IS NULL AND kind = 'video'",
         )?;
         let rows = statement.query_map([], media_row_with_id)?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -1538,14 +1539,15 @@ fn media_row(id: MediaId, row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredMed
         file: row.get(3)?,
         state: model::MediaState::from_name(&row.get::<_, String>(4)?),
         name: row.get(5)?,
+        kind: model::MediaKind::from_name(&row.get::<_, String>(6)?),
     })
 }
 
-/// A video from a row of `width, height, duration_ms, file, state, name,
-/// id`.
+/// A video or sound from a row of `width, height, duration_ms, file,
+/// state, name, kind, id`.
 fn media_row_with_id(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredMedia> {
-    let id = MediaId::from_hex(&row.get::<_, String>(6)?).ok_or_else(|| {
-        rusqlite::Error::InvalidColumnType(6, "id".into(), rusqlite::types::Type::Text)
+    let id = MediaId::from_hex(&row.get::<_, String>(7)?).ok_or_else(|| {
+        rusqlite::Error::InvalidColumnType(7, "id".into(), rusqlite::types::Type::Text)
     })?;
     media_row(id, row)
 }
@@ -2417,6 +2419,7 @@ mod tests {
             file: format!("converting/{}.webm", id.as_str()),
             state: model::MediaState::Converting,
             name: "Welcome.webm".into(),
+            kind: model::MediaKind::Video,
         };
         database.put_media(&video).expect("records");
         assert_eq!(database.media(&id).expect("reads"), Some(video.clone()));
@@ -2451,6 +2454,30 @@ mod tests {
             Some((poster.kind, poster.width, poster.height))
         );
         assert_eq!(database.remove_unused_images(&[]).expect("cleans"), 0);
+        // A sound (ADR-0055): its kind comes back, and it needs no poster.
+        let sound_id = MediaId::from_hex(&"ef".repeat(16)).expect("hex");
+        let sound = StoredMedia {
+            id: sound_id.clone(),
+            width: 0,
+            height: 0,
+            duration_ms: 180_000,
+            file: format!("{}.m4a", sound_id.as_str()),
+            state: model::MediaState::Converted,
+            name: "Walk-in.mp3".into(),
+            kind: model::MediaKind::Audio,
+        };
+        database.put_media(&sound).expect("records");
+        assert_eq!(
+            database.media(&sound_id).expect("reads"),
+            Some(sound.clone())
+        );
+        assert!(database.media_without_poster().expect("reads").is_empty());
+        assert_eq!(
+            database.clear_media().expect("purges").len(),
+            2,
+            "the sound is purged with the videos"
+        );
+        database.put_media(&video).expect("records again");
         // Videos stay until purged (a saved playlist may need one).
         assert_eq!(
             database.clear_media().expect("purges"),

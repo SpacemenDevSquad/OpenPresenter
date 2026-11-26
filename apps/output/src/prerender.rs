@@ -49,6 +49,19 @@ pub struct Finished {
     pub result: Result<Drawn, slide_render::RenderError>,
     /// How long drawing took (for logging).
     pub elapsed: Duration,
+    /// The slide's sounds (ADR-0055), which play while it is live.
+    pub sounds: Vec<FoundSound>,
+}
+
+/// A sound on a slide, and its file.
+#[derive(Debug, Clone)]
+pub struct FoundSound {
+    /// Which sound.
+    pub media: model::MediaId,
+    /// Its file, `None` if missing.
+    pub file: Option<PathBuf>,
+    /// How it plays (trim, skips, Loop, volume).
+    pub audio: model::AudioBox,
 }
 
 /// What a slide was drawn as.
@@ -145,10 +158,24 @@ impl Prerenderer {
                                 .render(shown, size, width, height)
                                 .map(Drawn::Plain),
                         });
+                    // The slide's own sounds, whatever look it is shown in.
+                    let sounds = slide
+                        .elements
+                        .iter()
+                        .filter_map(|element| match element {
+                            model::Element::Audio(audio) => Some(FoundSound {
+                                media: audio.media.clone(),
+                                file: video_file(&audio.media).and_then(|found| found.file),
+                                audio: audio.clone(),
+                            }),
+                            _ => None,
+                        })
+                        .collect();
                     deliver(Finished {
                         request,
                         result,
                         elapsed: started.elapsed(),
+                        sounds,
                     });
                 }
             })?;

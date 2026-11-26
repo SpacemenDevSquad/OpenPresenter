@@ -130,11 +130,22 @@ impl Previews {
                     let drawn = match job.purpose {
                         Purpose::Sprite { index, .. } => match job.slide.elements.get(index) {
                             Some(element) => {
+                                // A dragged sound shows its icon (ADR-0055).
+                                renderer.set_show_audio(true);
                                 renderer.render_element(element, job.width, job.height)
                             }
                             None => continue,
                         },
-                        _ => renderer.render(&job.slide, job.slide_size, job.width, job.height),
+                        _ => {
+                            // Sounds are icons for the operator, but not in
+                            // the preview of what the audience sees
+                            // (ADR-0055).
+                            renderer.set_show_audio(!matches!(
+                                job.purpose,
+                                Purpose::OutputPreview { .. }
+                            ));
+                            renderer.render(&job.slide, job.slide_size, job.width, job.height)
+                        }
                     };
                     let geometry =
                         job.caret_box

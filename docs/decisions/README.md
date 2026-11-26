@@ -74,3 +74,4 @@ Write an ADR when you:
 | [0052](0052-playlist-bundles.md) | Playlist bundles (`.opb`) | Accepted |
 | [0053](0053-many-moving-elements-per-slide.md) | Any number of videos (and other moving elements) on a slide | Accepted |
 | [0054](0054-animated-gifs-play.md) | Animated GIFs play on the output | Accepted |
+| [0055](0055-sounds-on-slides.md) | Sounds on slides | Accepted |

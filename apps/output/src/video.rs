@@ -119,6 +119,9 @@ pub struct PlaySettings {
     /// box costs less to convert and copy to the GPU. `None`: the video's
     /// own size.
     pub size: Option<(u32, u32)>,
+    /// Only its sound (a sound on a slide, ADR-0055): no pictures are
+    /// decoded.
+    pub sound_only: bool,
 }
 
 /// The first part to play from `from_ms` (or from the start), and the
@@ -144,6 +147,8 @@ pub struct Player {
     pipeline: gst::Element,
     /// The size its pictures are made at, if not the video's own.
     size: Option<(u32, u32)>,
+    /// Only its sound plays.
+    sound_only: bool,
     /// Start again at the end; can change while it plays.
     looping: Arc<AtomicBool>,
     /// The part that plays; a change is used the next time it starts or
@@ -174,6 +179,7 @@ impl Player {
             from_ms,
             audio_sink,
             size,
+            sound_only,
         } = settings;
         gst::init().context("couldn't start GStreamer")?;
         let uri = gst::glib::filename_to_uri(path, None).context("not a file path")?;
@@ -212,6 +218,9 @@ impl Player {
             .context("GStreamer's playbin is missing")?;
         if let Some(audio_sink) = &audio_sink {
             pipeline.set_property("audio-sink", audio_sink);
+        }
+        if sound_only {
+            pipeline.set_property_from_str("flags", "audio");
         }
         // A trimmed video, or one carrying on from where it was, waits,
         // paused, until it can jump there.
@@ -337,6 +346,7 @@ impl Player {
         Ok(Self {
             pipeline,
             size,
+            sound_only,
             looping,
             trim,
             latest,
@@ -366,6 +376,7 @@ impl Player {
             from_ms: self.position_ms(),
             audio_sink: None,
             size: self.size,
+            sound_only: self.sound_only,
         }
     }
 
@@ -469,6 +480,7 @@ mod tests {
                         from_ms: None,
                         audio_sink: None,
                         size: None,
+                        sound_only: false,
                     },
                     move || {
                         let _ = wake.send(());
@@ -532,6 +544,7 @@ mod tests {
                     audio_sink: Some(silent),
                     // Shown small: made small (ADR-0053).
                     size: Some((320, 180)),
+                    sound_only: false,
                 },
                 move || {
                     let _ = wake.send(());

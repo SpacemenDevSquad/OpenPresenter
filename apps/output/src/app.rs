@@ -146,6 +146,17 @@ enum PieceSource {
     },
 }
 
+/// A sound playing while its slide is live (ADR-0055).
+struct Sound {
+    /// Which sound: it keeps playing when the next slide has it too.
+    media: model::MediaId,
+    file: Option<std::path::PathBuf>,
+    /// `None` if it couldn't start (logged).
+    player: Option<crate::video::Player>,
+    /// Where its sound goes (ADR-0046).
+    route: crate::audio::Route,
+}
+
 /// Tells players apart: the same video or GIF keeps playing when the next
 /// slide has it too.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -340,6 +351,11 @@ struct Running {
     /// The videos being played, one per moving piece of the slide on
     /// screen, in its order (ADR-0037, ADR-0053).
     playing: Vec<Playing>,
+    /// Each slide's sounds (ADR-0055), by presentation version and slide,
+    /// as the drawing thread found them.
+    sounds_of: HashMap<(u64, usize), Vec<prerender::FoundSound>>,
+    /// The sounds playing: those of the slide on screen.
+    sounds: Vec<Sound>,
     /// For each moving piece of the slide on screen, in its order, which
     /// of `playing` draws it. Copies of one GIF share a player and its
     /// texture (they show the same frames, ADR-0054); each video has its
@@ -422,6 +438,8 @@ impl App {
             textures: HashMap::new(),
             playing: Vec::new(),
             piece_players: Vec::new(),
+            sounds_of: HashMap::new(),
+            sounds: Vec::new(),
             playing_serial: 0,
             playing_for: None,
             next_player: 0,
@@ -1302,6 +1320,16 @@ impl Running {
         if request.generation == self.generation {
             self.pending.remove(&key);
         }
+        // Only the current presentation's sounds are worth keeping.
+        let version = self.presentation_version;
+        self.sounds_of
+            .retain(|(presentation_version, _), _| *presentation_version == version);
+        if request.presentation_version == version {
+            self.sounds_of.insert(
+                (request.presentation_version, request.slide_index),
+                finished.sounds,
+            );
+        }
         match finished.result {
             Ok(image) => {
                 tracing::debug!(
@@ -1460,6 +1488,7 @@ impl Running {
     /// never a switch on screen (ADR-0040). Only its Loop, Trim and Volume
     /// settings follow the slide (Trim from its next loop).
     fn play_target_video(&mut self, target: Content) {
+        self.play_target_sounds(target);
         // No window yet (or none any more): nothing to play into. The
         // first window to open starts the videos (see `update`).
         if self.outputs.is_empty() {
@@ -1469,7 +1498,7 @@ impl Running {
                 self.piece_players.clear();
                 self.playing_serial += 1;
             }
-            self.audio.set_playing(false);
+            self.note_playing();
             return;
         }
         self.playing_for = Some(target);
@@ -1495,7 +1524,6 @@ impl Running {
             }
         }
         let Some(wanted) = wanted else {
-            self.audio.set_playing(false);
             if !self.playing.is_empty() {
                 tracing::info!("videos stopped");
                 self.playing.clear();
@@ -1505,6 +1533,7 @@ impl Running {
                     output.composer = None;
                 }
             }
+            self.note_playing();
             return;
         };
         let Some(gpu) = &self.gpu else {
@@ -1567,6 +1596,7 @@ impl Running {
                         from_ms: None,
                         audio_sink: self.audio.sink(),
                         size: Some(size),
+                        sound_only: false,
                     },
                 )
             });
@@ -1593,11 +1623,86 @@ impl Running {
         for output in &mut self.outputs {
             output.composer = None;
         }
-        self.audio
-            .set_playing(self.playing.iter().any(|playing| playing.player.is_some()));
+        self.note_playing();
         for id in failed {
             self.show_video_message(id);
         }
+    }
+
+    /// Plays the sounds of the slide that should be on screen and stops any
+    /// others (ADR-0055). A sound that was playing carries on when the next
+    /// slide has it too; its Loop, Trim and Volume follow the slide.
+    fn play_target_sounds(&mut self, target: Content) {
+        let wanted = match target {
+            Content::Slide {
+                presentation_version,
+                index,
+            } if !self.outputs.is_empty() => self
+                .sounds_of
+                .get(&(presentation_version, index))
+                .cloned()
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        let mut old = std::mem::take(&mut self.sounds);
+        let mut sounds = Vec::with_capacity(wanted.len());
+        for found in wanted {
+            let trim = crate::video::Trim {
+                parts: found.audio.play_parts(),
+            };
+            if let Some(index) = old.iter().position(|sound| sound.media == found.media) {
+                let kept = old.remove(index);
+                if let Some(player) = &kept.player {
+                    player.set_looping(found.audio.looping);
+                    player.set_trim(trim);
+                    player.set_volume(found.audio.volume_factor());
+                }
+                sounds.push(kept);
+                continue;
+            }
+            let id = self.next_player;
+            self.next_player += 1;
+            let route = self.audio.route();
+            let player = found.file.as_deref().and_then(|path| {
+                self.start_player(
+                    id,
+                    path,
+                    crate::video::PlaySettings {
+                        looping: found.audio.looping,
+                        trim,
+                        volume: found.audio.volume_factor(),
+                        from_ms: None,
+                        audio_sink: self.audio.sink(),
+                        size: None,
+                        sound_only: true,
+                    },
+                )
+            });
+            if found.file.is_none() {
+                tracing::warn!(sound = found.media.as_str(), "a sound's file is missing");
+            }
+            sounds.push(Sound {
+                media: found.media,
+                file: found.file,
+                player,
+                route,
+            });
+        }
+        // Sounds no longer wanted stop here.
+        drop(old);
+        if !sounds.is_empty() {
+            tracing::info!(sounds = sounds.len(), "playing the slide's sounds");
+        }
+        self.sounds = sounds;
+        self.note_playing();
+    }
+
+    /// Tells the sound device watcher whether anything plays (ADR-0047).
+    fn note_playing(&self) {
+        self.audio.set_playing(
+            self.playing.iter().any(|playing| playing.player.is_some())
+                || self.sounds.iter().any(|sound| sound.player.is_some()),
+        );
     }
 
     /// Starts playing the animated GIF `image` (ADR-0054). Its bytes are
@@ -1706,7 +1811,28 @@ impl Running {
             playing.player = player;
             playing.route = route;
         }
-        tracing::info!(?route, "the videos' sound moved");
+        // Sounds on slides move too (ADR-0055).
+        for index in 0..self.sounds.len() {
+            let sound = &self.sounds[index];
+            if !force && sound.route == route {
+                continue;
+            }
+            let (Some(old), Some(path)) = (&sound.player, sound.file.clone()) else {
+                continue;
+            };
+            let settings = crate::video::PlaySettings {
+                audio_sink: self.audio.sink(),
+                ..old.settings_now()
+            };
+            self.sounds[index].player = None;
+            let id = self.next_player;
+            self.next_player += 1;
+            let player = self.start_player(id, &path, settings);
+            let sound = &mut self.sounds[index];
+            sound.player = player;
+            sound.route = route;
+        }
+        tracing::info!(?route, "the sound moved");
         for id in failed {
             self.show_video_message(id);
         }

@@ -145,19 +145,19 @@ impl Controller {
         let [element] = self.editor.selected[..] else {
             return;
         };
-        let Some(Element::Video(video)) = self
+        let Some((media_id, video)) = self
             .editor_slide()
             .and_then(|slide| slide.elements.get(element))
+            .and_then(|element| Some((element.media()?.clone(), element.playback()?)))
         else {
             return;
         };
-        let video = video.clone();
         let Some(place) = self.editor_place() else {
             return;
         };
         let stored = self
             .database()
-            .and_then(|database| database.media(&video.media).ok().flatten());
+            .and_then(|database| database.media(&media_id).ok().flatten());
         let window = match PlaybackWindow::new() {
             Ok(window) => window,
             Err(error) => {
@@ -194,15 +194,28 @@ impl Controller {
                 }
             }
         });
+        let sound = matches!(
+            self.editor_slide()
+                .and_then(|slide| slide.elements.get(element)),
+            Some(Element::Audio(_))
+        );
         if preview.is_none() {
             window.set_message(
-                if stored.is_some() {
-                    "This video can't be played here."
-                } else {
-                    "Video File Missing\nPlease add video"
+                match (stored.is_some(), sound) {
+                    (true, false) => "This video can't be played here.".to_string(),
+                    (true, true) => "This sound can't be played here.".to_string(),
+                    (false, false) => "Video File Missing\nPlease add video".to_string(),
+                    (false, true) => "Audio File Missing\nPlease add audio".to_string(),
                 }
                 .into(),
             );
+        } else if sound {
+            // No picture: its name, under a note (ADR-0055).
+            let name = stored
+                .as_ref()
+                .map(|stored| stored.name.clone())
+                .unwrap_or_default();
+            window.set_message(format!("♪\n{name}").into());
         }
         // Without a known length, the times can still be typed: the
         // timebar then spans the trim itself.
@@ -233,7 +246,7 @@ impl Controller {
             preview,
             place,
             element,
-            media: video.media,
+            media: media_id,
             duration_ms,
             start_ms,
             end_ms,
@@ -630,16 +643,18 @@ impl Controller {
             // The whole video: no end, so a longer converted file or a
             // rounding difference never cuts it short.
             let end_ms = (session.end_ms < session.duration_ms).then_some(session.end_ms);
-            let found = self.editor_change_video(
+            let found = self.editor_change_media(
                 &session.place,
                 session.element,
                 &session.media,
-                |video| {
-                    video.start_ms = session.start_ms;
-                    video.end_ms = end_ms;
-                    video.skips = session.skips.clone();
-                    video.looping = session.looping;
-                    video.volume = session.volume;
+                |element| {
+                    element.set_playback(model::Playback {
+                        start_ms: session.start_ms,
+                        end_ms,
+                        skips: session.skips.clone(),
+                        looping: session.looping,
+                        volume: session.volume,
+                    });
                 },
             );
             if !found {

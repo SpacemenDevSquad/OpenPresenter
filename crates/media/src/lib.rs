@@ -41,8 +41,8 @@ pub use audio::{AudioDevice, audio_devices};
 pub use preview::{PreviewEvent, PreviewFrame, VideoPreview, video_poster};
 
 pub use video::{
-    CONVERTING_FOLDER, MaxResolution, VIDEO_EXTENSIONS, add_video, convert_video,
-    remove_waiting_copy, tidy_media_folder,
+    AUDIO_EXTENSIONS, CONVERTING_FOLDER, MaxResolution, VIDEO_EXTENSIONS, add_audio, add_video,
+    convert_video, remove_waiting_copy, tidy_media_folder,
 };
 
 use model::{ImageId, ImageKind, StoredImage};
@@ -93,6 +93,9 @@ pub enum MediaError {
     /// The file isn't a video OpenPresenter can read (ADR-0037).
     #[error("this isn't a video OpenPresenter can read ({0})")]
     NotAVideo(String),
+    /// The file isn't a sound OpenPresenter can read (ADR-0055).
+    #[error("this isn't a sound file OpenPresenter can read ({0})")]
+    NotAudio(String),
 }
 
 /// Reads and converts a picture file.

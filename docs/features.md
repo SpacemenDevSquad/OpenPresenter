@@ -50,6 +50,7 @@ The core of the app: content on screens, smoothly.
 |---|---|---|
 | ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and (on macOS) HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; unused ones removed (ADR-0023) | P8 |
 | ✅ | Animated GIFs play on screen, any number on a slide with videos; copies of one GIF share one player (ADR-0054) | P9 |
+| ✅ | Sounds on slides: an Audio element (an icon only the operator sees), converted to AAC, played through Audio Output while its slide is live, with trim, skips, Loop and volume (ADR-0055) | P9 |
 | ⬜ | HEIC pictures on Windows and Linux | Future |
 | ⬜ | Gradient backgrounds | Future |
 | 🚧 | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output (ADR-0037) | P9 |
@@ -60,7 +61,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Video transport: play, pause, scrub, loop, end behavior | P9 |
 | ✅ | Audio from videos to a chosen output device: Settings → Audio → Audio Output, and Audio Monitoring for the Playback window (ADR-0046) | P9 |
 | ⬜ | Media bin: browse imported images and videos with thumbnails | P9 |
-| ⬜ | Audio-only playback (walk-in music); details designed with the owner | P9 |
+| ✅ | Audio-only playback (walk-in music): a sound on a slide plays while it is live (ADR-0055) | P9 |
 | ⬜ | Live camera / capture card input | Future |
 
 ## 3. Deck library

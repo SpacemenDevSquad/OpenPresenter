@@ -16,7 +16,7 @@ use crate::MediaError;
 use gstreamer as gst;
 use gstreamer::prelude::*;
 use gstreamer_pbutils::prelude::DiscovererStreamInfoExt;
-use model::{MediaHasher, MediaId, MediaState, StoredMedia};
+use model::{MediaHasher, MediaId, MediaKind, MediaState, StoredMedia};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -111,6 +111,54 @@ pub fn add_video(
     known: impl Fn(&MediaId) -> Option<StoredMedia>,
 ) -> Result<StoredMedia, MediaError> {
     let probe = probe(path)?;
+    add_media(
+        path,
+        media_folder,
+        convert,
+        known,
+        (
+            MediaKind::Video,
+            probe.width,
+            probe.height,
+            probe.duration_ms,
+        ),
+    )
+}
+
+/// File extensions of sounds that can be added (ADR-0055).
+pub const AUDIO_EXTENSIONS: &[&str] = &[
+    "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "aif", "aiff", "wma",
+];
+
+/// Adds the sound at `path` (ADR-0055), as [`add_video`] adds a video: named
+/// by a fingerprint and copied into `media_folder`, waiting in the
+/// `converting` folder for [`convert_video`] with `convert`. Reads the
+/// whole file: call it off the UI thread.
+pub fn add_audio(
+    path: &Path,
+    media_folder: &Path,
+    convert: bool,
+    known: impl Fn(&MediaId) -> Option<StoredMedia>,
+) -> Result<StoredMedia, MediaError> {
+    let probe = probe_audio(path)?;
+    add_media(
+        path,
+        media_folder,
+        convert,
+        known,
+        (MediaKind::Audio, 0, 0, probe.duration_ms),
+    )
+}
+
+/// Copies a video or sound into the media folder (see [`add_video`]):
+/// `details` are its kind, width, height and length.
+fn add_media(
+    path: &Path,
+    media_folder: &Path,
+    convert: bool,
+    known: impl Fn(&MediaId) -> Option<StoredMedia>,
+    (kind, width, height, duration_ms): (MediaKind, u32, u32, u64),
+) -> Result<StoredMedia, MediaError> {
     let id = fingerprint(path)?;
     let name = path
         .file_name()
@@ -128,7 +176,7 @@ pub fn add_video(
         .extension()
         .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
         .filter(|extension| !extension.is_empty())
-        .unwrap_or_else(|| "video".into());
+        .unwrap_or_else(|| "media".into());
     let (file, state) = if convert {
         (
             format!("{CONVERTING_FOLDER}/{}.{extension}", id.as_str()),
@@ -140,17 +188,20 @@ pub fn add_video(
     copy_into(path, &media_folder.join(&file))?;
     Ok(StoredMedia {
         id,
-        width: probe.width,
-        height: probe.height,
-        duration_ms: probe.duration_ms,
+        width,
+        height,
+        duration_ms,
         file,
         state,
         name,
+        kind,
     })
 }
 
 /// Converts a video waiting in the `converting` folder to H.264 MP4 as
-/// `<name>.mp4` (ADR-0038, ADR-0039), keeping its name. The waiting copy
+/// `<name>.mp4` (ADR-0038, ADR-0039), keeping its name; a sound to AAC as
+/// `<name>.m4a` (ADR-0055; AAC is only rewritten, and `max` doesn't
+/// apply). The waiting copy
 /// stays: it may be playing on screen. Delete it with
 /// [`remove_waiting_copy`] once it isn't (ADR-0040). A video larger than
 /// `max` is shrunk to fit it (ADR-0048). `progress` is called with 0.0 to
@@ -164,12 +215,37 @@ pub fn convert_video(
     progress: impl Fn(f32),
 ) -> Result<StoredMedia, Box<(StoredMedia, MediaError)>> {
     let waiting = media_folder.join(&media.file);
-    let file = format!("{}.mp4", media.id.as_str());
+    let sound = media.kind == MediaKind::Audio;
+    let file = format!(
+        "{}.{}",
+        media.id.as_str(),
+        if sound { "m4a" } else { "mp4" }
+    );
     let destination = media_folder.join(&file);
     // Written under a temporary name, so a half-written file is never taken
     // for the video.
     let partial = media_folder.join(format!(".{file}.partial"));
     let converted = (|| {
+        if sound {
+            let probe = probe_audio(&waiting)?;
+            run(
+                &audio_pipeline(probe.aac)?,
+                &waiting,
+                &partial,
+                probe.duration_ms,
+                &progress,
+            )?;
+            std::fs::rename(&partial, &destination).map_err(|source| MediaError::Io {
+                path: destination.clone(),
+                source,
+            })?;
+            return Ok(StoredMedia {
+                duration_ms: probe_audio(&destination)?.duration_ms,
+                file: file.clone(),
+                state: MediaState::Converted,
+                ..media.clone()
+            });
+        }
         let probe = probe(&waiting)?;
         let pipeline = if probe.h264 && probe.audio != Some(false) && fits(&probe, max) {
             rewrite_pipeline(&probe)
@@ -190,6 +266,7 @@ pub fn convert_video(
             file: file.clone(),
             state: MediaState::Converted,
             name: media.name.clone(),
+            kind: MediaKind::Video,
         })
     })();
     match converted {
@@ -330,6 +407,62 @@ fn probe(path: &Path) -> Result<Probe, MediaError> {
         h264: codec(DiscovererStreamInfoExt::caps(&stream)) == "video/x-h264",
         audio,
     })
+}
+
+/// What a sound file holds, as far as storing it is concerned.
+struct AudioProbe {
+    duration_ms: u64,
+    /// The sound is AAC already: only rewritten.
+    aac: bool,
+}
+
+/// Reads a sound file's length and codec (ADR-0055).
+fn probe_audio(path: &Path) -> Result<AudioProbe, MediaError> {
+    gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
+    let uri = file_uri(path)?;
+    let discoverer =
+        gstreamer_pbutils::Discoverer::new(gst::ClockTime::from_seconds(DISCOVER_TIMEOUT_SECONDS))
+            .map_err(|error| MediaError::Convert(error.to_string()))?;
+    let info = discoverer
+        .discover_uri(&uri)
+        .map_err(|error| MediaError::NotAudio(error.to_string()))?;
+    let stream = info
+        .audio_streams()
+        .into_iter()
+        .next()
+        .ok_or_else(|| MediaError::NotAudio("it has no sound".into()))?;
+    let aac = DiscovererStreamInfoExt::caps(&stream).is_some_and(|caps| {
+        caps.structure(0).is_some_and(|structure| {
+            structure.name() == "audio/mpeg" && structure.get::<i32>("mpegversion").ok() == Some(4)
+        })
+    });
+    Ok(AudioProbe {
+        duration_ms: info.duration().map_or(0, |duration| duration.mseconds()),
+        aac,
+    })
+}
+
+/// Stores a sound as AAC in M4A (ADR-0055): AAC is only rewritten, anything
+/// else is converted with the computer's own AAC encoder.
+fn audio_pipeline(aac: bool) -> Result<String, MediaError> {
+    gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
+    let middle = if aac {
+        "parsebin ! audio/mpeg ! aacparse".to_string()
+    } else {
+        let encoder = AUDIO_ENCODERS
+            .iter()
+            .copied()
+            .find(|name| gst::ElementFactory::find(name).is_some())
+            .ok_or_else(|| {
+                MediaError::Convert(
+                    "this computer has no AAC sound encoder OpenPresenter can use".into(),
+                )
+            })?;
+        format!("decodebin ! audioconvert ! audioresample ! {encoder} ! aacparse")
+    };
+    Ok(format!(
+        "filesrc name=source ! {middle} ! queue ! mp4mux name=mux faststart=true ! filesink name=sink"
+    ))
 }
 
 fn file_uri(path: &Path) -> Result<String, MediaError> {
@@ -582,6 +715,80 @@ mod tests {
         .then_some(path)
     }
 
+    /// Converts a sound file to AAC in M4A and checks it (ADR-0055).
+    fn check_sound(source: &Path, folder: &Path) {
+        let media = folder.join("media");
+        let added = add_audio(source, &media, true, |_| None).expect("adds");
+        assert_eq!(added.kind, MediaKind::Audio);
+        assert_eq!(added.state, MediaState::Converting);
+        assert!(added.duration_ms > 500, "{}", added.duration_ms);
+        let converted =
+            convert_video(&added, &media, MaxResolution::UHD, |_| {}).expect("converts");
+        assert_eq!(converted.kind, MediaKind::Audio);
+        assert_eq!(converted.file, format!("{}.m4a", added.id.as_str()));
+        let stored = probe_audio(&media.join(&converted.file)).expect("reads back");
+        assert!(stored.aac, "stored as AAC");
+        assert!(
+            stored.duration_ms + 200 >= added.duration_ms,
+            "{} vs {}",
+            stored.duration_ms,
+            added.duration_ms
+        );
+        // AAC added again is only rewritten.
+        let again = folder.join("again.m4a");
+        std::fs::copy(media.join(&converted.file), &again).expect("copies");
+        let waiting = add_audio(&again, &folder.join("media2"), true, |_| None).expect("adds");
+        convert_video(&waiting, &folder.join("media2"), MaxResolution::UHD, |_| {})
+            .expect("rewrites");
+    }
+
+    #[test]
+    fn a_sound_becomes_aac_in_m4a() {
+        if gst::init().is_err()
+            || AUDIO_ENCODERS
+                .iter()
+                .all(|name| gst::ElementFactory::find(name).is_none())
+        {
+            return; // No GStreamer or AAC encoder here (CI): nothing to check.
+        }
+        let folder = std::env::temp_dir().join(format!("media-sound-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("temp folder");
+        let wav = folder.join("tone.wav");
+        let made = gst::parse::launch(&format!(
+            "audiotestsrc num-buffers=100 ! audioconvert ! wavenc ! filesink location={}",
+            wav.display()
+        ))
+        .ok()
+        .and_then(|pipeline| {
+            pipeline.set_state(gst::State::Playing).ok()?;
+            let done = pipeline.bus()?.timed_pop_filtered(
+                gst::ClockTime::from_seconds(30),
+                &[gst::MessageType::Eos, gst::MessageType::Error],
+            );
+            let _ = pipeline.set_state(gst::State::Null);
+            done.filter(|message| message.type_() == gst::MessageType::Eos)
+        });
+        if made.is_some() {
+            check_sound(&wav, &folder);
+        }
+        assert!(add_audio(&folder.join("missing.mp3"), &folder, true, |_| None).is_err());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// Set `OPENPRESENTER_AUDIO_SAMPLE` to a sound file (an MP3, say) to
+    /// convert it. Skipped when it isn't set (as in CI).
+    #[test]
+    fn a_real_sound_converts_when_available() {
+        let Some(path) = std::env::var_os("OPENPRESENTER_AUDIO_SAMPLE") else {
+            return;
+        };
+        let folder = std::env::temp_dir().join(format!("media-real-sound-{}", std::process::id()));
+        let started = std::time::Instant::now();
+        check_sound(Path::new(&path), &folder);
+        eprintln!("converted in {:.1} s", started.elapsed().as_secs_f32());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
     #[test]
     fn a_poster_is_a_picture_from_the_video() {
         let folder = std::env::temp_dir().join(format!("media-poster-{}", std::process::id()));
@@ -725,6 +932,7 @@ mod tests {
             file,
             state: MediaState::Converting,
             name: "Broken.webm".into(),
+            kind: MediaKind::Video,
         };
         let (kept, _error) = *convert_video(&waiting, &media, MaxResolution::UHD, |_| {})
             .expect_err("can't convert");

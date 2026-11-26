@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Skip sections** (ADR-0044): Add Skip in the Playback window leaves a part of the video out (drag its red bars or type its times; Remove Skip or Delete). The output jumps over it seamlessly.
 - The editor shows a video's **poster** (its picture 1 second in, with a play sign) instead of a gray box, and its **file name** above Playback….
 - **Settings → Audio** (ADR-0046): **Audio Output** chooses the sound device slides play through (a playing video moves there at once) and **Audio Monitoring** the one the Playback window plays through. A chosen device that isn't plugged in plays nothing until it is, and is used again within 2 seconds of coming back (ADR-0047).
+- **Sounds on slides** (ADR-0055): + Add Element → Audio (or drop an audio file) puts a small speaker icon on the slide, shown only to the operator. The sound is converted to AAC (`.m4a`) in the background, plays through Audio Output while its slide is live, and has the same Playback window as videos (trim, skips, Loop, volume).
 - **Animated GIFs play** on the output (ADR-0054), any number on a slide along with videos; copies of one GIF share one player.
 - **Any number of videos on one slide** (ADR-0053), each made at the size it is shown; 25 at once on a 4K display took about 1.3 processor cores on an M1 Pro. A display connected while a video slide is live now plays its videos.
 - **Playlist bundles** (ADR-0052): **File → Export Playlist → OpenPresenter Bundle (.opb)** packs the playlist with its pictures and videos, to take a service to another computer. **File → Import Playlist → OpenPresenter Bundle** opens one as a new playlist (save it as `.opp` to keep it) and copies its videos into the video folder. A playlist without videos is pointed to Save As .opp instead.
@@ -34,7 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Video slides were drawn darker than the video (the debug overlay's dark box was drawn behind them).
 
 ### Changed — Phase 9
-- **`.opp`/`.oplib`/`.opd` format 16, protocol version 19, database schema 16** (videos).
+- **`.opp`/`.oplib`/`.opd` format 17, protocol version 20, database schema 16** (videos).
 - Developers need **GStreamer** installed (see the README); CI installs it on every OS.
 
 ## [0.8.0] — 2026-11-24 — Phase 8: Images, props, themes, PowerPoint and screens (pre-release)

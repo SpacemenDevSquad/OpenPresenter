@@ -202,9 +202,11 @@ impl Controller {
     pub(in crate::controller) fn typed_box(&self) -> Option<&TextBox> {
         match self.editor_slide()?.elements.get(self.editor.typing?)? {
             Element::Text(text_box) => Some(text_box),
-            Element::Rectangle(_) | Element::Image(_) | Element::Ellipse(_) | Element::Video(_) => {
-                None
-            }
+            Element::Rectangle(_)
+            | Element::Image(_)
+            | Element::Ellipse(_)
+            | Element::Video(_)
+            | Element::Audio(_) => None,
         }
     }
 
