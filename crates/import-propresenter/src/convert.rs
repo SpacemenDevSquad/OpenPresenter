@@ -318,6 +318,7 @@ fn convert_element(
         import_lines: None,
         text_source: None,
         class: String::new(),
+        hidden: false,
     }))
 }
 

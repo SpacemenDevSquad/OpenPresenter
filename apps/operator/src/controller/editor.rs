@@ -380,6 +380,10 @@ impl Controller {
     /// the selection (so dragging it moves them all).
     pub fn editor_select_element(&mut self, index: i32) {
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
+        // A hidden element can't be selected (ADR-0063).
+        if usize::try_from(index).is_ok_and(|index| self.element_hidden(index)) {
+            return;
+        }
         match usize::try_from(index).ok().filter(|index| *index < count) {
             Some(index) if self.editor.selected.contains(&index) => {}
             Some(index) => self.editor.selected = vec![index],
@@ -393,7 +397,7 @@ impl Controller {
     /// takes it out.
     pub fn editor_toggle_element(&mut self, index: usize) {
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
-        if index >= count {
+        if index >= count || self.element_hidden(index) {
             return;
         }
         match self
@@ -453,6 +457,11 @@ impl Controller {
         if !moving.contains(&index) {
             moving = vec![index];
         }
+        // Hidden elements never move (ADR-0063).
+        moving.retain(|index| !self.element_hidden(*index));
+        if moving.is_empty() {
+            return;
+        }
         self.drag_step(&moving);
         if let Some(slide) = self.editor_slide_mut() {
             for &index in &moving {
@@ -507,11 +516,12 @@ impl Controller {
             return None;
         }
         let distance = snapping::SNAP_DISTANCE * size.width as f32 / shown_width;
+        // Hidden elements (ADR-0063) aren't there to line up with.
         let others = slide
             .elements
             .iter()
             .enumerate()
-            .filter(|(index, _)| !moving.contains(index))
+            .filter(|(index, element)| !moving.contains(index) && !element.hidden())
             .map(|(_, element)| snapped_frame(element));
         Some((
             snapping::Targets::new(size.width, size.height, others),
@@ -691,7 +701,10 @@ impl Controller {
             return;
         };
         for index in selected {
-            if let Some(element) = slide.elements.get_mut(index) {
+            // Hidden elements never move (ADR-0063).
+            if let Some(element) = slide.elements.get_mut(index)
+                && !element.hidden()
+            {
                 let frame = element.frame_mut();
                 frame.x += dx;
                 frame.y += dy;
@@ -712,7 +725,9 @@ impl Controller {
     /// selects every element on the slide.
     pub fn editor_select_all(&mut self) {
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
-        self.editor.selected = (0..count).collect();
+        self.editor.selected = (0..count)
+            .filter(|index| !self.element_hidden(*index))
+            .collect();
         self.show_editor_selection();
         self.show_editor_toolbar();
     }
@@ -1075,6 +1090,33 @@ impl Controller {
         self.editor.fitted.clear();
         self.editor_slide_changed(true);
         self.show_editor_selection();
+    }
+
+    /// Whether element `index` of the edited slide is hidden (ADR-0063).
+    fn element_hidden(&self, index: usize) -> bool {
+        self.editor_slide()
+            .and_then(|slide| slide.elements.get(index))
+            .is_some_and(Element::hidden)
+    }
+
+    /// The eye of element `index` in the element list was clicked
+    /// (ADR-0063): it is hidden (drawn nowhere, never played, and taken out
+    /// of the selection) or shown again. Saved, so it can be undone.
+    pub fn editor_toggle_hidden(&mut self, index: usize) {
+        if self.editor.typing == Some(index) {
+            self.end_typing();
+        }
+        let Some(element) = self.editor_element_mut(index) else {
+            return;
+        };
+        let hidden = !element.hidden();
+        element.set_hidden(hidden);
+        if hidden {
+            self.editor.selected.retain(|selected| *selected != index);
+        }
+        self.editor_slide_changed(true);
+        self.show_editor_selection();
+        self.show_editor_toolbar();
     }
 
     /// An element of the list was dragged to another place (ADR-0062):
@@ -2212,6 +2254,7 @@ impl Controller {
             height: frame.height as i32,
             rotation: frame.rotation as f32,
             label: self.element_label(element).into(),
+            hidden: element.hidden(),
             ..EditorElement::default()
         };
         if let Element::Text(text_box) = element {
@@ -2877,6 +2920,7 @@ fn elements_touching(
         .elements
         .iter()
         .enumerate()
+        .filter(|(_, element)| !element.hidden())
         .filter(|(_, element)| {
             // A turned element: the upright box around it (ADR-0060).
             let frame = element.frame().bounds();

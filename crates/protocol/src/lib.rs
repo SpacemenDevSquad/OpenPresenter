@@ -65,6 +65,7 @@
 //!   ADR-0060).
 //! - 22: Phase 10. Triangles, stars and hearts (`model::Element::Shape`,
 //!   ADR-0061).
+//! - 23: Phase 10. Elements can be hidden (`hidden`, ADR-0063).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -76,7 +77,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 22;
+pub const PROTOCOL_VERSION: u32 = 23;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

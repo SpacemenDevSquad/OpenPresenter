@@ -485,6 +485,7 @@ fn wire_editor(ui: &AppWindow) {
         })
     });
     editor.on_finish_change(|| with_controller(|c| c.editor_finish_change()));
+    editor.on_toggle_hidden(|element| with_controller(|c| c.editor_toggle_hidden(index(element))));
     editor
         .on_move_layer(|from, to| with_controller(|c| c.editor_move_layer(index(from), index(to))));
     editor.on_nudge(|dx, dy| with_controller(|c| c.editor_nudge(dx, dy)));

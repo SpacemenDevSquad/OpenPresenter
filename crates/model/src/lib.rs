@@ -414,6 +414,10 @@ pub struct TextBox {
     /// for none.
     #[serde(default)]
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 /// Which slide's text a screen's text box shows (ADR-0035): all the text
@@ -464,6 +468,7 @@ impl TextBox {
             import_lines: None,
             text_source: None,
             class: String::new(),
+            hidden: false,
         }
     }
 
@@ -809,6 +814,10 @@ pub struct Rectangle {
     /// The element's class name, for macros (ADR-0035). Empty for none.
     #[serde(default)]
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 impl Rectangle {
@@ -823,6 +832,7 @@ impl Rectangle {
             stroke_color: Color::WHITE,
             corner_radius: 0,
             class: String::new(),
+            hidden: false,
         }
     }
 }
@@ -845,6 +855,10 @@ pub struct Ellipse {
     /// The element's class name, for macros (ADR-0035). Empty for none.
     #[serde(default)]
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 impl Ellipse {
@@ -859,6 +873,7 @@ impl Ellipse {
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,
             class: String::new(),
+            hidden: false,
         }
     }
 }
@@ -894,6 +909,10 @@ pub struct Shape {
     /// The element's class name, for macros (ADR-0035). Empty for none.
     #[serde(default)]
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 impl Shape {
@@ -910,6 +929,7 @@ impl Shape {
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,
             class: String::new(),
+            hidden: false,
         }
     }
 }
@@ -1089,6 +1109,10 @@ pub struct ImageBox {
     /// The element's class name, for macros (ADR-0035). Empty for none.
     #[serde(default)]
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 impl ImageBox {
@@ -1111,6 +1135,7 @@ impl ImageBox {
             stroke_color: Color::WHITE,
             corner_radius: 0,
             class: String::new(),
+            hidden: false,
         }
     }
 
@@ -1132,6 +1157,7 @@ impl ImageBox {
             stroke_color: Color::WHITE,
             corner_radius: 0,
             class: String::new(),
+            hidden: false,
         }
     }
 }
@@ -1240,6 +1266,10 @@ pub struct VideoBox {
     pub corner_radius: u32,
     /// The element's class name, for macros (ADR-0035). Empty for none.
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
     /// How bright it plays, in percent (ADR-0041): 50 is as recorded, 0
     /// black, 100 twice as bright (for dim projectors).
     #[serde(default = "VideoBox::natural_brightness")]
@@ -1289,6 +1319,10 @@ pub struct AudioBox {
     pub volume: u32,
     /// The element's class name, for macros (ADR-0035). Empty for none.
     pub class: String,
+    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// never played; the editor can't select or move it.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 impl AudioBox {
@@ -1324,6 +1358,7 @@ impl AudioBox {
             skips: Vec::new(),
             volume: VideoBox::NATURAL_VOLUME,
             class: String::new(),
+            hidden: false,
         }
     }
 
@@ -1448,6 +1483,7 @@ impl VideoBox {
             end_ms: None,
             skips: Vec::new(),
             volume: Self::NATURAL_VOLUME,
+            hidden: false,
         }
     }
 
@@ -1660,6 +1696,33 @@ impl Element {
                     ..audio.clone()
                 })
             }
+        }
+    }
+
+    /// Whether the element is hidden (ADR-0063): drawn nowhere, never
+    /// played, and not selectable in the editor.
+    pub fn hidden(&self) -> bool {
+        match self {
+            Self::Text(text_box) => text_box.hidden,
+            Self::Rectangle(rectangle) => rectangle.hidden,
+            Self::Image(image) => image.hidden,
+            Self::Ellipse(ellipse) => ellipse.hidden,
+            Self::Shape(shape) => shape.hidden,
+            Self::Video(video) => video.hidden,
+            Self::Audio(audio) => audio.hidden,
+        }
+    }
+
+    /// Hides or shows the element.
+    pub fn set_hidden(&mut self, hidden: bool) {
+        match self {
+            Self::Text(text_box) => text_box.hidden = hidden,
+            Self::Rectangle(rectangle) => rectangle.hidden = hidden,
+            Self::Image(image) => image.hidden = hidden,
+            Self::Ellipse(ellipse) => ellipse.hidden = hidden,
+            Self::Shape(shape) => shape.hidden = hidden,
+            Self::Video(video) => video.hidden = hidden,
+            Self::Audio(audio) => audio.hidden = hidden,
         }
     }
 

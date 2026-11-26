@@ -83,6 +83,9 @@ export struct EditorElement {
     // What the element list calls it (ADR-0062): a text box's first words,
     // a video's or sound's name, otherwise what it is.
     label: string,
+    // Hidden with the element list's eye (ADR-0063): not drawn, and can't
+    // be selected or moved.
+    hidden: bool,
 }
 
 export global Editor {
@@ -284,6 +287,8 @@ export global Editor {
     // The element list (ADR-0062): element `from` dragged to place `to`
     // (both counted back to front).
     callback move-layer(int, int);
+    // The element list's eye: hides or shows an element (ADR-0063).
+    callback toggle-hidden(int);
     // An arrow key: move the selected elements by this much, in slide
     // pixels (ADR-0058).
     callback nudge(int, int);
@@ -434,6 +439,32 @@ component ElementIcon inherits Path {
         : "M 8 14 C 3 10 1.5 8 1.5 5.5 C 1.5 3.5 3 2 5 2 C 6.3 2 7.4 2.7 8 3.8 C 8.6 2.7 9.7 2 11 2 C 13 2 14.5 3.5 14.5 5.5 C 14.5 8 13 10 8 14 Z";
 }
 
+// The element list's eye (ADR-0063): open while the element shows, shut
+// while it is hidden.
+component EyeButton inherits Rectangle {
+    in property <bool> shut;
+    callback clicked();
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    background: touch.has-hover ? Theme.surface-raised : transparent;
+    Path {
+        width: 16px;
+        height: 16px;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.shut ? Theme.muted-text : Theme.text;
+        stroke-width: 1.4px;
+        fill: transparent;
+        // Open: the eye's outline and its pupil. Shut: the closed lid
+        // and its lashes.
+        commands: root.shut
+            ? "M 1.5 7 Q 8 12.5 14.5 7 M 4 9.5 L 3 11.5 M 8 10.6 L 8 12.8 M 12 9.5 L 13 11.5"
+            : "M 1.5 8 Q 8 1.5 14.5 8 Q 8 14.5 1.5 8 Z M 6 8 A 2 2 0 1 1 10 8 A 2 2 0 1 1 6 8 Z";
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
 // A row of the element list (ADR-0062). `position` counts from the front.
 // A press selects it (`chosen`, adding to the selection with ⌘ or Shift);
 // dragging it up or down reports the gap it would go into, and dropping
@@ -445,6 +476,8 @@ component ElementRow inherits Rectangle {
     callback chosen(bool);
     callback dragging-to(int);
     callback dropped(int);
+    // The eye was clicked (ADR-0063).
+    callback eye-clicked();
     height: 28px;
     background: root.element.selected ? #8B5CF640 : touch.has-hover ? Theme.surface-raised : transparent;
     border-radius: 4px;
@@ -458,12 +491,15 @@ component ElementRow inherits Rectangle {
         }
         Text {
             text: root.element.label;
-            color: Theme.text;
+            // Dimmed while hidden (ADR-0063).
+            color: root.element.hidden ? Theme.muted-text : Theme.text;
             font-size: 12px;
             overflow: elide;
             vertical-alignment: center;
             horizontal-stretch: 1;
         }
+        // Room for the eye, which sits over the row's touch area.
+        Rectangle { width: 22px; }
     }
     touch := TouchArea {
         // Moved far enough to be a drag, not a click's wobble.
@@ -492,6 +528,12 @@ component ElementRow inherits Rectangle {
                 root.dragging-to(self.gap);
             }
         }
+    }
+    EyeButton {
+        x: parent.width - self.width - 4px;
+        y: (parent.height - self.height) / 2;
+        shut: root.element.hidden;
+        clicked => { root.eye-clicked(); }
     }
 }
 
@@ -1390,12 +1432,15 @@ export component SlideEditor inherits Rectangle {
                             source: element.sprite;
                             image-fit: fill;
                         }
+                        // A hidden element (ADR-0063) shows nothing and
+                        // can't be clicked or moved.
+                        visible: !element.hidden;
                         border-width: element.selected ? 2px : 1px;
                         border-color: element.selected ? Theme.accent-violet
                             : touch.has-hover ? #FFFFFF70 : #FFFFFF30;
 
                         touch := TouchArea {
-                            enabled: Editor.typing != index;
+                            enabled: Editor.typing != index && !element.hidden;
                             mouse-cursor: move;
                             property <bool> dragged;
                             // A ⌘/Shift-click only changes the selection.
@@ -1955,7 +2000,12 @@ export component SlideEditor inherits Rectangle {
                                     element: Editor.elements[self.element-index];
                                     position: position;
                                     count: element-scroll.count;
+                                    eye-clicked => { Editor.toggle-hidden(self.element-index); }
                                     chosen(add) => {
+                                        // A hidden element can't be selected (ADR-0063).
+                                        if (self.element.hidden) {
+                                            return;
+                                        }
                                         if (Editor.typing >= 0) {
                                             Editor.stop-typing();
                                         }

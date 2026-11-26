@@ -269,6 +269,8 @@ impl SlideRenderer {
         height: u32,
         moving: impl Fn(&Element) -> bool,
     ) -> Result<Option<MovingLayers>, RenderError> {
+        // Hidden elements (ADR-0063) are drawn nowhere and never played.
+        let moving = |element: &Element| !element.hidden() && moving(element);
         if !slide.elements.iter().any(&moving) {
             return Ok(None);
         }
@@ -286,6 +288,7 @@ impl SlideRenderer {
                 stroke_color: outline.stroke_color,
                 corner_radius: outline.corner_radius,
                 class: String::new(),
+                hidden: false,
             })
         };
         let shows_nothing = |element: &Element| {
@@ -393,6 +396,10 @@ impl SlideRenderer {
         // Shapes are clipped to the slide with a mask, made only if needed.
         let mut shape_clip = None;
         for element in &slide.elements {
+            // Hidden with the element list's eye (ADR-0063).
+            if element.hidden() {
+                continue;
+            }
             // A turned element (ADR-0060) is drawn upright on its own, then
             // turned onto the slide. Sounds are never turned.
             if element.frame().is_rotated() && !matches!(element, Element::Audio(_)) {
@@ -1868,6 +1875,40 @@ mod tests {
     }
 
     #[test]
+    fn hidden_elements_are_drawn_nowhere() {
+        let mut slide = rectangle(|rectangle| rectangle.fill = model::Color::WHITE);
+        assert!(ink(&render_slide(&slide)) > 0);
+        slide.elements[0].set_hidden(true);
+        assert_eq!(ink(&render_slide(&slide)), 0, "a hidden element");
+        // A hidden video isn't played: nothing on the slide moves.
+        let video = model::VideoBox::new_on(
+            SIZE,
+            model::MediaId::from_hex(&"0f".repeat(16)).expect("hex"),
+            1920,
+            1080,
+        );
+        let mut slide = Slide {
+            elements: vec![Element::Video(video)],
+            ..Slide::default()
+        };
+        let moving = |element: &Element| matches!(element, Element::Video(_));
+        let mut renderer = SlideRenderer::new();
+        assert!(
+            renderer
+                .render_moving(&slide, SIZE, WIDTH, HEIGHT, moving)
+                .expect("drawn")
+                .is_some()
+        );
+        slide.elements[0].set_hidden(true);
+        assert!(
+            renderer
+                .render_moving(&slide, SIZE, WIDTH, HEIGHT, moving)
+                .expect("drawn")
+                .is_none()
+        );
+    }
+
+    #[test]
     fn a_turned_element_is_drawn_turned() {
         // A wide bar in the middle of the slide, turned a quarter: it
         // stands upright.
@@ -3086,6 +3127,7 @@ mod tests {
             stroke_color: model::Color::rgb(0x8B, 0x5C, 0xF6),
             corner_radius: 60,
             class: String::new(),
+            hidden: false,
         }));
         let mut title = TextBox {
             frame: Frame {
@@ -3136,6 +3178,7 @@ mod tests {
             stroke_color: model::Color::WHITE,
             corner_radius: 30,
             class: String::new(),
+            hidden: false,
         }));
         let image = SlideRenderer::new()
             .render(&slide, size, WIDTH, HEIGHT)

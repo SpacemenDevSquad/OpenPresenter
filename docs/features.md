@@ -110,6 +110,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together | P5 |
 | ✅ | Triangles, stars and hearts, with a fill and an outline like circles; the + Add Element menu names its groups, Content and Shapes (ADR-0061) | P10 |
 | ✅ | The slide's element list in the editor: every element front first, click to select (⌘/Shift-click for several), drag to move in front or behind (ADR-0062) | P10 |
+| ✅ | Hide an element with the eye in the element list: drawn on no display or preview, never played, can't be selected or moved (ADR-0063) | P10 |
 | ✅ | Rotate elements (all but sounds): a turn handle (Shift steps by 15°, snaps to right angles) and an Angle field; shown turned on screen, videos included (ADR-0060) | P10 |
 | ✅ | Deleting slides, elements and skips takes ⌘Delete (Delete on Windows and Linux): a stray Backspace deletes nothing | P10 |
 | ✅ | Reflow editor (sidebar tab): every shown slide's text in one place, one field per text box, with deck titles, slide numbers and section labels and colors; edits apply as you type without changing how text looks; Insert Slide Break (⌘Enter) splits a slide, Backspace at its start joins it onto the one before (ADR-0059) | P10 |
