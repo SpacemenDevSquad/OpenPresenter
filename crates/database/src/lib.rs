@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 18, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 19, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -55,6 +55,9 @@
 //! - 17: macros (ADR-0065): a `macros` table, written by the operator, each
 //!   with its name, its place in the list and its blocks (JSON).
 //! - 18: macros have a symbol and can be pinned (ADR-0067).
+//! - 19: the first sample blocks are replaced by blocks that run
+//!   (ADR-0068): every macro's blocks are cleared (before 1.0, old data
+//!   isn't converted); names, symbols and pins stay.
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
@@ -71,7 +74,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 18;
+pub const SCHEMA_VERSION: u32 = 19;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -523,6 +526,14 @@ impl Database {
                  ALTER TABLE macros ADD COLUMN symbol TEXT NOT NULL DEFAULT 'Star';
                  ALTER TABLE macros ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
                  PRAGMA user_version = 18;
+                 COMMIT;",
+            )?;
+        }
+        if version < 19 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 UPDATE macros SET stacks = '[]';
+                 PRAGMA user_version = 19;
                  COMMIT;",
             )?;
         }
@@ -2426,7 +2437,16 @@ mod tests {
             stacks: vec![model::BlockStack {
                 x: 10,
                 y: -20,
-                blocks: vec![model::Block::WhenMacroRuns, model::Block::NextSlide],
+                blocks: vec![
+                    model::Block::WhenMacroRuns,
+                    model::Block::Forward { slides: 2 },
+                    model::Block::Repeat {
+                        times: 3,
+                        body: vec![model::Block::BlackDisplay {
+                            display: "SHARP DLP PJ".into(),
+                        }],
+                    },
+                ],
             }],
             ..model::Macro::default()
         };
@@ -2442,7 +2462,9 @@ mod tests {
         assert_eq!(listed[0], (first_id, first.clone()));
         assert_eq!(listed[1].0, second_id);
         first.name = "Walk-in music".into();
-        first.stacks[0].blocks.push(model::Block::Wait);
+        first.stacks[0]
+            .blocks
+            .push(model::Block::Wait { tenths: 15 });
         first.symbol = model::MacroSymbol::Music;
         first.pinned = true;
         database.save_macro(first_id, &first).expect("saves");

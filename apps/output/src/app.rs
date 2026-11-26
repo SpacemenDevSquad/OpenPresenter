@@ -258,6 +258,9 @@ struct Output {
     /// What this window's "to" image shows at its current size. `None` for
     /// a new or resized window still waiting for its image.
     showing: Option<Content>,
+    /// The fade into what it shows (each window has its own: one display
+    /// can be blacked out alone, ADR-0068).
+    transition: Option<Transition>,
     /// True if the last frame drawn was part of a crossfade.
     animating: bool,
     /// True if the last frame drawn was part of a crossfade or a playing
@@ -379,9 +382,9 @@ struct Running {
     proxy: EventLoopProxy<UserEvent>,
     /// Images requested from the drawing thread and not yet received.
     pending: HashSet<ImageKey>,
-    /// What every output shows, or is fading to.
+    /// What every output shows, or is fading to (an output blacked out on
+    /// its own shows black instead, ADR-0068).
     shown: Content,
-    transition: Option<Transition>,
 
     /// Connected clients that completed the handshake, with their queues.
     clients: HashMap<ClientId, mpsc::Sender<ServerMessage>>,
@@ -450,7 +453,6 @@ impl App {
             proxy: self.proxy.clone(),
             pending: HashSet::new(),
             shown: Content::Black,
-            transition: None,
             clients: HashMap::new(),
             label_renderer: self.debug.then(SlideRenderer::new),
             badge_renderer: None,
@@ -829,13 +831,13 @@ impl Running {
     /// How far the running fade is on display `label`: at its screen's own
     /// fade time if it has one (ADR-0036), else the deck's. 1.0 when no
     /// fade is running.
-    fn fade_amount(&self, label: &str, now: Instant) -> f32 {
-        let Some(transition) = self.transition else {
+    fn fade_amount(&self, output: &Output, now: Instant) -> f32 {
+        let Some(transition) = output.transition else {
             return 1.0;
         };
         let duration = self
             .look_of
-            .get(label)
+            .get(&output.label)
             .and_then(|look| self.looks.get(*look))
             .and_then(|screen| screen.fade_ms)
             .map_or(transition.duration, |fade_ms| {
@@ -1142,6 +1144,7 @@ impl Running {
             geometry: target.geometry(),
             surface,
             showing: None,
+            transition: None,
             animating: false,
             moving: false,
             missed_frame: false,
@@ -1298,6 +1301,16 @@ impl Running {
     // ---------------------------------------------------------------------
     // Slide images and crossfades
     // ---------------------------------------------------------------------
+
+    /// What output `output` should show now: the live content, or black
+    /// if its display is blacked out on its own (ADR-0068).
+    fn target_for(&self, output: &Output, target: Content) -> Content {
+        if self.show.display_black(&output.label) {
+            Content::Black
+        } else {
+            target
+        }
+    }
 
     /// What should be on screen now.
     fn target_content(&self) -> Content {
@@ -1983,13 +1996,37 @@ impl Running {
     /// outputs up to date, then asks for nearby slides to be drawn.
     fn update(&mut self, now: Instant) {
         let target = self.target_content();
+        // What each output should show (one blacked out on its own shows
+        // black, ADR-0068).
+        let wanted: Vec<Content> = self
+            .outputs
+            .iter()
+            .map(|output| self.target_for(output, target))
+            .collect();
+        let changed =
+            target != self.shown
+                || self.outputs.iter().zip(&wanted).any(|(output, wanted)| {
+                    output.showing.is_some_and(|showing| showing != *wanted)
+                });
 
-        if target != self.shown && self.outputs.iter().all(|output| self.ready(target, output)) {
-            self.play_target_video(target);
+        if changed
+            && self
+                .outputs
+                .iter()
+                .zip(&wanted)
+                .all(|(output, wanted)| self.ready(*wanted, output))
+        {
+            if target != self.shown {
+                self.play_target_video(target);
+            }
             for index in 0..self.outputs.len() {
-                let fading_amount = Some(self.fade_amount(&self.outputs[index].label, now))
+                let wanted = wanted[index];
+                if self.outputs[index].showing == Some(wanted) {
+                    continue;
+                }
+                let fading_amount = Some(self.fade_amount(&self.outputs[index], now))
                     .filter(|amount| *amount < 1.0);
-                let Some(image) = self.output_image(target, index) else {
+                let Some(image) = self.output_image(wanted, index) else {
                     continue;
                 };
                 let Some(gpu) = &self.gpu else {
@@ -2003,19 +2040,20 @@ impl Running {
                     _ => output.surface.to_image(),
                 };
                 output.surface.set_images(gpu, from, image);
-                output.showing = Some(target);
+                output.showing = Some(wanted);
+                // The fade into a slide is its deck's; to black, the default.
+                output.transition = Some(Transition {
+                    started: now,
+                    duration: match wanted {
+                        Content::Slide { index, .. } => {
+                            self.fades.get(index).copied().unwrap_or(FADE)
+                        }
+                        Content::Black => FADE,
+                    },
+                });
                 output.window().request_redraw();
             }
             self.shown = target;
-            // The fade into a slide is its deck's; to black, the default.
-            let duration = match target {
-                Content::Slide { index, .. } => self.fades.get(index).copied().unwrap_or(FADE),
-                Content::Black => FADE,
-            };
-            self.transition = Some(Transition {
-                started: now,
-                duration,
-            });
         }
 
         // A window opened while a slide was already live (a display
@@ -2030,12 +2068,13 @@ impl Running {
             self.play_target_video(self.shown);
         }
 
-        // New or resized outputs: cut straight to what the others show.
+        // New or resized outputs: cut straight to what they should show.
         for index in 0..self.outputs.len() {
-            if self.outputs[index].showing == Some(self.shown) {
+            if self.outputs[index].showing.is_some() {
                 continue;
             }
-            let Some(image) = self.output_image(self.shown, index) else {
+            let wanted = self.target_for(&self.outputs[index], self.shown);
+            let Some(image) = self.output_image(wanted, index) else {
                 continue;
             };
             let Some(gpu) = &self.gpu else {
@@ -2043,7 +2082,7 @@ impl Running {
             };
             let output = &mut self.outputs[index];
             output.surface.set_images(gpu, image.clone(), image);
-            output.showing = Some(self.shown);
+            output.showing = Some(wanted);
             output.window().request_redraw();
         }
 
@@ -2102,7 +2141,7 @@ impl Running {
             .outputs
             .iter()
             .find(|output| output.window().id() == window_id)
-            .map_or(1.0, |output| self.fade_amount(&output.label, now));
+            .map_or(1.0, |output| self.fade_amount(output, now));
         let Some(gpu) = &self.gpu else {
             return;
         };

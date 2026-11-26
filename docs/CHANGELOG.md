@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Macros are saved** (ADR-0065): + adds one; right-click to rename, duplicate or delete it, or press Enter to rename the selected one. Each keeps its blocks in the library database (schema 17). The blocks don't run yet.
 - **Selecting blocks** (ADR-0066): drag a box on the Macros grid to select blocks (⌘/Shift-click adds one); move them together, delete them with ⌘Delete, or copy, paste and duplicate them. Pan with the right button (a two-finger click on a trackpad).
 - **Macro symbols and pinning** (ADR-0067): a new macro is given a name and one of 24 symbols (right-click → Change Symbol… later). Right-click → Pin This Macro shows it in the Show tab's Macros area, as a grid of buttons or a list (Settings → Configuration → Macros). With nothing pinned, the area offers **Add a Macro**. Database schema 18.
+- **Macros run** (ADR-0068): click a pinned macro to run it; it lights up violet until it is done and can't be started twice. Blocks: **When this macro runs**, **forward / back X slides**, **black screen** and **clear screen** (on every display or one), **Wait X seconds** and **repeat X times**, with values typed in and a tooltip on each. Protocol 24 and database schema 19 (blocks saved with the old sample blocks are cleared).
 
 ### Changed
 - Reflow's text is 2.5 times larger.

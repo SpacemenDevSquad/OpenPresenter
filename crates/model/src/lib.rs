@@ -2480,33 +2480,51 @@ pub struct BlockStack {
     pub blocks: Vec<Block>,
 }
 
-/// A macro block (the first samples, ADR-0064; they don't run yet).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// A macro block (ADR-0068): what a macro does, step by step.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Block {
-    /// "when this macro runs": starts a macro (a hat block, always on top).
+    /// "When this macro runs": starts a macro (a hat block, always on
+    /// top). Each stack under one runs when the macro runs.
     WhenMacroRuns,
-    /// "next slide".
-    NextSlide,
-    /// "previous slide".
-    PreviousSlide,
-    /// "clear".
+    /// "forward X slides": moves the live slide on `slides` times, as the
+    /// → key does.
+    Forward {
+        /// How many slides (at least 1).
+        slides: u32,
+    },
+    /// "back X slides": moves the live slide back `slides` times.
+    Back {
+        /// How many slides (at least 1).
+        slides: u32,
+    },
+    /// "black screen on display X": blacks out one display.
+    BlackDisplay {
+        /// The display's label (as Settings → Displays lists it); empty
+        /// until one is chosen.
+        display: String,
+    },
+    /// "black screen": blacks out every display.
+    Black,
+    /// "clear screen on display X": brings one display back from black.
+    ClearDisplay {
+        /// The display's label; empty until one is chosen.
+        display: String,
+    },
+    /// "clear screen": brings every display back from black.
     Clear,
-    /// "black screen".
-    BlackScreen,
-    /// "wait 1 second".
-    Wait,
-}
-
-impl Block {
-    /// Every block, in the order the Macros palette numbers them.
-    pub const ALL: [Block; 6] = [
-        Block::WhenMacroRuns,
-        Block::NextSlide,
-        Block::PreviousSlide,
-        Block::Clear,
-        Block::BlackScreen,
-        Block::Wait,
-    ];
+    /// "Wait X seconds": waits before the next block.
+    Wait {
+        /// How long, in tenths of a second (1 to 36000).
+        tenths: u32,
+    },
+    /// "repeat X times": runs the blocks inside it `times` times, then
+    /// carries on.
+    Repeat {
+        /// How many times (at least 1).
+        times: u32,
+        /// The blocks inside, top to bottom.
+        body: Vec<Block>,
+    },
 }
 
 /// The title for a duplicate of `title`: `Title [1]`, or the next number

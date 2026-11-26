@@ -21,6 +21,8 @@ export struct MacroEntry {
     // Its place in `model::MacroSymbol::ALL`.
     symbol: int,
     pinned: bool,
+    // Running now: lit violet, and can't be started again until done.
+    running: bool,
 }
 
 // A block on the canvas, by id. Positions are canvas units (before zoom).
@@ -34,6 +36,10 @@ export struct MacroBlock {
     dragged: bool,
     // Part of the selection: outlined in white.
     selected: bool,
+    // Its value as shown: "3", "0.5", a display's label ("" for none).
+    value: string,
+    // A "repeat" block's room for the blocks inside (canvas units).
+    body-height: float,
 }
 
 export global Macros {
@@ -110,36 +116,118 @@ export global Macros {
     // How wide a block of `kind` is drawn (the palette measures them).
     callback block-width(int, float);
 
-    // What each sample block says, and its category's color: Events in the
-    // app's violet, Slides dark blue, Output dark green, Control dark red.
-    // 0 when this macro runs, 1 next slide, 2 previous slide, 3 clear,
-    // 4 black screen, 5 wait 1 second.
-    public pure function label(kind: int) -> string {
-        return ["when this macro runs", "next slide", "previous slide", "clear", "black screen", "wait 1 second"][kind];
+    // The displays the display blocks offer (those added in Settings).
+    in property <[string]> display-names;
+    // A value typed into block `id`, or a display chosen in it.
+    callback set-value(int, string);
+    callback set-display(int, string);
+    // A pinned macro was clicked (its place among the pinned ones).
+    callback run-pinned(int);
+
+    // How each block reads, around its value (ADR-0068): the words before
+    // and after it, and what the value is (0 none, 1 a number, 2 a
+    // display). 0 When this macro runs, 1 forward, 2 back, 3 black screen
+    // on display, 4 black screen, 5 clear screen on display, 6 clear
+    // screen, 7 Wait, 8 repeat.
+    public pure function words-before(kind: int) -> string {
+        return ["When this macro runs", "forward", "back", "black screen on display",
+            "black screen", "clear screen on display", "clear screen", "Wait", "repeat"][kind];
     }
+    public pure function words-after(kind: int) -> string {
+        return ["", "slides", "slides", "", "", "", "", "seconds", "times"][kind];
+    }
+    public pure function input(kind: int) -> int {
+        return [0, 1, 1, 2, 0, 2, 0, 1, 1][kind];
+    }
+    // What the block does, for its tooltip.
+    public pure function tooltip(kind: int) -> string {
+        return ["Starts the macro: the blocks under it run in order when the macro runs.",
+            "Moves the live slide forward this many slides.",
+            "Moves the live slide back this many slides.",
+            "Blacks out the chosen display. The other displays keep showing.",
+            "Blacks out every display.",
+            "Brings the chosen display back from black.",
+            "Brings every display back from black.",
+            "Pauses for this many seconds before the next block.",
+            "Runs the blocks inside it this many times, then carries on."][kind];
+    }
+    // Its category's color: Events the app's violet, Slides dark blue,
+    // Output dark green, Logic dark red.
     public pure function color(kind: int) -> color {
-        return kind == 0 ? #8B5CF6 : kind <= 2 ? #1F4E9E : kind <= 4 ? #1E7B45 : #A8322D;
+        return kind == 0 ? #8B5CF6 : kind <= 2 ? #1F4E9E : kind <= 6 ? #1E7B45 : #A8322D;
     }
     // Hat blocks start a macro: a dome on top, nothing above them.
     public pure function is-hat(kind: int) -> bool {
         return kind == 0;
     }
+    // "repeat" is shaped like a C, with blocks inside.
+    public pure function is-repeat(kind: int) -> bool {
+        return kind == 8;
+    }
 }
 
-// A block's shape and words, as in Scratch: a notch on top, a tab under it
-// (to fit the next block's notch), and a dome on hat blocks. `ghost` draws
-// it gray, without words: where dragged blocks would go.
+// Where a block can be grabbed: reports a press (⌘ or Shift held: add to
+// the selection), a drag (how far, in the block's units), and where it was
+// let go (across the block).
+component Grip inherits TouchArea {
+    callback grabbed(bool);
+    callback drag-started();
+    callback dragged(length, length);
+    callback let-go(length);
+    // Moved far enough to be a drag, not a click's wobble.
+    property <bool> far;
+    mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+            self.far = false;
+            root.grabbed(event.modifiers.control || event.modifiers.shift);
+        }
+        if (event.kind == PointerEventKind.up && self.far) {
+            self.far = false;
+            root.let-go(self.x + self.mouse-x);
+        }
+    }
+    moved => {
+        if (self.pressed && !self.far
+                && (Math.abs(self.mouse-x - self.pressed-x) > 3px || Math.abs(self.mouse-y - self.pressed-y) > 3px)) {
+            self.far = true;
+            root.drag-started();
+        }
+        if (self.pressed && self.far) {
+            root.dragged(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+        }
+    }
+}
+
+// A block's shape, words and value, as in Scratch: a notch on top, a tab
+// under it (to fit the next block's notch), a dome on hat blocks, and a C
+// around the blocks inside "repeat". `ghost` draws it gray, without
+// words: where dragged blocks would go. With `interactive`, it can be
+// grabbed and its value changed (on the canvas; not in the palette).
 component BlockShape inherits Rectangle {
     in property <int> kind;
     in property <bool> ghost;
     in property <bool> selected;
+    in property <bool> interactive;
+    in property <string> value;
+    // A "repeat" block's room for the blocks inside.
+    in property <length> body-height: 24px;
+    callback grabbed(bool);
+    callback drag-started();
+    callback dragged(length, length);
+    callback let-go(length);
+    callback value-typed(string);
+    // The display's box was clicked, at this point (the block's units).
+    callback display-clicked(length, length);
     property <bool> hat: Macros.is-hat(root.kind);
-    // Where the body starts (under a hat block's dome).
+    property <bool> repeat: Macros.is-repeat(root.kind);
+    // Where the top bar starts (under a hat block's dome).
     property <length> body-top: root.hat ? 16px : 0px;
     property <float> w: root.width / 1px;
     property <float> h: root.height / 1px;
-    width: Math.max(root.hat ? 140px : 96px, label.preferred-width + 30px);
-    height: root.hat ? 64px : 48px;
+    property <float> b: root.body-height / 1px;
+    width: Math.max(root.hat ? 160px : root.repeat ? 140px : 96px, words.preferred-width + 28px);
+    height: root.hat ? 64px : root.repeat ? 48px + root.body-height + 24px : 48px;
     Path {
         x: 0;
         y: 0;
@@ -150,22 +238,124 @@ component BlockShape inherits Rectangle {
         fill: root.ghost ? #FFFFFF30 : Macros.color(root.kind);
         stroke: root.ghost ? #FFFFFF50 : root.selected ? white : Macros.color(root.kind).brighter(0.3);
         stroke-width: root.selected ? 2.5px : 1px;
-        commands: (root.hat
+        commands: root.repeat
+            ? "M 0 4 Q 0 0 4 0 L 12 0 L 18 6 L 34 6 L 40 0 L " + (root.w - 4) + " 0 Q " + root.w + " 0 " + root.w + " 4"
+                + " L " + root.w + " 44 Q " + root.w + " 48 " + (root.w - 4) + " 48"
+                + " L 56 48 L 50 54 L 34 54 L 28 48 L 20 48 Q 16 48 16 52"
+                + " L 16 " + (48 + root.b - 4) + " Q 16 " + (48 + root.b) + " 20 " + (48 + root.b)
+                + " L 28 " + (48 + root.b) + " L 34 " + (54 + root.b) + " L 50 " + (54 + root.b) + " L 56 " + (48 + root.b)
+                + " L " + (root.w - 4) + " " + (48 + root.b) + " Q " + root.w + " " + (48 + root.b) + " " + root.w + " " + (52 + root.b)
+                + " L " + root.w + " " + (root.h - 4) + " Q " + root.w + " " + root.h + " " + (root.w - 4) + " " + root.h
+                + " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h
+                + " L 4 " + root.h + " Q 0 " + root.h + " 0 " + (root.h - 4) + " Z"
+            : (root.hat
                 ? "M 0 20 C 24 -4 72 -4 96 16 L " + (root.w - 4) + " 16 Q " + root.w + " 16 " + root.w + " 20 "
                 : "M 0 4 Q 0 0 4 0 L 12 0 L 18 6 L 34 6 L 40 0 L " + (root.w - 4) + " 0 Q " + root.w + " 0 " + root.w + " 4 ")
-            + "L " + root.w + " " + (root.h - 4) + " Q " + root.w + " " + root.h + " " + (root.w - 4) + " " + root.h
-            + " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h
-            + " L 4 " + root.h + " Q 0 " + root.h + " 0 " + (root.h - 4) + " Z";
+                + "L " + root.w + " " + (root.h - 4) + " Q " + root.w + " " + root.h + " " + (root.w - 4) + " " + root.h
+                + " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h
+                + " L 4 " + root.h + " Q 0 " + root.h + " 0 " + (root.h - 4) + " Z";
     }
-    label := Text {
+    // Grabbed by its bars ("repeat": the top and bottom, not the blocks
+    // inside), under its value so the value can be clicked.
+    if root.interactive: Grip {
+        y: 0;
+        height: root.repeat ? 48px : root.height;
+        grabbed(add) => { root.grabbed(add); }
+        drag-started => { root.drag-started(); }
+        dragged(dx, dy) => { root.dragged(dx, dy); }
+        let-go(at) => { root.let-go(at); }
+    }
+    if root.interactive && root.repeat: Grip {
+        y: 48px + root.body-height;
+        height: 24px;
+        grabbed(add) => { root.grabbed(add); }
+        drag-started => { root.drag-started(); }
+        dragged(dx, dy) => { root.dragged(dx, dy); }
+        let-go(at) => { root.let-go(at); }
+    }
+    words := HorizontalLayout {
         x: 14px;
-        y: root.body-top + (48px - self.height) / 2;
-        text: Macros.label(root.kind);
-        color: white;
-        font-size: 15px;
-        font-weight: 700;
+        y: root.body-top + (48px - self.preferred-height) / 2;
+        height: self.preferred-height;
+        spacing: 8px;
         visible: !root.ghost;
+        Text {
+            text: Macros.words-before(root.kind);
+            color: white;
+            font-size: 15px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        // A number: a white oval to type in.
+        if Macros.input(root.kind) == 1: Rectangle {
+            width: Math.max(32px, number.preferred-width + 18px);
+            height: 26px;
+            border-radius: 13px;
+            background: white;
+            number := TextInput {
+                x: 9px;
+                width: parent.width - 18px;
+                height: parent.height;
+                text: root.value;
+                read-only: !root.interactive;
+                color: #1D1D28;
+                font-size: 14px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                single-line: true;
+                accepted => {
+                    root.value-typed(self.text);
+                    self.clear-focus();
+                }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        root.value-typed(self.text);
+                    }
+                }
+            }
+        }
+        // A display: a darker oval with an arrow, to choose from a menu.
+        if Macros.input(root.kind) == 2: Rectangle {
+            width: chosen.preferred-width + 34px;
+            height: 26px;
+            border-radius: 13px;
+            background: Macros.color(root.kind).darker(0.35);
+            border-width: 1px;
+            border-color: Macros.color(root.kind).brighter(0.3);
+            chosen := Text {
+                x: 11px;
+                text: root.value == "" ? "choose" : root.value;
+                color: white;
+                font-size: 14px;
+                font-italic: root.value == "";
+                vertical-alignment: center;
+            }
+            Text {
+                x: parent.width - 18px;
+                text: "▾";
+                color: white;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+            TouchArea {
+                enabled: root.interactive;
+                mouse-cursor: pointer;
+                clicked => { root.display-clicked(parent.x + root.words-x() + self.mouse-x, root.body-top + 37px); }
+            }
+        }
+        if Macros.words-after(root.kind) != "": Text {
+            text: Macros.words-after(root.kind);
+            color: white;
+            font-size: 15px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
     }
+    function words-x() -> length {
+        return words.x;
+    }
+    if !root.ghost: Tooltip { text: @markdown("\{Macros.tooltip(root.kind)}"); }
 }
 
 // A block in the palette. Dragging it out makes a new block on the canvas.
@@ -631,38 +821,32 @@ export component MacrosView inherits Rectangle {
             shape := BlockShape {
                 kind: block.kind;
                 selected: block.selected;
+                value: block.value;
+                body-height: block.body-height * 1px;
+                // Kept while dragged (only hidden): the grip holds the mouse.
+                interactive: block.shown;
                 opacity: block.dragged ? 0 : 1;
-            }
-            TouchArea {
-                enabled: block.shown;
-                mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
-                property <bool> far;
-                pointer-event(event) => {
-                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
-                        self.far = false;
-                        canvas-keys.focus();
-                        Macros.press(id, event.modifiers.control || event.modifiers.shift);
-                    }
-                    if (event.kind == PointerEventKind.up && self.far) {
-                        self.far = false;
-                        // Where the pointer is on screen: over the palette?
-                        Macros.drop(root.over-palette(root.absolute-position.x + Macros.pan-x
-                            + (block.x * 1px + self.mouse-x) * Macros.zoom));
-                    }
+                grabbed(add) => {
+                    canvas-keys.focus();
+                    Macros.press(id, add);
                 }
-                // The block follows the mouse, so the distance from where it
-                // was pressed is the step to move (in canvas units: the
+                drag-started => { Macros.drag-start(id); }
+                // The block follows the mouse, so the distance from where
+                // it was pressed is the step to move (in canvas units: the
                 // layer is zoomed).
-                moved => {
-                    if (self.pressed && !self.far
-                            && (Math.abs(self.mouse-x - self.pressed-x) > 3px || Math.abs(self.mouse-y - self.pressed-y) > 3px)) {
-                        self.far = true;
-                        Macros.drag-start(id);
-                    }
-                    if (self.pressed && self.far) {
-                        Macros.drag-to(block.x + (self.mouse-x - self.pressed-x) / 1px,
-                            block.y + (self.mouse-y - self.pressed-y) / 1px);
-                    }
+                dragged(dx, dy) => { Macros.drag-to(block.x + dx / 1px, block.y + dy / 1px); }
+                // Where the pointer is on screen: over the palette?
+                let-go(at) => {
+                    Macros.drop(root.over-palette(root.absolute-position.x + Macros.pan-x
+                        + (block.x * 1px + at) * Macros.zoom));
+                }
+                value-typed(text) => { Macros.set-value(id, text); }
+                display-clicked(at-x, at-y) => {
+                    root.menu-block = id;
+                    display-menu.show({
+                        x: Macros.pan-x + (block.x * 1px + at-x) * Macros.zoom,
+                        y: Macros.pan-y + (block.y * 1px + at-y) * Macros.zoom,
+                    });
                 }
             }
         }
@@ -682,6 +866,27 @@ export component MacrosView inherits Rectangle {
                 y: block.y * 1px;
                 kind: block.kind;
                 selected: block.selected;
+                value: block.value;
+                body-height: block.body-height * 1px;
+            }
+        }
+    }
+
+    // The display blocks' menu: the displays added in Settings.
+    property <int> menu-block: -1;
+    display-menu := ContextMenuArea {
+        x: 0;
+        y: 0;
+        width: 0px;
+        height: 0px;
+        Menu {
+            for name in Macros.display-names: MenuItem {
+                title: name;
+                activated => { Macros.set-display(root.menu-block, name); }
+            }
+            if Macros.display-names.length == 0: MenuItem {
+                title: "No displays added";
+                enabled: false;
             }
         }
     }
@@ -833,9 +1038,9 @@ export component MacrosView inherits Rectangle {
                     clicked => { blocks.content-y = -output.y; }
                 }
                 CategoryButton {
-                    text: "Control";
-                    dot: Macros.color(5);
-                    clicked => { blocks.content-y = -control.y; }
+                    text: "Logic";
+                    dot: Macros.color(7);
+                    clicked => { blocks.content-y = -logic.y; }
                 }
             }
             Rectangle { width: 1px; background: Theme.line; }
@@ -862,15 +1067,15 @@ export component MacrosView inherits Rectangle {
                         released(x, y) => { Macros.drop(root.over-palette(x)); }
                     }
                     output := SectionTitle { text: "OUTPUT"; }
-                    for kind in [3, 4]: PaletteBlock {
+                    for kind in [3, 4, 5, 6]: PaletteBlock {
                         kind: kind;
                         dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
                         dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
                         released(x, y) => { Macros.drop(root.over-palette(x)); }
                     }
-                    control := SectionTitle { text: "CONTROL"; }
-                    PaletteBlock {
-                        kind: 5;
+                    logic := SectionTitle { text: "LOGIC"; }
+                    for kind in [7, 8]: PaletteBlock {
+                        kind: kind;
                         dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
                         dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
                         released(x, y) => { Macros.drop(root.over-palette(x)); }
@@ -916,10 +1121,11 @@ export component MacrosView inherits Rectangle {
     }
 }
 
-// The Show tab's Macros area (ADR-0067): the pinned macros, as a grid of
-// buttons (symbol above name) or a list (Settings → Macros); with none
-// pinned, a button to the Macros tab. Macros don't run yet: the buttons
-// only show what is pinned.
+// The Show tab's Macros area (ADR-0067, ADR-0068): the pinned macros, as
+// a grid of buttons (symbol above name) or a list (Settings → Macros);
+// with none pinned, a button to the Macros tab. A click runs the macro: it
+// lights up violet until it is done, and can't be started again till then
+// (no double runs from a panicked double click).
 export component PinnedMacros inherits Rectangle {
     callback add-clicked();
     property <length> tile: 76px;
@@ -948,9 +1154,11 @@ export component PinnedMacros inherits Rectangle {
             width: root.tile;
             height: root.tile;
             border-radius: 8px;
-            background: tile-touch.has-hover ? Theme.surface-raised : Theme.surface;
+            background: entry.running ? Theme.accent-violet
+                : tile-touch.pressed ? Theme.accent-soft
+                : tile-touch.has-hover ? Theme.surface-raised : Theme.surface;
             border-width: 1px;
-            border-color: Theme.line;
+            border-color: entry.running ? Theme.accent-violet.brighter(0.4) : Theme.line;
             MacroIcon {
                 x: (parent.width - self.width) / 2;
                 y: 14px;
@@ -969,7 +1177,14 @@ export component PinnedMacros inherits Rectangle {
                 horizontal-alignment: center;
                 overflow: elide;
             }
-            tile-touch := TouchArea {}
+            tile-touch := TouchArea {
+                mouse-cursor: entry.running ? MouseCursor.default : MouseCursor.pointer;
+                clicked => {
+                    if (!entry.running) {
+                        Macros.run-pinned(index);
+                    }
+                }
+            }
         }
     }
     if Macros.pinned.length > 0 && !Macros.pinned-grid: Flickable {
@@ -980,7 +1195,9 @@ export component PinnedMacros inherits Rectangle {
             width: parent.width - 8px;
             height: 34px;
             border-radius: 6px;
-            background: row-touch.has-hover ? Theme.surface-raised : transparent;
+            background: entry.running ? Theme.accent-violet
+                : row-touch.pressed ? Theme.accent-soft
+                : row-touch.has-hover ? Theme.surface-raised : transparent;
             MacroIcon {
                 x: 8px;
                 y: (parent.height - self.height) / 2;
@@ -998,7 +1215,14 @@ export component PinnedMacros inherits Rectangle {
                 vertical-alignment: center;
                 overflow: elide;
             }
-            row-touch := TouchArea {}
+            row-touch := TouchArea {
+                mouse-cursor: entry.running ? MouseCursor.default : MouseCursor.pointer;
+                clicked => {
+                    if (!entry.running) {
+                        Macros.run-pinned(index);
+                    }
+                }
+            }
         }
     }
 }

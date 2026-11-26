@@ -1,5 +1,5 @@
 //! What should be on screen: which slide is live, and whether it is cleared
-//! or blacked out.
+//! or blacked out, everywhere or on one display (ADR-0068).
 //!
 //! Pure state with no windowing, GPU or socket code, so every command's
 //! behavior is easy to test. Commands come from the protocol (the operator,
@@ -15,6 +15,10 @@ pub struct Show {
     /// are skipped by Next and Previous and can't be gone to.
     enabled: Vec<bool>,
     live: LiveState,
+    /// Displays blacked out on their own (by label), and displays brought
+    /// back while every output is black (ADR-0068).
+    blacked: Vec<String>,
+    unblacked: Vec<String>,
 }
 
 impl Show {
@@ -63,6 +67,13 @@ impl Show {
         self.live
     }
 
+    /// Whether display `label` is blacked out on its own (with
+    /// `SetDisplayBlack`), whatever the others show.
+    pub fn display_black(&self, label: &str) -> bool {
+        let named = |list: &[String]| list.iter().any(|known| known == label);
+        named(&self.blacked) || (self.live.black && !named(&self.unblacked))
+    }
+
     /// Applies a live-control command. Returns true if the live state
     /// changed. Commands that aren't about live control are ignored.
     pub fn apply(&mut self, command: &Command) -> bool {
@@ -90,7 +101,22 @@ impl Show {
                 }
             }
             Command::SetClear { on } => self.live.clear = *on,
-            Command::SetBlack { on } => self.live.black = *on,
+            Command::SetBlack { on } => {
+                self.live.black = *on;
+                self.blacked.clear();
+                self.unblacked.clear();
+            }
+            Command::SetDisplayBlack { display, on } => {
+                let changed = self.display_black(display) != *on;
+                self.blacked.retain(|known| known != display);
+                self.unblacked.retain(|known| known != display);
+                if *on {
+                    self.blacked.push(display.clone());
+                } else if self.live.black {
+                    self.unblacked.push(display.clone());
+                }
+                return changed;
+            }
             Command::LoadPresentation { .. }
             | Command::UpdatePresentation { .. }
             | Command::AddDisplay { .. }
@@ -107,6 +133,8 @@ impl Show {
     }
 
     fn show_slide(&mut self, index: usize) {
+        self.blacked.clear();
+        self.unblacked.clear();
         self.live = LiveState {
             slide: Some(index),
             clear: false,
@@ -129,6 +157,37 @@ impl Show {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn display_black(display: &str, on: bool) -> Command {
+        Command::SetDisplayBlack {
+            display: display.into(),
+            on,
+        }
+    }
+
+    #[test]
+    fn one_display_can_be_blacked_out_and_back() {
+        let mut show = loaded(3);
+        show.apply(&Command::GoToSlide { index: 0 });
+        assert!(show.apply(&display_black("Front", true)));
+        assert!(show.display_black("Front"));
+        assert!(
+            !show.display_black("Back"),
+            "the others still show the slide"
+        );
+        assert!(!show.apply(&display_black("Front", true)), "already black");
+        assert!(show.apply(&display_black("Front", false)));
+        assert!(!show.display_black("Front"));
+        // Black everywhere, then one display brought back.
+        show.apply(&Command::SetBlack { on: true });
+        show.apply(&display_black("Front", false));
+        assert!(!show.display_black("Front"));
+        assert!(show.display_black("Back"));
+        // Moving to a slide turns all black off, as before.
+        show.apply(&display_black("Back", true));
+        show.apply(&Command::Next);
+        assert!(!show.display_black("Back"));
+    }
 
     fn loaded(count: usize) -> Show {
         let mut show = Show::default();

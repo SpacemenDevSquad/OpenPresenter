@@ -66,6 +66,7 @@
 //! - 22: Phase 10. Triangles, stars and hearts (`model::Element::Shape`,
 //!   ADR-0061).
 //! - 23: Phase 10. Elements can be hidden (`hidden`, ADR-0063).
+//! - 24: Phase 11. [`Command::SetDisplayBlack`], for macros (ADR-0068).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -77,7 +78,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 23;
+pub const PROTOCOL_VERSION: u32 = 24;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,8 +129,18 @@ pub enum Command {
         /// True to clear.
         on: bool,
     },
-    /// Black out (or bring back) every output.
+    /// Black out (or bring back) every output. Clears any one display's
+    /// own black ([`Command::SetDisplayBlack`]).
     SetBlack {
+        /// True for black.
+        on: bool,
+    },
+    /// Black out (or bring back) one display only (ADR-0068), whatever the
+    /// others show. Moving to a slide brings it back, as with
+    /// [`Command::SetBlack`].
+    SetDisplayBlack {
+        /// Display label, as in [`DisplayInfo::label`].
+        display: String,
         /// True for black.
         on: bool,
     },
@@ -367,6 +378,10 @@ mod tests {
             Command::Previous,
             Command::SetClear { on: true },
             Command::SetBlack { on: false },
+            Command::SetDisplayBlack {
+                display: "SHARP DLP PJ".into(),
+                on: true,
+            },
             Command::AddDisplay {
                 display: "SHARP DLP PJ".into(),
             },

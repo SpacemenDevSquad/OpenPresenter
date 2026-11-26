@@ -1,0 +1,1018 @@
+//! The blocks on the Macros canvas (ADR-0064, ADR-0066, ADR-0068), with no
+//! UI: stacks of blocks, "repeat" blocks holding stacks of their own, the
+//! values typed into blocks, snapping, the selection, and copying.
+//!
+//! Positions are in canvas units (the grid's, before zooming). A stack is
+//! a column of blocks: each block's top sits on the one above. A "repeat"
+//! block is shaped like a C: its own stack (its body) sits inside the C,
+//! [`INDENT`] in from its left edge, under its top bar. Dragging a block
+//! takes it and every block under it in its stack, as in Scratch.
+
+use model::Block;
+
+/// The window's number for each block (and its palette position).
+pub(super) const WHEN_MACRO_RUNS: i32 = 0;
+pub(super) const FORWARD: i32 = 1;
+pub(super) const BACK: i32 = 2;
+pub(super) const BLACK_DISPLAY: i32 = 3;
+pub(super) const BLACK: i32 = 4;
+pub(super) const CLEAR_DISPLAY: i32 = 5;
+pub(super) const CLEAR: i32 = 6;
+pub(super) const WAIT: i32 = 7;
+pub(super) const REPEAT: i32 = 8;
+
+/// A block's height, without the tab under it.
+const BLOCK_HEIGHT: f32 = 48.0;
+/// A hat block's height, its dome included.
+const HAT_HEIGHT: f32 = 64.0;
+/// A "repeat" block's bottom bar, and the room an empty body takes.
+const REPEAT_FOOT: f32 = 24.0;
+const EMPTY_BODY: f32 = 24.0;
+/// How far a "repeat" block's body sits in from its left edge.
+pub(super) const INDENT: f32 = 16.0;
+/// How close (in canvas units) a dragged stack has to come to snap on.
+const SNAP_DISTANCE: f32 = 32.0;
+/// About how wide a block is, until the window says (it sizes blocks to
+/// their words).
+const BLOCK_WIDTH: f32 = 200.0;
+
+fn is_hat(kind: i32) -> bool {
+    kind == WHEN_MACRO_RUNS
+}
+
+/// What a block holds besides its kind: a count, a time or a display.
+#[derive(Debug, Clone, PartialEq)]
+enum Value {
+    None,
+    /// Slides or times.
+    Count(u32),
+    /// Tenths of a second.
+    Tenths(u32),
+    /// A display's label.
+    Display(String),
+}
+
+/// A block of `kind` as it comes out of the palette.
+fn default_value(kind: i32) -> Value {
+    match kind {
+        FORWARD | BACK => Value::Count(1),
+        REPEAT => Value::Count(3),
+        WAIT => Value::Tenths(10),
+        BLACK_DISPLAY | CLEAR_DISPLAY => Value::Display(String::new()),
+        _ => Value::None,
+    }
+}
+
+/// The most slides, times or seconds a block takes.
+const MOST_COUNT: u32 = 999;
+const MOST_TENTHS: u32 = 36_000;
+
+/// A column of blocks (block ids), its top-left corner at `x`, `y`.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Stack {
+    pub x: f32,
+    pub y: f32,
+    pub blocks: Vec<usize>,
+}
+
+/// A list of blocks: a stack on the canvas, or a "repeat" block's body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum List {
+    Stack(usize),
+    Body(usize),
+}
+
+/// Where a dragged stack would snap on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Snap {
+    /// Into `list` at position `at` (the blocks from there on move down
+    /// below the dropped ones): under a block, or at the top of a "repeat"
+    /// block's body.
+    Insert { list: List, at: usize },
+    /// On top of stack `stack`.
+    Before { stack: usize },
+}
+
+/// Copied blocks: columns of blocks, each at its top-left corner.
+pub(super) type CopiedBlocks = Vec<(f32, f32, Vec<Block>)>;
+
+/// Where a block is drawn, and what it shows.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Place {
+    pub kind: i32,
+    pub x: f32,
+    pub y: f32,
+    pub shown: bool,
+    pub dragged: bool,
+    pub selected: bool,
+    /// Its value as the block shows it ("" for none, or no display yet).
+    pub value: String,
+    /// A "repeat" block's body height (0 for others).
+    pub body_height: f32,
+}
+
+/// The blocks on the canvas.
+#[derive(Debug, Default)]
+pub(super) struct Canvas {
+    /// Each block's kind, value and body (for "repeat"), by id. Ids are
+    /// never reused: a deleted block keeps its place, so the window's rows
+    /// stay put while dragging.
+    kinds: Vec<i32>,
+    values: Vec<Value>,
+    bodies: Vec<Vec<usize>>,
+    deleted: Vec<bool>,
+    pub(super) stacks: Vec<Stack>,
+    /// The stacks being dragged. The first is the one grabbed: it snaps;
+    /// the others (the rest of the selection) keep their places beside it.
+    pub(super) dragging: Vec<Stack>,
+    /// Where the grabbed block is in the grabbed stack.
+    grab_offset: (f32, f32),
+    snap: Option<Snap>,
+    /// The selected blocks (ids).
+    pub(super) selected: Vec<usize>,
+    /// Each kind's width, as the window draws it from the palette;
+    /// [`BLOCK_WIDTH`] until the window says.
+    pub(super) widths: Vec<f32>,
+}
+
+impl Canvas {
+    /// A canvas showing `stacks` (a macro's blocks), with the block widths
+    /// the window measured (`widths`).
+    pub(super) fn from_stacks(stacks: &[model::BlockStack], widths: Vec<f32>) -> Self {
+        let mut canvas = Self {
+            widths,
+            ..Self::default()
+        };
+        for stack in stacks {
+            let blocks = stack
+                .blocks
+                .iter()
+                .map(|block| canvas.add_block(block))
+                .collect();
+            canvas.stacks.push(Stack {
+                x: stack.x as f32,
+                y: stack.y as f32,
+                blocks,
+            });
+        }
+        canvas
+    }
+
+    /// The blocks as a macro keeps them (not the ones being dragged).
+    pub(super) fn to_stacks(&self) -> Vec<model::BlockStack> {
+        self.stacks
+            .iter()
+            .map(|stack| model::BlockStack {
+                x: stack.x.round() as i32,
+                y: stack.y.round() as i32,
+                blocks: stack.blocks.iter().map(|id| self.to_block(*id)).collect(),
+            })
+            .collect()
+    }
+
+    /// A new block of `kind` (with its default value), on no stack yet.
+    fn add(&mut self, kind: i32) -> usize {
+        self.kinds.push(kind);
+        self.values.push(default_value(kind));
+        self.bodies.push(Vec::new());
+        self.deleted.push(false);
+        self.kinds.len() - 1
+    }
+
+    /// Adds `block` (and its body) as new blocks. Returns its id.
+    fn add_block(&mut self, block: &Block) -> usize {
+        let (kind, value) = match block {
+            Block::WhenMacroRuns => (WHEN_MACRO_RUNS, Value::None),
+            Block::Forward { slides } => (FORWARD, Value::Count(*slides)),
+            Block::Back { slides } => (BACK, Value::Count(*slides)),
+            Block::BlackDisplay { display } => (BLACK_DISPLAY, Value::Display(display.clone())),
+            Block::Black => (BLACK, Value::None),
+            Block::ClearDisplay { display } => (CLEAR_DISPLAY, Value::Display(display.clone())),
+            Block::Clear => (CLEAR, Value::None),
+            Block::Wait { tenths } => (WAIT, Value::Tenths(*tenths)),
+            Block::Repeat { times, .. } => (REPEAT, Value::Count(*times)),
+        };
+        let id = self.add(kind);
+        self.values[id] = value;
+        if let Block::Repeat { body, .. } = block {
+            self.bodies[id] = body.iter().map(|inner| self.add_block(inner)).collect();
+        }
+        id
+    }
+
+    /// Block `id` (and its body) as a macro keeps it.
+    fn to_block(&self, id: usize) -> Block {
+        let count = || match self.values[id] {
+            Value::Count(count) => count,
+            _ => 1,
+        };
+        let display = || match &self.values[id] {
+            Value::Display(display) => display.clone(),
+            _ => String::new(),
+        };
+        match self.kinds[id] {
+            FORWARD => Block::Forward { slides: count() },
+            BACK => Block::Back { slides: count() },
+            BLACK_DISPLAY => Block::BlackDisplay { display: display() },
+            BLACK => Block::Black,
+            CLEAR_DISPLAY => Block::ClearDisplay { display: display() },
+            CLEAR => Block::Clear,
+            WAIT => Block::Wait {
+                tenths: match self.values[id] {
+                    Value::Tenths(tenths) => tenths,
+                    _ => 10,
+                },
+            },
+            REPEAT => Block::Repeat {
+                times: count(),
+                body: self.bodies[id]
+                    .iter()
+                    .map(|inner| self.to_block(*inner))
+                    .collect(),
+            },
+            _ => Block::WhenMacroRuns,
+        }
+    }
+
+    /// How wide a block of `kind` is drawn.
+    fn width(&self, kind: i32) -> f32 {
+        usize::try_from(kind)
+            .ok()
+            .and_then(|index| self.widths.get(index).copied())
+            .filter(|width| *width > 0.0)
+            .unwrap_or(BLOCK_WIDTH)
+    }
+
+    /// Block `id`'s height (a "repeat" block's with its body).
+    fn height(&self, id: usize) -> f32 {
+        match self.kinds[id] {
+            WHEN_MACRO_RUNS => HAT_HEIGHT,
+            REPEAT => BLOCK_HEIGHT + self.body_height(id) + REPEAT_FOOT,
+            _ => BLOCK_HEIGHT,
+        }
+    }
+
+    /// The room a "repeat" block's body takes inside it.
+    fn body_height(&self, id: usize) -> f32 {
+        if self.bodies[id].is_empty() {
+            EMPTY_BODY
+        } else {
+            self.stack_height(&self.bodies[id])
+        }
+    }
+
+    fn stack_height(&self, blocks: &[usize]) -> f32 {
+        blocks.iter().map(|id| self.height(*id)).sum()
+    }
+
+    fn list(&self, list: List) -> &Vec<usize> {
+        match list {
+            List::Stack(index) => &self.stacks[index].blocks,
+            List::Body(id) => &self.bodies[id],
+        }
+    }
+
+    fn list_mut(&mut self, list: List) -> &mut Vec<usize> {
+        match list {
+            List::Stack(index) => &mut self.stacks[index].blocks,
+            List::Body(id) => &mut self.bodies[id],
+        }
+    }
+
+    /// Every list on the canvas (not being dragged): the stacks, then the
+    /// bodies of the "repeat" blocks in them, with where each starts.
+    fn lists(&self) -> Vec<(List, f32, f32)> {
+        let mut lists = Vec::new();
+        for (index, stack) in self.stacks.iter().enumerate() {
+            lists.push((List::Stack(index), stack.x, stack.y));
+            self.body_lists(&stack.blocks, stack.x, stack.y, &mut lists);
+        }
+        lists
+    }
+
+    fn body_lists(&self, blocks: &[usize], x: f32, mut y: f32, lists: &mut Vec<(List, f32, f32)>) {
+        for &id in blocks {
+            if self.kinds[id] == REPEAT {
+                let (body_x, body_y) = (x + INDENT, y + BLOCK_HEIGHT);
+                lists.push((List::Body(id), body_x, body_y));
+                self.body_lists(&self.bodies[id], body_x, body_y, lists);
+            }
+            y += self.height(id);
+        }
+    }
+
+    /// Where block `id` is: its list and position (not the dragged ones).
+    fn find(&self, id: usize) -> Option<(List, usize)> {
+        self.lists().into_iter().find_map(|(list, _, _)| {
+            self.list(list)
+                .iter()
+                .position(|block| *block == id)
+                .map(|position| (list, position))
+        })
+    }
+
+    /// Where every block (on the canvas and being dragged) is drawn: its
+    /// top-left corner, by id.
+    fn corners(&self) -> Vec<Option<(f32, f32, bool)>> {
+        let mut corners = vec![None; self.kinds.len()];
+        let stacks = self
+            .stacks
+            .iter()
+            .map(|stack| (stack, false))
+            .chain(self.dragging.iter().map(|stack| (stack, true)));
+        for (stack, dragged) in stacks {
+            self.place_column(&stack.blocks, stack.x, stack.y, dragged, &mut corners);
+        }
+        corners
+    }
+
+    fn place_column(
+        &self,
+        blocks: &[usize],
+        x: f32,
+        mut y: f32,
+        dragged: bool,
+        corners: &mut Vec<Option<(f32, f32, bool)>>,
+    ) {
+        for &id in blocks {
+            corners[id] = Some((x, y, dragged));
+            if self.kinds[id] == REPEAT {
+                self.place_column(
+                    &self.bodies[id],
+                    x + INDENT,
+                    y + BLOCK_HEIGHT,
+                    dragged,
+                    corners,
+                );
+            }
+            y += self.height(id);
+        }
+    }
+
+    /// Where every block is drawn, by id.
+    pub(super) fn places(&self) -> Vec<Place> {
+        self.corners()
+            .into_iter()
+            .enumerate()
+            .map(|(id, corner)| {
+                let (x, y, dragged) = corner.unwrap_or_default();
+                Place {
+                    kind: self.kinds[id],
+                    x,
+                    y,
+                    shown: corner.is_some() && !self.deleted[id],
+                    dragged,
+                    selected: self.selected.contains(&id),
+                    value: self.value_text(id),
+                    body_height: if self.kinds[id] == REPEAT {
+                        self.body_height(id)
+                    } else {
+                        0.0
+                    },
+                }
+            })
+            .collect()
+    }
+
+    /// Block `id`'s value as it shows it: "3", "0.5", a display's label, or
+    /// "" (no value, or no display chosen yet).
+    fn value_text(&self, id: usize) -> String {
+        match &self.values[id] {
+            Value::None => String::new(),
+            Value::Count(count) => count.to_string(),
+            Value::Tenths(tenths) => tenths_text(*tenths),
+            Value::Display(display) => display.clone(),
+        }
+    }
+
+    /// The width of `blocks` drawn as a column (the widest, "repeat"
+    /// bodies included).
+    fn column_width(&self, blocks: &[usize]) -> f32 {
+        blocks
+            .iter()
+            .map(|id| {
+                let own = self.width(self.kinds[*id]);
+                if self.kinds[*id] == REPEAT {
+                    own.max(INDENT + self.column_width(&self.bodies[*id]))
+                } else {
+                    own
+                }
+            })
+            .fold(0.0, f32::max)
+    }
+
+    /// The area the blocks cover (left, top, right, bottom), not counting
+    /// the ones being dragged; `None` with no blocks.
+    pub(super) fn bounds(&self) -> Option<(f32, f32, f32, f32)> {
+        self.stacks
+            .iter()
+            .filter(|stack| !stack.blocks.is_empty())
+            .map(|stack| {
+                (
+                    stack.x,
+                    stack.y,
+                    stack.x + self.column_width(&stack.blocks),
+                    stack.y + self.stack_height(&stack.blocks),
+                )
+            })
+            .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
+    }
+
+    /// A new block of `kind` from the palette, dragged with its top-left
+    /// corner at (`x`, `y`), and selected. Returns its id.
+    pub(super) fn start_new(&mut self, kind: i32, x: f32, y: f32) -> usize {
+        let id = self.add(kind);
+        self.dragging = vec![Stack {
+            x,
+            y,
+            blocks: vec![id],
+        }];
+        self.grab_offset = (0.0, 0.0);
+        self.selected = vec![id];
+        self.snap = self.find_snap();
+        id
+    }
+
+    /// Block `id` was pressed: with `add` (⌘ or Shift) it joins the
+    /// selection or leaves it; otherwise it is selected, unless it already
+    /// is (so a selection can be dragged by any of its blocks).
+    pub(super) fn press(&mut self, id: usize, add: bool) {
+        if add {
+            match self.selected.iter().position(|selected| *selected == id) {
+                Some(position) => {
+                    self.selected.remove(position);
+                }
+                None => self.selected.push(id),
+            }
+        } else if !self.selected.contains(&id) {
+            self.selected = vec![id];
+        }
+    }
+
+    /// Whether block `id` moves with a cut in `cuts` (list, position): it
+    /// is in one, or inside a "repeat" block that is.
+    fn covered(&self, id: usize, cuts: &[(List, usize)], skip: Option<usize>) -> bool {
+        let Some((list, position)) = self.find(id) else {
+            return false;
+        };
+        let cut_here = cuts
+            .iter()
+            .enumerate()
+            .any(|(index, (cut, from))| Some(index) != skip && *cut == list && position >= *from);
+        cut_here
+            || match list {
+                List::Body(owner) => self.covered(owner, cuts, None),
+                List::Stack(_) => false,
+            }
+    }
+
+    /// Starts dragging block `id`, with every block under it; if it is
+    /// selected, every selected block (and those under them) comes along.
+    pub(super) fn start_drag(&mut self, id: usize) -> bool {
+        let Some((home, position)) = self.find(id) else {
+            return false;
+        };
+        if !self.selected.contains(&id) {
+            self.selected = vec![id];
+        }
+        // In each list, its selected blocks from the highest one down (in
+        // the grabbed block's list, from it at the latest).
+        let mut cuts: Vec<(List, usize)> = Vec::new();
+        for (list, _, _) in self.lists() {
+            let blocks = self.list(list);
+            let first = blocks
+                .iter()
+                .position(|block| self.selected.contains(block));
+            let first = match (first, list == home) {
+                (Some(first), true) => Some(first.min(position)),
+                (None, true) => Some(position),
+                (first, false) => first,
+            };
+            if let Some(first) = first {
+                cuts.push((list, first));
+            }
+        }
+        // A cut inside a "repeat" block that moves anyway goes with it.
+        let kept: Vec<(List, usize)> = cuts
+            .iter()
+            .enumerate()
+            .filter(|(index, (list, from))| {
+                !self.covered(self.list(*list)[*from], &cuts, Some(*index))
+            })
+            .map(|(_, cut)| *cut)
+            .collect();
+        let corners = self.corners();
+        // The grabbed block moves with the cut that holds it (or holds the
+        // "repeat" block it is in): that cut goes first.
+        let grabbed_cut = kept
+            .iter()
+            .position(|cut| self.covered(id, std::slice::from_ref(cut), None))
+            .unwrap_or(0);
+        let mut chunks = Vec::new();
+        let mut ordered = kept.clone();
+        ordered.swap(0, grabbed_cut.min(kept.len().saturating_sub(1)));
+        for (list, from) in ordered {
+            let head = self.list(list)[from];
+            let (x, y, _) = corners[head].unwrap_or_default();
+            let blocks = self.list_mut(list).split_off(from);
+            chunks.push(Stack { x, y, blocks });
+        }
+        let Some(first) = chunks.first() else {
+            return false;
+        };
+        let (grab_x, grab_y, _) = corners[id].unwrap_or_default();
+        self.grab_offset = (grab_x - first.x, grab_y - first.y);
+        self.stacks.retain(|stack| !stack.blocks.is_empty());
+        self.dragging = chunks;
+        self.snap = self.find_snap();
+        true
+    }
+
+    /// The grabbed block's top-left corner moved to (`x`, `y`); the other
+    /// dragged blocks move with it.
+    pub(super) fn drag_to(&mut self, x: f32, y: f32) {
+        let Some(first) = self.dragging.first() else {
+            return;
+        };
+        let (dx, dy) = (
+            x - self.grab_offset.0 - first.x,
+            y - self.grab_offset.1 - first.y,
+        );
+        for stack in &mut self.dragging {
+            stack.x += dx;
+            stack.y += dy;
+        }
+        self.snap = self.find_snap();
+    }
+
+    /// The drag ended: the grabbed blocks snap on where shown (or stay
+    /// where they are), and so do the others; or all are deleted (dropped
+    /// on the palette, `delete`).
+    pub(super) fn drop(&mut self, delete: bool) {
+        let dragged = std::mem::take(&mut self.dragging);
+        let snap = self.snap.take();
+        if delete {
+            for stack in &dragged {
+                for &id in &stack.blocks {
+                    self.delete_tree(id);
+                }
+            }
+            self.selected.retain(|id| !self.deleted[*id]);
+            return;
+        }
+        let mut dragged = dragged.into_iter();
+        let Some(grabbed) = dragged.next() else {
+            return;
+        };
+        match snap {
+            None => self.stacks.push(grabbed),
+            Some(Snap::Insert { list, at }) => {
+                let target = self.list_mut(list);
+                let at = at.min(target.len());
+                target.splice(at..at, grabbed.blocks);
+            }
+            Some(Snap::Before { stack }) => {
+                let chunk_height = self.stack_height(&grabbed.blocks);
+                let target = &mut self.stacks[stack];
+                target.y -= chunk_height;
+                let below = std::mem::take(&mut target.blocks);
+                target.blocks = grabbed.blocks;
+                target.blocks.extend(below);
+            }
+        }
+        self.stacks.extend(dragged);
+    }
+
+    /// Marks block `id` and everything inside it deleted.
+    fn delete_tree(&mut self, id: usize) {
+        self.deleted[id] = true;
+        for inner in self.bodies[id].clone() {
+            self.delete_tree(inner);
+        }
+    }
+
+    /// Selects the blocks the box from (`x1`, `y1`) to (`x2`, `y2`)
+    /// touches; with `add`, as well as the ones already selected.
+    pub(super) fn select_in(&mut self, (x1, y1): (f32, f32), (x2, y2): (f32, f32), add: bool) {
+        let (left, right) = (x1.min(x2), x1.max(x2));
+        let (top, bottom) = (y1.min(y2), y1.max(y2));
+        if !add {
+            self.selected.clear();
+        }
+        for (id, corner) in self.corners().into_iter().enumerate() {
+            let Some((x, y, false)) = corner else {
+                continue;
+            };
+            // A "repeat" block counts by its bars, not the body inside.
+            let width = self.width(self.kinds[id]);
+            let height = if self.kinds[id] == REPEAT {
+                BLOCK_HEIGHT
+            } else {
+                self.height(id)
+            };
+            let touches = x <= right && x + width >= left && y <= bottom && y + height >= top;
+            if touches && !self.deleted[id] && !self.selected.contains(&id) {
+                self.selected.push(id);
+            }
+        }
+    }
+
+    /// Deletes the selected blocks (a "repeat" block with what is inside
+    /// it): the blocks under one close the gap, as in Scratch. Returns
+    /// whether any were.
+    pub(super) fn delete_selected(&mut self) -> bool {
+        if self.selected.is_empty() {
+            return false;
+        }
+        for id in std::mem::take(&mut self.selected) {
+            if let Some((list, position)) = self.find(id) {
+                self.list_mut(list).remove(position);
+            }
+            self.delete_tree(id);
+        }
+        self.stacks.retain(|stack| !stack.blocks.is_empty());
+        true
+    }
+
+    /// The selected blocks, to paste later: in each list, its selected
+    /// blocks (with what is inside them), in order, as a column where the
+    /// first of them is. Blocks inside a selected "repeat" block come with
+    /// it.
+    pub(super) fn copy_selected(&self) -> CopiedBlocks {
+        let corners = self.corners();
+        let mut copied = Vec::new();
+        for (list, _, _) in self.lists() {
+            if let List::Body(owner) = list
+                && self.inside_selected(owner)
+            {
+                continue;
+            }
+            let chosen: Vec<usize> = self
+                .list(list)
+                .iter()
+                .copied()
+                .filter(|id| self.selected.contains(id))
+                .collect();
+            if let Some(&first) = chosen.first() {
+                let (x, y, _) = corners[first].unwrap_or_default();
+                copied.push((x, y, chosen.iter().map(|id| self.to_block(*id)).collect()));
+            }
+        }
+        copied
+    }
+
+    /// Whether block `id` is selected or inside a selected "repeat" block.
+    fn inside_selected(&self, id: usize) -> bool {
+        self.selected.contains(&id)
+            || matches!(self.find(id), Some((List::Body(owner), _)) if self.inside_selected(owner))
+    }
+
+    /// Puts copies of `copied` on the canvas, `offset` canvas units right
+    /// of and below where they were, and selects them.
+    pub(super) fn paste(&mut self, copied: &CopiedBlocks, offset: f32) {
+        self.selected.clear();
+        for (x, y, blocks) in copied {
+            let ids: Vec<usize> = blocks.iter().map(|block| self.add_block(block)).collect();
+            self.selected.extend(&ids);
+            self.stacks.push(Stack {
+                x: x + offset,
+                y: y + offset,
+                blocks: ids,
+            });
+        }
+    }
+
+    /// A value typed into block `id`: a number of slides or times (1 to
+    /// 999), or seconds to one decimal (0.1 to 3600). Something that isn't
+    /// a number keeps the old value. Returns whether it changed.
+    pub(super) fn set_value(&mut self, id: usize, text: &str) -> bool {
+        let Some(old) = self.values.get(id).cloned() else {
+            return false;
+        };
+        let new = match old {
+            Value::Count(_) => match text.trim().parse::<f64>() {
+                Ok(number) if number.is_finite() => {
+                    Value::Count((number.round() as i64).clamp(1, i64::from(MOST_COUNT)) as u32)
+                }
+                _ => old.clone(),
+            },
+            Value::Tenths(_) => match text.trim().parse::<f64>() {
+                Ok(seconds) if seconds.is_finite() => Value::Tenths(
+                    ((seconds * 10.0).round() as i64).clamp(1, i64::from(MOST_TENTHS)) as u32,
+                ),
+                _ => old.clone(),
+            },
+            Value::None | Value::Display(_) => old.clone(),
+        };
+        self.values[id] = new.clone();
+        new != old
+    }
+
+    /// Display `display` was chosen in block `id`. Returns whether it
+    /// changed.
+    pub(super) fn set_display(&mut self, id: usize, display: &str) -> bool {
+        match self.values.get_mut(id) {
+            Some(Value::Display(old)) if old != display => {
+                *old = display.to_string();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Where the grabbed blocks would snap on, as their first block drawn
+    /// there: its kind and top-left corner.
+    pub(super) fn ghost(&self) -> Option<(i32, f32, f32)> {
+        let grabbed = self.dragging.first()?;
+        let first = self.kinds[*grabbed.blocks.first()?];
+        let (x, y) = match self.snap? {
+            Snap::Insert { list, at } => {
+                let (_, x, y) = self
+                    .lists()
+                    .into_iter()
+                    .find(|(known, _, _)| *known == list)?;
+                (x, y + self.stack_height(&self.list(list)[..at]))
+            }
+            Snap::Before { stack } => {
+                let target = &self.stacks[stack];
+                (target.x, target.y - self.stack_height(&grabbed.blocks))
+            }
+        };
+        Some((first, x, y))
+    }
+
+    /// The nearest place the grabbed blocks can snap on: under any block,
+    /// or at the top of a "repeat" block's body (unless they start with a
+    /// hat block); or on top of a stack (unless it starts with one).
+    fn find_snap(&self) -> Option<Snap> {
+        let grabbed = self.dragging.first()?;
+        let first = self.kinds[*grabbed.blocks.first()?];
+        let dragged_height = self.stack_height(&grabbed.blocks);
+        let distance = |x: f32, y: f32| ((grabbed.x - x).powi(2) + (grabbed.y - y).powi(2)).sqrt();
+        let mut best: Option<(f32, Snap)> = None;
+        let mut consider = |gap: f32, snap: Snap| {
+            if gap <= SNAP_DISTANCE && best.is_none_or(|(nearest, _)| gap < nearest) {
+                best = Some((gap, snap));
+            }
+        };
+        for (list, x, y) in self.lists() {
+            let blocks = self.list(list);
+            if !is_hat(first) {
+                if matches!(list, List::Body(_)) {
+                    consider(distance(x, y), Snap::Insert { list, at: 0 });
+                }
+                let mut bottom = y;
+                for (position, &block) in blocks.iter().enumerate() {
+                    bottom += self.height(block);
+                    consider(
+                        distance(x, bottom),
+                        Snap::Insert {
+                            list,
+                            at: position + 1,
+                        },
+                    );
+                }
+            }
+            if let List::Stack(stack) = list
+                && blocks.first().is_some_and(|top| !is_hat(self.kinds[*top]))
+            {
+                consider(distance(x, y - dragged_height), Snap::Before { stack });
+            }
+        }
+        best.map(|(_, snap)| snap)
+    }
+}
+
+/// Tenths of a second as a block shows them: "1", "0.5", "2.5".
+fn tenths_text(tenths: u32) -> String {
+    if tenths.is_multiple_of(10) {
+        (tenths / 10).to_string()
+    } else {
+        format!("{}.{}", tenths / 10, tenths % 10)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A canvas with one stack: "When this macro runs", then "forward 1
+    /// slides", at (100, 100).
+    fn canvas() -> Canvas {
+        let mut canvas = Canvas::default();
+        canvas.start_new(WHEN_MACRO_RUNS, 100.0, 100.0);
+        canvas.drop(false);
+        canvas.start_new(FORWARD, 103.0, 166.0);
+        canvas.drop(false);
+        canvas
+    }
+
+    #[test]
+    fn a_block_dropped_under_another_snaps_on() {
+        let canvas = canvas();
+        assert_eq!(canvas.stacks.len(), 1, "snapped into one stack");
+        assert_eq!(canvas.stacks[0].blocks, vec![0, 1]);
+        let places = canvas.places();
+        assert_eq!((places[1].x, places[1].y), (100.0, 164.0), "under the hat");
+        assert_eq!(places[1].value, "1");
+    }
+
+    #[test]
+    fn far_away_a_block_starts_its_own_stack() {
+        let mut canvas = canvas();
+        canvas.start_new(CLEAR, 500.0, 500.0);
+        canvas.drop(false);
+        assert_eq!(canvas.stacks.len(), 2);
+    }
+
+    #[test]
+    fn dragging_a_block_takes_the_ones_under_it() {
+        let mut canvas = canvas();
+        canvas.start_new(CLEAR, 100.0, 212.0);
+        canvas.drop(false);
+        assert_eq!(canvas.stacks[0].blocks, vec![0, 1, 2]);
+        assert!(canvas.start_drag(1));
+        canvas.drag_to(600.0, 600.0);
+        canvas.drop(false);
+        assert_eq!(canvas.stacks[0].blocks, vec![0]);
+        assert_eq!(canvas.stacks[1].blocks, vec![1, 2]);
+        assert_eq!((canvas.stacks[1].x, canvas.stacks[1].y), (600.0, 600.0));
+    }
+
+    #[test]
+    fn hat_blocks_stay_on_top() {
+        let mut canvas = canvas();
+        canvas.start_new(WHEN_MACRO_RUNS, 100.0, 212.0);
+        assert!(canvas.ghost().is_none());
+        canvas.drop(false);
+        assert_eq!(canvas.stacks.len(), 2);
+        canvas.start_new(CLEAR, 100.0, 52.0);
+        assert!(canvas.ghost().is_none());
+    }
+
+    #[test]
+    fn a_block_snaps_on_top_of_a_stack() {
+        let mut canvas = Canvas::default();
+        canvas.start_new(CLEAR, 300.0, 300.0);
+        canvas.drop(false);
+        canvas.start_new(FORWARD, 302.0, 250.0);
+        canvas.drop(false);
+        assert_eq!(canvas.stacks[0].blocks, vec![1, 0]);
+        assert_eq!(canvas.stacks[0].y, 252.0, "the stack grows upward");
+    }
+
+    #[test]
+    fn blocks_go_inside_a_repeat_block_and_it_grows() {
+        let mut canvas = canvas();
+        // "repeat" under "forward": at (100, 212).
+        canvas.start_new(REPEAT, 100.0, 212.0);
+        canvas.drop(false);
+        assert_eq!(canvas.places()[2].body_height, EMPTY_BODY);
+        // A block at the top of its body: 16 in, under its top bar.
+        canvas.start_new(BLACK, 117.0, 261.0);
+        assert!(canvas.ghost().is_some());
+        canvas.drop(false);
+        assert_eq!(canvas.bodies[2], vec![3]);
+        let places = canvas.places();
+        assert_eq!((places[3].x, places[3].y), (116.0, 260.0));
+        assert_eq!(
+            places[2].body_height, BLOCK_HEIGHT,
+            "it grew around the block"
+        );
+        // A block under the "repeat" goes below its foot.
+        canvas.start_new(CLEAR, 100.0, 212.0 + 48.0 + 48.0 + 24.0);
+        canvas.drop(false);
+        assert_eq!(canvas.stacks[0].blocks, vec![0, 1, 2, 4]);
+        // Moving the "repeat" takes what is inside it.
+        assert!(canvas.start_drag(2));
+        canvas.drag_to(700.0, 700.0);
+        canvas.drop(false);
+        let places = canvas.places();
+        assert_eq!((places[3].x, places[3].y), (716.0, 748.0));
+        // Saved and read back, with the body.
+        let saved = canvas.to_stacks();
+        assert_eq!(
+            saved[1].blocks,
+            vec![
+                Block::Repeat {
+                    times: 3,
+                    body: vec![Block::Black]
+                },
+                Block::Clear
+            ]
+        );
+        assert_eq!(Canvas::from_stacks(&saved, Vec::new()).to_stacks(), saved);
+    }
+
+    #[test]
+    fn values_are_kept_within_their_limits() {
+        let mut canvas = Canvas::default();
+        let forward = canvas.add(FORWARD);
+        let wait = canvas.add(WAIT);
+        let black = canvas.add(BLACK_DISPLAY);
+        assert!(canvas.set_value(forward, "4"));
+        assert_eq!(canvas.value_text(forward), "4");
+        canvas.set_value(forward, "0");
+        assert_eq!(canvas.value_text(forward), "1", "at least one slide");
+        assert!(!canvas.set_value(forward, "lots"), "not a number: kept");
+        assert_eq!(canvas.value_text(wait), "1", "a second to start with");
+        canvas.set_value(wait, "2.54");
+        assert_eq!(canvas.value_text(wait), "2.5", "to a tenth");
+        canvas.set_value(wait, "0");
+        assert_eq!(canvas.value_text(wait), "0.1");
+        assert!(canvas.set_display(black, "SHARP DLP PJ"));
+        assert_eq!(
+            canvas.to_block(black),
+            Block::BlackDisplay {
+                display: "SHARP DLP PJ".into()
+            }
+        );
+    }
+
+    #[test]
+    fn selected_blocks_move_together() {
+        let mut canvas = canvas();
+        canvas.start_new(CLEAR, 500.0, 500.0);
+        canvas.drop(false);
+        canvas.press(1, false);
+        canvas.press(2, true);
+        assert!(canvas.start_drag(2));
+        canvas.drag_to(600.0, 700.0);
+        canvas.drop(false);
+        assert_eq!(canvas.stacks[0].blocks, vec![0], "the hat stays");
+        let places = canvas.places();
+        assert_eq!(
+            (places[2].x, places[2].y),
+            (600.0, 700.0),
+            "the grabbed one"
+        );
+        assert_eq!((places[1].x, places[1].y), (200.0, 364.0), "moved as far");
+    }
+
+    #[test]
+    fn a_box_selects_the_blocks_it_touches() {
+        let mut canvas = canvas();
+        canvas.widths = vec![180.0, 100.0];
+        canvas.select_in((150.0, 180.0), (190.0, 190.0), false);
+        assert_eq!(canvas.selected, vec![1]);
+        canvas.select_in((250.0, 120.0), (260.0, 200.0), false);
+        assert_eq!(canvas.selected, vec![0]);
+        canvas.select_in((0.0, 0.0), (1000.0, 1000.0), true);
+        assert_eq!(canvas.selected, vec![0, 1]);
+    }
+
+    #[test]
+    fn deleting_a_block_closes_the_gap() {
+        let mut canvas = canvas();
+        canvas.start_new(CLEAR, 100.0, 212.0);
+        canvas.drop(false);
+        canvas.press(1, false);
+        assert!(canvas.delete_selected());
+        assert_eq!(canvas.stacks[0].blocks, vec![0, 2]);
+        assert_eq!(canvas.places()[2].y, 164.0, "moved up");
+    }
+
+    #[test]
+    fn copied_blocks_paste_beside_the_originals() {
+        let mut canvas = canvas();
+        canvas.press(0, false);
+        canvas.press(1, true);
+        let copied = canvas.copy_selected();
+        assert_eq!(
+            copied,
+            vec![(
+                100.0,
+                100.0,
+                vec![Block::WhenMacroRuns, Block::Forward { slides: 1 }]
+            )]
+        );
+        canvas.paste(&copied, 24.0);
+        assert_eq!((canvas.stacks[1].x, canvas.stacks[1].y), (124.0, 124.0));
+        assert_eq!(canvas.selected, vec![2, 3], "the copies are selected");
+    }
+
+    #[test]
+    fn dropped_on_the_palette_blocks_are_deleted() {
+        let mut canvas = canvas();
+        assert!(canvas.start_drag(0));
+        canvas.drop(true);
+        assert!(canvas.stacks.is_empty());
+        assert!(canvas.places().iter().all(|place| !place.shown));
+    }
+
+    #[test]
+    fn the_area_the_blocks_cover() {
+        let mut canvas = canvas();
+        canvas.start_new(CLEAR, 500.0, 500.0);
+        canvas.drop(false);
+        assert_eq!(canvas.bounds(), Some((100.0, 100.0, 700.0, 548.0)));
+        assert_eq!(Canvas::default().bounds(), None);
+    }
+
+    #[test]
+    fn seconds_show_to_a_tenth() {
+        assert_eq!(tenths_text(10), "1");
+        assert_eq!(tenths_text(5), "0.5");
+        assert_eq!(tenths_text(25), "2.5");
+    }
+}

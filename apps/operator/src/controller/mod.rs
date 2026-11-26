@@ -1147,6 +1147,8 @@ impl Controller {
         // display, blue ("Output disconnected") when it shows on none.
         ui.set_outputs_showing(self.displays.iter().any(|display| display.has_output));
         ui.set_available_displays(ModelRc::new(VecModel::from(available)));
+        // The display blocks offer the added displays (ADR-0068).
+        self.show_macro_displays();
 
         // A display on trial opens the confirmation dialog; when the trial
         // ends (kept, reverted or timed out), the dialog closes.

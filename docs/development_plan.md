@@ -491,6 +491,11 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
    - **+** asks for a new macro's name and symbol (24 drawn icons); right-click → Change Symbol… changes it.
    - Right-click → Pin This Macro shows it in the Show tab's Macros area: a grid of buttons or a list (Settings → Configuration → Macros; grid by default). With none pinned, **Add a Macro** opens the Macros tab.
    - Database schema 18. Pinned macros don't run yet.
+5. **Running macros** — built (ADR-0068), being tried by the owner:
+   - Clicking a pinned macro runs it. It lights up violet while it runs and can't be started again until it is done.
+   - The blocks: When this macro runs; forward X slides; back X slides; black screen (on display X); clear screen (on display X); Wait X seconds; repeat X times (holding blocks inside it). Each has a tooltip.
+   - Values are typed into blocks, and displays chosen from a menu. Control is now Logic.
+   - Protocol 24 (black on one display), database schema 19 (old sample blocks cleared).
 
 **Done when**
 - [ ] Criteria agreed with the owner at the start of the phase

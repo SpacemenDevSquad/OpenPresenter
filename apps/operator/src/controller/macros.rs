@@ -1,532 +1,45 @@
-//! The Macros tab (Phase 11, ADR-0064, ADR-0065): the macro list and the
-//! block canvas.
+//! The Macros tab (Phase 11, ADR-0064 to ADR-0068): the macro list, the
+//! block canvas, and running macros.
 //!
-//! Macros are made of blocks snapped together, as in Scratch: blocks are
-//! dragged from the palette onto a grid, moved, snapped into stacks and
-//! pulled apart, and dropped back on the palette to delete them. The
-//! blocks are samples that only look like what they will do: nothing runs
-//! yet. Each macro is kept in the library database with its blocks, saved
-//! whenever a drag ends.
-//!
-//! Positions are in canvas units (the grid's, before zooming). A stack is
-//! a column of blocks: each block's top sits on the one above. Dragging a
-//! block takes it and every block under it, as in Scratch.
+//! Macros are made of blocks snapped together, as in Scratch (the canvas's
+//! rules are in [`canvas`]). Each macro is kept in the library database
+//! with its blocks, saved whenever they change. Clicking a pinned macro in
+//! the Show tab runs it ([`run`]): every stack that starts with "When this
+//! macro runs" runs at once, step by step, waiting where a "Wait" block
+//! says to. A running macro is lit, and can't be started again until it is
+//! done.
+
+mod canvas;
+mod run;
 
 use super::Controller;
 use super::library::Pending;
 use crate::ui::{MacroBlock, MacroEntry, Macros};
+use canvas::{Canvas, CopiedBlocks};
 use database::MacroId;
-use model::{Block, BlockStack, Macro, MacroSymbol};
-use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use model::{Macro, MacroSymbol};
+use protocol::Command;
+use run::{Action, Runner};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
-/// The sample blocks (the window names and colors them the same way).
-/// "When this macro runs" starts a macro: a hat block, always on top.
-pub(super) const WHEN_MACRO_RUNS: i32 = 0;
-
-/// A block's height, without the tab under it.
-const BLOCK_HEIGHT: f32 = 48.0;
-/// A hat block's height, its dome included.
-const HAT_HEIGHT: f32 = 64.0;
-/// How close (in canvas units) a dragged stack has to come to snap on.
-const SNAP_DISTANCE: f32 = 32.0;
-/// About how wide a block is, for the area the view may pan over (the
-/// window sizes blocks to their words).
-const BLOCK_WIDTH: f32 = 200.0;
 /// How far (canvas units) pasted blocks go from the copied ones.
 const PASTE_OFFSET: f32 = 24.0;
 /// A new macro's name.
 const NEW_NAME: &str = "Untitled Macro";
+/// The shortest time a clicked macro stays lit, so even one that is done
+/// at once visibly flashes (and a double click can't run it twice).
+const SHORTEST_LIGHT: Duration = Duration::from_millis(400);
 
-/// The number the window uses for `block` (its place in [`Block::ALL`]).
-fn kind_of(block: Block) -> i32 {
-    Block::ALL
-        .iter()
-        .position(|known| *known == block)
-        .map_or(0, |index| index as i32)
-}
-
-/// The block the window's number `kind` stands for.
-fn block_of(kind: i32) -> Block {
-    usize::try_from(kind)
-        .ok()
-        .and_then(|index| Block::ALL.get(index).copied())
-        .unwrap_or(Block::WhenMacroRuns)
-}
-
-fn is_hat(kind: i32) -> bool {
-    kind == WHEN_MACRO_RUNS
-}
-
-fn height(kind: i32) -> f32 {
-    if is_hat(kind) {
-        HAT_HEIGHT
-    } else {
-        BLOCK_HEIGHT
-    }
-}
-
-/// A column of blocks (block ids), its top-left corner at `x`, `y`.
-#[derive(Debug, Clone, PartialEq)]
-struct Stack {
-    x: f32,
-    y: f32,
-    blocks: Vec<usize>,
-}
-
-/// Where a dragged stack would snap on.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Snap {
-    /// Under block `position` of stack `stack` (the blocks under it move
-    /// down below the dropped ones).
-    After { stack: usize, position: usize },
-    /// On top of stack `stack`.
-    Before { stack: usize },
-}
-
-/// The blocks on the canvas.
-#[derive(Debug, Default)]
-pub(super) struct Canvas {
-    /// Each block's kind, by id. Ids are never reused: a deleted block
-    /// keeps its place, so the window's rows stay put while dragging.
-    kinds: Vec<i32>,
-    deleted: Vec<bool>,
-    stacks: Vec<Stack>,
-    /// The stacks being dragged. The first is the one grabbed: it snaps;
-    /// the others (the rest of the selection) keep their places beside it.
-    dragging: Vec<Stack>,
-    /// How far the grabbed block is below the top of the grabbed stack.
-    grab_offset: f32,
-    snap: Option<Snap>,
-    /// The selected blocks (ids).
-    selected: Vec<usize>,
-    /// Each kind's width, as the window draws it (sized to its words);
-    /// [`BLOCK_WIDTH`] until the window says.
-    widths: Vec<f32>,
-}
-
-/// Copied blocks: each stack's selected blocks, as a column at its
-/// top-left corner.
-pub(super) type CopiedBlocks = Vec<(f32, f32, Vec<i32>)>;
-
-/// Where a block is drawn.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Place {
-    pub kind: i32,
-    pub x: f32,
-    pub y: f32,
-    pub shown: bool,
-    pub dragged: bool,
-    pub selected: bool,
-}
-
-impl Canvas {
-    /// A canvas showing `stacks` (a macro's blocks), with the block widths
-    /// the window measured (`widths`).
-    fn from_stacks(stacks: &[BlockStack], widths: Vec<f32>) -> Self {
-        let mut canvas = Self {
-            widths,
-            ..Self::default()
-        };
-        for stack in stacks {
-            let blocks = stack
-                .blocks
-                .iter()
-                .map(|block| canvas.add(kind_of(*block)))
-                .collect();
-            canvas.stacks.push(Stack {
-                x: stack.x as f32,
-                y: stack.y as f32,
-                blocks,
-            });
-        }
-        canvas
-    }
-
-    /// The blocks as a macro keeps them (not the ones being dragged).
-    fn to_stacks(&self) -> Vec<BlockStack> {
-        self.stacks
-            .iter()
-            .map(|stack| BlockStack {
-                x: stack.x.round() as i32,
-                y: stack.y.round() as i32,
-                blocks: stack
-                    .blocks
-                    .iter()
-                    .map(|id| block_of(self.kinds[*id]))
-                    .collect(),
-            })
-            .collect()
-    }
-
-    /// A new block of `kind`, on no stack yet. Returns its id.
-    fn add(&mut self, kind: i32) -> usize {
-        self.kinds.push(kind);
-        self.deleted.push(false);
-        self.kinds.len() - 1
-    }
-
-    /// How wide a block of `kind` is drawn.
-    fn width(&self, kind: i32) -> f32 {
-        usize::try_from(kind)
-            .ok()
-            .and_then(|index| self.widths.get(index).copied())
-            .filter(|width| *width > 0.0)
-            .unwrap_or(BLOCK_WIDTH)
-    }
-
-    /// The area stack `stack` covers (left, top, right, bottom).
-    fn stack_box(&self, stack: &Stack) -> (f32, f32, f32, f32) {
-        let widest = stack
-            .blocks
-            .iter()
-            .map(|id| self.width(self.kinds[*id]))
-            .fold(0.0, f32::max);
-        (
-            stack.x,
-            stack.y,
-            stack.x + widest,
-            stack.y + self.stack_height(&stack.blocks),
-        )
-    }
-
-    /// The area the blocks cover (left, top, right, bottom), not counting
-    /// the ones being dragged; `None` with no blocks.
-    fn bounds(&self) -> Option<(f32, f32, f32, f32)> {
-        self.stacks
-            .iter()
-            .filter(|stack| !stack.blocks.is_empty())
-            .map(|stack| self.stack_box(stack))
-            .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
-    }
-
-    /// A new block of `kind` from the palette, dragged with its top-left
-    /// corner at (`x`, `y`), and selected. Returns its id.
-    fn start_new(&mut self, kind: i32, x: f32, y: f32) -> usize {
-        let id = self.add(kind);
-        self.dragging = vec![Stack {
-            x,
-            y,
-            blocks: vec![id],
-        }];
-        self.grab_offset = 0.0;
-        self.selected = vec![id];
-        self.snap = self.find_snap();
-        id
-    }
-
-    /// Block `id` was pressed: with `add` (⌘ or Shift) it joins the
-    /// selection or leaves it; otherwise it is selected, unless it already
-    /// is (so a selection can be dragged by any of its blocks).
-    fn press(&mut self, id: usize, add: bool) {
-        if add {
-            match self.selected.iter().position(|selected| *selected == id) {
-                Some(position) => {
-                    self.selected.remove(position);
-                }
-                None => self.selected.push(id),
-            }
-        } else if !self.selected.contains(&id) {
-            self.selected = vec![id];
-        }
-    }
-
-    /// Starts dragging block `id`, with every block under it; if it is
-    /// selected, every selected block (and those under them) comes along.
-    fn start_drag(&mut self, id: usize) -> bool {
-        let Some((home, position)) = self.find(id) else {
-            return false;
-        };
-        if !self.selected.contains(&id) {
-            self.selected = vec![id];
-        }
-        // From each stack, the selected blocks' column from the highest
-        // one down; the grabbed stack's column comes first.
-        let mut cuts: Vec<(usize, usize)> = Vec::new();
-        for (index, stack) in self.stacks.iter().enumerate() {
-            let first = stack
-                .blocks
-                .iter()
-                .position(|block| self.selected.contains(block));
-            if let Some(first) = first {
-                let first = if index == home {
-                    first.min(position)
-                } else {
-                    first
-                };
-                cuts.push((index, first));
-            }
-        }
-        cuts.sort_by_key(|(index, _)| *index != home);
-        let mut chunks = Vec::new();
-        for &(index, first) in &cuts {
-            let source = &mut self.stacks[index];
-            let above: f32 = source.blocks[..first]
-                .iter()
-                .map(|block| height(self.kinds[*block]))
-                .sum();
-            let blocks = source.blocks.split_off(first);
-            chunks.push(Stack {
-                x: source.x,
-                y: source.y + above,
-                blocks,
-            });
-        }
-        self.grab_offset = chunks
-            .first()
-            .map(|chunk| {
-                let at = chunk
-                    .blocks
-                    .iter()
-                    .position(|block| *block == id)
-                    .unwrap_or(0);
-                self.stack_height(&chunk.blocks[..at])
-            })
-            .unwrap_or(0.0);
-        self.stacks.retain(|stack| !stack.blocks.is_empty());
-        self.dragging = chunks;
-        self.snap = self.find_snap();
-        true
-    }
-
-    /// The grabbed block's top-left corner moved to (`x`, `y`); the other
-    /// dragged blocks move with it.
-    fn drag_to(&mut self, x: f32, y: f32) {
-        let Some(first) = self.dragging.first() else {
-            return;
-        };
-        let (dx, dy) = (x - first.x, y - self.grab_offset - first.y);
-        for stack in &mut self.dragging {
-            stack.x += dx;
-            stack.y += dy;
-        }
-        self.snap = self.find_snap();
-    }
-
-    /// The drag ended: the grabbed blocks snap on where shown (or stay
-    /// where they are), and so do the others; or all are deleted (dropped
-    /// on the palette, `delete`).
-    fn drop(&mut self, delete: bool) {
-        let dragged = std::mem::take(&mut self.dragging);
-        let snap = self.snap.take();
-        if delete {
-            for id in dragged.iter().flat_map(|stack| &stack.blocks) {
-                self.deleted[*id] = true;
-            }
-            self.selected.retain(|id| !self.deleted[*id]);
-            return;
-        }
-        let mut dragged = dragged.into_iter();
-        let Some(grabbed) = dragged.next() else {
-            return;
-        };
-        match snap {
-            None => self.stacks.push(grabbed),
-            Some(Snap::After { stack, position }) => {
-                let target = &mut self.stacks[stack].blocks;
-                let rest = target.split_off(position + 1);
-                target.extend(grabbed.blocks);
-                target.extend(rest);
-            }
-            Some(Snap::Before { stack }) => {
-                let chunk_height = self.stack_height(&grabbed.blocks);
-                let target = &mut self.stacks[stack];
-                target.y -= chunk_height;
-                let below = std::mem::take(&mut target.blocks);
-                target.blocks = grabbed.blocks;
-                target.blocks.extend(below);
-            }
-        }
-        self.stacks.extend(dragged);
-    }
-
-    /// Selects the blocks the box from (`x1`, `y1`) to (`x2`, `y2`)
-    /// touches; with `add`, as well as the ones already selected.
-    fn select_in(&mut self, (x1, y1): (f32, f32), (x2, y2): (f32, f32), add: bool) {
-        let (left, right) = (x1.min(x2), x1.max(x2));
-        let (top, bottom) = (y1.min(y2), y1.max(y2));
-        if !add {
-            self.selected.clear();
-        }
-        for stack in &self.stacks {
-            let mut y = stack.y;
-            for &id in &stack.blocks {
-                let block_height = height(self.kinds[id]);
-                let touches = stack.x <= right
-                    && stack.x + self.width(self.kinds[id]) >= left
-                    && y <= bottom
-                    && y + block_height >= top;
-                if touches && !self.selected.contains(&id) {
-                    self.selected.push(id);
-                }
-                y += block_height;
-            }
-        }
-    }
-
-    /// Deletes the selected blocks: the blocks under one close the gap,
-    /// as in Scratch. Returns whether any were.
-    fn delete_selected(&mut self) -> bool {
-        if self.selected.is_empty() {
-            return false;
-        }
-        for id in std::mem::take(&mut self.selected) {
-            self.deleted[id] = true;
-        }
-        for stack in &mut self.stacks {
-            stack.blocks.retain(|id| !self.deleted[*id]);
-        }
-        self.stacks.retain(|stack| !stack.blocks.is_empty());
-        true
-    }
-
-    /// The selected blocks, to paste later: each stack's selected blocks,
-    /// in order, as a column where the first of them is.
-    fn copy_selected(&self) -> CopiedBlocks {
-        let mut copied = Vec::new();
-        for stack in &self.stacks {
-            let mut y = stack.y;
-            let mut column: Option<(f32, Vec<i32>)> = None;
-            for &id in &stack.blocks {
-                if self.selected.contains(&id) {
-                    column.get_or_insert((y, Vec::new())).1.push(self.kinds[id]);
-                }
-                y += height(self.kinds[id]);
-            }
-            if let Some((top, kinds)) = column {
-                copied.push((stack.x, top, kinds));
-            }
-        }
-        copied
-    }
-
-    /// Puts copies of `copied` on the canvas, `offset` canvas units right
-    /// of and below where they were, and selects them.
-    fn paste(&mut self, copied: &CopiedBlocks, offset: f32) {
-        self.selected.clear();
-        for (x, y, kinds) in copied {
-            let blocks: Vec<usize> = kinds.iter().map(|kind| self.add(*kind)).collect();
-            self.selected.extend(&blocks);
-            self.stacks.push(Stack {
-                x: x + offset,
-                y: y + offset,
-                blocks,
-            });
-        }
-    }
-
-    /// Where the grabbed blocks would snap on, as their first block drawn
-    /// there: its kind and top-left corner.
-    fn ghost(&self) -> Option<(i32, f32, f32)> {
-        let grabbed = self.dragging.first()?;
-        let first = self.kinds[*grabbed.blocks.first()?];
-        let (x, y) = match self.snap? {
-            Snap::After { stack, position } => {
-                let target = &self.stacks[stack];
-                (
-                    target.x,
-                    target.y + self.stack_height(&target.blocks[..=position]),
-                )
-            }
-            Snap::Before { stack } => {
-                let target = &self.stacks[stack];
-                (target.x, target.y - self.stack_height(&grabbed.blocks))
-            }
-        };
-        Some((first, x, y))
-    }
-
-    /// Where every block is drawn, by id.
-    fn places(&self) -> Vec<Place> {
-        let mut places: Vec<Place> = self
-            .kinds
-            .iter()
-            .map(|&kind| Place {
-                kind,
-                x: 0.0,
-                y: 0.0,
-                shown: false,
-                dragged: false,
-                selected: false,
-            })
-            .collect();
-        let stacks = self
-            .stacks
-            .iter()
-            .map(|stack| (stack, false))
-            .chain(self.dragging.iter().map(|stack| (stack, true)));
-        for (stack, dragged) in stacks {
-            let mut y = stack.y;
-            for &id in &stack.blocks {
-                places[id] = Place {
-                    kind: self.kinds[id],
-                    x: stack.x,
-                    y,
-                    shown: !self.deleted[id],
-                    dragged,
-                    selected: self.selected.contains(&id),
-                };
-                y += height(self.kinds[id]);
-            }
-        }
-        places
-    }
-
-    fn find(&self, id: usize) -> Option<(usize, usize)> {
-        self.stacks.iter().enumerate().find_map(|(stack, found)| {
-            found
-                .blocks
-                .iter()
-                .position(|block| *block == id)
-                .map(|position| (stack, position))
-        })
-    }
-
-    fn stack_height(&self, blocks: &[usize]) -> f32 {
-        blocks.iter().map(|block| height(self.kinds[*block])).sum()
-    }
-
-    /// The nearest place the grabbed blocks can snap on: under any block
-    /// (unless they start with a hat block), or on top of a stack (unless
-    /// it starts with one).
-    fn find_snap(&self) -> Option<Snap> {
-        let grabbed = self.dragging.first()?;
-        let first = self.kinds[*grabbed.blocks.first()?];
-        let dragged_height = self.stack_height(&grabbed.blocks);
-        let distance = |x: f32, y: f32| ((grabbed.x - x).powi(2) + (grabbed.y - y).powi(2)).sqrt();
-        let mut best: Option<(f32, Snap)> = None;
-        let mut consider = |gap: f32, snap: Snap| {
-            if gap <= SNAP_DISTANCE && best.is_none_or(|(nearest, _)| gap < nearest) {
-                best = Some((gap, snap));
-            }
-        };
-        for (index, stack) in self.stacks.iter().enumerate() {
-            if !is_hat(first) {
-                let mut bottom = stack.y;
-                for (position, &block) in stack.blocks.iter().enumerate() {
-                    bottom += height(self.kinds[block]);
-                    consider(
-                        distance(stack.x, bottom),
-                        Snap::After {
-                            stack: index,
-                            position,
-                        },
-                    );
-                }
-            }
-            if stack
-                .blocks
-                .first()
-                .is_some_and(|top| !is_hat(self.kinds[*top]))
-            {
-                consider(
-                    distance(stack.x, stack.y - dragged_height),
-                    Snap::Before { stack: index },
-                );
-            }
-        }
-        best.map(|(_, snap)| snap)
-    }
+/// A running macro: its stacks being run (each with the timer of the
+/// "Wait" it is in, if any), and when it started.
+struct Running {
+    id: MacroId,
+    started: Instant,
+    stacks: Vec<(Option<Runner>, slint::Timer)>,
+    /// Keeps it lit until [`SHORTEST_LIGHT`] has passed, once done.
+    linger: slint::Timer,
 }
 
 /// A macro as the list shows it.
@@ -570,6 +83,8 @@ pub(super) struct MacrosState {
     /// Blocks copied with ⌘C, and how many times they were pasted since.
     clipboard: Option<CopiedBlocks>,
     pastes: u32,
+    /// The macros running now.
+    running: Vec<Running>,
 }
 
 impl Controller {
@@ -909,6 +424,166 @@ impl Controller {
         widths[index] = width;
     }
 
+    /// A value was typed into block `id` (a number of slides, times or
+    /// seconds; something else keeps the old one).
+    pub fn macros_set_value(&mut self, id: usize, text: &str) {
+        let changed = self.macros.canvas.set_value(id, text);
+        // Shown again either way, so a value that wasn't taken goes back.
+        self.show_macro_canvas();
+        if changed {
+            self.save_canvas();
+        }
+    }
+
+    /// Display `display` was chosen in block `id`.
+    pub fn macros_set_display(&mut self, id: usize, display: &str) {
+        if self.macros.canvas.set_display(id, display) {
+            self.show_macro_canvas();
+            self.save_canvas();
+        }
+    }
+
+    /// The displays the display blocks offer: those added in Settings →
+    /// Displays.
+    pub(super) fn show_macro_displays(&self) {
+        if let Some(ui) = self.ui.upgrade() {
+            let names: Vec<SharedString> = self
+                .displays
+                .iter()
+                .filter(|display| display.added)
+                .map(|display| display.label.as_str().into())
+                .collect();
+            ui.global::<Macros>()
+                .set_display_names(ModelRc::new(VecModel::from(names)));
+        }
+    }
+
+    /// A pinned macro was clicked (its place among the pinned ones): it
+    /// runs, unless it is running already.
+    pub fn macros_run_pinned(&mut self, index: usize) {
+        let Some(id) = self
+            .macros
+            .list
+            .iter()
+            .filter(|entry| entry.pinned)
+            .nth(index)
+            .map(|entry| entry.id)
+        else {
+            return;
+        };
+        if self.macros.running.iter().any(|run| run.id == id) {
+            return;
+        }
+        let stacks = self
+            .read_macro(id)
+            .map(|found| found.stacks)
+            .unwrap_or_default();
+        let runners = run::runnable(&stacks);
+        tracing::info!(macro_id = id, stacks = runners.len(), "running a macro");
+        self.macros.running.push(Running {
+            id,
+            started: Instant::now(),
+            stacks: runners
+                .into_iter()
+                .map(|blocks| (Some(Runner::new(blocks)), slint::Timer::default()))
+                .collect(),
+            linger: slint::Timer::default(),
+        });
+        self.show_macro_list();
+        let count = self.macros.running.last().map_or(0, |run| run.stacks.len());
+        for stack in 0..count {
+            self.continue_macro(id, stack);
+        }
+        self.finish_macro_if_done(id);
+    }
+
+    /// Carries on running stack `stack` of running macro `id` until it
+    /// waits or is done.
+    fn continue_macro(&mut self, id: MacroId, stack: usize) {
+        loop {
+            let Some(run) = self.macros.running.iter_mut().find(|run| run.id == id) else {
+                return;
+            };
+            let Some((Some(runner), timer)) = run.stacks.get_mut(stack) else {
+                return;
+            };
+            let Some(action) = runner.next_action() else {
+                run.stacks[stack].0 = None;
+                self.finish_macro_if_done(id);
+                return;
+            };
+            match action {
+                Action::Wait(duration) => {
+                    timer.start(slint::TimerMode::SingleShot, duration, move || {
+                        crate::with_controller(|controller| controller.continue_macro(id, stack));
+                    });
+                    return;
+                }
+                other => self.perform(other),
+            }
+        }
+    }
+
+    /// Does what a running macro says.
+    fn perform(&mut self, action: Action) {
+        match action {
+            Action::Forward(slides) => {
+                for _ in 0..slides {
+                    self.next();
+                }
+            }
+            Action::Back(slides) => {
+                for _ in 0..slides {
+                    self.previous();
+                }
+            }
+            Action::Black(None) => self.link.send(Command::SetBlack { on: true }),
+            Action::Clear(None) => self.link.send(Command::SetBlack { on: false }),
+            Action::Black(Some(display)) | Action::Clear(Some(display)) if display.is_empty() => {
+                tracing::warn!("a display block has no display chosen");
+            }
+            Action::Black(Some(display)) => {
+                self.link
+                    .send(Command::SetDisplayBlack { display, on: true });
+            }
+            Action::Clear(Some(display)) => {
+                self.link
+                    .send(Command::SetDisplayBlack { display, on: false });
+            }
+            Action::Wait(_) => {}
+        }
+    }
+
+    /// Once every stack of running macro `id` is done (and it has been lit
+    /// long enough to see), it stops being lit and can run again.
+    fn finish_macro_if_done(&mut self, id: MacroId) {
+        let Some(index) = self.macros.running.iter().position(|run| run.id == id) else {
+            return;
+        };
+        let run = &self.macros.running[index];
+        if run.stacks.iter().any(|(runner, _)| runner.is_some()) {
+            return;
+        }
+        let lit = run.started.elapsed();
+        if lit < SHORTEST_LIGHT {
+            run.linger.start(
+                slint::TimerMode::SingleShot,
+                SHORTEST_LIGHT - lit,
+                move || {
+                    crate::with_controller(|controller| controller.stop_macro(id));
+                },
+            );
+            return;
+        }
+        self.stop_macro(id);
+    }
+
+    /// Running macro `id` is done.
+    fn stop_macro(&mut self, id: MacroId) {
+        self.macros.running.retain(|run| run.id != id);
+        self.show_macro_list();
+    }
+
     /// Saves the open macro's blocks.
     fn save_canvas(&self) {
         if let Some(id) = self.macros.selected
@@ -1012,10 +687,12 @@ impl Controller {
             return;
         };
         let macros = ui.global::<Macros>();
+        let running = |id: MacroId| self.macros.running.iter().any(|run| run.id == id);
         let row = |entry: &Entry| MacroEntry {
             name: entry.name.as_str().into(),
             symbol: entry.symbol.index() as i32,
             pinned: entry.pinned,
+            running: running(entry.id),
         };
         let entries: Vec<MacroEntry> = self.macros.list.iter().map(row).collect();
         let pinned: Vec<MacroEntry> = self
@@ -1052,6 +729,8 @@ impl Controller {
                 shown: place.shown,
                 dragged: place.dragged,
                 selected: place.selected,
+                value: place.value.as_str().into(),
+                body_height: place.body_height,
             };
             if id >= rows.row_count() {
                 rows.push(row);
@@ -1086,184 +765,5 @@ impl Controller {
             macros.set_content_bottom(bottom);
             macros.set_content_serial(macros.get_content_serial().wrapping_add(1));
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const NEXT_SLIDE: i32 = 1;
-    const CLEAR: i32 = 3;
-
-    /// A canvas with one stack: "when this macro runs", then "next slide",
-    /// at (100, 100).
-    fn canvas() -> Canvas {
-        let mut canvas = Canvas::default();
-        canvas.start_new(WHEN_MACRO_RUNS, 100.0, 100.0);
-        canvas.drop(false);
-        canvas.start_new(NEXT_SLIDE, 103.0, 166.0);
-        canvas.drop(false);
-        canvas
-    }
-
-    #[test]
-    fn a_block_dropped_under_another_snaps_on() {
-        let canvas = canvas();
-        assert_eq!(canvas.stacks.len(), 1, "snapped into one stack");
-        assert_eq!(canvas.stacks[0].blocks, vec![0, 1]);
-        let places = canvas.places();
-        assert_eq!((places[1].x, places[1].y), (100.0, 164.0), "under the hat");
-    }
-
-    #[test]
-    fn far_away_a_block_starts_its_own_stack() {
-        let mut canvas = canvas();
-        canvas.start_new(CLEAR, 500.0, 500.0);
-        canvas.drop(false);
-        assert_eq!(canvas.stacks.len(), 2);
-    }
-
-    #[test]
-    fn dragging_a_block_takes_the_ones_under_it() {
-        let mut canvas = canvas();
-        canvas.start_new(CLEAR, 100.0, 212.0);
-        canvas.drop(false);
-        assert_eq!(canvas.stacks[0].blocks, vec![0, 1, 2]);
-        // Pull "next slide" (and "clear" under it) away.
-        assert!(canvas.start_drag(1));
-        canvas.drag_to(600.0, 600.0);
-        canvas.drop(false);
-        assert_eq!(canvas.stacks[0].blocks, vec![0]);
-        assert_eq!(canvas.stacks[1].blocks, vec![1, 2]);
-        assert_eq!((canvas.stacks[1].x, canvas.stacks[1].y), (600.0, 600.0));
-    }
-
-    #[test]
-    fn a_block_dropped_into_a_stack_goes_in_between() {
-        let mut canvas = canvas();
-        canvas.start_new(CLEAR, 100.0, 212.0);
-        canvas.drop(false);
-        // A new block under the hat: "next slide" and "clear" move down.
-        canvas.start_new(NEXT_SLIDE, 98.0, 166.0);
-        assert!(canvas.ghost().is_some(), "where it would go shows");
-        canvas.drop(false);
-        assert_eq!(canvas.stacks[0].blocks, vec![0, 3, 1, 2]);
-    }
-
-    #[test]
-    fn hat_blocks_stay_on_top() {
-        let mut canvas = canvas();
-        // A hat can't go under a block...
-        canvas.start_new(WHEN_MACRO_RUNS, 100.0, 212.0);
-        assert!(canvas.ghost().is_none());
-        canvas.drop(false);
-        assert_eq!(canvas.stacks.len(), 2);
-        // ...nor can anything go on top of one.
-        canvas.start_new(CLEAR, 100.0, 52.0);
-        assert!(canvas.ghost().is_none());
-    }
-
-    #[test]
-    fn a_block_snaps_on_top_of_a_stack() {
-        let mut canvas = Canvas::default();
-        canvas.start_new(CLEAR, 300.0, 300.0);
-        canvas.drop(false);
-        canvas.start_new(NEXT_SLIDE, 302.0, 250.0);
-        canvas.drop(false);
-        assert_eq!(canvas.stacks.len(), 1);
-        assert_eq!(canvas.stacks[0].blocks, vec![1, 0]);
-        assert_eq!(canvas.stacks[0].y, 252.0, "the stack grows upward");
-    }
-
-    #[test]
-    fn a_macros_blocks_come_back_as_saved() {
-        let mut canvas = canvas();
-        canvas.start_new(CLEAR, 500.0, 500.0);
-        canvas.drop(false);
-        let saved = canvas.to_stacks();
-        assert_eq!(
-            saved[0].blocks,
-            vec![Block::WhenMacroRuns, Block::NextSlide]
-        );
-        assert_eq!(saved[1].blocks, vec![Block::Clear]);
-        assert_eq!(Canvas::from_stacks(&saved, Vec::new()).to_stacks(), saved);
-        assert_eq!(canvas.bounds(), Some((100.0, 100.0, 700.0, 548.0)));
-        assert_eq!(Canvas::default().bounds(), None);
-    }
-
-    #[test]
-    fn selected_blocks_move_together() {
-        let mut canvas = canvas();
-        canvas.start_new(CLEAR, 500.0, 500.0);
-        canvas.drop(false);
-        // Select "next slide" (in the first stack) and "clear".
-        canvas.press(1, false);
-        canvas.press(2, true);
-        assert!(canvas.start_drag(2));
-        canvas.drag_to(600.0, 700.0);
-        canvas.drop(false);
-        assert_eq!(canvas.stacks[0].blocks, vec![0], "the hat stays");
-        let places = canvas.places();
-        assert_eq!(
-            (places[2].x, places[2].y),
-            (600.0, 700.0),
-            "the grabbed one"
-        );
-        assert_eq!(
-            (places[1].x, places[1].y),
-            (200.0, 364.0),
-            "the other moved as far"
-        );
-    }
-
-    #[test]
-    fn a_box_selects_the_blocks_it_touches() {
-        let mut canvas = canvas();
-        canvas.widths = vec![180.0, 100.0];
-        // Over "next slide" only (164 to 212 tall, 100 wide).
-        canvas.select_in((150.0, 180.0), (190.0, 190.0), false);
-        assert_eq!(canvas.selected, vec![1]);
-        // Right of it, where only the wider hat reaches: the hat.
-        canvas.select_in((250.0, 120.0), (260.0, 200.0), false);
-        assert_eq!(canvas.selected, vec![0]);
-        canvas.select_in((0.0, 0.0), (1000.0, 1000.0), true);
-        assert_eq!(canvas.selected, vec![0, 1]);
-    }
-
-    #[test]
-    fn deleting_a_block_closes_the_gap() {
-        let mut canvas = canvas();
-        canvas.start_new(CLEAR, 100.0, 212.0);
-        canvas.drop(false);
-        canvas.press(1, false);
-        assert!(canvas.delete_selected());
-        assert_eq!(canvas.stacks[0].blocks, vec![0, 2]);
-        assert_eq!(canvas.places()[2].y, 164.0, "moved up");
-    }
-
-    #[test]
-    fn copied_blocks_paste_beside_the_originals() {
-        let mut canvas = canvas();
-        canvas.press(0, false);
-        canvas.press(1, true);
-        let copied = canvas.copy_selected();
-        assert_eq!(
-            copied,
-            vec![(100.0, 100.0, vec![WHEN_MACRO_RUNS, NEXT_SLIDE])]
-        );
-        canvas.paste(&copied, 24.0);
-        assert_eq!(canvas.stacks.len(), 2);
-        assert_eq!((canvas.stacks[1].x, canvas.stacks[1].y), (124.0, 124.0));
-        assert_eq!(canvas.selected, vec![2, 3], "the copies are selected");
-    }
-
-    #[test]
-    fn dropped_on_the_palette_blocks_are_deleted() {
-        let mut canvas = canvas();
-        assert!(canvas.start_drag(0));
-        canvas.drop(true);
-        assert!(canvas.stacks.is_empty());
-        assert!(canvas.places().iter().all(|place| !place.shown));
     }
 }
