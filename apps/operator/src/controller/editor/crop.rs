@@ -252,6 +252,27 @@ impl Controller {
         self.show_size_fields();
     }
 
+    /// Element `index` in crop mode was dragged by its middle by (`dx`,
+    /// `dy`) slide pixels along its own sides: the crop moves over the
+    /// picture that much, but never past its edges. Saved when let go.
+    pub fn editor_crop_pan(&mut self, index: usize, dx: i32, dy: i32) {
+        let Some(element) = self.editor_element_mut(index) else {
+            return;
+        };
+        let Some(crop) = element.crop() else {
+            return;
+        };
+        let [_, _, width, height] = crop.whole(*element.frame());
+        let panned = pan(crop, dx, dy, width, height);
+        if panned == crop {
+            return;
+        }
+        element.set_crop(panned);
+        self.editor_slide_changed(false);
+        self.show_crop_section();
+        self.show_size_fields();
+    }
+
     /// A crop field was typed in (0 top, 1 bottom, 2 left, 3 right):
     /// every selected element is cropped that much on that side.
     pub fn editor_set_crop_text(&mut self, side: i32, text: &str) {
@@ -308,9 +329,46 @@ impl Controller {
     }
 }
 
+/// `crop` moved by (`dx`, `dy`) pixels of a whole picture `width` x
+/// `height`: what it cuts off one side it cuts less off the other, and it
+/// stops at the picture's edges.
+fn pan(crop: Crop, dx: i32, dy: i32, width: f64, height: f64) -> Crop {
+    let step = |pixels: i32, whole: f64| (f64::from(pixels) / whole * 10_000.0).round() as i64;
+    let x = step(dx, width).clamp(-i64::from(crop.left), i64::from(crop.right));
+    let y = step(dy, height).clamp(-i64::from(crop.top), i64::from(crop.bottom));
+    Crop {
+        left: (i64::from(crop.left) + x) as u32,
+        right: (i64::from(crop.right) - x) as u32,
+        top: (i64::from(crop.top) + y) as u32,
+        bottom: (i64::from(crop.bottom) - y) as u32,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn panning_moves_the_crop_but_never_past_the_picture() {
+        let crop = Crop {
+            left: 1000,
+            right: 3000,
+            top: 0,
+            bottom: 2000,
+        };
+        // 100 px of a 1000-px picture to the right: 10% more off the left.
+        let moved = pan(crop, 100, 0, 1000.0, 1000.0);
+        assert_eq!((moved.left, moved.right), (2000, 2000));
+        // Far to the left: stops at the picture's left edge.
+        let moved = pan(crop, -5000, 0, 1000.0, 1000.0);
+        assert_eq!((moved.left, moved.right), (0, 4000));
+        // Up past the top: nothing to move into.
+        let moved = pan(crop, 0, -50, 1000.0, 1000.0);
+        assert_eq!((moved.top, moved.bottom), (0, 2000));
+        // Down: the bottom gives what the top takes.
+        let moved = pan(crop, 0, 500, 1000.0, 1000.0);
+        assert_eq!((moved.top, moved.bottom), (2000, 0));
+    }
 
     #[test]
     fn crop_fields_read_and_show_percent() {

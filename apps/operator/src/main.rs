@@ -486,6 +486,9 @@ fn wire_editor(ui: &AppWindow) {
             c.editor_crop_drag(usize::try_from(index).unwrap_or_default(), edges, dx, dy)
         })
     });
+    editor.on_crop_pan(|index, dx, dy| {
+        with_controller(|c| c.editor_crop_pan(usize::try_from(index).unwrap_or_default(), dx, dy))
+    });
     editor.on_set_crop_text(|side, text| with_controller(|c| c.editor_set_crop_text(side, &text)));
     editor.on_step_crop(|side, step| with_controller(|c| c.editor_step_crop(side, step)));
     editor.on_set_live_kind(|index| with_controller(|c| c.editor_set_live_kind(index)));

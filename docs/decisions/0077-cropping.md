@@ -22,7 +22,7 @@ The owner asked to crop **pictures, videos and live inputs** (cameras and displa
 
 - **The box keeps its size and the part left stretches:** the owner chose a shrinking box, like other apps.
 - **Crop in source pixels:** changes meaning when the source's resolution does.
-- **Panning the picture inside the crop by dragging it in crop mode:** not asked for; dragging moves the element as usual.
+- **Dragging the element in crop mode moves it, picture and all:** changed after the owner tried it. In crop mode, dragging the box moves the crop over the picture instead (it stops at the picture's edges), and the picture stays put.
 
 ## Consequences
 

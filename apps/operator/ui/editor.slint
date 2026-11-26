@@ -170,6 +170,9 @@ export global Editor {
     // A crop handle of an element was dragged: which edges it cuts (1
     // left, 2 right, 4 top, 8 bottom) and how far, along its sides.
     callback crop-element(int, int, int, int);
+    // An element in crop mode was dragged by its middle, along its sides:
+    // the crop moves over the picture, never past its edges.
+    callback crop-pan(int, int, int);
     in property <bool> has-crop-whole;
     in property <image> crop-whole;
     in property <float> crop-whole-x;
@@ -1567,10 +1570,16 @@ export component SlideEditor inherits Rectangle {
                                     let along-x = (self.mouse-x - self.pressed-x) / 1px / canvas.scale;
                                     let along-y = (self.mouse-y - self.pressed-y) / 1px / canvas.scale;
                                     let turn = element.rotation * 1deg;
-                                    Editor.move-element(index,
-                                        element.x + Math.round(along-x * Math.cos(turn) - along-y * Math.sin(turn)),
-                                        element.y + Math.round(along-x * Math.sin(turn) + along-y * Math.cos(turn)),
-                                        self.free);
+                                    if (Editor.cropping == index) {
+                                        // Crop mode (ADR-0077): the crop moves
+                                        // over the picture, which stays put.
+                                        Editor.crop-pan(index, Math.round(along-x), Math.round(along-y));
+                                    } else {
+                                        Editor.move-element(index,
+                                            element.x + Math.round(along-x * Math.cos(turn) - along-y * Math.sin(turn)),
+                                            element.y + Math.round(along-x * Math.sin(turn) + along-y * Math.cos(turn)),
+                                            self.free);
+                                    }
                                 }
                             }
                             double-clicked => {
