@@ -252,6 +252,18 @@ impl SlideRenderer {
         self.render_on(slide, slide_size, width, height, true)
     }
 
+    /// Draws `slide` like [`SlideRenderer::render`] but on a see-through
+    /// background, to lay over another image: a prop on screen (ADR-0069).
+    pub fn render_overlay(
+        &mut self,
+        slide: &Slide,
+        slide_size: SlideSize,
+        width: u32,
+        height: u32,
+    ) -> Result<RenderedSlide, RenderError> {
+        self.render_on(slide, slide_size, width, height, false)
+    }
+
     /// The slide split around its moving elements (those `moving` says
     /// yes to: videos, animated pictures), for playing them (ADR-0037,
     /// ADR-0053). Still elements are drawn into images between them, in the

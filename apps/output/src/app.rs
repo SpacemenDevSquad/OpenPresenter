@@ -261,6 +261,8 @@ struct Output {
     /// The fade into what it shows (each window has its own: one display
     /// can be blacked out alone, ADR-0068).
     transition: Option<Transition>,
+    /// How far each prop is faded on (ADR-0069).
+    prop_fades: Vec<crate::props::PropFade>,
     /// True if the last frame drawn was part of a crossfade.
     animating: bool,
     /// True if the last frame drawn was part of a crossfade or a playing
@@ -310,6 +312,12 @@ struct Running {
     /// Created with the first window, since there may be none at startup.
     gpu: Option<Gpu>,
     outputs: Vec<Output>,
+    /// The props put on screen (ADR-0069), their images (by prop and
+    /// output size: the version drawn, and the image), and the images
+    /// being drawn.
+    props: crate::props::Props,
+    prop_images: HashMap<(i64, (u32, u32)), (u64, wgpu::TextureView)>,
+    pending_props: HashSet<(i64, u64, (u32, u32))>,
     /// The local database (ADR-0008), or `None` if it couldn't be opened
     /// (then nothing is shown, and opening is retried at every check).
     database: Option<Database>,
@@ -434,6 +442,9 @@ impl App {
             slides: Arc::from(Vec::new()),
             slide_sizes: Vec::new(),
             fades: Vec::new(),
+            props: crate::props::Props::default(),
+            prop_images: HashMap::new(),
+            pending_props: HashSet::new(),
             presentation_version: 0,
             show: Show::default(),
             prerenderer,
@@ -788,6 +799,11 @@ impl Running {
                 // The ring is drawn by the next check, which has the event
                 // loop needed to open its windows.
                 self.next_check = Instant::now();
+            }
+            Command::ShowProp { .. } | Command::HideProp { .. } | Command::HideAllProps => {
+                if self.props.apply(&command) {
+                    self.update(Instant::now());
+                }
             }
             live_command => {
                 if self.show.apply(&live_command) {
@@ -1145,6 +1161,7 @@ impl Running {
             surface,
             showing: None,
             transition: None,
+            prop_fades: Vec::new(),
             animating: false,
             moving: false,
             missed_frame: false,
@@ -1326,6 +1343,25 @@ impl Running {
 
     fn slide_finished(&mut self, finished: prerender::Finished) {
         let request = finished.request;
+        // A prop's image (ADR-0069).
+        if let Some(prop) = request.prop {
+            let size = (request.width, request.height);
+            self.pending_props
+                .remove(&(prop, request.presentation_version, size));
+            match finished.result {
+                Ok(prerender::Drawn::Plain(image)) => {
+                    if let Some(gpu) = &self.gpu {
+                        let view = gpu.upload(&image);
+                        self.prop_images
+                            .insert((prop, size), (request.presentation_version, view));
+                    }
+                }
+                Ok(prerender::Drawn::Moving { .. }) => {}
+                Err(error) => tracing::error!(prop, %error, "could not draw a prop"),
+            }
+            self.update(Instant::now());
+            return;
+        }
         let key = (
             request.presentation_version,
             request.slide_index,
@@ -2087,6 +2123,61 @@ impl Running {
         }
 
         self.prepare_nearby_slides();
+        self.update_props(now);
+    }
+
+    /// Props on screen (ADR-0069): each output fades each prop on or off
+    /// as it should show there (not while that display is black), once its
+    /// image is drawn at the output's size.
+    fn update_props(&mut self, now: Instant) {
+        for index in 0..self.outputs.len() {
+            let label = self.outputs[index].label.clone();
+            let size = self.outputs[index].surface.size();
+            let black = self.show.display_black(&label);
+            let mut changed = false;
+            for prop in self.props.iter() {
+                let wanted = prop.on(&label) && !black;
+                let drawn = self
+                    .prop_images
+                    .get(&(prop.id, size))
+                    .map(|(version, _)| *version);
+                if wanted
+                    && drawn != Some(prop.version)
+                    && self.pending_props.insert((prop.id, prop.version, size))
+                {
+                    self.prerenderer.request(prerender::Request {
+                        slides: Arc::from(vec![prop.design.slide.clone()]),
+                        slide_size: prop.design.slide_size,
+                        presentation_version: prop.version,
+                        slide_index: 0,
+                        screen: None,
+                        look: None,
+                        width: size.0,
+                        height: size.1,
+                        generation: self.generation,
+                        prop: Some(prop.id),
+                    });
+                }
+                // An older image shows until the new one is drawn.
+                let show = wanted && drawn.is_some();
+                let fades = &mut self.outputs[index].prop_fades;
+                let fade = match fades.iter().position(|fade| fade.id == prop.id) {
+                    Some(found) => &mut fades[found],
+                    None => {
+                        fades.push(crate::props::PropFade::new(prop.id, now));
+                        let last = fades.len() - 1;
+                        &mut fades[last]
+                    }
+                };
+                if fade.shown != show {
+                    fade.turn(show, prop.fade(), now);
+                    changed = true;
+                }
+            }
+            if changed {
+                self.outputs[index].window().request_redraw();
+            }
+        }
     }
 
     /// Every slide image worth having right now: the live, next and previous
@@ -2129,6 +2220,7 @@ impl Running {
                     width,
                     height,
                     generation: self.generation,
+                    prop: None,
                 });
             }
         }
@@ -2176,9 +2268,27 @@ impl Running {
             }
         }
 
+        // Props over the picture, at how far each has faded (ADR-0069).
+        let size = output.surface.size();
+        let mut props = Vec::new();
+        let mut props_fading = false;
+        for prop in self.props.iter() {
+            let Some(fade) = output.prop_fades.iter().find(|fade| fade.id == prop.id) else {
+                continue;
+            };
+            props_fading |= fade.fading(now);
+            let opacity = fade.opacity(now);
+            if opacity > 0.001
+                && let Some((version, view)) = self.prop_images.get(&(prop.id, size))
+            {
+                props.push(((prop.id, *version), view, opacity));
+            }
+        }
+        output.surface.set_props(gpu, &props);
+
         let outcome = output.surface.draw(gpu, amount);
         let finished = Instant::now();
-        let animating = amount < 1.0;
+        let animating = amount < 1.0 || props_fading;
         // A playing video draws frame after frame too: they count towards
         // the overlay's frames per second like a fade's.
         let moving = animating || output.composer.is_some();

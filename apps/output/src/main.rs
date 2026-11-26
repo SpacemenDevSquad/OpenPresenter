@@ -34,6 +34,7 @@ mod gpu;
 #[cfg(target_os = "macos")]
 mod macos;
 mod prerender;
+mod props;
 mod ring;
 mod server;
 mod show;

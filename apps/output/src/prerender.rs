@@ -38,6 +38,10 @@ pub struct Request {
     /// Changes whenever the output size changes, so results drawn for an
     /// old size can be recognized and thrown away.
     pub generation: u64,
+    /// A prop to lay over the outputs (ADR-0069): its id. The slide
+    /// (`slides[slide_index]`) is then the prop's, drawn on a see-through
+    /// background, and `presentation_version` is the prop's version.
+    pub prop: Option<i64>,
 }
 
 /// A finished drawing, or why it failed.
@@ -121,6 +125,25 @@ impl Prerenderer {
                         continue;
                     };
                     let started = Instant::now();
+                    // A prop (ADR-0069): drawn alone, see-through, to lay
+                    // over the outputs; it has no moving parts or sounds.
+                    if request.prop.is_some() {
+                        let result = renderer
+                            .render_overlay(
+                                slide,
+                                request.slide_size,
+                                request.width,
+                                request.height,
+                            )
+                            .map(Drawn::Plain);
+                        deliver(Finished {
+                            request,
+                            result,
+                            elapsed: started.elapsed(),
+                            sounds: Vec::new(),
+                        });
+                        continue;
+                    }
                     let view = request.screen.as_ref().map(|screen| {
                         screen.screen_view(&request.slides, request.slide_index, request.slide_size)
                     });
@@ -302,6 +325,7 @@ mod tests {
                 width: 64,
                 height: 36,
                 generation: 7,
+                prop: None,
             });
         }
         let first = receiver.recv().expect("first result");
@@ -340,6 +364,7 @@ mod tests {
                 width: 16,
                 height: 16,
                 generation,
+                prop: None,
             });
         }
         let drawn: Vec<usize> = (0..2)
@@ -368,6 +393,7 @@ mod tests {
                 width: 16,
                 height: 16,
                 generation: 0,
+                prop: None,
             });
         }
         assert_eq!(

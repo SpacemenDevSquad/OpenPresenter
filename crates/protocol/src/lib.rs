@@ -67,6 +67,8 @@
 //!   ADR-0061).
 //! - 23: Phase 10. Elements can be hidden (`hidden`, ADR-0063).
 //! - 24: Phase 11. [`Command::SetDisplayBlack`], for macros (ADR-0068).
+//! - 25: Phase 11. Props on screen: [`Command::ShowProp`],
+//!   [`Command::HideProp`] and [`Command::HideAllProps`] (ADR-0069).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -78,7 +80,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 24;
+pub const PROTOCOL_VERSION: u32 = 25;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -144,6 +146,31 @@ pub enum Command {
         /// True for black.
         on: bool,
     },
+    /// Lays a prop over whatever shows (ADR-0069), on one display or on
+    /// every display (`display` `None`, displays added later included). It
+    /// fades on over its own fade time and stays, through slide changes,
+    /// until taken off; a blacked-out display hides it. Sent whole, as the
+    /// output engine doesn't open the library; sending it again with an
+    /// edited design updates it.
+    ShowProp {
+        /// Which prop (its id in the library).
+        prop: i64,
+        /// The prop.
+        design: Box<model::Design>,
+        /// Display label, as in [`DisplayInfo::label`]; `None` for every
+        /// display.
+        display: Option<String>,
+    },
+    /// Takes a prop off one display, or off every display (`None`), fading
+    /// out over its fade time.
+    HideProp {
+        /// Which prop.
+        prop: i64,
+        /// Display label; `None` for every display.
+        display: Option<String>,
+    },
+    /// Takes every prop off every display.
+    HideAllProps,
     /// Start showing the output on a display, **on trial**: unless
     /// [`Command::ConfirmDisplay`] arrives within [`DISPLAY_TRIAL_SECONDS`],
     /// the output engine removes it again by itself. This way a display
@@ -382,6 +409,16 @@ mod tests {
                 display: "SHARP DLP PJ".into(),
                 on: true,
             },
+            Command::ShowProp {
+                prop: 3,
+                design: Box::new(model::Design::new("Logo")),
+                display: None,
+            },
+            Command::HideProp {
+                prop: 3,
+                display: Some("SHARP DLP PJ".into()),
+            },
+            Command::HideAllProps,
             Command::AddDisplay {
                 display: "SHARP DLP PJ".into(),
             },

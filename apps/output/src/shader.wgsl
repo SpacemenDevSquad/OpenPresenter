@@ -51,7 +51,8 @@ struct OverlayParams {
     // x: how bright (1.0 as it is, 0.0 black, 2.0 twice as bright). Used by
     // `layer` only. y: how far the rectangle is turned clockwise about its
     // center, in radians (ADR-0060). z: the screen's width / height, to
-    // turn it without stretching. w unused.
+    // turn it without stretching. w: how opaque (`layer` only: 1.0 as it
+    // is, 0.0 invisible; props fade on and off with it, ADR-0069).
     brightness: vec4<f32>,
 }
 
@@ -115,5 +116,6 @@ fn overlay_fragment(input: VertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn layer_fragment(input: VertexOutput) -> @location(0) vec4<f32> {
     let color = textureSample(overlay_texture, overlay_sampler, input.uv);
-    return vec4<f32>(min(color.rgb * overlay.brightness.x, vec3<f32>(color.a)), color.a);
+    let opacity = overlay.brightness.w;
+    return vec4<f32>(min(color.rgb * overlay.brightness.x, vec3<f32>(color.a)), color.a) * opacity;
 }

@@ -127,6 +127,10 @@ impl Show {
             | Command::MediaChanged { .. }
             | Command::SetDebugOverlay { .. }
             | Command::SetAudioOutput { .. }
+            // Props are kept by `props::Props` (ADR-0069).
+            | Command::ShowProp { .. }
+            | Command::HideProp { .. }
+            | Command::HideAllProps
             | Command::Shutdown => {}
         }
         self.live != before

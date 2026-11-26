@@ -269,6 +269,7 @@ impl Gpu {
             to_view: self.black_view.clone(),
             blending: false,
             badges,
+            props: Vec::new(),
         })
     }
 
@@ -593,6 +594,16 @@ pub struct OutputSurface {
     blending: bool,
     /// Indexed by [`Corner`].
     badges: [Badge; 2],
+    /// Props over the picture (ADR-0069), bottom to top: which (prop and
+    /// version), drawn with what.
+    props: Vec<PropLayer>,
+}
+
+/// A prop over an output's picture (ADR-0069).
+struct PropLayer {
+    key: (i64, u64),
+    params: wgpu::Buffer,
+    bind_group: wgpu::BindGroup,
 }
 
 impl OutputSurface {
@@ -710,7 +721,8 @@ impl OutputSurface {
                             *brightness,
                             rotation.to_radians(),
                             size.0 as f32 / size.1.max(1) as f32,
-                            0.0,
+                            // Fully opaque.
+                            1.0,
                         ]),
                         usage: wgpu::BufferUsages::UNIFORM,
                     });
@@ -721,6 +733,47 @@ impl OutputSurface {
             view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
             format: self.config.format,
             layers,
+        }
+    }
+
+    /// The props to draw over the picture (ADR-0069), bottom to top: each
+    /// with its key (prop and version), image and opacity. The layers are
+    /// rebuilt only when the props or their images change; the opacities
+    /// every frame.
+    pub fn set_props(&mut self, gpu: &Gpu, props: &[((i64, u64), &wgpu::TextureView, f32)]) {
+        let keys_match = self.props.len() == props.len()
+            && self
+                .props
+                .iter()
+                .zip(props)
+                .all(|(layer, (key, _, _))| layer.key == *key);
+        if !keys_match {
+            self.props = props
+                .iter()
+                .map(|(key, view, _)| {
+                    let params = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("prop"),
+                        size: PARAMS_SIZE,
+                        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    });
+                    let bind_group = gpu.overlay_bind_group(view, &params);
+                    PropLayer {
+                        key: *key,
+                        params,
+                        bind_group,
+                    }
+                })
+                .collect();
+        }
+        let size = self.size();
+        let [left, top, right, bottom] = to_clip([0.0, 0.0, size.0 as f32, size.1 as f32], size);
+        for (layer, (_, _, opacity)) in self.props.iter().zip(props) {
+            gpu.queue.write_buffer(
+                &layer.params,
+                0,
+                bytemuck::bytes_of(&[left, top, right, bottom, 1.0, 0.0, 1.0, *opacity]),
+            );
         }
     }
 
@@ -834,6 +887,16 @@ impl OutputSurface {
         pass.set_pipeline(&pipelines.crossfade);
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.draw(0..3, 0..1);
+
+        // Props over the picture (ADR-0069). Not in a frozen frame (for the
+        // start of a crossfade): they are drawn over it every frame anyway.
+        if with_badges {
+            for prop in &self.props {
+                pass.set_pipeline(&pipelines.layer);
+                pass.set_bind_group(0, &prop.bind_group, &[]);
+                pass.draw(0..6, 0..1);
+            }
+        }
 
         if with_badges {
             for badge in &self.badges {
