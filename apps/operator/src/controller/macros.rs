@@ -33,6 +33,8 @@ const SNAP_DISTANCE: f32 = 32.0;
 /// About how wide a block is, for the area the view may pan over (the
 /// window sizes blocks to their words).
 const BLOCK_WIDTH: f32 = 200.0;
+/// How far (canvas units) pasted blocks go from the copied ones.
+const PASTE_OFFSET: f32 = 24.0;
 /// A new macro's name.
 const NEW_NAME: &str = "Untitled Macro";
 
@@ -90,10 +92,22 @@ pub(super) struct Canvas {
     kinds: Vec<i32>,
     deleted: Vec<bool>,
     stacks: Vec<Stack>,
-    /// The stack being dragged, if any.
-    dragging: Option<Stack>,
+    /// The stacks being dragged. The first is the one grabbed: it snaps;
+    /// the others (the rest of the selection) keep their places beside it.
+    dragging: Vec<Stack>,
+    /// How far the grabbed block is below the top of the grabbed stack.
+    grab_offset: f32,
     snap: Option<Snap>,
+    /// The selected blocks (ids).
+    selected: Vec<usize>,
+    /// Each kind's width, as the window draws it (sized to its words);
+    /// [`BLOCK_WIDTH`] until the window says.
+    widths: Vec<f32>,
 }
+
+/// Copied blocks: each stack's selected blocks, as a column at its
+/// top-left corner.
+pub(super) type CopiedBlocks = Vec<(f32, f32, Vec<i32>)>;
 
 /// Where a block is drawn.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -103,23 +117,27 @@ pub(super) struct Place {
     pub y: f32,
     pub shown: bool,
     pub dragged: bool,
+    pub selected: bool,
 }
 
 impl Canvas {
-    /// A canvas showing `stacks` (a macro's blocks).
-    fn from_stacks(stacks: &[BlockStack]) -> Self {
-        let mut canvas = Self::default();
+    /// A canvas showing `stacks` (a macro's blocks), with the block widths
+    /// the window measured (`widths`).
+    fn from_stacks(stacks: &[BlockStack], widths: Vec<f32>) -> Self {
+        let mut canvas = Self {
+            widths,
+            ..Self::default()
+        };
         for stack in stacks {
-            let mut ids = Vec::new();
-            for block in &stack.blocks {
-                ids.push(canvas.kinds.len());
-                canvas.kinds.push(kind_of(*block));
-                canvas.deleted.push(false);
-            }
+            let blocks = stack
+                .blocks
+                .iter()
+                .map(|block| canvas.add(kind_of(*block)))
+                .collect();
             canvas.stacks.push(Stack {
                 x: stack.x as f32,
                 y: stack.y as f32,
-                blocks: ids,
+                blocks,
             });
         }
         canvas
@@ -141,106 +159,267 @@ impl Canvas {
             .collect()
     }
 
+    /// A new block of `kind`, on no stack yet. Returns its id.
+    fn add(&mut self, kind: i32) -> usize {
+        self.kinds.push(kind);
+        self.deleted.push(false);
+        self.kinds.len() - 1
+    }
+
+    /// How wide a block of `kind` is drawn.
+    fn width(&self, kind: i32) -> f32 {
+        usize::try_from(kind)
+            .ok()
+            .and_then(|index| self.widths.get(index).copied())
+            .filter(|width| *width > 0.0)
+            .unwrap_or(BLOCK_WIDTH)
+    }
+
+    /// The area stack `stack` covers (left, top, right, bottom).
+    fn stack_box(&self, stack: &Stack) -> (f32, f32, f32, f32) {
+        let widest = stack
+            .blocks
+            .iter()
+            .map(|id| self.width(self.kinds[*id]))
+            .fold(0.0, f32::max);
+        (
+            stack.x,
+            stack.y,
+            stack.x + widest,
+            stack.y + self.stack_height(&stack.blocks),
+        )
+    }
+
     /// The area the blocks cover (left, top, right, bottom), not counting
     /// the ones being dragged; `None` with no blocks.
     fn bounds(&self) -> Option<(f32, f32, f32, f32)> {
         self.stacks
             .iter()
             .filter(|stack| !stack.blocks.is_empty())
-            .map(|stack| {
-                (
-                    stack.x,
-                    stack.y,
-                    stack.x + BLOCK_WIDTH,
-                    stack.y + self.stack_height(&stack.blocks),
-                )
-            })
+            .map(|stack| self.stack_box(stack))
             .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
     }
 
     /// A new block of `kind` from the palette, dragged with its top-left
-    /// corner at (`x`, `y`). Returns its id.
+    /// corner at (`x`, `y`), and selected. Returns its id.
     fn start_new(&mut self, kind: i32, x: f32, y: f32) -> usize {
-        let id = self.kinds.len();
-        self.kinds.push(kind);
-        self.deleted.push(false);
-        self.dragging = Some(Stack {
+        let id = self.add(kind);
+        self.dragging = vec![Stack {
             x,
             y,
             blocks: vec![id],
-        });
+        }];
+        self.grab_offset = 0.0;
+        self.selected = vec![id];
         self.snap = self.find_snap();
         id
     }
 
-    /// Starts dragging block `id`, with every block under it.
+    /// Block `id` was pressed: with `add` (⌘ or Shift) it joins the
+    /// selection or leaves it; otherwise it is selected, unless it already
+    /// is (so a selection can be dragged by any of its blocks).
+    fn press(&mut self, id: usize, add: bool) {
+        if add {
+            match self.selected.iter().position(|selected| *selected == id) {
+                Some(position) => {
+                    self.selected.remove(position);
+                }
+                None => self.selected.push(id),
+            }
+        } else if !self.selected.contains(&id) {
+            self.selected = vec![id];
+        }
+    }
+
+    /// Starts dragging block `id`, with every block under it; if it is
+    /// selected, every selected block (and those under them) comes along.
     fn start_drag(&mut self, id: usize) -> bool {
-        let Some((stack, position)) = self.find(id) else {
+        let Some((home, position)) = self.find(id) else {
             return false;
         };
-        let source = &mut self.stacks[stack];
-        let above: f32 = source.blocks[..position]
-            .iter()
-            .map(|block| height(self.kinds[*block]))
-            .sum();
-        let chunk = Stack {
-            x: source.x,
-            y: source.y + above,
-            blocks: source.blocks.split_off(position),
-        };
-        if source.blocks.is_empty() {
-            self.stacks.remove(stack);
+        if !self.selected.contains(&id) {
+            self.selected = vec![id];
         }
-        self.dragging = Some(chunk);
+        // From each stack, the selected blocks' column from the highest
+        // one down; the grabbed stack's column comes first.
+        let mut cuts: Vec<(usize, usize)> = Vec::new();
+        for (index, stack) in self.stacks.iter().enumerate() {
+            let first = stack
+                .blocks
+                .iter()
+                .position(|block| self.selected.contains(block));
+            if let Some(first) = first {
+                let first = if index == home {
+                    first.min(position)
+                } else {
+                    first
+                };
+                cuts.push((index, first));
+            }
+        }
+        cuts.sort_by_key(|(index, _)| *index != home);
+        let mut chunks = Vec::new();
+        for &(index, first) in &cuts {
+            let source = &mut self.stacks[index];
+            let above: f32 = source.blocks[..first]
+                .iter()
+                .map(|block| height(self.kinds[*block]))
+                .sum();
+            let blocks = source.blocks.split_off(first);
+            chunks.push(Stack {
+                x: source.x,
+                y: source.y + above,
+                blocks,
+            });
+        }
+        self.grab_offset = chunks
+            .first()
+            .map(|chunk| {
+                let at = chunk
+                    .blocks
+                    .iter()
+                    .position(|block| *block == id)
+                    .unwrap_or(0);
+                self.stack_height(&chunk.blocks[..at])
+            })
+            .unwrap_or(0.0);
+        self.stacks.retain(|stack| !stack.blocks.is_empty());
+        self.dragging = chunks;
         self.snap = self.find_snap();
         true
     }
 
-    /// The dragged blocks' top-left corner moved to (`x`, `y`).
+    /// The grabbed block's top-left corner moved to (`x`, `y`); the other
+    /// dragged blocks move with it.
     fn drag_to(&mut self, x: f32, y: f32) {
-        if let Some(dragging) = &mut self.dragging {
-            dragging.x = x;
-            dragging.y = y;
+        let Some(first) = self.dragging.first() else {
+            return;
+        };
+        let (dx, dy) = (x - first.x, y - self.grab_offset - first.y);
+        for stack in &mut self.dragging {
+            stack.x += dx;
+            stack.y += dy;
         }
         self.snap = self.find_snap();
     }
 
-    /// The drag ended: the blocks snap on where shown, or stay where they
-    /// are, or are deleted (dropped on the palette, `delete`).
+    /// The drag ended: the grabbed blocks snap on where shown (or stay
+    /// where they are), and so do the others; or all are deleted (dropped
+    /// on the palette, `delete`).
     fn drop(&mut self, delete: bool) {
-        let (Some(dragged), snap) = (self.dragging.take(), self.snap.take()) else {
-            return;
-        };
+        let dragged = std::mem::take(&mut self.dragging);
+        let snap = self.snap.take();
         if delete {
-            for id in dragged.blocks {
-                self.deleted[id] = true;
+            for id in dragged.iter().flat_map(|stack| &stack.blocks) {
+                self.deleted[*id] = true;
             }
+            self.selected.retain(|id| !self.deleted[*id]);
             return;
         }
+        let mut dragged = dragged.into_iter();
+        let Some(grabbed) = dragged.next() else {
+            return;
+        };
         match snap {
-            None => self.stacks.push(dragged),
+            None => self.stacks.push(grabbed),
             Some(Snap::After { stack, position }) => {
                 let target = &mut self.stacks[stack].blocks;
                 let rest = target.split_off(position + 1);
-                target.extend(dragged.blocks);
+                target.extend(grabbed.blocks);
                 target.extend(rest);
             }
             Some(Snap::Before { stack }) => {
-                let chunk_height = self.stack_height(&dragged.blocks);
+                let chunk_height = self.stack_height(&grabbed.blocks);
                 let target = &mut self.stacks[stack];
                 target.y -= chunk_height;
                 let below = std::mem::take(&mut target.blocks);
-                target.blocks = dragged.blocks;
+                target.blocks = grabbed.blocks;
                 target.blocks.extend(below);
+            }
+        }
+        self.stacks.extend(dragged);
+    }
+
+    /// Selects the blocks the box from (`x1`, `y1`) to (`x2`, `y2`)
+    /// touches; with `add`, as well as the ones already selected.
+    fn select_in(&mut self, (x1, y1): (f32, f32), (x2, y2): (f32, f32), add: bool) {
+        let (left, right) = (x1.min(x2), x1.max(x2));
+        let (top, bottom) = (y1.min(y2), y1.max(y2));
+        if !add {
+            self.selected.clear();
+        }
+        for stack in &self.stacks {
+            let mut y = stack.y;
+            for &id in &stack.blocks {
+                let block_height = height(self.kinds[id]);
+                let touches = stack.x <= right
+                    && stack.x + self.width(self.kinds[id]) >= left
+                    && y <= bottom
+                    && y + block_height >= top;
+                if touches && !self.selected.contains(&id) {
+                    self.selected.push(id);
+                }
+                y += block_height;
             }
         }
     }
 
-    /// Where the dragged blocks would snap on, as the first dragged block
-    /// drawn there: its kind and top-left corner.
+    /// Deletes the selected blocks: the blocks under one close the gap,
+    /// as in Scratch. Returns whether any were.
+    fn delete_selected(&mut self) -> bool {
+        if self.selected.is_empty() {
+            return false;
+        }
+        for id in std::mem::take(&mut self.selected) {
+            self.deleted[id] = true;
+        }
+        for stack in &mut self.stacks {
+            stack.blocks.retain(|id| !self.deleted[*id]);
+        }
+        self.stacks.retain(|stack| !stack.blocks.is_empty());
+        true
+    }
+
+    /// The selected blocks, to paste later: each stack's selected blocks,
+    /// in order, as a column where the first of them is.
+    fn copy_selected(&self) -> CopiedBlocks {
+        let mut copied = Vec::new();
+        for stack in &self.stacks {
+            let mut y = stack.y;
+            let mut column: Option<(f32, Vec<i32>)> = None;
+            for &id in &stack.blocks {
+                if self.selected.contains(&id) {
+                    column.get_or_insert((y, Vec::new())).1.push(self.kinds[id]);
+                }
+                y += height(self.kinds[id]);
+            }
+            if let Some((top, kinds)) = column {
+                copied.push((stack.x, top, kinds));
+            }
+        }
+        copied
+    }
+
+    /// Puts copies of `copied` on the canvas, `offset` canvas units right
+    /// of and below where they were, and selects them.
+    fn paste(&mut self, copied: &CopiedBlocks, offset: f32) {
+        self.selected.clear();
+        for (x, y, kinds) in copied {
+            let blocks: Vec<usize> = kinds.iter().map(|kind| self.add(*kind)).collect();
+            self.selected.extend(&blocks);
+            self.stacks.push(Stack {
+                x: x + offset,
+                y: y + offset,
+                blocks,
+            });
+        }
+    }
+
+    /// Where the grabbed blocks would snap on, as their first block drawn
+    /// there: its kind and top-left corner.
     fn ghost(&self) -> Option<(i32, f32, f32)> {
-        let dragging = self.dragging.as_ref()?;
-        let first = self.kinds[*dragging.blocks.first()?];
+        let grabbed = self.dragging.first()?;
+        let first = self.kinds[*grabbed.blocks.first()?];
         let (x, y) = match self.snap? {
             Snap::After { stack, position } => {
                 let target = &self.stacks[stack];
@@ -251,7 +430,7 @@ impl Canvas {
             }
             Snap::Before { stack } => {
                 let target = &self.stacks[stack];
-                (target.x, target.y - self.stack_height(&dragging.blocks))
+                (target.x, target.y - self.stack_height(&grabbed.blocks))
             }
         };
         Some((first, x, y))
@@ -268,6 +447,7 @@ impl Canvas {
                 y: 0.0,
                 shown: false,
                 dragged: false,
+                selected: false,
             })
             .collect();
         let stacks = self
@@ -284,6 +464,7 @@ impl Canvas {
                     y,
                     shown: !self.deleted[id],
                     dragged,
+                    selected: self.selected.contains(&id),
                 };
                 y += height(self.kinds[id]);
             }
@@ -305,15 +486,14 @@ impl Canvas {
         blocks.iter().map(|block| height(self.kinds[*block])).sum()
     }
 
-    /// The nearest place the dragged blocks can snap on: under any block
+    /// The nearest place the grabbed blocks can snap on: under any block
     /// (unless they start with a hat block), or on top of a stack (unless
     /// it starts with one).
     fn find_snap(&self) -> Option<Snap> {
-        let dragging = self.dragging.as_ref()?;
-        let first = self.kinds[*dragging.blocks.first()?];
-        let dragged_height = self.stack_height(&dragging.blocks);
-        let distance =
-            |x: f32, y: f32| ((dragging.x - x).powi(2) + (dragging.y - y).powi(2)).sqrt();
+        let grabbed = self.dragging.first()?;
+        let first = self.kinds[*grabbed.blocks.first()?];
+        let dragged_height = self.stack_height(&grabbed.blocks);
+        let distance = |x: f32, y: f32| ((grabbed.x - x).powi(2) + (grabbed.y - y).powi(2)).sqrt();
         let mut best: Option<(f32, Snap)> = None;
         let mut consider = |gap: f32, snap: Snap| {
             if gap <= SNAP_DISTANCE && best.is_none_or(|(nearest, _)| gap < nearest) {
@@ -363,6 +543,9 @@ pub(super) struct MacrosState {
     rows: Rc<VecModel<MacroBlock>>,
     /// The window shows `rows` (given to it once).
     attached: bool,
+    /// Blocks copied with ⌘C, and how many times they were pasted since.
+    clipboard: Option<CopiedBlocks>,
+    pastes: u32,
 }
 
 impl Controller {
@@ -502,11 +685,97 @@ impl Controller {
     /// The drag ended; `delete` if it ended on the palette. The macro is
     /// saved.
     pub fn macros_drop(&mut self, delete: bool) {
-        if self.macros.canvas.dragging.is_none() {
+        if self.macros.canvas.dragging.is_empty() {
             return;
         }
         self.macros.canvas.drop(delete);
         self.show_macro_canvas();
+        self.save_canvas();
+    }
+
+    /// Block `id` was pressed: selected (or, with `add`, ⌘ or Shift held,
+    /// added to the selection or taken out).
+    pub fn macros_press(&mut self, id: usize, add: bool) {
+        self.macros.canvas.press(id, add);
+        self.show_macro_canvas();
+    }
+
+    /// A box was dragged on empty canvas from (`x1`, `y1`) to (`x2`, `y2`):
+    /// the blocks it touches are selected (added to the selection with
+    /// `add`).
+    pub fn macros_select_in(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, add: bool) {
+        self.macros.canvas.select_in((x1, y1), (x2, y2), add);
+        self.show_macro_canvas();
+    }
+
+    /// ⌘Delete (Delete on Windows and Linux): the selected blocks are
+    /// deleted.
+    pub fn macros_delete_blocks(&mut self) {
+        if self.macros.canvas.delete_selected() {
+            self.show_macro_canvas();
+            self.save_canvas();
+        }
+    }
+
+    /// ⌘C: the selected blocks are copied.
+    pub fn macros_copy_blocks(&mut self) {
+        let copied = self.macros.canvas.copy_selected();
+        if !copied.is_empty() {
+            self.macros.clipboard = Some(copied);
+            self.macros.pastes = 0;
+        }
+    }
+
+    /// ⌘X: the selected blocks are copied, then deleted.
+    pub fn macros_cut_blocks(&mut self) {
+        self.macros_copy_blocks();
+        self.macros_delete_blocks();
+    }
+
+    /// ⌘V: copies of the copied blocks go a little right of and below
+    /// where they were (further each time), and are selected.
+    pub fn macros_paste_blocks(&mut self) {
+        let Some(copied) = self.macros.clipboard.clone() else {
+            return;
+        };
+        if self.macros.selected.is_none() {
+            return;
+        }
+        self.macros.pastes += 1;
+        self.macros
+            .canvas
+            .paste(&copied, PASTE_OFFSET * self.macros.pastes as f32);
+        self.show_macro_canvas();
+        self.save_canvas();
+    }
+
+    /// ⌘D: the selected blocks are copied and pasted at once (what was
+    /// copied before stays copied).
+    pub fn macros_duplicate_blocks(&mut self) {
+        let copied = self.macros.canvas.copy_selected();
+        if copied.is_empty() {
+            return;
+        }
+        self.macros.canvas.paste(&copied, PASTE_OFFSET);
+        self.show_macro_canvas();
+        self.save_canvas();
+    }
+
+    /// The palette measured how wide a block of `kind` is drawn (for
+    /// selecting with a box and for how far the view pans).
+    pub fn macros_block_width(&mut self, kind: i32, width: f32) {
+        let Ok(index) = usize::try_from(kind) else {
+            return;
+        };
+        let widths = &mut self.macros.canvas.widths;
+        if widths.len() <= index {
+            widths.resize(index + 1, 0.0);
+        }
+        widths[index] = width;
+    }
+
+    /// Saves the open macro's blocks.
+    fn save_canvas(&self) {
         if let Some(id) = self.macros.selected
             && let Some(mut found) = self.read_macro(id)
         {
@@ -577,7 +846,8 @@ impl Controller {
             .and_then(|id| self.read_macro(id))
             .map(|found| found.stacks)
             .unwrap_or_default();
-        self.macros.canvas = Canvas::from_stacks(&stacks);
+        let widths = std::mem::take(&mut self.macros.canvas.widths);
+        self.macros.canvas = Canvas::from_stacks(&stacks, widths);
         // New block ids: the rows start again.
         self.macros.rows.set_vec(Vec::new());
         self.show_macro_canvas();
@@ -622,6 +892,7 @@ impl Controller {
                 y: place.y,
                 shown: place.shown,
                 dragged: place.dragged,
+                selected: place.selected,
             };
             if id >= rows.row_count() {
                 rows.push(row);
@@ -757,9 +1028,75 @@ mod tests {
             vec![Block::WhenMacroRuns, Block::NextSlide]
         );
         assert_eq!(saved[1].blocks, vec![Block::Clear]);
-        assert_eq!(Canvas::from_stacks(&saved).to_stacks(), saved);
+        assert_eq!(Canvas::from_stacks(&saved, Vec::new()).to_stacks(), saved);
         assert_eq!(canvas.bounds(), Some((100.0, 100.0, 700.0, 548.0)));
         assert_eq!(Canvas::default().bounds(), None);
+    }
+
+    #[test]
+    fn selected_blocks_move_together() {
+        let mut canvas = canvas();
+        canvas.start_new(CLEAR, 500.0, 500.0);
+        canvas.drop(false);
+        // Select "next slide" (in the first stack) and "clear".
+        canvas.press(1, false);
+        canvas.press(2, true);
+        assert!(canvas.start_drag(2));
+        canvas.drag_to(600.0, 700.0);
+        canvas.drop(false);
+        assert_eq!(canvas.stacks[0].blocks, vec![0], "the hat stays");
+        let places = canvas.places();
+        assert_eq!(
+            (places[2].x, places[2].y),
+            (600.0, 700.0),
+            "the grabbed one"
+        );
+        assert_eq!(
+            (places[1].x, places[1].y),
+            (200.0, 364.0),
+            "the other moved as far"
+        );
+    }
+
+    #[test]
+    fn a_box_selects_the_blocks_it_touches() {
+        let mut canvas = canvas();
+        canvas.widths = vec![180.0, 100.0];
+        // Over "next slide" only (164 to 212 tall, 100 wide).
+        canvas.select_in((150.0, 180.0), (190.0, 190.0), false);
+        assert_eq!(canvas.selected, vec![1]);
+        // Right of it, where only the wider hat reaches: the hat.
+        canvas.select_in((250.0, 120.0), (260.0, 200.0), false);
+        assert_eq!(canvas.selected, vec![0]);
+        canvas.select_in((0.0, 0.0), (1000.0, 1000.0), true);
+        assert_eq!(canvas.selected, vec![0, 1]);
+    }
+
+    #[test]
+    fn deleting_a_block_closes_the_gap() {
+        let mut canvas = canvas();
+        canvas.start_new(CLEAR, 100.0, 212.0);
+        canvas.drop(false);
+        canvas.press(1, false);
+        assert!(canvas.delete_selected());
+        assert_eq!(canvas.stacks[0].blocks, vec![0, 2]);
+        assert_eq!(canvas.places()[2].y, 164.0, "moved up");
+    }
+
+    #[test]
+    fn copied_blocks_paste_beside_the_originals() {
+        let mut canvas = canvas();
+        canvas.press(0, false);
+        canvas.press(1, true);
+        let copied = canvas.copy_selected();
+        assert_eq!(
+            copied,
+            vec![(100.0, 100.0, vec![WHEN_MACRO_RUNS, NEXT_SLIDE])]
+        );
+        canvas.paste(&copied, 24.0);
+        assert_eq!(canvas.stacks.len(), 2);
+        assert_eq!((canvas.stacks[1].x, canvas.stacks[1].y), (124.0, 124.0));
+        assert_eq!(canvas.selected, vec![2, 3], "the copies are selected");
     }
 
     #[test]

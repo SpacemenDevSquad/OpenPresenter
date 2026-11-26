@@ -23,6 +23,8 @@ export struct MacroBlock {
     shown: bool,
     // Being dragged: drawn over everything else.
     dragged: bool,
+    // Part of the selection: outlined in white.
+    selected: bool,
 }
 
 export global Macros {
@@ -68,6 +70,21 @@ export global Macros {
     callback drag-to(float, float);
     // The drag ended: on the palette (delete) or not.
     callback drop(bool);
+    // Block `id` was pressed (with ⌘ or Shift: add to the selection, or
+    // take it out).
+    callback press(int, bool);
+    // A box was dragged on empty canvas between two corners (canvas
+    // units): the blocks it touches are selected (added to the selection
+    // with ⌘ or Shift). A click is a box with no size: it clears it.
+    callback select-in(float, float, float, float, bool);
+    // ⌘Delete, ⌘C, ⌘X, ⌘V and ⌘D on the selected blocks.
+    callback delete-blocks();
+    callback copy-blocks();
+    callback cut-blocks();
+    callback paste-blocks();
+    callback duplicate-blocks();
+    // How wide a block of `kind` is drawn (the palette measures them).
+    callback block-width(int, float);
 
     // What each sample block says, and its category's color: Events in the
     // app's violet, Slides dark blue, Output dark green, Control dark red.
@@ -91,6 +108,7 @@ export global Macros {
 component BlockShape inherits Rectangle {
     in property <int> kind;
     in property <bool> ghost;
+    in property <bool> selected;
     property <bool> hat: Macros.is-hat(root.kind);
     // Where the body starts (under a hat block's dome).
     property <length> body-top: root.hat ? 16px : 0px;
@@ -106,8 +124,8 @@ component BlockShape inherits Rectangle {
         viewbox-width: root.w;
         viewbox-height: root.h + 6;
         fill: root.ghost ? #FFFFFF30 : Macros.color(root.kind);
-        stroke: root.ghost ? #FFFFFF50 : Macros.color(root.kind).brighter(0.3);
-        stroke-width: 1px;
+        stroke: root.ghost ? #FFFFFF50 : root.selected ? white : Macros.color(root.kind).brighter(0.3);
+        stroke-width: root.selected ? 2.5px : 1px;
         commands: (root.hat
                 ? "M 0 20 C 24 -4 72 -4 96 16 L " + (root.w - 4) + " 16 Q " + root.w + " 16 " + root.w + " 20 "
                 : "M 0 4 Q 0 0 4 0 L 12 0 L 18 6 L 34 6 L 40 0 L " + (root.w - 4) + " 0 Q " + root.w + " 0 " + root.w + " 4 ")
@@ -136,6 +154,8 @@ component PaletteBlock inherits Rectangle {
     callback released(length, length);
     width: shape.width;
     height: shape.height + 6px;
+    // The canvas draws blocks the same size: it needs their widths.
+    init => { Macros.block-width(root.kind, shape.width / 1px); }
     shape := BlockShape { kind: root.kind; }
     TouchArea {
         mouse-cursor: grab;
@@ -366,6 +386,21 @@ export component MacrosView inherits Rectangle {
     function over-palette(window-x: length) -> bool {
         return window-x - root.absolute-position.x > root.width - root.palette-width;
     }
+    // The selection box being dragged on empty canvas (view coordinates),
+    // and whether it adds to the selection (⌘ or Shift held).
+    property <bool> selecting;
+    property <bool> add-to-selection;
+    property <length> box-x1;
+    property <length> box-y1;
+    property <length> box-x2;
+    property <length> box-y2;
+    // A view position as a canvas position (canvas units).
+    function to-canvas-x(view-x: length) -> float {
+        return (view-x - Macros.pan-x) / Macros.zoom / 1px;
+    }
+    function to-canvas-y(view-y: length) -> float {
+        return (view-y - Macros.pan-y) / Macros.zoom / 1px;
+    }
     // A window position as a canvas position (canvas units).
     function canvas-x(window-x: length) -> float {
         return (window-x - root.absolute-position.x - Macros.pan-x) / Macros.zoom / 1px;
@@ -379,21 +414,48 @@ export component MacrosView inherits Rectangle {
         property <float> start-zoom;
         started => { self.start-zoom = Macros.zoom; }
         updated => { root.zoom-to(self.start-zoom * self.scale, self.center.x, self.center.y); }
+        // The right button (a two-finger click on a trackpad) pans; the
+        // left button draws a box to select blocks.
         TouchArea {
-            mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.default;
+            mouse-cursor: self.panning ? MouseCursor.grabbing : MouseCursor.default;
+            property <bool> panning;
             property <length> last-x;
             property <length> last-y;
             pointer-event(event) => {
                 if (event.kind == PointerEventKind.down) {
-                    self.last-x = self.mouse-x;
-                    self.last-y = self.mouse-y;
+                    canvas-keys.focus();
+                    if (event.button == PointerEventButton.right) {
+                        self.panning = true;
+                        self.last-x = self.mouse-x;
+                        self.last-y = self.mouse-y;
+                    } else if (event.button == PointerEventButton.left) {
+                        root.selecting = true;
+                        root.add-to-selection = event.modifiers.control || event.modifiers.shift;
+                        root.box-x1 = self.mouse-x;
+                        root.box-y1 = self.mouse-y;
+                        root.box-x2 = self.mouse-x;
+                        root.box-y2 = self.mouse-y;
+                    }
                 }
-            }
-            moved => {
-                if (self.pressed) {
-                    root.pan-by(self.mouse-x - self.last-x, self.mouse-y - self.last-y);
-                    self.last-x = self.mouse-x;
-                    self.last-y = self.mouse-y;
+                if (event.kind == PointerEventKind.move) {
+                    if (self.panning) {
+                        root.pan-by(self.mouse-x - self.last-x, self.mouse-y - self.last-y);
+                        self.last-x = self.mouse-x;
+                        self.last-y = self.mouse-y;
+                    } else if (root.selecting) {
+                        root.box-x2 = self.mouse-x;
+                        root.box-y2 = self.mouse-y;
+                    }
+                }
+                if (event.kind == PointerEventKind.up) {
+                    if (event.button == PointerEventButton.right) {
+                        self.panning = false;
+                    } else if (event.button == PointerEventButton.left && root.selecting) {
+                        root.selecting = false;
+                        Macros.select-in(root.to-canvas-x(root.box-x1), root.to-canvas-y(root.box-y1),
+                            root.to-canvas-x(root.box-x2), root.to-canvas-y(root.box-y2),
+                            root.add-to-selection);
+                    }
                 }
             }
             // ⌘-scroll (Ctrl-scroll) zooms around the pointer; scrolling pans.
@@ -405,6 +467,53 @@ export component MacrosView inherits Rectangle {
                 }
                 return accept;
             }
+        }
+    }
+
+    // The selection box being dragged (view coordinates).
+    if root.selecting: Rectangle {
+        x: Math.min(root.box-x1, root.box-x2);
+        y: Math.min(root.box-y1, root.box-y2);
+        width: Math.abs(root.box-x2 - root.box-x1);
+        height: Math.abs(root.box-y2 - root.box-y1);
+        background: #8B5CF626;
+        border-width: 1px;
+        border-color: Theme.accent-violet;
+    }
+
+    // Keys on the selected blocks (once the canvas has been clicked).
+    // ⌘ is Ctrl on Windows and Linux.
+    canvas-keys := FocusScope {
+        width: 0px;
+        height: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Delete || (event.modifiers.control && event.text == Key.Backspace)) {
+                Macros.delete-blocks();
+                return accept;
+            }
+            if (event.text == Key.Escape) {
+                Macros.select-in(0, 0, 0, 0, false);
+                return accept;
+            }
+            if (event.modifiers.control) {
+                if (event.text == "c" || event.text == "C") {
+                    Macros.copy-blocks();
+                    return accept;
+                }
+                if (event.text == "x" || event.text == "X") {
+                    Macros.cut-blocks();
+                    return accept;
+                }
+                if (event.text == "v" || event.text == "V") {
+                    Macros.paste-blocks();
+                    return accept;
+                }
+                if (event.text == "d" || event.text == "D") {
+                    Macros.duplicate-blocks();
+                    return accept;
+                }
+            }
+            return reject;
         }
     }
 
@@ -441,6 +550,7 @@ export component MacrosView inherits Rectangle {
             visible: block.shown;
             shape := BlockShape {
                 kind: block.kind;
+                selected: block.selected;
                 opacity: block.dragged ? 0 : 1;
             }
             TouchArea {
@@ -448,8 +558,10 @@ export component MacrosView inherits Rectangle {
                 mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
                 property <bool> far;
                 pointer-event(event) => {
-                    if (event.kind == PointerEventKind.down) {
+                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
                         self.far = false;
+                        canvas-keys.focus();
+                        Macros.press(id, event.modifiers.control || event.modifiers.shift);
                     }
                     if (event.kind == PointerEventKind.up && self.far) {
                         self.far = false;
@@ -489,6 +601,7 @@ export component MacrosView inherits Rectangle {
                 x: block.x * 1px;
                 y: block.y * 1px;
                 kind: block.kind;
+                selected: block.selected;
             }
         }
     }

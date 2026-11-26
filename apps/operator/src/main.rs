@@ -402,6 +402,16 @@ fn wire_editor(ui: &AppWindow) {
     macros.on_drag_to(|x, y| with_controller(|c| c.macros_drag_to(x, y)));
     macros.on_drop(|delete| with_controller(|c| c.macros_drop(delete)));
     macros.on_shown(|| with_controller(|c| c.macros_shown()));
+    macros.on_press(|id, add| with_controller(|c| c.macros_press(index(id), add)));
+    macros.on_select_in(|x1, y1, x2, y2, add| {
+        with_controller(|c| c.macros_select_in(x1, y1, x2, y2, add))
+    });
+    macros.on_delete_blocks(|| with_controller(|c| c.macros_delete_blocks()));
+    macros.on_copy_blocks(|| with_controller(|c| c.macros_copy_blocks()));
+    macros.on_cut_blocks(|| with_controller(|c| c.macros_cut_blocks()));
+    macros.on_paste_blocks(|| with_controller(|c| c.macros_paste_blocks()));
+    macros.on_duplicate_blocks(|| with_controller(|c| c.macros_duplicate_blocks()));
+    macros.on_block_width(|kind, width| with_controller(|c| c.macros_block_width(kind, width)));
     macros.on_add(|| with_controller(|c| c.macros_add()));
     macros.on_select(|row| with_controller(|c| c.macros_select(index(row))));
     macros.on_rename(|row, name| with_controller(|c| c.macros_rename(index(row), &name)));
