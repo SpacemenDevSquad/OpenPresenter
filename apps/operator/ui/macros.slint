@@ -505,7 +505,11 @@ export component MacrosView inherits Rectangle {
     }
 
     // ----- zoom buttons (bottom right of the canvas, clear of the palette) -----
+    // A set size: without one, the column could fill the whole view and be
+    // pushed out of sight.
     VerticalLayout {
+        width: 36px;
+        height: 3 * 36px + 2 * 8px;
         x: root.width - root.palette-width - self.width - 16px;
         y: root.height - self.height - 16px;
         spacing: 8px;
