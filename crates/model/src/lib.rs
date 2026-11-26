@@ -2571,6 +2571,12 @@ pub struct Macro {
     /// Pinned: shown in the Show tab's Macros area (ADR-0067).
     #[serde(default)]
     pub pinned: bool,
+    /// The key that runs it, even while another app is in front
+    /// (ADR-0074), as the `global-hotkey` crate writes it: modifiers, then
+    /// a W3C key code, such as `control+alt+Digit1` or `F5`. `None` for
+    /// none.
+    #[serde(default)]
+    pub hotkey: Option<String>,
 }
 
 /// The symbols a macro can have (ADR-0067): simple line icons the

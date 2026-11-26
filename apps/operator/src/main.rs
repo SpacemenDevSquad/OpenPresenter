@@ -19,6 +19,7 @@
 mod connection;
 mod controller;
 mod drops;
+mod hotkeys;
 #[cfg(target_os = "macos")]
 mod macos;
 mod previews;
@@ -175,6 +176,8 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
         let _ = ui_handle.upgrade_in_event_loop(move |_| with_controller(|c| c.link_event(event)));
     })?;
 
+    // Before the controller reads the macros and takes their hotkeys.
+    hotkeys::start();
     CONTROLLER.with(|cell| *cell.borrow_mut() = Some(Controller::new(&ui, link, previews, file)));
 
     ui.on_slide_clicked(|index, shift, toggle| {
@@ -422,6 +425,9 @@ fn wire_editor(ui: &AppWindow) {
     macros.on_dialog_done(|name, symbol| with_controller(|c| c.macros_dialog_done(&name, symbol)));
     macros.on_dialog_cancel(|| with_controller(|c| c.macros_dialog_cancel()));
     macros.on_set_pinned_grid(|grid| with_controller(|c| c.macros_set_pinned_grid(grid)));
+    macros.on_record_hotkey(|row| with_controller(|c| c.macros_record_hotkey(index(row))));
+    macros.on_clear_hotkey(|row| with_controller(|c| c.macros_clear_hotkey(index(row))));
+    macros.on_stop_recording(|| with_controller(|c| c.macros_stop_recording()));
     macros.on_press(|id, add| with_controller(|c| c.macros_press(index(id), add)));
     macros.on_select_in(|x1, y1, x2, y2, add| {
         with_controller(|c| c.macros_select_in(x1, y1, x2, y2, add))

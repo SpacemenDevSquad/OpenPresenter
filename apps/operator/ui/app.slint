@@ -23,7 +23,8 @@ import { LabelField, NumberField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData, GuideLine, KindRow } from "editor.slint";
 import { PlaybackWindow, SkipData } from "playback.slint";
-import { MacrosView, Macros, MacroBlock, MacroEntry, PinnedMacros } from "macros.slint";
+import { MacrosView, Macros, MacroBlock, MacroEntry, PinnedMacros, HotkeyRow } from "macros.slint";
+import { MacroIcon } from "symbols.slint";
 
 export { KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
 
@@ -162,6 +163,8 @@ export component AppWindow inherits Window {
     in property <string> trial-display;
     in property <int> trial-seconds-left;
     in-out property <int> current-tab: 0;
+    // Leaving Settings stops recording a hotkey (ADR-0074).
+    changed current-tab => { Macros.stop-recording(); }
     // The Show grid's slide the pointer last passed over (ADR-0057): where
     // a dropped file lands. -1 until one is.
     in-out property <int> pointed-slide: -1;
@@ -181,8 +184,8 @@ export component AppWindow inherits Window {
     // (displays).
     in-out property <int> settings-page: 1;
     // The Configuration section last jumped to (0 Library, 1 Deck, 2 Saving,
-    // 3 Video, 4 Audio, 5 Macros, 6 Debug), and a counter that changes with every
-    // jump.
+    // 3 Video, 4 Audio, 5 Macros, 6 Hotkeys, 7 Debug), and a counter that
+    // changes with every jump.
     in-out property <int> settings-section: 0;
     in-out property <int> settings-jump: 0;
     // Shows Configuration, scrolled to section `index`.
@@ -1139,7 +1142,7 @@ export component AppWindow inherits Window {
                             active: root.settings-page == 1;
                             clicked => { root.jump-to-settings(0); }
                         }
-                        for section[index] in ["Library", "Deck", "Saving", "Video", "Audio", "Macros", "Debug"]: SidebarLink {
+                        for section[index] in ["Library", "Deck", "Saving", "Video", "Audio", "Macros", "Hotkeys", "Debug"]: SidebarLink {
                             text: section;
                             clicked => { root.jump-to-settings(index); }
                         }
@@ -1256,7 +1259,7 @@ export component AppWindow inherits Window {
                     // Jumps when a section name is clicked (also the same
                     // one again: the counter changes).
                     property <int> jump: root.settings-jump;
-                    property <length> target: [library-section.y, deck-section.y, saving-section.y, video-section.y, audio-section.y, macros-section.y, debug-section.y][root.settings-section];
+                    property <length> target: [library-section.y, deck-section.y, saving-section.y, video-section.y, audio-section.y, macros-section.y, hotkeys-section.y, debug-section.y][root.settings-section];
                     changed jump => {
                         self.viewport-y = -Math.min(self.target, Math.max(0px, self.viewport-height - self.visible-height));
                     }
@@ -1683,6 +1686,62 @@ export component AppWindow inherits Window {
                                     model: ["Grid", "List"];
                                     current-index: Macros.pinned-grid ? 0 : 1;
                                     selected(choice) => { Macros.set-pinned-grid(choice == "Grid"); }
+                                }
+                            }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        // Hotkeys that run macros (ADR-0074).
+                        hotkeys-section := VerticalLayout {
+                            padding: 22px;
+                            spacing: 10px;
+                            alignment: start;
+                            Text {
+                                text: "Hotkeys";
+                                font-size: 18px;
+                                font-weight: 700;
+                                color: Theme.text;
+                            }
+                            Text {
+                                text: "Run a macro with a key, even while another app is in front. Click a key field, then press the keys (Esc cancels).";
+                                color: Theme.muted-text;
+                                wrap: word-wrap;
+                            }
+                            if Macros.hotkeys.length == 0: Text {
+                                text: "No macros yet.";
+                                color: Theme.muted-text;
+                            }
+                            for row[index] in Macros.hotkeys: VerticalLayout {
+                                spacing: 4px;
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: start;
+                                    MacroIcon {
+                                        symbol: row.symbol;
+                                        tint: Theme.text;
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                    Text {
+                                        width: 200px;
+                                        text: row.name;
+                                        color: Theme.text;
+                                        overflow: elide;
+                                        vertical-alignment: center;
+                                    }
+                                    ThemeButton {
+                                        width: 140px;
+                                        primary: row.recording;
+                                        text: row.recording ? "Press keys…" : row.keys == "" ? "None" : row.keys;
+                                        clicked => { Macros.record-hotkey(index); }
+                                    }
+                                    if row.keys != "" && !row.recording: ThemeButton {
+                                        text: "Clear";
+                                        clicked => { Macros.clear-hotkey(index); }
+                                    }
+                                }
+                                if row.note != "": Text {
+                                    text: row.note;
+                                    color: Theme.muted-text;
+                                    font-size: 12px;
                                 }
                             }
                         }

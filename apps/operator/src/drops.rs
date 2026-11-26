@@ -1,5 +1,6 @@
 //! Files dragged onto the window from Finder, Explorer or a file manager
-//! (ADR-0016).
+//! (ADR-0016). The same winit hook passes key events to
+//! [`crate::hotkeys`] (ADR-0074).
 //!
 //! Slint has no event for files dropped from outside the app, so this reads
 //! winit's `DroppedFile` through Slint's winit hook (its `unstable-winit-030`
@@ -52,7 +53,12 @@ thread_local! {
 pub fn watch(ui: &crate::AppWindow) {
     use slint::ComponentHandle;
     UI.with(|stored| *stored.borrow_mut() = Some(ui.as_weak()));
+    // Slint keeps one winit hook per window: key events go to the
+    // hotkeys first (ADR-0074).
     ui.window().on_winit_window_event(|window, event| {
+        if let EventResult::PreventDefault = crate::hotkeys::window_event(event) {
+            return EventResult::PreventDefault;
+        }
         match event {
             WindowEvent::HoveredFile(_) => start_hover(),
             WindowEvent::HoveredFileCancelled => stop_hover(),

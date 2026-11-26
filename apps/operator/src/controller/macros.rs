@@ -10,6 +10,7 @@
 //! done.
 
 mod canvas;
+mod hotkeys;
 mod run;
 
 use super::Controller;
@@ -61,6 +62,8 @@ struct Entry {
     name: String,
     symbol: MacroSymbol,
     pinned: bool,
+    /// Its hotkey, as kept (ADR-0074).
+    hotkey: Option<String>,
 }
 
 /// What the name-and-symbol dialog is for.
@@ -106,6 +109,10 @@ pub(super) struct MacrosState {
     /// opens.
     props: Vec<(database::DesignId, String)>,
     screens: Vec<(database::DesignId, String)>,
+    /// Settings → Hotkeys (ADR-0074): the macro whose hotkey is being
+    /// recorded, and the macros whose hotkey another app has.
+    recording: Option<MacroId>,
+    refused: Vec<MacroId>,
 }
 
 impl Controller {
@@ -122,6 +129,7 @@ impl Controller {
                         name: found.name,
                         symbol: found.symbol,
                         pinned: found.pinned,
+                        hotkey: found.hotkey,
                     })
                     .collect(),
                 Err(error) => {
@@ -138,6 +146,7 @@ impl Controller {
             ui.global::<Macros>().set_pinned_grid(grid);
         }
         self.show_macro_list();
+        self.register_hotkeys();
     }
 
     /// The Macros tab opened: the first macro opens the first time.
@@ -291,6 +300,8 @@ impl Controller {
         };
         copy.name = self.free_macro_name(&entry.name);
         copy.pinned = false;
+        // A hotkey runs one macro.
+        copy.hotkey = None;
         self.add_macro(copy);
     }
 
@@ -321,6 +332,9 @@ impl Controller {
             return;
         };
         list.remove(index);
+        // Its hotkey is free again.
+        self.register_hotkeys();
+        let list = &mut self.macros.list;
         if self.macros.selected == Some(id) {
             let next = list
                 .get(index)
@@ -908,6 +922,7 @@ impl Controller {
                     name: added.name,
                     symbol: added.symbol,
                     pinned: added.pinned,
+                    hotkey: added.hotkey,
                 });
                 self.open_macro(Some(id));
                 self.show_macro_list();
@@ -926,6 +941,7 @@ impl Controller {
                 entry.name = found.name;
                 entry.symbol = found.symbol;
                 entry.pinned = found.pinned;
+                entry.hotkey = found.hotkey;
             }
         }
         self.show_macro_list();
@@ -1018,6 +1034,7 @@ impl Controller {
         macros.set_pinned(ModelRc::new(VecModel::from(pinned)));
         macros.set_selected(selected);
         macros.set_has_macro(self.macros.selected.is_some());
+        self.show_hotkeys();
     }
 
     /// Shows the canvas's blocks, where dragged ones would snap on, and

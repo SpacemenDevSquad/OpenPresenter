@@ -56,7 +56,25 @@ export struct MacroBlock {
     condition-negated: bool,
 }
 
+// A macro on Settings → Hotkeys (ADR-0074).
+export struct HotkeyRow {
+    name: string,
+    symbol: int,
+    // Its hotkey as shown (⌃⌥1), or empty for none.
+    keys: string,
+    // The next key pressed becomes its hotkey.
+    recording: bool,
+    // A short warning under it, or empty.
+    note: string,
+}
+
 export global Macros {
+    // Settings → Hotkeys: every macro, with its hotkey. Clicking a key
+    // field records the next key pressed (Esc cancels).
+    in property <[HotkeyRow]> hotkeys;
+    callback record-hotkey(int);
+    callback clear-hotkey(int);
+    callback stop-recording();
     // The macro list, and which one is open (-1: none).
     in property <[MacroEntry]> entries;
     // The pinned macros, for the Show tab, and whether they show as a grid

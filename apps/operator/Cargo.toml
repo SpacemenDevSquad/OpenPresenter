@@ -29,6 +29,7 @@ slide-render.workspace = true
 # shared fonts folder instead of a second copy (ADR-0021).
 slint = { workspace = true, features = ["unstable-winit-030", "unstable-fontique-012"] }
 rfd.workspace = true
+global-hotkey.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

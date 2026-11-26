@@ -61,6 +61,7 @@
 //! - 20: props have a fade time (`props.fade_ms`, ADR-0069).
 //! - 21: screens choose which kinds of the slide's elements Hide slide
 //!   content leaves out (`screens.hidden_kinds`, ADR-0072).
+//! - 22: macros can have a hotkey (`macros.hotkey`, ADR-0074).
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
@@ -77,7 +78,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 21;
+pub const SCHEMA_VERSION: u32 = 22;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -563,6 +564,14 @@ impl Database {
                 "BEGIN;
                  ALTER TABLE screens ADD COLUMN hidden_kinds INTEGER NOT NULL DEFAULT 15;
                  PRAGMA user_version = 21;
+                 COMMIT;",
+            )?;
+        }
+        if version < 22 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE macros ADD COLUMN hotkey TEXT;
+                 PRAGMA user_version = 22;
                  COMMIT;",
             )?;
         }
@@ -1224,9 +1233,10 @@ impl Database {
 
     /// Every macro (ADR-0065), in the order they are listed.
     pub fn macros(&self) -> Result<Vec<(MacroId, model::Macro)>, DbError> {
-        let mut statement = self
-            .connection
-            .prepare("SELECT id, name, stacks, symbol, pinned FROM macros ORDER BY position, id")?;
+        let mut statement = self.connection.prepare(
+            "SELECT id, name, stacks, symbol, pinned, hotkey FROM macros
+                 ORDER BY position, id",
+        )?;
         let rows = statement.query_map([], |row| {
             Ok((
                 row.get::<_, MacroId>(0)?,
@@ -1234,11 +1244,12 @@ impl Database {
                 row.get::<_, String>(2)?,
                 row.get::<_, String>(3)?,
                 row.get::<_, bool>(4)?,
+                row.get::<_, Option<String>>(5)?,
             ))
         })?;
         let mut macros = Vec::new();
         for row in rows {
-            let (id, name, stacks, symbol, pinned) = row?;
+            let (id, name, stacks, symbol, pinned, hotkey) = row?;
             macros.push((
                 id,
                 model::Macro {
@@ -1246,6 +1257,7 @@ impl Database {
                     stacks: serde_json::from_str(&stacks)?,
                     symbol: symbol_of(&symbol),
                     pinned,
+                    hotkey,
                 },
             ));
         }
@@ -1255,27 +1267,30 @@ impl Database {
     /// Adds a macro at the end of the list.
     pub fn add_macro(&self, added: &model::Macro) -> Result<MacroId, DbError> {
         self.connection.execute(
-            "INSERT INTO macros (position, name, stacks, symbol, pinned)
-             VALUES ((SELECT COALESCE(MAX(position), -1) + 1 FROM macros), ?1, ?2, ?3, ?4)",
+            "INSERT INTO macros (position, name, stacks, symbol, pinned, hotkey)
+             VALUES ((SELECT COALESCE(MAX(position), -1) + 1 FROM macros), ?1, ?2, ?3, ?4, ?5)",
             params![
                 added.name,
                 serde_json::to_string(&added.stacks)?,
                 symbol_name(added.symbol),
-                added.pinned
+                added.pinned,
+                added.hotkey
             ],
         )?;
         Ok(self.connection.last_insert_rowid())
     }
 
-    /// Saves an edited macro (its name and blocks).
+    /// Saves an edited macro (its name, blocks, symbol, pin and hotkey).
     pub fn save_macro(&self, id: MacroId, saved: &model::Macro) -> Result<(), DbError> {
         self.connection.execute(
-            "UPDATE macros SET name = ?1, stacks = ?2, symbol = ?3, pinned = ?4 WHERE id = ?5",
+            "UPDATE macros SET name = ?1, stacks = ?2, symbol = ?3, pinned = ?4, hotkey = ?5
+             WHERE id = ?6",
             params![
                 saved.name,
                 serde_json::to_string(&saved.stacks)?,
                 symbol_name(saved.symbol),
                 saved.pinned,
+                saved.hotkey,
                 id
             ],
         )?;
@@ -2511,6 +2526,7 @@ mod tests {
             .push(model::Block::Wait { tenths: 15 });
         first.symbol = model::MacroSymbol::Music;
         first.pinned = true;
+        first.hotkey = Some("control+alt+Digit1".into());
         database.save_macro(first_id, &first).expect("saves");
         assert_eq!(database.macros().expect("reads")[0].1, first);
         database.delete_macro(first_id).expect("deletes");
