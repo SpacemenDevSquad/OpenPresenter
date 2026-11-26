@@ -402,7 +402,9 @@ fn wire_editor(ui: &AppWindow) {
     macros.on_drag_to(|x, y| with_controller(|c| c.macros_drag_to(x, y)));
     macros.on_drop(|delete| with_controller(|c| c.macros_drop(delete)));
     macros.on_shown(|| with_controller(|c| c.macros_shown()));
-    macros.on_set_value(|id, text| with_controller(|c| c.macros_set_value(index(id), &text)));
+    macros.on_set_value(|id, slot, text| {
+        with_controller(|c| c.macros_set_value(index(id), index(slot), &text))
+    });
     macros.on_choose(|id, slot, row| {
         with_controller(|c| c.macros_choose(index(id), index(slot), index(row)))
     });

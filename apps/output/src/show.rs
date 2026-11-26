@@ -131,6 +131,9 @@ impl Show {
             | Command::ShowProp { .. }
             | Command::HideProp { .. }
             | Command::HideAllProps
+            // Screens' classes are changed by `classes` (ADR-0070).
+            | Command::SetClassText { .. }
+            | Command::SetClassHidden { .. }
             | Command::Shutdown => {}
         }
         self.live != before

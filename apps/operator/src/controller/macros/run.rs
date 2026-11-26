@@ -37,6 +37,19 @@ pub(super) enum Action {
     },
     /// Takes every prop off every display.
     HideAllProps,
+    /// Moves this many decks on (positive) or back (negative) in the
+    /// playlist (ADR-0070).
+    Decks(i64),
+    /// Gives a display (by label; empty: none chosen) a screen (`None`:
+    /// none chosen).
+    SetScreen {
+        display: String,
+        screen: Option<model::ScreenChoice>,
+    },
+    /// Screens' text boxes of a class show this text.
+    ClassText { class: String, text: String },
+    /// Hides (or shows) screens' elements of a class.
+    ClassHidden { class: String, hidden: bool },
 }
 
 /// A list of blocks being run: the blocks, the next one, and how many
@@ -124,6 +137,18 @@ impl Runner {
                     display: None,
                 },
                 Block::HideAllProps => Action::HideAllProps,
+                Block::ForwardDecks { decks } => Action::Decks(i64::from(decks)),
+                Block::BackDecks { decks } => Action::Decks(-i64::from(decks)),
+                Block::SetScreen { display, screen } => Action::SetScreen { display, screen },
+                Block::SetClassText { class, text } => Action::ClassText { class, text },
+                Block::HideClass { class } => Action::ClassHidden {
+                    class,
+                    hidden: true,
+                },
+                Block::ShowClass { class } => Action::ClassHidden {
+                    class,
+                    hidden: false,
+                },
                 Block::Wait { tenths } => {
                     Action::Wait(Duration::from_millis(u64::from(tenths) * 100))
                 }
@@ -141,6 +166,36 @@ pub(super) fn runnable(stacks: &[model::BlockStack]) -> Vec<Vec<Block>> {
         .filter(|stack| stack.blocks.first() == Some(&Block::WhenMacroRuns))
         .map(|stack| stack.blocks.clone())
         .collect()
+}
+
+/// Where "forward / back X decks" goes (ADR-0070): from the deck of live
+/// slide `live` (numbered across the playlist), `decks` decks on (back
+/// when negative), its first slide that can go live. Dividers and decks
+/// with no slide that can go live are skipped; it stops at the first or
+/// last deck. `None` if nothing is live or there is nowhere to go.
+pub(super) fn deck_target(items: &[model::Item], live: Option<usize>, decks: i64) -> Option<usize> {
+    let live = live?;
+    // Each deck that can go live: its first slide that can, numbered
+    // across the playlist; and which deck the live slide is in.
+    let mut first_slides = Vec::new();
+    let mut current = None;
+    let mut start = 0;
+    for item in items {
+        let end = start + item.slides.len();
+        if !item.is_divider()
+            && let Some(first) = item.slides.iter().position(|slide| !slide.disabled)
+        {
+            if (start..end).contains(&live) {
+                current = Some(first_slides.len());
+            }
+            first_slides.push(start + first);
+        }
+        start = end;
+    }
+    let current = current?;
+    let last = first_slides.len().checked_sub(1)?;
+    let target = (current as i64 + decks).clamp(0, last as i64) as usize;
+    (target != current).then(|| first_slides[target])
 }
 
 #[cfg(test)]
@@ -240,6 +295,37 @@ mod tests {
                 Action::End,
             ]
         );
+    }
+
+    #[test]
+    fn deck_blocks_go_to_the_first_slide_of_another_deck() {
+        let size = model::SlideSize::default();
+        let deck = |slides: usize| {
+            model::Item::deck("Deck", size, vec![model::Slide::blank(size); slides])
+        };
+        let mut second = deck(3);
+        second.slides[0].disabled = true;
+        let items = vec![
+            deck(2), // slides 0-1
+            model::Item::divider("Sermon", model::Color::WHITE),
+            second,  // slides 2-4, 2 disabled
+            deck(1), // slide 5
+        ];
+        assert_eq!(
+            deck_target(&items, Some(1), 1),
+            Some(3),
+            "its first enabled slide"
+        );
+        assert_eq!(deck_target(&items, Some(0), 2), Some(5));
+        assert_eq!(
+            deck_target(&items, Some(0), 9),
+            Some(5),
+            "stops at the last deck"
+        );
+        assert_eq!(deck_target(&items, Some(5), -1), Some(3));
+        assert_eq!(deck_target(&items, Some(4), -5), Some(0));
+        assert_eq!(deck_target(&items, Some(5), 1), None, "nowhere further");
+        assert_eq!(deck_target(&items, None, 1), None, "nothing live");
     }
 
     #[test]

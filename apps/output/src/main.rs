@@ -25,6 +25,7 @@
 
 mod app;
 mod audio;
+mod classes;
 mod cli;
 mod commands;
 mod displays;

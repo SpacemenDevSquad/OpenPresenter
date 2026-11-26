@@ -356,6 +356,11 @@ struct Running {
     generation: u64,
     /// The screens displays use (ADR-0035), each once.
     looks: Vec<Arc<model::Screen>>,
+    /// Each display's screen as the operator sent it, and the changes
+    /// macros made to screens' classes (ADR-0070): `looks` are these with
+    /// the changes made.
+    sent_screens: Vec<protocol::DisplayScreen>,
+    class_changes: crate::classes::ClassChanges,
     /// Which of `looks` each display (by label) uses; others show the
     /// default look.
     look_of: HashMap<String, usize>,
@@ -451,6 +456,8 @@ impl App {
             generation: 0,
             looks: Vec::new(),
             look_of: HashMap::new(),
+            sent_screens: Vec::new(),
+            class_changes: crate::classes::ClassChanges::default(),
             textures: HashMap::new(),
             playing: Vec::new(),
             piece_players: Vec::new(),
@@ -800,6 +807,16 @@ impl Running {
                 // loop needed to open its windows.
                 self.next_check = Instant::now();
             }
+            Command::SetClassText { class, text } => {
+                if self.class_changes.set_text(&class, &text) {
+                    self.build_looks();
+                }
+            }
+            Command::SetClassHidden { class, hidden } => {
+                if self.class_changes.set_hidden(&class, hidden) {
+                    self.build_looks();
+                }
+            }
             Command::ShowProp { .. } | Command::HideProp { .. } | Command::HideAllProps => {
                 if self.props.apply(&command) {
                     self.update(Instant::now());
@@ -818,9 +835,18 @@ impl Running {
     /// Each display's screen changed (ADR-0035): every image is drawn
     /// again, and each output cuts to its new look once it is ready.
     fn set_screens(&mut self, screens: Vec<protocol::DisplayScreen>) {
+        self.sent_screens = screens;
+        self.build_looks();
+    }
+
+    /// Builds each display's look from its screen, with the changes macros
+    /// made to classes (ADR-0070), then draws every image again.
+    fn build_looks(&mut self) {
         self.looks.clear();
         self.look_of.clear();
-        for protocol::DisplayScreen { display, screen } in screens {
+        for protocol::DisplayScreen { display, screen } in &self.sent_screens {
+            let screen = self.class_changes.apply(screen);
+            let display = display.clone();
             let look = match self.looks.iter().position(|look| **look == screen) {
                 Some(look) => look,
                 None => {

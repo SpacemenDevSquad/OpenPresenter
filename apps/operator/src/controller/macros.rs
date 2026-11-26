@@ -98,9 +98,11 @@ pub(super) struct MacrosState {
     /// The macros running now, and the last run's number.
     running: Vec<Running>,
     next_run: u64,
-    /// The props the prop blocks offer (ADR-0069): id and name, read when
-    /// the tab opens.
+    /// The props the prop blocks offer (ADR-0069), and the screens the
+    /// screen block offers (ADR-0070): id and name, read when the tab
+    /// opens.
     props: Vec<(database::DesignId, String)>,
+    screens: Vec<(database::DesignId, String)>,
 }
 
 impl Controller {
@@ -441,10 +443,11 @@ impl Controller {
         widths[index] = width;
     }
 
-    /// A value was typed into block `id` (a number of slides, times or
-    /// seconds; something else keeps the old one).
-    pub fn macros_set_value(&mut self, id: usize, text: &str) {
-        let changed = self.macros.canvas.set_value(id, text);
+    /// A value typed into block `id` in place `slot` (a number of slides,
+    /// decks, times or seconds, where something else keeps the old one; or
+    /// text, such as a class name).
+    pub fn macros_set_value(&mut self, id: usize, slot: usize, text: &str) {
+        let changed = self.macros.canvas.set_value(id, slot, text);
         // Shown again either way, so a value that wasn't taken goes back.
         self.show_macro_canvas();
         if changed {
@@ -455,25 +458,33 @@ impl Controller {
     /// Something was chosen from block `id`'s menu in place `slot`: entry
     /// `index` of the displays, macros or props it offers.
     pub fn macros_choose(&mut self, id: usize, slot: usize, index: usize) {
-        let chosen = match self.macros.canvas.menu_of(id, slot) {
-            Some(None) => self
-                .displays
-                .iter()
-                .filter(|display| display.added)
-                .nth(index)
-                .map(|display| Value::Display(display.label.clone())),
-            Some(Some(Choice::Macro)) => self
-                .macros
-                .list
-                .get(index)
-                .map(|entry| Value::Macro(Some(entry.id))),
-            Some(Some(Choice::Prop)) => self
-                .macros
-                .props
-                .get(index)
-                .map(|(prop, _)| Value::Prop(Some(*prop))),
-            None => None,
-        };
+        let chosen =
+            match self.macros.canvas.menu_of(id, slot) {
+                Some(None) => self
+                    .displays
+                    .iter()
+                    .filter(|display| display.added)
+                    .nth(index)
+                    .map(|display| Value::Display(display.label.clone())),
+                Some(Some(Choice::Macro)) => self
+                    .macros
+                    .list
+                    .get(index)
+                    .map(|entry| Value::Macro(Some(entry.id))),
+                Some(Some(Choice::Prop)) => self
+                    .macros
+                    .props
+                    .get(index)
+                    .map(|(prop, _)| Value::Prop(Some(*prop))),
+                // "Default" first, then the screens.
+                Some(Some(Choice::Screen)) => match index.checked_sub(1) {
+                    None => Some(Value::Screen(Some(model::ScreenChoice::Default))),
+                    Some(index) => self.macros.screens.get(index).map(|(screen, _)| {
+                        Value::Screen(Some(model::ScreenChoice::Screen(*screen)))
+                    }),
+                },
+                None => None,
+            };
         if let Some(chosen) = chosen
             && self.macros.canvas.set_choice(id, slot, chosen)
         {
@@ -489,6 +500,10 @@ impl Controller {
             .database()
             .and_then(|database| database.design_names(DesignKind::Prop).ok())
             .unwrap_or_default();
+        self.macros.screens = self
+            .database()
+            .and_then(|database| database.design_names(DesignKind::Screen).ok())
+            .unwrap_or_default();
         if let Some(ui) = self.ui.upgrade() {
             let macros = ui.global::<Macros>();
             let props: Vec<SharedString> = self
@@ -498,6 +513,15 @@ impl Controller {
                 .map(|(_, name)| name.as_str().into())
                 .collect();
             macros.set_prop_names(ModelRc::new(VecModel::from(props)));
+            let screens: Vec<SharedString> = std::iter::once("Default".into())
+                .chain(
+                    self.macros
+                        .screens
+                        .iter()
+                        .map(|(_, name)| SharedString::from(name.as_str())),
+                )
+                .collect();
+            macros.set_screen_names(ModelRc::new(VecModel::from(screens)));
         }
     }
 
@@ -700,6 +724,34 @@ impl Controller {
                 display,
             } => self.link.send(Command::HideProp { prop, display }),
             Action::HideAllProps => self.link.send(Command::HideAllProps),
+            Action::Decks(decks) => {
+                let target = run::deck_target(&self.presentation.items, self.live.slide, decks);
+                if let Some(index) = target {
+                    self.follow_live = true;
+                    self.link.send(Command::GoToSlide { index });
+                }
+            }
+            Action::SetScreen { display, screen } => match screen {
+                _ if display.is_empty() => {
+                    tracing::warn!("a screen block has no display chosen");
+                }
+                None => tracing::warn!("a screen block has no screen chosen"),
+                Some(model::ScreenChoice::Default) => self.set_screen_of(&display, None),
+                Some(model::ScreenChoice::Screen(screen)) => {
+                    self.set_screen_of(&display, Some(screen));
+                }
+            },
+            Action::ClassText { class, .. } | Action::ClassHidden { class, .. }
+                if class.is_empty() =>
+            {
+                tracing::warn!("a class block has no class name");
+            }
+            Action::ClassText { class, text } => {
+                self.link.send(Command::SetClassText { class, text });
+            }
+            Action::ClassHidden { class, hidden } => {
+                self.link.send(Command::SetClassHidden { class, hidden });
+            }
             Action::Wait(_) | Action::End | Action::StartMacro { .. } => {}
         }
     }
@@ -889,6 +941,7 @@ impl Controller {
         };
         let macros_list = &self.macros.list;
         let props = &self.macros.props;
+        let screens = &self.macros.screens;
         let name_of = |choice: Choice, chosen: i64| -> String {
             match choice {
                 Choice::Macro => macros_list
@@ -898,6 +951,10 @@ impl Controller {
                 Choice::Prop => props
                     .iter()
                     .find(|(prop, _)| *prop == chosen)
+                    .map(|(_, name)| name.clone()),
+                Choice::Screen => screens
+                    .iter()
+                    .find(|(screen, _)| *screen == chosen)
                     .map(|(_, name)| name.clone()),
             }
             .unwrap_or_else(|| "(deleted)".into())

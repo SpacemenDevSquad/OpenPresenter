@@ -118,11 +118,13 @@ export global Macros {
     // How wide a block of `kind` is drawn (the palette measures them).
     callback block-width(int, float);
 
-    // The displays and props the blocks offer (the macros are `entries`).
+    // The displays, props and screens ("Default" first) the blocks offer
+    // (the macros are `entries`).
     in property <[string]> display-names;
     in property <[string]> prop-names;
-    // A value typed into block `id`.
-    callback set-value(int, string);
+    in property <[string]> screen-names;
+    // A value typed into block `id` in place `slot`.
+    callback set-value(int, int, string);
     // Entry `index` was chosen from block `id`'s menu in place `slot`.
     callback choose(int, int, int);
     // A pinned macro was clicked (its place among the pinned ones).
@@ -130,12 +132,14 @@ export global Macros {
 
     // How each block reads (ADR-0068, ADR-0069): three runs of words with
     // up to two values between them, and what each value is (0 none, 1 a
-    // number, 2 a display, 3 a macro, 4 a prop). 0 When this macro runs,
+    // number, 2 a display, 3 a macro, 4 a prop, 5 text, 6 a screen). 0
+    // When this macro runs,
     // 1 forward, 2 back, 3 black screen on display, 4 black screen, 5
     // clear screen on display, 6 clear screen, 7 wait, 8 repeat, 9 end
     // macro, 10 start macro, 11 start macro and wait, 12 overlay prop on
     // display, 13 overlay prop, 14 remove prop from display, 15 remove
-    // prop, 16 remove all props.
+    // prop, 16 remove all props, 17 forward decks, 18 back decks, 19 set
+    // display to screen, 20 set class text, 21 hide class, 22 show class.
     public pure function words(kind: int, part: int) -> string {
         return [
             ["When this macro runs", "", ""],
@@ -155,11 +159,18 @@ export global Macros {
             ["remove prop", "from display", ""],
             ["remove prop", "", ""],
             ["remove all props", "", ""],
+            ["forward", "decks", ""],
+            ["back", "decks", ""],
+            ["set display", "to screen", ""],
+            ["set class", "text boxes to", ""],
+            ["hide class", "elements", ""],
+            ["show class", "elements", ""],
         ][kind][part];
     }
     public pure function input(kind: int, slot: int) -> int {
         return [[0, 0], [1, 0], [1, 0], [2, 0], [0, 0], [2, 0], [0, 0], [1, 0], [1, 0],
-            [0, 0], [3, 0], [3, 0], [4, 2], [4, 0], [4, 2], [4, 0], [0, 0]][kind][slot];
+            [0, 0], [3, 0], [3, 0], [4, 2], [4, 0], [4, 2], [4, 0], [0, 0],
+            [1, 0], [1, 0], [2, 6], [5, 5], [5, 0], [5, 0]][kind][slot];
     }
     // What the block does, for its tooltip.
     public pure function tooltip(kind: int) -> string {
@@ -179,14 +190,21 @@ export global Macros {
             "Lays the chosen prop over every display.",
             "Takes the chosen prop off the chosen display.",
             "Takes the chosen prop off every display.",
-            "Takes every prop off every display."][kind];
+            "Takes every prop off every display.",
+            "Goes to the first slide of the deck this many decks ahead in the playlist.",
+            "Goes to the first slide of the deck this many decks back in the playlist.",
+            "Gives the chosen display the chosen screen, as Settings → Displays does.",
+            "Screens' text boxes with this class name show this text, until OpenPresenter restarts.",
+            "Hides screens' elements with this class name, until shown again or OpenPresenter restarts.",
+            "Shows screens' elements with this class name again."][kind];
     }
     // Its category's color: Events the app's violet, Slides dark blue,
-    // Output dark green, Logic dark red.
+    // Props dark green, Screens dark purple, Logic dark red.
     public pure function color(kind: int) -> color {
         return kind == 0 || (kind >= 9 && kind <= 11) ? #8B5CF6
-            : kind <= 2 ? #1F4E9E
+            : kind <= 2 || kind == 17 || kind == 18 ? #1F4E9E
             : kind == 7 || kind == 8 ? #A8322D
+            : kind >= 19 ? #5B2A86
             : #1E7B45;
     }
     // Hat blocks start a macro: a dome on top, nothing above them.
@@ -199,7 +217,7 @@ export global Macros {
     }
     // The number a new block starts with, as the palette shows it.
     public pure function default-value(kind: int) -> string {
-        return kind == 8 ? "3" : kind == 1 || kind == 2 || kind == 7 ? "1" : "";
+        return kind == 8 ? "3" : kind == 1 || kind == 2 || kind == 7 || kind == 17 || kind == 18 ? "1" : "";
     }
     // The palette is open (wide) or folded to a strip.
     in-out property <bool> palette-open: true;
@@ -215,18 +233,20 @@ component ValueSlot inherits Rectangle {
     callback typed(string);
     // The menu's oval was clicked, this far across the oval.
     callback opened(length);
-    width: root.input == 1 ? Math.max(32px, number.preferred-width + 18px) : chosen.preferred-width + 34px;
+    // Typed in: a number (1) or text (5); the others are chosen from a menu.
+    property <bool> typed-in: root.input == 1 || root.input == 5;
+    width: root.typed-in ? Math.max(root.input == 5 ? 48px : 32px, number.preferred-width + 18px) : chosen.preferred-width + 34px;
     height: 26px;
     border-radius: 13px;
-    background: root.input == 1 ? white : root.tint.darker(0.35);
-    border-width: root.input == 1 ? 0px : 1px;
+    background: root.typed-in ? white : root.tint.darker(0.35);
+    border-width: root.typed-in ? 0px : 1px;
     border-color: root.tint.brighter(0.3);
     number := TextInput {
         x: 9px;
         width: parent.width - 18px;
         height: parent.height;
-        visible: root.input == 1;
-        enabled: root.input == 1;
+        visible: root.typed-in;
+        enabled: root.typed-in;
         text: root.value;
         read-only: !root.interactive;
         color: #1D1D28;
@@ -240,14 +260,14 @@ component ValueSlot inherits Rectangle {
             self.clear-focus();
         }
         changed has-focus => {
-            if (!self.has-focus && root.input == 1) {
+            if (!self.has-focus && root.typed-in) {
                 root.typed(self.text);
             }
         }
     }
     chosen := Text {
         x: 11px;
-        visible: root.input != 1;
+        visible: !root.typed-in;
         text: root.value == "" ? "choose" : root.value;
         color: white;
         font-size: 14px;
@@ -256,14 +276,14 @@ component ValueSlot inherits Rectangle {
     }
     Text {
         x: parent.width - 18px;
-        visible: root.input != 1;
+        visible: !root.typed-in;
         text: "▾";
         color: white;
         font-size: 12px;
         vertical-alignment: center;
     }
     TouchArea {
-        enabled: root.interactive && root.input != 1;
+        enabled: root.interactive && !root.typed-in;
         mouse-cursor: pointer;
         clicked => { root.opened(self.mouse-x); }
     }
@@ -323,7 +343,7 @@ component BlockShape inherits Rectangle {
     callback drag-started();
     callback dragged(length, length);
     callback let-go(length);
-    callback value-typed(string);
+    callback value-typed(int, string);
     // A menu's box (in place 0 or 1) was clicked, at this point (the
     // block's units).
     callback menu-clicked(int, length, length);
@@ -398,12 +418,12 @@ component BlockShape inherits Rectangle {
             vertical-alignment: center;
         }
         // In the palette, only numbers show: menus are chosen on the grid.
-        if Macros.input(root.kind, 0) != 0 && !(root.in-palette && Macros.input(root.kind, 0) != 1): first := ValueSlot {
+        if Macros.input(root.kind, 0) != 0 && !(root.in-palette && Macros.input(root.kind, 0) != 1 && Macros.input(root.kind, 0) != 5): ValueSlot {
             input: Macros.input(root.kind, 0);
             value: root.value;
             interactive: root.interactive;
             tint: Macros.color(root.kind);
-            typed(text) => { root.value-typed(text); }
+            typed(text) => { root.value-typed(0, text); }
             opened(at) => { root.menu-clicked(0, words.x + self.x + at, root.body-top + 37px); }
         }
         if Macros.words(root.kind, 1) != "": Text {
@@ -413,11 +433,12 @@ component BlockShape inherits Rectangle {
             font-weight: 700;
             vertical-alignment: center;
         }
-        if Macros.input(root.kind, 1) != 0 && !root.in-palette: ValueSlot {
+        if Macros.input(root.kind, 1) != 0 && !(root.in-palette && Macros.input(root.kind, 1) != 5): ValueSlot {
             input: Macros.input(root.kind, 1);
             value: root.value2;
             interactive: root.interactive;
             tint: Macros.color(root.kind);
+            typed(text) => { root.value-typed(1, text); }
             opened(at) => { root.menu-clicked(1, words.x + self.x + at, root.body-top + 37px); }
         }
         if Macros.words(root.kind, 2) != "": Text {
@@ -479,6 +500,9 @@ component PaletteBlock inherits Rectangle {
             }
         }
     }
+    // The tooltip on top: the palette's own touch area would hide the
+    // block's.
+    Tooltip { text: @markdown("\{Macros.tooltip(root.kind)}"); }
 }
 
 // A round zoom button with a drawn symbol: 0 zoom in, 1 zoom out, 2 center
@@ -925,7 +949,7 @@ export component MacrosView inherits Rectangle {
                     Macros.drop(root.over-palette(root.absolute-position.x + Macros.pan-x
                         + (block.x * 1px + at) * Macros.zoom));
                 }
-                value-typed(text) => { Macros.set-value(id, text); }
+                value-typed(slot, text) => { Macros.set-value(id, slot, text); }
                 menu-clicked(slot, at-x, at-y) => {
                     root.open-menu(id, slot, block.kind, {
                         x: Macros.pan-x + (block.x * 1px + at-x) * Macros.zoom,
@@ -968,6 +992,8 @@ export component MacrosView inherits Rectangle {
             display-menu.show(at);
         } else if (Macros.input(kind, slot) == 3) {
             macro-menu.show(at);
+        } else if (Macros.input(kind, slot) == 6) {
+            screen-menu.show(at);
         } else {
             prop-menu.show(at);
         }
@@ -996,6 +1022,18 @@ export component MacrosView inherits Rectangle {
         Menu {
             for entry[index] in Macros.entries: MenuItem {
                 title: entry.name;
+                activated => { Macros.choose(root.menu-block, root.menu-slot, index); }
+            }
+        }
+    }
+    screen-menu := ContextMenuArea {
+        x: 0;
+        y: 0;
+        width: 0px;
+        height: 0px;
+        Menu {
+            for name[index] in Macros.screen-names: MenuItem {
+                title: name;
                 activated => { Macros.choose(root.menu-block, root.menu-slot, index); }
             }
         }
@@ -1181,9 +1219,14 @@ export component MacrosView inherits Rectangle {
                     clicked => { blocks.content-y = -slides.y; }
                 }
                 CategoryButton {
-                    text: "Output";
+                    text: "Props";
                     dot: Macros.color(3);
-                    clicked => { blocks.content-y = -output.y; }
+                    clicked => { blocks.content-y = -props.y; }
+                }
+                CategoryButton {
+                    text: "Screens";
+                    dot: Macros.color(19);
+                    clicked => { blocks.content-y = -screens.y; }
                 }
                 CategoryButton {
                     text: "Logic";
@@ -1196,37 +1239,60 @@ export component MacrosView inherits Rectangle {
             blocks := Flickable {
                 interactive: false;
                 content-height: list.preferred-height;
+                // Each block centered in its row.
                 list := VerticalLayout {
                     padding: 14px;
                     spacing: 10px;
                     alignment: start;
                     events := SectionTitle { text: "EVENTS"; }
-                    for kind in [0, 9, 10, 11]: PaletteBlock {
-                        kind: kind;
-                        dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
-                        dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
-                        released(x, y) => { Macros.drop(root.over-palette(x)); }
+                    for kind in [0, 9, 10, 11]: HorizontalLayout {
+                        alignment: center;
+                        PaletteBlock {
+                            kind: kind;
+                            dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
+                            dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
+                            released(x, y) => { Macros.drop(root.over-palette(x)); }
+                        }
                     }
                     slides := SectionTitle { text: "SLIDES"; }
-                    for kind in [1, 2]: PaletteBlock {
-                        kind: kind;
-                        dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
-                        dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
-                        released(x, y) => { Macros.drop(root.over-palette(x)); }
+                    for kind in [1, 2, 17, 18]: HorizontalLayout {
+                        alignment: center;
+                        PaletteBlock {
+                            kind: kind;
+                            dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
+                            dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
+                            released(x, y) => { Macros.drop(root.over-palette(x)); }
+                        }
                     }
-                    output := SectionTitle { text: "OUTPUT"; }
-                    for kind in [3, 4, 5, 6, 12, 13, 14, 15, 16]: PaletteBlock {
-                        kind: kind;
-                        dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
-                        dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
-                        released(x, y) => { Macros.drop(root.over-palette(x)); }
+                    props := SectionTitle { text: "PROPS"; }
+                    for kind in [3, 4, 5, 6, 12, 13, 14, 15, 16]: HorizontalLayout {
+                        alignment: center;
+                        PaletteBlock {
+                            kind: kind;
+                            dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
+                            dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
+                            released(x, y) => { Macros.drop(root.over-palette(x)); }
+                        }
+                    }
+                    screens := SectionTitle { text: "SCREENS"; }
+                    for kind in [19, 20, 21, 22]: HorizontalLayout {
+                        alignment: center;
+                        PaletteBlock {
+                            kind: kind;
+                            dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
+                            dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
+                            released(x, y) => { Macros.drop(root.over-palette(x)); }
+                        }
                     }
                     logic := SectionTitle { text: "LOGIC"; }
-                    for kind in [7, 8]: PaletteBlock {
-                        kind: kind;
-                        dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
-                        dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
-                        released(x, y) => { Macros.drop(root.over-palette(x)); }
+                    for kind in [7, 8]: HorizontalLayout {
+                        alignment: center;
+                        PaletteBlock {
+                            kind: kind;
+                            dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
+                            dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
+                            released(x, y) => { Macros.drop(root.over-palette(x)); }
+                        }
                     }
                 }
             }

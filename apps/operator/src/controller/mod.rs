@@ -1073,6 +1073,13 @@ impl Controller {
             .checked_sub(1)
             .and_then(|index| screens.get(index))
             .map(|(id, _)| *id);
+        self.set_screen_of(label, screen);
+    }
+
+    /// Gives display `label` screen `screen` (`None`: the default look),
+    /// remembered, and sends the displays' screens (ADR-0034; also the
+    /// "set display X to screen X" block, ADR-0070).
+    pub(super) fn set_screen_of(&mut self, label: &str, screen: Option<database::DesignId>) {
         if let Some(database) = self.database()
             && let Err(error) = database.set_display_screen(label, screen)
         {

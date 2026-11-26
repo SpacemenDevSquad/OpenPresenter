@@ -69,6 +69,8 @@
 //! - 24: Phase 11. [`Command::SetDisplayBlack`], for macros (ADR-0068).
 //! - 25: Phase 11. Props on screen: [`Command::ShowProp`],
 //!   [`Command::HideProp`] and [`Command::HideAllProps`] (ADR-0069).
+//! - 26: Phase 11. [`Command::SetClassText`] and
+//!   [`Command::SetClassHidden`] (ADR-0070).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -80,7 +82,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 25;
+pub const PROTOCOL_VERSION: u32 = 26;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,6 +173,22 @@ pub enum Command {
     },
     /// Takes every prop off every display.
     HideAllProps,
+    /// Screens' text boxes of class `class` show `text` instead of their
+    /// own (ADR-0070). Not saved: gone when the output engine restarts.
+    SetClassText {
+        /// The class name (as set in the Overlays tab).
+        class: String,
+        /// What they show.
+        text: String,
+    },
+    /// Hides (or shows again) screens' elements of class `class`
+    /// (ADR-0070). Not saved: gone when the output engine restarts.
+    SetClassHidden {
+        /// The class name.
+        class: String,
+        /// True to hide.
+        hidden: bool,
+    },
     /// Start showing the output on a display, **on trial**: unless
     /// [`Command::ConfirmDisplay`] arrives within [`DISPLAY_TRIAL_SECONDS`],
     /// the output engine removes it again by itself. This way a display
@@ -419,6 +437,14 @@ mod tests {
                 display: Some("SHARP DLP PJ".into()),
             },
             Command::HideAllProps,
+            Command::SetClassText {
+                class: "title".into(),
+                text: "Good morning".into(),
+            },
+            Command::SetClassHidden {
+                class: "logo".into(),
+                hidden: true,
+            },
             Command::AddDisplay {
                 display: "SHARP DLP PJ".into(),
             },

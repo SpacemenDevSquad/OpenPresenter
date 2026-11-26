@@ -500,6 +500,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
    - Blocks put props on screen and take them off, on one display or all. Props fade on and off over their own fade time (the new Fade (s) field in the Overlays tab, 0.5 s by default), stay through slide changes, and hide while their display is black.
    - "end macro", "start macro X", and "start macro X and wait for finish": macros started by blocks run on their own, alongside any run from a pinned button.
    - The palette is wider, folds to a strip, and shows its blocks at 80%. Block spacing is even. Protocol 25, database schema 20.
+7. **Deck, screen and class blocks** — built (ADR-0070), being tried by the owner: forward / back X decks; set display X to screen X (remembered); set class X text boxes to Y; hide / show class X elements (on the outputs only, until restart). A new dark purple Screens category; Output is renamed Props. Palette blocks are centered and show tooltips. Protocol 26.
 
 **Done when**
 - [ ] Criteria agreed with the owner at the start of the phase

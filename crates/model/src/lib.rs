@@ -2572,6 +2572,54 @@ pub enum Block {
     },
     /// "remove all props": takes every prop off every display.
     HideAllProps,
+    /// "forward X decks" (ADR-0070): goes to the first slide of the deck
+    /// `decks` decks on from the live one in the playlist.
+    ForwardDecks {
+        /// How many decks (at least 1).
+        decks: u32,
+    },
+    /// "back X decks": goes to the first slide of the deck `decks` decks
+    /// before the live one.
+    BackDecks {
+        /// How many decks (at least 1).
+        decks: u32,
+    },
+    /// "set display X to screen X": gives a display a screen, as Settings →
+    /// Displays does (remembered).
+    SetScreen {
+        /// The display's label; empty until chosen.
+        display: String,
+        /// The screen; `None` until chosen.
+        screen: Option<ScreenChoice>,
+    },
+    /// "set class X text boxes to Y": screens' text boxes of class `class`
+    /// show `text` (until the output engine restarts).
+    SetClassText {
+        /// The class name.
+        class: String,
+        /// The text they show.
+        text: String,
+    },
+    /// "hide class X elements": hides screens' elements of class `class`
+    /// (until the output engine restarts).
+    HideClass {
+        /// The class name.
+        class: String,
+    },
+    /// "show class X elements": shows them again.
+    ShowClass {
+        /// The class name.
+        class: String,
+    },
+}
+
+/// A screen a display can be given (ADR-0070).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ScreenChoice {
+    /// The default look (no screen).
+    Default,
+    /// A screen, by its id in the library.
+    Screen(i64),
 }
 
 /// The title for a duplicate of `title`: `Title [1]`, or the next number

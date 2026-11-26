@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Props on screen** (ADR-0069): blocks overlay a prop on one display or all, and remove one prop or all of them. Props fade on and off over their own fade time (**Fade (s)** in the Overlays tab, 0.5 s by default), stay through slide changes, and hide while their display is black. Protocol 25 and database schema 20.
 - **end macro**, **start macro X** and **start macro X and wait for finish** (ADR-0069). A macro started by a block runs on its own, alongside any run from its pinned button.
 - The block palette is wider, folds to a strip, and shows its blocks at 80%.
+- **forward / back X decks**, **set display X to screen X**, **set class X text boxes to Y** and **hide / show class X elements** (ADR-0070), in a new **Screens** category. **Output** is renamed **Props**. Protocol 26.
 
 ### Fixed
 - Words in macro blocks were spaced unevenly and could touch the block's edge.

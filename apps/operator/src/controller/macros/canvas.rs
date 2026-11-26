@@ -28,6 +28,12 @@ pub(super) const SHOW_PROP: i32 = 13;
 pub(super) const HIDE_PROP_FROM: i32 = 14;
 pub(super) const HIDE_PROP: i32 = 15;
 pub(super) const HIDE_ALL_PROPS: i32 = 16;
+pub(super) const FORWARD_DECKS: i32 = 17;
+pub(super) const BACK_DECKS: i32 = 18;
+pub(super) const SET_SCREEN: i32 = 19;
+pub(super) const SET_CLASS_TEXT: i32 = 20;
+pub(super) const HIDE_CLASS: i32 = 21;
+pub(super) const SHOW_CLASS: i32 = 22;
 
 /// A block's height, without the tab under it.
 const BLOCK_HEIGHT: f32 = 48.0;
@@ -63,6 +69,10 @@ pub(super) enum Value {
     Macro(Option<i64>),
     /// A prop's id (ADR-0069).
     Prop(Option<i64>),
+    /// A screen, or the default look (ADR-0070).
+    Screen(Option<model::ScreenChoice>),
+    /// Text typed in: a class name, or what text boxes show (ADR-0070).
+    Text(String),
 }
 
 /// What a menu chooses: a macro or a prop (shown by name).
@@ -70,6 +80,7 @@ pub(super) enum Value {
 pub(super) enum Choice {
     Macro,
     Prop,
+    Screen,
 }
 
 /// What a block of `kind` holds as it comes out of the palette, in its
@@ -83,6 +94,10 @@ fn default_value(kind: i32) -> [Value; 2] {
         START_MACRO | START_MACRO_AND_WAIT => [Value::Macro(None), Value::None],
         SHOW_PROP_ON | HIDE_PROP_FROM => [Value::Prop(None), Value::Display(String::new())],
         SHOW_PROP | HIDE_PROP => [Value::Prop(None), Value::None],
+        FORWARD_DECKS | BACK_DECKS => [Value::Count(1), Value::None],
+        SET_SCREEN => [Value::Display(String::new()), Value::Screen(None)],
+        SET_CLASS_TEXT => [Value::Text(String::new()), Value::Text(String::new())],
+        HIDE_CLASS | SHOW_CLASS => [Value::Text(String::new()), Value::None],
         _ => [Value::None, Value::None],
     }
 }
@@ -238,6 +253,18 @@ impl Canvas {
             ),
             Block::HideProp { prop } => (HIDE_PROP, one(Value::Prop(*prop))),
             Block::HideAllProps => (HIDE_ALL_PROPS, one(Value::None)),
+            Block::ForwardDecks { decks } => (FORWARD_DECKS, one(Value::Count(*decks))),
+            Block::BackDecks { decks } => (BACK_DECKS, one(Value::Count(*decks))),
+            Block::SetScreen { display, screen } => (
+                SET_SCREEN,
+                [Value::Display(display.clone()), Value::Screen(*screen)],
+            ),
+            Block::SetClassText { class, text } => (
+                SET_CLASS_TEXT,
+                [Value::Text(class.clone()), Value::Text(text.clone())],
+            ),
+            Block::HideClass { class } => (HIDE_CLASS, one(Value::Text(class.clone()))),
+            Block::ShowClass { class } => (SHOW_CLASS, one(Value::Text(class.clone()))),
         };
         let id = self.add(kind);
         self.values[id] = values;
@@ -261,6 +288,10 @@ impl Canvas {
         let chosen = || match self.values[id][0] {
             Value::Macro(chosen) | Value::Prop(chosen) => chosen,
             _ => None,
+        };
+        let text_in = |slot: usize| match &self.values[id][slot] {
+            Value::Text(text) => text.clone(),
+            _ => String::new(),
         };
         match self.kinds[id] {
             FORWARD => Block::Forward { slides: count() },
@@ -296,6 +327,21 @@ impl Canvas {
             },
             HIDE_PROP => Block::HideProp { prop: chosen() },
             HIDE_ALL_PROPS => Block::HideAllProps,
+            FORWARD_DECKS => Block::ForwardDecks { decks: count() },
+            BACK_DECKS => Block::BackDecks { decks: count() },
+            SET_SCREEN => Block::SetScreen {
+                display: display(),
+                screen: match self.values[id][1] {
+                    Value::Screen(screen) => screen,
+                    _ => None,
+                },
+            },
+            SET_CLASS_TEXT => Block::SetClassText {
+                class: text_in(0),
+                text: text_in(1),
+            },
+            HIDE_CLASS => Block::HideClass { class: text_in(0) },
+            SHOW_CLASS => Block::ShowClass { class: text_in(0) },
             _ => Block::WhenMacroRuns,
         }
     }
@@ -464,6 +510,12 @@ impl Canvas {
             Value::Display(display) => display.clone(),
             Value::Macro(Some(chosen)) => name_of(Choice::Macro, *chosen),
             Value::Prop(Some(chosen)) => name_of(Choice::Prop, *chosen),
+            Value::Screen(None) => String::new(),
+            Value::Screen(Some(model::ScreenChoice::Default)) => "Default".into(),
+            Value::Screen(Some(model::ScreenChoice::Screen(chosen))) => {
+                name_of(Choice::Screen, *chosen)
+            }
+            Value::Text(text) => text.clone(),
         }
     }
 
@@ -767,8 +819,13 @@ impl Canvas {
     /// A value typed into block `id`: a number of slides or times (1 to
     /// 999), or seconds to one decimal (0.1 to 3600). Something that isn't
     /// a number keeps the old value. Returns whether it changed.
-    pub(super) fn set_value(&mut self, id: usize, text: &str) -> bool {
-        let Some(old) = self.values.get(id).map(|values| values[0].clone()) else {
+    pub(super) fn set_value(&mut self, id: usize, slot: usize, text: &str) -> bool {
+        let Some(old) = self
+            .values
+            .get(id)
+            .and_then(|values| values.get(slot))
+            .cloned()
+        else {
             return false;
         };
         let new = match old {
@@ -784,9 +841,14 @@ impl Canvas {
                 ),
                 _ => old.clone(),
             },
-            Value::None | Value::Display(_) | Value::Macro(_) | Value::Prop(_) => old.clone(),
+            Value::Text(_) => Value::Text(text.trim().to_string()),
+            Value::None
+            | Value::Display(_)
+            | Value::Macro(_)
+            | Value::Prop(_)
+            | Value::Screen(_) => old.clone(),
         };
-        self.values[id][0] = new.clone();
+        self.values[id][slot] = new.clone();
         new != old
     }
 
@@ -798,6 +860,7 @@ impl Canvas {
             Value::Display(_) => Some(None),
             Value::Macro(_) => Some(Some(Choice::Macro)),
             Value::Prop(_) => Some(Some(Choice::Prop)),
+            Value::Screen(_) => Some(Some(Choice::Screen)),
             _ => None,
         }
     }
@@ -1010,15 +1073,15 @@ mod tests {
         let forward = canvas.add(FORWARD);
         let wait = canvas.add(WAIT);
         let black = canvas.add(BLACK_DISPLAY);
-        assert!(canvas.set_value(forward, "4"));
+        assert!(canvas.set_value(forward, 0, "4"));
         assert_eq!(canvas.places()[forward].value, "4");
-        canvas.set_value(forward, "0");
+        canvas.set_value(forward, 0, "0");
         assert_eq!(canvas.places()[forward].value, "1", "at least one slide");
-        assert!(!canvas.set_value(forward, "lots"), "not a number: kept");
+        assert!(!canvas.set_value(forward, 0, "lots"), "not a number: kept");
         assert_eq!(canvas.places()[wait].value, "1", "a second to start with");
-        canvas.set_value(wait, "2.54");
+        canvas.set_value(wait, 0, "2.54");
         assert_eq!(canvas.places()[wait].value, "2.5", "to a tenth");
-        canvas.set_value(wait, "0");
+        canvas.set_value(wait, 0, "0");
         assert_eq!(canvas.places()[wait].value, "0.1");
         assert!(canvas.set_choice(black, 0, Value::Display("SHARP DLP PJ".into())));
         assert!(
@@ -1145,6 +1208,35 @@ mod tests {
         let mut again = Canvas::default();
         let id = again.add_block(&block);
         assert_eq!(again.to_block(id), block);
+    }
+
+    #[test]
+    fn screen_and_class_blocks_keep_what_was_set() {
+        let mut canvas = Canvas::default();
+        let screen = canvas.add(SET_SCREEN);
+        canvas.set_choice(screen, 0, Value::Display("Front".into()));
+        canvas.set_choice(screen, 1, Value::Screen(Some(model::ScreenChoice::Default)));
+        let text = canvas.add(SET_CLASS_TEXT);
+        assert!(canvas.set_value(text, 0, " title "));
+        assert!(canvas.set_value(text, 1, "Good morning"));
+        assert_eq!(
+            canvas.to_block(screen),
+            Block::SetScreen {
+                display: "Front".into(),
+                screen: Some(model::ScreenChoice::Default)
+            }
+        );
+        assert_eq!(
+            canvas.to_block(text),
+            Block::SetClassText {
+                class: "title".into(),
+                text: "Good morning".into()
+            }
+        );
+        assert_eq!(canvas.places()[screen].value2, "Default");
+        let decks = canvas.add(BACK_DECKS);
+        canvas.set_value(decks, 0, "2");
+        assert_eq!(canvas.to_block(decks), Block::BackDecks { decks: 2 });
     }
 
     #[test]
