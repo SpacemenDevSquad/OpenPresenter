@@ -29,6 +29,11 @@ pub struct Frame {
 }
 
 impl Frame {
+    /// A picture from an app sink (a live picture's, ADR-0073).
+    pub(crate) fn from_sample(sample: gst::Sample) -> Self {
+        Self { sample }
+    }
+
     /// Width, height, bytes per row, and the RGBA bytes.
     pub fn with_pixels(&self, use_pixels: impl FnOnce(u32, u32, u32, &[u8])) {
         let (Some(buffer), Some(caps)) = (self.sample.buffer(), self.sample.caps()) else {

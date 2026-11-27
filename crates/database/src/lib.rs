@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 15, stored in `PRAGMA user_version`. A newer version is refused
+//! Version 21, stored in `PRAGMA user_version`. A newer version is refused
 //! rather than misread. Slides are stored as JSON so the database stays
 //! readable with ordinary SQLite tools.
 //!
@@ -52,6 +52,16 @@
 //! - 16: `media.name`, the file a video was added from, and
 //!   `media.poster`, the picture (in `images`) the editor shows for it
 //!   (ADR-0044).
+//! - 17: macros (ADR-0065): a `macros` table, written by the operator, each
+//!   with its name, its place in the list and its blocks (JSON).
+//! - 18: macros have a symbol and can be pinned (ADR-0067).
+//! - 19: the first sample blocks are replaced by blocks that run
+//!   (ADR-0068): every macro's blocks are cleared (before 1.0, old data
+//!   isn't converted); names, symbols and pins stay.
+//! - 20: props have a fade time (`props.fade_ms`, ADR-0069).
+//! - 21: screens choose which kinds of the slide's elements Hide slide
+//!   content leaves out (`screens.hidden_kinds`, ADR-0072).
+//! - 22: macros can have a hotkey (`macros.hotkey`, ADR-0074).
 //!
 //! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
 //! slide data isn't converted. Displays, settings and categories stay.
@@ -68,7 +78,7 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 16;
+pub const SCHEMA_VERSION: u32 = 22;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -156,6 +166,9 @@ pub type DeckId = i64;
 /// A design's row id (in its kind's table).
 pub type DesignId = i64;
 
+/// A macro's row id (ADR-0065).
+pub type MacroId = i64;
+
 /// The kinds of one-slide designs the Overlays tab makes, each in its own
 /// table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -186,12 +199,21 @@ impl DesignKind {
         }
     }
 
-    /// What to read for a design's fade override: only screens have it
-    /// (ADR-0036).
+    /// What to read for which kinds of the slide's elements a screen's
+    /// Hide slide content leaves out (ADR-0072): only screens have it.
+    fn hidden_kinds_column(self) -> &'static str {
+        match self {
+            Self::Screen => "hidden_kinds",
+            Self::Prop | Self::Theme => "15",
+        }
+    }
+
+    /// What to read for a design's fade time: a screen's override
+    /// (ADR-0036) or a prop's fade on and off (ADR-0069); themes have none.
     fn fade_column(self) -> &'static str {
         match self {
-            Self::Screen => "fade_ms",
-            Self::Prop | Self::Theme => "NULL",
+            Self::Screen | Self::Prop => "fade_ms",
+            Self::Theme => "NULL",
         }
     }
 
@@ -495,6 +517,61 @@ impl Database {
                  ALTER TABLE media ADD COLUMN name TEXT NOT NULL DEFAULT '';
                  ALTER TABLE media ADD COLUMN poster TEXT;
                  PRAGMA user_version = 16;
+                 COMMIT;",
+            )?;
+        }
+        if version < 17 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 CREATE TABLE macros (
+                     id INTEGER PRIMARY KEY,
+                     position INTEGER NOT NULL,
+                     name TEXT NOT NULL,
+                     stacks TEXT NOT NULL
+                 );
+                 PRAGMA user_version = 17;
+                 COMMIT;",
+            )?;
+        }
+        if version < 18 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE macros ADD COLUMN symbol TEXT NOT NULL DEFAULT 'Star';
+                 ALTER TABLE macros ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+                 PRAGMA user_version = 18;
+                 COMMIT;",
+            )?;
+        }
+        if version < 19 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 UPDATE macros SET stacks = '[]';
+                 PRAGMA user_version = 19;
+                 COMMIT;",
+            )?;
+        }
+        if version < 20 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE props ADD COLUMN fade_ms INTEGER;
+                 PRAGMA user_version = 20;
+                 COMMIT;",
+            )?;
+        }
+        if version < 21 {
+            // Everything left out, as Hide slide content did before.
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE screens ADD COLUMN hidden_kinds INTEGER NOT NULL DEFAULT 15;
+                 PRAGMA user_version = 21;
+                 COMMIT;",
+            )?;
+        }
+        if version < 22 {
+            self.connection.execute_batch(
+                "BEGIN;
+                 ALTER TABLE macros ADD COLUMN hotkey TEXT;
+                 PRAGMA user_version = 22;
                  COMMIT;",
             )?;
         }
@@ -1077,9 +1154,10 @@ impl Database {
     /// Every design of `kind`, in the order they are listed.
     pub fn designs(&self, kind: DesignKind) -> Result<Vec<(DesignId, Design)>, DbError> {
         let mut statement = self.connection.prepare(&format!(
-            "SELECT id, name, slide_width, slide_height, slide, {}, {} FROM {} ORDER BY position, id",
+            "SELECT id, name, slide_width, slide_height, slide, {}, {}, {} FROM {} ORDER BY position, id",
             kind.hide_slide_column(),
             kind.fade_column(),
+            kind.hidden_kinds_column(),
             kind.table()
         ))?;
         let rows = statement.query_map([], |row| {
@@ -1091,11 +1169,12 @@ impl Database {
                 row.get::<_, String>(4)?,
                 row.get::<_, bool>(5)?,
                 row.get::<_, Option<u32>>(6)?,
+                row.get::<_, u8>(7)?,
             ))
         })?;
         let mut designs = Vec::new();
         for row in rows {
-            let (id, name, width, height, slide, hide_slide, fade_ms) = row?;
+            let (id, name, width, height, slide, hide_slide, fade_ms, hidden_kinds) = row?;
             designs.push((
                 id,
                 Design {
@@ -1103,6 +1182,7 @@ impl Database {
                     slide_size: SlideSize { width, height },
                     slide: serde_json::from_str(&slide)?,
                     hide_slide,
+                    hidden_kinds: model::HiddenKinds::from_bits(hidden_kinds),
                     fade_ms,
                 },
             ));
@@ -1148,6 +1228,79 @@ impl Database {
                 .connection
                 .execute("DELETE FROM display_screens WHERE display = ?1", [display])?,
         };
+        Ok(())
+    }
+
+    /// Every macro (ADR-0065), in the order they are listed.
+    pub fn macros(&self) -> Result<Vec<(MacroId, model::Macro)>, DbError> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, name, stacks, symbol, pinned, hotkey FROM macros
+                 ORDER BY position, id",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, MacroId>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, bool>(4)?,
+                row.get::<_, Option<String>>(5)?,
+            ))
+        })?;
+        let mut macros = Vec::new();
+        for row in rows {
+            let (id, name, stacks, symbol, pinned, hotkey) = row?;
+            macros.push((
+                id,
+                model::Macro {
+                    name,
+                    stacks: serde_json::from_str(&stacks)?,
+                    symbol: symbol_of(&symbol),
+                    pinned,
+                    hotkey,
+                },
+            ));
+        }
+        Ok(macros)
+    }
+
+    /// Adds a macro at the end of the list.
+    pub fn add_macro(&self, added: &model::Macro) -> Result<MacroId, DbError> {
+        self.connection.execute(
+            "INSERT INTO macros (position, name, stacks, symbol, pinned, hotkey)
+             VALUES ((SELECT COALESCE(MAX(position), -1) + 1 FROM macros), ?1, ?2, ?3, ?4, ?5)",
+            params![
+                added.name,
+                serde_json::to_string(&added.stacks)?,
+                symbol_name(added.symbol),
+                added.pinned,
+                added.hotkey
+            ],
+        )?;
+        Ok(self.connection.last_insert_rowid())
+    }
+
+    /// Saves an edited macro (its name, blocks, symbol, pin and hotkey).
+    pub fn save_macro(&self, id: MacroId, saved: &model::Macro) -> Result<(), DbError> {
+        self.connection.execute(
+            "UPDATE macros SET name = ?1, stacks = ?2, symbol = ?3, pinned = ?4, hotkey = ?5
+             WHERE id = ?6",
+            params![
+                saved.name,
+                serde_json::to_string(&saved.stacks)?,
+                symbol_name(saved.symbol),
+                saved.pinned,
+                saved.hotkey,
+                id
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Deletes a macro.
+    pub fn delete_macro(&self, id: MacroId) -> Result<(), DbError> {
+        self.connection
+            .execute("DELETE FROM macros WHERE id = ?1", [id])?;
         Ok(())
     }
 
@@ -1208,8 +1361,20 @@ impl Database {
     ) -> Result<(), DbError> {
         if kind == DesignKind::Screen {
             self.connection.execute(
-                "UPDATE screens SET hide_slide = ?1, fade_ms = ?2 WHERE id = ?3",
-                params![design.hide_slide, design.fade_ms, id],
+                "UPDATE screens SET hide_slide = ?1, fade_ms = ?2, hidden_kinds = ?3 WHERE id = ?4",
+                params![
+                    design.hide_slide,
+                    design.fade_ms,
+                    design.hidden_kinds.bits(),
+                    id
+                ],
+            )?;
+        }
+        // A prop's fade on and off (ADR-0069).
+        if kind == DesignKind::Prop {
+            self.connection.execute(
+                "UPDATE props SET fade_ms = ?1 WHERE id = ?2",
+                params![design.fade_ms, id],
             )?;
         }
         Ok(())
@@ -1590,6 +1755,19 @@ fn files_used(slides: &[Slide]) -> Vec<String> {
         .into_iter()
         .map(|id| id.as_str().to_string());
     pictures.chain(videos).collect()
+}
+
+/// How a macro's symbol is stored: its name ("Star").
+fn symbol_name(symbol: model::MacroSymbol) -> String {
+    format!("{symbol:?}")
+}
+
+/// A stored symbol name; the default symbol if it isn't known.
+fn symbol_of(name: &str) -> model::MacroSymbol {
+    model::MacroSymbol::ALL
+        .into_iter()
+        .find(|symbol| symbol_name(*symbol) == name)
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -2086,7 +2264,8 @@ mod tests {
         // without slide sizes.
         let raw = Connection::open(&path).expect("opens raw");
         raw.execute_batch(
-            "DROP TABLE media;
+            "DROP TABLE macros;
+             DROP TABLE media;
              DROP TABLE display_screens;
              DROP TABLE screen_images;
              DROP TABLE screens;
@@ -2310,6 +2489,51 @@ mod tests {
     }
 
     #[test]
+    fn macros_are_kept_in_order_with_their_blocks() {
+        let database = Database::open_in_memory().expect("opens");
+        let mut first = model::Macro {
+            name: "Walk-in".into(),
+            stacks: vec![model::BlockStack {
+                x: 10,
+                y: -20,
+                blocks: vec![
+                    model::Block::WhenMacroRuns,
+                    model::Block::Forward { slides: 2 },
+                    model::Block::Repeat {
+                        times: 3,
+                        body: vec![model::Block::BlackDisplay {
+                            display: "SHARP DLP PJ".into(),
+                        }],
+                    },
+                ],
+            }],
+            ..model::Macro::default()
+        };
+        let first_id = database.add_macro(&first).expect("adds");
+        let second_id = database
+            .add_macro(&model::Macro {
+                name: "Clear".into(),
+                ..model::Macro::default()
+            })
+            .expect("adds");
+        let listed = database.macros().expect("reads");
+        assert_eq!(listed.len(), 2);
+        assert_eq!(listed[0], (first_id, first.clone()));
+        assert_eq!(listed[1].0, second_id);
+        first.name = "Walk-in music".into();
+        first.stacks[0]
+            .blocks
+            .push(model::Block::Wait { tenths: 15 });
+        first.symbol = model::MacroSymbol::Music;
+        first.pinned = true;
+        first.hotkey = Some("control+alt+Digit1".into());
+        database.save_macro(first_id, &first).expect("saves");
+        assert_eq!(database.macros().expect("reads")[0].1, first);
+        database.delete_macro(first_id).expect("deletes");
+        assert_eq!(database.macros().expect("reads").len(), 1);
+    }
+
+    #[test]
     fn designs_are_kept_in_order_and_saved_by_kind() {
         let database = Database::open_in_memory().expect("opens");
         let first = database
@@ -2366,13 +2590,15 @@ mod tests {
         database
             .connection
             .execute_batch(
-                "DROP TABLE media;
+                "DROP TABLE macros;
+                 DROP TABLE media;
                  DROP TABLE display_screens;
                  DROP TABLE screen_images;
                  DROP TABLE screens;
                  DROP TABLE theme_images;
                  DROP TABLE themes;
                  ALTER TABLE prop_images RENAME COLUMN design_id TO prop_id;
+                 ALTER TABLE props DROP COLUMN fade_ms;
                  PRAGMA user_version = 8;",
             )
             .expect("fakes version 8");
@@ -2416,6 +2642,7 @@ mod tests {
         let mut back = Design::new("Back");
         back.hide_slide = true;
         back.fade_ms = Some(250);
+        back.hidden_kinds.text = false;
         let back_id = database
             .add_design(DesignKind::Screen, &back)
             .expect("adds");
@@ -2426,7 +2653,9 @@ mod tests {
                 .iter()
                 .any(|(id, design)| *id == back_id
                     && design.hide_slide
-                    && design.fade_ms == Some(250))
+                    && design.fade_ms == Some(250)
+                    && !design.hidden_kinds.text
+                    && design.hidden_kinds.images)
         );
         // Deleting a screen puts its displays back on the default look.
         database

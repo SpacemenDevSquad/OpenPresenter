@@ -38,7 +38,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | Embed system fonts in `.opp` files, so a presentation looks the same on another computer | Future |
 | ⬜ | More transitions (slide, wipe, etc.) | Future |
 | ✅ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0034); a screen can hide the slide, add its own elements, show the current, previous or next slide's text (ADR-0035) and use its own fade time (ADR-0036) | P8 |
-| ⬜ | Macros: user-programmed actions in the Show sidebar, including clear and black | P11 |
+| ✅ | Macros: user-programmed actions in the Show sidebar, including clear and black. The Macros tab (⌘4) is built: a zoomable dotted grid where sample blocks snap together as in Scratch (ADR-0064); macros can be added, renamed, duplicated and deleted, and keep their blocks in the library (ADR-0065); blocks can be selected with a box, moved together, copied and deleted (ADR-0066); each macro has a symbol, and pinned macros show in the Show tab's Macros area as a grid or list (ADR-0067); clicking a pinned macro runs it, with blocks to move slides, black out or clear one or every display, wait, and repeat (ADR-0068), put props on screen and take them off, and start or end macros (ADR-0069), move by decks, change a display's screen, and change or hide screens' elements by class (ADR-0070); display, prop and screen variables, "is" / "is not" conditions, and if / if … else blocks (ADR-0071); undo and redo (ADR-0072); hotkeys that run macros, even from other apps (ADR-0074); every command's key can be changed on Settings → Hotkeys (ADR-0075). Audio blocks set Audio Output's, Audio Monitoring's or the live slide's volume (ADR-0081). Timers count down for a length or to a time of day and show on screens through classes (ADR-0082) | P11 |
 | ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) | Future |
 | ⬜ | Alpha-keyed output for livestream lower thirds | Future |
 | ⬜ | NDI output | Future |
@@ -63,7 +63,8 @@ The core of the app: content on screens, smoothly.
 | ✅ | Audio from videos to a chosen output device: Settings → Audio → Audio Output, and Audio Monitoring for the Playback window (ADR-0046) | P9 |
 | ⬜ | Media bin: browse imported images and videos with thumbnails | Later |
 | ✅ | Audio-only playback (walk-in music): a sound on a slide plays while it is live (ADR-0055) | P9 |
-| ⬜ | Live camera / capture card input | Future |
+| ✅ | Live camera / capture card input, sound input and display capture: a Live Input element on slides, props and screens (ADR-0073, ADR-0076) | P11 |
+| ✅ | Cropping pictures, videos and live pictures, by number or by dragging (ADR-0077) | P11 |
 
 ## 3. Deck library
 
@@ -104,7 +105,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0011) | P4 |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides | P4 |
 | ✅ | Import themes: the user designs how imported text slides look. Themes are made in the Overlays tab (ADR-0025), and `.txt` song imports can use one: its import box receives the lyrics (ADR-0026). Existing slides can be given a theme with Apply Theme… (ADR-0029). PowerPoint imports don't use themes (ADR-0030) | P8 |
-| 🚧 | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Overlays tab (ADR-0024); putting them on screen comes with macros | P8 / P11 |
+| ✅ | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Overlays tab (ADR-0024), with their own fade time; put on screen by macros, on one display or all (ADR-0069) | P8 / P11 |
 | ✅ | PowerPoint (`.pptx`, `.ppt`) import: each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice (chosen in Settings → Deck, ADR-0031), and the file becomes a library deck (ADR-0030) | P8 |
 | ⬜ | More shapes (ellipse, line) | Future |
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together | P5 |
@@ -127,13 +128,13 @@ The core of the app: content on screens, smoothly.
 |---|---|---|
 | ✅ | Operator window: slide grid with live previews; click a slide to show it | P3 |
 | ✅ | Preview vs. live indicator on the current slide | P3 |
-| ✅ | Keyboard shortcuts for everything that matters live | P3 |
+| ✅ | Keyboard shortcuts for everything that matters live; each can be changed on Settings → Hotkeys → Commands (ADR-0075) | P3 / P11 |
 | ✅ | Playlists / service order: decks and dividers in order (media items come with video) | P5 |
 | ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) | P3 |
 | ✅ | Autosaving: the open playlist is saved to its file every few seconds (Settings → Saving; on, every 15 s, by default), unless it has never been saved or its drive isn't connected (ADR-0049) | P9 |
 | ✅ | Move through a whole service with the keyboard alone; the Show grid follows the live slide | P5 |
 | ⬜ | Messages / announcements overlay | Future |
-| ⬜ | Countdown timers | Future |
+| ✅ | Countdown timers: made with macro blocks, shown on screens through classes (ADR-0082) | P11 |
 
 ## 6. Import
 

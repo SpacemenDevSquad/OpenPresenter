@@ -11,6 +11,7 @@
 //   Reflow    every slide's text, to fix words without changing how
 //             anything looks (ADR-0059).
 
+import { Commands } from "commands.slint";
 import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
 import { Theme, IconButton, SectionTitle, TabButton, TabLine, ThemeButton } from "theme.slint";
 
@@ -141,20 +142,16 @@ component ReflowField inherits Rectangle {
                     border-color: Theme.accent-violet;
                     FocusScope {
                         capture-key-pressed(event) => {
-                            // ⌘ on macOS, Ctrl elsewhere.
-                            if (event.modifiers.control && (event.text == "z" || event.text == "Z")) {
-                                if (event.modifiers.shift) {
-                                    root.redo();
-                                } else {
-                                    root.undo();
-                                }
+                            // The command keys (Settings → Hotkeys, ADR-0075).
+                            if (Commands.pressed("undo")) {
+                                root.undo();
                                 return accept;
                             }
-                            if (event.modifiers.control && (event.text == "y" || event.text == "Y")) {
+                            if (Commands.pressed("redo")) {
                                 root.redo();
                                 return accept;
                             }
-                            if (event.modifiers.control && event.text == Key.Return) {
+                            if (Commands.pressed("slide-break")) {
                                 root.split(input.cursor-position-byte-offset);
                                 return accept;
                             }
@@ -172,7 +169,8 @@ component ReflowField inherits Rectangle {
                             width: parent.width - 12px;
                             text: root.entry.text;
                             color: Theme.text;
-                            font-size: 14px;
+                            // Large, to read and fix lyrics at a glance (the owner's choice).
+                            font-size: 35px;
                             wrap: word-wrap;
                             single-line: false;
                             horizontal-alignment: center;

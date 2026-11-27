@@ -25,15 +25,18 @@
 
 mod app;
 mod audio;
+mod classes;
 mod cli;
 mod commands;
 mod displays;
 mod frame_stats;
 mod gif;
 mod gpu;
+mod live;
 #[cfg(target_os = "macos")]
 mod macos;
 mod prerender;
+mod props;
 mod ring;
 mod server;
 mod show;

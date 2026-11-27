@@ -6,6 +6,52 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-11-27 — Phase 11: Macros (pre-release)
+
+Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+**Size** (macOS Apple Silicon, release build): the operator is 31.8 MB (29.2 MB in 0.10.0) and the output engine 11.8 MB (11.7 MB). Kept-open live inputs drop their pictures while off screen, and a screen showing a timer redraws only itself, once a second.
+
+### Added
+- **The Macros tab** (⌘4; Settings is now ⌘5, ADR-0064): a dotted grid to build macros on, from blocks snapped together as in Scratch. Drag or scroll to pan, and pinch, ⌘-scroll or the round buttons in the corner to zoom or center on the blocks; the view never pans away from them. The macro list and the block palette float over its edges.
+- **Macros are saved** (ADR-0065): + adds one; right-click to rename, duplicate or delete it, or press Enter to rename the selected one. Each keeps its blocks in the library database (schema 17). The blocks don't run yet.
+- **Selecting blocks** (ADR-0066): drag a box on the Macros grid to select blocks (⌘/Shift-click adds one); move them together, delete them with ⌘Delete, or copy, paste and duplicate them. Pan with the right button (a two-finger click on a trackpad).
+- **Macro symbols and pinning** (ADR-0067): a new macro is given a name and one of 24 symbols (right-click → Change Symbol… later). Right-click → Pin This Macro shows it in the Show tab's Macros area, as a grid of buttons or a list (Settings → Configuration → Macros). With nothing pinned, the area offers **Add a Macro**. Database schema 18.
+- **Macros run** (ADR-0068): click a pinned macro to run it; it lights up violet until it is done and can't be started twice. Blocks: **When this macro runs**, **forward / back X slides**, **black screen** and **clear screen** (on every display or one), **wait X seconds** and **repeat X times**, with values typed in and a tooltip on each. Protocol 24 and database schema 19 (blocks saved with the old sample blocks are cleared).
+- **Props on screen** (ADR-0069): blocks overlay a prop on one display or all, and remove one prop or all of them. Props fade on and off over their own fade time (**Fade (s)** in the Overlays tab, 0.5 s by default), stay through slide changes, and hide while their display is black. Protocol 25 and database schema 20.
+- **end macro**, **start macro X** and **start macro X and wait for finish** (ADR-0069). A macro started by a block runs on its own, alongside any run from its pinned button.
+- The block palette is wider, folds to a strip, and shows its blocks at 80%.
+- **forward / back X decks**, **set display X to screen X**, **set class X text boxes to Y** and **hide / show class X elements** (ADR-0070), in a new **Screens** category. **Output** is renamed **Props**. Protocol 26.
+- **Variables, conditions and if blocks** (ADR-0071): display, prop and screen variables go into **is** / **is not** blocks (which say what they check, such as "is currently overlaying" or "is set to") and into matching menus; "is" blocks go into **if** and **if … else**. The output engine reports which props are on screen (protocol 27).
+- Palette blocks line up on the left, so their notches line up.
+- **Undo and redo on the Macros tab** (ADR-0072): ⌘Z, ⌘⇧Z and ⌘Y, for each macro.
+- **Screens choose what Hide slide content hides** (ADR-0072): text boxes, shapes, images and videos, or all of them. Database schema 21, protocol 28.
+- **Live Video** (ADR-0073): **+ Add Element → Live Video** puts a camera or capture card on a slide, prop or screen, sized, moved and layered like a video. Its **LIVE VIDEO** section chooses the camera and, optionally, a sound input (a capture card's sound) with a volume. The operator shows a placeholder with the camera's name; the outputs show the live picture while its slide is live. A camera that isn't plugged in shows nothing. File format 22, protocol 29.
+- **Live Input** (ADR-0076) replaces Live Video: **+ Add Element → Live Input** starts with no input, and **CONFIG → Input** chooses **Video** (a camera or capture card, with Brightness), **Audio** (a sound input with Volume, shown as a small microphone icon only the operator sees) or **Display Capture** (one of the computer's displays, with Brightness and **Show Pointer**; displays OpenPresenter outputs to are marked "(Output)"). File format 23, protocol 30.
+- **Cropping** (ADR-0077): pictures, videos and live pictures can be cropped, in the **CROP** section (Top, Bottom, Left and Right, in percent) or in crop mode (**Crop**, or double-click the element): drag the dark handles, or drag the box to move the crop over the picture (never past its edges); the part cut off shows faintly around it. The box shrinks with the crop and the picture stays where it was. Esc or **Done** ends crop mode. File format 24, protocol 31.
+- **Live Input previews** (ADR-0079): the VIDEO and DISPLAY CAPTURE sections show a small live picture of the chosen source, and AUDIO a line that is flat in silence and grows into a taller, tighter wave the louder the sound input is, to check the right one is chosen. Protocol 32.
+- **Settings → Audio** has a **Volume** slider for Audio Output and for Audio Monitoring (ADR-0080): 100% (the default) is normal volume, and they only make things quieter. Protocol 33.
+- **Audio blocks** for macros (ADR-0081), in a new dark yellow **Audio** category: **set audio output volume to X %** and **set monitoring volume to X %** (kept, as the Settings sliders), and **set this slide's volume to X %** (the live slide's sound until another slide goes live; never saved). Protocol 34.
+- **Timers** (ADR-0082), in a new dark teal **Timers** category: **create timer** names one (drag its timer out to use it), **count down for 5:00** or **count down until 11:00 AM** (each also **and keep going**, past zero as -0:05), **stop / pause / resume timer**, **add 1:00 to timer**, **When timer T ends**, **timer T is done / is running** for "if" blocks, and **join** for text and timers together. **set class C text boxes to** takes a timer or a join, so a screen can show "Service starts in 5:09", counting every second.
+- Display Capture lists displays by their own names, not the names given in Settings.
+- The sound preview's wave follows the input's Volume.
+- **Hotkeys** (ADR-0074): **Settings → Hotkeys** gives any macro a key that runs it, even while another app is in front (on Linux under Wayland, only while OpenPresenter is in front). Click the key field and press the keys; Esc cancels. A key without ⌘, ⌃ or ⌥ warns that it blocks that key in other apps. New dependency: `global-hotkey`. Database schema 22.
+- **Command keys** (ADR-0075): Settings now has **Configuration**, **Connections** and **Hotkeys**. **Hotkeys → Commands** lists every command (File, Edit, View, Window, Show, Editor, Text, Reflow) with its key: the macOS or Windows/Linux default to start, changed by clicking its field and pressing the keys, with **Clear** and **Default**. Menu items without a key can be given one. **Hotkeys → Macros** has the macro hotkeys.
+
+### Fixed
+- A screen's class text changing redrew every display; now only the screens it changed redraw.
+- A selected macro block (and an "if" condition slot something hovers over) was drawn a little smaller and shifted off its place.
+- Dragging a live sound input's icon showed it squeezed.
+- A camera appeared about a second after the rest of its slide: cameras and displays the playlist uses are now kept open, and appear with the slide (ADR-0078).
+- Cameras showed a squeezed, blurry picture (the FaceTime camera's default square mode, with a broken pixel shape): a camera is now asked for the mode that fits its element.
+- Words in macro blocks were spaced unevenly and could touch the block's edge.
+
+### Changed
+- Reflow's text is 2.5 times larger.
+- **Settings → Displays**: each display has **Rename**, to give it a name of your own (shown in the live preview, macro blocks and display capture; macros and screens still find it by its own label). The "Screen" word before its dropdown is gone.
+- The **+ Add Element** menu's entries drop their "Add" (Text Box, Image, …).
+- **Redo** is ⌘⇧Z on a Mac and Ctrl+Y on Windows and Linux; ⌘Y and Ctrl+Shift+Z no longer redo unless given to Redo (ADR-0075).
+
 ## [0.10.0] — 2026-11-26 — Phase 10: Reflow editor and snapping (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.

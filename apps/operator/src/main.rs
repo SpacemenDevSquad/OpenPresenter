@@ -16,9 +16,11 @@
 //! - **output-link**: connects to (and starts) the output engine.
 //! - **previews**: draws slide previews.
 
+mod commands;
 mod connection;
 mod controller;
 mod drops;
+mod hotkeys;
 #[cfg(target_os = "macos")]
 mod macos;
 mod previews;
@@ -175,6 +177,8 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
         let _ = ui_handle.upgrade_in_event_loop(move |_| with_controller(|c| c.link_event(event)));
     })?;
 
+    // Before the controller reads the macros and takes their hotkeys.
+    hotkeys::start();
     CONTROLLER.with(|cell| *cell.borrow_mut() = Some(Controller::new(&ui, link, previews, file)));
 
     ui.on_slide_clicked(|index, shift, toggle| {
@@ -195,6 +199,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_highlight_display(|label| with_controller(|c| c.highlight_display(&label)));
     ui.on_add_display(|label| with_controller(|c| c.add_display(&label)));
     ui.on_remove_display(|label| with_controller(|c| c.remove_display(&label)));
+    ui.on_rename_display(|label| with_controller(|c| c.rename_display(&label)));
     ui.on_keep_trial_display(|| with_controller(|c| c.keep_trial_display()));
     ui.on_revert_trial_display(|| with_controller(|c| c.revert_trial_display()));
     ui.on_file_new(|| with_controller(|c| c.file_new()));
@@ -238,6 +243,8 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_step_autosave_seconds(|step| with_controller(|c| c.step_autosave_seconds(step)));
     ui.on_audio_settings_shown(|| with_controller(|c| c.show_audio_settings()));
     ui.on_set_audio_output(|index, name| with_controller(|c| c.set_audio_output(index, &name)));
+    ui.on_set_audio_output_level(|percent| with_controller(|c| c.set_audio_level(true, percent)));
+    ui.on_set_audio_monitor_level(|percent| with_controller(|c| c.set_audio_level(false, percent)));
     ui.on_set_audio_monitor(|index, name| with_controller(|c| c.set_audio_monitor(index, &name)));
     ui.on_deck_settings_shown(|| with_controller(|c| c.deck_settings_shown()));
     ui.on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));
@@ -395,6 +402,55 @@ fn wire_editor(ui: &AppWindow) {
     fn index(value: i32) -> usize {
         usize::try_from(value).unwrap_or_default()
     }
+    // The Macros tab's canvas (ADR-0064).
+    let macros = ui.global::<ui::Macros>();
+    macros.on_start_new(|kind, x, y| with_controller(|c| c.macros_start_new(kind, x, y)));
+    macros.on_drag_start(|id| with_controller(|c| c.macros_drag_start(index(id))));
+    macros.on_drag_to(|x, y| with_controller(|c| c.macros_drag_to(x, y)));
+    macros.on_drop(|delete| with_controller(|c| c.macros_drop(delete)));
+    macros.on_shown(|| with_controller(|c| c.macros_shown()));
+    macros.on_undo(|| with_controller(|c| c.macros_undo()));
+    macros.on_redo(|| with_controller(|c| c.macros_redo()));
+    macros.on_hover(|id, place, over| {
+        with_controller(|c| c.macros_hover(index(id), index(place), over))
+    });
+    macros.on_detach(|id, place, x, y| {
+        with_controller(|c| c.macros_detach(index(id), index(place), x, y))
+    });
+    macros.on_set_value(|id, slot, text| {
+        with_controller(|c| c.macros_set_value(index(id), index(slot), &text))
+    });
+    macros.on_choose(|id, slot, row| {
+        with_controller(|c| c.macros_choose(index(id), index(slot), index(row)))
+    });
+    macros.on_run_pinned(|row| with_controller(|c| c.macros_run_pinned(index(row))));
+    macros.on_change_symbol(|row| with_controller(|c| c.macros_change_symbol(index(row))));
+    macros.on_toggle_pin(|row| with_controller(|c| c.macros_toggle_pin(index(row))));
+    macros.on_dialog_done(|name, symbol| with_controller(|c| c.macros_dialog_done(&name, symbol)));
+    macros.on_dialog_cancel(|| with_controller(|c| c.macros_dialog_cancel()));
+    macros.on_set_pinned_grid(|grid| with_controller(|c| c.macros_set_pinned_grid(grid)));
+    macros.on_record_hotkey(|row| with_controller(|c| c.macros_record_hotkey(index(row))));
+    macros.on_clear_hotkey(|row| with_controller(|c| c.macros_clear_hotkey(index(row))));
+    macros.on_stop_recording(|| with_controller(|c| c.macros_stop_recording()));
+    let commands = ui.global::<ui::Commands>();
+    commands.on_record(|row| with_controller(|c| c.commands_record(index(row))));
+    commands.on_clear(|row| with_controller(|c| c.commands_clear(index(row))));
+    commands.on_reset(|row| with_controller(|c| c.commands_reset(index(row))));
+    macros.on_press(|id, add| with_controller(|c| c.macros_press(index(id), add)));
+    macros.on_select_in(|x1, y1, x2, y2, add| {
+        with_controller(|c| c.macros_select_in(x1, y1, x2, y2, add))
+    });
+    macros.on_delete_blocks(|| with_controller(|c| c.macros_delete_blocks()));
+    macros.on_copy_blocks(|| with_controller(|c| c.macros_copy_blocks()));
+    macros.on_cut_blocks(|| with_controller(|c| c.macros_cut_blocks()));
+    macros.on_paste_blocks(|| with_controller(|c| c.macros_paste_blocks()));
+    macros.on_duplicate_blocks(|| with_controller(|c| c.macros_duplicate_blocks()));
+    macros.on_block_width(|kind, width| with_controller(|c| c.macros_block_width(kind, width)));
+    macros.on_add(|| with_controller(|c| c.macros_add()));
+    macros.on_select(|row| with_controller(|c| c.macros_select(index(row))));
+    macros.on_rename(|row, name| with_controller(|c| c.macros_rename(index(row), &name)));
+    macros.on_duplicate(|row| with_controller(|c| c.macros_duplicate(index(row))));
+    macros.on_delete(|row| with_controller(|c| c.macros_delete(index(row))));
     let editor = ui.global::<Editor>();
     editor.on_opened(|overlays| with_controller(|c| c.editor_opened(overlays)));
     editor.on_set_overlay_section(|section| {
@@ -425,7 +481,37 @@ fn wire_editor(ui: &AppWindow) {
         with_controller(|c| c.editor_set_video_brightness(brightness))
     });
     editor.on_open_playback(|| with_controller(|c| c.open_playback()));
+    // Later, not at once: the box may report its size while it is being
+    // made, when the controller may be busy.
+    editor.on_wave_box_resized(|width, height| {
+        let _ = slint::invoke_from_event_loop(move || {
+            with_controller(|c| c.editor_wave_box_resized(width, height))
+        });
+    });
+    editor.on_shown_changed(|open| with_controller(|c| c.editor_shown_changed(open)));
+    editor.on_toggle_crop(|index| with_controller(|c| c.editor_toggle_crop(index)));
+    editor.on_stop_cropping(|| with_controller(|c| c.editor_stop_cropping()));
+    editor.on_crop_element(|index, edges, dx, dy| {
+        with_controller(|c| {
+            c.editor_crop_drag(usize::try_from(index).unwrap_or_default(), edges, dx, dy)
+        })
+    });
+    editor.on_crop_pan(|index, dx, dy| {
+        with_controller(|c| c.editor_crop_pan(usize::try_from(index).unwrap_or_default(), dx, dy))
+    });
+    editor.on_set_crop_text(|side, text| with_controller(|c| c.editor_set_crop_text(side, &text)));
+    editor.on_step_crop(|side, step| with_controller(|c| c.editor_step_crop(side, step)));
+    editor.on_set_live_kind(|index| with_controller(|c| c.editor_set_live_kind(index)));
+    editor.on_set_live_source(|index| with_controller(|c| c.editor_set_live_source(index)));
+    editor.on_set_live_brightness(|brightness| {
+        with_controller(|c| c.editor_set_live_brightness(brightness))
+    });
+    editor.on_set_live_volume(|volume| with_controller(|c| c.editor_set_live_volume(volume)));
+    editor.on_set_live_pointer(|shown| with_controller(|c| c.editor_set_live_pointer(shown)));
     editor.on_set_design_hide_slide(|on| with_controller(|c| c.set_design_hide_slide(on)));
+    editor.on_set_design_hidden_kind(|row, on| {
+        with_controller(|c| c.set_design_hidden_kind(usize::try_from(row).unwrap_or_default(), on))
+    });
     editor.on_set_text_source(|choice| with_controller(|c| c.editor_set_text_source(choice)));
     editor.on_set_element_class(|class| with_controller(|c| c.editor_set_element_class(&class)));
     editor.on_set_design_size(|preset| with_controller(|c| c.set_design_size(index(preset))));

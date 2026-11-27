@@ -66,6 +66,27 @@
 //! - 22: Phase 10. Triangles, stars and hearts (`model::Element::Shape`,
 //!   ADR-0061).
 //! - 23: Phase 10. Elements can be hidden (`hidden`, ADR-0063).
+//! - 24: Phase 11. [`Command::SetDisplayBlack`], for macros (ADR-0068).
+//! - 25: Phase 11. Props on screen: [`Command::ShowProp`],
+//!   [`Command::HideProp`] and [`Command::HideAllProps`] (ADR-0069).
+//! - 26: Phase 11. [`Command::SetClassText`] and
+//!   [`Command::SetClassHidden`] (ADR-0070).
+//! - 27: Phase 11. [`Event::PropsChanged`] and [`OutputState::props`]:
+//!   which props are on screen, for macros' conditions (ADR-0071).
+//! - 28: Phase 11. Screens choose which kinds of the slide's elements Hide
+//!   slide content leaves out (`model::Design::hidden_kinds`, ADR-0072).
+//! - 29: Phase 11. Slides can show a camera (`model::Element::LiveInput`,
+//!   ADR-0073).
+//! - 30: Phase 11. A live input is a camera, a sound input or a display
+//!   (`model::LiveInputBox`, ADR-0076).
+//! - 31: Phase 11. Pictures, videos and live pictures can be cropped
+//!   (`model::Crop`, ADR-0077).
+//! - 32: Phase 11. [`DisplayInfo::capture`], for the editor's preview of
+//!   a display capture (ADR-0079).
+//! - 33: Phase 11. [`Command::SetOutputLevel`]: Audio Output's volume
+//!   (ADR-0080).
+//! - 34: Phase 11. [`Command::SetSlideLevel`], and macro blocks that set
+//!   volumes (`model::Block::SetOutputVolume` and the others, ADR-0081).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -77,7 +98,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 23;
+pub const PROTOCOL_VERSION: u32 = 34;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,10 +149,61 @@ pub enum Command {
         /// True to clear.
         on: bool,
     },
-    /// Black out (or bring back) every output.
+    /// Black out (or bring back) every output. Clears any one display's
+    /// own black ([`Command::SetDisplayBlack`]).
     SetBlack {
         /// True for black.
         on: bool,
+    },
+    /// Black out (or bring back) one display only (ADR-0068), whatever the
+    /// others show. Moving to a slide brings it back, as with
+    /// [`Command::SetBlack`].
+    SetDisplayBlack {
+        /// Display label, as in [`DisplayInfo::label`].
+        display: String,
+        /// True for black.
+        on: bool,
+    },
+    /// Lays a prop over whatever shows (ADR-0069), on one display or on
+    /// every display (`display` `None`, displays added later included). It
+    /// fades on over its own fade time and stays, through slide changes,
+    /// until taken off; a blacked-out display hides it. Sent whole, as the
+    /// output engine doesn't open the library; sending it again with an
+    /// edited design updates it.
+    ShowProp {
+        /// Which prop (its id in the library).
+        prop: i64,
+        /// The prop.
+        design: Box<model::Design>,
+        /// Display label, as in [`DisplayInfo::label`]; `None` for every
+        /// display.
+        display: Option<String>,
+    },
+    /// Takes a prop off one display, or off every display (`None`), fading
+    /// out over its fade time.
+    HideProp {
+        /// Which prop.
+        prop: i64,
+        /// Display label; `None` for every display.
+        display: Option<String>,
+    },
+    /// Takes every prop off every display.
+    HideAllProps,
+    /// Screens' text boxes of class `class` show `text` instead of their
+    /// own (ADR-0070). Not saved: gone when the output engine restarts.
+    SetClassText {
+        /// The class name (as set in the Overlays tab).
+        class: String,
+        /// What they show.
+        text: String,
+    },
+    /// Hides (or shows again) screens' elements of class `class`
+    /// (ADR-0070). Not saved: gone when the output engine restarts.
+    SetClassHidden {
+        /// The class name.
+        class: String,
+        /// True to hide.
+        hidden: bool,
     },
     /// Start showing the output on a display, **on trial**: unless
     /// [`Command::ConfirmDisplay`] arrives within [`DISPLAY_TRIAL_SECONDS`],
@@ -192,6 +264,22 @@ pub enum Command {
         /// until it is.
         device: Option<String>,
     },
+    /// How loud everything the output engine plays is (Settings → Audio →
+    /// Audio Output's volume, ADR-0080): `percent` of each sound's own
+    /// volume, 100 (the default) as it is. Sent after connecting and
+    /// whenever it changes.
+    SetOutputLevel {
+        /// From 0 (silent) to 100.
+        percent: u32,
+    },
+    /// How loud the live slide's sound is (a macro's "set this slide's
+    /// volume", ADR-0081): `percent` of its videos', sounds' and live
+    /// sound inputs' own volumes, until another slide goes live (then 100
+    /// again). Never saved.
+    SetSlideLevel {
+        /// From 0 (silent) to 100.
+        percent: u32,
+    },
     /// Close the output engine. Sent when the operator quits normally.
     Shutdown,
 }
@@ -239,6 +327,12 @@ pub enum Event {
     },
     /// The live slide, clear or black changed.
     LiveChanged(LiveState),
+    /// The props on screen changed (ADR-0071): every prop put on screen,
+    /// and where it shows.
+    PropsChanged {
+        /// The props.
+        props: Vec<PropShown>,
+    },
     /// Displays were connected, disconnected or (un)assigned.
     DisplaysChanged {
         /// Every connected display, then assigned ones that aren't connected.
@@ -257,6 +351,40 @@ pub struct OutputState {
     pub live: LiveState,
     /// The displays.
     pub displays: Vec<DisplayInfo>,
+    /// The props put on screen (ADR-0071).
+    #[serde(default)]
+    pub props: Vec<PropShown>,
+}
+
+/// Where a prop shows (ADR-0069, ADR-0071).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PropPlace {
+    /// On every display except these (by label).
+    Every {
+        /// The displays it was taken off.
+        except: Vec<String>,
+    },
+    /// On these displays only (none: off screen).
+    Only(Vec<String>),
+}
+
+impl PropPlace {
+    /// Whether it shows on display `label` (blacking out aside).
+    pub fn on(&self, label: &str) -> bool {
+        match self {
+            Self::Every { except } => !except.iter().any(|known| known == label),
+            Self::Only(displays) => displays.iter().any(|known| known == label),
+        }
+    }
+}
+
+/// A prop put on screen, and where it shows (ADR-0071).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PropShown {
+    /// Its id in the library.
+    pub prop: i64,
+    /// Where it shows.
+    pub place: PropPlace,
 }
 
 /// What is on screen.
@@ -302,6 +430,28 @@ pub struct DisplayInfo {
     pub on_trial: bool,
     /// An output window is open on it right now.
     pub has_output: bool,
+    /// How this computer's display capture finds it (ADR-0079), for the
+    /// editor's preview of a display capture; `None` if it isn't
+    /// connected (or can't be captured).
+    #[serde(default)]
+    pub capture: Option<CaptureSpot>,
+}
+
+/// Where a connected display is for display capture (ADR-0079): what each
+/// system's capture source finds it by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptureSpot {
+    /// Its place in AppKit's screen list (macOS), its `HMONITOR`
+    /// (Windows), or 0 (Linux).
+    pub index: u64,
+    /// Left edge, in physical pixels (Linux under X11).
+    pub x: i32,
+    /// Top edge, in physical pixels.
+    pub y: i32,
+    /// Width, in physical pixels.
+    pub width: u32,
+    /// Height, in physical pixels.
+    pub height: u32,
 }
 
 /// A message that couldn't be encoded or decoded.
@@ -367,6 +517,28 @@ mod tests {
             Command::Previous,
             Command::SetClear { on: true },
             Command::SetBlack { on: false },
+            Command::SetDisplayBlack {
+                display: "SHARP DLP PJ".into(),
+                on: true,
+            },
+            Command::ShowProp {
+                prop: 3,
+                design: Box::new(model::Design::new("Logo")),
+                display: None,
+            },
+            Command::HideProp {
+                prop: 3,
+                display: Some("SHARP DLP PJ".into()),
+            },
+            Command::HideAllProps,
+            Command::SetClassText {
+                class: "title".into(),
+                text: "Good morning".into(),
+            },
+            Command::SetClassHidden {
+                class: "logo".into(),
+                hidden: true,
+            },
             Command::AddDisplay {
                 display: "SHARP DLP PJ".into(),
             },
@@ -397,6 +569,8 @@ mod tests {
                 device: Some("BuiltInSpeakerDevice".into()),
             },
             Command::SetAudioOutput { device: None },
+            Command::SetOutputLevel { percent: 80 },
+            Command::SetSlideLevel { percent: 40 },
             Command::Shutdown,
         ] {
             round_trip(ClientMessage::Command(command));
@@ -411,6 +585,12 @@ mod tests {
                     clear: false,
                     black: true,
                 },
+                props: vec![PropShown {
+                    prop: 3,
+                    place: PropPlace::Every {
+                        except: vec!["Lobby".into()],
+                    },
+                }],
                 displays: vec![DisplayInfo {
                     label: "SHARP DLP PJ".into(),
                     width: 1024,
@@ -421,6 +601,7 @@ mod tests {
                     added: true,
                     on_trial: false,
                     has_output: true,
+                    capture: None,
                 }],
             }),
         });
@@ -428,6 +609,12 @@ mod tests {
             reason: "version".into(),
             server_version: 2,
         });
+        round_trip(ServerMessage::Event(Event::PropsChanged {
+            props: vec![PropShown {
+                prop: 3,
+                place: PropPlace::Only(vec!["SHARP DLP PJ".into()]),
+            }],
+        }));
         round_trip(ServerMessage::Event(Event::LiveChanged(
             LiveState::default(),
         )));

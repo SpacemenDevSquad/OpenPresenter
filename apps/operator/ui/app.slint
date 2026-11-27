@@ -15,19 +15,25 @@
 //
 // All state lives in Rust; these files only lay it out and report clicks.
 
-import { ScrollView, Palette, LineEdit, CheckBox, ComboBox } from "std-widgets.slint";
+import { ScrollView, Palette, LineEdit, CheckBox, ComboBox, Slider } from "std-widgets.slint";
 import { Theme, ThemeButton, IconButton, TabButton, TabLine, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow, ReflowRow } from "library.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
-import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData, GuideLine } from "editor.slint";
+import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData, GuideLine, KindRow } from "editor.slint";
 import { PlaybackWindow, SkipData } from "playback.slint";
+import { MacrosView, Macros, MacroBlock, MacroEntry, PinnedMacros, HotkeyRow } from "macros.slint";
+import { MacroIcon } from "symbols.slint";
+import { Commands, CommandRow } from "commands.slint";
 
-export { ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
+export { Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
 
 export struct DisplayData {
+    // What finds it (ADR-0004).
     label: string,
+    // What the user calls it: their name for it, or its label.
+    name: string,
     details: string,
     // Shown after the details, e.g. "Confirming…".
     status: string,
@@ -150,6 +156,12 @@ export component AppWindow inherits Window {
     callback audio-settings-shown();
     callback set-audio-output(int, string);
     callback set-audio-monitor(int, string);
+    // Their volumes (ADR-0080), in percent: 100 (the default) as it is;
+    // they only make things quieter.
+    in-out property <float> audio-output-level: 100;
+    in-out property <float> audio-monitor-level: 100;
+    callback set-audio-output-level(int);
+    callback set-audio-monitor-level(int);
     // Settings → Debug: the output's frame-time overlay (ADR-0040).
     in-out property <bool> debug-overlay;
     callback set-debug-overlay(bool);
@@ -161,6 +173,15 @@ export component AppWindow inherits Window {
     in property <string> trial-display;
     in property <int> trial-seconds-left;
     in-out property <int> current-tab: 0;
+    // Leaving Settings, or its Hotkeys page, stops recording a key
+    // (ADR-0074).
+    changed current-tab => {
+        Macros.stop-recording();
+        // Live Input previews run only on the Edit and Overlays tabs
+        // (ADR-0079).
+        Editor.shown-changed(root.current-tab == 1 || root.current-tab == 2);
+    }
+    changed settings-page => { Macros.stop-recording(); }
     // The Show grid's slide the pointer last passed over (ADR-0057): where
     // a dropped file lands. -1 until one is.
     in-out property <int> pointed-slide: -1;
@@ -177,16 +198,22 @@ export component AppWindow inherits Window {
     // highlighted as where they would go.
     in property <bool> files-hovering;
     // Settings: 1 Configuration (one page of sections), 0 Connections
-    // (displays).
+    // (displays), 2 Hotkeys (commands, then macros).
     in-out property <int> settings-page: 1;
     // The Configuration section last jumped to (0 Library, 1 Deck, 2 Saving,
-    // 3 Video, 4 Audio, 5 Debug), and a counter that changes with every
-    // jump.
+    // 3 Video, 4 Audio, 5 Macros, 6 Debug), and a counter that changes with
+    // every jump.
     in-out property <int> settings-section: 0;
     in-out property <int> settings-jump: 0;
     // Shows Configuration, scrolled to section `index`.
     function jump-to-settings(index: int) {
         root.settings-page = 1;
+        root.settings-section = index;
+        root.settings-jump += 1;
+    }
+    // Shows Hotkeys, scrolled to section `index` (0 Commands, 1 Macros).
+    function jump-to-hotkeys(index: int) {
+        root.settings-page = 2;
         root.settings-section = index;
         root.settings-jump += 1;
     }
@@ -320,6 +347,8 @@ export component AppWindow inherits Window {
     callback highlight-display(string);
     callback add-display(string);
     callback remove-display(string);
+    // Asks for a display's name (what the operator shows for it).
+    callback rename-display(string);
     // A display's screen was chosen (an index into `screen-names`).
     callback set-display-screen(string, int);
     // The Settings → Displays page opened.
@@ -403,12 +432,12 @@ export component AppWindow inherits Window {
             title: "File";
             MenuItem {
                 title: "New";
-                shortcut: @keys(Control + N);
+                shortcut: Commands.new;
                 activated => { root.file-new(); }
             }
             MenuItem {
                 title: "Open…";
-                shortcut: @keys(Control + O);
+                shortcut: Commands.open;
                 activated => { root.file-open(); }
             }
             // The last playlists opened or saved, newest first (ADR-0051).
@@ -426,12 +455,12 @@ export component AppWindow inherits Window {
             MenuSeparator {}
             MenuItem {
                 title: "Save";
-                shortcut: @keys(Control + S);
+                shortcut: Commands.save;
                 activated => { root.file-save(); }
             }
             MenuItem {
                 title: "Save As…";
-                shortcut: @keys(Control + Shift + S);
+                shortcut: Commands.save-as;
                 activated => { root.file-save-as(); }
             }
             MenuSeparator {}
@@ -439,23 +468,27 @@ export component AppWindow inherits Window {
                 title: "Import to Library";
                 MenuItem {
                     title: "Text File…";
-                    shortcut: @keys(Control + I);
+                    shortcut: Commands.import-text;
                     activated => { root.file-import-text(); }
                 }
                 MenuItem {
                     title: "OpenPresenter Deck…";
+                    shortcut: Commands.import-deck;
                     activated => { root.file-import-deck(); }
                 }
                 MenuItem {
                     title: "ProPresenter Library Folder…";
+                    shortcut: Commands.import-propresenter-folder;
                     activated => { root.file-import-propresenter-folder(); }
                 }
                 MenuItem {
                     title: "ProPresenter Songs…";
+                    shortcut: Commands.import-propresenter-songs;
                     activated => { root.file-import-propresenter-songs(); }
                 }
                 MenuItem {
                     title: "PowerPoint…";
+                    shortcut: Commands.import-powerpoint;
                     activated => { root.file-import-powerpoint(); }
                 }
             }
@@ -463,10 +496,12 @@ export component AppWindow inherits Window {
                 title: "Import Playlist";
                 MenuItem {
                     title: "OpenPresenter Bundle (.opb)…";
+                    shortcut: Commands.import-bundle;
                     activated => { root.file-import-bundle(); }
                 }
                 MenuItem {
                     title: "ProPresenter Playlist…";
+                    shortcut: Commands.import-propresenter-playlist;
                     activated => { root.file-import-propresenter-playlist(); }
                 }
             }
@@ -474,6 +509,7 @@ export component AppWindow inherits Window {
                 title: "Export Playlist";
                 MenuItem {
                     title: "OpenPresenter Bundle (.opb)…";
+                    shortcut: Commands.export-bundle;
                     activated => { root.file-export-bundle(); }
                 }
             }
@@ -524,28 +560,35 @@ export component AppWindow inherits Window {
             title: "View";
             MenuItem {
                 title: "Show";
-                shortcut: @keys(Control + "1");
+                shortcut: Commands.tab-show;
                 activated => { root.current-tab = 0; keys.focus(); }
             }
             MenuItem {
                 title: "Edit";
-                shortcut: @keys(Control + "2");
+                shortcut: Commands.tab-edit;
                 activated => { root.current-tab = 1; }
             }
             MenuItem {
                 title: "Overlays";
-                shortcut: @keys(Control + "3");
+                shortcut: Commands.tab-overlays;
                 activated => { root.current-tab = 2; }
+            }
+            // Macros comes before Settings, as the tabs do (Settings
+            // keeps its tab number 3; Macros is 4).
+            MenuItem {
+                title: "Macros";
+                shortcut: Commands.tab-macros;
+                activated => { root.current-tab = 4; }
             }
             MenuItem {
                 title: "Settings";
-                shortcut: @keys(Control + "4");
+                shortcut: Commands.tab-settings;
                 activated => { root.current-tab = 3; }
             }
             MenuSeparator {}
             MenuItem {
                 title: "Show or Hide Library";
-                shortcut: @keys(Control + L);
+                shortcut: Commands.library;
                 activated => { root.library-toggle(); }
             }
         }
@@ -556,18 +599,18 @@ export component AppWindow inherits Window {
             title: "Window";
             MenuItem {
                 title: "Minimize";
-                shortcut: @keys(Control + M);
+                shortcut: Commands.minimize;
                 activated => { root.window-command(0); }
             }
             MenuItem {
                 title: "Zoom";
+                shortcut: Commands.zoom;
                 activated => { root.window-command(1); }
             }
             MenuSeparator {}
             MenuItem {
-                // ⌃⌘F on macOS (Meta is the Control key there).
                 title: root.window-full-screen ? "Exit Full Screen" : "Enter Full Screen";
-                shortcut: @keys(Control + Meta + F);
+                shortcut: Commands.full-screen;
                 activated => { root.window-command(2); }
             }
         }
@@ -582,16 +625,12 @@ export component AppWindow inherits Window {
                 || root.label-dialog-open || root.theme-dialog-open || root.importing-open) {
                 return reject;
             }
-            // ⌘ on macOS, Ctrl elsewhere.
-            if (event.modifiers.control && (event.text == "z" || event.text == "Z")) {
-                if (event.modifiers.shift) {
-                    root.redo();
-                } else {
-                    root.undo();
-                }
+            // The command keys (Settings → Hotkeys, ADR-0075).
+            if (Commands.pressed("undo")) {
+                root.undo();
                 return accept;
             }
-            if (event.modifiers.control && (event.text == "y" || event.text == "Y")) {
+            if (Commands.pressed("redo")) {
                 root.redo();
                 return accept;
             }
@@ -601,37 +640,36 @@ export component AppWindow inherits Window {
                 root.playlist-renaming = root.playlist-selected;
                 return accept;
             }
-            if (event.modifiers.control && (event.text == "x" || event.text == "X")) {
+            if (Commands.pressed("cut")) {
                 root.show-cut();
                 return accept;
             }
-            if (event.modifiers.control && (event.text == "c" || event.text == "C")) {
+            if (Commands.pressed("copy")) {
                 root.show-copy();
                 return accept;
             }
-            if (event.modifiers.control && (event.text == "v" || event.text == "V")) {
+            if (Commands.pressed("paste")) {
                 root.show-paste();
                 return accept;
             }
-            if (event.modifiers.control && (event.text == "d" || event.text == "D")) {
+            if (Commands.pressed("duplicate")) {
                 root.show-duplicate();
                 return accept;
             }
-            if (event.modifiers.control && (event.text == "a" || event.text == "A")) {
+            if (Commands.pressed("select-all")) {
                 root.show-select-all();
                 return accept;
             }
-            // ⌘Delete on macOS (whose Delete key is Backspace), the Delete key
-            // elsewhere: a stray Backspace deletes nothing.
-            if (event.text == Key.Delete || (event.modifiers.control && event.text == Key.Backspace)) {
+            if (Commands.pressed("delete")) {
                 root.show-delete();
                 return accept;
             }
-            if (event.text == Key.RightArrow || event.text == Key.PageDown || event.text == " ") {
+            if (Commands.pressed("next-slide") || Commands.pressed("next-slide-clicker")
+                    || Commands.pressed("next-slide-space")) {
                 root.next();
                 return accept;
             }
-            if (event.text == Key.LeftArrow || event.text == Key.PageUp) {
+            if (Commands.pressed("previous-slide") || Commands.pressed("previous-slide-clicker")) {
                 root.previous();
                 return accept;
             }
@@ -669,6 +707,12 @@ export component AppWindow inherits Window {
                         text: "Overlays";
                         active: root.current-tab == 2;
                         clicked => { root.current-tab = 2; }
+                    }
+                    TabButton {
+                        width: 104px;
+                        text: "Macros";
+                        active: root.current-tab == 4;
+                        clicked => { root.current-tab = 4; }
                     }
                     TabButton {
                         width: 104px;
@@ -1087,15 +1131,10 @@ export component AppWindow inherits Window {
                             padding: 14px;
                             spacing: 10px;
                             SectionTitle { text: "MACROS"; }
-                            Rectangle {
+                            // The pinned macros (ADR-0067).
+                            PinnedMacros {
                                 vertical-stretch: 1;
-                                border-width: 1px;
-                                border-color: Theme.line;
-                                border-radius: 8px;
-                                Text {
-                                    text: "Coming soon";
-                                    color: Theme.muted-text;
-                                }
+                                add-clicked => { root.current-tab = 4; }
                             }
                         }
                     }
@@ -1112,6 +1151,9 @@ export component AppWindow inherits Window {
                 overlays-mode: true;
             }
 
+            // ----- Macros (Phase 11, ADR-0064) -----
+            if root.current-tab == 4: MacrosView { }
+
             // ----- Settings -----
             if root.current-tab == 3: HorizontalLayout {
                 // category sidebar (left)
@@ -1127,7 +1169,7 @@ export component AppWindow inherits Window {
                             active: root.settings-page == 1;
                             clicked => { root.jump-to-settings(0); }
                         }
-                        for section[index] in ["Library", "Deck", "Saving", "Video", "Audio", "Debug"]: SidebarLink {
+                        for section[index] in ["Library", "Deck", "Saving", "Video", "Audio", "Macros", "Debug"]: SidebarLink {
                             text: section;
                             clicked => { root.jump-to-settings(index); }
                         }
@@ -1140,6 +1182,143 @@ export component AppWindow inherits Window {
                         SidebarLink {
                             text: "Displays";
                             clicked => { root.settings-page = 0; }
+                        }
+                        Rectangle { height: 10px; }
+                        // Command keys and macro hotkeys (ADR-0074, ADR-0075).
+                        SidebarEntry {
+                            text: "Hotkeys";
+                            active: root.settings-page == 2;
+                            clicked => { root.jump-to-hotkeys(0); }
+                        }
+                        for section[index] in ["Commands", "Macros"]: SidebarLink {
+                            text: section;
+                            clicked => { root.jump-to-hotkeys(index); }
+                        }
+                    }
+                }
+
+                // Hotkeys (ADR-0074, ADR-0075)
+                if root.settings-page == 2: hotkeys-scroll := ScrollView {
+                    property <int> jump: root.settings-jump;
+                    property <length> target: [commands-section.y, macro-keys-section.y][root.settings-section];
+                    changed jump => {
+                        self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
+                    }
+                    init => {
+                        self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
+                    }
+                    VerticalLayout {
+                        alignment: start;
+                        // Every command and its key (ADR-0075).
+                        commands-section := VerticalLayout {
+                            padding: 22px;
+                            spacing: 10px;
+                            alignment: start;
+                            Text {
+                                text: "Commands";
+                                font-size: 18px;
+                                font-weight: 700;
+                                color: Theme.text;
+                            }
+                            Text {
+                                text: "Keys for OpenPresenter's commands. Click a key field, then press the keys (Esc cancels).";
+                                color: Theme.muted-text;
+                                wrap: word-wrap;
+                            }
+                            for row[index] in Commands.rows: VerticalLayout {
+                                spacing: 4px;
+                                if row.group != "": Text {
+                                    text: row.group;
+                                    font-weight: 700;
+                                    color: Theme.text;
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: start;
+                                    Text {
+                                        width: 230px;
+                                        text: row.name;
+                                        color: Theme.text;
+                                        overflow: elide;
+                                        vertical-alignment: center;
+                                    }
+                                    ThemeButton {
+                                        width: 140px;
+                                        primary: row.recording;
+                                        text: row.recording ? "Press keys…" : row.keys == "" ? "None" : row.keys;
+                                        clicked => { Commands.record(index); }
+                                    }
+                                    if row.keys != "" && !row.recording: ThemeButton {
+                                        text: "Clear";
+                                        clicked => { Commands.clear(index); }
+                                    }
+                                    if row.changed && !row.recording: ThemeButton {
+                                        text: "Default";
+                                        clicked => { Commands.reset(index); }
+                                    }
+                                }
+                                if row.note != "": Text {
+                                    text: row.note;
+                                    color: Theme.muted-text;
+                                    font-size: 12px;
+                                }
+                            }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        // Hotkeys that run macros (ADR-0074).
+                        macro-keys-section := VerticalLayout {
+                            padding: 22px;
+                            spacing: 10px;
+                            alignment: start;
+                            Text {
+                                text: "Macros";
+                                font-size: 18px;
+                                font-weight: 700;
+                                color: Theme.text;
+                            }
+                            Text {
+                                text: "Run a macro with a key, even while another app is in front. Click a key field, then press the keys (Esc cancels).";
+                                color: Theme.muted-text;
+                                wrap: word-wrap;
+                            }
+                            if Macros.hotkeys.length == 0: Text {
+                                text: "No macros yet.";
+                                color: Theme.muted-text;
+                            }
+                            for row[index] in Macros.hotkeys: VerticalLayout {
+                                spacing: 4px;
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: start;
+                                    MacroIcon {
+                                        symbol: row.symbol;
+                                        tint: Theme.text;
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                    Text {
+                                        width: 200px;
+                                        text: row.name;
+                                        color: Theme.text;
+                                        overflow: elide;
+                                        vertical-alignment: center;
+                                    }
+                                    ThemeButton {
+                                        width: 140px;
+                                        primary: row.recording;
+                                        text: row.recording ? "Press keys…" : row.keys == "" ? "None" : row.keys;
+                                        clicked => { Macros.record-hotkey(index); }
+                                    }
+                                    if row.keys != "" && !row.recording: ThemeButton {
+                                        text: "Clear";
+                                        clicked => { Macros.clear-hotkey(index); }
+                                    }
+                                }
+                                if row.note != "": Text {
+                                    text: row.note;
+                                    color: Theme.muted-text;
+                                    font-size: 12px;
+                                }
+                            }
                         }
                     }
                 }
@@ -1192,7 +1371,7 @@ export component AppWindow inherits Window {
                                     spacing: 8px;
                                     alignment: start;
                                     Text {
-                                        text: display.label;
+                                        text: display.name;
                                         color: display.connected ? Theme.text : Theme.live;
                                         font-weight: 700;
                                     }
@@ -1216,11 +1395,6 @@ export component AppWindow inherits Window {
                                 alignment: center;
                                 HorizontalLayout {
                                     spacing: 8px;
-                                    Text {
-                                        text: "Screen";
-                                        color: Theme.muted-text;
-                                        vertical-alignment: center;
-                                    }
                                     ComboBox {
                                         width: 170px;
                                         model: root.screen-names;
@@ -1228,6 +1402,10 @@ export component AppWindow inherits Window {
                                         selected => { root.set-display-screen(display.label, self.current-index); }
                                     }
                                 }
+                            }
+                            ThemeButton {
+                                text: "Rename";
+                                clicked => { root.rename-display(display.label); }
                             }
                             ThemeButton {
                                 text: "Remove";
@@ -1244,12 +1422,12 @@ export component AppWindow inherits Window {
                     // Jumps when a section name is clicked (also the same
                     // one again: the counter changes).
                     property <int> jump: root.settings-jump;
-                    property <length> target: [library-section.y, deck-section.y, saving-section.y, video-section.y, audio-section.y, debug-section.y][root.settings-section];
+                    property <length> target: [library-section.y, deck-section.y, saving-section.y, video-section.y, audio-section.y, macros-section.y, debug-section.y][root.settings-section];
                     changed jump => {
-                        self.viewport-y = -Math.min(self.target, Math.max(0px, self.viewport-height - self.visible-height));
+                        self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
                     }
                     init => {
-                        self.viewport-y = -Math.min(self.target, Math.max(0px, self.viewport-height - self.visible-height));
+                        self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
                     }
                     VerticalLayout {
                         alignment: start;
@@ -1621,6 +1799,31 @@ export component AppWindow inherits Window {
                                     selected(name) => { root.set-audio-output(self.current-index, name); }
                                 }
                             }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Text {
+                                    text: "Volume";
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                }
+                                Slider {
+                                    width: 220px;
+                                    minimum: 0;
+                                    maximum: 100;
+                                    step: 1;
+                                    value <=> root.audio-output-level;
+                                    // Applied when let go, not on every step.
+                                    released(value) => { root.set-audio-output-level(Math.round(value)); }
+                                }
+                                Text {
+                                    min-width: 38px;
+                                    text: Math.round(root.audio-output-level) + "%";
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                    horizontal-alignment: right;
+                                }
+                            }
                             Text {
                                 text: "Where the audience hears slide audio.";
                                 color: Theme.muted-text;
@@ -1641,12 +1844,65 @@ export component AppWindow inherits Window {
                                     selected(name) => { root.set-audio-monitor(self.current-index, name); }
                                 }
                             }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Text {
+                                    text: "Volume";
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                }
+                                Slider {
+                                    width: 220px;
+                                    minimum: 0;
+                                    maximum: 100;
+                                    step: 1;
+                                    value <=> root.audio-monitor-level;
+                                    // Applied when let go, not on every step.
+                                    released(value) => { root.set-audio-monitor-level(Math.round(value)); }
+                                }
+                                Text {
+                                    min-width: 38px;
+                                    text: Math.round(root.audio-monitor-level) + "%";
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                    horizontal-alignment: right;
+                                }
+                            }
                             Text {
                                 text: "Where you hear the Playback window's preview.";
                                 color: Theme.muted-text;
                                 wrap: word-wrap;
                             }
                         }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        macros-section := VerticalLayout {
+                            padding: 22px;
+                            spacing: 10px;
+                            alignment: start;
+                            Text {
+                                text: "Macros";
+                                font-size: 18px;
+                                font-weight: 700;
+                                color: Theme.text;
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Text {
+                                    text: "Show pinned macros as";
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                }
+                                ComboBox {
+                                    width: 120px;
+                                    model: ["Grid", "List"];
+                                    current-index: Macros.pinned-grid ? 0 : 1;
+                                    selected(choice) => { Macros.set-pinned-grid(choice == "Grid"); }
+                                }
+                            }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
                         Rectangle { height: 1px; background: Theme.line; }
                         debug-section := VerticalLayout {
                             padding: 22px;
@@ -1691,7 +1947,7 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     padding-left: 12px;
                     alignment: center;
-                    Text { text: display.label; color: Theme.text; font-weight: 700; }
+                    Text { text: display.name; color: Theme.text; font-weight: 700; }
                     Text { text: display.details; color: Theme.muted-text; font-size: 12px; }
                 }
                 row-touch := TouchArea {

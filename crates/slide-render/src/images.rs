@@ -7,7 +7,7 @@
 //! picture used on many slides is decoded once.
 
 use crate::{Placement, rounded_rectangle};
-use model::{Frame, ImageBox, ImageId, ImageKind, MediaId, StoredImage};
+use model::{Crop, Frame, ImageBox, ImageId, ImageKind, MediaId, StoredImage};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -67,24 +67,22 @@ impl Images {
         self.posters.clear();
     }
 
-    /// Draws video `media`'s poster into `frame` (ADR-0044). Returns false
-    /// if it has none (or it can't be read).
+    /// Draws `video`'s poster into its frame (ADR-0044), cropped like it
+    /// (ADR-0077). Returns false if it has none (or it can't be read).
     pub(crate) fn draw_poster(
         &mut self,
-        media: &MediaId,
-        frame: Frame,
-        corner_radius: u32,
+        video: &model::VideoBox,
         placement: Placement,
         mask: Option<&tiny_skia::Mask>,
         pixmap: &mut tiny_skia::Pixmap,
     ) -> bool {
-        let poster = match self.posters.get(media) {
+        let poster = match self.posters.get(&video.media) {
             Some(poster) => poster.clone(),
             None => {
                 let Some(decoded) = self
                     .source
                     .as_ref()
-                    .and_then(|source| source.poster(media))
+                    .and_then(|source| source.poster(&video.media))
                     .and_then(|stored| decode(&stored))
                     .map(Arc::new)
                 else {
@@ -93,11 +91,19 @@ impl Images {
                 if self.posters.len() >= MAX_KEPT {
                     self.posters.clear();
                 }
-                self.posters.insert(media.clone(), decoded.clone());
+                self.posters.insert(video.media.clone(), decoded.clone());
                 decoded
             }
         };
-        draw_decoded(&poster, frame, corner_radius, placement, mask, pixmap);
+        draw_decoded(
+            &poster,
+            video.frame,
+            video.crop,
+            video.corner_radius,
+            placement,
+            mask,
+            pixmap,
+        );
         true
     }
 
@@ -116,6 +122,7 @@ impl Images {
         draw_decoded(
             &decoded,
             image.frame,
+            image.crop,
             image.corner_radius,
             placement,
             mask,
@@ -142,10 +149,13 @@ impl Images {
     }
 }
 
-/// Draws a decoded picture stretched into `frame`, with rounded corners.
+/// Draws a decoded picture stretched into `frame`, with rounded corners;
+/// cropped (ADR-0077), only the part left, the whole picture drawn larger
+/// around the frame and cut to it.
 fn draw_decoded(
     decoded: &Decoded,
     frame: Frame,
+    crop: Crop,
     corner_radius: u32,
     placement: Placement,
     mask: Option<&tiny_skia::Mask>,
@@ -160,21 +170,26 @@ fn draw_decoded(
     let Some(path) = rounded_rectangle(left, top, width, height, radius) else {
         return;
     };
+    let [whole_x, whole_y, whole_width, whole_height] = crop.whole(frame);
+    let whole_left = placement.left + whole_x as f32 * scale;
+    let whole_top = placement.top + whole_y as f32 * scale;
+    let whole_width = whole_width as f32 * scale;
+    let whole_height = whole_height as f32 * scale;
     let picture = match decoded {
-        Decoded::Raster(picture) => shrunk(picture, width, height),
-        Decoded::Svg(tree) => drawn_svg(tree, width, height),
+        Decoded::Raster(picture) => shrunk(picture, whole_width, whole_height),
+        Decoded::Svg(tree) => drawn_svg(tree, whole_width, whole_height),
     };
     let Some(picture) = picture else {
         return;
     };
     let picture = picture.as_ref();
     let transform = tiny_skia::Transform::from_row(
-        width / picture.width() as f32,
+        whole_width / picture.width() as f32,
         0.0,
         0.0,
-        height / picture.height() as f32,
-        left,
-        top,
+        whole_height / picture.height() as f32,
+        whole_left,
+        whole_top,
     );
     let paint = tiny_skia::Paint {
         shader: tiny_skia::Pattern::new(

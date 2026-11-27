@@ -213,6 +213,7 @@ impl Controller {
             | Element::Ellipse(_)
             | Element::Shape(_)
             | Element::Video(_)
+            | Element::LiveInput(_)
             | Element::Audio(_) => None,
         }
     }

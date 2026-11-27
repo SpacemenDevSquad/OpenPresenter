@@ -21,7 +21,9 @@ use model::{
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
 
+mod crop;
 mod dragging;
+mod live;
 mod snapping;
 mod typing;
 
@@ -138,6 +140,29 @@ pub(super) struct EditorState {
     /// Video and sound names for the element list, looked up once each
     /// (the rows are rebuilt while dragging).
     media_names: std::cell::RefCell<std::collections::HashMap<model::MediaId, String>>,
+    /// The cameras and sound inputs, as last listed (ADR-0073).
+    live_inputs: live::LiveInputs,
+    /// What the LIVE VIDEO section's menus choose.
+    live_choices: std::cell::RefCell<live::LiveChoices>,
+    /// The selected Live Input's preview (ADR-0079): what it shows, the
+    /// running preview, and its number (older ones' pictures are
+    /// ignored).
+    live_preview: std::cell::RefCell<Option<(media::PreviewSource, media::LivePreview)>>,
+    preview_serial: std::cell::Cell<u64>,
+    /// The sound preview's wave: how loud (smoothed) and how far along,
+    /// and how wide its box is for a height of 40.
+    wave: std::cell::Cell<(f32, f32)>,
+    wave_width: std::cell::Cell<f32>,
+    /// The Edit or Overlays tab is open: only then do previews run.
+    editor_open: std::cell::Cell<bool>,
+    /// The element in crop mode (ADR-0077), its whole picture drawn
+    /// (shown faintly around it), and that drawing's number.
+    cropping: std::cell::Cell<Option<usize>>,
+    crop_whole: std::cell::RefCell<Option<slint::Image>>,
+    crop_serial: u64,
+    /// True once the devices were listed for the Live Inputs
+    /// selected now; listed again for the next selection.
+    inputs_listed: std::cell::Cell<bool>,
 }
 
 /// A shape's proportions for the Size lock (see `shape_sizes`).
@@ -160,13 +185,14 @@ pub(super) struct EditorPlace {
     slide: usize,
 }
 
-/// An element's frame for snapping: a sound's icon frame, which is always
-/// the same size (ADR-0055); the upright box around a turned element
+/// An element's frame for snapping: an icon's frame, which is always the
+/// same size (ADR-0055, ADR-0076); the upright box around a turned element
 /// (ADR-0060).
 fn snapped_frame(element: &Element) -> model::Frame {
-    match element {
-        Element::Audio(audio) => audio.icon_frame(),
-        _ => element.frame().bounds(),
+    if element.is_icon() {
+        element.shown_frame()
+    } else {
+        element.frame().bounds()
     }
 }
 
@@ -246,6 +272,17 @@ impl Default for EditorState {
             loading_fonts: false,
             font_query: String::new(),
             media_names: Default::default(),
+            live_inputs: live::LiveInputs::default(),
+            live_choices: Default::default(),
+            inputs_listed: Default::default(),
+            cropping: Default::default(),
+            live_preview: Default::default(),
+            preview_serial: Default::default(),
+            wave: Default::default(),
+            wave_width: std::cell::Cell::new(200.0),
+            editor_open: Default::default(),
+            crop_whole: Default::default(),
+            crop_serial: 0,
         }
     }
 }
@@ -637,7 +674,7 @@ impl Controller {
         let rotation = handle_rotation(degrees, steps);
         self.drag_step(&[index]);
         if let Some(element) = self.editor_element_mut(index)
-            && !matches!(element, Element::Audio(_))
+            && !element.is_icon()
             && element.frame().rotation != rotation
         {
             element.frame_mut().rotation = rotation;
@@ -672,7 +709,7 @@ impl Controller {
                 let Some(element) = slide.elements.get_mut(index) else {
                     continue;
                 };
-                if matches!(element, Element::Audio(_)) {
+                if element.is_icon() {
                     continue;
                 }
                 let frame = element.frame_mut();
@@ -771,8 +808,8 @@ impl Controller {
     }
 
     /// "+ Add Element": Text Box (0), Rectangle (1), Circle (3), Triangle
-    /// (6), Star (7) or Heart (8); Image (2), Video (4) and Audio (5) ask
-    /// for a file first. A new text box is ready to type into.
+    /// (6), Star (7), Heart (8) or Live Input (9); Image (2), Video (4) and
+    /// Audio (5) ask for a file first. A new text box is ready to type into.
     pub fn editor_add_element(&mut self, kind: i32) {
         self.end_typing();
         if kind == 2 {
@@ -785,6 +822,10 @@ impl Controller {
         }
         if kind == 5 {
             self.editor_add_sound();
+            return;
+        }
+        if kind == 9 {
+            self.editor_add_live_input();
             return;
         }
         let size = self.editor_slide_size();
@@ -1520,7 +1561,7 @@ impl Controller {
         // The Angle field (ADR-0060): every selected element but sounds.
         let turnable: Vec<i32> = selected
             .iter()
-            .filter(|(_, element)| !matches!(element, Element::Audio(_)))
+            .filter(|(_, element)| !element.is_icon())
             .map(|(_, element)| element.frame().rotation)
             .collect();
         editor.set_rotation_shown(!turnable.is_empty());
@@ -2197,6 +2238,10 @@ impl Controller {
             Element::Image(_) => "Image".into(),
             Element::Video(video) => self.media_label(&video.media, "Video"),
             Element::Audio(audio) => self.media_label(&audio.media, "Audio"),
+            Element::LiveInput(live) => live
+                .source
+                .as_ref()
+                .map_or_else(|| "Live Input".into(), |source| source.name.clone()),
         }
     }
 
@@ -2225,15 +2270,9 @@ impl Controller {
     }
 
     fn editor_element_row(&self, element: &Element, fitted_size: Option<u32>) -> EditorElement {
-        // A sound's icon is always the same size (ADR-0055).
-        let icon;
-        let frame = match element {
-            Element::Audio(audio) => {
-                icon = audio.icon_frame();
-                &icon
-            }
-            _ => element.frame(),
-        };
+        // An icon is always the same size (ADR-0055, ADR-0076).
+        let shown = element.shown_frame();
+        let frame = &shown;
         let mut row = EditorElement {
             kind: match element {
                 Element::Text(_) => 0,
@@ -2247,6 +2286,11 @@ impl Controller {
                 },
                 Element::Video(_) => 4,
                 Element::Audio(_) => 5,
+                Element::LiveInput(live) => match live.kind {
+                    model::LiveKind::None | model::LiveKind::Video => 9,
+                    model::LiveKind::Audio => 10,
+                    model::LiveKind::Display => 11,
+                },
             },
             x: frame.x,
             y: frame.y,
@@ -2337,7 +2381,8 @@ impl Controller {
                 | Element::Ellipse(_)
                 | Element::Shape(_)
                 | Element::Video(_)
-                | Element::Audio(_) => None,
+                | Element::Audio(_)
+                | Element::LiveInput(_) => None,
             })
             .collect();
         let kind = if selected.is_empty() {
@@ -2406,6 +2451,8 @@ impl Controller {
         let all_sounds = !sounds.is_empty() && sounds.len() == selected.len();
         let video_shown = all_sounds || (!videos.is_empty() && videos.len() == selected.len());
         editor.set_video_shown(video_shown);
+        self.show_live_section();
+        self.show_crop_section();
         editor.set_media_is_audio(all_sounds);
         if video_shown {
             let media: Vec<&model::MediaId> = if all_sounds {
@@ -2450,6 +2497,7 @@ impl Controller {
                 [(_, Element::Image(_))] => "picture",
                 [(_, Element::Video(_))] => "video",
                 [(_, Element::Audio(_))] => "sound",
+                [(_, Element::LiveInput(_))] => "live input",
                 _ => "",
             }
             .into(),

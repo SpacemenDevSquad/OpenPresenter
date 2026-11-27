@@ -14,9 +14,9 @@ How much manual testing a release needs depends on whether it is public. See **R
 
 ---
 
-## Current phase: **Phase 11 — Macros**
+## Current phase: **Phase 12 — First real release**
 
-Phase 10 is done (`v0.10.0`). Phase 11 is designed with the owner before any code.
+Phase 11 is done (`v0.11.0`). Phase 12 is designed with the owner before any code, with extensive testing by users.
 
 ---
 
@@ -474,9 +474,63 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 
 *To be designed with the owner at the start of the phase: what a macro can do, how one is made and triggered (buttons, keys, from slides), and how macros go through the protocol so future remotes can trigger them too.*
 
+**Decided with the owner:** users build their own macros, small "app shortcuts" like Apple Shortcuts, by snapping blocks together as on Scratch (scratch.mit.edu).
+
+*The owner added live inputs, hotkeys, cropping and timers during the phase. **Done**: every step below was built and tried by the owner on macOS (ADR-0064 to ADR-0082).*
+
+**Steps**
+1. **The Macros tab** — done (ADR-0064): a new tab between Overlays and Settings (⌘4; Settings is now ⌘5).
+   - A dotted grid fills the tab. Drag or scroll to pan; pinch, ⌘-scroll or the +/−/= buttons to zoom.
+   - The macro list (left) and the block palette (right) float over the grid, slightly see-through.
+   - Sample blocks in Scratch's shapes and colors can be dragged onto the grid, snapped into stacks (hat blocks on top), pulled apart, and dropped on the palette to delete them. Nothing runs or is saved yet.
+2. **Saving macros** — done (ADR-0065):
+   - **+** adds a macro; right-click to rename, duplicate or delete one (deleting asks first); click one and press Enter to rename it.
+   - Each macro's blocks are kept in the library database (schema 17), not yet in `.oplib` exports.
+   - The view pans only as far as the blocks, so they never leave it, and an empty macro doesn't pan. The zoom buttons are drawn symbols: zoom in, zoom out, and center on the blocks.
+   - Block colors: Events in the app's violet, Slides dark blue, Output dark green, Control dark red.
+3. **Selecting blocks** — done (ADR-0066): the right button (a two-finger click) pans; a left-button drag on the grid selects blocks with a box (⌘/Shift-click adds one). Selected blocks move together, ⌘Delete deletes them, and ⌘C / ⌘V / ⌘D copy, paste and duplicate them. Reflow's text is 2.5 times larger.
+4. **Symbols and pinned macros** — done (ADR-0067):
+   - **+** asks for a new macro's name and symbol (24 drawn icons); right-click → Change Symbol… changes it.
+   - Right-click → Pin This Macro shows it in the Show tab's Macros area: a grid of buttons or a list (Settings → Configuration → Macros; grid by default). With none pinned, **Add a Macro** opens the Macros tab.
+   - Database schema 18. Pinned macros don't run yet.
+5. **Running macros** — done (ADR-0068):
+   - Clicking a pinned macro runs it. It lights up violet while it runs and can't be started again until it is done.
+   - The blocks: When this macro runs; forward X slides; back X slides; black screen (on display X); clear screen (on display X); Wait X seconds; repeat X times (holding blocks inside it). Each has a tooltip.
+   - Values are typed into blocks, and displays chosen from a menu. Control is now Logic.
+   - Protocol 24 (black on one display), database schema 19 (old sample blocks cleared).
+6. **Props on screen and macro control** — done (ADR-0069):
+   - Blocks put props on screen and take them off, on one display or all. Props fade on and off over their own fade time (the new Fade (s) field in the Overlays tab, 0.5 s by default), stay through slide changes, and hide while their display is black.
+   - "end macro", "start macro X", and "start macro X and wait for finish": macros started by blocks run on their own, alongside any run from a pinned button.
+   - The palette is wider, folds to a strip, and shows its blocks at 80%. Block spacing is even. Protocol 25, database schema 20.
+7. **Deck, screen and class blocks** — done (ADR-0070): forward / back X decks; set display X to screen X (remembered); set class X text boxes to Y; hide / show class X elements (on the outputs only, until restart). A new dark purple Screens category; Output is renamed Props. Palette blocks are centered and show tooltips. Protocol 26.
+8. **Variables, conditions and if blocks** — done (ADR-0071):
+   - Display, prop and screen variables (round, first in their categories) go into "is" / "is not" blocks (pointed) and into matching menus.
+   - "is" says what it checks from its sides: a prop on a display or a display set to a screen, "is currently overlaying"; a display and a screen, "is set to"; two of a kind, the same one.
+   - "is" blocks go into "if" and "if … else" (Logic). The output engine reports which props are on screen (protocol 27).
+   - Palette blocks line up on the left.
+9. **Undo on the Macros tab, and what screens hide** — done (ADR-0072): ⌘Z / ⌘⇧Z on the Macros tab (an undo history for each macro). A screen with Hide slide content chooses which kinds of the slide's elements it leaves out (text boxes, shapes, images, videos; Select All), in a box under the checkbox. Database schema 21, protocol 28.
+
+10. **Live video feed, later Live Input** — done (ADR-0073): **+ Add Element → Live Video** puts a camera or capture card on a slide, prop or screen, sized, moved and layered like a video. The LIVE VIDEO section chooses the camera, a sound input (a capture card's sound) and its volume. The operator shows a placeholder with the camera's name; the outputs show the live picture. A camera that isn't plugged in shows nothing. File format 22, protocol 29.
+    - **Live Input** (ADR-0076): renamed from Live Video. It starts with no input; CONFIG → Input chooses **Video** (VIDEO: Source, Brightness), **Audio** (AUDIO: Source, Volume; a small microphone icon only the operator sees) or **Display Capture** (DISPLAY CAPTURE: Display, Brightness, Show Pointer; displays OpenPresenter outputs to are marked "(Output)"). File format 23, protocol 30.
+    - Settings → Displays: **Rename** gives a display a name of your own (kept by the operator; macros still find it by its label), and the dropdown's "Screen" word is gone. Cameras are asked for the mode that fits the element (the FaceTime camera's default square mode came out squeezed and blurry).
+    - **Cropping** (ADR-0077): pictures, videos and live pictures have a CROP section (Top, Bottom, Left, Right in percent) and a crop mode (the Crop button or a double-click), with crop handles and the cut-off part shown faintly. Cropping shrinks the box; the picture stays put. File format 24, protocol 31.
+    - Cameras and displays the playlist or a screen uses are kept open (their pictures dropped while off screen), so they appear with their slide (ADR-0078).
+    - The editor shows a small preview of the selected Live Input: its camera's or display's picture, or a sine wave as tall as a sound input is loud (ADR-0079, protocol 32). In crop mode, dragging the box moves the crop over the picture.
+    - Settings → Audio: a Volume slider for Audio Output and for Audio Monitoring, 100% by default, only quieter (ADR-0080, protocol 33).
+    - Audio blocks for macros: set audio output, monitoring or this slide's volume (the slide's lasts until another slide goes live) (ADR-0081, protocol 34).
+11. **Hotkeys** — done (ADR-0074): keys that run macros, even while another app is in front (with the `global-hotkey` crate; on Linux Wayland only while OpenPresenter is in front). **Settings → Hotkeys** lists every macro: click its key field and press the keys (Esc cancels; Clear removes it). Any key can be one; a bare key warns "Blocks this key in other apps", and one another app has says "Used by another app". Database schema 22.
+    - **Command keys** (ADR-0075): Settings has three parts, Configuration, Connections and **Hotkeys**. Hotkeys has **Commands** (every command's key, starting with the macOS or Windows/Linux defaults; change, clear or reset any, and give keys to menu items without one) and **Macros** (the macro hotkeys above). Keys are matched by the key pressed, so ⌥ combinations work. The + Add Element menu's entries drop their "Add".
+12. **Timers in macros** — done (ADR-0082): a dark teal **Timers** category. **create timer NAME (NAME)** names a timer of the macro; its round timer is dragged out as copies. **T count down for LENGTH** / **until TIME** (each also **and keep going**, as overtime), **stop**, **pause**, **resume**, **add LENGTH to timer**, **When timer T ends**, **timer T is done / is running** (for "if"), and **join** for text with a timer. **set class C text boxes to …** takes a timer or a join, and the text boxes count every second (5:09, or 1:05:09). Only the screens that change redraw.
+
 **Done when**
-- [ ] Criteria agreed with the owner at the start of the phase
-- [ ] Tagged `v0.11.0`
+- [x] Macros are built from blocks on the Macros tab, saved in the library, pinned to the Show tab and run from there (steps 1–5)
+- [x] Macros put props on screen, change slides, decks, screens and classes, and use variables, conditions and if blocks (steps 6–8)
+- [x] Undo works on the Macros tab, and screens choose what Hide slide content hides (step 9)
+- [x] A live video feed can be shown: cameras, sound inputs and display capture, with previews and cropping (step 10)
+- [x] Hotkeys run macros, and every command's key can be changed (step 11)
+- [x] Macros have timers (step 12)
+- [x] Tested by hand on macOS (Apple Silicon), by the owner while it was built
+- [x] Tagged `v0.11.0` (pre-release, tagged by the owner when this phase is merged)
 
 ---
 
@@ -487,7 +541,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 **Goal:** A build the church can install and use on Sunday.
 
 **In scope**
-- Packaging: signed + notarized universal macOS app, Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021)
+- Packaging: signed + notarized universal macOS app, Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021). The macOS app says why it uses the camera, microphone and screen recording (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, screen capture), for Live Input and its previews (ADR-0073, ADR-0076, ADR-0079)
 - The app's name and logo everywhere: the macOS menu bar says "OpenPresenter" (not the program's file name) and the Dock, the window and the Windows/Linux taskbar show `logo.svg` (deferred here from Phase 5 by the owner: it comes with the app bundle)
 - Release pipeline in CI
 - Local crash logs; first-launch setup (library folder, displays)

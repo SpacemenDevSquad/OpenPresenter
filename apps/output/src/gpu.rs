@@ -17,9 +17,9 @@ use std::time::{Duration, Instant};
 use wgpu::util::DeviceExt;
 use winit::window::Window;
 
-/// Size of each uniform buffer: two `vec4<f32>` (the overlay's rectangle
-/// and brightness; the crossfade uses the first).
-const PARAMS_SIZE: u64 = 32;
+/// Size of each uniform buffer: three `vec4<f32>` (the overlay's
+/// rectangle, brightness and crop; the crossfade uses the first).
+const PARAMS_SIZE: u64 = 48;
 
 /// What happened when a frame was requested.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -269,6 +269,7 @@ impl Gpu {
             to_view: self.black_view.clone(),
             blending: false,
             badges,
+            props: Vec::new(),
         })
     }
 
@@ -593,6 +594,16 @@ pub struct OutputSurface {
     blending: bool,
     /// Indexed by [`Corner`].
     badges: [Badge; 2],
+    /// Props over the picture (ADR-0069), bottom to top: which (prop and
+    /// version), drawn with what.
+    props: Vec<PropLayer>,
+}
+
+/// A prop over an output's picture (ADR-0069).
+struct PropLayer {
+    key: (i64, u64),
+    params: wgpu::Buffer,
+    bind_group: wgpu::BindGroup,
 }
 
 impl OutputSurface {
@@ -671,8 +682,9 @@ impl OutputSurface {
     }
 
     /// Makes a composer for this window: draws `layers` (an image, where it
-    /// goes in pixels, `None` for the whole window, how bright, and how far
-    /// it is turned clockwise in degrees, ADR-0060) bottom to top into one
+    /// goes in pixels, `None` for the whole window, how bright, how far
+    /// it is turned clockwise in degrees, ADR-0060, and how much of it is
+    /// cut off on each side, ADR-0077) bottom to top into one
     /// image of the window's size, again for every new frame of a moving
     /// picture (ADR-0037, ADR-0053).
     pub fn composer(&self, gpu: &Gpu, layers: &[ComposerLayer<'_>]) -> Composer {
@@ -694,7 +706,7 @@ impl OutputSurface {
         let whole = [0.0, 0.0, size.0 as f32, size.1 as f32];
         let layers = layers
             .iter()
-            .map(|(view, rect, brightness, rotation)| {
+            .map(|(view, rect, brightness, rotation, crop)| {
                 let [left, top, width, height] = rect.unwrap_or(whole);
                 let [left, top, right, bottom] =
                     to_clip([left, top, left + width, top + height], size);
@@ -710,7 +722,12 @@ impl OutputSurface {
                             *brightness,
                             rotation.to_radians(),
                             size.0 as f32 / size.1.max(1) as f32,
-                            0.0,
+                            // Fully opaque.
+                            1.0,
+                            crop[0],
+                            crop[1],
+                            crop[2],
+                            crop[3],
                         ]),
                         usage: wgpu::BufferUsages::UNIFORM,
                     });
@@ -721,6 +738,47 @@ impl OutputSurface {
             view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
             format: self.config.format,
             layers,
+        }
+    }
+
+    /// The props to draw over the picture (ADR-0069), bottom to top: each
+    /// with its key (prop and version), image and opacity. The layers are
+    /// rebuilt only when the props or their images change; the opacities
+    /// every frame.
+    pub fn set_props(&mut self, gpu: &Gpu, props: &[((i64, u64), &wgpu::TextureView, f32)]) {
+        let keys_match = self.props.len() == props.len()
+            && self
+                .props
+                .iter()
+                .zip(props)
+                .all(|(layer, (key, _, _))| layer.key == *key);
+        if !keys_match {
+            self.props = props
+                .iter()
+                .map(|(key, view, _)| {
+                    let params = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("prop"),
+                        size: PARAMS_SIZE,
+                        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    });
+                    let bind_group = gpu.overlay_bind_group(view, &params);
+                    PropLayer {
+                        key: *key,
+                        params,
+                        bind_group,
+                    }
+                })
+                .collect();
+        }
+        let size = self.size();
+        let [left, top, right, bottom] = to_clip([0.0, 0.0, size.0 as f32, size.1 as f32], size);
+        for (layer, (_, _, opacity)) in self.props.iter().zip(props) {
+            gpu.queue.write_buffer(
+                &layer.params,
+                0,
+                bytemuck::bytes_of(&[left, top, right, bottom, 1.0, 0.0, 1.0, *opacity]),
+            );
         }
     }
 
@@ -835,6 +893,16 @@ impl OutputSurface {
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.draw(0..3, 0..1);
 
+        // Props over the picture (ADR-0069). Not in a frozen frame (for the
+        // start of a crossfade): they are drawn over it every frame anyway.
+        if with_badges {
+            for prop in &self.props {
+                pass.set_pipeline(&pipelines.layer);
+                pass.set_bind_group(0, &prop.bind_group, &[]);
+                pass.draw(0..6, 0..1);
+            }
+        }
+
         if with_badges {
             for badge in &self.badges {
                 if let Some((bind_group, _, _)) = &badge.shown {
@@ -880,7 +948,7 @@ fn badge_pixels(corner: Corner, width: u32, height: u32, screen: (u32, u32)) -> 
 /// A layer for [`OutputSurface::composer`]: the image, where it goes in
 /// pixels (`None` for the whole window), how bright, and how far it is
 /// turned clockwise in degrees.
-pub type ComposerLayer<'a> = (&'a wgpu::TextureView, Option<[f32; 4]>, f32, f32);
+pub type ComposerLayer<'a> = (&'a wgpu::TextureView, Option<[f32; 4]>, f32, f32, [f32; 4]);
 
 fn to_clip(rect: [f32; 4], screen: (u32, u32)) -> [f32; 4] {
     let to_clip_x = |pixels: f32| pixels / screen.0 as f32 * 2.0 - 1.0;

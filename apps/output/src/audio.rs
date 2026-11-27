@@ -224,13 +224,20 @@ fn silent_sink() -> Option<gst::Element> {
 }
 
 /// A device's id, the same on every run: its system's own id where
-/// GStreamer gives one (macOS `unique-id`, Windows `device.id`, PipeWire
+/// GStreamer gives one (macOS `unique-id`, and `avf.unique_id` for
+/// cameras, ADR-0073; Windows `device.id`, PipeWire
 /// and PulseAudio node and device names), else its name.
 ///
 /// Must match `media::audio_devices` in the operator, which lists the
 /// devices the user picks from.
 pub fn device_id(device: &gst::Device) -> String {
-    const KEYS: [&str; 4] = ["unique-id", "device.id", "node.name", "device.name"];
+    const KEYS: [&str; 5] = [
+        "unique-id",
+        "avf.unique_id",
+        "device.id",
+        "node.name",
+        "device.name",
+    ];
     device
         .properties()
         .and_then(|properties| {

@@ -15,6 +15,7 @@
 // global. Positions are in slide pixels; `canvas.scale` turns them into
 // window pixels (ADR-0009, ADR-0010).
 
+import { Commands } from "commands.slint";
 import { ScrollView, LineEdit, ComboBox, CheckBox, ListView, Slider } from "std-widgets.slint";
 import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, TabButton, TabLine } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
@@ -88,6 +89,13 @@ export struct EditorElement {
     hidden: bool,
 }
 
+// A row of a screen's list of kinds of slide elements to hide
+// (ADR-0072); the first is "Select All".
+export struct KindRow {
+    name: string,
+    checked: bool,
+}
+
 export global Editor {
     // What is being edited, for example "Presentation: Sunday.opp".
     in property <string> title;
@@ -124,6 +132,68 @@ export global Editor {
     // How bright the videos play, in percent: 50 as recorded (ADR-0041).
     in-out property <float> video-brightness: 50;
     callback set-video-brightness(int);
+    // Only Live Inputs are selected (ADR-0076): CONFIG chooses what they
+    // take in (0 nothing, 1 Video, 2 Audio, 3 Display Capture; -1 when the
+    // selected ones differ), then that type's section shows.
+    in property <bool> live-shown;
+    in-out property <int> live-kind;
+    callback set-live-kind(int);
+    // The type's Source menu: None, then each camera, sound input or
+    // display (a chosen one that isn't plugged in is marked so).
+    in property <[string]> live-source-names: ["None"];
+    in-out property <int> live-source-index;
+    callback set-live-source(int);
+    // How bright a picture shows and how loud a sound plays, in percent:
+    // 50 as it comes in.
+    in-out property <float> live-brightness: 50;
+    callback set-live-brightness(int);
+    in-out property <float> live-volume: 50;
+    callback set-live-volume(int);
+    // The one selected Live Input's preview (ADR-0079): its picture (and
+    // shape), or for sound a wave as tall as it is loud (path commands in a
+    // 200 x 40 box); `live-preview-missing` when its source can't be
+    // opened.
+    in property <bool> has-live-preview;
+    in property <bool> live-preview-missing;
+    in property <image> live-preview;
+    in property <float> live-preview-aspect: 1.7778;
+    in property <string> live-wave: "M 0 20 L 200 20";
+    // The wave's box is drawn in its own shape: 40 tall, this wide.
+    in property <float> live-wave-width: 200;
+    callback wave-box-resized(float, float);
+    // The Edit or Overlays tab opened or closed: previews run only then.
+    callback shown-changed(bool);
+    // A display capture shows the mouse pointer.
+    in-out property <bool> live-pointer;
+    callback set-live-pointer(bool);
+    // Cropping (ADR-0077): the CROP section's sides in percent (0 top,
+    // 1 bottom, 2 left, 3 right), the element in crop mode (-1 none), and
+    // in crop mode its whole picture, shown faintly around it (slide
+    // pixels, upright about its center, then turned).
+    in property <bool> crop-shown;
+    in-out property <string> crop-top-text;
+    in-out property <string> crop-bottom-text;
+    in-out property <string> crop-left-text;
+    in-out property <string> crop-right-text;
+    callback set-crop-text(int, string);
+    callback step-crop(int, int);
+    in property <int> cropping: -1;
+    // Crop mode on or off for an element (-1: the selected one).
+    callback toggle-crop(int);
+    callback stop-cropping();
+    // A crop handle of an element was dragged: which edges it cuts (1
+    // left, 2 right, 4 top, 8 bottom) and how far, along its sides.
+    callback crop-element(int, int, int, int);
+    // An element in crop mode was dragged by its middle, along its sides:
+    // the crop moves over the picture, never past its edges.
+    callback crop-pan(int, int, int);
+    in property <bool> has-crop-whole;
+    in property <image> crop-whole;
+    in property <float> crop-whole-x;
+    in property <float> crop-whole-y;
+    in property <float> crop-whole-width;
+    in property <float> crop-whole-height;
+    in property <float> crop-whole-rotation;
     // What the Delete button names for one element ("text box", "circle"…).
     in property <string> selected-name;
     // False when only circles are selected: they have no corners.
@@ -164,6 +234,13 @@ export global Editor {
     // A screen's Hide slide setting (ADR-0035).
     in-out property <bool> design-hide-slide;
     callback set-design-hide-slide(bool);
+    // With Hide slide content: which kinds of the slide's elements are
+    // left out (ADR-0072), and "Select All" (a list of one, made new each
+    // time so its box shows what is saved). Row 0 ("Select All") or 1 to
+    // 4 (the kinds) was ticked or unticked.
+    in property <[KindRow]> design-hide-all;
+    in property <[KindRow]> design-hidden-kinds;
+    callback set-design-hidden-kind(int, bool);
     // A screen's own fade time, in seconds (ADR-0036).
     in-out property <bool> design-fade-override;
     in-out property <string> design-fade-text;
@@ -416,6 +493,34 @@ component Handle inherits Rectangle {
     }
 }
 
+// A crop handle (ADR-0077): a dark bar on an edge or corner of an element
+// in crop mode. Reports how far it was dragged, in slide pixels.
+component CropHandle inherits Rectangle {
+    in property <float> scale;
+    in property <MouseCursor> cursor;
+    callback dragged(int, int);
+    callback released();
+    background: #18181C;
+    border-width: 1.5px;
+    border-color: white;
+    border-radius: 1px;
+    TouchArea {
+        mouse-cursor: root.cursor;
+        moved => {
+            if (self.pressed) {
+                root.dragged(
+                    Math.round((self.mouse-x - self.pressed-x) / 1px / root.scale),
+                    Math.round((self.mouse-y - self.pressed-y) / 1px / root.scale));
+            }
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up) {
+                root.released();
+            }
+        }
+    }
+}
+
 // A small picture of what an element is, for the element list: 0 text box,
 // 1 rectangle, 2 picture, 3 circle, 4 video, 5 sound, 6 triangle, 7 star,
 // 8 heart.
@@ -435,6 +540,9 @@ component ElementIcon inherits Path {
         : root.kind == 4 ? "M 2 4 L 11 4 L 11 12 L 2 12 Z M 11 7 L 14 5 L 14 11 L 11 9"
         : root.kind == 5 ? "M 2 6 L 5 6 L 9 3 L 9 13 L 5 10 L 2 10 Z M 11 6 A 3 3 0 0 1 11 10"
         : root.kind == 6 ? "M 8 2 L 14 13 L 2 13 Z"
+        : root.kind == 10 ? "M 6.5 2.5 A 1.5 1.5 0 0 1 9.5 2.5 L 9.5 7.5 A 1.5 1.5 0 0 1 6.5 7.5 Z M 4 7 A 4 4 0 0 0 12 7 M 8 11 L 8 14 M 5.5 14 L 10.5 14"
+        : root.kind == 11 ? "M 1.5 2.5 L 14.5 2.5 L 14.5 11 L 1.5 11 Z M 8 11 L 8 13.5 M 5 13.5 L 11 13.5"
+        : root.kind == 9 ? "M 1.5 4.5 L 10 4.5 L 10 11.5 L 1.5 11.5 Z M 10 7 L 14.5 5 L 14.5 11 L 10 9 M 4.5 8 A 1.3 1.3 0 1 1 7.1 8 A 1.3 1.3 0 1 1 4.5 8 Z"
         : root.kind == 7 ? "M 8 1.5 L 9.8 6 L 14.5 6.2 L 10.8 9.2 L 12 14 L 8 11.3 L 4 14 L 5.2 9.2 L 1.5 6.2 L 6.2 6 Z"
         : "M 8 14 C 3 10 1.5 8 1.5 5.5 C 1.5 3.5 3 2 5 2 C 6.3 2 7.4 2.7 8 3.8 C 8.6 2.7 9.7 2 11 2 C 13 2 14.5 3.5 14.5 5.5 C 14.5 8 13 10 8 14 Z";
 }
@@ -1235,68 +1343,63 @@ export component SlideEditor inherits Rectangle {
                     }
                     return reject;
                 }
-                // ⌘Delete on macOS (whose Delete key is Backspace), the Delete key
-                // elsewhere: a stray Backspace deletes nothing.
-                if (event.text == Key.Delete || (event.modifiers.control && event.text == Key.Backspace)) {
+                // The command keys (Settings → Hotkeys, ADR-0075).
+                if (Commands.pressed("delete")) {
                     Editor.delete-selection();
                     return accept;
                 }
-                // ⌘ on macOS, Ctrl elsewhere.
-                if (event.modifiers.control) {
-                    if (event.text == "z" || event.text == "Z") {
-                        if (event.modifiers.shift) {
-                            Editor.redo();
-                        } else {
-                            Editor.undo();
-                        }
-                        return accept;
-                    }
-                    if (event.text == "y" || event.text == "Y") {
-                        Editor.redo();
-                        return accept;
-                    }
-                    if (event.text == "x" || event.text == "X") {
-                        Editor.cut();
-                        return accept;
-                    }
-                    if (event.text == "c" || event.text == "C") {
-                        Editor.copy();
-                        return accept;
-                    }
-                    if (event.text == "v" || event.text == "V") {
-                        Editor.paste();
-                        return accept;
-                    }
-                    if (event.text == "d" || event.text == "D") {
-                        Editor.duplicate();
-                        return accept;
-                    }
-                    if (event.text == "a" || event.text == "A") {
-                        Editor.select-all();
-                        return accept;
-                    }
-                    return reject;
+                if (Commands.pressed("undo")) {
+                    Editor.undo();
+                    return accept;
+                }
+                if (Commands.pressed("redo")) {
+                    Editor.redo();
+                    return accept;
+                }
+                if (Commands.pressed("cut")) {
+                    Editor.cut();
+                    return accept;
+                }
+                if (Commands.pressed("copy")) {
+                    Editor.copy();
+                    return accept;
+                }
+                if (Commands.pressed("paste")) {
+                    Editor.paste();
+                    return accept;
+                }
+                if (Commands.pressed("duplicate")) {
+                    Editor.duplicate();
+                    return accept;
+                }
+                if (Commands.pressed("select-all")) {
+                    Editor.select-all();
+                    return accept;
+                }
+                if (event.text == Key.Escape && Editor.cropping >= 0) {
+                    Editor.stop-cropping();
+                    return accept;
                 }
                 if (event.text == Key.Escape) {
                     Editor.select-element(-1);
                     return accept;
                 }
-                // The arrows fine-tune where the selected elements are
+                // Move keys fine-tune where the selected elements are
                 // (ADR-0058): 2 slide pixels a press.
                 if (Editor.selected-count > 0) {
-                    if (event.text == Key.LeftArrow) {
+                    if (Commands.pressed("nudge-left")) {
                         Editor.nudge(-2, 0);
                         return accept;
                     }
-                    if (event.text == Key.RightArrow) {
+                    if (Commands.pressed("nudge-right")) {
                         Editor.nudge(2, 0);
                         return accept;
                     }
-                    if (event.text == Key.UpArrow) {
+                    if (Commands.pressed("nudge-up")) {
                         Editor.nudge(0, -2);
                         return accept;
                     }
-                    if (event.text == Key.DownArrow) {
+                    if (Commands.pressed("nudge-down")) {
                         Editor.nudge(0, 2);
                         return accept;
                     }
@@ -1481,15 +1584,25 @@ export component SlideEditor inherits Rectangle {
                                     let along-x = (self.mouse-x - self.pressed-x) / 1px / canvas.scale;
                                     let along-y = (self.mouse-y - self.pressed-y) / 1px / canvas.scale;
                                     let turn = element.rotation * 1deg;
-                                    Editor.move-element(index,
-                                        element.x + Math.round(along-x * Math.cos(turn) - along-y * Math.sin(turn)),
-                                        element.y + Math.round(along-x * Math.sin(turn) + along-y * Math.cos(turn)),
-                                        self.free);
+                                    if (Editor.cropping == index) {
+                                        // Crop mode (ADR-0077): the crop moves
+                                        // over the picture, which stays put.
+                                        Editor.crop-pan(index, Math.round(along-x), Math.round(along-y));
+                                    } else {
+                                        Editor.move-element(index,
+                                            element.x + Math.round(along-x * Math.cos(turn) - along-y * Math.sin(turn)),
+                                            element.y + Math.round(along-x * Math.sin(turn) + along-y * Math.cos(turn)),
+                                            self.free);
+                                    }
                                 }
                             }
                             double-clicked => {
                                 if (element.kind == 0) {
                                     Editor.start-typing(index);
+                                } else if (element.kind == 2 || element.kind == 4 || element.kind == 9 || element.kind == 11) {
+                                    // Pictures, videos and live pictures:
+                                    // crop mode (ADR-0077).
+                                    Editor.toggle-crop(index);
                                 }
                             }
                         }
@@ -1551,19 +1664,19 @@ export component SlideEditor inherits Rectangle {
                                     }
                                     // The editor selects all itself, so its caret and
                                     // drawn selection follow.
-                                    if (event.modifiers.control && (event.text == "a" || event.text == "A")) {
+                                    if (Commands.pressed("select-all")) {
                                         Editor.caret-key(4, false);
                                         return accept;
                                     }
-                                    if (event.modifiers.control && (event.text == "b" || event.text == "B")) {
+                                    if (Commands.pressed("bold")) {
                                         Editor.style-shortcut(0);
                                         return accept;
                                     }
-                                    if (event.modifiers.control && (event.text == "i" || event.text == "I")) {
+                                    if (Commands.pressed("italic")) {
                                         Editor.style-shortcut(1);
                                         return accept;
                                     }
-                                    if (event.modifiers.control && (event.text == "u" || event.text == "U")) {
+                                    if (Commands.pressed("underline")) {
                                         Editor.style-shortcut(2);
                                         return accept;
                                     }
@@ -1619,6 +1732,19 @@ export component SlideEditor inherits Rectangle {
 
                     }
 
+                    // Crop mode (ADR-0077): the whole picture, faintly, so the
+                    // part cut off shows around what is left.
+                    if Editor.cropping >= 0 && Editor.has-crop-whole: Image {
+                        x: Editor.crop-whole-x * canvas.scale * 1px;
+                        y: Editor.crop-whole-y * canvas.scale * 1px;
+                        width: Editor.crop-whole-width * canvas.scale * 1px;
+                        height: Editor.crop-whole-height * canvas.scale * 1px;
+                        source: Editor.crop-whole;
+                        image-fit: fill;
+                        opacity: 0.35;
+                        transform-rotation: Editor.crop-whole-rotation * 1deg;
+                    }
+
                     // The resize handles, over every element: one in front of
                     // the selected element doesn't hide them or take their
                     // clicks.
@@ -1630,7 +1756,67 @@ export component SlideEditor inherits Rectangle {
                         // Turned with the element (ADR-0060): each handle
                         // then works along the element's own sides.
                         transform-rotation: element.rotation * 1deg;
-                        if element.selected && Editor.selected-count == 1 && Editor.typing != index && element.kind != 5: Rectangle {
+                        // In crop mode, crop handles: each cuts from the edges
+                        // it sits on (1 left, 2 right, 4 top, 8 bottom).
+                        if element.selected && Editor.cropping == index: Rectangle {
+                            CropHandle {
+                                x: -4px; y: -4px; width: 14px; height: 14px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nwse-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 5, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: parent.width / 2 - 10px; y: -4px; width: 20px; height: 7px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ns-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 4, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: parent.width - 10px; y: -4px; width: 14px; height: 14px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nesw-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 6, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: parent.width - 3px; y: parent.height / 2 - 10px; width: 7px; height: 20px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ew-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 2, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: parent.width - 10px; y: parent.height - 10px; width: 14px; height: 14px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nwse-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 10, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: parent.width / 2 - 10px; y: parent.height - 3px; width: 20px; height: 7px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ns-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 8, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: -4px; y: parent.height - 10px; width: 14px; height: 14px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.nesw-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 9, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                            CropHandle {
+                                x: -4px; y: parent.height / 2 - 10px; width: 7px; height: 20px;
+                                scale: canvas.scale;
+                                cursor: MouseCursor.ew-resize;
+                                dragged(dx, dy) => { Editor.crop-element(index, 1, dx, dy); }
+                                released => { Editor.finish-change(); }
+                            }
+                        }
+                        if element.selected && Editor.selected-count == 1 && Editor.typing != index && Editor.cropping != index && element.kind != 5 && element.kind != 10: Rectangle {
                             // The turn handle, on a stem above the top edge.
                             Rectangle {
                                 x: parent.width / 2 - 0.75px;
@@ -1904,17 +2090,68 @@ export component SlideEditor inherits Rectangle {
                                         selected => { Editor.set-design-size(self.current-index); }
                                     }
                                 }
+                                // Props: how long they take to fade on and off
+                                // a display (ADR-0069).
+                                if Editor.overlay-section == 0: FieldRow {
+                                    label: "Fade (s)";
+                                    // The arrows step by a tenth of a second.
+                                    NumberField {
+                                        input-type: decimal;
+                                        text <=> Editor.design-fade-text;
+                                        apply(text) => { Editor.set-design-fade-text(text); }
+                                        step(step) => { Editor.step-design-fade(step); }
+                                    }
+                                }
                                 // Screens only (ADR-0035).
-                                if Editor.overlay-section == 2: FieldRow {
-                                    label: "";
+                                // On the left edge, lined up with the labels.
+                                if Editor.overlay-section == 2: HorizontalLayout {
+                                    alignment: start;
                                     CheckBox {
                                         text: "Hide slide content";
                                         checked <=> Editor.design-hide-slide;
                                         toggled => { Editor.set-design-hide-slide(self.checked); }
                                     }
                                 }
-                                if Editor.overlay-section == 2: FieldRow {
-                                    label: "";
+                                // Which kinds of the slide's elements are left
+                                // out (ADR-0072), in a box of its own height.
+                                if Editor.overlay-section == 2 && Editor.design-hide-slide: Rectangle {
+                                    height: 170px;
+                                    border-width: 1px;
+                                    border-color: Theme.line;
+                                    border-radius: 6px;
+                                    VerticalLayout {
+                                        // "Select All" stays at the top while the
+                                        // kinds scroll under it.
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 10px;
+                                            padding-top: 8px;
+                                            padding-bottom: 8px;
+                                            alignment: start;
+                                            for all in Editor.design-hide-all: CheckBox {
+                                                text: all.name;
+                                                checked: all.checked;
+                                                toggled => { Editor.set-design-hidden-kind(0, self.checked); }
+                                            }
+                                        }
+                                        Rectangle { height: 1px; background: Theme.line; }
+                                        ScrollView {
+                                            vertical-stretch: 1;
+                                            VerticalLayout {
+                                                padding: 10px;
+                                                spacing: 12px;
+                                                alignment: start;
+                                                for kind[index] in Editor.design-hidden-kinds: CheckBox {
+                                                    text: kind.name;
+                                                    checked: kind.checked;
+                                                    toggled => { Editor.set-design-hidden-kind(index + 1, self.checked); }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if Editor.overlay-section == 2: HorizontalLayout {
+                                    alignment: start;
                                     CheckBox {
                                         text: "Override fade time";
                                         checked <=> Editor.design-fade-override;
@@ -2053,20 +2290,24 @@ export component SlideEditor inherits Rectangle {
                                     enabled: false;
                                 }
                                 MenuItem {
-                                    title: "Add Text Box";
+                                    title: "Text Box";
                                     activated => { Editor.add-element(0); }
                                 }
                                 MenuItem {
-                                    title: "Add Image";
+                                    title: "Image";
                                     activated => { Editor.add-element(2); }
                                 }
                                 MenuItem {
-                                    title: "Add Video";
+                                    title: "Video";
                                     activated => { Editor.add-element(4); }
                                 }
                                 MenuItem {
-                                    title: "Add Audio";
+                                    title: "Audio";
                                     activated => { Editor.add-element(5); }
+                                }
+                                MenuItem {
+                                    title: "Live Input";
+                                    activated => { Editor.add-element(9); }
                                 }
                                 MenuSeparator { }
                                 MenuItem {
@@ -2074,23 +2315,23 @@ export component SlideEditor inherits Rectangle {
                                     enabled: false;
                                 }
                                 MenuItem {
-                                    title: "Add Rectangle";
+                                    title: "Rectangle";
                                     activated => { Editor.add-element(1); }
                                 }
                                 MenuItem {
-                                    title: "Add Circle";
+                                    title: "Circle";
                                     activated => { Editor.add-element(3); }
                                 }
                                 MenuItem {
-                                    title: "Add Triangle";
+                                    title: "Triangle";
                                     activated => { Editor.add-element(6); }
                                 }
                                 MenuItem {
-                                    title: "Add Star";
+                                    title: "Star";
                                     activated => { Editor.add-element(7); }
                                 }
                                 MenuItem {
-                                    title: "Add Heart";
+                                    title: "Heart";
                                     activated => { Editor.add-element(8); }
                                 }
                             }
@@ -2185,6 +2426,14 @@ export component SlideEditor inherits Rectangle {
                             Divider { }
                             Section {
                                 title: "CONFIG";
+                                if Editor.live-shown: FieldRow {
+                                    label: "Input";
+                                    ComboBox {
+                                        model: ["None", "Video", "Audio", "Display Capture"];
+                                        current-index <=> Editor.live-kind;
+                                        selected => { Editor.set-live-kind(self.current-index); }
+                                    }
+                                }
                                 if Editor.text-source-shown: FieldRow {
                                     label: "Content";
                                     ComboBox {
@@ -2423,6 +2672,193 @@ export component SlideEditor inherits Rectangle {
                             }
                         }
 
+                        // ----- live input (ADR-0076) -----
+                        // On a screen, Input is in the screen's CONFIG.
+                        if Editor.live-shown && !Editor.screen-config-shown: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "CONFIG";
+                                FieldRow {
+                                    label: "Input";
+                                    ComboBox {
+                                        model: ["None", "Video", "Audio", "Display Capture"];
+                                        current-index <=> Editor.live-kind;
+                                        selected => { Editor.set-live-kind(self.current-index); }
+                                    }
+                                }
+                            }
+                        }
+                        if Editor.live-shown && Editor.live-kind == 1: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "VIDEO";
+                                FieldRow {
+                                    label: "Source";
+                                    ComboBox {
+                                        model: Editor.live-source-names;
+                                        current-index <=> Editor.live-source-index;
+                                        selected => { Editor.set-live-source(self.current-index); }
+                                    }
+                                }
+                                if Editor.live-source-index > 0: Rectangle {
+                                    height: self.width / Math.max(0.2, Editor.live-preview-aspect);
+                                    background: #101014;
+                                    border-radius: 4px;
+                                    clip: true;
+                                    if Editor.has-live-preview: Image {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        source: Editor.live-preview;
+                                        image-fit: contain;
+                                    }
+                                    if !Editor.has-live-preview: Text {
+                                        text: Editor.live-preview-missing ? "Not available" : "Starting…";
+                                        color: Theme.muted-text;
+                                        font-size: 11px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Brightness";
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Slider {
+                                            minimum: 0;
+                                            maximum: 100;
+                                            step: 1;
+                                            value <=> Editor.live-brightness;
+                                            // Applied when let go, not on every step.
+                                            released(value) => { Editor.set-live-brightness(Math.round(value)); }
+                                        }
+                                        Text {
+                                            min-width: 38px;
+                                            text: Math.round(Editor.live-brightness) + "%";
+                                            color: Theme.text;
+                                            vertical-alignment: center;
+                                            horizontal-alignment: right;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if Editor.live-shown && Editor.live-kind == 2: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "AUDIO";
+                                FieldRow {
+                                    label: "Source";
+                                    ComboBox {
+                                        model: Editor.live-source-names;
+                                        current-index <=> Editor.live-source-index;
+                                        selected => { Editor.set-live-source(self.current-index); }
+                                    }
+                                }
+                                if Editor.live-source-index > 0: Rectangle {
+                                    height: 40px;
+                                    background: #101014;
+                                    border-radius: 4px;
+                                    Path {
+                                        width: parent.width - 16px;
+                                        height: parent.height - 4px;
+                                        viewbox-width: Editor.live-wave-width;
+                                        viewbox-height: 40;
+                                        init => { Editor.wave-box-resized(self.width / 1px, self.height / 1px); }
+                                        changed width => { Editor.wave-box-resized(self.width / 1px, self.height / 1px); }
+                                        commands: Editor.live-wave;
+                                        stroke: Theme.accent-violet;
+                                        stroke-width: 2px;
+                                        fill: transparent;
+                                    }
+                                    if Editor.live-preview-missing: Text {
+                                        text: "Not available";
+                                        color: Theme.muted-text;
+                                        font-size: 11px;
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Volume";
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Slider {
+                                            minimum: 0;
+                                            maximum: 100;
+                                            step: 1;
+                                            value <=> Editor.live-volume;
+                                            // Applied when let go, not on every step.
+                                            released(value) => { Editor.set-live-volume(Math.round(value)); }
+                                        }
+                                        Text {
+                                            min-width: 38px;
+                                            text: Math.round(Editor.live-volume) + "%";
+                                            color: Theme.text;
+                                            vertical-alignment: center;
+                                            horizontal-alignment: right;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if Editor.live-shown && Editor.live-kind == 3: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "DISPLAY CAPTURE";
+                                FieldRow {
+                                    label: "Display";
+                                    ComboBox {
+                                        model: Editor.live-source-names;
+                                        current-index <=> Editor.live-source-index;
+                                        selected => { Editor.set-live-source(self.current-index); }
+                                    }
+                                }
+                                if Editor.live-source-index > 0: Rectangle {
+                                    height: self.width / Math.max(0.2, Editor.live-preview-aspect);
+                                    background: #101014;
+                                    border-radius: 4px;
+                                    clip: true;
+                                    if Editor.has-live-preview: Image {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        source: Editor.live-preview;
+                                        image-fit: contain;
+                                    }
+                                    if !Editor.has-live-preview: Text {
+                                        text: Editor.live-preview-missing ? "Not available" : "Starting…";
+                                        color: Theme.muted-text;
+                                        font-size: 11px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Brightness";
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Slider {
+                                            minimum: 0;
+                                            maximum: 100;
+                                            step: 1;
+                                            value <=> Editor.live-brightness;
+                                            // Applied when let go, not on every step.
+                                            released(value) => { Editor.set-live-brightness(Math.round(value)); }
+                                        }
+                                        Text {
+                                            min-width: 38px;
+                                            text: Math.round(Editor.live-brightness) + "%";
+                                            color: Theme.text;
+                                            vertical-alignment: center;
+                                            horizontal-alignment: right;
+                                        }
+                                    }
+                                }
+                                CheckBox {
+                                    text: "Show Pointer";
+                                    checked <=> Editor.live-pointer;
+                                    toggled => { Editor.set-live-pointer(self.checked); }
+                                }
+                            }
+                        }
+
                         // ----- size (pictures and shapes) -----
                         if Editor.size-shown: VerticalLayout {
                             Divider { }
@@ -2457,6 +2893,52 @@ export component SlideEditor inherits Rectangle {
                                         apply(text) => { Editor.set-element-size-text(1, text); }
                                         step(step) => { Editor.step-element-size(1, step); }
                                     }
+                                }
+                            }
+                        }
+
+                        // ----- crop (pictures, videos, live pictures; ADR-0077) -----
+                        if Editor.crop-shown: VerticalLayout {
+                            Divider { }
+                            Section {
+                                title: "CROP";
+                                FieldRow {
+                                    label: "Top (%)";
+                                    NumberField {
+                                        text <=> Editor.crop-top-text;
+                                        apply(text) => { Editor.set-crop-text(0, text); }
+                                        step(step) => { Editor.step-crop(0, step); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Bottom (%)";
+                                    NumberField {
+                                        text <=> Editor.crop-bottom-text;
+                                        apply(text) => { Editor.set-crop-text(1, text); }
+                                        step(step) => { Editor.step-crop(1, step); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Left (%)";
+                                    NumberField {
+                                        text <=> Editor.crop-left-text;
+                                        apply(text) => { Editor.set-crop-text(2, text); }
+                                        step(step) => { Editor.step-crop(2, step); }
+                                    }
+                                }
+                                FieldRow {
+                                    label: "Right (%)";
+                                    NumberField {
+                                        text <=> Editor.crop-right-text;
+                                        apply(text) => { Editor.set-crop-text(3, text); }
+                                        step(step) => { Editor.step-crop(3, step); }
+                                    }
+                                }
+                                ThemeButton {
+                                    text: Editor.cropping >= 0 ? "Done" : "Crop";
+                                    primary: Editor.cropping >= 0;
+                                    enabled: Editor.selected-count == 1;
+                                    clicked => { Editor.toggle-crop(-1); }
                                 }
                             }
                         }

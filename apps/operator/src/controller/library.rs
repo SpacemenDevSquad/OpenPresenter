@@ -34,12 +34,16 @@ pub(super) enum Pending {
     SameTitle,
     /// "Are you sure?" before deleting a deck.
     DeleteDeck(DeckId),
+    /// "Are you sure?" before deleting a macro (ADR-0065).
+    DeleteMacro(database::MacroId),
     /// "Are you sure?" before clearing the library.
     ClearLibrary,
     /// "Are you sure?" before deleting a category.
     DeleteCategory(CategoryId),
     /// Typing a new name for a category.
     RenameCategory(CategoryId),
+    /// Typing a new name for the display with this label.
+    RenameDisplay(String),
     /// Typing a new title for a library deck.
     RenameDeck(DeckId),
     /// Typing a new title for a presentation item.
@@ -820,6 +824,10 @@ impl Controller {
             self.apply_item_removal(item_index);
             return;
         }
+        if let Some(Pending::DeleteMacro(id)) = pending {
+            self.delete_macro(id);
+            return;
+        }
         let Some(database) = self.database() else {
             return;
         };
@@ -873,6 +881,10 @@ impl Controller {
         }
         if let Some(Pending::RenameItem(item_index)) = pending {
             self.apply_item_rename(item_index, &ui.get_name_dialog_value());
+            return;
+        }
+        if let Some(Pending::RenameDisplay(label)) = &pending {
+            self.apply_display_rename(label, &ui.get_name_dialog_value());
             return;
         }
         if let Some(Pending::RenameDeck(id)) = pending {

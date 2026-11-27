@@ -7,6 +7,13 @@ all-features = true
 [advisories]
 version = 2
 yanked = "deny"
+ignore = [
+    # chrono is unmaintained (not a security problem). Slint depends on it,
+    # and timers use it for the local time of day (ADR-0082). Take this out
+    # once Slint no longer needs chrono, and move timers to a maintained
+    # crate then.
+    { id = "RUSTSEC-2026-0543", reason = "Slint depends on chrono; no maintained replacement in its tree yet" },
+]
 
 [licenses]
 version = 2

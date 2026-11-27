@@ -175,9 +175,20 @@ impl Controller {
     /// 6 delete, on the open tab (`tab`: 0 Show, 1 Edit; Settings has
     /// nothing to cut or paste).
     pub fn edit_command(&mut self, tab: i32, command: i32) {
+        /// The Macros tab's number (ADR-0064).
+        const MACROS_TAB: i32 = 4;
         match (command, tab) {
+            // The Macros tab undoes the open macro's blocks (ADR-0072), not
+            // the playlist out of sight.
+            (0, MACROS_TAB) => self.macros_undo(),
+            (1, MACROS_TAB) => self.macros_redo(),
             (0, _) => self.undo(),
             (1, _) => self.redo(),
+            (2, MACROS_TAB) => self.macros_cut_blocks(),
+            (3, MACROS_TAB) => self.macros_copy_blocks(),
+            (4, MACROS_TAB) => self.macros_paste_blocks(),
+            (5, MACROS_TAB) => self.macros_duplicate_blocks(),
+            (6, MACROS_TAB) => self.macros_delete_blocks(),
             (2, 0) => self.show_cut(),
             (3, 0) => self.show_copy(),
             (4, 0) => self.show_paste(),

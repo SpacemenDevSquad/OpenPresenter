@@ -51,8 +51,13 @@ struct OverlayParams {
     // x: how bright (1.0 as it is, 0.0 black, 2.0 twice as bright). Used by
     // `layer` only. y: how far the rectangle is turned clockwise about its
     // center, in radians (ADR-0060). z: the screen's width / height, to
-    // turn it without stretching. w unused.
+    // turn it without stretching. w: how opaque (`layer` only: 1.0 as it
+    // is, 0.0 invisible; props fade on and off with it, ADR-0069).
     brightness: vec4<f32>,
+    // How much of the texture is cut off (`layer` only, ADR-0077): left,
+    // top, right, bottom, as fractions of it. All 0.0 (as buffers start)
+    // shows all of it.
+    crop: vec4<f32>,
 }
 
 @group(0) @binding(0) var overlay_texture: texture_2d<f32>;
@@ -98,7 +103,10 @@ fn rectangle_corner(index: u32) -> VertexOutput {
     }
     var output: VertexOutput;
     output.position = vec4<f32>(corner, 0.0, 1.0);
-    output.uv = uv;
+    output.uv = vec2<f32>(
+        overlay.crop.x + uv.x * (1.0 - overlay.crop.x - overlay.crop.z),
+        overlay.crop.y + uv.y * (1.0 - overlay.crop.y - overlay.crop.w),
+    );
     return output;
 }
 
@@ -115,5 +123,6 @@ fn overlay_fragment(input: VertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn layer_fragment(input: VertexOutput) -> @location(0) vec4<f32> {
     let color = textureSample(overlay_texture, overlay_sampler, input.uv);
-    return vec4<f32>(min(color.rgb * overlay.brightness.x, vec3<f32>(color.a)), color.a);
+    let opacity = overlay.brightness.w;
+    return vec4<f32>(min(color.rgb * overlay.brightness.x, vec3<f32>(color.a)), color.a) * opacity;
 }

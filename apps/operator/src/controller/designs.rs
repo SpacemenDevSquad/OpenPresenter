@@ -376,18 +376,33 @@ impl Controller {
         }
     }
 
-    /// The screen's fade time arrows: a tenth of a second.
+    /// The screen's (or prop's) fade time arrows: a tenth of a second.
     pub fn step_design_fade(&mut self, step: i32) {
-        if let Some(fade_ms) = self.current_design().and_then(|design| design.fade_ms) {
+        if let Some(fade_ms) = self.current_fade_ms() {
             self.set_design_fade(super::editor::stepped_fade(fade_ms, step));
         }
     }
 
+    /// The fade time the field shows: a screen's override (`None` when it
+    /// has none), or a prop's fade on and off (its default if not set,
+    /// ADR-0069).
+    fn current_fade_ms(&self) -> Option<u32> {
+        let prop = self.design_kind() == Some(DesignKind::Prop);
+        let design = self.current_design()?;
+        if prop {
+            Some(design.fade_ms.unwrap_or(model::PROP_FADE_MS))
+        } else {
+            design.fade_ms
+        }
+    }
+
     fn set_design_fade(&mut self, fade_ms: u32) {
+        let prop = self.design_kind() == Some(DesignKind::Prop);
         let Some(design) = self.current_design_mut() else {
             return;
         };
-        if design.fade_ms.is_none() || design.fade_ms == Some(fade_ms) {
+        // A screen's override must be on first; a prop always has one.
+        if (design.fade_ms.is_none() && !prop) || design.fade_ms == Some(fade_ms) {
             self.show_current_design();
             return;
         }
@@ -405,6 +420,32 @@ impl Controller {
             return;
         }
         design.hide_slide = on;
+        self.save_design();
+        self.show_current_design();
+    }
+
+    /// A row of the screen's list of kinds to hide was ticked or unticked
+    /// (ADR-0072): 0 "Select All" (every kind), then text boxes, shapes,
+    /// images and videos.
+    pub fn set_design_hidden_kind(&mut self, row: usize, on: bool) {
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        let kinds = &mut design.hidden_kinds;
+        match row {
+            0 => {
+                *kinds = if on {
+                    model::HiddenKinds::ALL
+                } else {
+                    model::HiddenKinds::from_bits(0)
+                };
+            }
+            1 => kinds.text = on,
+            2 => kinds.shapes = on,
+            3 => kinds.images = on,
+            4 => kinds.videos = on,
+            _ => return,
+        }
         self.save_design();
         self.show_current_design();
     }
@@ -596,10 +637,25 @@ impl Controller {
             super::deck_defaults::preset_index(design.slide_size)
         }));
         editor.set_design_hide_slide(design.is_some_and(|design| design.hide_slide));
+        // A new list each time, so every box shows what is saved.
+        let kinds = design.map(|design| design.hidden_kinds).unwrap_or_default();
+        let row = |name: &str, checked: bool| crate::ui::KindRow {
+            name: name.into(),
+            checked,
+        };
+        let all = vec![row("Select All", kinds == model::HiddenKinds::ALL)];
+        let rows = vec![
+            row("Text boxes", kinds.text),
+            row("Shapes", kinds.shapes),
+            row("Images", kinds.images),
+            row("Videos", kinds.videos),
+        ];
+        editor.set_design_hide_all(slint::ModelRc::new(slint::VecModel::from(all)));
+        editor.set_design_hidden_kinds(slint::ModelRc::new(slint::VecModel::from(rows)));
         let fade_ms = design.and_then(|design| design.fade_ms);
         editor.set_design_fade_override(fade_ms.is_some());
         editor.set_design_fade_text(
-            fade_ms
+            self.current_fade_ms()
                 .map(super::deck_defaults::format_seconds)
                 .unwrap_or_default()
                 .into(),

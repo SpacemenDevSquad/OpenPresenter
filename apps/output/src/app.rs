@@ -134,6 +134,9 @@ struct Piece {
     rect: [f32; 4],
     /// How far it is turned clockwise, in degrees (ADR-0060).
     rotation: f32,
+    /// How much of its picture is cut off on each side, as fractions
+    /// (ADR-0077).
+    crop: [f32; 4],
     source: PieceSource,
 }
 
@@ -146,6 +149,46 @@ enum PieceSource {
         /// Its size in pixels.
         size: (u32, u32),
     },
+    /// A camera's live picture (ADR-0073).
+    Live(LivePiece),
+}
+
+/// What to show for a live picture (ADR-0073, ADR-0076).
+#[derive(Debug, Clone, PartialEq)]
+struct LivePiece {
+    /// Where it comes from; `None` if none is chosen (nothing shows).
+    picture: Option<LivePicture>,
+    /// How much its colors are multiplied by (ADR-0041).
+    brightness: f32,
+}
+
+/// Where a live picture comes from.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+enum LivePicture {
+    /// The camera or capture card with this id.
+    Camera(String),
+    /// The display with this label, with or without the mouse pointer.
+    Display { label: String, pointer: bool },
+}
+
+/// A camera or display the playlist or a screen uses, kept open all the
+/// time (ADR-0078) so it shows the moment its slide goes live. Off screen
+/// its pictures are dropped as they come.
+struct WarmLive {
+    player: crate::live::LivePlayer,
+    /// The size its pictures are made at: the largest it is shown at.
+    size: (u32, u32),
+}
+
+/// A live sound input playing while its slide is live (ADR-0076).
+struct LiveSound {
+    /// Which input: it keeps playing when the next slide has it too.
+    device: String,
+    volume: f64,
+    /// `None` if it couldn't start (logged).
+    player: Option<crate::live::LivePlayer>,
+    /// Where its sound goes (ADR-0046).
+    route: crate::audio::Route,
 }
 
 /// A sound playing while its slide is live (ADR-0055).
@@ -157,6 +200,9 @@ struct Sound {
     player: Option<crate::video::Player>,
     /// Where its sound goes (ADR-0046).
     route: crate::audio::Route,
+    /// How much its sound is multiplied by, before Audio Output's volume
+    /// (ADR-0080).
+    volume: f64,
 }
 
 /// Tells players apart: the same video or GIF keeps playing when the next
@@ -165,6 +211,9 @@ struct Sound {
 enum PieceKey {
     Video(model::MediaId),
     Gif(model::ImageId),
+    /// A live picture: the same source keeps playing when the next slide
+    /// shows it too.
+    Live(Option<LivePicture>),
 }
 
 impl PieceSource {
@@ -172,6 +221,7 @@ impl PieceSource {
         match self {
             Self::Video(video) => PieceKey::Video(video.media.clone()),
             Self::Gif { image, .. } => PieceKey::Gif(image.clone()),
+            Self::Live(live) => PieceKey::Live(live.picture.clone()),
         }
     }
 
@@ -180,6 +230,7 @@ impl PieceSource {
         match self {
             Self::Video(video) => video.brightness,
             Self::Gif { .. } => 1.0,
+            Self::Live(live) => live.brightness,
         }
     }
 }
@@ -213,6 +264,12 @@ struct Playing {
     key: PieceKey,
     /// The GIF's player (then `player` is `None`).
     gif: Option<crate::gif::GifPlayer>,
+    /// A live picture's source (then `player` is `None`): its pictures
+    /// come from the kept-open player in `live_pool` (ADR-0078).
+    live: Option<LivePicture>,
+    /// How much its sound is multiplied by, before Audio Output's volume
+    /// (ADR-0080).
+    volume: f64,
     /// Its file, `None` if missing (to tell a missing file from one that
     /// can't play).
     file: Option<std::path::PathBuf>,
@@ -258,6 +315,11 @@ struct Output {
     /// What this window's "to" image shows at its current size. `None` for
     /// a new or resized window still waiting for its image.
     showing: Option<Content>,
+    /// The fade into what it shows (each window has its own: one display
+    /// can be blacked out alone, ADR-0068).
+    transition: Option<Transition>,
+    /// How far each prop is faded on (ADR-0069).
+    prop_fades: Vec<crate::props::PropFade>,
     /// True if the last frame drawn was part of a crossfade.
     animating: bool,
     /// True if the last frame drawn was part of a crossfade or a playing
@@ -307,6 +369,12 @@ struct Running {
     /// Created with the first window, since there may be none at startup.
     gpu: Option<Gpu>,
     outputs: Vec<Output>,
+    /// The props put on screen (ADR-0069), their images (by prop and
+    /// output size: the version drawn, and the image), and the images
+    /// being drawn.
+    props: crate::props::Props,
+    prop_images: HashMap<(i64, (u32, u32)), (u64, wgpu::TextureView)>,
+    pending_props: HashSet<(i64, u64, (u32, u32))>,
     /// The local database (ADR-0008), or `None` if it couldn't be opened
     /// (then nothing is shown, and opening is retried at every check).
     database: Option<Database>,
@@ -345,6 +413,11 @@ struct Running {
     generation: u64,
     /// The screens displays use (ADR-0035), each once.
     looks: Vec<Arc<model::Screen>>,
+    /// Each display's screen as the operator sent it, and the changes
+    /// macros made to screens' classes (ADR-0070): `looks` are these with
+    /// the changes made.
+    sent_screens: Vec<protocol::DisplayScreen>,
+    class_changes: crate::classes::ClassChanges,
     /// Which of `looks` each display (by label) uses; others show the
     /// default look.
     look_of: HashMap<String, usize>,
@@ -358,6 +431,22 @@ struct Running {
     sounds_of: HashMap<(u64, usize), Vec<prerender::FoundSound>>,
     /// The sounds playing: those of the slide on screen.
     sounds: Vec<Sound>,
+    /// Every camera and display the playlist and screens use, kept open
+    /// (ADR-0078).
+    live_pool: HashMap<LivePicture, WarmLive>,
+    /// Settings → Audio → Audio Output's volume (ADR-0080): every sound is
+    /// multiplied by it, 1.0 (the most) by default.
+    output_level: f64,
+    /// The live slide's volume set by a macro (ADR-0081), and which slide
+    /// it is for: back to 1.0 when another goes live.
+    slide_level: f64,
+    slide_level_for: Option<Content>,
+    /// The live sound inputs playing (ADR-0076), and each slide's.
+    live_sounds: Vec<LiveSound>,
+    live_sounds_of: HashMap<(u64, usize), Vec<prerender::FoundLiveSound>>,
+    /// The connected displays, as last listed: what display capture
+    /// finds a display by (ADR-0076).
+    connected: Vec<ConnectedDisplay>,
     /// For each moving piece of the slide on screen, in its order, which
     /// of `playing` draws it. Copies of one GIF share a player and its
     /// texture (they show the same frames, ADR-0054); each video has its
@@ -379,9 +468,9 @@ struct Running {
     proxy: EventLoopProxy<UserEvent>,
     /// Images requested from the drawing thread and not yet received.
     pending: HashSet<ImageKey>,
-    /// What every output shows, or is fading to.
+    /// What every output shows, or is fading to (an output blacked out on
+    /// its own shows black instead, ADR-0068).
     shown: Content,
-    transition: Option<Transition>,
 
     /// Connected clients that completed the handshake, with their queues.
     clients: HashMap<ClientId, mpsc::Sender<ServerMessage>>,
@@ -431,17 +520,29 @@ impl App {
             slides: Arc::from(Vec::new()),
             slide_sizes: Vec::new(),
             fades: Vec::new(),
+            props: crate::props::Props::default(),
+            prop_images: HashMap::new(),
+            pending_props: HashSet::new(),
             presentation_version: 0,
             show: Show::default(),
             prerenderer,
             generation: 0,
             looks: Vec::new(),
             look_of: HashMap::new(),
+            sent_screens: Vec::new(),
+            class_changes: crate::classes::ClassChanges::default(),
             textures: HashMap::new(),
             playing: Vec::new(),
             piece_players: Vec::new(),
             sounds_of: HashMap::new(),
             sounds: Vec::new(),
+            live_sounds: Vec::new(),
+            live_pool: HashMap::new(),
+            output_level: 1.0,
+            slide_level: 1.0,
+            slide_level_for: None,
+            live_sounds_of: HashMap::new(),
+            connected: Vec::new(),
             playing_serial: 0,
             playing_for: None,
             next_player: 0,
@@ -450,7 +551,6 @@ impl App {
             proxy: self.proxy.clone(),
             pending: HashSet::new(),
             shown: Content::Black,
-            transition: None,
             clients: HashMap::new(),
             label_renderer: self.debug.then(SlideRenderer::new),
             badge_renderer: None,
@@ -659,6 +759,8 @@ struct DisplaySummary {
     height: u32,
     refresh_hz: Option<u32>,
     primary: bool,
+    /// How display capture finds it (ADR-0079).
+    capture: Option<protocol::CaptureSpot>,
 }
 
 /// The display list sent to clients: connected displays in the OS's order,
@@ -683,6 +785,7 @@ fn display_infos(
                 added: on_trial || setup.screen_of(&display.label).is_some(),
                 on_trial,
                 has_output: with_output.contains(&display.label.as_str()),
+                capture: display.capture,
             }
         })
         .collect();
@@ -698,6 +801,7 @@ fn display_infos(
                 added: true,
                 on_trial: false,
                 has_output: false,
+                capture: None,
             });
         }
     }
@@ -742,6 +846,7 @@ impl Running {
                         presentation: self.presentation.clone(),
                         live: self.show.live(),
                         displays: self.displays.clone(),
+                        props: self.props.report(),
                     }),
                 };
                 if sender.send(welcome).is_ok() {
@@ -781,11 +886,31 @@ impl Running {
             Command::MediaChanged { media } => self.media_changed(&media),
             Command::SetDebugOverlay { on } => self.set_debug_overlay(on),
             Command::SetAudioOutput { device } => self.set_audio_output(device),
+            Command::SetOutputLevel { percent } => self.set_output_level(percent),
+            Command::SetSlideLevel { percent } => self.set_slide_level(percent),
             Command::HighlightDisplay { display } => {
                 self.highlight = display;
                 // The ring is drawn by the next check, which has the event
                 // loop needed to open its windows.
                 self.next_check = Instant::now();
+            }
+            Command::SetClassText { class, text } => {
+                if self.class_changes.set_text(&class, &text) {
+                    self.build_looks();
+                }
+            }
+            Command::SetClassHidden { class, hidden } => {
+                if self.class_changes.set_hidden(&class, hidden) {
+                    self.build_looks();
+                }
+            }
+            Command::ShowProp { .. } | Command::HideProp { .. } | Command::HideAllProps => {
+                if self.props.apply(&command) {
+                    self.broadcast(Event::PropsChanged {
+                        props: self.props.report(),
+                    });
+                    self.update(Instant::now());
+                }
             }
             live_command => {
                 if self.show.apply(&live_command) {
@@ -800,9 +925,18 @@ impl Running {
     /// Each display's screen changed (ADR-0035): every image is drawn
     /// again, and each output cuts to its new look once it is ready.
     fn set_screens(&mut self, screens: Vec<protocol::DisplayScreen>) {
-        self.looks.clear();
-        self.look_of.clear();
-        for protocol::DisplayScreen { display, screen } in screens {
+        self.sent_screens = screens;
+        self.build_looks();
+    }
+
+    /// Builds each display's look from its screen, with the changes macros
+    /// made to classes (ADR-0070), then draws every image again.
+    fn build_looks(&mut self) {
+        let old_looks = std::mem::take(&mut self.looks);
+        let old_look_of = std::mem::take(&mut self.look_of);
+        for protocol::DisplayScreen { display, screen } in &self.sent_screens {
+            let screen = self.class_changes.apply(screen);
+            let display = display.clone();
             let look = match self.looks.iter().position(|look| **look == screen) {
                 Some(look) => look,
                 None => {
@@ -812,30 +946,55 @@ impl Running {
             };
             self.look_of.insert(display, look);
         }
-        tracing::info!(
+        tracing::debug!(
             displays = self.look_of.len(),
             screens = self.looks.len(),
             "display screens changed"
         );
-        self.textures.clear();
-        self.pending.clear();
-        self.generation += 1;
-        for output in &mut self.outputs {
-            output.showing = None;
+        // Only what changed is drawn again: with the same displays on the
+        // same looks, a look whose screen is unchanged keeps its images
+        // (a timer's text changes every second, ADR-0082, and other
+        // displays mustn't redraw for it). Otherwise everything is.
+        let same_places = old_look_of == self.look_of && old_looks.len() == self.looks.len();
+        let changed: Vec<usize> = (0..self.looks.len())
+            .filter(|look| !same_places || old_looks.get(*look) != self.looks.get(*look))
+            .collect();
+        if same_places && changed.is_empty() {
+            return;
         }
+        if same_places {
+            // Queued drawings stay wanted (no new generation); one of a
+            // changed look drawn from its old screen is dropped when it
+            // arrives (see `slide_finished`).
+            self.textures
+                .retain(|(_, _, _, look), _| look.is_none_or(|look| !changed.contains(&look)));
+            self.pending
+                .retain(|(_, _, _, look)| look.is_none_or(|look| !changed.contains(&look)));
+        } else {
+            self.textures.clear();
+            self.pending.clear();
+            self.generation += 1;
+        }
+        for output in &mut self.outputs {
+            let look = self.look_of.get(&output.label).copied();
+            if !same_places || look.is_some_and(|look| changed.contains(&look)) {
+                output.showing = None;
+            }
+        }
+        self.refresh_live_pool();
         self.update(Instant::now());
     }
 
     /// How far the running fade is on display `label`: at its screen's own
     /// fade time if it has one (ADR-0036), else the deck's. 1.0 when no
     /// fade is running.
-    fn fade_amount(&self, label: &str, now: Instant) -> f32 {
-        let Some(transition) = self.transition else {
+    fn fade_amount(&self, output: &Output, now: Instant) -> f32 {
+        let Some(transition) = output.transition else {
             return 1.0;
         };
         let duration = self
             .look_of
-            .get(label)
+            .get(&output.label)
             .and_then(|look| self.looks.get(*look))
             .and_then(|screen| screen.fade_ms)
             .map_or(transition.duration, |fade_ms| {
@@ -879,6 +1038,7 @@ impl Running {
         self.pending.clear();
         self.presentation_name = name.clone();
         self.presentation = presentation.clone();
+        self.refresh_live_pool();
         self.broadcast(Event::PresentationChanged { name, presentation });
         self.broadcast(Event::LiveChanged(self.show.live()));
         self.update(Instant::now());
@@ -1053,6 +1213,7 @@ impl Running {
     /// connected displays have one, then sends clients the display list if
     /// it changed.
     fn refresh_outputs(&mut self, event_loop: &ActiveEventLoop, connected: &[ConnectedDisplay]) {
+        self.connected = connected.to_vec();
         let mut wanted = self.setup.labels();
         for (label, _) in &self.trials {
             if !wanted.contains(label) {
@@ -1103,6 +1264,13 @@ impl Running {
                         .refresh_rate_millihertz()
                         .map(|millihertz| (millihertz + 500) / 1000),
                     primary: display.primary,
+                    capture: screen_of(display, false).map(|screen| protocol::CaptureSpot {
+                        index: screen.index,
+                        x: screen.rect.0,
+                        y: screen.rect.1,
+                        width: screen.rect.2,
+                        height: screen.rect.3,
+                    }),
                 }
             })
             .collect();
@@ -1121,6 +1289,9 @@ impl Running {
             self.displays = infos.clone();
             self.broadcast(Event::DisplaysChanged { displays: infos });
         }
+        // Outputs opened, closed or resized, or a display to capture came
+        // or went (ADR-0078).
+        self.refresh_live_pool();
     }
 
     fn open_output(
@@ -1142,6 +1313,8 @@ impl Running {
             geometry: target.geometry(),
             surface,
             showing: None,
+            transition: None,
+            prop_fades: Vec::new(),
             animating: false,
             moving: false,
             missed_frame: false,
@@ -1299,6 +1472,16 @@ impl Running {
     // Slide images and crossfades
     // ---------------------------------------------------------------------
 
+    /// What output `output` should show now: the live content, or black
+    /// if its display is blacked out on its own (ADR-0068).
+    fn target_for(&self, output: &Output, target: Content) -> Content {
+        if self.show.display_black(&output.label) {
+            Content::Black
+        } else {
+            target
+        }
+    }
+
     /// What should be on screen now.
     fn target_content(&self) -> Content {
         match self.show.live().visible_slide() {
@@ -1313,12 +1496,38 @@ impl Running {
 
     fn slide_finished(&mut self, finished: prerender::Finished) {
         let request = finished.request;
+        // A prop's image (ADR-0069).
+        if let Some(prop) = request.prop {
+            let size = (request.width, request.height);
+            self.pending_props
+                .remove(&(prop, request.presentation_version, size));
+            match finished.result {
+                Ok(prerender::Drawn::Plain(image)) => {
+                    if let Some(gpu) = &self.gpu {
+                        let view = gpu.upload(&image);
+                        self.prop_images
+                            .insert((prop, size), (request.presentation_version, view));
+                    }
+                }
+                Ok(prerender::Drawn::Moving { .. }) => {}
+                Err(error) => tracing::error!(prop, %error, "could not draw a prop"),
+            }
+            self.update(Instant::now());
+            return;
+        }
         let key = (
             request.presentation_version,
             request.slide_index,
             (request.width, request.height),
             request.look,
         );
+        // Drawn with a screen that has changed since (a timer's next
+        // second, ADR-0082): its newer drawing is on its way.
+        if let Some(look) = request.look
+            && self.looks.get(look).map(|screen| &**screen) != request.screen.as_deref()
+        {
+            return;
+        }
         if request.generation == self.generation {
             self.pending.remove(&key);
         }
@@ -1326,10 +1535,16 @@ impl Running {
         let version = self.presentation_version;
         self.sounds_of
             .retain(|(presentation_version, _), _| *presentation_version == version);
+        self.live_sounds_of
+            .retain(|(presentation_version, _), _| *presentation_version == version);
         if request.presentation_version == version {
             self.sounds_of.insert(
                 (request.presentation_version, request.slide_index),
                 finished.sounds,
+            );
+            self.live_sounds_of.insert(
+                (request.presentation_version, request.slide_index),
+                finished.live_sounds,
             );
         }
         match finished.result {
@@ -1388,11 +1603,21 @@ impl Running {
                                             (_, prerender::FoundPiece::Gif { image, size }) => {
                                                 PieceSource::Gif { image, size }
                                             }
+                                            (
+                                                model::Element::LiveInput(live),
+                                                prerender::FoundPiece::Live,
+                                            ) => PieceSource::Live(LivePiece {
+                                                picture: live_picture(live),
+                                                brightness: live.brightness_factor(),
+                                            }),
                                             _ => return None,
                                         };
                                         pieces.push(Piece {
                                             rect: *rect,
                                             rotation: element.frame().rotation as f32,
+                                            crop: element
+                                                .crop()
+                                                .map_or([0.0; 4], |crop| crop.fractions()),
                                             source,
                                         });
                                         Some(GpuDraw::Piece(pieces.len() - 1))
@@ -1458,7 +1683,7 @@ impl Running {
                     let layers: Vec<crate::gpu::ComposerLayer<'_>> = draws
                         .iter()
                         .filter_map(|draw| match draw {
-                            GpuDraw::Still(view) => Some((view, None, 1.0, 0.0)),
+                            GpuDraw::Still(view) => Some((view, None, 1.0, 0.0, [0.0; 4])),
                             GpuDraw::Piece(index) => {
                                 let piece = pieces.get(*index)?;
                                 let playing = self
@@ -1471,6 +1696,7 @@ impl Running {
                                     Some(piece.rect),
                                     piece.source.brightness(),
                                     piece.rotation,
+                                    piece.crop,
                                 ))
                             }
                         })
@@ -1492,6 +1718,12 @@ impl Running {
     /// never a switch on screen (ADR-0040). Only its Loop, Trim and Volume
     /// settings follow the slide (Trim from its next loop).
     fn play_target_video(&mut self, target: Content) {
+        // A slide's volume set by a macro lasts only while it is live
+        // (ADR-0081).
+        if self.slide_level_for.is_some_and(|slide| slide != target) {
+            self.slide_level = 1.0;
+            self.slide_level_for = None;
+        }
         self.play_target_sounds(target);
         // No window yet (or none any more): nothing to play into. The
         // first window to open starts the videos (see `update`).
@@ -1523,8 +1755,13 @@ impl Running {
                     .collect()
             });
             for ((_, shown), piece) in wanted.iter_mut().zip(pieces) {
-                shown.0 = shown.0.max(piece.rect[2].round() as u32);
-                shown.1 = shown.1.max(piece.rect[3].round() as u32);
+                // Cropped (ADR-0077), only part of its picture shows: the
+                // whole is made larger, so that part stays sharp.
+                let [left, top, right, bottom] = piece.crop;
+                let width = piece.rect[2] / (1.0 - left - right).max(0.01);
+                let height = piece.rect[3] / (1.0 - top - bottom).max(0.01);
+                shown.0 = shown.0.max(width.round() as u32);
+                shown.1 = shown.1.max(height.round() as u32);
             }
         }
         let Some(wanted) = wanted else {
@@ -1549,8 +1786,9 @@ impl Running {
         let mut failed = Vec::new();
         for (source, shown) in wanted {
             let key = source.key();
-            // Another copy of this GIF on the slide: the same player.
-            if let PieceKey::Gif(_) = key
+            // Another copy of this GIF or live picture on the slide: the
+            // same player.
+            if matches!(key, PieceKey::Gif(_) | PieceKey::Live(_))
                 && let Some(index) = playing.iter().position(|playing| playing.key == key)
             {
                 piece_players.push(index);
@@ -1558,11 +1796,14 @@ impl Running {
             }
             piece_players.push(playing.len());
             if let Some(index) = old.iter().position(|playing| playing.key == key) {
-                let kept = old.remove(index);
+                let mut kept = old.remove(index);
                 if let (Some(player), PieceSource::Video(video)) = (&kept.player, &source) {
                     player.set_looping(video.looping);
                     player.set_trim(video.trim.clone());
-                    player.set_volume(video.volume);
+                    player.set_volume(video.volume * self.level());
+                }
+                if let PieceSource::Video(video) = &source {
+                    kept.volume = video.volume;
                 }
                 playing.push(kept);
                 continue;
@@ -1578,11 +1819,35 @@ impl Running {
                         id,
                         key,
                         gif: self.start_gif(image),
+                        live: None,
                         file: None,
                         player: None,
                         texture: gpu.video_texture(size.0, size.1),
                         state: model::MediaState::Converted,
                         route: self.audio.route(),
+                        volume: 1.0,
+                    });
+                    continue;
+                }
+                PieceSource::Live(live) => {
+                    // From the kept-open player (ADR-0078), at its size: the
+                    // GPU stretches it to its box.
+                    let size = live
+                        .picture
+                        .as_ref()
+                        .and_then(|picture| self.live_pool.get(picture))
+                        .map_or((2, 2), |warm| warm.size);
+                    playing.push(Playing {
+                        id,
+                        key,
+                        gif: None,
+                        live: live.picture,
+                        file: None,
+                        player: None,
+                        texture: gpu.video_texture(size.0, size.1),
+                        state: model::MediaState::Converted,
+                        route: self.audio.route(),
+                        volume: 1.0,
                     });
                     continue;
                 }
@@ -1596,7 +1861,7 @@ impl Running {
                     crate::video::PlaySettings {
                         looping: video.looping,
                         trim: video.trim.clone(),
-                        volume: video.volume,
+                        volume: video.volume * self.level(),
                         from_ms: None,
                         audio_sink: self.audio.sink(),
                         size: Some(size),
@@ -1611,15 +1876,25 @@ impl Running {
                 id,
                 key,
                 gif: None,
+                live: None,
                 file: video.file,
                 player,
                 texture: gpu.video_texture(size.0, size.1),
                 state: video.state,
                 route,
+                volume: video.volume,
             });
         }
-        // Videos no longer wanted stop here (their sound too).
+        // Videos no longer wanted stop here (their sound too); live
+        // pictures off screen stay open but drop their pictures.
         drop(old);
+        for (picture, warm) in &self.live_pool {
+            warm.player.set_showing(
+                playing
+                    .iter()
+                    .any(|playing| playing.live.as_ref() == Some(picture)),
+            );
+        }
         tracing::info!(videos = playing.len(), "playing the slide's videos");
         self.playing = playing;
         self.piece_players = piece_players;
@@ -1637,6 +1912,7 @@ impl Running {
     /// others (ADR-0055). A sound that was playing carries on when the next
     /// slide has it too; its Loop, Trim and Volume follow the slide.
     fn play_target_sounds(&mut self, target: Content) {
+        self.play_target_live_sounds(target);
         let wanted = match target {
             Content::Slide {
                 presentation_version,
@@ -1655,12 +1931,13 @@ impl Running {
                 parts: found.audio.play_parts(),
             };
             if let Some(index) = old.iter().position(|sound| sound.media == found.media) {
-                let kept = old.remove(index);
+                let mut kept = old.remove(index);
                 if let Some(player) = &kept.player {
                     player.set_looping(found.audio.looping);
                     player.set_trim(trim);
-                    player.set_volume(found.audio.volume_factor());
+                    player.set_volume(found.audio.volume_factor() * self.level());
                 }
+                kept.volume = found.audio.volume_factor();
                 sounds.push(kept);
                 continue;
             }
@@ -1674,7 +1951,7 @@ impl Running {
                     crate::video::PlaySettings {
                         looping: found.audio.looping,
                         trim,
-                        volume: found.audio.volume_factor(),
+                        volume: found.audio.volume_factor() * self.level(),
                         from_ms: None,
                         audio_sink: self.audio.sink(),
                         size: None,
@@ -1690,6 +1967,7 @@ impl Running {
                 file: found.file,
                 player,
                 route,
+                volume: found.audio.volume_factor(),
             });
         }
         // Sounds no longer wanted stop here.
@@ -1705,7 +1983,8 @@ impl Running {
     fn note_playing(&self) {
         self.audio.set_playing(
             self.playing.iter().any(|playing| playing.player.is_some())
-                || self.sounds.iter().any(|sound| sound.player.is_some()),
+                || self.sounds.iter().any(|sound| sound.player.is_some())
+                || self.live_sounds.iter().any(|sound| sound.player.is_some()),
         );
     }
 
@@ -1773,6 +2052,248 @@ impl Running {
         }
     }
 
+    /// Every camera and display the playlist (its enabled slides) and the
+    /// screens use, each with the largest size it is shown at on the open
+    /// outputs (ADR-0078). None without outputs.
+    fn wanted_live(&self) -> HashMap<LivePicture, (u32, u32)> {
+        let mut wanted: HashMap<LivePicture, (u32, u32)> = HashMap::new();
+        let sizes: Vec<(u32, u32)> = self
+            .outputs
+            .iter()
+            .map(|output| output.surface.size())
+            .collect();
+        if sizes.is_empty() {
+            return wanted;
+        }
+        let mut note = |element: &model::Element, slide_size: model::SlideSize| {
+            let model::Element::LiveInput(live) = element else {
+                return;
+            };
+            if live.hidden {
+                return;
+            }
+            let Some(picture) = live_picture(live) else {
+                return;
+            };
+            let scale = sizes
+                .iter()
+                .map(|&(width, height)| {
+                    slide_render::Placement::fit(slide_size, width, height).scale
+                })
+                .fold(0.0, f32::max);
+            // The whole picture, so a cropped one stays sharp (ADR-0077).
+            let [_, _, width, height] = live.crop.whole(live.frame);
+            let width = ((width as f32 * scale).round() as u32).clamp(2, 3840);
+            let height = ((height as f32 * scale).round() as u32).clamp(2, 2160);
+            let size = wanted.entry(picture).or_insert((2, 2));
+            *size = (size.0.max(width), size.1.max(height));
+        };
+        for (slide, slide_size) in self.slides.iter().zip(self.slide_sizes.iter()) {
+            if !slide.disabled {
+                slide
+                    .elements
+                    .iter()
+                    .for_each(|element| note(element, *slide_size));
+            }
+        }
+        for look in &self.looks {
+            look.slide
+                .elements
+                .iter()
+                .for_each(|element| note(element, look.slide_size));
+        }
+        wanted
+    }
+
+    /// Keeps open every camera and display the playlist and screens use,
+    /// and closes the others (ADR-0078). One shown larger than it was
+    /// opened for opens again at the new size; a live picture on screen
+    /// then gets a texture of that size.
+    fn refresh_live_pool(&mut self) {
+        let wanted = self.wanted_live();
+        let before = self.live_pool.len();
+        self.live_pool
+            .retain(|picture, _| wanted.contains_key(picture));
+        let mut resized = false;
+        for (picture, size) in wanted {
+            let current = self.live_pool.get(&picture).map(|warm| warm.size);
+            if current.is_some_and(|current| current.0 >= size.0 && current.1 >= size.1) {
+                continue;
+            }
+            let size = current.map_or(size, |current| {
+                (current.0.max(size.0), current.1.max(size.1))
+            });
+            // The old one lets go of the camera first.
+            let was_open = self.live_pool.remove(&picture).is_some();
+            resized |= was_open;
+            if let Some(player) = self.start_live(&picture, size) {
+                tracing::info!(?picture, ?size, "live input kept open");
+                self.live_pool.insert(picture, WarmLive { player, size });
+            }
+        }
+        if self.live_pool.len() != before || resized {
+            // What plays starts again, from the new players.
+            self.playing.retain(|playing| playing.live.is_none());
+            self.playing_for = None;
+            for output in &mut self.outputs {
+                output.composer = None;
+            }
+        }
+    }
+
+    /// Opens camera or display `picture`, its pictures made at `size`
+    /// (ADR-0073, ADR-0076), not shown yet (ADR-0078); `None` if the display
+    /// isn't connected. Its pictures wake the window thread like videos'.
+    fn start_live(
+        &self,
+        picture: &LivePicture,
+        size: (u32, u32),
+    ) -> Option<crate::live::LivePlayer> {
+        let picture = match picture {
+            LivePicture::Camera(id) => crate::live::Picture::Camera(id.clone()),
+            LivePicture::Display { label, pointer } => {
+                let Some(display) = self
+                    .connected
+                    .iter()
+                    .find(|display| display.label == *label)
+                else {
+                    tracing::info!(display = label, "a display to capture isn't connected");
+                    return None;
+                };
+                crate::live::Picture::Screen(screen_of(display, *pointer)?)
+            }
+        };
+        let frames = self.proxy.clone();
+        let pending = self.frames_pending.clone();
+        crate::live::LivePlayer::start(
+            crate::live::LiveSettings {
+                picture: Some(picture),
+                sound: None,
+                volume: 1.0,
+                audio_sink: None,
+                size,
+                showing: false,
+            },
+            move || {
+                if !pending.swap(true, std::sync::atomic::Ordering::AcqRel) {
+                    let _ = frames.send_event(UserEvent::VideoFrame);
+                }
+            },
+            || {},
+        )
+        .map_err(|error| tracing::error!(%error, "couldn't start the live input"))
+        .ok()
+    }
+
+    /// Opens the sound input `device`, playing at `volume` (times Audio
+    /// Output's volume, ADR-0080) through Audio Output (ADR-0076).
+    fn start_live_sound(&self, device: &str, volume: f64) -> Option<crate::live::LivePlayer> {
+        let lost = self.proxy.clone();
+        crate::live::LivePlayer::start(
+            crate::live::LiveSettings {
+                picture: None,
+                sound: Some(device.into()),
+                volume: volume * self.level(),
+                audio_sink: self.audio.sink(),
+                size: (2, 2),
+                showing: true,
+            },
+            || {},
+            move || {
+                let _ = lost.send_event(UserEvent::AudioLost);
+            },
+        )
+        .map_err(|error| tracing::error!(%error, "couldn't start the live sound"))
+        .ok()
+    }
+
+    /// Plays the live sound inputs of the slide on screen and stops any
+    /// others (ADR-0076). One that was playing carries on; its volume
+    /// follows the slide.
+    fn play_target_live_sounds(&mut self, target: Content) {
+        let wanted = match target {
+            Content::Slide {
+                presentation_version,
+                index,
+            } if !self.outputs.is_empty() => self
+                .live_sounds_of
+                .get(&(presentation_version, index))
+                .cloned()
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        let mut old = std::mem::take(&mut self.live_sounds);
+        let mut sounds = Vec::with_capacity(wanted.len());
+        for found in wanted {
+            if sounds
+                .iter()
+                .any(|sound: &LiveSound| sound.device == found.device)
+            {
+                continue;
+            }
+            if let Some(index) = old.iter().position(|sound| sound.device == found.device) {
+                let mut kept = old.remove(index);
+                if let Some(player) = &kept.player {
+                    player.set_volume(found.volume * self.level());
+                }
+                kept.volume = found.volume;
+                sounds.push(kept);
+                continue;
+            }
+            sounds.push(LiveSound {
+                player: self.start_live_sound(&found.device, found.volume),
+                device: found.device,
+                volume: found.volume,
+                route: self.audio.route(),
+            });
+        }
+        drop(old);
+        self.live_sounds = sounds;
+    }
+
+    /// Settings → Audio → Audio Output's volume (ADR-0080): every sound
+    /// plays at `percent` of its own volume, at once.
+    fn set_output_level(&mut self, percent: u32) {
+        self.output_level = f64::from(percent.min(100)) / 100.0;
+        tracing::info!(percent, "output volume");
+        self.apply_levels();
+    }
+
+    /// A macro set the live slide's volume (ADR-0081): its sound plays at
+    /// `percent` until another slide goes live.
+    fn set_slide_level(&mut self, percent: u32) {
+        self.slide_level = f64::from(percent.min(100)) / 100.0;
+        self.slide_level_for = Some(self.shown);
+        tracing::info!(percent, "slide volume");
+        self.apply_levels();
+    }
+
+    /// How much every sound is multiplied by now: Audio Output's volume
+    /// times the live slide's (ADR-0080, ADR-0081).
+    fn level(&self) -> f64 {
+        self.output_level * self.slide_level
+    }
+
+    /// Plays everything playing at the volumes now.
+    fn apply_levels(&self) {
+        let level = self.level();
+        for playing in &self.playing {
+            if let Some(player) = &playing.player {
+                player.set_volume(playing.volume * level);
+            }
+        }
+        for sound in &self.sounds {
+            if let Some(player) = &sound.player {
+                player.set_volume(sound.volume * level);
+            }
+        }
+        for sound in &self.live_sounds {
+            if let Some(player) = &sound.player {
+                player.set_volume(sound.volume * level);
+            }
+        }
+    }
+
     /// Settings → Audio → Audio Output (ADR-0046): videos play their sound
     /// through `device` (`None`: the default output), playing ones at once.
     fn set_audio_output(&mut self, device: Option<String>) {
@@ -1814,6 +2335,19 @@ impl Running {
             let playing = &mut self.playing[index];
             playing.player = player;
             playing.route = route;
+        }
+        // Live sound inputs open again with the new sound sink (ADR-0076).
+        for index in 0..self.live_sounds.len() {
+            let sound = &self.live_sounds[index];
+            if !force && sound.route == route {
+                continue;
+            }
+            let (device, volume) = (sound.device.clone(), sound.volume);
+            self.live_sounds[index].player = None;
+            let player = self.start_live_sound(&device, volume);
+            let sound = &mut self.live_sounds[index];
+            sound.player = player;
+            sound.route = route;
         }
         // Sounds on slides move too (ADR-0055).
         for index in 0..self.sounds.len() {
@@ -1959,6 +2493,13 @@ impl Running {
                 .player
                 .as_ref()
                 .and_then(crate::video::Player::take_frame)
+                .or_else(|| {
+                    playing
+                        .live
+                        .as_ref()
+                        .and_then(|picture| self.live_pool.get(picture))
+                        .and_then(|warm| warm.player.take_frame())
+                })
             else {
                 continue;
             };
@@ -1983,13 +2524,37 @@ impl Running {
     /// outputs up to date, then asks for nearby slides to be drawn.
     fn update(&mut self, now: Instant) {
         let target = self.target_content();
+        // What each output should show (one blacked out on its own shows
+        // black, ADR-0068).
+        let wanted: Vec<Content> = self
+            .outputs
+            .iter()
+            .map(|output| self.target_for(output, target))
+            .collect();
+        let changed =
+            target != self.shown
+                || self.outputs.iter().zip(&wanted).any(|(output, wanted)| {
+                    output.showing.is_some_and(|showing| showing != *wanted)
+                });
 
-        if target != self.shown && self.outputs.iter().all(|output| self.ready(target, output)) {
-            self.play_target_video(target);
+        if changed
+            && self
+                .outputs
+                .iter()
+                .zip(&wanted)
+                .all(|(output, wanted)| self.ready(*wanted, output))
+        {
+            if target != self.shown {
+                self.play_target_video(target);
+            }
             for index in 0..self.outputs.len() {
-                let fading_amount = Some(self.fade_amount(&self.outputs[index].label, now))
+                let wanted = wanted[index];
+                if self.outputs[index].showing == Some(wanted) {
+                    continue;
+                }
+                let fading_amount = Some(self.fade_amount(&self.outputs[index], now))
                     .filter(|amount| *amount < 1.0);
-                let Some(image) = self.output_image(target, index) else {
+                let Some(image) = self.output_image(wanted, index) else {
                     continue;
                 };
                 let Some(gpu) = &self.gpu else {
@@ -2003,19 +2568,20 @@ impl Running {
                     _ => output.surface.to_image(),
                 };
                 output.surface.set_images(gpu, from, image);
-                output.showing = Some(target);
+                output.showing = Some(wanted);
+                // The fade into a slide is its deck's; to black, the default.
+                output.transition = Some(Transition {
+                    started: now,
+                    duration: match wanted {
+                        Content::Slide { index, .. } => {
+                            self.fades.get(index).copied().unwrap_or(FADE)
+                        }
+                        Content::Black => FADE,
+                    },
+                });
                 output.window().request_redraw();
             }
             self.shown = target;
-            // The fade into a slide is its deck's; to black, the default.
-            let duration = match target {
-                Content::Slide { index, .. } => self.fades.get(index).copied().unwrap_or(FADE),
-                Content::Black => FADE,
-            };
-            self.transition = Some(Transition {
-                started: now,
-                duration,
-            });
         }
 
         // A window opened while a slide was already live (a display
@@ -2030,12 +2596,13 @@ impl Running {
             self.play_target_video(self.shown);
         }
 
-        // New or resized outputs: cut straight to what the others show.
+        // New or resized outputs: cut straight to what they should show.
         for index in 0..self.outputs.len() {
-            if self.outputs[index].showing == Some(self.shown) {
+            if self.outputs[index].showing.is_some() {
                 continue;
             }
-            let Some(image) = self.output_image(self.shown, index) else {
+            let wanted = self.target_for(&self.outputs[index], self.shown);
+            let Some(image) = self.output_image(wanted, index) else {
                 continue;
             };
             let Some(gpu) = &self.gpu else {
@@ -2043,11 +2610,66 @@ impl Running {
             };
             let output = &mut self.outputs[index];
             output.surface.set_images(gpu, image.clone(), image);
-            output.showing = Some(self.shown);
+            output.showing = Some(wanted);
             output.window().request_redraw();
         }
 
         self.prepare_nearby_slides();
+        self.update_props(now);
+    }
+
+    /// Props on screen (ADR-0069): each output fades each prop on or off
+    /// as it should show there (not while that display is black), once its
+    /// image is drawn at the output's size.
+    fn update_props(&mut self, now: Instant) {
+        for index in 0..self.outputs.len() {
+            let label = self.outputs[index].label.clone();
+            let size = self.outputs[index].surface.size();
+            let black = self.show.display_black(&label);
+            let mut changed = false;
+            for prop in self.props.iter() {
+                let wanted = prop.on(&label) && !black;
+                let drawn = self
+                    .prop_images
+                    .get(&(prop.id, size))
+                    .map(|(version, _)| *version);
+                if wanted
+                    && drawn != Some(prop.version)
+                    && self.pending_props.insert((prop.id, prop.version, size))
+                {
+                    self.prerenderer.request(prerender::Request {
+                        slides: Arc::from(vec![prop.design.slide.clone()]),
+                        slide_size: prop.design.slide_size,
+                        presentation_version: prop.version,
+                        slide_index: 0,
+                        screen: None,
+                        look: None,
+                        width: size.0,
+                        height: size.1,
+                        generation: self.generation,
+                        prop: Some(prop.id),
+                    });
+                }
+                // An older image shows until the new one is drawn.
+                let show = wanted && drawn.is_some();
+                let fades = &mut self.outputs[index].prop_fades;
+                let fade = match fades.iter().position(|fade| fade.id == prop.id) {
+                    Some(found) => &mut fades[found],
+                    None => {
+                        fades.push(crate::props::PropFade::new(prop.id, now));
+                        let last = fades.len() - 1;
+                        &mut fades[last]
+                    }
+                };
+                if fade.shown != show {
+                    fade.turn(show, prop.fade(), now);
+                    changed = true;
+                }
+            }
+            if changed {
+                self.outputs[index].window().request_redraw();
+            }
+        }
     }
 
     /// Every slide image worth having right now: the live, next and previous
@@ -2090,6 +2712,7 @@ impl Running {
                     width,
                     height,
                     generation: self.generation,
+                    prop: None,
                 });
             }
         }
@@ -2102,7 +2725,7 @@ impl Running {
             .outputs
             .iter()
             .find(|output| output.window().id() == window_id)
-            .map_or(1.0, |output| self.fade_amount(&output.label, now));
+            .map_or(1.0, |output| self.fade_amount(output, now));
         let Some(gpu) = &self.gpu else {
             return;
         };
@@ -2137,9 +2760,27 @@ impl Running {
             }
         }
 
+        // Props over the picture, at how far each has faded (ADR-0069).
+        let size = output.surface.size();
+        let mut props = Vec::new();
+        let mut props_fading = false;
+        for prop in self.props.iter() {
+            let Some(fade) = output.prop_fades.iter().find(|fade| fade.id == prop.id) else {
+                continue;
+            };
+            props_fading |= fade.fading(now);
+            let opacity = fade.opacity(now);
+            if opacity > 0.001
+                && let Some((version, view)) = self.prop_images.get(&(prop.id, size))
+            {
+                props.push(((prop.id, *version), view, opacity));
+            }
+        }
+        output.surface.set_props(gpu, &props);
+
         let outcome = output.surface.draw(gpu, amount);
         let finished = Instant::now();
-        let animating = amount < 1.0;
+        let animating = amount < 1.0 || props_fading;
         // A playing video draws frame after frame too: they count towards
         // the overlay's frames per second like a fade's.
         let moving = animating || output.composer.is_some();
@@ -2205,6 +2846,40 @@ impl Running {
 /// `macos::cover_display`. That is plain text, not a doc link, because the
 /// `macos` module only exists in macOS builds and the docs are also built
 /// on Linux.
+/// Where a live input's picture comes from (ADR-0076): `None` for a sound
+/// input, or before a source is chosen.
+fn live_picture(live: &model::LiveInputBox) -> Option<LivePicture> {
+    let source = live.source.as_ref()?;
+    match live.kind {
+        model::LiveKind::Video => Some(LivePicture::Camera(source.id.clone())),
+        model::LiveKind::Display => Some(LivePicture::Display {
+            label: source.id.clone(),
+            pointer: live.show_pointer,
+        }),
+        model::LiveKind::Audio | model::LiveKind::None => None,
+    }
+}
+
+/// How the system's capture source finds `display` (ADR-0076). Must be
+/// called on the main thread (macOS reads its screen list there).
+fn screen_of(display: &ConnectedDisplay, pointer: bool) -> Option<crate::live::Screen> {
+    let geometry = display.geometry();
+    #[cfg(target_os = "macos")]
+    let index = crate::macos::screen_index(&display.monitor)? as u64;
+    #[cfg(target_os = "windows")]
+    let index = {
+        use winit::platform::windows::MonitorHandleExtWindows;
+        display.monitor.hmonitor() as u64
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let index = 0;
+    Some(crate::live::Screen {
+        index,
+        rect: (geometry.x, geometry.y, geometry.width, geometry.height),
+        pointer,
+    })
+}
+
 fn output_window_attributes(monitor: &MonitorHandle) -> winit::window::WindowAttributes {
     // Hidden until it is in place, so it never flashes up somewhere else.
     let attributes = Window::default_attributes()
@@ -2498,6 +3173,7 @@ mod tests {
                 height: 2234,
                 refresh_hz: Some(120),
                 primary: true,
+                capture: None,
             },
             DisplaySummary {
                 label: "PJ".into(),
@@ -2505,6 +3181,7 @@ mod tests {
                 height: 768,
                 refresh_hz: Some(75),
                 primary: false,
+                capture: None,
             },
         ];
         let infos = display_infos(&connected, &assignments, &["Built-in"], &["PJ"]);

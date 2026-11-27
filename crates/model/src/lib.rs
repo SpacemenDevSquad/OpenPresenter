@@ -1109,6 +1109,9 @@ pub struct ImageBox {
     /// The element's class name, for macros (ADR-0035). Empty for none.
     #[serde(default)]
     pub class: String,
+    /// How much of each side is cut off (ADR-0077); none to start.
+    #[serde(default)]
+    pub crop: Crop,
     /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
     /// never played; the editor can't select or move it.
     #[serde(default)]
@@ -1136,6 +1139,7 @@ impl ImageBox {
             corner_radius: 0,
             class: String::new(),
             hidden: false,
+            crop: Crop::NONE,
         }
     }
 
@@ -1158,6 +1162,7 @@ impl ImageBox {
             corner_radius: 0,
             class: String::new(),
             hidden: false,
+            crop: Crop::NONE,
         }
     }
 }
@@ -1195,6 +1200,9 @@ pub enum Element {
     Audio(AudioBox),
     /// A triangle, star or heart (ADR-0061).
     Shape(Shape),
+    /// A live input (ADR-0073, ADR-0076): a camera, a sound input or a
+    /// display.
+    LiveInput(LiveInputBox),
 }
 
 /// A video file's name: a fingerprint of its bytes, as 32 hexadecimal
@@ -1266,6 +1274,9 @@ pub struct VideoBox {
     pub corner_radius: u32,
     /// The element's class name, for macros (ADR-0035). Empty for none.
     pub class: String,
+    /// How much of each side is cut off (ADR-0077); none to start.
+    #[serde(default)]
+    pub crop: Crop,
     /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
     /// never played; the editor can't select or move it.
     #[serde(default)]
@@ -1290,6 +1301,242 @@ pub struct VideoBox {
     /// 0 silent, 100 twice as loud.
     #[serde(default = "VideoBox::natural_volume")]
     pub volume: u32,
+}
+
+/// A camera, capture card, sound input or display, as the system names it
+/// (ADR-0073).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct InputDevice {
+    /// The system's own id for it, the same on every run: what finds it.
+    pub id: String,
+    /// What the user sees, such as "FaceTime HD Camera"; kept so the
+    /// editor can name it while it isn't plugged in.
+    pub name: String,
+}
+
+/// How much of a picture, video or live picture is cut off on each side
+/// (ADR-0077), in hundredths of a percent of its whole size: 1000 is 10%.
+/// The element's frame is what is left, so cropping shrinks the box and
+/// the picture stays where it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct Crop {
+    /// Cut off the left side.
+    pub left: u32,
+    /// Cut off the top.
+    pub top: u32,
+    /// Cut off the right side.
+    pub right: u32,
+    /// Cut off the bottom.
+    pub bottom: u32,
+}
+
+impl Crop {
+    /// Nothing cut off.
+    pub const NONE: Self = Self {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+
+    /// The whole size, in the crop's units (100%).
+    pub const WHOLE: u32 = 10_000;
+
+    /// At least this much of each direction stays (1%).
+    pub const LEAST_LEFT: u32 = 100;
+
+    /// True if nothing is cut off.
+    pub fn is_none(&self) -> bool {
+        *self == Self::NONE
+    }
+
+    /// This crop with at least [`Self::LEAST_LEFT`] left of each direction:
+    /// a side that would cut too much is cut less.
+    pub fn clamped(self) -> Self {
+        let most = Self::WHOLE - Self::LEAST_LEFT;
+        let left = self.left.min(most);
+        let top = self.top.min(most);
+        Self {
+            left,
+            top,
+            right: self.right.min(most - left),
+            bottom: self.bottom.min(most - top),
+        }
+    }
+
+    /// The part left, as fractions of the whole: left, top, right and
+    /// bottom cut off (0.0 to 1.0).
+    pub fn fractions(&self) -> [f32; 4] {
+        let whole = Self::WHOLE as f32;
+        [
+            self.left as f32 / whole,
+            self.top as f32 / whole,
+            self.right as f32 / whole,
+            self.bottom as f32 / whole,
+        ]
+    }
+
+    /// The whole picture's place for an element at `frame` cropped like
+    /// this: left, top, width, height, in the frame's units, upright (the
+    /// frame's turn applies to it too).
+    pub fn whole(&self, frame: Frame) -> [f64; 4] {
+        let [left, top, right, bottom] = self.fractions().map(f64::from);
+        let width = f64::from(frame.width) / (1.0 - left - right).max(0.01);
+        let height = f64::from(frame.height) / (1.0 - top - bottom).max(0.01);
+        [
+            f64::from(frame.x) - width * left,
+            f64::from(frame.y) - height * top,
+            width,
+            height,
+        ]
+    }
+
+    /// The frame an element at `frame`, cropped like this, has once it is
+    /// cropped like `new` instead: the picture stays where it is (also
+    /// when the element is turned), and only the box changes.
+    pub fn reframe(&self, frame: Frame, new: Crop) -> Frame {
+        let new = new.clamped();
+        let [_, _, whole_width, whole_height] = self.whole(frame);
+        let [old_left, old_top, old_right, old_bottom] = self.fractions().map(f64::from);
+        let [left, top, right, bottom] = new.fractions().map(f64::from);
+        let width = (whole_width * (1.0 - left - right)).round().max(1.0);
+        let height = (whole_height * (1.0 - top - bottom)).round().max(1.0);
+        // How far the box's center moves, in its own (unturned) directions.
+        let shift_x = whole_width * ((left - old_left) - (right - old_right)) / 2.0;
+        let shift_y = whole_height * ((top - old_top) - (bottom - old_bottom)) / 2.0;
+        let angle = f64::from(frame.rotation).to_radians();
+        let (sin, cos) = angle.sin_cos();
+        let center_x =
+            f64::from(frame.x) + f64::from(frame.width) / 2.0 + shift_x * cos - shift_y * sin;
+        let center_y =
+            f64::from(frame.y) + f64::from(frame.height) / 2.0 + shift_x * sin + shift_y * cos;
+        Frame {
+            x: (center_x - width / 2.0).round() as i32,
+            y: (center_y - height / 2.0).round() as i32,
+            width: width as u32,
+            height: height as u32,
+            rotation: frame.rotation,
+        }
+    }
+}
+
+/// A live input on a slide (ADR-0073, ADR-0076): a camera or capture card,
+/// a sound input, or a display of this computer. It starts with no type;
+/// the editor's CONFIG section chooses one. The output engine shows (or
+/// plays) it while its slide is live; the operator shows a placeholder, or
+/// for sound a small microphone icon only the operator sees. A source that
+/// isn't plugged in shows (or plays) nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct LiveInputBox {
+    /// Where the picture is; a sound's icon is at its corner, always
+    /// [`AudioBox::ICON_SIZE`] square.
+    pub frame: Frame,
+    /// What it takes in.
+    pub kind: LiveKind,
+    /// Which camera, sound input or display (`None` until one is chosen).
+    /// A display is named by its label, as the output engine gives it.
+    pub source: Option<InputDevice>,
+    /// How bright a picture shows, in percent: 50 as it comes in (like a
+    /// video's, ADR-0041).
+    pub brightness: u32,
+    /// How loud a sound plays, in percent: 50 as it comes in (ADR-0045).
+    pub volume: u32,
+    /// A display capture shows the mouse pointer.
+    pub show_pointer: bool,
+    /// Background color behind the picture.
+    pub fill: Color,
+    /// Outline width in slide pixels; 0 for no outline.
+    pub stroke_width: u32,
+    /// Outline pattern.
+    pub stroke_style: StrokeStyle,
+    /// Outline color.
+    pub stroke_color: Color,
+    /// Corner radius in slide pixels.
+    pub corner_radius: u32,
+    /// The element's class name, for macros (ADR-0035). Empty for none.
+    pub class: String,
+    /// How much of each side is cut off (ADR-0077); none to start.
+    #[serde(default)]
+    pub crop: Crop,
+    /// Hidden with the element list's eye (ADR-0063).
+    pub hidden: bool,
+}
+
+/// What a [`LiveInputBox`] takes in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum LiveKind {
+    /// Nothing chosen yet: it shows nothing on the outputs.
+    #[default]
+    None,
+    /// A camera or capture card's picture.
+    Video,
+    /// A sound input (a microphone, or a capture card's sound).
+    Audio,
+    /// A display of this computer.
+    Display,
+}
+
+impl LiveKind {
+    /// In the order of the editor's Input menu.
+    pub const ALL: [Self; 4] = [Self::None, Self::Video, Self::Audio, Self::Display];
+
+    /// Its place in [`Self::ALL`].
+    pub fn index(self) -> usize {
+        Self::ALL
+            .iter()
+            .position(|kind| *kind == self)
+            .unwrap_or_default()
+    }
+}
+
+impl LiveInputBox {
+    /// A live input with no type yet, 16:9, centered on a slide of `size`
+    /// and as large as fits in 60% of it, like a new video.
+    pub fn new_on(size: SlideSize) -> Self {
+        let picture = ImageBox::new_on(size, ImageId(String::new()), 16, 9);
+        Self {
+            frame: picture.frame,
+            kind: LiveKind::None,
+            source: None,
+            brightness: VideoBox::NATURAL_BRIGHTNESS,
+            volume: VideoBox::NATURAL_VOLUME,
+            show_pointer: false,
+            fill: Color::transparent(),
+            stroke_width: 0,
+            stroke_style: StrokeStyle::Solid,
+            stroke_color: Color::WHITE,
+            corner_radius: 0,
+            class: String::new(),
+            hidden: false,
+            crop: Crop::NONE,
+        }
+    }
+
+    /// True for a picture: a camera or a display.
+    pub fn is_picture(&self) -> bool {
+        matches!(self.kind, LiveKind::Video | LiveKind::Display)
+    }
+
+    /// Where its icon is drawn when it takes in sound: at `frame`'s corner,
+    /// [`AudioBox::ICON_SIZE`] square, like a sound's.
+    pub fn icon_frame(&self) -> Frame {
+        Frame {
+            width: AudioBox::ICON_SIZE,
+            height: AudioBox::ICON_SIZE,
+            rotation: 0,
+            ..self.frame
+        }
+    }
+
+    /// How much its sound is multiplied by: 1.0 at 50%.
+    pub fn volume_factor(&self) -> f64 {
+        f64::from(self.volume.min(100)) / f64::from(VideoBox::NATURAL_VOLUME)
+    }
+
+    /// How much its colors are multiplied by: 1.0 at 50%.
+    pub fn brightness_factor(&self) -> f32 {
+        self.brightness.min(100) as f32 / VideoBox::NATURAL_BRIGHTNESS as f32
+    }
 }
 
 /// A sound on a slide (ADR-0055). It plays (through Settings → Audio →
@@ -1484,6 +1731,7 @@ impl VideoBox {
             skips: Vec::new(),
             volume: Self::NATURAL_VOLUME,
             hidden: false,
+            crop: Crop::NONE,
         }
     }
 
@@ -1504,6 +1752,7 @@ impl Element {
             Self::Audio(audio) => &audio.frame,
             Self::Ellipse(ellipse) => &ellipse.frame,
             Self::Shape(shape) => &shape.frame,
+            Self::LiveInput(live) => &live.frame,
         }
     }
 
@@ -1517,6 +1766,7 @@ impl Element {
             Self::Audio(audio) => &mut audio.frame,
             Self::Ellipse(ellipse) => &mut ellipse.frame,
             Self::Shape(shape) => &mut shape.frame,
+            Self::LiveInput(live) => &mut live.frame,
         }
     }
 
@@ -1559,6 +1809,13 @@ impl Element {
                 stroke_style: video.stroke_style,
                 stroke_color: video.stroke_color,
                 corner_radius: video.corner_radius,
+            },
+            Self::LiveInput(live) => Outline {
+                fill: live.fill,
+                stroke_width: live.stroke_width,
+                stroke_style: live.stroke_style,
+                stroke_color: live.stroke_color,
+                corner_radius: live.corner_radius,
             },
             Self::Ellipse(ellipse) => Outline {
                 fill: ellipse.fill,
@@ -1614,6 +1871,13 @@ impl Element {
                 video.stroke_style = stroke_style;
                 video.stroke_color = stroke_color;
                 video.corner_radius = corner_radius;
+            }
+            Self::LiveInput(live) => {
+                live.fill = fill;
+                live.stroke_width = stroke_width;
+                live.stroke_style = stroke_style;
+                live.stroke_color = stroke_color;
+                live.corner_radius = corner_radius;
             }
             Self::Audio(_) => {}
             // An ellipse has no corners.
@@ -1674,6 +1938,12 @@ impl Element {
                 corner_radius: by(video.corner_radius),
                 ..video.clone()
             }),
+            Self::LiveInput(live) => Self::LiveInput(LiveInputBox {
+                frame: live.frame.scaled(scale_x, scale_y),
+                stroke_width: by(live.stroke_width),
+                corner_radius: by(live.corner_radius),
+                ..live.clone()
+            }),
             Self::Ellipse(ellipse) => Self::Ellipse(Ellipse {
                 frame: ellipse.frame.scaled(scale_x, scale_y),
                 stroke_width: by(ellipse.stroke_width),
@@ -1710,6 +1980,7 @@ impl Element {
             Self::Shape(shape) => shape.hidden,
             Self::Video(video) => video.hidden,
             Self::Audio(audio) => audio.hidden,
+            Self::LiveInput(live) => live.hidden,
         }
     }
 
@@ -1723,6 +1994,56 @@ impl Element {
             Self::Shape(shape) => shape.hidden = hidden,
             Self::Video(video) => video.hidden = hidden,
             Self::Audio(audio) => audio.hidden = hidden,
+            Self::LiveInput(live) => live.hidden = hidden,
+        }
+    }
+
+    /// How it is cropped, if it can be (ADR-0077): pictures, videos and
+    /// live pictures.
+    pub fn crop(&self) -> Option<Crop> {
+        match self {
+            Self::Image(image) => Some(image.crop),
+            Self::Video(video) => Some(video.crop),
+            Self::LiveInput(live) if live.is_picture() => Some(live.crop),
+            _ => None,
+        }
+    }
+
+    /// Crops it like `crop` (nothing for elements that can't be): its box
+    /// shrinks or grows, the picture staying where it is.
+    pub fn set_crop(&mut self, crop: Crop) {
+        let crop = crop.clamped();
+        let Some(old) = self.crop() else {
+            return;
+        };
+        let frame = old.reframe(*self.frame(), crop);
+        *self.frame_mut() = frame;
+        match self {
+            Self::Image(image) => image.crop = crop,
+            Self::Video(video) => video.crop = crop,
+            Self::LiveInput(live) => live.crop = crop,
+            _ => {}
+        }
+    }
+
+    /// True for an element shown as a fixed-size icon only the operator
+    /// sees: a sound (ADR-0055) or a live sound input (ADR-0076). It can be
+    /// moved, but not resized or turned.
+    pub fn is_icon(&self) -> bool {
+        match self {
+            Self::Audio(_) => true,
+            Self::LiveInput(live) => live.kind == LiveKind::Audio,
+            _ => false,
+        }
+    }
+
+    /// Where the element shows in the editor: its frame, or an icon's
+    /// fixed-size square at its corner.
+    pub fn shown_frame(&self) -> Frame {
+        match self {
+            Self::Audio(audio) => audio.icon_frame(),
+            Self::LiveInput(live) if live.kind == LiveKind::Audio => live.icon_frame(),
+            _ => *self.frame(),
         }
     }
 
@@ -1736,6 +2057,7 @@ impl Element {
             Self::Shape(shape) => &shape.class,
             Self::Video(video) => &video.class,
             Self::Audio(audio) => &audio.class,
+            Self::LiveInput(live) => &live.class,
         }
     }
 
@@ -1749,6 +2071,7 @@ impl Element {
             Self::Shape(shape) => shape.class = class,
             Self::Video(video) => video.class = class,
             Self::Audio(audio) => audio.class = class,
+            Self::LiveInput(live) => live.class = class,
         }
     }
 
@@ -1761,7 +2084,8 @@ impl Element {
             | Self::Ellipse(_)
             | Self::Shape(_)
             | Self::Video(_)
-            | Self::Audio(_) => None,
+            | Self::Audio(_)
+            | Self::LiveInput(_) => None,
         }
     }
 
@@ -1965,7 +2289,8 @@ impl Slide {
             | Element::Ellipse(_)
             | Element::Shape(_)
             | Element::Video(_)
-            | Element::Audio(_) => None,
+            | Element::Audio(_)
+            | Element::LiveInput(_) => None,
         })
     }
 
@@ -2197,13 +2522,87 @@ pub struct Design {
     pub slide: Slide,
     /// On a screen (ADR-0035): the live slide isn't shown on displays
     /// using it, only the screen's own elements (on black), such as the
-    /// lyrics alone for a band's confidence monitor.
+    /// lyrics alone for a band's confidence monitor. Only the kinds of the
+    /// slide's elements in [`hidden_kinds`](Self::hidden_kinds) are left
+    /// out (ADR-0072).
     #[serde(default)]
     pub hide_slide: bool,
+    /// On a screen with [`hide_slide`](Self::hide_slide): which kinds of
+    /// the live slide's elements are left out (all, unless changed).
+    #[serde(default)]
+    pub hidden_kinds: HiddenKinds,
     /// On a screen (ADR-0036): displays using it fade this long (in
     /// milliseconds) instead of the deck's fade time. `None`: the deck's.
+    /// On a prop (ADR-0069): how long it takes to fade on and off a
+    /// display. `None`: [`PROP_FADE_MS`].
     #[serde(default)]
     pub fade_ms: Option<u32>,
+}
+
+/// How long a prop takes to fade on and off a display unless it says
+/// otherwise (ADR-0069), in milliseconds.
+pub const PROP_FADE_MS: u32 = 500;
+
+/// Which kinds of the live slide's elements a screen with Hide slide
+/// content leaves out (ADR-0072). Sounds aren't drawn anyway.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct HiddenKinds {
+    /// Text boxes.
+    pub text: bool,
+    /// Rectangles, circles, triangles, stars and hearts.
+    pub shapes: bool,
+    /// Pictures.
+    pub images: bool,
+    /// Videos.
+    pub videos: bool,
+}
+
+impl Default for HiddenKinds {
+    /// Everything left out, as Hide slide content did before.
+    fn default() -> Self {
+        Self::ALL
+    }
+}
+
+impl HiddenKinds {
+    /// Every kind left out.
+    pub const ALL: Self = Self {
+        text: true,
+        shapes: true,
+        images: true,
+        videos: true,
+    };
+
+    /// Whether `element` is left out.
+    pub fn hides(&self, element: &Element) -> bool {
+        match element {
+            Element::Text(_) => self.text,
+            Element::Rectangle(_) | Element::Ellipse(_) | Element::Shape(_) => self.shapes,
+            Element::Image(_) => self.images,
+            Element::Video(_) => self.videos,
+            Element::LiveInput(live) => live.kind != LiveKind::Audio && self.videos,
+            Element::Audio(_) => false,
+        }
+    }
+
+    /// As a number for storing: one bit each for text, shapes, images and
+    /// videos.
+    pub fn bits(&self) -> u8 {
+        u8::from(self.text)
+            | u8::from(self.shapes) << 1
+            | u8::from(self.images) << 2
+            | u8::from(self.videos) << 3
+    }
+
+    /// From [`HiddenKinds::bits`].
+    pub fn from_bits(bits: u8) -> Self {
+        Self {
+            text: bits & 1 != 0,
+            shapes: bits & 2 != 0,
+            images: bits & 4 != 0,
+            videos: bits & 8 != 0,
+        }
+    }
 }
 
 impl Design {
@@ -2271,20 +2670,28 @@ impl Design {
             slide_size: SlideSize::default(),
             slide: Slide::default(),
             hide_slide: false,
+            hidden_kinds: HiddenKinds::default(),
             fade_ms: None,
         }
     }
 
     /// What a display using this screen shows while slide `index` of
     /// `slides` is live, for slides of `size` (ADR-0035): the live slide
-    /// (unless [`hide_slide`](Self::hide_slide)), with the screen's
+    /// (with [`hide_slide`](Self::hide_slide), without the kinds of
+    /// elements it hides), with the screen's
     /// elements on top, scaled to `size`. A text box with a
     /// [`TextSource`] shows that slide's text in its own style (empty if
     /// there is no such slide).
     pub fn screen_view(&self, slides: &[Slide], index: usize, size: SlideSize) -> Slide {
         let mut view = match slides.get(index) {
-            Some(live) if !self.hide_slide => live.clone(),
-            _ => Slide::default(),
+            Some(live) if self.hide_slide => {
+                let mut kept = live.clone();
+                kept.elements
+                    .retain(|element| !self.hidden_kinds.hides(element));
+                kept
+            }
+            Some(live) => live.clone(),
+            None => Slide::default(),
         };
         let screen = if self.slide_size == size {
             self.slide.clone()
@@ -2373,6 +2780,428 @@ pub struct Library {
     pub categories: Vec<String>,
     /// Every deck.
     pub decks: Vec<LibraryDeck>,
+}
+
+/// A macro (Phase 11, ADR-0064, ADR-0065): blocks snapped together into
+/// stacks on the Macros tab's canvas, as in Scratch. The blocks don't run
+/// yet; they are kept as built.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Macro {
+    /// Its name in the macro list.
+    pub name: String,
+    /// Its stacks of blocks, in the order they were placed.
+    pub stacks: Vec<BlockStack>,
+    /// The symbol shown with its name, to find it quickly (ADR-0067).
+    #[serde(default)]
+    pub symbol: MacroSymbol,
+    /// Pinned: shown in the Show tab's Macros area (ADR-0067).
+    #[serde(default)]
+    pub pinned: bool,
+    /// The key that runs it, even while another app is in front
+    /// (ADR-0074), as the `global-hotkey` crate writes it: modifiers, then
+    /// a W3C key code, such as `control+alt+Digit1` or `F5`. `None` for
+    /// none.
+    #[serde(default)]
+    pub hotkey: Option<String>,
+}
+
+/// The symbols a macro can have (ADR-0067): simple line icons the
+/// operator draws the same on every computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[allow(missing_docs)] // Each is named after what it shows.
+pub enum MacroSymbol {
+    Play,
+    Pause,
+    Stop,
+    Next,
+    Back,
+    Music,
+    Microphone,
+    Speaker,
+    Mute,
+    Light,
+    #[default]
+    Star,
+    Heart,
+    Cross,
+    Book,
+    Clock,
+    Bell,
+    Megaphone,
+    Camera,
+    Video,
+    Picture,
+    Sun,
+    Moon,
+    Flag,
+    Lightning,
+}
+
+impl MacroSymbol {
+    /// Every symbol, in the order the symbol picker shows them.
+    pub const ALL: [MacroSymbol; 24] = [
+        MacroSymbol::Play,
+        MacroSymbol::Pause,
+        MacroSymbol::Stop,
+        MacroSymbol::Next,
+        MacroSymbol::Back,
+        MacroSymbol::Music,
+        MacroSymbol::Microphone,
+        MacroSymbol::Speaker,
+        MacroSymbol::Mute,
+        MacroSymbol::Light,
+        MacroSymbol::Star,
+        MacroSymbol::Heart,
+        MacroSymbol::Cross,
+        MacroSymbol::Book,
+        MacroSymbol::Clock,
+        MacroSymbol::Bell,
+        MacroSymbol::Megaphone,
+        MacroSymbol::Camera,
+        MacroSymbol::Video,
+        MacroSymbol::Picture,
+        MacroSymbol::Sun,
+        MacroSymbol::Moon,
+        MacroSymbol::Flag,
+        MacroSymbol::Lightning,
+    ];
+
+    /// Its place in [`MacroSymbol::ALL`].
+    pub fn index(self) -> usize {
+        Self::ALL
+            .iter()
+            .position(|symbol| *symbol == self)
+            .unwrap_or_default()
+    }
+
+    /// The symbol at `index` of [`MacroSymbol::ALL`] (the default one if
+    /// there is none).
+    pub fn from_index(index: usize) -> Self {
+        Self::ALL.get(index).copied().unwrap_or_default()
+    }
+}
+
+/// A column of blocks on the Macros canvas: each block's top sits on the
+/// one above. `x` and `y` are its top-left corner, in canvas units.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockStack {
+    /// Left edge.
+    pub x: i32,
+    /// Top edge.
+    pub y: i32,
+    /// Its blocks, top to bottom.
+    pub blocks: Vec<Block>,
+}
+
+/// A macro block (ADR-0068): what a macro does, step by step.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Block {
+    /// "When this macro runs": starts a macro (a hat block, always on
+    /// top). Each stack under one runs when the macro runs.
+    WhenMacroRuns,
+    /// "forward X slides": moves the live slide on `slides` times, as the
+    /// → key does.
+    Forward {
+        /// How many slides (at least 1).
+        slides: u32,
+    },
+    /// "back X slides": moves the live slide back `slides` times.
+    Back {
+        /// How many slides (at least 1).
+        slides: u32,
+    },
+    /// "black screen on display X": blacks out one display.
+    BlackDisplay {
+        /// The display's label (as Settings → Displays lists it); empty
+        /// until one is chosen.
+        display: String,
+    },
+    /// "black screen": blacks out every display.
+    Black,
+    /// "clear screen on display X": brings one display back from black.
+    ClearDisplay {
+        /// The display's label; empty until one is chosen.
+        display: String,
+    },
+    /// "clear screen": brings every display back from black.
+    Clear,
+    /// "Wait X seconds": waits before the next block.
+    Wait {
+        /// How long, in tenths of a second (1 to 36000).
+        tenths: u32,
+    },
+    /// "repeat X times": runs the blocks inside it `times` times, then
+    /// carries on.
+    Repeat {
+        /// How many times (at least 1).
+        times: u32,
+        /// The blocks inside, top to bottom.
+        body: Vec<Block>,
+    },
+    /// "end macro" (ADR-0069): stops this run of the macro at once, every
+    /// one of its stacks.
+    EndMacro,
+    /// "start macro X": starts another macro (by its id in the library),
+    /// which runs on its own; this one carries on at once.
+    StartMacro {
+        /// Which macro; `None` until one is chosen.
+        macro_id: Option<i64>,
+    },
+    /// "start macro X and wait for finish": starts another macro and
+    /// carries on when it is done.
+    StartMacroAndWait {
+        /// Which macro; `None` until one is chosen.
+        macro_id: Option<i64>,
+    },
+    /// "overlay prop X on display X": lays a prop over one display.
+    ShowPropOn {
+        /// Which prop (its id in the library); `None` until chosen.
+        prop: Option<i64>,
+        /// The display's label; empty until chosen.
+        display: String,
+    },
+    /// "overlay prop X": lays a prop over every display.
+    ShowProp {
+        /// Which prop; `None` until chosen.
+        prop: Option<i64>,
+    },
+    /// "remove prop X from display X": takes a prop off one display.
+    HidePropFrom {
+        /// Which prop; `None` until chosen.
+        prop: Option<i64>,
+        /// The display's label; empty until chosen.
+        display: String,
+    },
+    /// "remove prop X": takes a prop off every display.
+    HideProp {
+        /// Which prop; `None` until chosen.
+        prop: Option<i64>,
+    },
+    /// "remove all props": takes every prop off every display.
+    HideAllProps,
+    /// "forward X decks" (ADR-0070): goes to the first slide of the deck
+    /// `decks` decks on from the live one in the playlist.
+    ForwardDecks {
+        /// How many decks (at least 1).
+        decks: u32,
+    },
+    /// "back X decks": goes to the first slide of the deck `decks` decks
+    /// before the live one.
+    BackDecks {
+        /// How many decks (at least 1).
+        decks: u32,
+    },
+    /// "set display X to screen X": gives a display a screen, as Settings →
+    /// Displays does (remembered).
+    SetScreen {
+        /// The display's label; empty until chosen.
+        display: String,
+        /// The screen; `None` until chosen.
+        screen: Option<ScreenChoice>,
+    },
+    /// "set class X text boxes to Y": screens' text boxes of class `class`
+    /// show `text` (until the output engine restarts).
+    SetClassText {
+        /// The class name.
+        class: String,
+        /// What they show: text, a timer, or both joined (ADR-0082).
+        text: TextValue,
+    },
+    /// "hide class X elements": hides screens' elements of class `class`
+    /// (until the output engine restarts).
+    HideClass {
+        /// The class name.
+        class: String,
+    },
+    /// "show class X elements": shows them again.
+    ShowClass {
+        /// The class name.
+        class: String,
+    },
+    /// A variable on its own on the canvas (ADR-0071): a display, prop or
+    /// screen, waiting to be dropped into a block. It doesn't run.
+    Variable(Variable),
+    /// "X is Y" (or "is not") on its own on the canvas, waiting to be
+    /// dropped into an "if". It doesn't run.
+    Compare(Condition),
+    /// "if (condition) then": runs the blocks inside it when the condition
+    /// holds (an empty condition doesn't).
+    If {
+        /// The condition; `None` until one is dropped in.
+        condition: Option<Condition>,
+        /// The blocks inside, top to bottom.
+        body: Vec<Block>,
+    },
+    /// "if (condition) then … else …": runs one stack of blocks or the
+    /// other.
+    IfElse {
+        /// The condition; `None` until one is dropped in.
+        condition: Option<Condition>,
+        /// The blocks run when it holds.
+        body: Vec<Block>,
+        /// The blocks run when it doesn't.
+        else_body: Vec<Block>,
+    },
+    /// "set audio output volume to X %" (ADR-0081): Settings → Audio →
+    /// Audio Output's volume, kept.
+    SetOutputVolume {
+        /// From 0 to 100 (normal).
+        percent: u32,
+    },
+    /// "set monitoring volume to X %": Audio Monitoring's volume, kept.
+    SetMonitorVolume {
+        /// From 0 to 100 (normal).
+        percent: u32,
+    },
+    /// "set this slide's volume to X %": the live slide's sound (videos,
+    /// sounds, live sound inputs) until another slide goes live.
+    SetSlideVolume {
+        /// From 0 to 100 (normal).
+        percent: u32,
+    },
+    /// "create timer NAME (NAME)" (ADR-0082): names a timer of this macro.
+    /// It does nothing when the macro runs; its timer's block is dragged
+    /// out of it.
+    CreateTimer {
+        /// The timer's name.
+        name: String,
+    },
+    /// A timer (round), by name, before it is dropped into a block.
+    TimerName {
+        /// The timer's name.
+        name: String,
+    },
+    /// "join A B" (round): two texts (or timers) one after the other,
+    /// before it is dropped into a block.
+    Join {
+        /// The first part.
+        left: TextValue,
+        /// The second part.
+        right: TextValue,
+    },
+    /// "T count down for LENGTH" or "T count down until TIME", and with
+    /// `keep_going`, "… and keep going" (past zero, as overtime).
+    CountDown {
+        /// The timer; `None` until one is dropped in.
+        timer: Option<String>,
+        /// As typed: a length ("1:00:00", "5:00", or minutes), or with
+        /// `until` a time of day ("11:00 AM", "23:00").
+        time: String,
+        /// Counts down to a time of day, not for a length.
+        until: bool,
+        /// Keeps going past zero.
+        keep_going: bool,
+    },
+    /// "stop timer T": back to the start, not counting.
+    StopTimer {
+        /// The timer.
+        timer: Option<String>,
+    },
+    /// "pause timer T".
+    PauseTimer {
+        /// The timer.
+        timer: Option<String>,
+    },
+    /// "resume timer T".
+    ResumeTimer {
+        /// The timer.
+        timer: Option<String>,
+    },
+    /// "add LENGTH to timer T" (a negative length takes time off).
+    AddTime {
+        /// As typed, like a countdown's length ("5:00", "-1:00").
+        time: String,
+        /// The timer.
+        timer: Option<String>,
+    },
+    /// "When timer T ends" (a hat block): starts the stack under it when
+    /// the timer reaches zero.
+    WhenTimerEnds {
+        /// The timer.
+        timer: Option<String>,
+    },
+    /// "timer T is done" or "timer T is running" (pointed), before it is
+    /// dropped into an "if".
+    TimerCheck(TimerCondition),
+}
+
+/// What a text place of a macro block holds (ADR-0082): typed text, a
+/// timer (its time, as it counts), or two of these joined. Typed text is
+/// kept as a plain string, as text was before timers.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum TextValue {
+    /// Typed text.
+    Text(String),
+    /// A timer, by name.
+    Timer {
+        /// The timer's name.
+        timer: String,
+    },
+    /// Two parts, one after the other.
+    Join {
+        /// The two parts.
+        join: Box<(TextValue, TextValue)>,
+    },
+}
+
+impl From<&str> for TextValue {
+    fn from(text: &str) -> Self {
+        Self::Text(text.into())
+    }
+}
+
+impl Default for TextValue {
+    fn default() -> Self {
+        Self::Text(String::new())
+    }
+}
+
+/// "timer T is done" or "timer T is running" (ADR-0082).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct TimerCondition {
+    /// The timer; `None` until one is dropped in.
+    pub timer: Option<String>,
+    /// "is running" (counting, not paused); otherwise "is done" (it
+    /// reached zero).
+    pub running: bool,
+}
+
+/// A variable (ADR-0071): a display, prop or screen, chosen from a menu.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Variable {
+    /// A display, by label (empty: none chosen).
+    Display(String),
+    /// A prop, by id (`None`: none chosen).
+    Prop(Option<i64>),
+    /// A screen (`None`: none chosen).
+    Screen(Option<ScreenChoice>),
+}
+
+/// "X is Y" or "X is not Y" (ADR-0071): what it means depends on what X
+/// and Y are (a prop on a display: "is currently overlaying"; a display
+/// and a screen: "is set to"; two of a kind: the same one).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Condition {
+    /// The left side; `None` until a variable is dropped in.
+    pub left: Option<Variable>,
+    /// The right side.
+    pub right: Option<Variable>,
+    /// "is not".
+    pub negated: bool,
+    /// A timer check in place of "is" (ADR-0082): then the sides are
+    /// unused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timer: Option<TimerCondition>,
+}
+
+/// A screen a display can be given (ADR-0070).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ScreenChoice {
+    /// The default look (no screen).
+    Default,
+    /// A screen, by its id in the library.
+    Screen(i64),
 }
 
 /// The title for a duplicate of `title`: `Title [1]`, or the next number
@@ -2549,6 +3378,15 @@ mod tests {
         let mut accented = TextBox::filling(size, "é");
         assert_eq!(accented.split_off(1).text, "é");
         assert_eq!(accented.text, "");
+    }
+
+    #[test]
+    fn every_macro_symbol_has_its_own_number() {
+        for (index, symbol) in MacroSymbol::ALL.into_iter().enumerate() {
+            assert_eq!(symbol.index(), index);
+            assert_eq!(MacroSymbol::from_index(index), symbol);
+        }
+        assert_eq!(MacroSymbol::from_index(999), MacroSymbol::default());
     }
 
     #[test]
@@ -2742,6 +3580,22 @@ mod tests {
             view.text_boxes()
                 .all(|text_box| text_box.text_source.is_none())
         );
+        // Only some kinds hidden (ADR-0072): the slide's text stays.
+        screen.hidden_kinds = HiddenKinds {
+            text: false,
+            ..HiddenKinds::ALL
+        };
+        let view = screen.screen_view(&slides, 0, size);
+        let texts: Vec<&str> = view
+            .text_boxes()
+            .map(|text_box| text_box.text.as_str())
+            .collect();
+        assert_eq!(texts, ["One\nlines", "", "One\nlines", "Two"]);
+        assert_eq!(
+            HiddenKinds::from_bits(HiddenKinds::ALL.bits()),
+            HiddenKinds::ALL
+        );
+        assert_eq!(HiddenKinds::from_bits(0b1010).bits(), 0b1010);
     }
 
     #[test]
@@ -3362,5 +4216,158 @@ mod tests {
             },
         ];
         assert_eq!(images_used(&slides), [ImageId::of(b"a"), ImageId::of(b"b")]);
+    }
+
+    #[test]
+    fn live_input_counts_as_a_video_and_scales_like_one() {
+        let size = SlideSize::STANDARD;
+        let mut live = LiveInputBox::new_on(size);
+        live.stroke_width = 10;
+        live.kind = LiveKind::Video;
+        let element = Element::LiveInput(live.clone());
+        assert!(HiddenKinds::ALL.hides(&element));
+        assert!(!element.is_icon());
+        live.kind = LiveKind::Audio;
+        let sound = Element::LiveInput(live.clone());
+        assert!(!HiddenKinds::ALL.hides(&sound), "sound isn't drawn");
+        assert!(sound.is_icon());
+        assert_eq!(sound.shown_frame().width, AudioBox::ICON_SIZE);
+        live.kind = LiveKind::Video;
+        assert!(
+            !HiddenKinds {
+                videos: false,
+                ..HiddenKinds::ALL
+            }
+            .hides(&element)
+        );
+        let scaled = element.scaled(0.5, 0.5, 0.5);
+        assert_eq!(scaled.frame().width, live.frame.width / 2);
+        assert_eq!(scaled.outline().stroke_width, 5);
+        assert_eq!(live.volume_factor(), 1.0, "50% is as it comes in");
+        assert!(element.media().is_none(), "nothing stored to carry");
+    }
+
+    #[test]
+    fn cropping_shrinks_the_box_and_the_picture_stays() {
+        let frame = Frame {
+            x: 100,
+            y: 50,
+            width: 1000,
+            height: 500,
+            rotation: 0,
+        };
+        // A tenth off the left and a fifth off the bottom.
+        let crop = Crop {
+            left: 1000,
+            bottom: 2000,
+            ..Crop::NONE
+        };
+        let cropped = Crop::NONE.reframe(frame, crop);
+        assert_eq!(
+            cropped,
+            Frame {
+                x: 200,
+                y: 50,
+                width: 900,
+                height: 400,
+                rotation: 0
+            }
+        );
+        // The whole picture is where it was.
+        assert_eq!(
+            crop.whole(cropped).map(f64::round),
+            [100.0, 50.0, 1000.0, 500.0]
+        );
+        // Taking the crop off gives the box back.
+        assert_eq!(crop.reframe(cropped, Crop::NONE), frame);
+    }
+
+    #[test]
+    fn a_turned_picture_stays_put_while_cropped() {
+        let frame = Frame {
+            x: 0,
+            y: 0,
+            width: 1000,
+            height: 1000,
+            rotation: 90,
+        };
+        // Cutting the left half of a picture turned a quarter clockwise:
+        // its left is now at the top, so the box's center moves down.
+        let cropped = Crop::NONE.reframe(
+            frame,
+            Crop {
+                left: 5000,
+                ..Crop::NONE
+            },
+        );
+        assert_eq!((cropped.width, cropped.height), (500, 1000));
+        let center = (
+            cropped.x + cropped.width as i32 / 2,
+            cropped.y + cropped.height as i32 / 2,
+        );
+        assert_eq!(center, (500, 750));
+    }
+
+    #[test]
+    fn at_least_a_little_is_left_after_cropping() {
+        let crop = Crop {
+            left: 8000,
+            right: 8000,
+            top: 20_000,
+            bottom: 0,
+        }
+        .clamped();
+        assert_eq!(crop.left + crop.right, Crop::WHOLE - Crop::LEAST_LEFT);
+        assert_eq!(crop.top, Crop::WHOLE - Crop::LEAST_LEFT);
+        let mut element = Element::Image(ImageBox::new_on(
+            SlideSize::STANDARD,
+            ImageId(String::new()),
+            16,
+            9,
+        ));
+        element.set_crop(Crop {
+            top: 5000,
+            ..Crop::NONE
+        });
+        assert_eq!(element.crop().map(|crop| crop.top), Some(5000));
+        assert!(
+            Element::Text(TextBox::filling(SlideSize::STANDARD, ""))
+                .crop()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn class_text_reads_old_plain_text_and_keeps_timers_and_joins() {
+        let old: Block =
+            serde_json::from_str(r#"{"SetClassText":{"class":"title","text":"Welcome"}}"#)
+                .expect("plain text, as saved before timers");
+        assert_eq!(
+            old,
+            Block::SetClassText {
+                class: "title".into(),
+                text: TextValue::Text("Welcome".into())
+            }
+        );
+        let joined = Block::SetClassText {
+            class: "clock".into(),
+            text: TextValue::Join {
+                join: Box::new((
+                    TextValue::Text("Starts in ".into()),
+                    TextValue::Timer {
+                        timer: "service".into(),
+                    },
+                )),
+            },
+        };
+        let saved = serde_json::to_string(&joined).expect("saves");
+        assert_eq!(
+            serde_json::from_str::<Block>(&saved).expect("reads"),
+            joined
+        );
+        // An "is" condition saved before timers reads with no timer check.
+        let condition: Condition =
+            serde_json::from_str(r#"{"left":null,"right":null,"negated":false}"#).expect("reads");
+        assert!(condition.timer.is_none());
     }
 }

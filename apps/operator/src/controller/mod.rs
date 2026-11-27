@@ -10,7 +10,9 @@
 //! file.
 
 mod audio;
+mod commands;
 mod deck_defaults;
+mod display_names;
 mod dropped;
 mod editor;
 mod history;
@@ -22,6 +24,7 @@ pub use editor::{ColorTarget, Reorder};
 pub use playlist::SlideAction;
 mod designs;
 mod library;
+mod macros;
 mod playback;
 mod playlist;
 mod powerpoint;
@@ -66,6 +69,9 @@ pub struct Controller {
     unsaved: bool,
     live: LiveState,
     displays: Vec<DisplayInfo>,
+    /// The names the user gave displays, by label, as read (`None`: no
+    /// name).
+    display_names: std::cell::RefCell<std::collections::HashMap<String, Option<String>>>,
     /// The display shown in the sidebar preview.
     preview_display: Option<String>,
     preview_serial: u64,
@@ -109,6 +115,13 @@ pub struct Controller {
     autosaving: bool,
     /// The Reflow tab (ADR-0059).
     reflow: reflow::ReflowState,
+    /// The props on screen, as the output engine reports them (ADR-0071).
+    props_on_screen: Vec<protocol::PropShown>,
+    /// The Macros tab's block canvas (ADR-0064).
+    macros: macros::MacrosState,
+    /// Each command's chosen key (ADR-0075), in the order of
+    /// `crate::commands::COMMANDS`.
+    command_choices: Vec<crate::commands::Choice>,
     /// Settings → Audio's dropdowns as last shown (ADR-0046).
     audio_choices: audio::AudioChoices,
     /// The open Playback window (ADR-0042).
@@ -167,7 +180,7 @@ impl Controller {
         previews: Previews,
         file_to_open: Option<PathBuf>,
     ) -> Self {
-        let controller = Self {
+        let mut controller = Self {
             ui: ui.as_weak(),
             link,
             previews,
@@ -177,6 +190,7 @@ impl Controller {
             unsaved: false,
             live: LiveState::default(),
             displays: Vec::new(),
+            display_names: Default::default(),
             preview_display: None,
             preview_serial: 0,
             connected_before: false,
@@ -204,6 +218,9 @@ impl Controller {
             playback: None,
             audio_choices: audio::AudioChoices::default(),
             reflow: reflow::ReflowState::default(),
+            props_on_screen: Vec::new(),
+            macros: macros::MacrosState::default(),
+            command_choices: Vec::new(),
             autosave_timer: slint::Timer::default(),
             autosaving: false,
             playback_serial: 0,
@@ -226,6 +243,10 @@ impl Controller {
         controller.attach_designs();
         controller.restart_autosave();
         controller.show_recent_files();
+        // The Show tab shows the pinned macros (ADR-0067).
+        controller.load_macros();
+        // The command keys, before any key is pressed (ADR-0075).
+        controller.load_commands();
         controller
     }
 
@@ -259,13 +280,18 @@ impl Controller {
             LinkEvent::Event(Event::DisplaysChanged { displays }) => {
                 self.displays = displays;
                 self.show_displays();
+                // A display capture's Display menu lists them (ADR-0076).
+                self.show_live_section();
             }
+            // Which props are on screen, for macros' conditions (ADR-0071).
+            LinkEvent::Event(Event::PropsChanged { props }) => self.props_on_screen = props,
         }
     }
 
     fn welcome(&mut self, state: OutputState) {
         self.set_connection(ConnectionState::Connected, "");
         self.displays = state.displays;
+        self.props_on_screen = state.props;
         self.show_displays();
 
         let first_connection = !self.connected_before;
@@ -469,7 +495,7 @@ impl Controller {
             Some((label, started)) => {
                 let left =
                     protocol::DISPLAY_TRIAL_SECONDS.saturating_sub(started.elapsed().as_secs());
-                ui.set_trial_display(label.clone().into());
+                ui.set_trial_display(self.display_name(label).into());
                 ui.set_trial_seconds_left(left as i32);
             }
             None => {
@@ -828,6 +854,10 @@ impl Controller {
             self.sprite_drawn(drag, index, &drawn.image);
             return;
         }
+        if let Purpose::CropWhole { serial } = drawn.purpose {
+            self.crop_whole_drawn(serial, &drawn.image);
+            return;
+        }
         if let Purpose::ImportPreview { serial } = drawn.purpose {
             self.theme_preview_drawn(serial, &drawn.image);
             return;
@@ -862,6 +892,7 @@ impl Controller {
             }
             Purpose::Editor { .. }
             | Purpose::Sprite { .. }
+            | Purpose::CropWhole { .. }
             | Purpose::Design { .. }
             | Purpose::ImportPreview { .. } => {}
         }
@@ -1067,6 +1098,13 @@ impl Controller {
             .checked_sub(1)
             .and_then(|index| screens.get(index))
             .map(|(id, _)| *id);
+        self.set_screen_of(label, screen);
+    }
+
+    /// Gives display `label` screen `screen` (`None`: the default look),
+    /// remembered, and sends the displays' screens (ADR-0034; also the
+    /// "set display X to screen X" block, ADR-0070).
+    pub(super) fn set_screen_of(&mut self, label: &str, screen: Option<database::DesignId>) {
         if let Some(database) = self.database()
             && let Err(error) = database.set_display_screen(label, screen)
         {
@@ -1116,6 +1154,7 @@ impl Controller {
         let row = |display: &DisplayInfo| DisplayData {
             screen: screen_of(&display.label),
             label: display.label.clone().into(),
+            name: self.display_name(&display.label).into(),
             details: describe(display).into(),
             status: if display.on_trial {
                 "Confirming…".into()
@@ -1141,6 +1180,8 @@ impl Controller {
         // display, blue ("Output disconnected") when it shows on none.
         ui.set_outputs_showing(self.displays.iter().any(|display| display.has_output));
         ui.set_available_displays(ModelRc::new(VecModel::from(available)));
+        // The display blocks offer the added displays (ADR-0068).
+        self.show_macro_displays();
 
         // A display on trial opens the confirmation dialog; when the trial
         // ends (kept, reverted or timed out), the dialog closes.
@@ -1195,7 +1236,7 @@ impl Controller {
         ui.set_preview_label(
             format!(
                 "{} ({} of {})",
-                display.label,
+                self.display_name(&display.label),
                 position + 1,
                 with_output.len()
             )
@@ -1299,6 +1340,7 @@ mod tests {
             added: false,
             on_trial: false,
             has_output: false,
+            capture: None,
         }
     }
 
