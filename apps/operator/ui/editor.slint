@@ -158,6 +158,9 @@ export global Editor {
     in property <image> live-preview;
     in property <float> live-preview-aspect: 1.7778;
     in property <string> live-wave: "M 0 20 L 200 20";
+    // The wave's box is drawn in its own shape: 40 tall, this wide.
+    in property <float> live-wave-width: 200;
+    callback wave-box-resized(float, float);
     // The Edit or Overlays tab opened or closed: previews run only then.
     callback shown-changed(bool);
     // A display capture shows the mouse pointer.
@@ -2756,10 +2759,12 @@ export component SlideEditor inherits Rectangle {
                                     background: #101014;
                                     border-radius: 4px;
                                     Path {
-                                        width: parent.width - 8px;
+                                        width: parent.width - 16px;
                                         height: parent.height - 4px;
-                                        viewbox-width: 200;
+                                        viewbox-width: Editor.live-wave-width;
                                         viewbox-height: 40;
+                                        init => { Editor.wave-box-resized(self.width / 1px, self.height / 1px); }
+                                        changed width => { Editor.wave-box-resized(self.width / 1px, self.height / 1px); }
                                         commands: Editor.live-wave;
                                         stroke: Theme.accent-violet;
                                         stroke-width: 2px;

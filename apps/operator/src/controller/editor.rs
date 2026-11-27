@@ -149,8 +149,10 @@ pub(super) struct EditorState {
     /// ignored).
     live_preview: std::cell::RefCell<Option<(media::PreviewSource, media::LivePreview)>>,
     preview_serial: std::cell::Cell<u64>,
-    /// The sound preview's wave: how loud (smoothed) and how far along.
+    /// The sound preview's wave: how loud (smoothed) and how far along,
+    /// and how wide its box is for a height of 40.
     wave: std::cell::Cell<(f32, f32)>,
+    wave_width: std::cell::Cell<f32>,
     /// The Edit or Overlays tab is open: only then do previews run.
     editor_open: std::cell::Cell<bool>,
     /// The element in crop mode (ADR-0077), its whole picture drawn
@@ -277,6 +279,7 @@ impl Default for EditorState {
             live_preview: Default::default(),
             preview_serial: Default::default(),
             wave: Default::default(),
+            wave_width: std::cell::Cell::new(200.0),
             editor_open: Default::default(),
             crop_whole: Default::default(),
             crop_serial: 0,

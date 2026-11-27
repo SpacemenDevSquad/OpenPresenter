@@ -338,7 +338,8 @@ fn sound_pipeline(
 }
 
 /// How loud `samples` are, from 0.0 to 1.0: their root mean square, on a
-/// scale where -60 dB is silent and 0 dB the loudest.
+/// scale where -50 dB and below is silent (a quiet room's hiss) and -10 dB
+/// (speaking close to the microphone) the loudest.
 pub fn level(samples: &[f32]) -> f32 {
     if samples.is_empty() {
         return 0.0;
@@ -346,7 +347,7 @@ pub fn level(samples: &[f32]) -> f32 {
     let mean_square =
         samples.iter().map(|sample| sample * sample).sum::<f32>() / samples.len() as f32;
     let decibels = 10.0 * mean_square.max(1e-12).log10();
-    ((decibels + 60.0) / 60.0).clamp(0.0, 1.0)
+    ((decibels + 50.0) / 40.0).clamp(0.0, 1.0)
 }
 
 /// The camera's smallest mode in plain memory at least as wide as the
@@ -464,7 +465,8 @@ mod tests {
         assert_eq!(level(&[0.0; 100]), 0.0);
         assert!((level(&[1.0; 100]) - 1.0).abs() < 1e-6);
         let quiet = level(&[0.01; 100]);
-        assert!((0.3..0.4).contains(&quiet), "-40 dB: {quiet}");
+        assert!((quiet - 0.25).abs() < 1e-3, "-40 dB: {quiet}");
+        assert_eq!(level(&[0.002; 100]), 0.0, "-54 dB: a quiet room");
     }
 
     #[test]

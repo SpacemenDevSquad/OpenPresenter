@@ -160,7 +160,7 @@ impl Controller {
             let editor = ui.global::<Editor>();
             editor.set_has_live_preview(false);
             editor.set_live_preview_missing(false);
-            editor.set_live_wave(wave_path(0.0, 0.0).into());
+            editor.set_live_wave(wave_path(0.0, 0.0, self.editor.wave_width.get()).into());
         }
         let Some(source) = wanted else {
             return;
@@ -231,13 +231,26 @@ impl Controller {
                 let shown = level.max(shown * 0.85);
                 let phase = (phase + 0.35) % std::f32::consts::TAU;
                 self.editor.wave.set((shown, phase));
-                editor.set_live_wave(wave_path(shown, phase).into());
+                editor.set_live_wave(wave_path(shown, phase, self.editor.wave_width.get()).into());
                 editor.set_has_live_preview(true);
             }
             media::LivePreviewEvent::Unavailable => {
                 editor.set_has_live_preview(false);
                 editor.set_live_preview_missing(true);
             }
+        }
+    }
+
+    /// The sound preview's box is `width` x `height` pixels: the wave is
+    /// drawn in its shape, so it fills it from side to side.
+    pub fn editor_wave_box_resized(&mut self, width: f32, height: f32) {
+        let width = WAVE_HEIGHT * width / height.max(1.0);
+        self.editor.wave_width.set(width.max(WAVE_HEIGHT));
+        if let Some(ui) = self.ui.upgrade() {
+            let editor = ui.global::<Editor>();
+            editor.set_live_wave_width(self.editor.wave_width.get());
+            let (shown, phase) = self.editor.wave.get();
+            editor.set_live_wave(wave_path(shown, phase, self.editor.wave_width.get()).into());
         }
     }
 
@@ -337,16 +350,25 @@ impl Controller {
     }
 }
 
-/// The sound preview's wave (ADR-0079): two periods of a sine across a
-/// 200 x 40 box, as tall as `level` (0.0 a flat line, 1.0 the box's
-/// height), moved along by `phase`.
-fn wave_path(level: f32, phase: f32) -> String {
-    const POINTS: usize = 48;
+/// How wide the sound preview's box is for its height, as last told.
+const WAVE_HEIGHT: f32 = 40.0;
+
+/// The sound preview's wave (ADR-0079), in a box `WAVE_HEIGHT` tall and
+/// `width` wide (the box's own shape, so it fills it): flat in silence
+/// (`level` 0.0), and the louder, the taller and tighter (`level` 1.0
+/// nearly fills the box's height, with short waves), moved along by
+/// `phase`.
+fn wave_path(level: f32, phase: f32, width: f32) -> String {
+    let middle = WAVE_HEIGHT / 2.0;
+    let height = level * (middle - 2.0);
+    // From one wave per 60 units down to one per 14.
+    let wavelength = 60.0 - level * 46.0;
+    let points = ((width / 2.0) as usize).clamp(24, 240);
     let mut path = String::new();
-    for point in 0..=POINTS {
-        let x = 200.0 * point as f32 / POINTS as f32;
-        let angle = phase + x / 200.0 * 2.0 * std::f32::consts::TAU;
-        let y = 20.0 - level * 18.0 * angle.sin();
+    for point in 0..=points {
+        let x = width * point as f32 / points as f32;
+        let angle = phase + x / wavelength * std::f32::consts::TAU;
+        let y = middle - height * angle.sin();
         let step = if point == 0 { "M" } else { " L" };
         path.push_str(&format!("{step} {x:.1} {y:.1}"));
     }
@@ -427,20 +449,28 @@ mod tests {
     }
 
     #[test]
-    fn the_wave_is_flat_when_silent_and_tall_when_loud() {
-        assert!(
-            wave_path(0.0, 1.0)
-                .split(' ')
-                .filter(|part| *part == "20.0")
+    fn the_wave_is_flat_when_silent_and_taller_and_tighter_when_loud() {
+        let heights = |path: &str| -> Vec<f32> {
+            path.split(['M', 'L'])
+                .filter_map(|point| point.split_whitespace().nth(1)?.parse().ok())
+                .collect()
+        };
+        let silent = heights(&wave_path(0.0, 1.0, 260.0));
+        assert!(silent.iter().all(|y| (*y - 20.0).abs() < 0.01), "flat");
+        let loud = wave_path(1.0, 0.0, 260.0);
+        let tallest = heights(&loud).into_iter().fold(20.0, f32::min);
+        assert!(tallest < 3.0, "nearly the top: {tallest}");
+        // It reaches both sides of the box.
+        assert!(loud.starts_with("M 0.0 "));
+        assert!(loud.contains(" L 260.0 "));
+        // Louder: more waves across the same box.
+        let crossings = |path: &str| {
+            heights(path)
+                .windows(2)
+                .filter(|pair| (pair[0] - 20.0).signum() != (pair[1] - 20.0).signum())
                 .count()
-                > 40
-        );
-        let loud = wave_path(1.0, 0.0);
-        assert!(loud.starts_with("M 0.0 20.0"));
-        assert!(
-            loud.contains(" 2.0") || loud.contains(" 2.1"),
-            "near the top: {loud}"
-        );
+        };
+        assert!(crossings(&loud) > crossings(&wave_path(0.2, 0.0, 260.0)));
     }
 
     #[test]

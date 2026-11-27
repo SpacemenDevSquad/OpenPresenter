@@ -479,6 +479,13 @@ fn wire_editor(ui: &AppWindow) {
         with_controller(|c| c.editor_set_video_brightness(brightness))
     });
     editor.on_open_playback(|| with_controller(|c| c.open_playback()));
+    // Later, not at once: the box may report its size while it is being
+    // made, when the controller may be busy.
+    editor.on_wave_box_resized(|width, height| {
+        let _ = slint::invoke_from_event_loop(move || {
+            with_controller(|c| c.editor_wave_box_resized(width, height))
+        });
+    });
     editor.on_shown_changed(|open| with_controller(|c| c.editor_shown_changed(open)));
     editor.on_toggle_crop(|index| with_controller(|c| c.editor_toggle_crop(index)));
     editor.on_stop_cropping(|| with_controller(|c| c.editor_stop_cropping()));
