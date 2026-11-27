@@ -89,8 +89,8 @@ impl Controller {
         f64::from(self.audio_level(MONITOR_LEVEL_SETTING)) / 100.0
     }
 
-    /// A volume slider was let go (Audio Output's with `output`, else
-    /// Audio Monitoring's): saved and used at once.
+    /// A volume slider was let go, or a macro set a volume (Audio Output's
+    /// with `output`, else Audio Monitoring's): saved and used at once.
     pub fn set_audio_level(&mut self, output: bool, percent: i32) {
         let percent = percent.clamp(0, 100) as u32;
         let key = if output {
@@ -102,6 +102,14 @@ impl Controller {
             && let Err(error) = database.set_setting(key, &percent.to_string())
         {
             tracing::warn!(%error, "couldn't save a volume");
+        }
+        // The slider shows it (a macro may have set it, ADR-0081).
+        if let Some(ui) = self.ui.upgrade() {
+            if output {
+                ui.set_audio_output_level(percent as f32);
+            } else {
+                ui.set_audio_monitor_level(percent as f32);
+            }
         }
         if output {
             self.link.send(Command::SetOutputLevel { percent });

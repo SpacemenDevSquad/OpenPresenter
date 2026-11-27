@@ -3042,6 +3042,23 @@ pub enum Block {
         /// The blocks run when it doesn't.
         else_body: Vec<Block>,
     },
+    /// "set audio output volume to X %" (ADR-0081): Settings → Audio →
+    /// Audio Output's volume, kept.
+    SetOutputVolume {
+        /// From 0 to 100 (normal).
+        percent: u32,
+    },
+    /// "set monitoring volume to X %": Audio Monitoring's volume, kept.
+    SetMonitorVolume {
+        /// From 0 to 100 (normal).
+        percent: u32,
+    },
+    /// "set this slide's volume to X %": the live slide's sound (videos,
+    /// sounds, live sound inputs) until another slide goes live.
+    SetSlideVolume {
+        /// From 0 to 100 (normal).
+        percent: u32,
+    },
 }
 
 /// A variable (ADR-0071): a display, prop or screen, chosen from a menu.

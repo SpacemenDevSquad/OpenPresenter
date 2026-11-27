@@ -176,7 +176,9 @@ export global Macros {
     // remove prop from display, 15 remove prop, 16 remove all props, 17
     // forward decks, 18 back decks, 19 set display to screen, 20 set class
     // text, 21 hide class, 22 show class, 23 display (variable), 24 prop,
-    // 25 screen, 26 is, 27 is not, 28 if, 29 if else.
+    // 25 screen, 26 is, 27 is not, 28 if, 29 if else, 30 set audio output
+    // volume, 31 set monitoring volume, 32 set this slide's volume
+    // (ADR-0081).
     public pure function words(kind: int, part: int) -> string {
         return [
             ["When this macro runs", "", ""],
@@ -209,13 +211,17 @@ export global Macros {
             ["", "is not", ""],
             ["if", "then", ""],
             ["if", "then", ""],
+            ["set audio output volume to", "%", ""],
+            ["set monitoring volume to", "%", ""],
+            ["set this slide's volume to", "%", ""],
         ][kind][part];
     }
     public pure function input(kind: int, slot: int) -> int {
         return [[0, 0], [1, 0], [1, 0], [2, 0], [0, 0], [2, 0], [0, 0], [1, 0], [1, 0],
             [0, 0], [3, 0], [3, 0], [4, 2], [4, 0], [4, 2], [4, 0], [0, 0],
             [1, 0], [1, 0], [2, 6], [5, 5], [5, 0], [5, 0],
-            [2, 0], [4, 0], [6, 0], [7, 7], [7, 7], [8, 0], [8, 0]][kind][slot];
+            [2, 0], [4, 0], [6, 0], [7, 7], [7, 7], [8, 0], [8, 0],
+            [1, 0], [1, 0], [1, 0]][kind][slot];
     }
     // What the block does, for its tooltip.
     public pure function tooltip(kind: int) -> string {
@@ -248,12 +254,17 @@ export global Macros {
             "Compares two variables: what it checks depends on what they are. Drop it into an \"if\".",
             "The opposite of \"is\". Drop it into an \"if\".",
             "Runs the blocks inside it only when its condition holds.",
-            "Runs the first blocks inside it when its condition holds, and the others when it doesn't."][kind];
+            "Runs the first blocks inside it when its condition holds, and the others when it doesn't.",
+            "Sets Audio Output's volume (Settings → Audio), from 0 to 100%. It is kept.",
+            "Sets Audio Monitoring's volume (Settings → Audio), from 0 to 100%. It is kept.",
+            "Sets the live slide's volume, from 0 to 100%, until another slide goes live."][kind];
     }
     // Its category's color: Events the app's violet, Slides dark blue,
-    // Props dark green, Screens dark purple, Logic dark red.
+    // Props dark green, Screens dark purple, Audio dark yellow, Logic dark
+    // red.
     public pure function color(kind: int) -> color {
-        return kind == 0 || (kind >= 9 && kind <= 11) ? #8B5CF6
+        return kind >= 30 && kind <= 32 ? #8A6A0A
+            : kind == 0 || (kind >= 9 && kind <= 11) ? #8B5CF6
             : kind <= 2 || kind == 17 || kind == 18 || kind == 23 ? #1F4E9E
             : kind == 7 || kind == 8 || kind >= 26 ? #A8322D
             : kind == 24 ? #1E7B45
@@ -289,7 +300,8 @@ export global Macros {
     }
     // The number a new block starts with, as the palette shows it.
     public pure function default-value(kind: int) -> string {
-        return kind == 8 ? "3" : kind == 1 || kind == 2 || kind == 7 || kind == 17 || kind == 18 ? "1" : "";
+        return kind == 8 ? "3" : kind == 1 || kind == 2 || kind == 7 || kind == 17 || kind == 18 ? "1"
+            : kind >= 30 && kind <= 32 ? "100" : "";
     }
     // The palette is open (wide) or folded to a strip.
     in-out property <bool> palette-open: true;
@@ -1677,6 +1689,11 @@ export component MacrosView inherits Rectangle {
                     clicked => { blocks.content-y = -screens.y; }
                 }
                 CategoryButton {
+                    text: "Audio";
+                    dot: Macros.color(30);
+                    clicked => { blocks.content-y = -audio.y; }
+                }
+                CategoryButton {
                     text: "Logic";
                     dot: Macros.color(7);
                     clicked => { blocks.content-y = -logic.y; }
@@ -1730,6 +1747,18 @@ export component MacrosView inherits Rectangle {
                     }
                     screens := SectionTitle { text: "SCREENS"; }
                     for kind in [25, 19, 20, 21, 22]: HorizontalLayout {
+                        // Lined up on the left, a little in, so their notches line up.
+                        alignment: start;
+                        padding-left: 10px;
+                        PaletteBlock {
+                            kind: kind;
+                            dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
+                            dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
+                            released(x, y) => { Macros.drop(root.over-palette(x)); }
+                        }
+                    }
+                    audio := SectionTitle { text: "AUDIO"; }
+                    for kind in [30, 31, 32]: HorizontalLayout {
                         // Lined up on the left, a little in, so their notches line up.
                         alignment: start;
                         padding-left: 10px;

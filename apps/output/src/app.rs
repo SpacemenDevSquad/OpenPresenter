@@ -437,6 +437,10 @@ struct Running {
     /// Settings → Audio → Audio Output's volume (ADR-0080): every sound is
     /// multiplied by it, 1.0 (the most) by default.
     output_level: f64,
+    /// The live slide's volume set by a macro (ADR-0081), and which slide
+    /// it is for: back to 1.0 when another goes live.
+    slide_level: f64,
+    slide_level_for: Option<Content>,
     /// The live sound inputs playing (ADR-0076), and each slide's.
     live_sounds: Vec<LiveSound>,
     live_sounds_of: HashMap<(u64, usize), Vec<prerender::FoundLiveSound>>,
@@ -535,6 +539,8 @@ impl App {
             live_sounds: Vec::new(),
             live_pool: HashMap::new(),
             output_level: 1.0,
+            slide_level: 1.0,
+            slide_level_for: None,
             live_sounds_of: HashMap::new(),
             connected: Vec::new(),
             playing_serial: 0,
@@ -881,6 +887,7 @@ impl Running {
             Command::SetDebugOverlay { on } => self.set_debug_overlay(on),
             Command::SetAudioOutput { device } => self.set_audio_output(device),
             Command::SetOutputLevel { percent } => self.set_output_level(percent),
+            Command::SetSlideLevel { percent } => self.set_slide_level(percent),
             Command::HighlightDisplay { display } => {
                 self.highlight = display;
                 // The ring is drawn by the next check, which has the event
@@ -1680,6 +1687,12 @@ impl Running {
     /// never a switch on screen (ADR-0040). Only its Loop, Trim and Volume
     /// settings follow the slide (Trim from its next loop).
     fn play_target_video(&mut self, target: Content) {
+        // A slide's volume set by a macro lasts only while it is live
+        // (ADR-0081).
+        if self.slide_level_for.is_some_and(|slide| slide != target) {
+            self.slide_level = 1.0;
+            self.slide_level_for = None;
+        }
         self.play_target_sounds(target);
         // No window yet (or none any more): nothing to play into. The
         // first window to open starts the videos (see `update`).
@@ -1756,7 +1769,7 @@ impl Running {
                 if let (Some(player), PieceSource::Video(video)) = (&kept.player, &source) {
                     player.set_looping(video.looping);
                     player.set_trim(video.trim.clone());
-                    player.set_volume(video.volume * self.output_level);
+                    player.set_volume(video.volume * self.level());
                 }
                 if let PieceSource::Video(video) = &source {
                     kept.volume = video.volume;
@@ -1817,7 +1830,7 @@ impl Running {
                     crate::video::PlaySettings {
                         looping: video.looping,
                         trim: video.trim.clone(),
-                        volume: video.volume * self.output_level,
+                        volume: video.volume * self.level(),
                         from_ms: None,
                         audio_sink: self.audio.sink(),
                         size: Some(size),
@@ -1891,7 +1904,7 @@ impl Running {
                 if let Some(player) = &kept.player {
                     player.set_looping(found.audio.looping);
                     player.set_trim(trim);
-                    player.set_volume(found.audio.volume_factor() * self.output_level);
+                    player.set_volume(found.audio.volume_factor() * self.level());
                 }
                 kept.volume = found.audio.volume_factor();
                 sounds.push(kept);
@@ -1907,7 +1920,7 @@ impl Running {
                     crate::video::PlaySettings {
                         looping: found.audio.looping,
                         trim,
-                        volume: found.audio.volume_factor() * self.output_level,
+                        volume: found.audio.volume_factor() * self.level(),
                         from_ms: None,
                         audio_sink: self.audio.sink(),
                         size: None,
@@ -2149,7 +2162,7 @@ impl Running {
             crate::live::LiveSettings {
                 picture: None,
                 sound: Some(device.into()),
-                volume: volume * self.output_level,
+                volume: volume * self.level(),
                 audio_sink: self.audio.sink(),
                 size: (2, 2),
                 showing: true,
@@ -2190,7 +2203,7 @@ impl Running {
             if let Some(index) = old.iter().position(|sound| sound.device == found.device) {
                 let mut kept = old.remove(index);
                 if let Some(player) = &kept.player {
-                    player.set_volume(found.volume * self.output_level);
+                    player.set_volume(found.volume * self.level());
                 }
                 kept.volume = found.volume;
                 sounds.push(kept);
@@ -2212,7 +2225,27 @@ impl Running {
     fn set_output_level(&mut self, percent: u32) {
         self.output_level = f64::from(percent.min(100)) / 100.0;
         tracing::info!(percent, "output volume");
-        let level = self.output_level;
+        self.apply_levels();
+    }
+
+    /// A macro set the live slide's volume (ADR-0081): its sound plays at
+    /// `percent` until another slide goes live.
+    fn set_slide_level(&mut self, percent: u32) {
+        self.slide_level = f64::from(percent.min(100)) / 100.0;
+        self.slide_level_for = Some(self.shown);
+        tracing::info!(percent, "slide volume");
+        self.apply_levels();
+    }
+
+    /// How much every sound is multiplied by now: Audio Output's volume
+    /// times the live slide's (ADR-0080, ADR-0081).
+    fn level(&self) -> f64 {
+        self.output_level * self.slide_level
+    }
+
+    /// Plays everything playing at the volumes now.
+    fn apply_levels(&self) {
+        let level = self.level();
         for playing in &self.playing {
             if let Some(player) = &playing.player {
                 player.set_volume(playing.volume * level);

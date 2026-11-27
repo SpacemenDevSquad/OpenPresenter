@@ -812,6 +812,15 @@ impl Controller {
             Action::ClassHidden { class, hidden } => {
                 self.link.send(Command::SetClassHidden { class, hidden });
             }
+            // Volumes (ADR-0081): the two in Settings are kept, as their
+            // sliders do; the slide's lasts until another slide goes live.
+            Action::Volume { which, percent } => match which {
+                run::VolumeOf::Output => self.set_audio_level(true, percent as i32),
+                run::VolumeOf::Monitor => self.set_audio_level(false, percent as i32),
+                run::VolumeOf::Slide => self.link.send(Command::SetSlideLevel {
+                    percent: percent.min(100),
+                }),
+            },
             Action::Wait(_) | Action::End | Action::StartMacro { .. } => {}
         }
     }

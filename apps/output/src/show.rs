@@ -128,6 +128,7 @@ impl Show {
             | Command::SetDebugOverlay { .. }
             | Command::SetAudioOutput { .. }
             | Command::SetOutputLevel { .. }
+            | Command::SetSlideLevel { .. }
             // Props are kept by `props::Props` (ADR-0069).
             | Command::ShowProp { .. }
             | Command::HideProp { .. }

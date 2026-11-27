@@ -41,6 +41,9 @@ pub(super) const IS: i32 = 26;
 pub(super) const IS_NOT: i32 = 27;
 pub(super) const IF: i32 = 28;
 pub(super) const IF_ELSE: i32 = 29;
+pub(super) const SET_OUTPUT_VOLUME: i32 = 30;
+pub(super) const SET_MONITOR_VOLUME: i32 = 31;
+pub(super) const SET_SLIDE_VOLUME: i32 = 32;
 
 /// The height of a variable (round) and an "is" block (pointed ends).
 const VALUE_HEIGHT: f32 = 40.0;
@@ -99,6 +102,8 @@ pub(super) enum Value {
     Count(u32),
     /// Tenths of a second.
     Tenths(u32),
+    /// A volume, in percent from 0 to 100 (ADR-0081).
+    Percent(u32),
     /// A display's label (empty: none chosen).
     Display(String),
     /// A macro's id (ADR-0069).
@@ -143,6 +148,9 @@ fn default_value(kind: i32) -> [Value; 2] {
         VARIABLE_SCREEN => [Value::Screen(None), Value::None],
         IS | IS_NOT => [Value::Side(None), Value::Side(None)],
         IF | IF_ELSE => [Value::Condition(None), Value::None],
+        SET_OUTPUT_VOLUME | SET_MONITOR_VOLUME | SET_SLIDE_VOLUME => {
+            [Value::Percent(100), Value::None]
+        }
         _ => [Value::None, Value::None],
     }
 }
@@ -347,6 +355,13 @@ impl Canvas {
             ),
             Block::If { condition, .. } => (IF, one(Value::Condition(condition.clone()))),
             Block::IfElse { condition, .. } => (IF_ELSE, one(Value::Condition(condition.clone()))),
+            Block::SetOutputVolume { percent } => {
+                (SET_OUTPUT_VOLUME, one(Value::Percent(*percent)))
+            }
+            Block::SetMonitorVolume { percent } => {
+                (SET_MONITOR_VOLUME, one(Value::Percent(*percent)))
+            }
+            Block::SetSlideVolume { percent } => (SET_SLIDE_VOLUME, one(Value::Percent(*percent))),
         };
         let id = self.add(kind);
         self.values[id] = values;
@@ -468,6 +483,17 @@ impl Canvas {
                         body: blocks(&self.bodies[id]),
                         else_body: blocks(&self.else_bodies[id]),
                     }
+                }
+            }
+            SET_OUTPUT_VOLUME | SET_MONITOR_VOLUME | SET_SLIDE_VOLUME => {
+                let percent = match self.values[id][0] {
+                    Value::Percent(percent) => percent,
+                    _ => 100,
+                };
+                match self.kinds[id] {
+                    SET_OUTPUT_VOLUME => Block::SetOutputVolume { percent },
+                    SET_MONITOR_VOLUME => Block::SetMonitorVolume { percent },
+                    _ => Block::SetSlideVolume { percent },
                 }
             }
             _ => Block::WhenMacroRuns,
@@ -692,7 +718,7 @@ impl Canvas {
     ) -> String {
         match &self.values[id][slot] {
             Value::None | Value::Macro(None) | Value::Prop(None) => String::new(),
-            Value::Count(count) => count.to_string(),
+            Value::Count(count) | Value::Percent(count) => count.to_string(),
             Value::Tenths(tenths) => tenths_text(*tenths),
             Value::Display(display) if display.is_empty() => String::new(),
             Value::Display(display) => display_name(display),
@@ -1167,6 +1193,12 @@ impl Canvas {
                 }
                 _ => old.clone(),
             },
+            Value::Percent(_) => match text.trim().trim_end_matches('%').trim().parse::<f64>() {
+                Ok(number) if number.is_finite() => {
+                    Value::Percent((number.round() as i64).clamp(0, 100) as u32)
+                }
+                _ => old.clone(),
+            },
             Value::Tenths(_) => match text.trim().parse::<f64>() {
                 Ok(seconds) if seconds.is_finite() => Value::Tenths(
                     ((seconds * 10.0).round() as i64).clamp(1, i64::from(MOST_TENTHS)) as u32,
@@ -1501,6 +1533,34 @@ mod tests {
             "the grabbed one"
         );
         assert_eq!((places[1].x, places[1].y), (200.0, 364.0), "moved as far");
+    }
+
+    #[test]
+    fn volume_blocks_take_0_to_100_percent_and_are_kept() {
+        let stacks = vec![model::BlockStack {
+            x: 0,
+            y: 0,
+            blocks: vec![
+                Block::WhenMacroRuns,
+                Block::SetOutputVolume { percent: 70 },
+                Block::SetSlideVolume { percent: 100 },
+            ],
+        }];
+        let mut canvas = Canvas::from_stacks(&stacks, Vec::new());
+        assert_eq!(canvas.to_stacks(), stacks);
+        assert!(canvas.set_value(1, 0, "0%"));
+        assert!(canvas.set_value(2, 0, "20"));
+        assert!(canvas.set_value(2, 0, "150"), "at most 100");
+        assert!(!canvas.set_value(2, 0, "loud"), "not a number: kept");
+        assert_eq!(
+            canvas.to_stacks()[0].blocks[1..],
+            [
+                Block::SetOutputVolume { percent: 0 },
+                Block::SetSlideVolume { percent: 100 }
+            ]
+        );
+        let new = canvas.add(SET_MONITOR_VOLUME);
+        assert_eq!(canvas.values[new][0], Value::Percent(100), "100% to start");
     }
 
     #[test]

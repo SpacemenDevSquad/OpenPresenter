@@ -50,6 +50,19 @@ pub(super) enum Action {
     ClassText { class: String, text: String },
     /// Hides (or shows) screens' elements of a class.
     ClassHidden { class: String, hidden: bool },
+    /// Sets a volume, in percent (ADR-0081).
+    Volume { which: VolumeOf, percent: u32 },
+}
+
+/// Which volume a volume block sets (ADR-0081).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum VolumeOf {
+    /// Audio Output's (kept, as the Settings slider).
+    Output,
+    /// Audio Monitoring's (kept).
+    Monitor,
+    /// The live slide's, until another slide goes live.
+    Slide,
 }
 
 /// A list of blocks being run: the blocks, the next one, and how many
@@ -187,6 +200,18 @@ impl Runner {
                 Block::Wait { tenths } => {
                     Action::Wait(Duration::from_millis(u64::from(tenths) * 100))
                 }
+                Block::SetOutputVolume { percent } => Action::Volume {
+                    which: VolumeOf::Output,
+                    percent,
+                },
+                Block::SetMonitorVolume { percent } => Action::Volume {
+                    which: VolumeOf::Monitor,
+                    percent,
+                },
+                Block::SetSlideVolume { percent } => Action::Volume {
+                    which: VolumeOf::Slide,
+                    percent,
+                },
             };
             return Some(action);
         }
@@ -325,6 +350,32 @@ mod tests {
                 Action::Wait(Duration::from_millis(1500)),
                 Action::Black(Some("Front".into())),
                 Action::Clear(None),
+            ]
+        );
+    }
+
+    #[test]
+    fn volume_blocks_set_their_volumes() {
+        assert_eq!(
+            actions(vec![
+                Block::WhenMacroRuns,
+                Block::SetOutputVolume { percent: 80 },
+                Block::SetMonitorVolume { percent: 0 },
+                Block::SetSlideVolume { percent: 40 },
+            ]),
+            vec![
+                Action::Volume {
+                    which: VolumeOf::Output,
+                    percent: 80
+                },
+                Action::Volume {
+                    which: VolumeOf::Monitor,
+                    percent: 0
+                },
+                Action::Volume {
+                    which: VolumeOf::Slide,
+                    percent: 40
+                },
             ]
         );
     }

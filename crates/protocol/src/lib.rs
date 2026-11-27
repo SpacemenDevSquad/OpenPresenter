@@ -85,6 +85,8 @@
 //!   a display capture (ADR-0079).
 //! - 33: Phase 11. [`Command::SetOutputLevel`]: Audio Output's volume
 //!   (ADR-0080).
+//! - 34: Phase 11. [`Command::SetSlideLevel`], and macro blocks that set
+//!   volumes (`model::Block::SetOutputVolume` and the others, ADR-0081).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -96,7 +98,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 33;
+pub const PROTOCOL_VERSION: u32 = 34;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -267,6 +269,14 @@ pub enum Command {
     /// volume, 100 (the default) as it is. Sent after connecting and
     /// whenever it changes.
     SetOutputLevel {
+        /// From 0 (silent) to 100.
+        percent: u32,
+    },
+    /// How loud the live slide's sound is (a macro's "set this slide's
+    /// volume", ADR-0081): `percent` of its videos', sounds' and live
+    /// sound inputs' own volumes, until another slide goes live (then 100
+    /// again). Never saved.
+    SetSlideLevel {
         /// From 0 (silent) to 100.
         percent: u32,
     },
@@ -560,6 +570,7 @@ mod tests {
             },
             Command::SetAudioOutput { device: None },
             Command::SetOutputLevel { percent: 80 },
+            Command::SetSlideLevel { percent: 40 },
             Command::Shutdown,
         ] {
             round_trip(ClientMessage::Command(command));
