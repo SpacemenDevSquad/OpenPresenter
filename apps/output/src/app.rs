@@ -743,6 +743,8 @@ struct DisplaySummary {
     height: u32,
     refresh_hz: Option<u32>,
     primary: bool,
+    /// How display capture finds it (ADR-0079).
+    capture: Option<protocol::CaptureSpot>,
 }
 
 /// The display list sent to clients: connected displays in the OS's order,
@@ -767,6 +769,7 @@ fn display_infos(
                 added: on_trial || setup.screen_of(&display.label).is_some(),
                 on_trial,
                 has_output: with_output.contains(&display.label.as_str()),
+                capture: display.capture,
             }
         })
         .collect();
@@ -782,6 +785,7 @@ fn display_infos(
                 added: true,
                 on_trial: false,
                 has_output: false,
+                capture: None,
             });
         }
     }
@@ -1218,6 +1222,13 @@ impl Running {
                         .refresh_rate_millihertz()
                         .map(|millihertz| (millihertz + 500) / 1000),
                     primary: display.primary,
+                    capture: screen_of(display, false).map(|screen| protocol::CaptureSpot {
+                        index: screen.index,
+                        x: screen.rect.0,
+                        y: screen.rect.1,
+                        width: screen.rect.2,
+                        height: screen.rect.3,
+                    }),
                 }
             })
             .collect();
@@ -3056,6 +3067,7 @@ mod tests {
                 height: 2234,
                 refresh_hz: Some(120),
                 primary: true,
+                capture: None,
             },
             DisplaySummary {
                 label: "PJ".into(),
@@ -3063,6 +3075,7 @@ mod tests {
                 height: 768,
                 refresh_hz: Some(75),
                 primary: false,
+                capture: None,
             },
         ];
         let infos = display_infos(&connected, &assignments, &["Built-in"], &["PJ"]);

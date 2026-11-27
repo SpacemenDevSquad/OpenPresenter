@@ -479,6 +479,7 @@ fn wire_editor(ui: &AppWindow) {
         with_controller(|c| c.editor_set_video_brightness(brightness))
     });
     editor.on_open_playback(|| with_controller(|c| c.open_playback()));
+    editor.on_shown_changed(|open| with_controller(|c| c.editor_shown_changed(open)));
     editor.on_toggle_crop(|index| with_controller(|c| c.editor_toggle_crop(index)));
     editor.on_stop_cropping(|| with_controller(|c| c.editor_stop_cropping()));
     editor.on_crop_element(|index, edges, dx, dy| {

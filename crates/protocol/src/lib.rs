@@ -81,6 +81,8 @@
 //!   (`model::LiveInputBox`, ADR-0076).
 //! - 31: Phase 11. Pictures, videos and live pictures can be cropped
 //!   (`model::Crop`, ADR-0077).
+//! - 32: Phase 11. [`DisplayInfo::capture`], for the editor's preview of
+//!   a display capture (ADR-0079).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -92,7 +94,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 31;
+pub const PROTOCOL_VERSION: u32 = 32;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -408,6 +410,28 @@ pub struct DisplayInfo {
     pub on_trial: bool,
     /// An output window is open on it right now.
     pub has_output: bool,
+    /// How this computer's display capture finds it (ADR-0079), for the
+    /// editor's preview of a display capture; `None` if it isn't
+    /// connected (or can't be captured).
+    #[serde(default)]
+    pub capture: Option<CaptureSpot>,
+}
+
+/// Where a connected display is for display capture (ADR-0079): what each
+/// system's capture source finds it by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptureSpot {
+    /// Its place in AppKit's screen list (macOS), its `HMONITOR`
+    /// (Windows), or 0 (Linux).
+    pub index: u64,
+    /// Left edge, in physical pixels (Linux under X11).
+    pub x: i32,
+    /// Top edge, in physical pixels.
+    pub y: i32,
+    /// Width, in physical pixels.
+    pub width: u32,
+    /// Height, in physical pixels.
+    pub height: u32,
 }
 
 /// A message that couldn't be encoded or decoded.
@@ -555,6 +579,7 @@ mod tests {
                     added: true,
                     on_trial: false,
                     has_output: true,
+                    capture: None,
                 }],
             }),
         });

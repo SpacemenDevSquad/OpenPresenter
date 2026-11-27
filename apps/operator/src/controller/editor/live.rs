@@ -71,6 +71,7 @@ impl Controller {
         };
         let live = self.selected_live();
         ui.global::<Editor>().set_live_shown(!live.is_empty());
+        self.update_live_preview(&live);
         if live.is_empty() {
             self.editor.inputs_listed.set(false);
             return;
@@ -132,6 +133,119 @@ impl Controller {
         editor.set_live_brightness(first.brightness as f32);
         editor.set_live_volume(first.volume as f32);
         editor.set_live_pointer(first.show_pointer);
+    }
+
+    /// Runs the preview of the one Live Input selected, if it has a source
+    /// and the Edit or Overlays tab is open; stops it otherwise (ADR-0079).
+    fn update_live_preview(&self, live: &[LiveInputBox]) {
+        let wanted = match live {
+            [one] if self.editor.editor_open.get() => self.preview_source(one),
+            _ => None,
+        };
+        let current = self
+            .editor
+            .live_preview
+            .borrow()
+            .as_ref()
+            .map(|(source, _)| source.clone());
+        if current == wanted {
+            return;
+        }
+        // The old one lets go of its source first.
+        *self.editor.live_preview.borrow_mut() = None;
+        let serial = self.editor.preview_serial.get() + 1;
+        self.editor.preview_serial.set(serial);
+        self.editor.wave.set((0.0, 0.0));
+        if let Some(ui) = self.ui.upgrade() {
+            let editor = ui.global::<Editor>();
+            editor.set_has_live_preview(false);
+            editor.set_live_preview_missing(false);
+            editor.set_live_wave(wave_path(0.0, 0.0).into());
+        }
+        let Some(source) = wanted else {
+            return;
+        };
+        let started = media::LivePreview::start(source.clone(), move |event| {
+            let _ = slint::invoke_from_event_loop(move || {
+                crate::with_controller(|controller| controller.live_preview_event(serial, event));
+            });
+        });
+        match started {
+            Ok(preview) => *self.editor.live_preview.borrow_mut() = Some((source, preview)),
+            Err(error) => tracing::warn!(%error, "couldn't start the live preview"),
+        }
+    }
+
+    /// What the preview of `live` shows: its camera, display or sound
+    /// input; `None` without a source (or a display that isn't connected).
+    fn preview_source(&self, live: &LiveInputBox) -> Option<media::PreviewSource> {
+        let source = live.source.as_ref()?;
+        match live.kind {
+            LiveKind::Video => Some(media::PreviewSource::Camera(source.id.clone())),
+            LiveKind::Audio => Some(media::PreviewSource::Sound(source.id.clone())),
+            LiveKind::Display => {
+                let spot = self
+                    .displays
+                    .iter()
+                    .find(|display| display.label == source.id)?
+                    .capture?;
+                Some(media::PreviewSource::Screen {
+                    index: spot.index,
+                    rect: (spot.x, spot.y, spot.width, spot.height),
+                    pointer: live.show_pointer,
+                })
+            }
+            LiveKind::None => None,
+        }
+    }
+
+    /// The preview gave a picture or sound level (`serial`: which preview).
+    pub(in crate::controller) fn live_preview_event(
+        &mut self,
+        serial: u64,
+        event: media::LivePreviewEvent,
+    ) {
+        if serial != self.editor.preview_serial.get() {
+            return;
+        }
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let editor = ui.global::<Editor>();
+        match event {
+            media::LivePreviewEvent::Picture {
+                width,
+                height,
+                rgba,
+            } => {
+                let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                    &rgba, width, height,
+                );
+                editor.set_live_preview(slint::Image::from_rgba8(buffer));
+                editor.set_live_preview_aspect(width as f32 / height.max(1) as f32);
+                editor.set_has_live_preview(true);
+            }
+            media::LivePreviewEvent::Level(level) => {
+                // Up at once, down gently, so the wave reads as a level.
+                let (shown, phase) = self.editor.wave.get();
+                let shown = level.max(shown * 0.85);
+                let phase = (phase + 0.35) % std::f32::consts::TAU;
+                self.editor.wave.set((shown, phase));
+                editor.set_live_wave(wave_path(shown, phase).into());
+                editor.set_has_live_preview(true);
+            }
+            media::LivePreviewEvent::Unavailable => {
+                editor.set_has_live_preview(false);
+                editor.set_live_preview_missing(true);
+            }
+        }
+    }
+
+    /// The Edit or Overlays tab opened (`true`) or closed: the preview runs
+    /// only while one is open.
+    pub fn editor_shown_changed(&mut self, open: bool) {
+        self.editor.editor_open.set(open);
+        self.show_live_section();
     }
 
     /// The connected displays, by label (what the output engine finds them
@@ -223,6 +337,22 @@ impl Controller {
     }
 }
 
+/// The sound preview's wave (ADR-0079): two periods of a sine across a
+/// 200 x 40 box, as tall as `level` (0.0 a flat line, 1.0 the box's
+/// height), moved along by `phase`.
+fn wave_path(level: f32, phase: f32) -> String {
+    const POINTS: usize = 48;
+    let mut path = String::new();
+    for point in 0..=POINTS {
+        let x = 200.0 * point as f32 / POINTS as f32;
+        let angle = phase + x / 200.0 * 2.0 * std::f32::consts::TAU;
+        let y = 20.0 - level * 18.0 * angle.sin();
+        let step = if point == 0 { "M" } else { " L" };
+        path.push_str(&format!("{step} {x:.1} {y:.1}"));
+    }
+    path
+}
+
 /// Lists the cameras and sound inputs on a background thread, then hands
 /// them to the controller.
 fn list_inputs() {
@@ -294,6 +424,23 @@ mod tests {
         assert_eq!(entries[2], Some(device("b")));
         let (_, _, index) = choices(&sources, None, "None");
         assert_eq!(index, 0, "nothing chosen: None");
+    }
+
+    #[test]
+    fn the_wave_is_flat_when_silent_and_tall_when_loud() {
+        assert!(
+            wave_path(0.0, 1.0)
+                .split(' ')
+                .filter(|part| *part == "20.0")
+                .count()
+                > 40
+        );
+        let loud = wave_path(1.0, 0.0);
+        assert!(loud.starts_with("M 0.0 20.0"));
+        assert!(
+            loud.contains(" 2.0") || loud.contains(" 2.1"),
+            "near the top: {loud}"
+        );
     }
 
     #[test]

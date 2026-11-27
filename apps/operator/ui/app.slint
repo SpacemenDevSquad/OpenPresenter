@@ -169,7 +169,12 @@ export component AppWindow inherits Window {
     in-out property <int> current-tab: 0;
     // Leaving Settings, or its Hotkeys page, stops recording a key
     // (ADR-0074).
-    changed current-tab => { Macros.stop-recording(); }
+    changed current-tab => {
+        Macros.stop-recording();
+        // Live Input previews run only on the Edit and Overlays tabs
+        // (ADR-0079).
+        Editor.shown-changed(root.current-tab == 1 || root.current-tab == 2);
+    }
     changed settings-page => { Macros.stop-recording(); }
     // The Show grid's slide the pointer last passed over (ADR-0057): where
     // a dropped file lands. -1 until one is.

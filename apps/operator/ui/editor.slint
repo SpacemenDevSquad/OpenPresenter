@@ -149,6 +149,17 @@ export global Editor {
     callback set-live-brightness(int);
     in-out property <float> live-volume: 50;
     callback set-live-volume(int);
+    // The one selected Live Input's preview (ADR-0079): its picture (and
+    // shape), or for sound a wave as tall as it is loud (path commands in a
+    // 200 x 40 box); `live-preview-missing` when its source can't be
+    // opened.
+    in property <bool> has-live-preview;
+    in property <bool> live-preview-missing;
+    in property <image> live-preview;
+    in property <float> live-preview-aspect: 1.7778;
+    in property <string> live-wave: "M 0 20 L 200 20";
+    // The Edit or Overlays tab opened or closed: previews run only then.
+    callback shown-changed(bool);
     // A display capture shows the mouse pointer.
     in-out property <bool> live-pointer;
     callback set-live-pointer(bool);
@@ -2686,6 +2697,25 @@ export component SlideEditor inherits Rectangle {
                                         selected => { Editor.set-live-source(self.current-index); }
                                     }
                                 }
+                                if Editor.live-source-index > 0: Rectangle {
+                                    height: self.width / Math.max(0.2, Editor.live-preview-aspect);
+                                    background: #101014;
+                                    border-radius: 4px;
+                                    clip: true;
+                                    if Editor.has-live-preview: Image {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        source: Editor.live-preview;
+                                        image-fit: contain;
+                                    }
+                                    if !Editor.has-live-preview: Text {
+                                        text: Editor.live-preview-missing ? "Not available" : "Starting…";
+                                        color: Theme.muted-text;
+                                        font-size: 11px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
                                 FieldRow {
                                     label: "Brightness";
                                     HorizontalLayout {
@@ -2721,6 +2751,26 @@ export component SlideEditor inherits Rectangle {
                                         selected => { Editor.set-live-source(self.current-index); }
                                     }
                                 }
+                                if Editor.live-source-index > 0: Rectangle {
+                                    height: 40px;
+                                    background: #101014;
+                                    border-radius: 4px;
+                                    Path {
+                                        width: parent.width - 8px;
+                                        height: parent.height - 4px;
+                                        viewbox-width: 200;
+                                        viewbox-height: 40;
+                                        commands: Editor.live-wave;
+                                        stroke: Theme.accent-violet;
+                                        stroke-width: 2px;
+                                        fill: transparent;
+                                    }
+                                    if Editor.live-preview-missing: Text {
+                                        text: "Not available";
+                                        color: Theme.muted-text;
+                                        font-size: 11px;
+                                    }
+                                }
                                 FieldRow {
                                     label: "Volume";
                                     HorizontalLayout {
@@ -2754,6 +2804,25 @@ export component SlideEditor inherits Rectangle {
                                         model: Editor.live-source-names;
                                         current-index <=> Editor.live-source-index;
                                         selected => { Editor.set-live-source(self.current-index); }
+                                    }
+                                }
+                                if Editor.live-source-index > 0: Rectangle {
+                                    height: self.width / Math.max(0.2, Editor.live-preview-aspect);
+                                    background: #101014;
+                                    border-radius: 4px;
+                                    clip: true;
+                                    if Editor.has-live-preview: Image {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        source: Editor.live-preview;
+                                        image-fit: contain;
+                                    }
+                                    if !Editor.has-live-preview: Text {
+                                        text: Editor.live-preview-missing ? "Not available" : "Starting…";
+                                        color: Theme.muted-text;
+                                        font-size: 11px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
                                     }
                                 }
                                 FieldRow {

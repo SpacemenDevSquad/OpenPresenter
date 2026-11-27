@@ -144,6 +144,15 @@ pub(super) struct EditorState {
     live_inputs: live::LiveInputs,
     /// What the LIVE VIDEO section's menus choose.
     live_choices: std::cell::RefCell<live::LiveChoices>,
+    /// The selected Live Input's preview (ADR-0079): what it shows, the
+    /// running preview, and its number (older ones' pictures are
+    /// ignored).
+    live_preview: std::cell::RefCell<Option<(media::PreviewSource, media::LivePreview)>>,
+    preview_serial: std::cell::Cell<u64>,
+    /// The sound preview's wave: how loud (smoothed) and how far along.
+    wave: std::cell::Cell<(f32, f32)>,
+    /// The Edit or Overlays tab is open: only then do previews run.
+    editor_open: std::cell::Cell<bool>,
     /// The element in crop mode (ADR-0077), its whole picture drawn
     /// (shown faintly around it), and that drawing's number.
     cropping: std::cell::Cell<Option<usize>>,
@@ -265,6 +274,10 @@ impl Default for EditorState {
             live_choices: Default::default(),
             inputs_listed: Default::default(),
             cropping: Default::default(),
+            live_preview: Default::default(),
+            preview_serial: Default::default(),
+            wave: Default::default(),
+            editor_open: Default::default(),
             crop_whole: Default::default(),
             crop_serial: 0,
         }

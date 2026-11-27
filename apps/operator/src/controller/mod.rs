@@ -1340,6 +1340,7 @@ mod tests {
             added: false,
             on_trial: false,
             has_output: false,
+            capture: None,
         }
     }
 
