@@ -545,12 +545,12 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - **macOS:** a signed and notarized universal app in a `.dmg`; the owner has an Apple Developer account.
 - **Windows:** an installer `.exe` (Inno Setup), with GStreamer bundled.
 - **Linux:** an AppImage, with GStreamer bundled.
-- **Release builds in GitHub Actions:** pushing a version tag (`v1.0.0`, or a pre-release such as `v0.12.0-beta.1`) builds the three packages and attaches them to a GitHub release for people to download.
+- **Releases built by hand** (ADR-0085): the repository stays private until OpenPresenter is finished, so to save Actions minutes the owner builds the three installers with the `packaging/` scripts and attaches them to GitHub releases; the README explains how anyone can build them. CI runs only on pull requests, and not for documentation-only ones.
 - Extensive testing by users.
 
 **Built** (being tried by the owner):
 - Settings → Credits (ADR-0083).
-- Packaging scripts and the **Release** workflow (ADR-0084, `packaging/README.md`): a pushed `v*` tag builds the `.dmg`, the setup `.exe` and the AppImage and publishes them; running it by hand builds them to try. Only the GStreamer plugins OpenPresenter uses are bundled.
+- Packaging scripts (ADR-0084, ADR-0085, `packaging/README.md`): the `.dmg`, the setup `.exe` and the AppImage, each with only the GStreamer plugins OpenPresenter uses; built by hand, with instructions in the README.
 
 **In scope**
 - Packaging: signed + notarized universal macOS app, Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021). The macOS app says why it uses the camera, microphone and screen recording (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, screen capture), for Live Input and its previews (ADR-0073, ADR-0076, ADR-0079)
@@ -568,7 +568,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - [ ] `.opp`/`.opd`/`.oplib` files and the protocol start again at version 1, with only version-1 fixtures
 - [ ] A volunteer installs and runs a service with no developer help
 - [ ] Settings → Credits lists what OpenPresenter is built with (ADR-0083)
-- [ ] Pushing a version tag builds the macOS, Windows and Linux packages and publishes them on a GitHub release
+- [ ] The README explains how to build the macOS, Windows and Linux installers, and a release has all three attached
 - [ ] Tagged `v1.0.0`
 
 ---

@@ -1,6 +1,6 @@
 # Packaging and releases
 
-How OpenPresenter is packaged for people to download (ADR-0084), and how to publish a release.
+The scripts that make the installers people download (ADR-0084, ADR-0085). How to run them is in the main [README](../README.md#building-the-installers); this page has the details.
 
 | System | Download | Made by |
 |---|---|---|
@@ -8,53 +8,54 @@ How OpenPresenter is packaged for people to download (ADR-0084), and how to publ
 | Windows 10+ (64-bit) | `OpenPresenter-<version>-Windows-Setup.exe` | `windows/build-installer.ps1` |
 | Linux (x86_64) | `OpenPresenter-<version>-Linux-x86_64.AppImage` | `linux/build-appimage.sh` |
 
-Each one carries both programs, the fonts (with their licenses), and **only the GStreamer plugins OpenPresenter uses**, listed in `gstreamer-plugins.txt`, with the libraries they need. When the code starts using a new GStreamer element, add its plugin to that list, or the installed app won't have it.
+Each one carries both programs, the fonts (with their licenses), and **only the GStreamer plugins OpenPresenter uses**, listed in `gstreamer-plugins.txt`, with the libraries they need (`bundle_gstreamer.py` on macOS and Windows, linuxdeploy on Linux). When the code starts using a new GStreamer element, add its plugin to that list, or the installed app won't have it (`gst-inspect-1.0 <element>` says which plugin it is in). The files land in `dist/`, which isn't committed.
 
 ## Publishing a release
 
-GitHub Actions does the building (`.github/workflows/release.yml`). On your computer:
+Releases are built by hand, on each system, and attached to a GitHub release:
 
-```sh
-git checkout main && git pull
-git tag v0.12.0-beta.1          # or v1.0.0 for a public release
-git push origin v0.12.0-beta.1
-```
+1. Merge the phase into `main` and tag it: `git tag v0.12.0` (or a pre-release such as `v0.12.0-beta.1`), then `git push origin v0.12.0`.
+2. Build each installer from that tag, with the version without its `v` (see the README).
+3. On GitHub, **Releases → Draft a new release**, choose the tag, write the notes (the changelog's entry for that version), attach the three files, and tick **Set as a pre-release** for a pre-release. Or from a terminal with the GitHub CLI:
 
-The **Release** workflow then builds the three downloads, on GitHub's own Macs, Windows and Linux machines, in about 20–30 minutes. When it finishes, a release with that name appears under **Releases** on the repository's page, with the three files attached and notes listing the pull requests merged since the last release. Edit the release on GitHub to add your own notes.
-
-- A tag with a `-` in it (`v0.12.0-beta.1`, `v1.0.0-rc.1`) is published as a **pre-release**: GitHub labels it as one and doesn't show it as the latest release.
-- A tag without one (`v1.0.0`) is a normal release.
-- If a build fails, nothing is published. Fix it, delete the tag (`git tag -d v… && git push origin :refs/tags/v…`) and push it again.
-
-**To try a build without releasing:** on GitHub, open **Actions → Release → Run workflow**, type a version (for example `0.12.0-test`) and run it. The downloads are kept with that run (at the bottom of its page, under **Artifacts**) for 90 days.
+   ```sh
+   gh release create v0.12.0-beta.1 --prerelease --notes-file notes.md \
+       dist/OpenPresenter-0.12.0-beta.1-macOS.dmg \
+       OpenPresenter-0.12.0-beta.1-Windows-Setup.exe \
+       OpenPresenter-0.12.0-beta.1-Linux-x86_64.AppImage
+   ```
 
 ## Signing the macOS app
 
-Without signing, macOS warns that the app is from an unidentified developer, and people have to right-click it → **Open** the first time. With your Apple Developer account, the workflow signs and notarizes it, so it opens normally. Add these as **repository secrets** (Settings → Secrets and variables → Actions → New repository secret):
+Unsigned, macOS warns that the app is from an unidentified developer, and people have to right-click it → **Open** the first time. Signed and notarized with an Apple Developer account, it opens normally. `build-app.sh` signs when `MACOS_SIGNING_IDENTITY` is set, and notarizes when it also has `NOTARY_PROFILE` (or `APPLE_ID`, `APPLE_APP_PASSWORD` and `APPLE_TEAM_ID`).
 
-| Secret | What it is |
-|---|---|
-| `MACOS_CERTIFICATE` | Your **Developer ID Application** certificate and its private key, exported from Keychain Access as a `.p12` file, then base64-encoded: `base64 -i certificate.p12 \| pbcopy`, and paste. |
-| `MACOS_CERTIFICATE_PASSWORD` | The password you chose when exporting the `.p12`. |
-| `MACOS_SIGNING_IDENTITY` | The certificate's full name, such as `Developer ID Application: Your Name (ABCDE12345)` (`security find-identity -v -p codesigning` lists it). |
-| `APPLE_ID` | The Apple ID email of your developer account. |
-| `APPLE_APP_PASSWORD` | An **app-specific password** for that Apple ID, made at account.apple.com → Sign-In and Security → App-Specific Passwords. Not your Apple ID password. |
-| `APPLE_TEAM_ID` | Your team ID: the 10 characters in brackets in the identity above, also shown at developer.apple.com → Account → Membership. |
+Once, on the Mac you build on:
 
-To make the certificate if you don't have one: developer.apple.com → Certificates → **+** → **Developer ID Application**, follow the steps, download it and double-click it to add it to your keychain. Then in Keychain Access, find it under **My Certificates**, right-click → **Export**, and save it as a `.p12`.
+1. **The certificate.** developer.apple.com → Certificates → **+** → **Developer ID Application**; follow the steps, download it and double-click it so it goes into your keychain. `security find-identity -v -p codesigning` then shows its full name, such as `Developer ID Application: Your Name (ABCDE12345)`.
+2. **An app-specific password** for your Apple ID: account.apple.com → Sign-In and Security → App-Specific Passwords.
+3. **Save the notarizing details** in the keychain (your team ID is the 10 characters in brackets above):
+
+   ```sh
+   xcrun notarytool store-credentials openpresenter-notary \
+       --apple-id you@example.com --team-id ABCDE12345 --password <app-specific password>
+   ```
+
+Then build with:
+
+```sh
+MACOS_SIGNING_IDENTITY="Developer ID Application: Your Name (ABCDE12345)" \
+NOTARY_PROFILE=openpresenter-notary \
+packaging/macos/build-app.sh 0.12.0
+```
+
+Notarizing uploads the `.dmg` to Apple and waits for its check, usually a few minutes.
 
 The bundle identifier is `com.spacemendevsquad.openpresenter` (`macos/Info.plist`). Don't change it after release: macOS remembers camera, microphone and screen-recording permissions by it.
 
-The Windows installer and the Linux AppImage aren't signed. Windows may show a SmartScreen warning ("Windows protected your PC" → More info → Run anyway) until the installer has been downloaded enough, or is signed with a code-signing certificate.
+The Windows installer and the AppImage aren't signed. Windows may show a SmartScreen warning ("Windows protected your PC" → More info → Run anyway) until the installer has been downloaded enough, or is signed with a code-signing certificate.
 
-## Building on your own computer
+## Where things go
 
-The scripts need what the workflow installs first (see the top of each script): the official GStreamer (on macOS the **universal framework packages** from gstreamer.freedesktop.org, not Homebrew's), plus a few tools. Then, from the repository's folder:
-
-```sh
-packaging/macos/build-app.sh 0.12.0-test                         # macOS
-pwsh packaging\windows\build-installer.ps1 -Version 0.12.0-test  # Windows
-packaging/linux/build-appimage.sh 0.12.0-test                    # Linux
-```
-
-The files land in `dist/` (not committed).
+- **macOS:** `OpenPresenter.app/Contents/MacOS/` (both programs, universal), `Resources/` (fonts, icon, license), `Frameworks/GStreamer/` (`lib/`, `lib/gstreamer-1.0/`, `libexec/gstreamer-1.0/`).
+- **Windows:** under Program Files, `bin\` (both programs, the fonts, GStreamer's DLLs), `lib\gstreamer-1.0\`, `libexec\gstreamer-1.0\`.
+- **Linux AppImage:** `usr/bin/`, `usr/share/openpresenter/fonts/`, `usr/lib/gstreamer-1.0/`, `usr/libexec/gstreamer-1.0/`, and the libraries linuxdeploy adds.

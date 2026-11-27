@@ -11,9 +11,10 @@
 # development packages), Rust with both Apple targets, pkg-config, and
 # rsvg-convert (`brew install librsvg`) for the icon.
 #
-# Signing, all or none:
-#   MACOS_SIGNING_IDENTITY  "Developer ID Application: Name (TEAMID)", in the keychain
-#   APPLE_ID, APPLE_APP_PASSWORD, APPLE_TEAM_ID  for notarizing
+# Signing (optional): MACOS_SIGNING_IDENTITY is the certificate's name,
+# "Developer ID Application: Name (TEAMID)", from your keychain. To
+# notarize too, either NOTARY_PROFILE (saved once with `xcrun notarytool
+# store-credentials`) or APPLE_ID, APPLE_APP_PASSWORD and APPLE_TEAM_ID.
 set -euo pipefail
 
 FULL_VERSION="${1:?usage: build-app.sh VERSION}"
@@ -88,8 +89,12 @@ rm -rf "$STAGE"
 
 if [[ -n "${MACOS_SIGNING_IDENTITY:-}" ]]; then
     codesign --force --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$DMG"
-    xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" \
-        --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+    if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+        xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
+    else
+        xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" \
+            --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+    fi
     xcrun stapler staple "$DMG"
 fi
 du -sh "$APP" "$DMG"

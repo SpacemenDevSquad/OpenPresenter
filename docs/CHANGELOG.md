@@ -7,8 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added — Phase 12: First real release (in progress)
-- **Downloads for macOS, Windows and Linux** (ADR-0084): a universal macOS app in a `.dmg` (signed and notarized once the signing secrets are set), a Windows setup `.exe`, and a Linux AppImage, each with only the GStreamer it uses. Pushing a version tag builds all three in GitHub Actions and publishes them on a release (`packaging/README.md`).
+- **Downloads for macOS, Windows and Linux** (ADR-0084): a universal macOS app in a `.dmg` (signed and notarized when built with an Apple Developer certificate), a Windows setup `.exe`, and a Linux AppImage, each with only the GStreamer it uses. The README explains how to build each one (ADR-0085).
 - **Settings → Credits** (ADR-0083): the libraries, components and fonts OpenPresenter is built with, what each is for, its license, and a link to its home page.
+
+### Changed
+- CI runs only on pull requests, and not when one changes only documentation (ADR-0085).
 
 ## [0.11.0] — 2026-11-27 — Phase 11: Macros (pre-release)
 

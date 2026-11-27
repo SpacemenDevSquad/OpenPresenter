@@ -1,6 +1,6 @@
 # 0084 — Packaging and release builds
 
-- **Status:** Accepted
+- **Status:** Accepted; the release workflow is replaced by building by hand (ADR-0085)
 - **Date:** 2026-11-27
 - **Phase:** 12
 
