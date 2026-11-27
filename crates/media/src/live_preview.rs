@@ -125,7 +125,7 @@ fn run(
     event: impl Fn(LivePreviewEvent) + Send + Sync + 'static,
 ) {
     let event = Arc::new(event);
-    let pipeline = gst::init()
+    let pipeline = crate::gstreamer_setup::init()
         .map_err(PreviewError::from)
         .and_then(|()| pipeline(&source, event.clone()));
     let pipeline = match pipeline {
@@ -471,7 +471,7 @@ mod tests {
 
     #[test]
     fn the_preview_mode_is_small_and_16_by_9() {
-        if gst::init().is_err() {
+        if crate::gstreamer_setup::init().is_err() {
             return;
         }
         let caps: gst::Caps = "video/x-raw, width=1552, height=1552; \

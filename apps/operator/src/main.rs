@@ -16,6 +16,10 @@
 //! - **output-link**: connects to (and starts) the output engine.
 //! - **previews**: draws slide previews.
 
+// Installed on Windows (release builds), no console window opens beside
+// it (ADR-0084); debug builds keep theirs, for the log.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod commands;
 mod connection;
 mod controller;

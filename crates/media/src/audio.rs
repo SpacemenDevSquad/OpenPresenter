@@ -55,7 +55,7 @@ pub(crate) fn audio_sink(id: Option<&str>) -> Option<gst::Element> {
 }
 
 fn sink_devices() -> Vec<gst::Device> {
-    if gst::init().is_err() {
+    if crate::gstreamer_setup::init().is_err() {
         return Vec::new();
     }
     let monitor = gst::DeviceMonitor::new();
@@ -112,7 +112,7 @@ mod tests {
     #[test]
     fn a_missing_device_is_silent_and_the_default_needs_none() {
         assert!(audio_sink(None).is_none());
-        if gst::init().is_err() {
+        if crate::gstreamer_setup::init().is_err() {
             return;
         }
         let sink = audio_sink(Some("no such device")).expect("a silent sink");

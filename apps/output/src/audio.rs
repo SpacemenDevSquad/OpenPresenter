@@ -116,7 +116,7 @@ impl AudioOutput {
         let spawned = std::thread::Builder::new()
             .name("audio-devices".into())
             .spawn(move || {
-                if let Err(error) = gst::init() {
+                if let Err(error) = crate::gstreamer_setup::init() {
                     tracing::warn!(%error, "couldn't start GStreamer");
                     return;
                 }
@@ -261,7 +261,7 @@ mod tests {
 
     #[test]
     fn a_device_that_isnt_plugged_in_plays_nothing() {
-        if gst::init().is_err() {
+        if crate::gstreamer_setup::init().is_err() {
             return;
         }
         let mut output = AudioOutput::default();

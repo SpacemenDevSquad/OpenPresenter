@@ -61,7 +61,7 @@ impl VideoPreview {
         audio_device: Option<&str>,
         report: impl Fn(PreviewEvent) + Send + Sync + 'static,
     ) -> Result<Self, MediaError> {
-        gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
+        crate::gstreamer_setup::init().map_err(|error| MediaError::Convert(error.to_string()))?;
         let uri = gst::glib::filename_to_uri(path, None)
             .map_err(|error| MediaError::NotAVideo(error.to_string()))?;
         let report = Arc::new(report);
@@ -229,7 +229,7 @@ pub fn video_poster(
     height: u32,
     duration_ms: u64,
 ) -> Result<model::StoredImage, MediaError> {
-    gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
+    crate::gstreamer_setup::init().map_err(|error| MediaError::Convert(error.to_string()))?;
     let uri = gst::glib::filename_to_uri(path, None)
         .map_err(|error| MediaError::NotAVideo(error.to_string()))?;
     let (poster_width, poster_height) = fit(width, height, POSTER_SIZE);

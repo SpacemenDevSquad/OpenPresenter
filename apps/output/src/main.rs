@@ -23,6 +23,10 @@
 //! - **accept-clients**, plus a reader and a writer per client: the socket.
 //! - **keep-awake**: holds the "don't sleep the display" request.
 
+// Installed on Windows (release builds), no console window opens beside
+// it (ADR-0084); debug builds keep theirs, for the log.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod app;
 mod audio;
 mod classes;
@@ -32,6 +36,7 @@ mod displays;
 mod frame_stats;
 mod gif;
 mod gpu;
+mod gstreamer_setup;
 mod live;
 #[cfg(target_os = "macos")]
 mod macos;
