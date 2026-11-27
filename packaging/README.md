@@ -6,9 +6,11 @@ The scripts that make the installers people download (ADR-0084, ADR-0085). How t
 |---|---|---|
 | macOS 11+ (Apple Silicon and Intel) | `OpenPresenter-<version>-macOS.dmg` | `macos/build-app.sh` |
 | Windows 10+ (64-bit) | `OpenPresenter-<version>-Windows-Setup.exe` | `windows/build-installer.ps1` |
-| Linux (x86_64) | `OpenPresenter-<version>-Linux-x86_64.AppImage` | `linux/build-appimage.sh` |
+| Linux (x86_64) | `OpenPresenter-<version>-Linux-x86_64.AppImage` | `linux/build-appimage.sh` (or `linux/build-in-docker.sh` from any computer with Docker) |
 
 Each one carries both programs, the fonts (with their licenses), and **only the GStreamer plugins OpenPresenter uses**, listed in `gstreamer-plugins.txt`, with the libraries they need (`bundle_gstreamer.py` on macOS and Windows, linuxdeploy on Linux). When the code starts using a new GStreamer element, add its plugin to that list, or the installed app won't have it (`gst-inspect-1.0 <element>` says which plugin it is in). The files land in `dist/`, which isn't committed.
+
+On macOS, `build-app.sh` uses the official GStreamer framework if it is installed in `/Library/Frameworks`. If not, it downloads the official universal runtime and development packages (version `GSTREAMER_VERSION`, default 1.26.10) and unpacks them into `~/Library/Caches/OpenPresenter/gstreamer-<version>`, without installing anything; later builds reuse them. Homebrew's GStreamer can't be used: it is built for one kind of Mac only and expects to live in `/opt/homebrew`.
 
 ## Publishing a release
 

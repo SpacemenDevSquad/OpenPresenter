@@ -24,7 +24,8 @@ cargo build --release --locked -p operator -p output
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/openpresenter" "$APPDIR/usr/lib/gstreamer-1.0" \
     "$APPDIR/usr/libexec/gstreamer-1.0" "$APPDIR/apprun-hooks"
-cp target/release/openpresenter target/release/openpresenter-output "$APPDIR/usr/bin/"
+TARGET="${CARGO_TARGET_DIR:-target}"
+cp "$TARGET/release/openpresenter" "$TARGET/release/openpresenter-output" "$APPDIR/usr/bin/"
 cp -R crates/slide-render/fonts "$APPDIR/usr/share/openpresenter/fonts"
 cp LICENSE "$APPDIR/usr/share/openpresenter/LICENSE"
 cp packaging/linux/gstreamer-hook.sh "$APPDIR/apprun-hooks/gstreamer.sh"

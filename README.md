@@ -63,9 +63,8 @@ You can build the same installers that are attached to OpenPresenter's releases.
 **macOS** (`OpenPresenter-1.0.0-macOS.dmg`, one app for Apple Silicon and Intel Macs):
 
 1. Install Rust and both Mac targets: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
-2. Install the **official GStreamer** for macOS from [gstreamer.freedesktop.org/download](https://gstreamer.freedesktop.org/download/): both the **runtime** and the **development** package, the universal ones. (Homebrew's GStreamer, fine for development, can't be bundled into an app.)
-3. Install the tools: `brew install pkgconf librsvg`.
-4. Run `packaging/macos/build-app.sh 1.0.0`. Unsigned unless you set the signing details described in `packaging/README.md`.
+2. Install the tools: `brew install pkgconf librsvg`.
+3. Run `packaging/macos/build-app.sh 1.0.0`. The first run downloads the official GStreamer for macOS into `~/Library/Caches/OpenPresenter`; nothing is installed on your Mac. Unsigned unless you set the signing details described in `packaging/README.md`.
 
 **Windows** (`OpenPresenter-1.0.0-Windows-Setup.exe`), on 64-bit Windows 10 or 11:
 
@@ -92,6 +91,8 @@ You can build the same installers that are attached to OpenPresenter's releases.
        gstreamer1.0-libav gstreamer1.0-pulseaudio gstreamer1.0-alsa gstreamer1.0-x librsvg2-bin curl
    ```
 3. Run `packaging/linux/build-appimage.sh 1.0.0`.
+
+Or, from any computer with [Docker](https://www.docker.com) (a Mac too), run `packaging/linux/build-in-docker.sh 1.0.0`, which does all of the above in an Ubuntu 22.04 container. On an Apple Silicon Mac it's slow (the first build takes about an hour); turning on Docker Desktop's **Use Rosetta for x86_64/amd64 emulation** helps.
 
 ## Checks (same as CI)
 
