@@ -45,8 +45,11 @@ def macos_links(path):
     links = []
     for line in output.splitlines()[1:]:
         line = line.strip()
-        if line:
-            links.append(line.split(" (", 1)[0])
+        link = line.split(" (", 1)[0]
+        # A library's list starts with its own name: not something it needs
+        # (following it copied every plugin into lib/ as well).
+        if line and not line.endswith(":") and Path(link).name != path.name:
+            links.append(link)
     return links
 
 
