@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OpenPresenter
+Comment=Show song lyrics, scripture, pictures and video on projectors
+Exec=openpresenter %f
+Icon=openpresenter
+Categories=AudioVideo;Presentation;
+Terminal=false

@@ -1,0 +1,66 @@
+# The GStreamer plugins OpenPresenter bundles (ADR-0037, ADR-0084): only what
+# it uses, to keep the app small. One plugin per line: its name (the
+# library is libgst<name>), then the systems it is for ("all", or any of
+# macos, windows, linux). A plugin missing from a system's GStreamer is
+# skipped with a warning.
+#
+# When code starts using a new element, add its plugin here
+# (`gst-inspect-1.0 <element>` says which plugin it is in).
+
+# Pipelines: queue, capsfilter, valve, filesrc, filesink, fakesink, typefind.
+coreelements        all
+typefindfunctions   all
+# playbin, decodebin, parsebin.
+playback            all
+# appsink.
+app                 all
+# videoconvert and videoscale (one plugin from GStreamer 1.22, two before);
+# videorate.
+videoconvertscale   all
+videoconvert        all
+videoscale          all
+videorate           all
+# audioconvert, audioresample, volume, autoaudiosink.
+audioconvert        all
+audioresample       all
+volume              all
+autodetect          all
+# capssetter (cameras' pixel shape).
+debugutilsbad       all
+# Reading and writing MP4 (qtdemux, mp4mux); other containers people add.
+isomp4              all
+matroska            all
+avi                 all
+wavparse            all
+mpegtsdemux         all
+mpegpsdemux         all
+ogg                 all
+# Parsers (aacparse, h264parse, h265parse, mpegaudioparse).
+audioparsers        all
+videoparsersbad     all
+# Decoders for what the computer can't decode itself, and the AAC encoder
+# (avenc_aac); FLAC, Vorbis and Opus sound.
+libav               all
+flac                all
+vorbis              all
+opus                all
+
+# macOS: hardware video decoding and encoding (vtdec, vtenc), cameras and
+# display capture (avfvideosrc), and sound devices.
+applemedia          macos
+osxaudio            macos
+
+# Windows: Direct3D 11 (decoding, display capture), Media Foundation
+# (encoders, cameras), and sound devices.
+d3d11               windows
+mediafoundation     windows
+wasapi2             windows
+wasapi              windows
+directsound         windows
+
+# Linux: VA-API hardware video, cameras, X11 display capture, and sound.
+va                  linux
+video4linux2        linux
+ximagesrc           linux
+pulseaudio          linux
+alsa                linux

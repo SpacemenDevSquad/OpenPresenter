@@ -548,6 +548,10 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - **Release builds in GitHub Actions:** pushing a version tag (`v1.0.0`, or a pre-release such as `v0.12.0-beta.1`) builds the three packages and attaches them to a GitHub release for people to download.
 - Extensive testing by users.
 
+**Built** (being tried by the owner):
+- Settings → Credits (ADR-0083).
+- Packaging scripts and the **Release** workflow (ADR-0084, `packaging/README.md`): a pushed `v*` tag builds the `.dmg`, the setup `.exe` and the AppImage and publishes them; running it by hand builds them to try. Only the GStreamer plugins OpenPresenter uses are bundled.
+
 **In scope**
 - Packaging: signed + notarized universal macOS app, Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021). The macOS app says why it uses the camera, microphone and screen recording (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, screen capture), for Live Input and its previews (ADR-0073, ADR-0076, ADR-0079)
 - The app's name and logo everywhere: the macOS menu bar says "OpenPresenter" (not the program's file name) and the Dock, the window and the Windows/Linux taskbar show `logo.svg` (deferred here from Phase 5 by the owner: it comes with the app bundle)

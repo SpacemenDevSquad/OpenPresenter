@@ -168,6 +168,10 @@ Presentation clickers work too: most send Page Down / Page Up. The keys also wor
 
 For troubleshooting, `./target/release/openpresenter-output --list-displays` prints the displays and their screens. Logs: run the operator from a terminal (`--debug` for detail); the output engine's log is `openpresenter-output.log` in the temporary folder.
 
+### Packaging and releases
+
+The downloadable apps (macOS `.dmg`, Windows setup `.exe`, Linux AppImage) are built by GitHub Actions when a version tag is pushed. See [`packaging/README.md`](packaging/README.md) for how to publish a release, sign the macOS app, and build the packages yourself.
+
 ### Checks (same as CI)
 
 ```sh

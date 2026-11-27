@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Builds OpenPresenter.app and OpenPresenter-<version>-macOS.dmg in dist/
+# (ADR-0084): both programs as universal binaries (Apple Silicon and
+# Intel), the fonts, the icon and the GStreamer it uses. With signing
+# details in the environment it signs, notarizes and staples them;
+# without, they are unsigned (fine for trying a build).
+#
+#   packaging/macos/build-app.sh 1.2.3-beta.1
+#
+# Needs: the official GStreamer framework (universal, runtime and
+# development packages), Rust with both Apple targets, pkg-config, and
+# rsvg-convert (`brew install librsvg`) for the icon.
+#
+# Signing, all or none:
+#   MACOS_SIGNING_IDENTITY  "Developer ID Application: Name (TEAMID)", in the keychain
+#   APPLE_ID, APPLE_APP_PASSWORD, APPLE_TEAM_ID  for notarizing
+set -euo pipefail
+
+FULL_VERSION="${1:?usage: build-app.sh VERSION}"
+VERSION="${FULL_VERSION%%-*}"   # macOS wants 1.2.3, without "-beta.1"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+DIST="$ROOT/dist"
+APP="$DIST/OpenPresenter.app"
+GST="/Library/Frameworks/GStreamer.framework/Versions/1.0"
+TARGETS=(aarch64-apple-darwin x86_64-apple-darwin)
+
+cd "$ROOT"
+rm -rf "$APP" "$DIST/OpenPresenter-$FULL_VERSION-macOS.dmg"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
+
+# Both programs for both kinds of Mac, finding GStreamer inside the app.
+export PKG_CONFIG_PATH="$GST/lib/pkgconfig"
+export PKG_CONFIG_ALLOW_CROSS=1
+export MACOSX_DEPLOYMENT_TARGET=11.0
+export RUSTFLAGS="-C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreamer/lib"
+for target in "${TARGETS[@]}"; do
+    cargo build --release --locked --target "$target" -p operator -p output
+done
+for program in openpresenter openpresenter-output; do
+    lipo -create "target/aarch64-apple-darwin/release/$program" \
+        "target/x86_64-apple-darwin/release/$program" \
+        -output "$APP/Contents/MacOS/$program"
+done
+
+# Description, fonts (with their licenses) and icon.
+sed -e "s/@VERSION@/$VERSION/" -e "s/@BUILD@/$FULL_VERSION/" \
+    packaging/macos/Info.plist > "$APP/Contents/Info.plist"
+cp -R crates/slide-render/fonts "$APP/Contents/Resources/fonts"
+cp LICENSE "$APP/Contents/Resources/LICENSE"
+ICONSET="$DIST/AppIcon.iconset"
+rm -rf "$ICONSET" && mkdir -p "$ICONSET"
+for size in 16 32 128 256 512; do
+    rsvg-convert -w $size -h $size docs/assets/logo.svg -o "$ICONSET/icon_${size}x${size}.png"
+    rsvg-convert -w $((size * 2)) -h $((size * 2)) docs/assets/logo.svg -o "$ICONSET/icon_${size}x${size}@2x.png"
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+rm -rf "$ICONSET"
+
+# Only the GStreamer it uses.
+python3 packaging/bundle_gstreamer.py --system macos --gstreamer "$GST" \
+    --dest "$APP/Contents/Frameworks/GStreamer" \
+    "$APP/Contents/MacOS/openpresenter" "$APP/Contents/MacOS/openpresenter-output"
+
+# Signing: inside out (libraries, the scanner, the programs, the app).
+if [[ -n "${MACOS_SIGNING_IDENTITY:-}" ]]; then
+    sign() {
+        codesign --force --timestamp --options runtime --sign "$MACOS_SIGNING_IDENTITY" "$@"
+    }
+    find "$APP/Contents/Frameworks" -type f \( -name "*.dylib" -o -name "gst-plugin-scanner" \) -print0 |
+        while IFS= read -r -d '' file; do sign "$file"; done
+    for program in openpresenter-output openpresenter; do
+        sign --entitlements packaging/macos/entitlements.plist "$APP/Contents/MacOS/$program"
+    done
+    sign --entitlements packaging/macos/entitlements.plist "$APP"
+    codesign --verify --strict --verbose=2 "$APP"
+else
+    echo "No MACOS_SIGNING_IDENTITY: the app is not signed."
+fi
+
+# The disk image people download: the app and a link to Applications.
+DMG="$DIST/OpenPresenter-$FULL_VERSION-macOS.dmg"
+STAGE="$DIST/dmg"
+rm -rf "$STAGE" && mkdir -p "$STAGE"
+cp -R "$APP" "$STAGE/"
+ln -s /Applications "$STAGE/Applications"
+hdiutil create -volname "OpenPresenter" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+rm -rf "$STAGE"
+
+if [[ -n "${MACOS_SIGNING_IDENTITY:-}" ]]; then
+    codesign --force --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$DMG"
+    xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" \
+        --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+    xcrun stapler staple "$DMG"
+fi
+du -sh "$APP" "$DMG"

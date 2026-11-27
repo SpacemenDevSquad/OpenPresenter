@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The macOS app's description (ADR-0084). build-app.sh fills in
+     @VERSION@ (1.2.3) and @BUILD@ (the full version, such as 1.2.3-beta.1). -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>OpenPresenter</string>
+    <key>CFBundleDisplayName</key>
+    <string>OpenPresenter</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.spacemendevsquad.openpresenter</string>
+    <key>CFBundleExecutable</key>
+    <string>openpresenter</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@BUILD@</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>11.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.productivity</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>OpenPresenter is free software under the GNU GPL, version 3.</string>
+    <!-- Live Input (ADR-0073, ADR-0076, ADR-0079). Display capture asks for
+         Screen Recording on its own; it has no text of its own here. -->
+    <key>NSCameraUsageDescription</key>
+    <string>OpenPresenter shows cameras and capture cards on slides.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>OpenPresenter plays sound inputs, such as a capture card's sound, with slides.</string>
+</dict>
+</plist>
