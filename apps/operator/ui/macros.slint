@@ -740,6 +740,9 @@ component BlockShape inherits Rectangle {
     property <length> bar: root.round || root.pointed ? 40px : 48px;
     // Where the top bar starts (under a hat block's dome).
     property <length> body-top: root.hat ? 16px : 0px;
+    // "create timer" (ADR-0082): a hat with no tab under it, as nothing
+    // goes under it.
+    property <bool> alone: root.kind == 33;
     property <float> w: root.width / 1px;
     property <float> h: root.height / 1px;
     property <float> b: root.body-height / 1px;
@@ -799,7 +802,8 @@ component BlockShape inherits Rectangle {
                 ? "M 0 20 C 24 -4 72 -4 96 16 L " + (root.w - 4) + " 16 Q " + root.w + " 16 " + root.w + " 20 "
                 : "M 0 4 Q 0 0 4 0 L 12 0 L 18 6 L 34 6 L 40 0 L " + (root.w - 4) + " 0 Q " + root.w + " 0 " + root.w + " 4 ")
                 + "L " + root.w + " " + (root.h - 4) + " Q " + root.w + " " + root.h + " " + (root.w - 4) + " " + root.h
-                + " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h
+                // No tab under "create timer": nothing goes under it.
+                + (root.alone ? "" : " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h)
                 + " L 4 " + root.h + " Q 0 " + root.h + " 0 " + (root.h - 4) + " Z";
     }
     // Grabbed by its bars (a C: the top, the bottom and "else", not the
