@@ -362,7 +362,14 @@ export component PlaybackWindow inherits Window {
             }
             return reject;
         }
+    // Placed, and sized to the window: the window's size doesn't come from
+    // this layout (its minimum is set above), as the layout chooses how
+    // many rows its buttons take from the window's width.
     VerticalLayout {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
         padding: 16px;
         spacing: 12px;
         Rectangle {

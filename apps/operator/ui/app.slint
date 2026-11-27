@@ -1202,10 +1202,10 @@ export component AppWindow inherits Window {
                     property <int> jump: root.settings-jump;
                     property <length> target: [commands-section.y, macro-keys-section.y][root.settings-section];
                     changed jump => {
-                        self.viewport-y = -Math.min(self.target, Math.max(0px, self.viewport-height - self.visible-height));
+                        self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
                     }
                     init => {
-                        self.viewport-y = -Math.min(self.target, Math.max(0px, self.viewport-height - self.visible-height));
+                        self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
                     }
                     VerticalLayout {
                         alignment: start;
@@ -1424,10 +1424,10 @@ export component AppWindow inherits Window {
                     property <int> jump: root.settings-jump;
                     property <length> target: [library-section.y, deck-section.y, saving-section.y, video-section.y, audio-section.y, macros-section.y, debug-section.y][root.settings-section];
                     changed jump => {
-                        self.viewport-y = -Math.min(self.target, Math.max(0px, self.viewport-height - self.visible-height));
+                        self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
                     }
                     init => {
-                        self.viewport-y = -Math.min(self.target, Math.max(0px, self.viewport-height - self.visible-height));
+                        self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
                     }
                     VerticalLayout {
                         alignment: start;
