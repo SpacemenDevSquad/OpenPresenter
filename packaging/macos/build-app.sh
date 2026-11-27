@@ -7,9 +7,11 @@
 #
 #   packaging/macos/build-app.sh 1.2.3-beta.1
 #
-# Needs: the official GStreamer framework (universal, runtime and
-# development packages), Rust with both Apple targets, pkg-config, and
-# rsvg-convert (`brew install librsvg`) for the icon.
+# Needs: Rust with both Apple targets, pkgconf and rsvg-convert (`brew
+# install pkgconf librsvg`). GStreamer: the official universal framework
+# if it is installed in /Library/Frameworks; otherwise the script
+# downloads the official packages once and unpacks them into
+# ~/Library/Caches/OpenPresenter (nothing is installed, no password).
 #
 # Signing (optional): MACOS_SIGNING_IDENTITY is the certificate's name,
 # "Developer ID Application: Name (TEAMID)", from your keychain. To
@@ -22,18 +24,53 @@ VERSION="${FULL_VERSION%%-*}"   # macOS wants 1.2.3, without "-beta.1"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DIST="$ROOT/dist"
 APP="$DIST/OpenPresenter.app"
-GST="/Library/Frameworks/GStreamer.framework/Versions/1.0"
+GSTREAMER_VERSION="${GSTREAMER_VERSION:-1.26.10}"   # the same as CI
 TARGETS=(aarch64-apple-darwin x86_64-apple-darwin)
+
+# GStreamer: the installed official framework, or the official packages
+# downloaded and unpacked (not installed) into a cache folder.
+if [[ -d /Library/Frameworks/GStreamer.framework/Versions/1.0 ]]; then
+    GST="/Library/Frameworks/GStreamer.framework/Versions/1.0"
+    export PKG_CONFIG_LIBDIR="$GST/lib/pkgconfig"
+else
+    CACHE="$HOME/Library/Caches/OpenPresenter/gstreamer-$GSTREAMER_VERSION"
+    GST="$CACHE/GStreamer.framework/Versions/1.0"
+    if [[ ! -f "$GST/lib/pkgconfig/gstreamer-1.0.pc" ]]; then
+        echo "Downloading the official GStreamer $GSTREAMER_VERSION (once)..."
+        rm -rf "$CACHE" && mkdir -p "$CACHE"
+        base="https://gstreamer.freedesktop.org/data/pkg/osx/$GSTREAMER_VERSION"
+        for package in "gstreamer-1.0-$GSTREAMER_VERSION-universal.pkg" \
+            "gstreamer-1.0-devel-$GSTREAMER_VERSION-universal.pkg"; do
+            curl -sSfL -o "$CACHE/$package" "$base/$package"
+            pkgutil --expand-full "$CACHE/$package" "$CACHE/expanded-$package"
+            # Each part's files go where the installer would put them,
+            # with the cache folder in place of /Library/Frameworks.
+            for part in "$CACHE/expanded-$package"/*.pkg; do
+                [[ -d "$part/Payload" ]] || continue
+                location="$(sed -n 's/.*install-location="\([^"]*\)".*/\1/p' "$part/PackageInfo")"
+                ditto "$part/Payload" "$CACHE/${location#/Library/Frameworks/}"
+            done
+            rm -rf "$CACHE/$package" "$CACHE/expanded-$package"
+        done
+    fi
+    # Its .pc files name /Library/Frameworks: pkgconf reads them relative
+    # to where they are instead.
+    printf '#!/bin/sh\nexec pkgconf --define-prefix "$@"\n' > "$CACHE/pkg-config"
+    chmod +x "$CACHE/pkg-config"
+    export PKG_CONFIG="$CACHE/pkg-config"
+    export PKG_CONFIG_LIBDIR="$GST/lib/pkgconfig"
+fi
 
 cd "$ROOT"
 rm -rf "$APP" "$DIST/OpenPresenter-$FULL_VERSION-macOS.dmg"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 
 # Both programs for both kinds of Mac, finding GStreamer inside the app.
-export PKG_CONFIG_PATH="$GST/lib/pkgconfig"
 export PKG_CONFIG_ALLOW_CROSS=1
 export MACOSX_DEPLOYMENT_TARGET=11.0
-export RUSTFLAGS="-C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreamer/lib"
+# The framework names its libraries from its top or its lib folder: both
+# are searched.
+export RUSTFLAGS="-C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreamer/lib -C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreamer"
 for target in "${TARGETS[@]}"; do
     cargo build --release --locked --target "$target" -p operator -p output
 done

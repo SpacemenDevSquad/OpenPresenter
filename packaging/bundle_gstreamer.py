@@ -90,12 +90,20 @@ def resolve(system, link, prefix):
     """Where a linked library is in the GStreamer install; None for one
     that comes with the system."""
     if system == "macos":
+        framework = "/Library/Frameworks/GStreamer.framework/Versions/1.0/"
         if link.startswith("@rpath/"):
-            candidate = prefix / "lib" / link[len("@rpath/") :]
+            # Named from the framework's top ("@rpath/lib/libglib…") or
+            # from its lib folder ("@rpath/libglib…").
+            rest = link[len("@rpath/") :]
+            candidates = [prefix / rest, prefix / "lib" / rest]
+        elif link.startswith(framework):
+            # The installed framework's path, wherever this copy is.
+            candidates = [prefix / link[len(framework) :]]
         elif link.startswith(str(prefix)):
-            candidate = Path(link)
+            candidates = [Path(link)]
         else:
             return None
+        return next((found for found in candidates if found.is_file()), None)
     else:
         candidate = prefix / "bin" / link
     return candidate if candidate.is_file() else None
