@@ -4,13 +4,14 @@ The scripts that make the installers people download (ADR-0084, ADR-0085). How t
 
 | System | Download | Made by |
 |---|---|---|
-| macOS 11+ (Apple Silicon and Intel) | `OpenPresenter-<version>-macOS.dmg` | `macos/build-app.sh` |
+| macOS 11+ (Apple Silicon) | `OpenPresenter-<version>-macOS-AppleSilicon.dmg` | `macos/build-app.sh` |
+| macOS 11+ (Intel) | `OpenPresenter-<version>-macOS-Intel.dmg` | `macos/build-app.sh` |
 | Windows 10+ (64-bit) | `OpenPresenter-<version>-Windows-Setup.exe` | `windows/build-installer.ps1` |
 | Linux (x86_64) | `OpenPresenter-<version>-Linux-x86_64.AppImage` | `linux/build-appimage.sh` (or `linux/build-in-docker.sh` from any computer with Docker) |
 
 Each one carries both programs, the fonts (with their licenses), and **only the GStreamer plugins OpenPresenter uses**, listed in `gstreamer-plugins.txt`, with the libraries they need (`bundle_gstreamer.py` on macOS and Windows, linuxdeploy on Linux). When the code starts using a new GStreamer element, add its plugin to that list, or the installed app won't have it (`gst-inspect-1.0 <element>` says which plugin it is in). The files land in `dist/`, which isn't committed.
 
-On macOS, `build-app.sh` uses the official GStreamer framework if it is installed in `/Library/Frameworks`. If not, it downloads the official universal runtime and development packages (version `GSTREAMER_VERSION`, default 1.26.10) and unpacks them into `~/Library/Caches/OpenPresenter/gstreamer-<version>`, without installing anything; later builds reuse them. Homebrew's GStreamer can't be used: it is built for one kind of Mac only and expects to live in `/opt/homebrew`.
+On macOS, `build-app.sh` uses the official GStreamer framework if it is installed in `/Library/Frameworks`. If not, it downloads the official runtime and development packages (universal: each app keeps only its own half) (version `GSTREAMER_VERSION`, default 1.26.10) and unpacks them into `~/Library/Caches/OpenPresenter/gstreamer-<version>`, without installing anything; later builds reuse them. Homebrew's GStreamer can't be used: it is built for one kind of Mac only and expects to live in `/opt/homebrew`.
 
 ## Publishing a release
 
@@ -18,11 +19,12 @@ Releases are built by hand, on each system, and attached to a GitHub release:
 
 1. Merge the phase into `main` and tag it: `git tag v0.12.0` (or a pre-release such as `v0.12.0-beta.1`), then `git push origin v0.12.0`.
 2. Build each installer from that tag, with the version without its `v` (see the README).
-3. On GitHub, **Releases → Draft a new release**, choose the tag, write the notes (the changelog's entry for that version), attach the three files, and tick **Set as a pre-release** for a pre-release. Or from a terminal with the GitHub CLI:
+3. On GitHub, **Releases → Draft a new release**, choose the tag, write the notes (the changelog's entry for that version), attach the four files, and tick **Set as a pre-release** for a pre-release. Or from a terminal with the GitHub CLI:
 
    ```sh
    gh release create v0.12.0-beta.1 --prerelease --notes-file notes.md \
-       dist/OpenPresenter-0.12.0-beta.1-macOS.dmg \
+       dist/OpenPresenter-0.12.0-beta.1-macOS-AppleSilicon.dmg \
+       dist/OpenPresenter-0.12.0-beta.1-macOS-Intel.dmg \
        OpenPresenter-0.12.0-beta.1-Windows-Setup.exe \
        OpenPresenter-0.12.0-beta.1-Linux-x86_64.AppImage
    ```
@@ -58,6 +60,6 @@ The Windows installer and the AppImage aren't signed. Windows may show a SmartSc
 
 ## Where things go
 
-- **macOS:** `OpenPresenter.app/Contents/MacOS/` (both programs, universal), `Resources/` (fonts, icon, license), `Frameworks/GStreamer/` (`lib/`, `lib/gstreamer-1.0/`, `libexec/gstreamer-1.0/`).
+- **macOS:** `OpenPresenter.app/Contents/MacOS/` (both programs, for that kind of Mac only, like everything in the app), `Resources/` (fonts, icon, license), `Frameworks/GStreamer/` (`lib/`, `lib/gstreamer-1.0/`, `libexec/gstreamer-1.0/`).
 - **Windows:** under Program Files, `bin\` (both programs, the fonts, GStreamer's DLLs), `lib\gstreamer-1.0\`, `libexec\gstreamer-1.0\`.
 - **Linux AppImage:** `usr/bin/`, `usr/share/openpresenter/fonts/`, `usr/lib/gstreamer-1.0/`, `usr/libexec/gstreamer-1.0/`, and the libraries linuxdeploy adds.

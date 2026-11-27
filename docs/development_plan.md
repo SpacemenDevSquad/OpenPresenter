@@ -542,7 +542,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 
 **Decided with the owner:**
 - **Credits** in Settings, below Hotkeys: the main libraries, components and fonts, with links (ADR-0083).
-- **macOS:** a signed and notarized universal app in a `.dmg`; the owner has an Apple Developer account.
+- **macOS:** signed and notarized apps in `.dmg`s, one for Apple Silicon and one for Intel Macs (ADR-0086); the owner has an Apple Developer account.
 - **Windows:** an installer `.exe` (Inno Setup), with GStreamer bundled.
 - **Linux:** an AppImage, with GStreamer bundled.
 - **Releases built by hand** (ADR-0085): the repository stays private until OpenPresenter is finished, so to save Actions minutes the owner builds the three installers with the `packaging/` scripts and attaches them to GitHub releases; the README explains how anyone can build them. CI runs only on pull requests, and not for documentation-only ones.
@@ -553,7 +553,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - Packaging scripts (ADR-0084, ADR-0085, `packaging/README.md`): the `.dmg`, the setup `.exe` and the AppImage, each with only the GStreamer plugins OpenPresenter uses; built by hand, with instructions in the README.
 
 **In scope**
-- Packaging: signed + notarized universal macOS app, Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021). The macOS app says why it uses the camera, microphone and screen recording (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, screen capture), for Live Input and its previews (ADR-0073, ADR-0076, ADR-0079)
+- Packaging: signed + notarized macOS apps (Apple Silicon and Intel), Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021). The macOS app says why it uses the camera, microphone and screen recording (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, screen capture), for Live Input and its previews (ADR-0073, ADR-0076, ADR-0079)
 - The app's name and logo everywhere: the macOS menu bar says "OpenPresenter" (not the program's file name) and the Dock, the window and the Windows/Linux taskbar show `logo.svg` (deferred here from Phase 5 by the owner: it comes with the app bundle)
 - Release pipeline in CI
 - Local crash logs; first-launch setup (library folder, displays)

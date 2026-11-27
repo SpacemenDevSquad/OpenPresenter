@@ -60,11 +60,11 @@ Nothing is shown on a projector until you add a display in **Settings → Connec
 
 You can build the same installers that are attached to OpenPresenter's releases. Each system builds its own; the files land in `dist/`. Replace `1.0.0` with the version you are building. Details (what goes in, signing the macOS app, publishing a release) are in [`packaging/README.md`](packaging/README.md).
 
-**macOS** (`OpenPresenter-1.0.0-macOS.dmg`, one app for Apple Silicon and Intel Macs):
+**macOS** (`OpenPresenter-1.0.0-macOS-AppleSilicon.dmg` and `OpenPresenter-1.0.0-macOS-Intel.dmg`, one app for each kind of Mac):
 
-1. Install Rust and both Mac targets: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+1. Install Rust and the Mac targets: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
 2. Install the tools: `brew install pkgconf librsvg`.
-3. Run `packaging/macos/build-app.sh 1.0.0`. The first run downloads the official GStreamer for macOS into `~/Library/Caches/OpenPresenter`; nothing is installed on your Mac. Unsigned unless you set the signing details described in `packaging/README.md`.
+3. Run `packaging/macos/build-app.sh 1.0.0` for both apps, or add `apple-silicon` or `intel` for one. The first run downloads the official GStreamer for macOS into `~/Library/Caches/OpenPresenter`; nothing is installed on your Mac. Unsigned unless you set the signing details described in `packaging/README.md`.
 
 **Windows** (`OpenPresenter-1.0.0-Windows-Setup.exe`), on 64-bit Windows 10 or 11:
 

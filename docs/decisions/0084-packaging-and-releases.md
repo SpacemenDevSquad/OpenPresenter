@@ -1,6 +1,6 @@
 # 0084 — Packaging and release builds
 
-- **Status:** Accepted; the release workflow is replaced by building by hand (ADR-0085)
+- **Status:** Accepted; the release workflow is replaced by building by hand (ADR-0085); the universal macOS app by two apps (ADR-0086)
 - **Date:** 2026-11-27
 - **Phase:** 12
 

@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
-# Builds OpenPresenter.app and OpenPresenter-<version>-macOS.dmg in dist/
-# (ADR-0084): both programs as universal binaries (Apple Silicon and
-# Intel), the fonts, the icon and the GStreamer it uses. With signing
-# details in the environment it signs, notarizes and staples them;
-# without, they are unsigned (fine for trying a build).
+# Builds OpenPresenter for Macs in dist/ (ADR-0086): one app and disk
+# image for Apple Silicon Macs, OpenPresenter-<version>-macOS-AppleSilicon.dmg,
+# and one for Intel Macs, OpenPresenter-<version>-macOS-Intel.dmg. Each
+# has both programs, the fonts, the icon and the GStreamer it uses, for
+# that kind of Mac only. With signing details in the environment it signs,
+# notarizes and staples them; without, they are unsigned (fine for trying
+# a build).
 #
-#   packaging/macos/build-app.sh 1.2.3-beta.1
+#   packaging/macos/build-app.sh 1.2.3-beta.1                 both
+#   packaging/macos/build-app.sh 1.2.3-beta.1 apple-silicon   one
+#   packaging/macos/build-app.sh 1.2.3-beta.1 intel           the other
 #
-# Needs: Rust with both Apple targets, pkgconf and rsvg-convert (`brew
-# install pkgconf librsvg`). GStreamer: the official universal framework
-# if it is installed in /Library/Frameworks; otherwise the script
-# downloads the official packages once and unpacks them into
+# Needs: Rust with the Apple target(s), pkgconf and rsvg-convert (`brew
+# install pkgconf librsvg`). GStreamer: the official framework if it is
+# installed in /Library/Frameworks; otherwise the script downloads the
+# official packages once and unpacks them into
 # ~/Library/Caches/OpenPresenter (nothing is installed, no password).
 #
 # Signing (optional): MACOS_SIGNING_IDENTITY is the certificate's name,
@@ -19,13 +23,13 @@
 # store-credentials`) or APPLE_ID, APPLE_APP_PASSWORD and APPLE_TEAM_ID.
 set -euo pipefail
 
-FULL_VERSION="${1:?usage: build-app.sh VERSION}"
+FULL_VERSION="${1:?usage: build-app.sh VERSION [apple-silicon|intel]}"
+KINDS=("${2:-apple-silicon}")
+[[ $# -lt 2 ]] && KINDS=(apple-silicon intel)
 VERSION="${FULL_VERSION%%-*}"   # macOS wants 1.2.3, without "-beta.1"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DIST="$ROOT/dist"
-APP="$DIST/OpenPresenter.app"
 GSTREAMER_VERSION="${GSTREAMER_VERSION:-1.26.10}"   # the same as CI
-TARGETS=(aarch64-apple-darwin x86_64-apple-darwin)
 
 # GStreamer: the installed official framework, or the official packages
 # downloaded and unpacked (not installed) into a cache folder.
@@ -62,76 +66,100 @@ else
 fi
 
 cd "$ROOT"
-rm -rf "$APP" "$DIST/OpenPresenter-$FULL_VERSION-macOS.dmg"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
-
-# Both programs for both kinds of Mac, finding GStreamer inside the app.
 export PKG_CONFIG_ALLOW_CROSS=1
 export MACOSX_DEPLOYMENT_TARGET=11.0
-# The framework names its libraries from its top or its lib folder: both
-# are searched.
+# The programs find GStreamer inside the app. The framework names its
+# libraries from its top or its lib folder: both are searched.
 export RUSTFLAGS="-C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreamer/lib -C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreamer"
-for target in "${TARGETS[@]}"; do
-    cargo build --release --locked --target "$target" -p operator -p output
-done
-for program in openpresenter openpresenter-output; do
-    lipo -create "target/aarch64-apple-darwin/release/$program" \
-        "target/x86_64-apple-darwin/release/$program" \
-        -output "$APP/Contents/MacOS/$program"
-done
 
-# Description, fonts (with their licenses) and icon.
-sed -e "s/@VERSION@/$VERSION/" -e "s/@BUILD@/$FULL_VERSION/" \
-    packaging/macos/Info.plist > "$APP/Contents/Info.plist"
-cp -R crates/slide-render/fonts "$APP/Contents/Resources/fonts"
-cp LICENSE "$APP/Contents/Resources/LICENSE"
+# The icon, made once for both apps.
 ICONSET="$DIST/AppIcon.iconset"
+ICON="$DIST/AppIcon.icns"
 rm -rf "$ICONSET" && mkdir -p "$ICONSET"
 for size in 16 32 128 256 512; do
     rsvg-convert -w $size -h $size docs/assets/logo.svg -o "$ICONSET/icon_${size}x${size}.png"
     rsvg-convert -w $((size * 2)) -h $((size * 2)) docs/assets/logo.svg -o "$ICONSET/icon_${size}x${size}@2x.png"
 done
-iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+iconutil -c icns "$ICONSET" -o "$ICON"
 rm -rf "$ICONSET"
 
-# Only the GStreamer it uses.
-python3 packaging/bundle_gstreamer.py --system macos --gstreamer "$GST" \
-    --dest "$APP/Contents/Frameworks/GStreamer" \
-    "$APP/Contents/MacOS/openpresenter" "$APP/Contents/MacOS/openpresenter-output"
+# Signs with the hardened runtime, which notarizing requires.
+sign() {
+    codesign --force --timestamp --options runtime --sign "$MACOS_SIGNING_IDENTITY" "$@"
+}
 
-# Signing: inside out (libraries, the scanner, the programs, the app).
-if [[ -n "${MACOS_SIGNING_IDENTITY:-}" ]]; then
-    sign() {
-        codesign --force --timestamp --options runtime --sign "$MACOS_SIGNING_IDENTITY" "$@"
-    }
-    find "$APP/Contents/Frameworks" -type f \( -name "*.dylib" -o -name "gst-plugin-scanner" \) -print0 |
-        while IFS= read -r -d '' file; do sign "$file"; done
-    for program in openpresenter-output openpresenter; do
-        sign --entitlements packaging/macos/entitlements.plist "$APP/Contents/MacOS/$program"
-    done
-    sign --entitlements packaging/macos/entitlements.plist "$APP"
-    codesign --verify --strict --verbose=2 "$APP"
-else
-    echo "No MACOS_SIGNING_IDENTITY: the app is not signed."
-fi
+# Builds the app and disk image for one kind of Mac.
+build_for() {
+    local kind="$1" target arch name
+    case "$kind" in
+        apple-silicon) target=aarch64-apple-darwin arch=arm64 name=AppleSilicon ;;
+        intel) target=x86_64-apple-darwin arch=x86_64 name=Intel ;;
+        *) echo "unknown kind of Mac: $kind (apple-silicon or intel)" >&2; exit 1 ;;
+    esac
+    echo "Building for $name Macs..."
+    local app="$DIST/$name/OpenPresenter.app"
+    local dmg="$DIST/OpenPresenter-$FULL_VERSION-macOS-$name.dmg"
+    rm -rf "$DIST/$name" "$dmg"
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 
-# The disk image people download: the app and a link to Applications.
-DMG="$DIST/OpenPresenter-$FULL_VERSION-macOS.dmg"
-STAGE="$DIST/dmg"
-rm -rf "$STAGE" && mkdir -p "$STAGE"
-cp -R "$APP" "$STAGE/"
-ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "OpenPresenter" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
-rm -rf "$STAGE"
+    cargo build --release --locked --target "$target" -p operator -p output
+    cp "target/$target/release/openpresenter" "target/$target/release/openpresenter-output" \
+        "$app/Contents/MacOS/"
 
-if [[ -n "${MACOS_SIGNING_IDENTITY:-}" ]]; then
-    codesign --force --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$DMG"
-    if [[ -n "${NOTARY_PROFILE:-}" ]]; then
-        xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
+    # Description, fonts (with their licenses) and icon.
+    sed -e "s/@VERSION@/$VERSION/" -e "s/@BUILD@/$FULL_VERSION/" \
+        packaging/macos/Info.plist > "$app/Contents/Info.plist"
+    cp -R crates/slide-render/fonts "$app/Contents/Resources/fonts"
+    cp LICENSE "$app/Contents/Resources/LICENSE"
+    cp "$ICON" "$app/Contents/Resources/AppIcon.icns"
+
+    # Only the GStreamer it uses, and only the code for this kind of Mac
+    # (the official framework has both).
+    python3 packaging/bundle_gstreamer.py --system macos --gstreamer "$GST" \
+        --dest "$app/Contents/Frameworks/GStreamer" \
+        "$app/Contents/MacOS/openpresenter" "$app/Contents/MacOS/openpresenter-output"
+    find "$app/Contents/Frameworks" -type f \( -name "*.dylib" -o -name "gst-plugin-scanner" \) -print0 |
+        while IFS= read -r -d '' file; do
+            if [[ "$(lipo -archs "$file")" == *" "* ]]; then
+                lipo -thin "$arch" "$file" -output "$file.thin" && mv "$file.thin" "$file"
+            fi
+        done
+
+    # Signing: inside out (libraries, the scanner, the programs, the app).
+    if [[ -n "${MACOS_SIGNING_IDENTITY:-}" ]]; then
+        find "$app/Contents/Frameworks" -type f \( -name "*.dylib" -o -name "gst-plugin-scanner" \) -print0 |
+            while IFS= read -r -d '' file; do sign "$file"; done
+        for program in openpresenter-output openpresenter; do
+            sign --entitlements packaging/macos/entitlements.plist "$app/Contents/MacOS/$program"
+        done
+        sign --entitlements packaging/macos/entitlements.plist "$app"
+        codesign --verify --strict --verbose=2 "$app"
     else
-        xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" \
-            --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+        echo "No MACOS_SIGNING_IDENTITY: the app is not signed."
     fi
-    xcrun stapler staple "$DMG"
-fi
-du -sh "$APP" "$DMG"
+
+    # The disk image people download: the app and a link to Applications.
+    local stage="$DIST/dmg"
+    rm -rf "$stage" && mkdir -p "$stage"
+    cp -R "$app" "$stage/"
+    ln -s /Applications "$stage/Applications"
+    hdiutil create -volname "OpenPresenter" -srcfolder "$stage" -ov -format UDZO "$dmg"
+    rm -rf "$stage"
+
+    if [[ -n "${MACOS_SIGNING_IDENTITY:-}" ]]; then
+        codesign --force --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$dmg"
+        if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+            xcrun notarytool submit "$dmg" --keychain-profile "$NOTARY_PROFILE" --wait
+        else
+            xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" \
+                --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+        fi
+        xcrun stapler staple "$dmg"
+    fi
+    du -sh "$app" "$dmg"
+}
+
+for kind in "${KINDS[@]}"; do
+    build_for "$kind"
+done
+rm -f "$ICON"
