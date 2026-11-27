@@ -540,6 +540,14 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 
 **Goal:** A build the church can install and use on Sunday.
 
+**Decided with the owner:**
+- **Credits** in Settings, below Hotkeys: the main libraries, components and fonts, with links (ADR-0083).
+- **macOS:** a signed and notarized universal app in a `.dmg`; the owner has an Apple Developer account.
+- **Windows:** an installer `.exe` (Inno Setup), with GStreamer bundled.
+- **Linux:** an AppImage, with GStreamer bundled.
+- **Release builds in GitHub Actions:** pushing a version tag (`v1.0.0`, or a pre-release such as `v0.12.0-beta.1`) builds the three packages and attaches them to a GitHub release for people to download.
+- Extensive testing by users.
+
 **In scope**
 - Packaging: signed + notarized universal macOS app, Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021). The macOS app says why it uses the camera, microphone and screen recording (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, screen capture), for Live Input and its previews (ADR-0073, ADR-0076, ADR-0079)
 - The app's name and logo everywhere: the macOS menu bar says "OpenPresenter" (not the program's file name) and the Dock, the window and the Windows/Linux taskbar show `logo.svg` (deferred here from Phase 5 by the owner: it comes with the app bundle)
@@ -555,6 +563,8 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - [ ] The database starts again at schema version 1, with no pre-release upgrade steps left
 - [ ] `.opp`/`.opd`/`.oplib` files and the protocol start again at version 1, with only version-1 fixtures
 - [ ] A volunteer installs and runs a service with no developer help
+- [ ] Settings → Credits lists what OpenPresenter is built with (ADR-0083)
+- [ ] Pushing a version tag builds the macOS, Windows and Linux packages and publishes them on a GitHub release
 - [ ] Tagged `v1.0.0`
 
 ---

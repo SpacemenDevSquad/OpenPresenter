@@ -19,6 +19,7 @@
 mod commands;
 mod connection;
 mod controller;
+mod credits;
 mod drops;
 mod hotkeys;
 #[cfg(target_os = "macos")]
@@ -199,6 +200,24 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_highlight_display(|label| with_controller(|c| c.highlight_display(&label)));
     ui.on_add_display(|label| with_controller(|c| c.add_display(&label)));
     ui.on_remove_display(|label| with_controller(|c| c.remove_display(&label)));
+    // Settings → Credits (ADR-0083): the same list every run.
+    let credits: Vec<ui::CreditRow> = credits::CREDITS
+        .iter()
+        .flat_map(|(heading, credits)| {
+            credits
+                .iter()
+                .enumerate()
+                .map(move |(index, credit)| ui::CreditRow {
+                    heading: if index == 0 { *heading } else { "" }.into(),
+                    name: credit.name.into(),
+                    what: credit.what.into(),
+                    license: credit.license.into(),
+                    link: credit.link.into(),
+                })
+        })
+        .collect();
+    ui.set_credits(slint::ModelRc::new(slint::VecModel::from(credits)));
+    ui.on_open_link(|url| with_controller(|c| c.open_web_link(&url)));
     ui.on_rename_display(|label| with_controller(|c| c.rename_display(&label)));
     ui.on_keep_trial_display(|| with_controller(|c| c.keep_trial_display()));
     ui.on_revert_trial_display(|| with_controller(|c| c.revert_trial_display()));

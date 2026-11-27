@@ -92,7 +92,7 @@ Docs are part of the change, not a follow-up.
 ## Dependencies
 
 - Ask before adding a new dependency. Prefer well-maintained, widely used crates.
-- Every new dependency needs: a reason, a GPL-compatible license, and acceptable compile-time and binary-size cost. Major ones get an ADR.
+- Every new dependency needs: a reason, a GPL-compatible license, and acceptable compile-time and binary-size cost. Major ones get an ADR. Add it to (or remove it from) Settings → Credits (`apps/operator/src/credits.rs`, ADR-0083).
 - Pin major versions in the workspace `Cargo.toml` (`[workspace.dependencies]`) and use them from there.
 
 ## Git workflow

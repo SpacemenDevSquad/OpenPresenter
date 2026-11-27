@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added — Phase 12: First real release (in progress)
+- **Settings → Credits** (ADR-0083): the libraries, components and fonts OpenPresenter is built with, what each is for, its license, and a link to its home page.
+
 ## [0.11.0] — 2026-11-27 — Phase 11: Macros (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.

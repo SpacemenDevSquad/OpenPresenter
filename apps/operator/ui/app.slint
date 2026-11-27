@@ -29,6 +29,16 @@ import { Commands, CommandRow } from "commands.slint";
 
 export { Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
 
+// A project on Settings → Credits (ADR-0083): its heading on the first
+// under it (empty otherwise), what it is for, its license and home page.
+export struct CreditRow {
+    heading: string,
+    name: string,
+    what: string,
+    license: string,
+    link: string,
+}
+
 export struct DisplayData {
     // What finds it (ADR-0004).
     label: string,
@@ -198,7 +208,10 @@ export component AppWindow inherits Window {
     // highlighted as where they would go.
     in property <bool> files-hovering;
     // Settings: 1 Configuration (one page of sections), 0 Connections
-    // (displays), 2 Hotkeys (commands, then macros).
+    // (displays), 2 Hotkeys (commands, then macros), 3 Credits.
+    in property <[CreditRow]> credits;
+    // A credit's link was clicked: opens it in the browser.
+    callback open-link(string);
     in-out property <int> settings-page: 1;
     // The Configuration section last jumped to (0 Library, 1 Deck, 2 Saving,
     // 3 Video, 4 Audio, 5 Macros, 6 Debug), and a counter that changes with
@@ -1193,6 +1206,70 @@ export component AppWindow inherits Window {
                         for section[index] in ["Commands", "Macros"]: SidebarLink {
                             text: section;
                             clicked => { root.jump-to-hotkeys(index); }
+                        }
+                        Rectangle { height: 10px; }
+                        // What OpenPresenter is built with (ADR-0083).
+                        SidebarEntry {
+                            text: "Credits";
+                            active: root.settings-page == 3;
+                            clicked => { root.settings-page = 3; }
+                        }
+                    }
+                }
+
+                // Credits (ADR-0083)
+                if root.settings-page == 3: ScrollView {
+                    VerticalLayout {
+                        padding: 22px;
+                        spacing: 6px;
+                        alignment: start;
+                        Text {
+                            text: "Credits";
+                            font-size: 18px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                        Text {
+                            text: "OpenPresenter is built with these projects. Thank you!";
+                            color: Theme.muted-text;
+                            wrap: word-wrap;
+                        }
+                        for credit in root.credits: VerticalLayout {
+                            spacing: 2px;
+                            if credit.heading != "": VerticalLayout {
+                                padding-top: 14px;
+                                padding-bottom: 4px;
+                                Text {
+                                    text: credit.heading;
+                                    font-weight: 700;
+                                    color: Theme.text;
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: start;
+                                link := Text {
+                                    text: credit.name;
+                                    color: link-area.has-hover ? Theme.accent-violet.brighter(0.3) : Theme.accent-violet;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                    link-area := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.open-link(credit.link); }
+                                    }
+                                }
+                                Text {
+                                    text: credit.what;
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: credit.license;
+                                    color: Theme.muted-text;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                            }
                         }
                     }
                 }

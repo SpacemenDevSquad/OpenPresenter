@@ -250,6 +250,14 @@ impl Controller {
         controller
     }
 
+    /// A link on Settings → Credits was clicked (ADR-0083): it opens in
+    /// the browser.
+    pub fn open_web_link(&self, url: &str) {
+        if let Err(error) = powerpoint::open_link(url) {
+            show_error("Couldn't open the link", &error.to_string());
+        }
+    }
+
     // ---------------------------------------------------------------------
     // From the output engine
     // ---------------------------------------------------------------------
