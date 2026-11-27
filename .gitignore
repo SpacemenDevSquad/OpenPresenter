@@ -21,3 +21,7 @@ Thumbs.db
 
 # Packaged apps (packaging/, ADR-0084).
 /dist/
+
+# Python caches (packaging scripts).
+__pycache__/
+*.pyc
