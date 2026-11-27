@@ -31,7 +31,9 @@ Releases are built by hand, on each system, and attached to a GitHub release:
 
 ## Signing the macOS app
 
-Unsigned, macOS warns that the app is from an unidentified developer, and people have to right-click it → **Open** the first time. Signed and notarized with an Apple Developer account, it opens normally. `build-app.sh` signs when `MACOS_SIGNING_IDENTITY` is set, and notarizes when it also has `NOTARY_PROFILE` (or `APPLE_ID`, `APPLE_APP_PASSWORD` and `APPLE_TEAM_ID`).
+Signed and notarized with an Apple Developer account, the app opens normally on any Mac. `build-app.sh` signs with your certificate when `MACOS_SIGNING_IDENTITY` is set, and notarizes when it also has `NOTARY_PROFILE` (or `APPLE_ID`, `APPLE_APP_PASSWORD` and `APPLE_TEAM_ID`).
+
+Without a certificate it signs the app locally, which is fine for trying a build but not for publishing. The app opens on the Mac that built it. On another Mac (downloaded, AirDropped or copied), macOS says it can't verify the app; to open it anyway: **System Settings → Privacy & Security → Open Anyway**, or in Terminal `xattr -dr com.apple.quarantine /Applications/OpenPresenter.app`.
 
 Once, on the Mac you build on:
 
@@ -60,6 +62,6 @@ The Windows installer and the AppImage aren't signed. Windows may show a SmartSc
 
 ## Where things go
 
-- **macOS:** `OpenPresenter.app/Contents/MacOS/` (both programs, for that kind of Mac only, like everything in the app), `Resources/` (fonts, icon, license), `Frameworks/GStreamer/` (`lib/`, `lib/gstreamer-1.0/`, `libexec/gstreamer-1.0/`).
+- **macOS:** `OpenPresenter.app/Contents/MacOS/` (both programs, for that kind of Mac only, like everything in the app), `Resources/` (fonts, icon, license), `Frameworks/GStreamer/` (`lib/`, `lib/plugins/` and `libexec/scanner/`, with links named `gstreamer-1.0` to them, since `codesign` rejects a folder with that name).
 - **Windows:** under Program Files, `bin\` (both programs, the fonts, GStreamer's DLLs), `lib\gstreamer-1.0\`, `libexec\gstreamer-1.0\`.
 - **Linux AppImage:** `usr/bin/`, `usr/share/openpresenter/fonts/`, `usr/lib/gstreamer-1.0/`, `usr/libexec/gstreamer-1.0/`, and the libraries linuxdeploy adds.

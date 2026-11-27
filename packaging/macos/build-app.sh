@@ -18,7 +18,10 @@
 # ~/Library/Caches/OpenPresenter (nothing is installed, no password).
 #
 # Signing (optional): MACOS_SIGNING_IDENTITY is the certificate's name,
-# "Developer ID Application: Name (TEAMID)", from your keychain. To
+# "Developer ID Application: Name (TEAMID)", from your keychain. Without
+# it, the app is sealed with a local ("ad-hoc") signature: it opens on the
+# Mac that built it, and elsewhere only through Privacy & Security's
+# "Open Anyway" (an unsealed app was reported as damaged there). To
 # notarize too, either NOTARY_PROFILE (saved once with `xcrun notarytool
 # store-credentials`) or APPLE_ID, APPLE_APP_PASSWORD and APPLE_TEAM_ID.
 set -euo pipefail
@@ -83,9 +86,14 @@ done
 iconutil -c icns "$ICONSET" -o "$ICON"
 rm -rf "$ICONSET"
 
-# Signs with the hardened runtime, which notarizing requires.
+# Signs with the certificate and the hardened runtime, which notarizing
+# requires; without a certificate, with a local signature.
 sign() {
-    codesign --force --timestamp --options runtime --sign "$MACOS_SIGNING_IDENTITY" "$@"
+    if [[ -n "${MACOS_SIGNING_IDENTITY:-}" ]]; then
+        codesign --force --timestamp --options runtime --sign "$MACOS_SIGNING_IDENTITY" "$@"
+    else
+        codesign --force --sign - "$@"
+    fi
 }
 
 # Builds the app and disk image for one kind of Mac.
@@ -124,19 +132,30 @@ build_for() {
                 lipo -thin "$arch" "$file" -output "$file.thin" && mv "$file.thin" "$file"
             fi
         done
+    # codesign takes a folder named "gstreamer-1.0" for a broken bundle
+    # (the ".0") and won't sign the app. The folders get plain names, and
+    # links keep the names GStreamer looks for.
+    local gstreamer="$app/Contents/Frameworks/GStreamer"
+    mv "$gstreamer/lib/gstreamer-1.0" "$gstreamer/lib/plugins"
+    ln -s plugins "$gstreamer/lib/gstreamer-1.0"
+    if [[ -d "$gstreamer/libexec/gstreamer-1.0" ]]; then
+        mv "$gstreamer/libexec/gstreamer-1.0" "$gstreamer/libexec/scanner"
+        ln -s scanner "$gstreamer/libexec/gstreamer-1.0"
+    fi
 
     # Signing: inside out (libraries, the scanner, the programs, the app).
-    if [[ -n "${MACOS_SIGNING_IDENTITY:-}" ]]; then
-        find "$app/Contents/Frameworks" -type f \( -name "*.dylib" -o -name "gst-plugin-scanner" \) -print0 |
-            while IFS= read -r -d '' file; do sign "$file"; done
-        for program in openpresenter-output openpresenter; do
-            sign --entitlements packaging/macos/entitlements.plist "$app/Contents/MacOS/$program"
-        done
-        sign --entitlements packaging/macos/entitlements.plist "$app"
-        codesign --verify --strict --verbose=2 "$app"
-    else
-        echo "No MACOS_SIGNING_IDENTITY: the app is not signed."
-    fi
+    # Always: the compiler already gives the programs a local signature,
+    # and macOS calls an app whose programs are signed but whose bundle
+    # isn't "damaged" once it has been downloaded or AirDropped.
+    [[ -n "${MACOS_SIGNING_IDENTITY:-}" ]] ||
+        echo "No MACOS_SIGNING_IDENTITY: signing locally (not for publishing)."
+    find "$app/Contents/Frameworks" -type f \( -name "*.dylib" -o -name "gst-plugin-scanner" \) -print0 |
+        while IFS= read -r -d '' file; do sign "$file"; done
+    for program in openpresenter-output openpresenter; do
+        sign --entitlements packaging/macos/entitlements.plist "$app/Contents/MacOS/$program"
+    done
+    sign --entitlements packaging/macos/entitlements.plist "$app"
+    codesign --verify --strict --verbose=2 "$app"
 
     # The disk image people download: the app and a link to Applications.
     local stage="$DIST/dmg"
