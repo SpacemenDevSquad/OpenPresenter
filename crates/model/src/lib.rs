@@ -3004,8 +3004,8 @@ pub enum Block {
     SetClassText {
         /// The class name.
         class: String,
-        /// The text they show.
-        text: String,
+        /// What they show: text, a timer, or both joined (ADR-0082).
+        text: TextValue,
     },
     /// "hide class X elements": hides screens' elements of class `class`
     /// (until the output engine restarts).
@@ -3059,6 +3059,112 @@ pub enum Block {
         /// From 0 to 100 (normal).
         percent: u32,
     },
+    /// "create timer NAME (NAME)" (ADR-0082): names a timer of this macro.
+    /// It does nothing when the macro runs; its timer's block is dragged
+    /// out of it.
+    CreateTimer {
+        /// The timer's name.
+        name: String,
+    },
+    /// A timer (round), by name, before it is dropped into a block.
+    TimerName {
+        /// The timer's name.
+        name: String,
+    },
+    /// "join A B" (round): two texts (or timers) one after the other,
+    /// before it is dropped into a block.
+    Join {
+        /// The first part.
+        left: TextValue,
+        /// The second part.
+        right: TextValue,
+    },
+    /// "T count down for LENGTH" or "T count down until TIME", and with
+    /// `keep_going`, "… and keep going" (past zero, as overtime).
+    CountDown {
+        /// The timer; `None` until one is dropped in.
+        timer: Option<String>,
+        /// As typed: a length ("1:00:00", "5:00", or minutes), or with
+        /// `until` a time of day ("11:00 AM", "23:00").
+        time: String,
+        /// Counts down to a time of day, not for a length.
+        until: bool,
+        /// Keeps going past zero.
+        keep_going: bool,
+    },
+    /// "stop timer T": back to the start, not counting.
+    StopTimer {
+        /// The timer.
+        timer: Option<String>,
+    },
+    /// "pause timer T".
+    PauseTimer {
+        /// The timer.
+        timer: Option<String>,
+    },
+    /// "resume timer T".
+    ResumeTimer {
+        /// The timer.
+        timer: Option<String>,
+    },
+    /// "add LENGTH to timer T" (a negative length takes time off).
+    AddTime {
+        /// As typed, like a countdown's length ("5:00", "-1:00").
+        time: String,
+        /// The timer.
+        timer: Option<String>,
+    },
+    /// "When timer T ends" (a hat block): starts the stack under it when
+    /// the timer reaches zero.
+    WhenTimerEnds {
+        /// The timer.
+        timer: Option<String>,
+    },
+    /// "timer T is done" or "timer T is running" (pointed), before it is
+    /// dropped into an "if".
+    TimerCheck(TimerCondition),
+}
+
+/// What a text place of a macro block holds (ADR-0082): typed text, a
+/// timer (its time, as it counts), or two of these joined. Typed text is
+/// kept as a plain string, as text was before timers.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum TextValue {
+    /// Typed text.
+    Text(String),
+    /// A timer, by name.
+    Timer {
+        /// The timer's name.
+        timer: String,
+    },
+    /// Two parts, one after the other.
+    Join {
+        /// The two parts.
+        join: Box<(TextValue, TextValue)>,
+    },
+}
+
+impl From<&str> for TextValue {
+    fn from(text: &str) -> Self {
+        Self::Text(text.into())
+    }
+}
+
+impl Default for TextValue {
+    fn default() -> Self {
+        Self::Text(String::new())
+    }
+}
+
+/// "timer T is done" or "timer T is running" (ADR-0082).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct TimerCondition {
+    /// The timer; `None` until one is dropped in.
+    pub timer: Option<String>,
+    /// "is running" (counting, not paused); otherwise "is done" (it
+    /// reached zero).
+    pub running: bool,
 }
 
 /// A variable (ADR-0071): a display, prop or screen, chosen from a menu.
@@ -3083,6 +3189,10 @@ pub struct Condition {
     pub right: Option<Variable>,
     /// "is not".
     pub negated: bool,
+    /// A timer check in place of "is" (ADR-0082): then the sides are
+    /// unused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timer: Option<TimerCondition>,
 }
 
 /// A screen a display can be given (ADR-0070).
@@ -4225,5 +4335,39 @@ mod tests {
                 .crop()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn class_text_reads_old_plain_text_and_keeps_timers_and_joins() {
+        let old: Block =
+            serde_json::from_str(r#"{"SetClassText":{"class":"title","text":"Welcome"}}"#)
+                .expect("plain text, as saved before timers");
+        assert_eq!(
+            old,
+            Block::SetClassText {
+                class: "title".into(),
+                text: TextValue::Text("Welcome".into())
+            }
+        );
+        let joined = Block::SetClassText {
+            class: "clock".into(),
+            text: TextValue::Join {
+                join: Box::new((
+                    TextValue::Text("Starts in ".into()),
+                    TextValue::Timer {
+                        timer: "service".into(),
+                    },
+                )),
+            },
+        };
+        let saved = serde_json::to_string(&joined).expect("saves");
+        assert_eq!(
+            serde_json::from_str::<Block>(&saved).expect("reads"),
+            joined
+        );
+        // An "is" condition saved before timers reads with no timer check.
+        let condition: Condition =
+            serde_json::from_str(r#"{"left":null,"right":null,"negated":false}"#).expect("reads");
+        assert!(condition.timer.is_none());
     }
 }

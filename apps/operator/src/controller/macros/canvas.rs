@@ -44,6 +44,21 @@ pub(super) const IF_ELSE: i32 = 29;
 pub(super) const SET_OUTPUT_VOLUME: i32 = 30;
 pub(super) const SET_MONITOR_VOLUME: i32 = 31;
 pub(super) const SET_SLIDE_VOLUME: i32 = 32;
+// Timers (ADR-0082).
+pub(super) const CREATE_TIMER: i32 = 33;
+pub(super) const TIMER: i32 = 34;
+pub(super) const COUNT_FOR: i32 = 35;
+pub(super) const COUNT_FOR_KEEP: i32 = 36;
+pub(super) const COUNT_UNTIL: i32 = 37;
+pub(super) const COUNT_UNTIL_KEEP: i32 = 38;
+pub(super) const STOP_TIMER: i32 = 39;
+pub(super) const PAUSE_TIMER: i32 = 40;
+pub(super) const RESUME_TIMER: i32 = 41;
+pub(super) const ADD_TIME: i32 = 42;
+pub(super) const WHEN_TIMER_ENDS: i32 = 43;
+pub(super) const TIMER_DONE: i32 = 44;
+pub(super) const TIMER_RUNNING: i32 = 45;
+pub(super) const JOIN: i32 = 46;
 
 /// The height of a variable (round) and an "is" block (pointed ends).
 const VALUE_HEIGHT: f32 = 40.0;
@@ -58,6 +73,23 @@ fn is_variable(kind: i32) -> bool {
 /// "is" and "is not": pointed blocks that go into an "if".
 fn is_compare(kind: i32) -> bool {
     kind == IS || kind == IS_NOT
+}
+
+/// Round blocks that go into other blocks' places: variables, timers and
+/// "join" (ADR-0082).
+fn is_reporter(kind: i32) -> bool {
+    is_variable(kind) || kind == TIMER || kind == JOIN
+}
+
+/// Pointed blocks that go into an "if": "is" and the timer checks.
+fn is_check(kind: i32) -> bool {
+    is_compare(kind) || kind == TIMER_DONE || kind == TIMER_RUNNING
+}
+
+/// Blocks that are never in a stack: what goes into places, and "create
+/// timer" (it only names a timer).
+fn stands_alone(kind: i32) -> bool {
+    is_reporter(kind) || is_check(kind) || kind == CREATE_TIMER
 }
 
 /// Blocks shaped like a C, with a stack of blocks inside.
@@ -90,7 +122,7 @@ const SNAP_DISTANCE: f32 = 32.0;
 const BLOCK_WIDTH: f32 = 200.0;
 
 fn is_hat(kind: i32) -> bool {
-    kind == WHEN_MACRO_RUNS
+    kind == WHEN_MACRO_RUNS || kind == WHEN_TIMER_ENDS || kind == CREATE_TIMER
 }
 
 /// What a block holds in one of its two places besides its words: a
@@ -104,6 +136,13 @@ pub(super) enum Value {
     Tenths(u32),
     /// A volume, in percent from 0 to 100 (ADR-0081).
     Percent(u32),
+    /// A timer's place: its name, once one is dropped in (ADR-0082).
+    Timer(Option<String>),
+    /// A text place that also takes a timer or a "join" (ADR-0082).
+    Rich(model::TextValue),
+    /// "create timer"'s timer, to drag copies out of (named by the
+    /// block's first place).
+    TimerSource,
     /// A display's label (empty: none chosen).
     Display(String),
     /// A macro's id (ADR-0069).
@@ -141,7 +180,22 @@ fn default_value(kind: i32) -> [Value; 2] {
         SHOW_PROP | HIDE_PROP => [Value::Prop(None), Value::None],
         FORWARD_DECKS | BACK_DECKS => [Value::Count(1), Value::None],
         SET_SCREEN => [Value::Display(String::new()), Value::Screen(None)],
-        SET_CLASS_TEXT => [Value::Text(String::new()), Value::Text(String::new())],
+        SET_CLASS_TEXT => [
+            Value::Text(String::new()),
+            Value::Rich(model::TextValue::default()),
+        ],
+        CREATE_TIMER => [Value::Text("timer".into()), Value::TimerSource],
+        TIMER => [Value::Text(String::new()), Value::None],
+        JOIN => [
+            Value::Rich(model::TextValue::default()),
+            Value::Rich(model::TextValue::default()),
+        ],
+        COUNT_FOR | COUNT_FOR_KEEP => [Value::Timer(None), Value::Text("5:00".into())],
+        COUNT_UNTIL | COUNT_UNTIL_KEEP => [Value::Timer(None), Value::Text("11:00 AM".into())],
+        STOP_TIMER | PAUSE_TIMER | RESUME_TIMER | WHEN_TIMER_ENDS | TIMER_DONE | TIMER_RUNNING => {
+            [Value::Timer(None), Value::None]
+        }
+        ADD_TIME => [Value::Text("1:00".into()), Value::Timer(None)],
         HIDE_CLASS | SHOW_CLASS => [Value::Text(String::new()), Value::None],
         VARIABLE_DISPLAY => [Value::Display(String::new()), Value::None],
         VARIABLE_PROP => [Value::Prop(None), Value::None],
@@ -224,6 +278,9 @@ pub(super) struct ShownCondition {
     pub right: String,
     pub right_kind: i32,
     pub negated: bool,
+    /// A timer check (ADR-0082): -1 none, 0 "is done", 1 "is running";
+    /// its timer shows as the left side.
+    pub timer_check: i32,
 }
 
 /// The blocks on the canvas.
@@ -341,7 +398,46 @@ impl Canvas {
             ),
             Block::SetClassText { class, text } => (
                 SET_CLASS_TEXT,
-                [Value::Text(class.clone()), Value::Text(text.clone())],
+                [Value::Text(class.clone()), Value::Rich(text.clone())],
+            ),
+            Block::CreateTimer { name } => (
+                CREATE_TIMER,
+                [Value::Text(name.clone()), Value::TimerSource],
+            ),
+            Block::TimerName { name } => (TIMER, one(Value::Text(name.clone()))),
+            Block::Join { left, right } => (
+                JOIN,
+                [Value::Rich(left.clone()), Value::Rich(right.clone())],
+            ),
+            Block::CountDown {
+                timer,
+                time,
+                until,
+                keep_going,
+            } => (
+                match (until, keep_going) {
+                    (false, false) => COUNT_FOR,
+                    (false, true) => COUNT_FOR_KEEP,
+                    (true, false) => COUNT_UNTIL,
+                    (true, true) => COUNT_UNTIL_KEEP,
+                },
+                [Value::Timer(timer.clone()), Value::Text(time.clone())],
+            ),
+            Block::StopTimer { timer } => (STOP_TIMER, one(Value::Timer(timer.clone()))),
+            Block::PauseTimer { timer } => (PAUSE_TIMER, one(Value::Timer(timer.clone()))),
+            Block::ResumeTimer { timer } => (RESUME_TIMER, one(Value::Timer(timer.clone()))),
+            Block::AddTime { time, timer } => (
+                ADD_TIME,
+                [Value::Text(time.clone()), Value::Timer(timer.clone())],
+            ),
+            Block::WhenTimerEnds { timer } => (WHEN_TIMER_ENDS, one(Value::Timer(timer.clone()))),
+            Block::TimerCheck(check) => (
+                if check.running {
+                    TIMER_RUNNING
+                } else {
+                    TIMER_DONE
+                },
+                one(Value::Timer(check.timer.clone())),
             ),
             Block::HideClass { class } => (HIDE_CLASS, one(Value::Text(class.clone()))),
             Block::ShowClass { class } => (SHOW_CLASS, one(Value::Text(class.clone()))),
@@ -402,6 +498,15 @@ impl Canvas {
             Value::Text(text) => text.clone(),
             _ => String::new(),
         };
+        let rich_in = |slot: usize| match &self.values[id][slot] {
+            Value::Rich(text) => text.clone(),
+            Value::Text(text) => model::TextValue::Text(text.clone()),
+            _ => model::TextValue::default(),
+        };
+        let timer_in = |slot: usize| match &self.values[id][slot] {
+            Value::Timer(timer) => timer.clone(),
+            _ => None,
+        };
         match self.kinds[id] {
             FORWARD => Block::Forward { slides: count() },
             BACK => Block::Back { slides: count() },
@@ -447,8 +552,32 @@ impl Canvas {
             },
             SET_CLASS_TEXT => Block::SetClassText {
                 class: text_in(0),
-                text: text_in(1),
+                text: rich_in(1),
             },
+            CREATE_TIMER => Block::CreateTimer { name: text_in(0) },
+            TIMER => Block::TimerName { name: text_in(0) },
+            JOIN => Block::Join {
+                left: rich_in(0),
+                right: rich_in(1),
+            },
+            COUNT_FOR | COUNT_FOR_KEEP | COUNT_UNTIL | COUNT_UNTIL_KEEP => Block::CountDown {
+                timer: timer_in(0),
+                time: text_in(1),
+                until: matches!(self.kinds[id], COUNT_UNTIL | COUNT_UNTIL_KEEP),
+                keep_going: matches!(self.kinds[id], COUNT_FOR_KEEP | COUNT_UNTIL_KEEP),
+            },
+            STOP_TIMER => Block::StopTimer { timer: timer_in(0) },
+            PAUSE_TIMER => Block::PauseTimer { timer: timer_in(0) },
+            RESUME_TIMER => Block::ResumeTimer { timer: timer_in(0) },
+            ADD_TIME => Block::AddTime {
+                time: text_in(0),
+                timer: timer_in(1),
+            },
+            WHEN_TIMER_ENDS => Block::WhenTimerEnds { timer: timer_in(0) },
+            TIMER_DONE | TIMER_RUNNING => Block::TimerCheck(model::TimerCondition {
+                timer: timer_in(0),
+                running: self.kinds[id] == TIMER_RUNNING,
+            }),
             HIDE_CLASS => Block::HideClass { class: text_in(0) },
             SHOW_CLASS => Block::ShowClass { class: text_in(0) },
             VARIABLE_DISPLAY | VARIABLE_PROP | VARIABLE_SCREEN => Block::Variable(
@@ -463,6 +592,7 @@ impl Canvas {
                     left: side(0),
                     right: side(1),
                     negated: self.kinds[id] == IS_NOT,
+                    timer: None,
                 })
             }
             IF | IF_ELSE => {
@@ -512,12 +642,12 @@ impl Canvas {
     /// Block `id`'s height (a "repeat" block's with its body).
     fn height(&self, id: usize) -> f32 {
         match self.kinds[id] {
-            WHEN_MACRO_RUNS => HAT_HEIGHT,
+            WHEN_MACRO_RUNS | WHEN_TIMER_ENDS | CREATE_TIMER => HAT_HEIGHT,
             REPEAT | IF => BLOCK_HEIGHT + self.body_height(id) + REPEAT_FOOT,
             IF_ELSE => {
                 BLOCK_HEIGHT + self.body_height(id) + ELSE_BAR + self.else_height(id) + REPEAT_FOOT
             }
-            kind if is_variable(kind) || is_compare(kind) => VALUE_HEIGHT,
+            kind if is_reporter(kind) || is_check(kind) => VALUE_HEIGHT,
             _ => BLOCK_HEIGHT,
         }
     }
@@ -684,6 +814,16 @@ impl Canvas {
                     value_kind: self.side_kind(id, 0),
                     value2_kind: self.side_kind(id, 1),
                     condition: match &self.values[id][0] {
+                        Value::Condition(Some(model::Condition {
+                            timer: Some(check), ..
+                        })) => Some(ShownCondition {
+                            left: check.timer.clone().unwrap_or_default(),
+                            left_kind: if check.timer.is_some() { TIMER } else { -1 },
+                            right: String::new(),
+                            right_kind: -1,
+                            negated: false,
+                            timer_check: i32::from(check.running),
+                        }),
                         Value::Condition(Some(condition)) => Some(ShownCondition {
                             left: condition
                                 .left
@@ -698,6 +838,7 @@ impl Canvas {
                                 .unwrap_or_default(),
                             right_kind: condition.right.as_ref().map_or(-1, variable_kind),
                             negated: condition.negated,
+                            timer_check: -1,
                         }),
                         _ => None,
                     },
@@ -719,6 +860,12 @@ impl Canvas {
         match &self.values[id][slot] {
             Value::None | Value::Macro(None) | Value::Prop(None) => String::new(),
             Value::Count(count) | Value::Percent(count) => count.to_string(),
+            Value::Timer(timer) => timer.clone().unwrap_or_default(),
+            Value::Rich(text) => rich_text(text),
+            Value::TimerSource => match &self.values[id][0] {
+                Value::Text(name) => name.clone(),
+                _ => String::new(),
+            },
             Value::Tenths(tenths) => tenths_text(*tenths),
             Value::Display(display) if display.is_empty() => String::new(),
             Value::Display(display) => display_name(display),
@@ -739,6 +886,11 @@ impl Canvas {
     fn side_kind(&self, id: usize, slot: usize) -> i32 {
         match &self.values[id][slot] {
             Value::Side(Some(side)) => variable_kind(side),
+            // What a timer or text place holds (ADR-0082).
+            Value::Timer(Some(_))
+            | Value::TimerSource
+            | Value::Rich(model::TextValue::Timer { .. }) => TIMER,
+            Value::Rich(model::TextValue::Join { .. }) => JOIN,
             _ => -1,
         }
     }
@@ -992,7 +1144,7 @@ impl Canvas {
             return None;
         };
         let kind = self.kinds[*id];
-        (is_variable(kind) || is_compare(kind)).then_some((kind, *x, *y))
+        (is_reporter(kind) || is_check(kind)).then_some((kind, *x, *y))
     }
 
     /// Puts block `id` (a variable or "is" block) into place `place` of
@@ -1005,12 +1157,28 @@ impl Canvas {
         let variable = variable_of(&self.values[id][0]);
         let condition = match self.to_block(id) {
             Block::Compare(condition) => Some(condition),
+            Block::TimerCheck(check) => Some(model::Condition {
+                left: None,
+                right: None,
+                negated: false,
+                timer: Some(check),
+            }),
             _ => None,
         };
+        let dropped = self.to_block(id);
         if place >= CONDITION_LEFT {
             let side = place - CONDITION_LEFT;
+            // A timer into a timer check's place.
+            if let (Value::Condition(Some(held)), Block::TimerName { name }) =
+                (&mut self.values[into][0], &dropped)
+                && let Some(check) = &mut held.timer
+            {
+                check.timer = Some(name.clone());
+                return true;
+            }
             if let (Value::Condition(Some(held)), Some(variable)) =
                 (&mut self.values[into][0], variable)
+                && held.timer.is_none()
             {
                 *(if side == 0 {
                     &mut held.left
@@ -1029,7 +1197,13 @@ impl Canvas {
             | (Value::Prop(_), VARIABLE_PROP)
             | (Value::Screen(_), VARIABLE_SCREEN) => variable.as_ref().map(variable_value),
             (Value::Side(_), _) if is_variable(kind) => Some(Value::Side(variable)),
-            (Value::Condition(_), _) if is_compare(kind) => Some(Value::Condition(condition)),
+            (Value::Condition(_), _) if is_check(kind) => Some(Value::Condition(condition)),
+            // Timers (ADR-0082): into a timer's place, or a text place.
+            (Value::Timer(_), TIMER) => match &dropped {
+                Block::TimerName { name } => Some(Value::Timer(Some(name.clone()))),
+                _ => None,
+            },
+            (Value::Rich(_), TIMER | JOIN) => text_value_of(&dropped).map(Value::Rich),
             _ => None,
         };
         match new {
@@ -1052,16 +1226,45 @@ impl Canvas {
             let Value::Condition(Some(held)) = &mut values[0] else {
                 return false;
             };
-            let side = if place == CONDITION_LEFT {
-                &mut held.left
+            // A timer check's timer (ADR-0082).
+            if let Some(check) = &mut held.timer {
+                check.timer.take().map(|name| Block::TimerName { name })
             } else {
-                &mut held.right
-            };
-            side.take().map(Block::Variable)
+                let side = if place == CONDITION_LEFT {
+                    &mut held.left
+                } else {
+                    &mut held.right
+                };
+                side.take().map(Block::Variable)
+            }
         } else {
+            let name = match &values[0] {
+                Value::Text(name) => name.clone(),
+                _ => String::new(),
+            };
             match values.get_mut(place) {
                 Some(Value::Side(side)) => side.take().map(Block::Variable),
-                Some(Value::Condition(condition)) => condition.take().map(Block::Compare),
+                Some(Value::Condition(condition)) => {
+                    condition.take().map(|condition| match condition.timer {
+                        Some(check) => Block::TimerCheck(check),
+                        None => Block::Compare(condition),
+                    })
+                }
+                // Timers (ADR-0082): out of a timer's place or a text place.
+                Some(Value::Timer(timer)) => timer.take().map(|name| Block::TimerName { name }),
+                Some(Value::Rich(text)) => match std::mem::take(text) {
+                    model::TextValue::Timer { timer } => Some(Block::TimerName { name: timer }),
+                    model::TextValue::Join { join } => {
+                        let (left, right) = *join;
+                        Some(Block::Join { left, right })
+                    }
+                    typed @ model::TextValue::Text(_) => {
+                        *text = typed;
+                        None
+                    }
+                },
+                // "create timer": a copy of its timer, which stays.
+                Some(Value::TimerSource) => Some(Block::TimerName { name }),
                 _ => None,
             }
         };
@@ -1206,6 +1409,10 @@ impl Canvas {
                 _ => old.clone(),
             },
             Value::Text(_) => Value::Text(text.trim().to_string()),
+            Value::Rich(model::TextValue::Text(_)) => {
+                Value::Rich(model::TextValue::Text(text.trim().to_string()))
+            }
+            Value::Rich(_) | Value::Timer(_) | Value::TimerSource => old.clone(),
             Value::Side(_) | Value::Condition(_) => old.clone(),
             Value::None
             | Value::Display(_)
@@ -1214,6 +1421,14 @@ impl Canvas {
             | Value::Screen(_) => old.clone(),
         };
         self.values[id][slot] = new.clone();
+        // A timer renamed: its copies follow (ADR-0082).
+        if self.kinds[id] == CREATE_TIMER
+            && slot == 0
+            && let (Value::Text(before), Value::Text(after)) = (&old, &new)
+            && before != after
+        {
+            self.rename_timer(before, after);
+        }
         new != old
     }
 
@@ -1248,6 +1463,33 @@ impl Canvas {
         true
     }
 
+    /// Timer `before` is now called `after` (its "create timer" block was
+    /// renamed): every block of this macro using it follows (ADR-0082).
+    fn rename_timer(&mut self, before: &str, after: &str) {
+        let name = |timer: &mut Option<String>| {
+            if timer.as_deref() == Some(before) {
+                *timer = Some(after.to_string());
+            }
+        };
+        for (id, values) in self.values.iter_mut().enumerate() {
+            for value in values.iter_mut() {
+                match value {
+                    Value::Timer(timer) => name(timer),
+                    Value::Rich(text) => renamed_text(text, before, after),
+                    Value::Condition(Some(condition)) => {
+                        if let Some(check) = &mut condition.timer {
+                            name(&mut check.timer);
+                        }
+                    }
+                    Value::Text(text) if self.kinds[id] == TIMER && text == before => {
+                        *text = after.to_string();
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
     /// Where the grabbed blocks would snap on, as their first block drawn
     /// there: its kind and top-left corner.
     pub(super) fn ghost(&self) -> Option<(i32, f32, f32)> {
@@ -1275,8 +1517,8 @@ impl Canvas {
     fn find_snap(&self) -> Option<Snap> {
         let grabbed = self.dragging.first()?;
         let first = self.kinds[*grabbed.blocks.first()?];
-        // Variables and "is" blocks go into other blocks, not stacks.
-        if is_variable(first) || is_compare(first) {
+        // Variables, "is" blocks and "create timer" stand alone.
+        if stands_alone(first) {
             return None;
         }
         let dragged_height = self.stack_height(&grabbed.blocks);
@@ -1289,10 +1531,10 @@ impl Canvas {
         };
         for (list, x, y) in self.lists() {
             let blocks = self.list(list);
-            // Nothing stacks on a variable or "is" block.
+            // Nothing stacks on a block that stands alone.
             if blocks
                 .first()
-                .is_some_and(|top| is_variable(self.kinds[*top]) || is_compare(self.kinds[*top]))
+                .is_some_and(|top| stands_alone(self.kinds[*top]))
             {
                 continue;
             }
@@ -1319,6 +1561,47 @@ impl Canvas {
             }
         }
         best.map(|(_, snap)| snap)
+    }
+}
+
+/// What a timer or "join" block puts into a text place (ADR-0082).
+fn text_value_of(block: &Block) -> Option<model::TextValue> {
+    match block {
+        Block::TimerName { name } => Some(model::TextValue::Timer {
+            timer: name.clone(),
+        }),
+        Block::Join { left, right } => Some(model::TextValue::Join {
+            join: Box::new((left.clone(), right.clone())),
+        }),
+        _ => None,
+    }
+}
+
+/// What a text place shows: its text, a timer's name, or "join" and its
+/// parts.
+fn rich_text(text: &model::TextValue) -> String {
+    match text {
+        model::TextValue::Text(text) => text.clone(),
+        model::TextValue::Timer { timer } => timer.clone(),
+        model::TextValue::Join { join } => {
+            format!("join {} {}", rich_text(&join.0), rich_text(&join.1))
+        }
+    }
+}
+
+/// `text` with timer `before` called `after`.
+fn renamed_text(text: &mut model::TextValue, before: &str, after: &str) {
+    match text {
+        model::TextValue::Text(_) => {}
+        model::TextValue::Timer { timer } => {
+            if timer == before {
+                *timer = after.to_string();
+            }
+        }
+        model::TextValue::Join { join } => {
+            renamed_text(&mut join.0, before, after);
+            renamed_text(&mut join.1, before, after);
+        }
     }
 }
 
@@ -1710,6 +1993,7 @@ mod tests {
             left: Some(model::Variable::Prop(Some(7))),
             right: Some(model::Variable::Display("Front".into())),
             negated: true,
+            timer: None,
         };
         assert_eq!(
             canvas.to_block(0),
@@ -1808,6 +2092,127 @@ mod tests {
         canvas.drop(false);
         let place = &canvas.places()[black];
         assert_eq!((place.x, place.y), (116.0, 148.0));
+    }
+
+    #[test]
+    fn timers_are_dragged_out_of_create_timer_and_dropped_into_blocks() {
+        let mut canvas = Canvas::default();
+        let create = canvas.add(CREATE_TIMER);
+        canvas.set_value(create, 0, "service");
+        // Dragging the timer out of "create timer" makes a copy; it stays.
+        assert!(canvas.detach(create, 1, 0.0, 0.0));
+        let copy = *canvas.dragging[0].blocks.first().expect("a copy");
+        assert_eq!(
+            canvas.to_block(copy),
+            Block::TimerName {
+                name: "service".into()
+            }
+        );
+        assert_eq!(canvas.values[create][1], Value::TimerSource);
+        // Into a countdown's timer place.
+        let count = canvas.add(COUNT_UNTIL_KEEP);
+        canvas.hover(count, 0, true);
+        canvas.drop(false);
+        assert_eq!(
+            canvas.to_block(count),
+            Block::CountDown {
+                timer: Some("service".into()),
+                time: "11:00 AM".into(),
+                until: true,
+                keep_going: true
+            }
+        );
+        // Renaming the timer renames it where it is used.
+        canvas.set_value(create, 0, "doors");
+        assert_eq!(canvas.values[count][0], Value::Timer(Some("doors".into())));
+        // Pulled back out of the countdown.
+        assert!(canvas.detach(count, 0, 0.0, 0.0));
+        assert_eq!(canvas.values[count][0], Value::Timer(None));
+    }
+
+    #[test]
+    fn text_takes_typed_words_a_timer_or_a_join() {
+        let mut canvas = Canvas::default();
+        let create = canvas.add(CREATE_TIMER);
+        canvas.set_value(create, 0, "service");
+        let join = canvas.start_new(JOIN, 300.0, 300.0);
+        canvas.drop(false);
+        canvas.set_value(join, 0, "Starts in");
+        assert!(canvas.detach(create, 1, 0.0, 0.0));
+        canvas.hover(join, 1, true);
+        canvas.drop(false);
+        let text = canvas.add(SET_CLASS_TEXT);
+        canvas.set_value(text, 0, "clock");
+        // The join into the class block's text.
+        canvas.press(join, false);
+        assert!(canvas.start_drag(join));
+        canvas.hover(text, 1, true);
+        canvas.drop(false);
+        assert_eq!(
+            canvas.to_block(text),
+            Block::SetClassText {
+                class: "clock".into(),
+                text: model::TextValue::Join {
+                    join: Box::new((
+                        "Starts in".into(),
+                        model::TextValue::Timer {
+                            timer: "service".into()
+                        }
+                    ))
+                }
+            }
+        );
+        assert_eq!(canvas.places()[text].value2, "join Starts in service");
+        assert_eq!(canvas.places()[text].value2_kind, JOIN);
+        // Typed text is still typed.
+        let plain = canvas.add(SET_CLASS_TEXT);
+        assert!(canvas.set_value(plain, 1, "Welcome"));
+        assert_eq!(canvas.places()[plain].value2_kind, -1);
+    }
+
+    #[test]
+    fn timer_checks_go_into_ifs_and_create_timer_stands_alone() {
+        let mut canvas = Canvas::default();
+        canvas.start_new(IF, 100.0, 100.0);
+        canvas.drop(false);
+        let check = canvas.start_new(TIMER_DONE, 0.0, 0.0);
+        canvas.hover(0, 0, true);
+        canvas.drop(false);
+        assert!(canvas.deleted[check]);
+        // A timer into the check, now in the "if".
+        let create = canvas.add(CREATE_TIMER);
+        canvas.set_value(create, 0, "service");
+        assert!(canvas.detach(create, 1, 0.0, 0.0));
+        canvas.hover(0, CONDITION_LEFT, true);
+        canvas.drop(false);
+        let Block::If {
+            condition: Some(condition),
+            ..
+        } = canvas.to_block(0)
+        else {
+            panic!("an if with a condition");
+        };
+        assert_eq!(
+            condition.timer,
+            Some(model::TimerCondition {
+                timer: Some("service".into()),
+                running: false
+            })
+        );
+        assert_eq!(
+            canvas.places()[0]
+                .condition
+                .as_ref()
+                .map(|shown| shown.timer_check),
+            Some(0)
+        );
+        // Nothing snaps under "create timer".
+        let mut canvas = Canvas::default();
+        canvas.start_new(CREATE_TIMER, 100.0, 100.0);
+        canvas.drop(false);
+        canvas.start_new(BLACK, 100.0, 164.0);
+        canvas.drop(false);
+        assert_eq!(canvas.stacks.len(), 2);
     }
 
     #[test]

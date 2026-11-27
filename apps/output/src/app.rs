@@ -932,8 +932,8 @@ impl Running {
     /// Builds each display's look from its screen, with the changes macros
     /// made to classes (ADR-0070), then draws every image again.
     fn build_looks(&mut self) {
-        self.looks.clear();
-        self.look_of.clear();
+        let old_looks = std::mem::take(&mut self.looks);
+        let old_look_of = std::mem::take(&mut self.look_of);
         for protocol::DisplayScreen { display, screen } in &self.sent_screens {
             let screen = self.class_changes.apply(screen);
             let display = display.clone();
@@ -946,16 +946,40 @@ impl Running {
             };
             self.look_of.insert(display, look);
         }
-        tracing::info!(
+        tracing::debug!(
             displays = self.look_of.len(),
             screens = self.looks.len(),
             "display screens changed"
         );
-        self.textures.clear();
-        self.pending.clear();
-        self.generation += 1;
+        // Only what changed is drawn again: with the same displays on the
+        // same looks, a look whose screen is unchanged keeps its images
+        // (a timer's text changes every second, ADR-0082, and other
+        // displays mustn't redraw for it). Otherwise everything is.
+        let same_places = old_look_of == self.look_of && old_looks.len() == self.looks.len();
+        let changed: Vec<usize> = (0..self.looks.len())
+            .filter(|look| !same_places || old_looks.get(*look) != self.looks.get(*look))
+            .collect();
+        if same_places && changed.is_empty() {
+            return;
+        }
+        if same_places {
+            // Queued drawings stay wanted (no new generation); one of a
+            // changed look drawn from its old screen is dropped when it
+            // arrives (see `slide_finished`).
+            self.textures
+                .retain(|(_, _, _, look), _| look.is_none_or(|look| !changed.contains(&look)));
+            self.pending
+                .retain(|(_, _, _, look)| look.is_none_or(|look| !changed.contains(&look)));
+        } else {
+            self.textures.clear();
+            self.pending.clear();
+            self.generation += 1;
+        }
         for output in &mut self.outputs {
-            output.showing = None;
+            let look = self.look_of.get(&output.label).copied();
+            if !same_places || look.is_some_and(|look| changed.contains(&look)) {
+                output.showing = None;
+            }
         }
         self.refresh_live_pool();
         self.update(Instant::now());
@@ -1497,6 +1521,13 @@ impl Running {
             (request.width, request.height),
             request.look,
         );
+        // Drawn with a screen that has changed since (a timer's next
+        // second, ADR-0082): its newer drawing is on its way.
+        if let Some(look) = request.look
+            && self.looks.get(look).map(|screen| &**screen) != request.screen.as_deref()
+        {
+            return;
+        }
         if request.generation == self.generation {
             self.pending.remove(&key);
         }

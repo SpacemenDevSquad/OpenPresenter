@@ -67,6 +67,9 @@ slint-build = "1.19"
 rfd = "0.18"
 # Hotkeys that run macros while another app is in front (ADR-0074).
 global-hotkey = "0.10"
+# The local time of day, for timers counting down to one (ADR-0082). Already
+# in the build through Slint.
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
 # .opp presentation files (ADR-0006)
 postcard = { version = "1", default-features = false, features = ["use-std"] }

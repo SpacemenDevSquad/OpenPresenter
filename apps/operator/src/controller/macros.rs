@@ -12,6 +12,7 @@
 mod canvas;
 mod hotkeys;
 mod run;
+mod timers;
 
 use super::Controller;
 use super::library::Pending;
@@ -122,6 +123,8 @@ pub(super) struct MacrosState {
     /// Settings → Hotkeys (ADR-0074, ADR-0075): the macro or command whose
     /// key is being recorded, and the macros whose hotkey another app has.
     pub(super) recording: Option<Recording>,
+    /// The macros' timers, and the classes showing them (ADR-0082).
+    timers: timers::Timers,
     refused: Vec<MacroId>,
 }
 
@@ -342,6 +345,7 @@ impl Controller {
             return;
         };
         list.remove(index);
+        self.forget_timers(id);
         // Its hotkey is free again.
         self.register_hotkeys();
         let list = &mut self.macros.list;
@@ -622,7 +626,25 @@ impl Controller {
             tracing::warn!(macro_id = id, "a macro to start isn't there");
             return false;
         };
-        let runners = run::runnable(&found.stacks);
+        self.start_stacks(id, run::runnable(&found.stacks), from_pin, notify)
+    }
+
+    /// Starts a run of macro `id` running `runners` (its stacks that start
+    /// on what happened: "When this macro runs", or "When timer T ends").
+    fn start_stacks(
+        &mut self,
+        id: MacroId,
+        runners: Vec<Vec<model::Block>>,
+        from_pin: bool,
+        notify: Option<(u64, usize)>,
+    ) -> bool {
+        if self.macros.running.len() >= MOST_RUNS {
+            tracing::warn!(
+                macro_id = id,
+                "too many macros running at once; not started"
+            );
+            return false;
+        }
         self.macros.next_run += 1;
         let run = self.macros.next_run;
         tracing::info!(macro_id = id, stacks = runners.len(), "running a macro");
@@ -655,8 +677,17 @@ impl Controller {
     /// "Wait" block, or a macro it waits for) or is done.
     fn continue_macro(&mut self, run: u64, stack: usize) {
         loop {
+            let Some(macro_id) = self
+                .macros
+                .running
+                .iter()
+                .find(|found| found.run == run)
+                .map(|found| found.macro_id)
+            else {
+                return;
+            };
             // What conditions are checked against, as things are now.
-            let facts = self.condition_facts();
+            let facts = self.condition_facts(macro_id);
             let Some(running) = self
                 .macros
                 .running
@@ -702,14 +733,20 @@ impl Controller {
                         return;
                     }
                 }
+                // Timers belong to their macro (ADR-0082).
+                Action::Timer { timer, does } => self.timer_action(macro_id, timer, does),
+                Action::ClassText { class, text } if !class.is_empty() => {
+                    self.set_class_text(macro_id, class, text);
+                }
                 other => self.perform(other),
             }
         }
     }
 
     /// What "if" blocks' conditions are checked against (ADR-0071).
-    fn condition_facts(&self) -> run::Facts {
+    fn condition_facts(&self, macro_id: MacroId) -> run::Facts {
         run::Facts {
+            timers: self.timer_facts(macro_id),
             props: self.props_on_screen.clone(),
             displays: self
                 .displays
@@ -806,9 +843,8 @@ impl Controller {
             {
                 tracing::warn!("a class block has no class name");
             }
-            Action::ClassText { class, text } => {
-                self.link.send(Command::SetClassText { class, text });
-            }
+            // Sent with its macro, for its timers (see `continue_macro`).
+            Action::ClassText { .. } | Action::Timer { .. } => {}
             Action::ClassHidden { class, hidden } => {
                 self.link.send(Command::SetClassHidden { class, hidden });
             }
@@ -1122,6 +1158,10 @@ impl Controller {
                     .condition
                     .as_ref()
                     .is_some_and(|condition| condition.negated),
+                condition_timer: place
+                    .condition
+                    .as_ref()
+                    .map_or(-1, |condition| condition.timer_check),
             };
             if id >= rows.row_count() {
                 rows.push(row);

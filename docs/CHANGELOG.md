@@ -26,12 +26,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Live Input previews** (ADR-0079): the VIDEO and DISPLAY CAPTURE sections show a small live picture of the chosen source, and AUDIO a line that is flat in silence and grows into a taller, tighter wave the louder the sound input is, to check the right one is chosen. Protocol 32.
 - **Settings → Audio** has a **Volume** slider for Audio Output and for Audio Monitoring (ADR-0080): 100% (the default) is normal volume, and they only make things quieter. Protocol 33.
 - **Audio blocks** for macros (ADR-0081), in a new dark yellow **Audio** category: **set audio output volume to X %** and **set monitoring volume to X %** (kept, as the Settings sliders), and **set this slide's volume to X %** (the live slide's sound until another slide goes live; never saved). Protocol 34.
+- **Timers** (ADR-0082), in a new dark teal **Timers** category: **create timer** names one (drag its timer out to use it), **count down for 5:00** or **count down until 11:00 AM** (each also **and keep going**, past zero as -0:05), **stop / pause / resume timer**, **add 1:00 to timer**, **When timer T ends**, **timer T is done / is running** for "if" blocks, and **join** for text and timers together. **set class C text boxes to** takes a timer or a join, so a screen can show "Service starts in 5:09", counting every second.
 - Display Capture lists displays by their own names, not the names given in Settings.
 - The sound preview's wave follows the input's Volume.
 - **Hotkeys** (ADR-0074): **Settings → Hotkeys** gives any macro a key that runs it, even while another app is in front (on Linux under Wayland, only while OpenPresenter is in front). Click the key field and press the keys; Esc cancels. A key without ⌘, ⌃ or ⌥ warns that it blocks that key in other apps. New dependency: `global-hotkey`. Database schema 22.
 - **Command keys** (ADR-0075): Settings now has **Configuration**, **Connections** and **Hotkeys**. **Hotkeys → Commands** lists every command (File, Edit, View, Window, Show, Editor, Text, Reflow) with its key: the macOS or Windows/Linux default to start, changed by clicking its field and pressing the keys, with **Clear** and **Default**. Menu items without a key can be given one. **Hotkeys → Macros** has the macro hotkeys.
 
 ### Fixed
+- A screen's class text changing redrew every display; now only the screens it changed redraw.
 - A selected macro block (and an "if" condition slot something hovers over) was drawn a little smaller and shifted off its place.
 - Dragging a live sound input's icon showed it squeezed.
 - A camera appeared about a second after the rest of its slide: cameras and displays the playlist uses are now kept open, and appear with the slide (ADR-0078).

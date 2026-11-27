@@ -55,6 +55,9 @@ export struct MacroBlock {
     condition-right: string,
     condition-right-kind: int,
     condition-negated: bool,
+    // A timer check in place of "is" (ADR-0082): -1 none, 0 "is done",
+    // 1 "is running" (its timer is `condition-left`).
+    condition-timer: int,
 }
 
 // A macro on Settings → Hotkeys (ADR-0074).
@@ -178,7 +181,13 @@ export global Macros {
     // text, 21 hide class, 22 show class, 23 display (variable), 24 prop,
     // 25 screen, 26 is, 27 is not, 28 if, 29 if else, 30 set audio output
     // volume, 31 set monitoring volume, 32 set this slide's volume
-    // (ADR-0081).
+    // (ADR-0081), 33 create timer, 34 a timer, 35 count down for, 36 …
+    // and keep going, 37 count down until, 38 … and keep going, 39 stop
+    // timer, 40 pause timer, 41 resume timer, 42 add time, 43 When timer
+    // ends, 44 timer is done, 45 timer is running, 46 join (ADR-0082).
+    // Places 9 to 12 (ADR-0082): 9 a timer (one goes in), 10 text that also
+    // takes a timer or "join", 11 "create timer"'s timer (copies are
+    // dragged out of it), 12 a timer's own name.
     public pure function words(kind: int, part: int) -> string {
         return [
             ["When this macro runs", "", ""],
@@ -214,6 +223,20 @@ export global Macros {
             ["set audio output volume to", "%", ""],
             ["set monitoring volume to", "%", ""],
             ["set this slide's volume to", "%", ""],
+            ["create timer", "", ""],
+            ["", "", ""],
+            ["", "count down for", ""],
+            ["", "count down for", "and keep going"],
+            ["", "count down until", ""],
+            ["", "count down until", "and keep going"],
+            ["stop timer", "", ""],
+            ["pause timer", "", ""],
+            ["resume timer", "", ""],
+            ["add", "to timer", ""],
+            ["When timer", "ends", ""],
+            ["timer", "is done", ""],
+            ["timer", "is running", ""],
+            ["join", "", ""],
         ][kind][part];
     }
     public pure function input(kind: int, slot: int) -> int {
@@ -221,7 +244,9 @@ export global Macros {
             [0, 0], [3, 0], [3, 0], [4, 2], [4, 0], [4, 2], [4, 0], [0, 0],
             [1, 0], [1, 0], [2, 6], [5, 5], [5, 0], [5, 0],
             [2, 0], [4, 0], [6, 0], [7, 7], [7, 7], [8, 0], [8, 0],
-            [1, 0], [1, 0], [1, 0]][kind][slot];
+            [1, 0], [1, 0], [1, 0],
+            [5, 11], [12, 0], [9, 5], [9, 5], [9, 5], [9, 5], [9, 0], [9, 0], [9, 0], [5, 9],
+            [9, 0], [9, 0], [9, 0], [10, 10]][kind][slot];
     }
     // What the block does, for its tooltip.
     public pure function tooltip(kind: int) -> string {
@@ -257,13 +282,28 @@ export global Macros {
             "Runs the first blocks inside it when its condition holds, and the others when it doesn't.",
             "Sets Audio Output's volume (Settings → Audio), from 0 to 100%. It is kept.",
             "Sets Audio Monitoring's volume (Settings → Audio), from 0 to 100%. It is kept.",
-            "Sets the live slide's volume, from 0 to 100%, until another slide goes live."][kind];
+            "Sets the live slide's volume, from 0 to 100%, until another slide goes live.",
+            "Names a timer of this macro. Drag its timer out to use it in other blocks.",
+            "A timer of this macro. Drop it into a timer block, or into text to show its time.",
+            "Counts the timer down for this long: hours:minutes:seconds, minutes:seconds, or minutes. It stops at 0:00.",
+            "Counts the timer down for this long, then on past zero (-0:01, -0:02…).",
+            "Counts the timer down to this time of day, such as 11:00 AM. It stops at 0:00.",
+            "Counts the timer down to this time of day, then on past zero.",
+            "Stops the timer and sets it back to where it started.",
+            "Pauses the timer.",
+            "Carries on counting a paused timer.",
+            "Adds this much time to the timer (a minus takes time off), such as 5:00 or -1:00.",
+            "Starts the blocks under it when the timer reaches zero.",
+            "Holds when the timer has reached zero. Drop it into an \"if\".",
+            "Holds while the timer is counting. Drop it into an \"if\".",
+            "Text and timers one after the other, such as \"Starts in \" and a timer. Drop it into text."][kind];
     }
     // Its category's color: Events the app's violet, Slides dark blue,
-    // Props dark green, Screens dark purple, Audio dark yellow, Logic dark
-    // red.
+    // Props dark green, Screens dark purple, Audio dark yellow, Timers dark
+    // teal, Logic dark red.
     public pure function color(kind: int) -> color {
         return kind >= 30 && kind <= 32 ? #8A6A0A
+            : kind >= 33 && kind <= 46 ? #0E6E7A
             : kind == 0 || (kind >= 9 && kind <= 11) ? #8B5CF6
             : kind <= 2 || kind == 17 || kind == 18 || kind == 23 ? #1F4E9E
             : kind == 7 || kind == 8 || kind >= 26 ? #A8322D
@@ -284,7 +324,7 @@ export global Macros {
     }
     // Hat blocks start a macro: a dome on top, nothing above them.
     public pure function is-hat(kind: int) -> bool {
-        return kind == 0;
+        return kind == 0 || kind == 33 || kind == 43;
     }
     // "repeat", "if" and "if … else" are shaped like a C, with blocks
     // inside ("if … else" has two).
@@ -295,13 +335,23 @@ export global Macros {
     public pure function is-variable(kind: int) -> bool {
         return kind >= 23 && kind <= 25;
     }
+    // Round blocks: variables, timers and "join" (ADR-0082).
+    public pure function is-round(kind: int) -> bool {
+        return (kind >= 23 && kind <= 25) || kind == 34 || kind == 46;
+    }
+    // Pointed blocks: "is" and the timer checks.
+    public pure function is-pointed(kind: int) -> bool {
+        return kind == 26 || kind == 27 || kind == 44 || kind == 45;
+    }
     public pure function is-compare(kind: int) -> bool {
         return kind == 26 || kind == 27;
     }
     // The number a new block starts with, as the palette shows it.
     public pure function default-value(kind: int) -> string {
         return kind == 8 ? "3" : kind == 1 || kind == 2 || kind == 7 || kind == 17 || kind == 18 ? "1"
-            : kind >= 30 && kind <= 32 ? "100" : "";
+            : kind >= 30 && kind <= 32 ? "100"
+            : kind == 33 ? "timer" : kind == 35 || kind == 36 ? "5:00"
+            : kind == 37 || kind == 38 ? "11:00 AM" : kind == 42 ? "1:00" : "";
     }
     // The palette is open (wide) or folded to a strip.
     in-out property <bool> palette-open: true;
@@ -326,7 +376,9 @@ global Fits {
     public pure function fits(input: int, drag-kind: int) -> bool {
         return (input == 2 && drag-kind == 23) || (input == 4 && drag-kind == 24) || (input == 6 && drag-kind == 25)
             || (input == 7 && drag-kind >= 23 && drag-kind <= 25)
-            || (input == 8 && (drag-kind == 26 || drag-kind == 27));
+            || (input == 8 && (drag-kind == 26 || drag-kind == 27 || drag-kind == 44 || drag-kind == 45))
+            || (input == 9 && drag-kind == 34)
+            || (input == 10 && (drag-kind == 34 || drag-kind == 46));
     }
     // Whether the dragged block is near a place whose top-left corner is
     // at (x, y) on the canvas.
@@ -340,6 +392,9 @@ global Fits {
 // back out.
 component SidePill inherits Rectangle {
     in property <int> variable-kind: -1;
+    // What it takes (a place of `Fits`): 7 a variable, 9 a timer, 10 a
+    // timer or "join"; -1 nothing (a timer's source).
+    in property <int> accepts: 7;
     in property <string> value;
     in property <bool> interactive;
     // Its top-left corner on the canvas, and whether things can be dropped
@@ -352,7 +407,7 @@ component SidePill inherits Rectangle {
     callback pulled(length, length);
     callback let-go(length);
     property <bool> filled: root.variable-kind >= 0;
-    property <bool> over: root.takes-drops && Fits.fits(7, Macros.drag-kind)
+    property <bool> over: root.takes-drops && Fits.fits(root.accepts, Macros.drag-kind)
         && Fits.near(root.canvas-x, root.canvas-y);
     changed over => { root.hovered(self.over); }
     width: root.filled ? label.preferred-width + 24px : 40px;
@@ -364,7 +419,8 @@ component SidePill inherits Rectangle {
     label := Text {
         x: 12px;
         visible: root.filled;
-        text: root.value != "" ? root.value : root.filled ? ["display", "prop", "screen"][root.variable-kind - 23] : "";
+        text: root.value != "" ? root.value
+            : root.filled && root.variable-kind >= 23 && root.variable-kind <= 25 ? ["display", "prop", "screen"][root.variable-kind - 23] : "";
         color: white;
         font-size: 13px;
         font-weight: 700;
@@ -409,6 +465,9 @@ component ConditionSlot inherits Rectangle {
     in property <int> left-kind: -1;
     in property <string> right;
     in property <int> right-kind: -1;
+    // A timer check (ADR-0082): -1 none, 0 "is done", 1 "is running"; its
+    // timer is the left side.
+    in property <int> timer-check: -1;
     in property <bool> interactive;
     in property <length> canvas-x;
     in property <length> canvas-y;
@@ -472,7 +531,15 @@ component ConditionSlot inherits Rectangle {
         height: self.preferred-height;
         spacing: 6px;
         visible: root.filled;
+        if root.timer-check >= 0: Text {
+            text: "timer";
+            color: white;
+            font-size: 13px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
         left-side := SidePill {
+            accepts: root.timer-check >= 0 ? 9 : 7;
             variable-kind: root.left-kind;
             value: root.left;
             interactive: root.interactive && root.filled;
@@ -485,13 +552,14 @@ component ConditionSlot inherits Rectangle {
             let-go(at) => { root.let-go(at); }
         }
         Text {
-            text: Macros.relation(root.left-kind, root.right-kind, root.negated);
+            text: root.timer-check == 0 ? "is done" : root.timer-check == 1 ? "is running"
+                : Macros.relation(root.left-kind, root.right-kind, root.negated);
             color: white;
             font-size: 13px;
             font-weight: 700;
             vertical-alignment: center;
         }
-        SidePill {
+        if root.timer-check < 0: SidePill {
             variable-kind: root.right-kind;
             value: root.right;
             interactive: root.interactive && root.filled;
@@ -525,8 +593,8 @@ component ValueSlot inherits Rectangle {
         && Fits.near(root.canvas-x, root.canvas-y);
     changed over => { root.hovered(self.over); }
     // Typed in: a number (1) or text (5); the others are chosen from a menu.
-    property <bool> typed-in: root.input == 1 || root.input == 5;
-    width: root.typed-in ? Math.max(root.input == 5 ? 48px : 32px, number.preferred-width + 18px) : chosen.preferred-width + 34px;
+    property <bool> typed-in: root.input == 1 || root.input == 5 || root.input == 10;
+    width: root.typed-in ? Math.max(root.input == 1 ? 32px : 48px, number.preferred-width + 18px) : chosen.preferred-width + 34px;
     height: 26px;
     border-radius: 13px;
     background: root.typed-in ? white : root.tint.darker(0.35);
@@ -640,6 +708,7 @@ component BlockShape inherits Rectangle {
     in property <string> condition-right;
     in property <int> condition-right-kind: -1;
     in property <bool> condition-negated;
+    in property <int> condition-timer: -1;
     // Where it is on the canvas (to see which place a dragged variable or
     // "is" block is near).
     in property <length> origin-x;
@@ -665,8 +734,8 @@ component BlockShape inherits Rectangle {
     property <bool> hat: Macros.is-hat(root.kind);
     property <bool> holds: Macros.is-repeat(root.kind);
     property <bool> two: root.kind == 29;
-    property <bool> round: Macros.is-variable(root.kind);
-    property <bool> pointed: Macros.is-compare(root.kind);
+    property <bool> round: Macros.is-round(root.kind);
+    property <bool> pointed: Macros.is-pointed(root.kind);
     // The top bar's height: variables and "is" blocks are lower.
     property <length> bar: root.round || root.pointed ? 40px : 48px;
     // Where the top bar starts (under a hat block's dome).
@@ -810,9 +879,44 @@ component BlockShape inherits Rectangle {
             pulled(dx, dy) => { root.pulled(dx, dy); }
             let-go(at) => { root.pull-let-go(at); }
         }
+        // Timers (ADR-0082): a timer's place, text that takes one, the
+        // timer "create timer" names, and a timer's own name.
+        if Macros.input(root.kind, 0) == 9 || (Macros.input(root.kind, 0) == 10 && root.value-kind >= 0)
+                || (Macros.input(root.kind, 0) == 11 && !root.in-palette): SidePill {
+            accepts: Macros.input(root.kind, 0) == 11 ? -1 : Macros.input(root.kind, 0);
+            variable-kind: root.value-kind;
+            value: root.value;
+            interactive: root.interactive;
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive && Macros.input(root.kind, 0) != 11;
+            hovered(over) => { root.hovered(0, over); }
+            pull-started => { root.pull-started(0, self.canvas-x, self.canvas-y); }
+            pulled(dx, dy) => { root.pulled(dx, dy); }
+            let-go(at) => { root.pull-let-go(at); }
+        }
+        if Macros.input(root.kind, 0) == 10 && root.value-kind < 0: ValueSlot {
+            input: 10;
+            value: root.value;
+            interactive: root.interactive;
+            tint: Macros.color(root.kind);
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
+            typed(text) => { root.value-typed(0, text); }
+            hovered(over) => { root.hovered(0, over); }
+        }
+        if Macros.input(root.kind, 0) == 12: Text {
+            text: root.value != "" ? root.value : "timer";
+            color: white;
+            font-size: 14px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
         if Macros.input(root.kind, 0) == 8: ConditionSlot {
             filled: root.has-condition;
             negated: root.condition-negated;
+            timer-check: root.condition-timer;
             left: root.condition-left;
             left-kind: root.condition-left-kind;
             right: root.condition-right;
@@ -860,6 +964,40 @@ component BlockShape inherits Rectangle {
             pull-started => { root.pull-started(1, self.canvas-x, self.canvas-y); }
             pulled(dx, dy) => { root.pulled(dx, dy); }
             let-go(at) => { root.pull-let-go(at); }
+        }
+        // Timers (ADR-0082): a timer's place, text that takes one, the
+        // timer "create timer" names, and a timer's own name.
+        if Macros.input(root.kind, 1) == 9 || (Macros.input(root.kind, 1) == 10 && root.value2-kind >= 0)
+                || (Macros.input(root.kind, 1) == 11 && !root.in-palette): SidePill {
+            accepts: Macros.input(root.kind, 1) == 11 ? -1 : Macros.input(root.kind, 1);
+            variable-kind: root.value2-kind;
+            value: root.value2;
+            interactive: root.interactive;
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive && Macros.input(root.kind, 1) != 11;
+            hovered(over) => { root.hovered(1, over); }
+            pull-started => { root.pull-started(1, self.canvas-x, self.canvas-y); }
+            pulled(dx, dy) => { root.pulled(dx, dy); }
+            let-go(at) => { root.pull-let-go(at); }
+        }
+        if Macros.input(root.kind, 1) == 10 && root.value2-kind < 0: ValueSlot {
+            input: 10;
+            value: root.value2;
+            interactive: root.interactive;
+            tint: Macros.color(root.kind);
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
+            typed(text) => { root.value-typed(1, text); }
+            hovered(over) => { root.hovered(1, over); }
+        }
+        if Macros.input(root.kind, 1) == 12: Text {
+            text: root.value2 != "" ? root.value2 : "timer";
+            color: white;
+            font-size: 14px;
+            font-weight: 700;
+            vertical-alignment: center;
         }
         if Macros.words(root.kind, 2) != "": Text {
             text: Macros.words(root.kind, 2);
@@ -1371,6 +1509,7 @@ export component MacrosView inherits Rectangle {
                 condition-right: block.condition-right;
                 condition-right-kind: block.condition-right-kind;
                 condition-negated: block.condition-negated;
+                condition-timer: block.condition-timer;
                 origin-x: block.x * 1px;
                 origin-y: block.y * 1px;
                 hovered(place, over) => { Macros.hover(id, place, over); }
@@ -1440,6 +1579,7 @@ export component MacrosView inherits Rectangle {
                 condition-right: block.condition-right;
                 condition-right-kind: block.condition-right-kind;
                 condition-negated: block.condition-negated;
+                condition-timer: block.condition-timer;
             }
         }
     }
@@ -1701,6 +1841,11 @@ export component MacrosView inherits Rectangle {
                     clicked => { blocks.content-y = -audio.y; }
                 }
                 CategoryButton {
+                    text: "Timers";
+                    dot: Macros.color(33);
+                    clicked => { blocks.content-y = -timers.y; }
+                }
+                CategoryButton {
                     text: "Logic";
                     dot: Macros.color(7);
                     clicked => { blocks.content-y = -logic.y; }
@@ -1766,6 +1911,18 @@ export component MacrosView inherits Rectangle {
                     }
                     audio := SectionTitle { text: "AUDIO"; }
                     for kind in [30, 31, 32]: HorizontalLayout {
+                        // Lined up on the left, a little in, so their notches line up.
+                        alignment: start;
+                        padding-left: 10px;
+                        PaletteBlock {
+                            kind: kind;
+                            dragged-out(x, y) => { Macros.start-new(self.kind, root.canvas-x(x), root.canvas-y(y)); }
+                            dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
+                            released(x, y) => { Macros.drop(root.over-palette(x)); }
+                        }
+                    }
+                    timers := SectionTitle { text: "TIMERS"; }
+                    for kind in [33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46]: HorizontalLayout {
                         // Lined up on the left, a little in, so their notches line up.
                         alignment: start;
                         padding-left: 10px;

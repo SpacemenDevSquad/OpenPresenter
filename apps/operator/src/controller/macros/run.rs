@@ -46,12 +46,35 @@ pub(super) enum Action {
         display: String,
         screen: Option<model::ScreenChoice>,
     },
-    /// Screens' text boxes of a class show this text.
-    ClassText { class: String, text: String },
+    /// Screens' text boxes of a class show this: text, a timer's time
+    /// (kept up to date), or both (ADR-0082).
+    ClassText {
+        class: String,
+        text: model::TextValue,
+    },
+    /// Does something to one of this macro's timers (ADR-0082).
+    Timer { timer: String, does: TimerDoes },
     /// Hides (or shows) screens' elements of a class.
     ClassHidden { class: String, hidden: bool },
     /// Sets a volume, in percent (ADR-0081).
     Volume { which: VolumeOf, percent: u32 },
+}
+
+/// What a timer block does to its timer (ADR-0082).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum TimerDoes {
+    /// Counts down for a length, or to a time of day (`until`), as typed;
+    /// with `keep_going`, on past zero.
+    CountDown {
+        time: String,
+        until: bool,
+        keep_going: bool,
+    },
+    Stop,
+    Pause,
+    Resume,
+    /// Adds a length as typed ("5:00"; "-1:00" takes a minute off).
+    Add(String),
 }
 
 /// Which volume a volume block sets (ADR-0081).
@@ -111,8 +134,54 @@ impl Runner {
             };
             frame.next += 1;
             let action = match block {
-                // Variables and "is" blocks only matter inside other blocks.
-                Block::WhenMacroRuns | Block::Variable(_) | Block::Compare(_) => continue,
+                // Variables and "is" blocks only matter inside other blocks;
+                // hats and "create timer" do nothing when run.
+                Block::WhenMacroRuns
+                | Block::WhenTimerEnds { .. }
+                | Block::CreateTimer { .. }
+                | Block::TimerName { .. }
+                | Block::Join { .. }
+                | Block::TimerCheck(_)
+                | Block::Variable(_)
+                | Block::Compare(_) => continue,
+                // A timer block with no timer dropped in does nothing.
+                Block::CountDown { timer: None, .. }
+                | Block::StopTimer { timer: None }
+                | Block::PauseTimer { timer: None }
+                | Block::ResumeTimer { timer: None }
+                | Block::AddTime { timer: None, .. } => continue,
+                Block::CountDown {
+                    timer: Some(timer),
+                    time,
+                    until,
+                    keep_going,
+                } => Action::Timer {
+                    timer,
+                    does: TimerDoes::CountDown {
+                        time,
+                        until,
+                        keep_going,
+                    },
+                },
+                Block::StopTimer { timer: Some(timer) } => Action::Timer {
+                    timer,
+                    does: TimerDoes::Stop,
+                },
+                Block::PauseTimer { timer: Some(timer) } => Action::Timer {
+                    timer,
+                    does: TimerDoes::Pause,
+                },
+                Block::ResumeTimer { timer: Some(timer) } => Action::Timer {
+                    timer,
+                    does: TimerDoes::Resume,
+                },
+                Block::AddTime {
+                    time,
+                    timer: Some(timer),
+                } => Action::Timer {
+                    timer,
+                    does: TimerDoes::Add(time),
+                },
                 Block::If { condition, body } => {
                     // An empty condition doesn't hold.
                     if condition.as_ref().is_some_and(holds) && !body.is_empty() {
@@ -221,9 +290,24 @@ impl Runner {
 /// The stacks of `stacks` that run when a macro runs: those that start
 /// with "When this macro runs".
 pub(super) fn runnable(stacks: &[model::BlockStack]) -> Vec<Vec<Block>> {
+    started_by(stacks, &Block::WhenMacroRuns)
+}
+
+/// The stacks of `stacks` that start when timer `timer` ends: those that
+/// start with "When timer `timer` ends" (ADR-0082).
+pub(super) fn runnable_when_ended(stacks: &[model::BlockStack], timer: &str) -> Vec<Vec<Block>> {
+    started_by(
+        stacks,
+        &Block::WhenTimerEnds {
+            timer: Some(timer.to_string()),
+        },
+    )
+}
+
+fn started_by(stacks: &[model::BlockStack], hat: &Block) -> Vec<Vec<Block>> {
     stacks
         .iter()
-        .filter(|stack| stack.blocks.first() == Some(&Block::WhenMacroRuns))
+        .filter(|stack| stack.blocks.first() == Some(hat))
         .map(|stack| stack.blocks.clone())
         .collect()
 }
@@ -236,6 +320,9 @@ pub(super) struct Facts {
     pub props: Vec<protocol::PropShown>,
     pub displays: Vec<String>,
     pub screens: std::collections::HashMap<String, i64>,
+    /// The running macro's timers, by name: whether each is done (reached
+    /// zero) and running (counting, not paused) (ADR-0082).
+    pub timers: std::collections::HashMap<String, (bool, bool)>,
 }
 
 impl Facts {
@@ -249,6 +336,15 @@ impl Facts {
     /// empty, or nothing chosen, doesn't hold (nor does its "is not").
     pub(super) fn holds(&self, condition: &model::Condition) -> bool {
         use model::Variable::{Display, Prop, Screen};
+        // "timer T is done" / "is running" (ADR-0082); a timer never
+        // started is neither.
+        if let Some(check) = &condition.timer {
+            let Some(timer) = &check.timer else {
+                return false;
+            };
+            let (done, running) = self.timers.get(timer).copied().unwrap_or_default();
+            return if check.running { running } else { done };
+        }
         let (Some(left), Some(right)) = (&condition.left, &condition.right) else {
             return false;
         };
@@ -352,6 +448,79 @@ mod tests {
                 Action::Clear(None),
             ]
         );
+    }
+
+    #[test]
+    fn timer_blocks_act_on_their_timers_and_timer_checks_hold() {
+        assert_eq!(
+            actions(vec![
+                Block::WhenMacroRuns,
+                Block::CreateTimer {
+                    name: "service".into()
+                },
+                Block::CountDown {
+                    timer: Some("service".into()),
+                    time: "5:00".into(),
+                    until: false,
+                    keep_going: true,
+                },
+                Block::CountDown {
+                    timer: None,
+                    time: "5:00".into(),
+                    until: false,
+                    keep_going: false,
+                },
+                Block::PauseTimer {
+                    timer: Some("service".into())
+                },
+            ]),
+            vec![
+                Action::Timer {
+                    timer: "service".into(),
+                    does: TimerDoes::CountDown {
+                        time: "5:00".into(),
+                        until: false,
+                        keep_going: true
+                    }
+                },
+                Action::Timer {
+                    timer: "service".into(),
+                    does: TimerDoes::Pause
+                },
+            ]
+        );
+        let facts = Facts {
+            timers: [("service".to_string(), (true, false))]
+                .into_iter()
+                .collect(),
+            ..Facts::default()
+        };
+        let check = |running: bool, timer: Option<&str>| model::Condition {
+            left: None,
+            right: None,
+            negated: false,
+            timer: Some(model::TimerCondition {
+                timer: timer.map(str::to_string),
+                running,
+            }),
+        };
+        assert!(facts.holds(&check(false, Some("service"))), "done");
+        assert!(!facts.holds(&check(true, Some("service"))), "not running");
+        assert!(!facts.holds(&check(false, Some("never started"))));
+        assert!(!facts.holds(&check(false, None)));
+        let stacks = vec![model::BlockStack {
+            x: 0,
+            y: 0,
+            blocks: vec![
+                Block::WhenTimerEnds {
+                    timer: Some("service".into()),
+                },
+                Block::Black,
+            ],
+        }];
+        assert_eq!(runnable_when_ended(&stacks, "service").len(), 1);
+        assert!(runnable_when_ended(&stacks, "doors").is_empty());
+        assert!(runnable(&stacks).is_empty());
     }
 
     #[test]
@@ -486,6 +655,7 @@ mod tests {
             left: None,
             right: None,
             negated: false,
+            timer: None,
         };
         let fails = model::Condition {
             negated: true,
@@ -525,11 +695,13 @@ mod tests {
             }],
             displays: vec!["Front".into(), "Back".into()],
             screens: [("Front".to_string(), 3)].into_iter().collect(),
+            timers: Default::default(),
         };
         let is = |left: Variable, right: Variable| Condition {
             left: Some(left),
             right: Some(right),
             negated: false,
+            timer: None,
         };
         let prop = || Variable::Prop(Some(7));
         let front = || Variable::Display("Front".into());
@@ -555,6 +727,7 @@ mod tests {
             left: Some(prop()),
             right: None,
             negated: true,
+            timer: None,
         };
         assert!(!facts.holds(&empty), "an empty side never holds");
     }

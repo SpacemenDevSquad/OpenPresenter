@@ -4093,6 +4093,7 @@ name = "operator"
 version = "0.0.1"
 dependencies = [
  "anyhow",
+ "chrono",
  "database",
  "global-hotkey",
  "import-pptx",
