@@ -6,7 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Added — Phase 11: Macros (in progress)
+## [0.11.0] — 2026-11-27 — Phase 11: Macros (pre-release)
+
+Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.
+
+**Size** (macOS Apple Silicon, release build): the operator is 31.8 MB (29.2 MB in 0.10.0) and the output engine 11.8 MB (11.7 MB). Kept-open live inputs drop their pictures while off screen, and a screen showing a timer redraws only itself, once a second.
+
+### Added
 - **The Macros tab** (⌘4; Settings is now ⌘5, ADR-0064): a dotted grid to build macros on, from blocks snapped together as in Scratch. Drag or scroll to pan, and pinch, ⌘-scroll or the round buttons in the corner to zoom or center on the blocks; the view never pans away from them. The macro list and the block palette float over its edges.
 - **Macros are saved** (ADR-0065): + adds one; right-click to rename, duplicate or delete it, or press Enter to rename the selected one. Each keeps its blocks in the library database (schema 17). The blocks don't run yet.
 - **Selecting blocks** (ADR-0066): drag a box on the Macros grid to select blocks (⌘/Shift-click adds one); move them together, delete them with ⌘Delete, or copy, paste and duplicate them. Pan with the right button (a two-finger click on a trackpad).
