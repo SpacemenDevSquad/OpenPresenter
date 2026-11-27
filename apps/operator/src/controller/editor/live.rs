@@ -226,6 +226,13 @@ impl Controller {
                 editor.set_has_live_preview(true);
             }
             media::LivePreviewEvent::Level(level) => {
+                // As loud as it will play: scaled by the element's Volume
+                // (50% as it comes in, 0% flat).
+                let volume = self
+                    .selected_live()
+                    .first()
+                    .map_or(1.0, |live| live.volume_factor() as f32);
+                let level = (level * volume).min(1.0);
                 // Up at once, down gently, so the wave reads as a level.
                 let (shown, phase) = self.editor.wave.get();
                 let shown = level.max(shown * 0.85);
@@ -262,14 +269,16 @@ impl Controller {
     }
 
     /// The connected displays, by label (what the output engine finds them
-    /// by).
+    /// by, and what they are called here).
     fn display_sources(&self) -> Vec<InputDevice> {
         self.displays
             .iter()
             .filter(|display| display.connected)
+            // The display's own name, not the one given in Settings: what
+            // is captured is the display itself, as the system calls it.
             .map(|display| InputDevice {
                 id: display.label.clone(),
-                name: self.display_name(&display.label),
+                name: display.label.clone(),
             })
             .collect()
     }

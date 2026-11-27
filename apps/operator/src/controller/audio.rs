@@ -19,6 +19,11 @@ const OUTPUT_NAME_SETTING: &str = "audio.output.name";
 const MONITOR_SETTING: &str = "audio.monitor";
 const MONITOR_NAME_SETTING: &str = "audio.monitor.name";
 
+/// Settings keys: Audio Output's and Audio Monitoring's volumes, in
+/// percent (ADR-0080); missing is 100.
+const OUTPUT_LEVEL_SETTING: &str = "audio.output.level";
+const MONITOR_LEVEL_SETTING: &str = "audio.monitor.level";
+
 /// What the first choice of each list says.
 const DEFAULT_CHOICE: &str = "System Default";
 
@@ -65,11 +70,53 @@ impl Controller {
             .saved_device(OUTPUT_SETTING, OUTPUT_NAME_SETTING)
             .map(|(id, _)| id);
         self.link.send(Command::SetAudioOutput { device });
+        self.link.send(Command::SetOutputLevel {
+            percent: self.audio_level(OUTPUT_LEVEL_SETTING),
+        });
+    }
+
+    /// A volume, in percent (ADR-0080): 100 unless set lower.
+    fn audio_level(&self, key: &str) -> u32 {
+        self.database()
+            .and_then(|database| database.setting(key).ok().flatten())
+            .and_then(|text| text.parse::<u32>().ok())
+            .map_or(100, |percent| percent.min(100))
+    }
+
+    /// How much the Playback window's preview is multiplied by: Audio
+    /// Monitoring's volume (ADR-0080), 1.0 at 100%.
+    pub(super) fn monitor_level(&self) -> f64 {
+        f64::from(self.audio_level(MONITOR_LEVEL_SETTING)) / 100.0
+    }
+
+    /// A volume slider was let go (Audio Output's with `output`, else
+    /// Audio Monitoring's): saved and used at once.
+    pub fn set_audio_level(&mut self, output: bool, percent: i32) {
+        let percent = percent.clamp(0, 100) as u32;
+        let key = if output {
+            OUTPUT_LEVEL_SETTING
+        } else {
+            MONITOR_LEVEL_SETTING
+        };
+        if let Some(database) = self.database()
+            && let Err(error) = database.set_setting(key, &percent.to_string())
+        {
+            tracing::warn!(%error, "couldn't save a volume");
+        }
+        if output {
+            self.link.send(Command::SetOutputLevel { percent });
+        } else {
+            self.playback_monitor_level_changed();
+        }
     }
 
     /// The Audio page was opened: lists the devices in the background
     /// (it takes GStreamer a moment), then fills the dropdowns.
     pub fn show_audio_settings(&mut self) {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_audio_output_level(self.audio_level(OUTPUT_LEVEL_SETTING) as f32);
+            ui.set_audio_monitor_level(self.audio_level(MONITOR_LEVEL_SETTING) as f32);
+        }
         // The saved choices show at once; the other devices follow.
         self.fill_audio_lists(&[]);
         let spawned = std::thread::Builder::new()

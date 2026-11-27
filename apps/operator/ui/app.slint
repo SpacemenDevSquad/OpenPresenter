@@ -15,7 +15,7 @@
 //
 // All state lives in Rust; these files only lay it out and report clicks.
 
-import { ScrollView, Palette, LineEdit, CheckBox, ComboBox } from "std-widgets.slint";
+import { ScrollView, Palette, LineEdit, CheckBox, ComboBox, Slider } from "std-widgets.slint";
 import { Theme, ThemeButton, IconButton, TabButton, TabLine, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow, ReflowRow } from "library.slint";
 import { ColorField } from "color.slint";
@@ -156,6 +156,12 @@ export component AppWindow inherits Window {
     callback audio-settings-shown();
     callback set-audio-output(int, string);
     callback set-audio-monitor(int, string);
+    // Their volumes (ADR-0080), in percent: 100 (the default) as it is;
+    // they only make things quieter.
+    in-out property <float> audio-output-level: 100;
+    in-out property <float> audio-monitor-level: 100;
+    callback set-audio-output-level(int);
+    callback set-audio-monitor-level(int);
     // Settings → Debug: the output's frame-time overlay (ADR-0040).
     in-out property <bool> debug-overlay;
     callback set-debug-overlay(bool);
@@ -1793,6 +1799,31 @@ export component AppWindow inherits Window {
                                     selected(name) => { root.set-audio-output(self.current-index, name); }
                                 }
                             }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Text {
+                                    text: "Volume";
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                }
+                                Slider {
+                                    width: 220px;
+                                    minimum: 0;
+                                    maximum: 100;
+                                    step: 1;
+                                    value <=> root.audio-output-level;
+                                    // Applied when let go, not on every step.
+                                    released(value) => { root.set-audio-output-level(Math.round(value)); }
+                                }
+                                Text {
+                                    min-width: 38px;
+                                    text: Math.round(root.audio-output-level) + "%";
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                    horizontal-alignment: right;
+                                }
+                            }
                             Text {
                                 text: "Where the audience hears slide audio.";
                                 color: Theme.muted-text;
@@ -1811,6 +1842,31 @@ export component AppWindow inherits Window {
                                     model: root.audio-monitor-names;
                                     current-index <=> root.audio-monitor-index;
                                     selected(name) => { root.set-audio-monitor(self.current-index, name); }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Text {
+                                    text: "Volume";
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                }
+                                Slider {
+                                    width: 220px;
+                                    minimum: 0;
+                                    maximum: 100;
+                                    step: 1;
+                                    value <=> root.audio-monitor-level;
+                                    // Applied when let go, not on every step.
+                                    released(value) => { root.set-audio-monitor-level(Math.round(value)); }
+                                }
+                                Text {
+                                    min-width: 38px;
+                                    text: Math.round(root.audio-monitor-level) + "%";
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                    horizontal-alignment: right;
                                 }
                             }
                             Text {

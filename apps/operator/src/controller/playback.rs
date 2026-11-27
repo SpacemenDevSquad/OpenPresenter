@@ -236,7 +236,7 @@ impl Controller {
         if let Some(preview) = &preview {
             // Show where it starts.
             preview.seek(start_ms, None);
-            preview.set_volume(volume_factor(video.volume));
+            preview.set_volume(volume_factor(video.volume) * self.monitor_level());
         }
         let skip_model = Rc::new(VecModel::default());
         window.set_skips(ModelRc::from(skip_model.clone()));
@@ -410,12 +410,24 @@ impl Controller {
     /// The volume slider (ADR-0045): `volume` percent, 50 as recorded.
     /// Heard at once in the preview; saved with Done.
     pub fn playback_set_volume(&mut self, volume: i32) {
+        let level = self.monitor_level();
         let Some(session) = &mut self.playback else {
             return;
         };
         session.volume = volume.clamp(0, 100) as u32;
         if let Some(preview) = &session.preview {
-            preview.set_volume(volume_factor(session.volume));
+            preview.set_volume(volume_factor(session.volume) * level);
+        }
+    }
+
+    /// Audio Monitoring's volume changed (ADR-0080): an open preview plays
+    /// at it at once.
+    pub(super) fn playback_monitor_level_changed(&mut self) {
+        let level = self.monitor_level();
+        if let Some(session) = &self.playback
+            && let Some(preview) = &session.preview
+        {
+            preview.set_volume(volume_factor(session.volume) * level);
         }
     }
 

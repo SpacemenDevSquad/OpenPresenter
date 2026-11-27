@@ -200,6 +200,9 @@ struct Sound {
     player: Option<crate::video::Player>,
     /// Where its sound goes (ADR-0046).
     route: crate::audio::Route,
+    /// How much its sound is multiplied by, before Audio Output's volume
+    /// (ADR-0080).
+    volume: f64,
 }
 
 /// Tells players apart: the same video or GIF keeps playing when the next
@@ -264,6 +267,9 @@ struct Playing {
     /// A live picture's source (then `player` is `None`): its pictures
     /// come from the kept-open player in `live_pool` (ADR-0078).
     live: Option<LivePicture>,
+    /// How much its sound is multiplied by, before Audio Output's volume
+    /// (ADR-0080).
+    volume: f64,
     /// Its file, `None` if missing (to tell a missing file from one that
     /// can't play).
     file: Option<std::path::PathBuf>,
@@ -428,6 +434,9 @@ struct Running {
     /// Every camera and display the playlist and screens use, kept open
     /// (ADR-0078).
     live_pool: HashMap<LivePicture, WarmLive>,
+    /// Settings → Audio → Audio Output's volume (ADR-0080): every sound is
+    /// multiplied by it, 1.0 (the most) by default.
+    output_level: f64,
     /// The live sound inputs playing (ADR-0076), and each slide's.
     live_sounds: Vec<LiveSound>,
     live_sounds_of: HashMap<(u64, usize), Vec<prerender::FoundLiveSound>>,
@@ -525,6 +534,7 @@ impl App {
             sounds: Vec::new(),
             live_sounds: Vec::new(),
             live_pool: HashMap::new(),
+            output_level: 1.0,
             live_sounds_of: HashMap::new(),
             connected: Vec::new(),
             playing_serial: 0,
@@ -870,6 +880,7 @@ impl Running {
             Command::MediaChanged { media } => self.media_changed(&media),
             Command::SetDebugOverlay { on } => self.set_debug_overlay(on),
             Command::SetAudioOutput { device } => self.set_audio_output(device),
+            Command::SetOutputLevel { percent } => self.set_output_level(percent),
             Command::HighlightDisplay { display } => {
                 self.highlight = display;
                 // The ring is drawn by the next check, which has the event
@@ -1741,11 +1752,14 @@ impl Running {
             }
             piece_players.push(playing.len());
             if let Some(index) = old.iter().position(|playing| playing.key == key) {
-                let kept = old.remove(index);
+                let mut kept = old.remove(index);
                 if let (Some(player), PieceSource::Video(video)) = (&kept.player, &source) {
                     player.set_looping(video.looping);
                     player.set_trim(video.trim.clone());
-                    player.set_volume(video.volume);
+                    player.set_volume(video.volume * self.output_level);
+                }
+                if let PieceSource::Video(video) = &source {
+                    kept.volume = video.volume;
                 }
                 playing.push(kept);
                 continue;
@@ -1767,6 +1781,7 @@ impl Running {
                         texture: gpu.video_texture(size.0, size.1),
                         state: model::MediaState::Converted,
                         route: self.audio.route(),
+                        volume: 1.0,
                     });
                     continue;
                 }
@@ -1788,6 +1803,7 @@ impl Running {
                         texture: gpu.video_texture(size.0, size.1),
                         state: model::MediaState::Converted,
                         route: self.audio.route(),
+                        volume: 1.0,
                     });
                     continue;
                 }
@@ -1801,7 +1817,7 @@ impl Running {
                     crate::video::PlaySettings {
                         looping: video.looping,
                         trim: video.trim.clone(),
-                        volume: video.volume,
+                        volume: video.volume * self.output_level,
                         from_ms: None,
                         audio_sink: self.audio.sink(),
                         size: Some(size),
@@ -1822,6 +1838,7 @@ impl Running {
                 texture: gpu.video_texture(size.0, size.1),
                 state: video.state,
                 route,
+                volume: video.volume,
             });
         }
         // Videos no longer wanted stop here (their sound too); live
@@ -1870,12 +1887,13 @@ impl Running {
                 parts: found.audio.play_parts(),
             };
             if let Some(index) = old.iter().position(|sound| sound.media == found.media) {
-                let kept = old.remove(index);
+                let mut kept = old.remove(index);
                 if let Some(player) = &kept.player {
                     player.set_looping(found.audio.looping);
                     player.set_trim(trim);
-                    player.set_volume(found.audio.volume_factor());
+                    player.set_volume(found.audio.volume_factor() * self.output_level);
                 }
+                kept.volume = found.audio.volume_factor();
                 sounds.push(kept);
                 continue;
             }
@@ -1889,7 +1907,7 @@ impl Running {
                     crate::video::PlaySettings {
                         looping: found.audio.looping,
                         trim,
-                        volume: found.audio.volume_factor(),
+                        volume: found.audio.volume_factor() * self.output_level,
                         from_ms: None,
                         audio_sink: self.audio.sink(),
                         size: None,
@@ -1905,6 +1923,7 @@ impl Running {
                 file: found.file,
                 player,
                 route,
+                volume: found.audio.volume_factor(),
             });
         }
         // Sounds no longer wanted stop here.
@@ -2122,15 +2141,15 @@ impl Running {
         .ok()
     }
 
-    /// Opens the sound input `device`, playing at `volume` through Audio
-    /// Output (ADR-0076).
+    /// Opens the sound input `device`, playing at `volume` (times Audio
+    /// Output's volume, ADR-0080) through Audio Output (ADR-0076).
     fn start_live_sound(&self, device: &str, volume: f64) -> Option<crate::live::LivePlayer> {
         let lost = self.proxy.clone();
         crate::live::LivePlayer::start(
             crate::live::LiveSettings {
                 picture: None,
                 sound: Some(device.into()),
-                volume,
+                volume: volume * self.output_level,
                 audio_sink: self.audio.sink(),
                 size: (2, 2),
                 showing: true,
@@ -2171,7 +2190,7 @@ impl Running {
             if let Some(index) = old.iter().position(|sound| sound.device == found.device) {
                 let mut kept = old.remove(index);
                 if let Some(player) = &kept.player {
-                    player.set_volume(found.volume);
+                    player.set_volume(found.volume * self.output_level);
                 }
                 kept.volume = found.volume;
                 sounds.push(kept);
@@ -2186,6 +2205,29 @@ impl Running {
         }
         drop(old);
         self.live_sounds = sounds;
+    }
+
+    /// Settings → Audio → Audio Output's volume (ADR-0080): every sound
+    /// plays at `percent` of its own volume, at once.
+    fn set_output_level(&mut self, percent: u32) {
+        self.output_level = f64::from(percent.min(100)) / 100.0;
+        tracing::info!(percent, "output volume");
+        let level = self.output_level;
+        for playing in &self.playing {
+            if let Some(player) = &playing.player {
+                player.set_volume(playing.volume * level);
+            }
+        }
+        for sound in &self.sounds {
+            if let Some(player) = &sound.player {
+                player.set_volume(sound.volume * level);
+            }
+        }
+        for sound in &self.live_sounds {
+            if let Some(player) = &sound.player {
+                player.set_volume(sound.volume * level);
+            }
+        }
     }
 
     /// Settings → Audio → Audio Output (ADR-0046): videos play their sound

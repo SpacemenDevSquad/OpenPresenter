@@ -243,6 +243,8 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_step_autosave_seconds(|step| with_controller(|c| c.step_autosave_seconds(step)));
     ui.on_audio_settings_shown(|| with_controller(|c| c.show_audio_settings()));
     ui.on_set_audio_output(|index, name| with_controller(|c| c.set_audio_output(index, &name)));
+    ui.on_set_audio_output_level(|percent| with_controller(|c| c.set_audio_level(true, percent)));
+    ui.on_set_audio_monitor_level(|percent| with_controller(|c| c.set_audio_level(false, percent)));
     ui.on_set_audio_monitor(|index, name| with_controller(|c| c.set_audio_monitor(index, &name)));
     ui.on_deck_settings_shown(|| with_controller(|c| c.deck_settings_shown()));
     ui.on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));

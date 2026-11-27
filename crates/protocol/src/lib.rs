@@ -83,6 +83,8 @@
 //!   (`model::Crop`, ADR-0077).
 //! - 32: Phase 11. [`DisplayInfo::capture`], for the editor's preview of
 //!   a display capture (ADR-0079).
+//! - 33: Phase 11. [`Command::SetOutputLevel`]: Audio Output's volume
+//!   (ADR-0080).
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -94,7 +96,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 32;
+pub const PROTOCOL_VERSION: u32 = 33;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -259,6 +261,14 @@ pub enum Command {
         /// default output. A device that isn't plugged in plays nothing
         /// until it is.
         device: Option<String>,
+    },
+    /// How loud everything the output engine plays is (Settings → Audio →
+    /// Audio Output's volume, ADR-0080): `percent` of each sound's own
+    /// volume, 100 (the default) as it is. Sent after connecting and
+    /// whenever it changes.
+    SetOutputLevel {
+        /// From 0 (silent) to 100.
+        percent: u32,
     },
     /// Close the output engine. Sent when the operator quits normally.
     Shutdown,
@@ -549,6 +559,7 @@ mod tests {
                 device: Some("BuiltInSpeakerDevice".into()),
             },
             Command::SetAudioOutput { device: None },
+            Command::SetOutputLevel { percent: 80 },
             Command::Shutdown,
         ] {
             round_trip(ClientMessage::Command(command));
