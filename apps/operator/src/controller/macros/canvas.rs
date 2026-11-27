@@ -1787,6 +1787,30 @@ mod tests {
     }
 
     #[test]
+    fn a_block_dragged_back_into_an_if_lines_up_with_its_body() {
+        let mut canvas = Canvas::default();
+        canvas.start_new(IF_ELSE, 100.0, 100.0);
+        canvas.drop(false);
+        canvas.start_new(BLACK, 116.0, 148.0);
+        canvas.drop(false);
+        let else_y = 100.0 + 48.0 + 48.0 + 40.0;
+        canvas.start_new(CLEAR, 116.0, else_y);
+        canvas.drop(false);
+        let black = 1;
+        assert_eq!(
+            (canvas.places()[black].x, canvas.places()[black].y),
+            (116.0, 148.0)
+        );
+        // Pulled out a little and let go near its place: back in line.
+        canvas.press(black, false);
+        assert!(canvas.start_drag(black));
+        canvas.drag_to(130.0, 160.0);
+        canvas.drop(false);
+        let place = &canvas.places()[black];
+        assert_eq!((place.x, place.y), (116.0, 148.0));
+    }
+
+    #[test]
     fn seconds_show_to_a_tenth() {
         assert_eq!(tenths_text(10), "1");
         assert_eq!(tenths_text(5), "0.5");

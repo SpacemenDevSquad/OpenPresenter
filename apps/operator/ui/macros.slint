@@ -430,6 +430,9 @@ component ConditionSlot inherits Rectangle {
         height: root.height;
         viewbox-width: root.w;
         viewbox-height: 36;
+        // Stretched to fit (see BlockShape): a thicker outline while
+        // something hovers over it doesn't shrink it.
+        fit: fill;
         fill: root.filled ? Macros.color(26).brighter(0.15) : #00000040;
         stroke: root.over ? white : root.filled ? Macros.color(26).brighter(0.45) : #FFFFFF50;
         stroke-width: root.over ? 2px : 1px;
@@ -686,6 +689,10 @@ component BlockShape inherits Rectangle {
         height: root.height + (root.round || root.pointed ? 0px : 6px);
         viewbox-width: root.w;
         viewbox-height: root.h + (root.round || root.pointed ? 0 : 6);
+        // Stretched to fit, not kept in shape: Slint fits a path into its
+        // box less its stroke, and keeping the shape made a selected
+        // block's thicker outline shrink the whole block and shift it in.
+        fit: fill;
         fill: root.ghost ? #FFFFFF30 : Macros.color(root.kind);
         stroke: root.ghost ? #FFFFFF50 : root.selected ? white : Macros.color(root.kind).brighter(0.3);
         stroke-width: root.selected ? 2.5px : 1px;
