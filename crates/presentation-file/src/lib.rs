@@ -8,37 +8,26 @@
 //! "OPENPRES" | format version u16 | section count u16 | section table | section bytes
 //! ```
 //!
-//! There is one section: the [`model::Presentation`], encoded with
-//! `postcard` and compressed with Brotli at its highest quality. Later
-//! versions add sections for images and video, stored as-is.
+//! The data section is the [`model::Presentation`], encoded with
+//! `postcard` and compressed with Brotli at its highest quality. Pictures
+//! and sounds travel in sections of their own, stored as they are.
 //!
-//! Format 2 (ADR-0009, v0.4.0) has slides made of styled text boxes and a
-//! slide size per deck. Format 3 (ADR-0015) adds section labels to slides.
-//! Format 4 (ADR-0016) adds song details to decks: author, copyright and
-//! CCLI number. Format 5 (ADR-0017, ADR-0019) adds styled parts of text
-//! boxes, vertical alignment and disabled slides.
-//! Until OpenPresenter 1.0, files of an older format are not converted:
-//! they give [`FileError::OlderVersion`].
+//! Format 1 is OpenPresenter 1.0's (ADR-0091). Files from the pre-release
+//! versions aren't read. From 1.0 on, a file saved by any released version
+//! keeps opening: a new format version comes with code that reads the
+//! older ones.
 //!
 //! Library files (`.oplib`, ADR-0008) use the same container with their own
-//! magic, `OPENPLIB`, and a [`model::Library`] as the data. Since format 16
-//! (ADR-0050) they also carry the videos their decks use: a list of them
+//! magic, `OPENPLIB`, and a [`model::Library`] as the data. They also carry
+//! (ADR-0050) the videos their decks use: a list of them
 //! ([`PackedVideo`]), then each video file's bytes as they are, in a
 //! section of its own. Those are written and read a piece at a time
 //! ([`save_library`], [`LibraryFile::copy_video`]), so a library with
 //! gigabytes of video never has to fit in memory.
 //!
-//! Since format 18 (ADR-0056), sounds travel inside `.opp`, `.opd` and
-//! `.oplib` files as pictures do: each with its record and bytes, in one
-//! section. Videos never do: they go in bundles and libraries only.
-//!
-//! Since format 19 (Phase 10, ADR-0060), elements can be turned
-//! (`model::Frame::rotation`); since format 20 (ADR-0061), slides can have
-//! triangles, stars and hearts (`model::Element::Shape`); since format 21
-//! (ADR-0063), elements can be hidden; since format 22 (ADR-0073), slides
-//! can show a camera; since format 23 (ADR-0076), a live input is a camera,
-//! a sound input or a display (`model::Element::LiveInput`); since format
-//! 24 (ADR-0077), pictures, videos and live pictures can be cropped.
+//! Sounds travel inside `.opp`, `.opd` and `.oplib` files as pictures do
+//! (ADR-0056): each with its record and bytes, in one section. Videos never
+//! do: they go in bundles and libraries only.
 //!
 //! Playlist bundles (`.opb`, ADR-0052) are a presentation with its pictures
 //! and videos, packed like a library (magic `OPENPBND`), to take a whole
@@ -68,7 +57,7 @@ pub const EXTENSION: &str = "opp";
 
 /// The format version this build reads and writes, for both `.opp` and
 /// `.oplib` files.
-pub const FORMAT_VERSION: u16 = 24;
+pub const FORMAT_VERSION: u16 = 1;
 
 /// File extension of library files, without the dot.
 pub const LIBRARY_EXTENSION: &str = "oplib";
@@ -163,16 +152,6 @@ pub enum FileError {
          this version reads format {FORMAT_VERSION}. Please update OpenPresenter"
     )]
     NewerVersion {
-        /// The file's format version.
-        found: u16,
-    },
-    /// The file was saved by an older OpenPresenter whose format this
-    /// version no longer reads (before 1.0, old formats aren't converted).
-    #[error(
-        "this file was saved by an older test version of OpenPresenter \
-         (file format {found}); this version reads format {FORMAT_VERSION} only"
-    )]
-    OlderVersion {
         /// The file's format version.
         found: u16,
     },
@@ -586,9 +565,6 @@ fn read_container<T: DeserializeOwned>(
     if version == 0 {
         return Err(damaged("format version 0".into()));
     }
-    if version < FORMAT_VERSION {
-        return Err(FileError::OlderVersion { found: version });
-    }
     let section_count = usize::from(read_u16(&header, 10));
     let table_size = (section_count * SECTION_ENTRY_SIZE) as u64;
     if length < HEADER_SIZE as u64 + table_size {
@@ -928,7 +904,7 @@ mod tests {
         slide
     }
 
-    /// The presentation stored in `tests/fixtures/amazing-grace-v24.opp`.
+    /// The presentation stored in `tests/fixtures/amazing-grace-v1.opp`.
     fn sample() -> Presentation {
         let size = SlideSize::STANDARD;
         let mut welcome = Item::deck("Welcome", size, vec![styled_slide(size)]);
@@ -964,7 +940,7 @@ mod tests {
     fn header_matches_adr_0006() {
         let bytes = encode(&sample(), &[], &[]).expect("encodes");
         assert_eq!(&bytes[..8], b"OPENPRES");
-        assert_eq!(read_u16(&bytes, 8), 24, "format version");
+        assert_eq!(read_u16(&bytes, 8), 1, "format version");
         assert_eq!(read_u16(&bytes, 10), 1, "one section");
         assert_eq!(read_u16(&bytes, 12), KIND_DATA);
         assert_eq!(read_u16(&bytes, 14), ENCODING_BROTLI);
@@ -986,12 +962,12 @@ mod tests {
         assert!(file * 10 < raw, "file {file} bytes vs raw {raw} bytes");
     }
 
-    /// Files saved today must open in later versions (once 1.0 is out).
-    /// The fixture was written by format version 24 and is never regenerated.
+    /// Files saved by 1.0 must open in every later version. The fixture was
+    /// written by format version 1 and is never regenerated.
     #[test]
-    fn opens_the_version_24_fixture() {
+    fn opens_the_version_1_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v24.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v1.opp");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(
             decode(&bytes).expect("decodes"),
@@ -1052,19 +1028,10 @@ mod tests {
     }
 
     #[test]
-    fn rejects_older_versions() {
+    fn version_0_is_damaged() {
         let mut bytes = encode(&sample(), &[], &[]).expect("encodes");
-        bytes[8..10].copy_from_slice(&2u16.to_le_bytes());
-        assert!(matches!(
-            decode(&bytes),
-            Err(FileError::OlderVersion { found: 2 })
-        ));
-        let mut library = encode_library(&sample_library(), &[], &[]).expect("encodes");
-        library[8..10].copy_from_slice(&2u16.to_le_bytes());
-        assert!(matches!(
-            decode_library(&library),
-            Err(FileError::OlderVersion { found: 2 })
-        ));
+        bytes[8..10].copy_from_slice(&0u16.to_le_bytes());
+        assert!(matches!(decode(&bytes), Err(FileError::Damaged(_))));
     }
 
     #[test]
@@ -1188,7 +1155,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// The library stored in `tests/fixtures/library-v24.oplib`.
+    /// The library stored in `tests/fixtures/library-v1.oplib`.
     fn sample_library() -> Library {
         Library {
             categories: vec!["Hymns".into(), "Empty".into()],
@@ -1236,8 +1203,7 @@ mod tests {
         assert!(matches!(decode(&library), Err(FileError::NotAPresentation)));
     }
 
-    /// Library files exported today must import in later versions (once
-    /// 1.0 is out).
+    /// Library files exported by 1.0 must import in every later version.
     #[test]
     fn decks_round_trip_and_are_not_confused_with_other_files() {
         let deck = sample_library().decks[0].clone();
@@ -1256,9 +1222,9 @@ mod tests {
     }
 
     #[test]
-    fn opens_the_version_24_deck_fixture() {
+    fn opens_the_version_1_deck_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v24.opd");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v1.opd");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(
             decode_deck(&bytes).expect("decodes").0,
@@ -1268,9 +1234,9 @@ mod tests {
 
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_24_deck_fixture() {
+    fn write_version_1_deck_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v24.opd");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v1.opd");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(
             path,
@@ -1280,8 +1246,8 @@ mod tests {
     }
 
     #[test]
-    fn opens_the_version_24_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v24.oplib");
+    fn opens_the_version_1_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v1.oplib");
         let bytes = std::fs::read(path).expect("fixture is committed");
         assert_eq!(
             decode_library(&bytes).expect("decodes"),
@@ -1291,8 +1257,8 @@ mod tests {
 
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_24_library_fixture() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v24.oplib");
+    fn write_version_1_library_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v1.oplib");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(
             path,
@@ -1305,9 +1271,9 @@ mod tests {
     /// introduced (with a new file name); never overwrite an old fixture.
     #[test]
     #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-    fn write_version_24_fixture() {
+    fn write_version_1_fixture() {
         let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v24.opp");
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v1.opp");
         assert!(!path.exists(), "fixtures must never be overwritten");
         std::fs::write(
             path,
