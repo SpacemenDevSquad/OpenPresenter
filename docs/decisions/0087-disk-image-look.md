@@ -1,6 +1,6 @@
 # 0087 — How the macOS disk image looks
 
-- **Status:** Accepted
+- **Status:** Accepted; dmgbuild 2.0.0 and smaller disk images since ADR-0088
 - **Date:** 2026-11-27
 - **Phase:** 12
 

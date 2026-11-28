@@ -12,7 +12,8 @@ import os
 app = defines["app"]  # noqa: F821 (given by dmgbuild)
 app_name = os.path.basename(app)
 
-format = "UDZO"
+# LZMA: the smallest download; opens on macOS 10.15 and later (ADR-0088).
+format = "ULMO"
 files = [app]
 symlinks = {"Applications": "/Applications"}
 icon = defines["volume_icon"]  # noqa: F821
