@@ -80,7 +80,7 @@ Releases are built by hand, on each system, and attached to a GitHub release:
    ```
 
    Make it after signing and notarizing: stapling changes the `.dmg`, and so its checksum.
-4. On GitHub, **Releases → Draft a new release**, choose the tag, write the notes (the changelog's entry for that version), attach the four files and `SHA256SUMS.txt`, and tick **Set as a pre-release** for a pre-release. Or from a terminal with the GitHub CLI, in `dist/`:
+4. On GitHub, **Releases → Draft a new release**, choose the tag, write the notes (the changelog's entry for that version), attach the four files, `SHA256SUMS.txt`, `latest.json` and `latest.json.minisig`, and tick **Set as a pre-release** for a pre-release. Or from a terminal with the GitHub CLI, in `dist/`:
 
    ```sh
    gh release create v0.12.0-beta.1 --prerelease --notes-file notes.md \
@@ -88,10 +88,10 @@ Releases are built by hand, on each system, and attached to a GitHub release:
        OpenPresenter-0.12.0-beta.1-macOS-Intel.dmg \
        OpenPresenter-0.12.0-beta.1-Windows-Setup.exe \
        OpenPresenter-0.12.0-beta.1-Linux-x86_64.AppImage \
-       SHA256SUMS.txt
+       SHA256SUMS.txt latest.json latest.json.minisig
    ```
 
-   openpresenter.org links to the release's files.
+   openpresenter.org shows the release within ten minutes: its notes, its downloads, and the update file installed copies check. Make `latest.json` (see *Updates*) before creating the release, after `SHA256SUMS.txt`.
 
 ## Updates
 
@@ -112,7 +112,7 @@ Commit `crates/updates/update-key.pub`: builds made after that check updates wit
     https://openpresenter.org/download/1.2.0 OpenPresenter-1.2.0-*
 ```
 
-It signs each installer and writes `latest.json` and `latest.json.minisig` (minisign asks for the password each time). Upload the installers to the download address first, then `latest.json` and `latest.json.minisig` to `https://openpresenter.org/updates/`. Installed copies see the new version at their next check.
+It signs each installer and writes `latest.json` and `latest.json.minisig` (minisign asks for the password each time). Attach both to the GitHub release with the installers (see *Publishing a release*). openpresenter.org reads them from the newest release and serves them at `https://openpresenter.org/updates/`, and the installers at `https://openpresenter.org/download/<version>/` (the website repository's README explains how). Installed copies see the new version at their next check.
 
 ## Signing the macOS app
 
