@@ -181,6 +181,8 @@ On 64-bit Windows 10 or 11:
    ```
 5. Run `pwsh packaging\windows\build-installer.ps1 -Version 1.2.0`.
 
+The programs and the setup carry the app's icon (`file-icons/app.ico`, ADR-0096), put in by the build scripts with winresource.
+
 **Installed:** under Program Files, `bin\` (both programs, the fonts, GStreamer's DLLs), `lib\gstreamer-1.0\`, `libexec\gstreamer-1.0\`, `icons\` (the file types' icons), with a Start menu entry and an uninstaller. The installer registers `.opp`, `.opb`, `.oplib` and `.opd` to open with OpenPresenter, with their icons (ADR-0095), and the uninstaller removes them.
 
 ### Signing

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Makes the icons of OpenPresenter's own file types (ADR-0095): a white
 page with a folded corner, the logo, and a colored band naming the type.
-One template, four colors, so they stay alike.
+One template, four colors, so they stay alike. Also the app's own icon on
+Windows and Linux (ADR-0096): app.ico, built into the programs and the
+installer, and app-256.png, the window's icon.
 
     packaging/file-icons/make-file-icons.py
 
 Run it on a Mac (it needs rsvg-convert and iconutil: `brew install
 librsvg`) after changing the design, and commit what it writes next to
 it: <type>.svg (the design), <type>.icns (macOS), <type>.ico (Windows) and
-<type>-<size>.png (Linux). The build scripts only copy these, so Windows
-and Linux builds need no drawing tools or fonts.
+<type>-<size>.png (Linux), and app.ico and app-256.png. The builds only
+copy these, so Windows and Linux builds need no drawing tools or fonts.
 """
 
 import shutil
@@ -125,6 +127,17 @@ def main():
         for size in LINUX_SIZES:
             render(svg, size, HERE / f"{name}-{size}.png")
         print(f"made the {label} icons")
+    # The app's own icon: the logo, for Windows programs and windows.
+    with tempfile.TemporaryDirectory() as temporary:
+        temporary = Path(temporary)
+        pngs = []
+        for size in WINDOWS_SIZES:
+            png = temporary / f"app-{size}.png"
+            render(LOGO, size, png)
+            pngs.append((size, png.read_bytes()))
+        write_ico(pngs, HERE / "app.ico")
+    render(LOGO, 256, HERE / "app-256.png")
+    print("made the app icon")
     shutil.rmtree(HERE / "__pycache__", ignore_errors=True)
 
 

@@ -76,6 +76,8 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 # trusted certificates, and minisign signatures on the update file.
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "_ring", "platform-verifier"] }
 minisign-verify = "0.3"
+# The icon inside the Windows programs (build scripts only, ADR-0096).
+winresource = { version = "0.1", default-features = false }
 
 # .opp presentation files (ADR-0006)
 postcard = { version = "1", default-features = false, features = ["use-std"] }

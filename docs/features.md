@@ -120,7 +120,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | A useful, tidy OS menu bar: Import to Library submenu, Edit (with Cut) in every tab, a Window menu like Finder's (ADR-0014) | P5 |
 | ✅ | Tooltips on settings and buttons | P5 |
 | ✅ | A redesigned editor toolbar: Layer, Font, Layout, Background and Outline sections; a searchable font dropdown; weights a font lacks are grayed out | P5 |
-| 🚧 | The app's name (OpenPresenter) and logo in the menu bar, Dock, window and taskbar: done on macOS, from the app bundle (tried by the owner); Windows (the `.exe`'s own icon) and Linux (the window icon) still to do | P12 |
+| 🚧 | The app's name (OpenPresenter) and logo in the menu bar, Dock, window and taskbar: done on macOS, from the app bundle (tried by the owner); on Windows and Linux the window's icon and, on Windows, the icon inside the programs and the setup (ADR-0096), still to be tried there | P12 |
 | ⬜ | Web interface for editing and downloading presentations | Future |
 
 ## 5. Running a service

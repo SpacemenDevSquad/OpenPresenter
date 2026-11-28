@@ -36,5 +36,8 @@ gstreamer-video.workspace = true
 objc2-app-kit.workspace = true
 objc2-foundation.workspace = true
 
+[build-dependencies]
+winresource.workspace = true
+
 [lints]
 workspace = true

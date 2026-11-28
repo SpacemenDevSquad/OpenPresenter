@@ -115,3 +115,4 @@ Write an ADR when you:
 | [0093](0093-version-from-the-build.md) | The app's version comes from the build | Accepted |
 | [0094](0094-installing-updates.md) | Installing updates | Accepted |
 | [0095](0095-file-types-and-icons.md) | OpenPresenter's file types: icons, and opening them from the system | Accepted |
+| [0096](0096-app-icon-on-windows-and-linux.md) | The app's icon on Windows and Linux | Accepted |

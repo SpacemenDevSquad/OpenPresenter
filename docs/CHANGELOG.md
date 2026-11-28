@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Log files and crash logs** (ADR-0090), kept on the computer and never uploaded: the last 10 launches, a crash file when OpenPresenter crashes, a notice at the next start, and Settings → Configuration → Logging to see their size, open or purge them, and turn on detailed logs.
 - **Updates** (ADR-0092, ADR-0094), off until turned on in Settings → Configuration → Updates: OpenPresenter asks openpresenter.org for the newest version and believes the answer, and the download, only if they are signed with the developer's key. **Update Found** offers Update Now (download, quit, install, reopen), Release Notes and Ignore; with **Automatically install updates** on, updates download quietly and install when OpenPresenter quits, and the next start says so.
 - **File icons and double-clicking** (ADR-0095): playlists, bundles, libraries and decks have their own icons, and open in OpenPresenter when double-clicked (on Linux, with an AppImage integration tool). If OpenPresenter is running, it opens them itself. Dropping a library file on the window imports it.
+- **The app's icon on Windows and Linux** (ADR-0096): in the window, the taskbar, and inside the Windows programs and setup.
 - **New Deck in the library**: the Library tab's + makes an empty "Untitled" deck, in the category being viewed, and opens it.
 - **Verifying a download**: each release has a `SHA256SUMS.txt`, and the README explains how to check a download with it.
 

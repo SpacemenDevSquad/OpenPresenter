@@ -25,6 +25,8 @@ MinVersion=10.0
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; The setup program's own icon (ADR-0096).
+SetupIconFile=..\file-icons\app.ico
 PrivilegesRequiredOverridesAllowed=dialog
 ; Tell Explorer when the file types below change.
 ChangesAssociations=yes

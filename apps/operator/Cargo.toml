@@ -37,6 +37,7 @@ logs.workspace = true
 updates.workspace = true
 
 [build-dependencies]
+winresource.workspace = true
 slint-build.workspace = true
 
 # macOS only: the Window menu (ADR-0014).
