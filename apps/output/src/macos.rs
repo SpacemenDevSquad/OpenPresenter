@@ -27,7 +27,7 @@ use winit::window::Window;
 /// Must be called on the main thread.
 pub fn display_name(monitor: &MonitorHandle) -> Option<String> {
     let screen = ns_screen(monitor)?;
-    // SAFETY: a plain getter, available since macOS 10.15 (we need 11). objc2
+    // SAFETY: a plain getter, available since macOS 10.15, our oldest (ADR-0089). objc2
     // marks it `unsafe` only because the binding hasn't been audited.
     let name = unsafe { screen.localizedName() };
     Some(name.to_string())

@@ -1,6 +1,6 @@
 # 0001 — Technology stack and two-process architecture
 
-- **Status:** Accepted
+- **Status:** Accepted; the oldest macOS is 10.15 since ADR-0089
 - **Date:** 2026-11-22
 - **Phase:** 0
 

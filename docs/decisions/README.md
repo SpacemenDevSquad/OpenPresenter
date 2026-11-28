@@ -20,7 +20,7 @@ Write an ADR when you:
 
 | # | Title | Status |
 |---|---|---|
-| [0001](0001-technology-stack-and-architecture.md) | Technology stack and two-process architecture | Accepted |
+| [0001](0001-technology-stack-and-architecture.md) | Technology stack and two-process architecture | Accepted (oldest macOS changed by 0089) |
 | [0002](0002-phase-1-text-rendering-and-output.md) | Phase 1 text rendering and output engine | Accepted; font rules changed by 0009 |
 | [0003](0003-macos-output-window-above-menu-bar.md) | macOS: output window above the menu bar instead of system fullscreen | Accepted |
 | [0004](0004-display-assignment-and-hotplug.md) | Display assignment, config file and hotplug | Accepted; parts changed by 0007 and 0008 |
@@ -106,4 +106,6 @@ Write an ADR when you:
 | [0084](0084-packaging-and-releases.md) | Packaging and release builds | Accepted (changed by 0085, 0086) |
 | [0085](0085-releases-built-by-hand-and-ci-on-pull-requests.md) | Releases built by hand; CI on pull requests only | Accepted (changes 0084) |
 | [0086](0086-separate-apple-silicon-and-intel-apps.md) | Separate Apple Silicon and Intel apps | Accepted (changes 0084) |
-| [0087](0087-disk-image-look.md) | How the macOS disk image looks | Accepted |
+| [0087](0087-disk-image-look.md) | How the macOS disk image looks | Accepted (changed by 0088) |
+| [0088](0088-dmgbuild-2-and-lzma-disk-images.md) | dmgbuild 2 and LZMA disk images | Accepted (changes 0087) |
+| [0089](0089-macos-10-15-minimum.md) | macOS 10.15 is the oldest supported | Accepted (changes 0001) |

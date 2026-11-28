@@ -11,8 +11,8 @@
 #   packaging/macos/build-app.sh 1.2.3-beta.1 apple-silicon   one
 #   packaging/macos/build-app.sh 1.2.3-beta.1 intel           the other
 #
-# Needs: Rust with the Apple target(s), pkgconf and rsvg-convert (`brew
-# install pkgconf librsvg`). GStreamer: the official framework if it is
+# Needs: macOS 14 or later (for dmgbuild), Rust with the Apple
+# target(s), pkgconf and rsvg-convert (`brew install pkgconf librsvg`). GStreamer: the official framework if it is
 # installed in /Library/Frameworks; otherwise the script downloads the
 # official packages once and unpacks them into
 # ~/Library/Caches/OpenPresenter (nothing is installed, no password).
@@ -35,7 +35,7 @@ VERSION="${FULL_VERSION%%-*}"   # macOS wants 1.2.3, without "-beta.1"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DIST="$ROOT/dist"
 GSTREAMER_VERSION="${GSTREAMER_VERSION:-1.26.10}"   # the same as CI
-DMGBUILD_VERSION=1.6.7
+DMGBUILD_VERSION=2.0.0
 
 # GStreamer: the installed official framework, or the official packages
 # downloaded and unpacked (not installed) into a cache folder.
@@ -73,7 +73,6 @@ fi
 
 cd "$ROOT"
 export PKG_CONFIG_ALLOW_CROSS=1
-export MACOSX_DEPLOYMENT_TARGET=11.0
 # The programs find GStreamer inside the app. The framework names its
 # libraries from its top or its lib folder: both are searched.
 export RUSTFLAGS="-C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreamer/lib -C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreamer"
@@ -123,10 +122,12 @@ sign() {
 
 # Builds the app and disk image for one kind of Mac.
 build_for() {
-    local kind="$1" target arch name
+    local kind="$1" target arch name minimum
     case "$kind" in
-        apple-silicon) target=aarch64-apple-darwin arch=arm64 name=AppleSilicon ;;
-        intel) target=x86_64-apple-darwin arch=x86_64 name=Intel ;;
+        # The oldest macOS each runs on (ADR-0089): every Apple Silicon Mac
+        # came with macOS 11.
+        apple-silicon) target=aarch64-apple-darwin arch=arm64 name=AppleSilicon minimum=11.0 ;;
+        intel) target=x86_64-apple-darwin arch=x86_64 name=Intel minimum=10.15 ;;
         *) echo "unknown kind of Mac: $kind (apple-silicon or intel)" >&2; exit 1 ;;
     esac
     echo "Building for $name Macs..."
@@ -135,12 +136,13 @@ build_for() {
     rm -rf "$DIST/$name" "$dmg"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 
-    cargo build --release --locked --target "$target" -p operator -p output
+    MACOSX_DEPLOYMENT_TARGET="$minimum" \
+        cargo build --release --locked --target "$target" -p operator -p output
     cp "target/$target/release/openpresenter" "target/$target/release/openpresenter-output" \
         "$app/Contents/MacOS/"
 
     # Description, fonts (with their licenses) and icon.
-    sed -e "s/@VERSION@/$VERSION/" -e "s/@BUILD@/$FULL_VERSION/" \
+    sed -e "s/@VERSION@/$VERSION/" -e "s/@BUILD@/$FULL_VERSION/" -e "s/@MINIMUM@/$minimum/" \
         packaging/macos/Info.plist > "$app/Contents/Info.plist"
     cp -R crates/slide-render/fonts "$app/Contents/Resources/fonts"
     cp LICENSE "$app/Contents/Resources/LICENSE"

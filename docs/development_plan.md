@@ -37,7 +37,7 @@ During development, measure them on whatever hardware the developer has and note
 
 **Reference hardware**
 - *Potato (Windows):* ~2015 Intel laptop, integrated graphics (Intel HD 5xx class), 8 GB RAM, Windows 10
-- *Potato (macOS):* ~2015 Intel Mac, integrated graphics, macOS 11 Big Sur
+- *Potato (macOS):* ~2015 Intel Mac, integrated graphics, macOS 10.15 Catalina (the oldest supported, ADR-0089)
 - *Church booth:* iMac Pro (Intel), macOS Sequoia. This is the first real deployment target.
 
 ---
