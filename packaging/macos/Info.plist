@@ -30,6 +30,160 @@
     <string>NSApplication</string>
     <key>NSHumanReadableCopyright</key>
     <string>OpenPresenter is free software under the GNU GPL, version 3.</string>
+    <!-- OpenPresenter's own files (ADR-0095): their kinds, icons (in
+         Resources, from packaging/file-icons), and OpenPresenter as the
+         app that opens them. Playlists and decks are opened and saved;
+         bundles and libraries are only read. -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>OpenPresenter Playlist</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>opp</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.spacemendevsquad.openpresenter.playlist</string>
+            </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>OpenPresenter Playlist Bundle</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>opb</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.spacemendevsquad.openpresenter.bundle</string>
+            </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>OpenPresenter Library</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>oplib</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.spacemendevsquad.openpresenter.library</string>
+            </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>OpenPresenter Deck</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>opd</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.spacemendevsquad.openpresenter.deck</string>
+            </array>
+        </dict>
+    </array>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.spacemendevsquad.openpresenter.playlist</string>
+            <key>UTTypeDescription</key>
+            <string>OpenPresenter Playlist</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+                <string>public.content</string>
+            </array>
+            <key>UTTypeIconFile</key>
+            <string>opp</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>opp</string>
+                </array>
+                <key>public.mime-type</key>
+                <string>application/x-openpresenter-playlist</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.spacemendevsquad.openpresenter.bundle</string>
+            <key>UTTypeDescription</key>
+            <string>OpenPresenter Playlist Bundle</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+                <string>public.content</string>
+            </array>
+            <key>UTTypeIconFile</key>
+            <string>opb</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>opb</string>
+                </array>
+                <key>public.mime-type</key>
+                <string>application/x-openpresenter-bundle</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.spacemendevsquad.openpresenter.library</string>
+            <key>UTTypeDescription</key>
+            <string>OpenPresenter Library</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+                <string>public.content</string>
+            </array>
+            <key>UTTypeIconFile</key>
+            <string>oplib</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>oplib</string>
+                </array>
+                <key>public.mime-type</key>
+                <string>application/x-openpresenter-library</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.spacemendevsquad.openpresenter.deck</string>
+            <key>UTTypeDescription</key>
+            <string>OpenPresenter Deck</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+                <string>public.content</string>
+            </array>
+            <key>UTTypeIconFile</key>
+            <string>opd</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>opd</string>
+                </array>
+                <key>public.mime-type</key>
+                <string>application/x-openpresenter-deck</string>
+            </dict>
+        </dict>
+    </array>
     <!-- Live Input (ADR-0073, ADR-0076, ADR-0079). Display capture asks for
          Screen Recording on its own; it has no text of its own here. -->
     <key>NSCameraUsageDescription</key>

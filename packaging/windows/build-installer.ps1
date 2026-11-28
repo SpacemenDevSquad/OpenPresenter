@@ -32,6 +32,9 @@ New-Item -ItemType Directory -Force -Path "$stage\bin" | Out-Null
 Copy-Item "target\release\openpresenter.exe", "target\release\openpresenter-output.exe" "$stage\bin"
 Copy-Item "crates\slide-render\fonts" "$stage\bin\fonts" -Recurse
 Copy-Item "LICENSE" "$stage\LICENSE"
+# Its own files' icons (ADR-0095), which the installer registers.
+New-Item -ItemType Directory -Force -Path "$stage\icons" | Out-Null
+Copy-Item "packaging\file-icons\*.ico" "$stage\icons"
 
 python packaging\bundle_gstreamer.py --system windows --gstreamer $gst --dest $stage `
     "$stage\bin\openpresenter.exe" "$stage\bin\openpresenter-output.exe"

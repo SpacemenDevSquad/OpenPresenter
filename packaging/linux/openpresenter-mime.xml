@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- OpenPresenter's own file types (ADR-0095), for shared-mime-info. The
+     AppImage carries this as usr/share/mime/packages/openpresenter.xml;
+     tools that integrate AppImages (such as AppImageLauncher) register it,
+     with the icons in usr/share/icons and the desktop entry's MimeType. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-openpresenter-playlist">
+    <comment>OpenPresenter playlist</comment>
+    <icon name="application-x-openpresenter-playlist"/>
+    <glob pattern="*.opp"/>
+    <magic priority="80"><match type="string" offset="0" value="OPENPRES"/></magic>
+  </mime-type>
+  <mime-type type="application/x-openpresenter-bundle">
+    <comment>OpenPresenter playlist bundle</comment>
+    <icon name="application-x-openpresenter-bundle"/>
+    <glob pattern="*.opb"/>
+    <magic priority="80"><match type="string" offset="0" value="OPENPBND"/></magic>
+  </mime-type>
+  <mime-type type="application/x-openpresenter-library">
+    <comment>OpenPresenter library</comment>
+    <icon name="application-x-openpresenter-library"/>
+    <glob pattern="*.oplib"/>
+    <magic priority="80"><match type="string" offset="0" value="OPENPLIB"/></magic>
+  </mime-type>
+  <mime-type type="application/x-openpresenter-deck">
+    <comment>OpenPresenter deck</comment>
+    <icon name="application-x-openpresenter-deck"/>
+    <glob pattern="*.opd"/>
+    <magic priority="80"><match type="string" offset="0" value="OPENPDCK"/></magic>
+  </mime-type>
+</mime-info>

@@ -38,6 +38,18 @@ cp LICENSE "$APPDIR/usr/share/openpresenter/LICENSE"
 cp packaging/linux/gstreamer-hook.sh "$APPDIR/apprun-hooks/gstreamer.sh"
 rsvg-convert -w 256 -h 256 docs/assets/logo.svg -o "$DIST/openpresenter.png"
 
+# Its own file types and their icons (ADR-0095), for tools that integrate
+# AppImages into the system.
+mkdir -p "$APPDIR/usr/share/mime/packages"
+cp packaging/linux/openpresenter-mime.xml "$APPDIR/usr/share/mime/packages/openpresenter.xml"
+for type in opp:playlist opb:bundle oplib:library opd:deck; do
+    for size in 16 24 32 48 64 128 256 512; do
+        folder="$APPDIR/usr/share/icons/hicolor/${size}x${size}/mimetypes"
+        mkdir -p "$folder"
+        cp "packaging/file-icons/${type%%:*}-$size.png" "$folder/application-x-openpresenter-${type##*:}.png"
+    done
+done
+
 # The plugins listed for Linux, and GStreamer's plugin scanner.
 grep -v '^#' packaging/gstreamer-plugins.txt | awk 'NF >= 2 && ($2 == "all" || $2 == "linux") { print $1 }' |
     while read -r plugin; do

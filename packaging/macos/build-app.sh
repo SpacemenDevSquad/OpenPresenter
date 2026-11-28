@@ -160,6 +160,8 @@ build_for() {
     cp -R crates/slide-render/fonts "$app/Contents/Resources/fonts"
     cp LICENSE "$app/Contents/Resources/LICENSE"
     cp "$ICON" "$app/Contents/Resources/AppIcon.icns"
+    # Its own files' icons (ADR-0095), named in Info.plist.
+    cp packaging/file-icons/{opp,opb,oplib,opd}.icns "$app/Contents/Resources/"
 
     # Only the GStreamer it uses, and only the code for this kind of Mac
     # (the official framework has both).
