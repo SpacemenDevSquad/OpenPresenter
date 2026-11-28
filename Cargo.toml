@@ -6,7 +6,7 @@ members = ["crates/*", "apps/*"]
 # Shared package metadata. Every crate inherits these with `*.workspace = true`.
 # ---------------------------------------------------------------------------
 [workspace.package]
-version = "0.0.1"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.95"
 license = "GPL-3.0-or-later"
@@ -30,6 +30,8 @@ import-propresenter = { path = "crates/import-propresenter" }
 import-text = { path = "crates/import-text" }
 media = { path = "crates/media" }
 import-pptx = { path = "crates/import-pptx" }
+logs = { path = "crates/logs" }
+updates = { path = "crates/updates" }
 
 # Text layout and drawing (slide-render). No fontconfig: we only use our
 # bundled font, so there is no system font scan at startup. See ADR-0002.
@@ -70,6 +72,10 @@ global-hotkey = "0.10"
 # The local time of day, for timers counting down to one (ADR-0082). Already
 # in the build through Slint.
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# Update checks (crates/updates, ADR-0092): HTTPS with the system's own
+# trusted certificates, and minisign signatures on the update file.
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "_ring", "platform-verifier"] }
+minisign-verify = "0.3"
 
 # .opp presentation files (ADR-0006)
 postcard = { version = "1", default-features = false, features = ["use-std"] }

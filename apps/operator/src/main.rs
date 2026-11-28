@@ -16,9 +16,14 @@
 //! - **output-link**: connects to (and starts) the output engine.
 //! - **previews**: draws slide previews.
 
+// Installed on Windows (release builds), no console window opens beside
+// it (ADR-0084); debug builds keep theirs, for the log.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod commands;
 mod connection;
 mod controller;
+mod credits;
 mod drops;
 mod hotkeys;
 #[cfg(target_os = "macos")]
@@ -121,37 +126,34 @@ fn main() -> ExitCode {
             }
         }
     }
-    init_logging(debug);
-    match run(debug, file) {
+    // A pre-release library database is renamed aside before anything
+    // opens it, so 1.0 starts with an empty library (ADR-0091). Logged once
+    // logging has started.
+    let set_aside = database::set_aside_prerelease();
+    // "Detailed logs" in Settings is the same as --debug (ADR-0090).
+    let debug = debug || controller::logging::detailed_chosen();
+    // To the terminal and this launch's log file; kept until the end, when
+    // dropping it notes a normal end.
+    let mut logging = logs::start("operator", debug, &[env!("CARGO_CRATE_NAME")]);
+    logging.mark_running();
+    match set_aside {
+        Ok(Some(aside)) => tracing::warn!(
+            aside = %aside.display(),
+            "the library database was from a pre-release version; renamed, starting empty"
+        ),
+        Ok(None) => {}
+        Err(error) => tracing::error!(%error, "couldn't set the pre-release database aside"),
+    }
+    let result = run(debug, file);
+    drop(logging);
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
+            tracing::error!("{error:#}");
             eprintln!("error: {error:#}");
             ExitCode::FAILURE
         }
     }
-}
-
-fn init_logging(debug: bool) {
-    use tracing_subscriber::filter::Targets;
-    use tracing_subscriber::layer::SubscriberExt;
-    use tracing_subscriber::util::SubscriberInitExt;
-
-    let own_level = if debug {
-        tracing::Level::DEBUG
-    } else {
-        tracing::Level::INFO
-    };
-    let filter = Targets::new()
-        .with_target(env!("CARGO_CRATE_NAME"), own_level)
-        .with_default(tracing::Level::WARN);
-    tracing_subscriber::registry()
-        .with(
-            tracing_subscriber::fmt::layer()
-                .with_target(false)
-                .with_writer(std::io::stderr),
-        )
-        .with(filter)
-        .init();
 }
 
 fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
@@ -199,6 +201,24 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_highlight_display(|label| with_controller(|c| c.highlight_display(&label)));
     ui.on_add_display(|label| with_controller(|c| c.add_display(&label)));
     ui.on_remove_display(|label| with_controller(|c| c.remove_display(&label)));
+    // Settings → Credits (ADR-0083): the same list every run.
+    let credits: Vec<ui::CreditRow> = credits::CREDITS
+        .iter()
+        .flat_map(|(heading, credits)| {
+            credits
+                .iter()
+                .enumerate()
+                .map(move |(index, credit)| ui::CreditRow {
+                    heading: if index == 0 { *heading } else { "" }.into(),
+                    name: credit.name.into(),
+                    what: credit.what.into(),
+                    license: credit.license.into(),
+                    link: credit.link.into(),
+                })
+        })
+        .collect();
+    ui.set_credits(slint::ModelRc::new(slint::VecModel::from(credits)));
+    ui.on_open_link(|url| with_controller(|c| c.open_web_link(&url)));
     ui.on_rename_display(|label| with_controller(|c| c.rename_display(&label)));
     ui.on_keep_trial_display(|| with_controller(|c| c.keep_trial_display()));
     ui.on_revert_trial_display(|| with_controller(|c| c.revert_trial_display()));
@@ -229,6 +249,13 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_set_debug_overlay(|on| with_controller(|c| c.set_debug_overlay(on)));
     ui.on_set_video_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
     ui.on_video_settings_shown(|| with_controller(|c| c.show_video_settings()));
+    ui.on_logging_settings_shown(|| with_controller(|c| c.show_logging_settings()));
+    ui.on_update_settings_shown(|| with_controller(|c| c.show_update_settings()));
+    ui.on_set_check_updates(|on| with_controller(|c| c.set_check_updates(on)));
+    ui.on_check_for_updates(|| with_controller(|c| c.check_for_updates()));
+    ui.on_set_detailed_logs(|on| with_controller(|c| c.set_detailed_logs(on)));
+    ui.on_open_logs_folder(|| with_controller(|c| c.open_logs_folder()));
+    ui.on_purge_logs(|| with_controller(|c| c.purge_logs()));
     ui.on_set_video_max(|on, index| with_controller(|c| c.set_max_resolution(on, index)));
     ui.on_file_export_bundle(|| with_controller(|c| c.file_export_bundle()));
     ui.on_file_import_bundle(|| with_controller(|c| c.file_import_bundle()));
@@ -390,6 +417,15 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     // menu the macOS Window menu.
     #[cfg(target_os = "macos")]
     register_window_menu_soon(0);
+    // Once the window is up: a notice if a program crashed (ADR-0090).
+    slint::Timer::single_shot(std::time::Duration::from_millis(500), || {
+        with_controller(|c| c.notice_crashes());
+    });
+    // Never at startup: a minute later, if the user turned checks on
+    // (ADR-0092).
+    slint::Timer::single_shot(controller::UPDATE_CHECK_DELAY, || {
+        with_controller(|c| c.check_for_updates_if_due());
+    });
     ui.run().context("the window closed unexpectedly")?;
     CONTROLLER.with(|cell| *cell.borrow_mut() = None);
     Ok(())

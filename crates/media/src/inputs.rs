@@ -19,7 +19,7 @@ pub fn sound_inputs() -> Vec<InputDevice> {
 }
 
 fn inputs(class: &str) -> Vec<InputDevice> {
-    if gst::init().is_err() {
+    if crate::gstreamer_setup::init().is_err() {
         return Vec::new();
     }
     let monitor = gst::DeviceMonitor::new();

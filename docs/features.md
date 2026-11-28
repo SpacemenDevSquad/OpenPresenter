@@ -168,6 +168,8 @@ The architecture is built for this from Phase 3, but the features come later.
 | ⬜ | Stage display (current/next slide, clock) in any browser | Future |
 | ⬜ | Bitfocus Companion / Stream Deck support | Future |
 | ⬜ | MIDI / OSC control input | Future |
+| ⬜ | Mirroring: OpenPresenter on several computers connected over the local network, so someone can edit from another device while the show runs (no cloud) | Future |
+| ⬜ | Wireless displays: any device as an output screen, in a web browser or a native app, over the local network | Future |
 
 ## 8. Show control & lighting
 
@@ -187,9 +189,10 @@ The architecture is built for this from Phase 3, but the features come later.
 | Status | Feature | Phase |
 |---|---|---|
 | ✅ | Builds for macOS (Apple Silicon + Intel), Windows and Linux in CI | P0 |
-| ⬜ | Signed and notarized macOS app; Windows installer; Linux package | P12 |
-| ⬜ | Crash logs written locally (never uploaded) | P12 |
-| ⬜ | Auto-update check (opt-in, no tracking) | Future |
+| 🚧 | Signed and notarized macOS app; Windows installer; Linux package: built by hand with the scripts in `packaging/` (ADR-0084, ADR-0085) | P12 |
+| ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Logging shows their size, opens and purges the folder, and turns on detailed logs (ADR-0090) | P12 |
+| 🚧 | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer; downloading and installing come next (ADR-0092) | P12 |
+| ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list | Future |
 
 ---
 

@@ -23,6 +23,10 @@
 //! - **accept-clients**, plus a reader and a writer per client: the socket.
 //! - **keep-awake**: holds the "don't sleep the display" request.
 
+// Installed on Windows (release builds), no console window opens beside
+// it (ADR-0084); debug builds keep theirs, for the log.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod app;
 mod audio;
 mod classes;
@@ -32,6 +36,7 @@ mod displays;
 mod frame_stats;
 mod gif;
 mod gpu;
+mod gstreamer_setup;
 mod live;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -73,6 +78,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
+            tracing::error!("{error:#}");
             eprintln!("error: {error:#}");
             ExitCode::FAILURE
         }
@@ -87,35 +93,13 @@ fn list_displays() -> anyhow::Result<()> {
     handler.result
 }
 
-/// Logs to stderr. `--debug` raises our own crates to debug level; other
-/// crates (winit, wgpu) stay at warnings, since their debug output is huge.
-fn init_logging(debug: bool) {
-    use tracing_subscriber::filter::Targets;
-    use tracing_subscriber::layer::SubscriberExt;
-    use tracing_subscriber::util::SubscriberInitExt;
-
-    let own_level = if debug {
-        tracing::Level::DEBUG
-    } else {
-        tracing::Level::INFO
-    };
-    let filter = Targets::new()
-        .with_target(env!("CARGO_CRATE_NAME"), own_level)
-        .with_target("slide_render", own_level)
-        .with_default(tracing::Level::WARN);
-    tracing_subscriber::registry()
-        .with(
-            tracing_subscriber::fmt::layer()
-                .with_target(false)
-                .with_writer(std::io::stderr),
-        )
-        .with(filter)
-        .init();
-}
-
 /// The normal mode: serve the operator until it says to shut down.
 fn serve(debug: bool, launched: Instant) -> anyhow::Result<()> {
-    init_logging(debug);
+    // To stderr and this launch's log file (ADR-0090). `--debug` raises our
+    // own crates to debug level; other crates (winit, wgpu) stay at
+    // warnings, since their debug output is huge. Kept until serving ends,
+    // when dropping it notes a normal end.
+    let mut logging = logs::start("output", debug, &[env!("CARGO_CRATE_NAME"), "slide_render"]);
 
     let server = match ipc::Server::listen(&ipc::SocketName::for_current_user()) {
         Ok(server) => server,
@@ -126,6 +110,8 @@ fn serve(debug: bool, launched: Instant) -> anyhow::Result<()> {
         }
         Err(error) => return Err(error).context("could not open the control socket"),
     };
+    // The one output engine running: a crash from here on is this one's.
+    logging.mark_running();
 
     let mut builder = EventLoop::<app::UserEvent>::with_user_event();
     #[cfg(target_os = "macos")]

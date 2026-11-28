@@ -1,0 +1,16 @@
+{
+  "version": "1.2.0",
+  "notes": "https://openpresenter.org/releases/1.2.0",
+  "downloads": {
+    "macos-aarch64": {
+      "url": "https://openpresenter.org/download/OpenPresenter-1.2.0-macOS-AppleSilicon.dmg",
+      "size": 48,
+      "signature": "untrusted comment: signature from minisign secret key\nRURPn8DHBtRS3YADlINGW4vAm6Q1i3FWFwO1LYVyACgGAvitt7DIgcJgQ45jeAcslcIh0UOeQM1gcRkxBE+Bjp9G3mpwBj74YwA=\ntrusted comment: file:download.bin\nBpGW8StUCIjcFoF0unZe0hcytnyAP+xRZCSps65lJT2gyYbsOdJplCgOlp0+Dpvzs9Fme3opLRdxrihGjFMTDA==\n"
+    },
+    "windows-x86_64": {
+      "url": "https://openpresenter.org/download/OpenPresenter-1.2.0-Windows-Setup.exe",
+      "size": 48,
+      "signature": "untrusted comment: signature from minisign secret key\nRURPn8DHBtRS3YADlINGW4vAm6Q1i3FWFwO1LYVyACgGAvitt7DIgcJgQ45jeAcslcIh0UOeQM1gcRkxBE+Bjp9G3mpwBj74YwA=\ntrusted comment: file:download.bin\nBpGW8StUCIjcFoF0unZe0hcytnyAP+xRZCSps65lJT2gyYbsOdJplCgOlp0+Dpvzs9Fme3opLRdxrihGjFMTDA==\n"
+    }
+  }
+}

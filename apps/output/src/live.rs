@@ -178,7 +178,7 @@ fn run(
         valve,
         stop,
     } = shared;
-    if gst::init().is_err() {
+    if crate::gstreamer_setup::init().is_err() {
         tracing::error!("couldn't start GStreamer for a live picture");
         return;
     }
@@ -625,7 +625,7 @@ mod tests {
 
     #[test]
     fn modes_are_read_from_a_cameras_caps() {
-        if gst::init().is_err() {
+        if crate::gstreamer_setup::init().is_err() {
             return;
         }
         let caps: gst::Caps =
@@ -658,7 +658,9 @@ mod tests {
     /// otherwise (as in CI).
     #[test]
     fn a_real_camera_gives_pictures_at_the_size_asked() {
-        if std::env::var_os("OPENPRESENTER_CAMERA_TEST").is_none() || gst::init().is_err() {
+        if std::env::var_os("OPENPRESENTER_CAMERA_TEST").is_none()
+            || crate::gstreamer_setup::init().is_err()
+        {
             return;
         }
         let monitor = gst::DeviceMonitor::new();

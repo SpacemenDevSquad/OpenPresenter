@@ -37,6 +37,7 @@
 //!   while it is selected.
 
 mod audio;
+mod gstreamer_setup;
 mod heic;
 mod inputs;
 mod live_preview;

@@ -4,7 +4,7 @@ These rules apply to **every** contributor, human or AI. Any AI assistant workin
 
 ## What this project is
 
-OpenPresenter is a fast, open-source (GPL-3.0) church presentation app written in Rust. It replaces ProPresenter. It runs natively on macOS 11+, Windows 10+ and Linux. Read `README.md` for the overview, `features.md` for the feature list and `development_plan.md` for the phases.
+OpenPresenter is a fast, open-source (GPL-3.0) church presentation app written in Rust. It replaces ProPresenter. It runs natively on macOS 10.15+ (11+ on Apple Silicon), Windows 10+ and Linux. Read `README.md` for the overview, `features.md` for the feature list and `development_plan.md` for the phases.
 
 ---
 
@@ -92,7 +92,7 @@ Docs are part of the change, not a follow-up.
 ## Dependencies
 
 - Ask before adding a new dependency. Prefer well-maintained, widely used crates.
-- Every new dependency needs: a reason, a GPL-compatible license, and acceptable compile-time and binary-size cost. Major ones get an ADR.
+- Every new dependency needs: a reason, a GPL-compatible license, and acceptable compile-time and binary-size cost. Major ones get an ADR. Add it to (or remove it from) Settings → Credits (`apps/operator/src/credits.rs`, ADR-0083).
 - Pin major versions in the workspace `Cargo.toml` (`[workspace.dependencies]`) and use them from there.
 
 ## Git workflow

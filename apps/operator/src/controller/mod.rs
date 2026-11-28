@@ -24,6 +24,7 @@ pub use editor::{ColorTarget, Reorder};
 pub use playlist::SlideAction;
 mod designs;
 mod library;
+pub(crate) mod logging;
 mod macros;
 mod playback;
 mod playlist;
@@ -36,6 +37,8 @@ mod show_drops;
 mod slides;
 mod sounds;
 mod themes;
+mod updates;
+pub(crate) use updates::DELAY_AFTER_START as UPDATE_CHECK_DELAY;
 mod videos;
 
 use crate::connection::{Link, LinkEvent};
@@ -248,6 +251,14 @@ impl Controller {
         // The command keys, before any key is pressed (ADR-0075).
         controller.load_commands();
         controller
+    }
+
+    /// A link on Settings → Credits was clicked (ADR-0083): it opens in
+    /// the browser.
+    pub fn open_web_link(&self, url: &str) {
+        if let Err(error) = powerpoint::open_link(url) {
+            show_error("Couldn't open the link", &error.to_string());
+        }
     }
 
     // ---------------------------------------------------------------------

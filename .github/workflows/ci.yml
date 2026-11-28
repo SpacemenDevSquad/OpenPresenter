@@ -1,9 +1,16 @@
 name: CI
 
+# Pull requests only: the repository is private until 1.0, and Actions
+# minutes (macOS ones count ten times) are limited. A pull request that
+# changes only documentation skips CI.
 on:
-  push:
-    branches: [main]
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

@@ -186,7 +186,7 @@ impl Player {
             size,
             sound_only,
         } = settings;
-        gst::init().context("couldn't start GStreamer")?;
+        crate::gstreamer_setup::init().context("couldn't start GStreamer")?;
         let uri = gst::glib::filename_to_uri(path, None).context("not a file path")?;
         let latest: Arc<Mutex<Option<gst::Sample>>> = Arc::new(Mutex::new(None));
         let mut caps = gst_video::VideoCapsBuilder::new().format(gst_video::VideoFormat::Rgba);

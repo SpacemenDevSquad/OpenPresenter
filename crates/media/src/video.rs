@@ -372,7 +372,7 @@ fn copy_into(from: &Path, to: &Path) -> Result<(), MediaError> {
 
 /// The video's size, length and codecs, from GStreamer.
 fn probe(path: &Path) -> Result<Probe, MediaError> {
-    gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
+    crate::gstreamer_setup::init().map_err(|error| MediaError::Convert(error.to_string()))?;
     let uri = file_uri(path)?;
     let discoverer =
         gstreamer_pbutils::Discoverer::new(gst::ClockTime::from_seconds(DISCOVER_TIMEOUT_SECONDS))
@@ -418,7 +418,7 @@ struct AudioProbe {
 
 /// Reads a sound file's length and codec (ADR-0055).
 fn probe_audio(path: &Path) -> Result<AudioProbe, MediaError> {
-    gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
+    crate::gstreamer_setup::init().map_err(|error| MediaError::Convert(error.to_string()))?;
     let uri = file_uri(path)?;
     let discoverer =
         gstreamer_pbutils::Discoverer::new(gst::ClockTime::from_seconds(DISCOVER_TIMEOUT_SECONDS))
@@ -445,7 +445,7 @@ fn probe_audio(path: &Path) -> Result<AudioProbe, MediaError> {
 /// Stores a sound as AAC in M4A (ADR-0055): AAC is only rewritten, anything
 /// else is converted with the computer's own AAC encoder.
 fn audio_pipeline(aac: bool) -> Result<String, MediaError> {
-    gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
+    crate::gstreamer_setup::init().map_err(|error| MediaError::Convert(error.to_string()))?;
     let middle = if aac {
         "parsebin ! audio/mpeg ! aacparse".to_string()
     } else {
@@ -513,7 +513,7 @@ fn rewrite_pipeline(probe: &Probe) -> String {
 /// Converts a video to H.264 (and its sound to AAC) with the computer's
 /// own encoders, shrunk to fit `max`.
 fn convert_pipeline(probe: &Probe, max: MaxResolution) -> Result<String, MediaError> {
-    gst::init().map_err(|error| MediaError::Convert(error.to_string()))?;
+    crate::gstreamer_setup::init().map_err(|error| MediaError::Convert(error.to_string()))?;
     fn first_available(names: &[&'static str]) -> Option<&'static str> {
         names
             .iter()
@@ -705,7 +705,7 @@ mod tests {
     /// Makes a short WebM (VP8 picture, Vorbis sound) with GStreamer's
     /// test sources, or `None` if this computer can't.
     fn test_webm(folder: &Path, seconds: u32) -> Option<PathBuf> {
-        gst::init().ok()?;
+        crate::gstreamer_setup::init().ok()?;
         for name in [
             "videotestsrc",
             "vp8enc",
@@ -756,7 +756,7 @@ mod tests {
 
     #[test]
     fn a_sound_becomes_aac_in_m4a() {
-        if gst::init().is_err()
+        if crate::gstreamer_setup::init().is_err()
             || AUDIO_ENCODERS
                 .iter()
                 .all(|name| gst::ElementFactory::find(name).is_none())

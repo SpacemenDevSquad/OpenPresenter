@@ -37,7 +37,7 @@ During development, measure them on whatever hardware the developer has and note
 
 **Reference hardware**
 - *Potato (Windows):* ~2015 Intel laptop, integrated graphics (Intel HD 5xx class), 8 GB RAM, Windows 10
-- *Potato (macOS):* ~2015 Intel Mac, integrated graphics, macOS 11 Big Sur
+- *Potato (macOS):* ~2015 Intel Mac, integrated graphics, macOS 10.15 Catalina (the oldest supported, ADR-0089)
 - *Church booth:* iMac Pro (Intel), macOS Sequoia. This is the first real deployment target.
 
 ---
@@ -540,11 +540,27 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 
 **Goal:** A build the church can install and use on Sunday.
 
+**Decided with the owner:**
+- **Credits** in Settings, below Hotkeys: the main libraries, components and fonts, with links (ADR-0083).
+- **macOS:** signed and notarized apps in `.dmg`s, one for Apple Silicon and one for Intel Macs (ADR-0086); the owner has an Apple Developer account.
+- **Windows:** an installer `.exe` (Inno Setup), with GStreamer bundled.
+- **Linux:** an AppImage, with GStreamer bundled.
+- **Releases built by hand** (ADR-0085): the repository stays private until OpenPresenter is finished, so to save Actions minutes the owner builds the three installers with the `packaging/` scripts and attaches them to GitHub releases; the README explains how anyone can build them. CI runs only on pull requests, and not for documentation-only ones.
+- Extensive testing by users.
+
+**Built** (being tried by the owner):
+- Settings → Credits (ADR-0083).
+- Packaging scripts (ADR-0084, ADR-0085, `packaging/README.md`): the `.dmg`, the setup `.exe` and the AppImage, each with only the GStreamer plugins OpenPresenter uses; built by hand, with instructions in the README. Separate Apple Silicon and Intel apps (ADR-0086), a styled disk image (ADR-0087, ADR-0088), macOS 10.15 on Intel (ADR-0089), and the AppImage built in Docker from any computer.
+- Log files and local crash logs, with Settings → Configuration → Logging (ADR-0090).
+- The database, files and protocol at version 1 (ADR-0091).
+- Update checks (groundwork, ADR-0092): Settings → Updates, signed `latest.json`, `packaging/make-update.py`.
+
 **In scope**
-- Packaging: signed + notarized universal macOS app, Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021). The macOS app says why it uses the camera, microphone and screen recording (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, screen capture), for Live Input and its previews (ADR-0073, ADR-0076, ADR-0079)
+- Packaging: signed + notarized macOS apps (Apple Silicon and Intel), Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021). The macOS app says why it uses the camera, microphone and screen recording (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, screen capture), for Live Input and its previews (ADR-0073, ADR-0076, ADR-0079)
 - The app's name and logo everywhere: the macOS menu bar says "OpenPresenter" (not the program's file name) and the Dock, the window and the Windows/Linux taskbar show `logo.svg` (deferred here from Phase 5 by the owner: it comes with the app bundle)
 - Release pipeline in CI
 - Local crash logs; first-launch setup (library folder, displays)
+- Updates (moved here from Future by the owner): opt-in checks for a newer version, signed by the developer, then downloading and installing it (ADR-0092)
 - User guide basics
 - A real Sunday service run on OpenPresenter
 - **A clean database for 1.0** (the owner's decision): delete every database upgrade step written during the pre-releases (`crates/database`, `migrate` and the `upgrade_to_version_*` steps and their tests) and make the current schema **version 1**, created in one step. Databases from the alpha pre-releases aren't upgraded: they may be refused or have their data wiped, which is fine before 1.0. From 1.0 on, every schema change gets an upgrade step that keeps the user's data.
@@ -552,9 +568,11 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 
 **Done when**
 - [ ] Public release testing done (see **Releases and testing**): every supported platform by hand, all budgets met on the reference hardware, and the church iMac Pro with its real projector
-- [ ] The database starts again at schema version 1, with no pre-release upgrade steps left
-- [ ] `.opp`/`.opd`/`.oplib` files and the protocol start again at version 1, with only version-1 fixtures
+- [x] The database starts again at schema version 1, with no pre-release upgrade steps left *(ADR-0091; a pre-release database is renamed aside at startup)*
+- [x] `.opp`/`.opd`/`.oplib` files and the protocol start again at version 1, with only version-1 fixtures *(ADR-0091)*
 - [ ] A volunteer installs and runs a service with no developer help
+- [ ] Settings → Credits lists what OpenPresenter is built with (ADR-0083)
+- [ ] The README explains how to build the macOS, Windows and Linux installers, and a release has all three attached
 - [ ] Tagged `v1.0.0`
 
 ---

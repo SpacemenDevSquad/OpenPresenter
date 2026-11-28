@@ -96,18 +96,16 @@ fn output_engine_path() -> std::io::Result<PathBuf> {
     )))
 }
 
-/// Starts the output engine in its own process group, with its log going
-/// to a file in the temporary folder.
+/// Starts the output engine in its own process group. It writes its own
+/// log file (ADR-0090).
 fn start_output_engine(arguments: &[String]) -> std::io::Result<()> {
     let path = output_engine_path()?;
-    let log_path = std::env::temp_dir().join("openpresenter-output.log");
-    let log = std::fs::File::create(&log_path)?;
     let mut command = std::process::Command::new(&path);
     command
         .args(arguments)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
-        .stderr(log);
+        .stderr(std::process::Stdio::null());
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -127,7 +125,7 @@ fn start_output_engine(arguments: &[String]) -> std::io::Result<()> {
             format!("could not start {}: {error}", path.display()),
         )
     })?;
-    tracing::info!(log = %log_path.display(), "started the output engine");
+    tracing::info!("started the output engine");
     Ok(())
 }
 
