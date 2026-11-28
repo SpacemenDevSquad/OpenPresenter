@@ -67,52 +67,84 @@ The macOS disk image has its own icon and a background showing where to drag the
 
 ## Publishing a release
 
-Releases are built by hand, on each system, and attached to a GitHub release:
+Releases are built by hand and attached to a GitHub release. openpresenter.org reads them from there: it shows the downloads and release notes, and serves the update file installed copies check. Below, replace `1.2.0` with the version (`1.2.0-beta.1` for a pre-release).
 
-1. Merge the phase into `main` and tag it: `git tag v0.12.0` (or a pre-release such as `v0.12.0-beta.1`), then `git push origin v0.12.0`.
-2. Build each installer from that tag, with the version without its `v` (see *Building the installers*).
-3. Put the four files in one folder (`dist/` on the Mac) and make the checksums file, which lets people check their download is exactly what you published (README → *Verifying a download*):
+1. **Tag it.** Merge into `main`, then `git tag v1.2.0` and `git push origin v1.2.0`.
+2. **Build the installers** from that tag, on each system (see *Building the installers*), signing and notarizing the macOS ones. Put all four in `dist/` on the Mac:
+
+   ```text
+   OpenPresenter-1.2.0-macOS-AppleSilicon.dmg
+   OpenPresenter-1.2.0-macOS-Intel.dmg
+   OpenPresenter-1.2.0-Windows-Setup.exe
+   OpenPresenter-1.2.0-Linux-x86_64.AppImage
+   ```
+
+   Do the next steps only after this: notarizing changes a `.dmg`, and with it its checksum and signature.
+3. **Make the checksums**, which let people check a download is exactly what you published (README → *Verifying a download*):
 
    ```sh
    cd dist
-   shasum -a 256 OpenPresenter-0.12.0-beta.1-* > SHA256SUMS.txt
+   shasum -a 256 OpenPresenter-1.2.0-* > SHA256SUMS.txt
    shasum -a 256 -c SHA256SUMS.txt    # each file: OK
    ```
-
-   Make it after signing and notarizing: stapling changes the `.dmg`, and so its checksum.
-4. On GitHub, **Releases → Draft a new release**, choose the tag, write the notes (the changelog's entry for that version), attach the four files, `SHA256SUMS.txt`, `latest.json` and `latest.json.minisig`, and tick **Set as a pre-release** for a pre-release. Or from a terminal with the GitHub CLI, in `dist/`:
+4. **Make the update file**, still in `dist/` (what it does is under *Updates* below):
 
    ```sh
-   gh release create v0.12.0-beta.1 --prerelease --notes-file notes.md \
-       OpenPresenter-0.12.0-beta.1-macOS-AppleSilicon.dmg \
-       OpenPresenter-0.12.0-beta.1-macOS-Intel.dmg \
-       OpenPresenter-0.12.0-beta.1-Windows-Setup.exe \
-       OpenPresenter-0.12.0-beta.1-Linux-x86_64.AppImage \
+   ../packaging/make-update.py 1.2.0 https://openpresenter.org/releases/1.2.0 \
+       https://openpresenter.org/download/1.2.0 OpenPresenter-1.2.0-*
+   ```
+
+   minisign asks for your update key's password five times: once per installer, then once for `latest.json`. You now have `latest.json` and `latest.json.minisig` in `dist/`.
+5. **Publish it on GitHub:** **Releases → Draft a new release**, choose the tag, write the notes (the changelog's entry for that version; openpresenter.org shows them), and attach the four installers, `SHA256SUMS.txt`, `latest.json` and `latest.json.minisig`. Tick **Set as a pre-release** for a pre-release. Or, from a terminal in `dist/` with the GitHub CLI:
+
+   ```sh
+   gh release create v1.2.0 --notes-file notes.md \
+       OpenPresenter-1.2.0-macOS-AppleSilicon.dmg \
+       OpenPresenter-1.2.0-macOS-Intel.dmg \
+       OpenPresenter-1.2.0-Windows-Setup.exe \
+       OpenPresenter-1.2.0-Linux-x86_64.AppImage \
        SHA256SUMS.txt latest.json latest.json.minisig
    ```
 
-   openpresenter.org shows the release within ten minutes: its notes, its downloads, and the update file installed copies check. Make `latest.json` (see *Updates*) before creating the release, after `SHA256SUMS.txt`.
+   (Add `--prerelease` for a pre-release.)
+6. **Check it.** Within ten minutes, `https://openpresenter.org/download` shows the new version, `https://openpresenter.org/updates/latest.json` shows its version number, and an older installed copy finds it with **Settings → Updates → Check Now**.
+
+openpresenter.org offers the newest **full** release; until there is one, the newest pre-release. So once a full release is out, a later pre-release isn't offered to everyone, by the download page or by update checks.
 
 ## Updates
 
-Installed copies can check openpresenter.org for a newer version (Settings → Updates, ADR-0092). They only believe update information signed with **your update key**, a minisign key separate from the Apple and Windows certificates.
+**How it works.** An installed copy with **Settings → Updates** turned on (or after **Check Now**) fetches `https://openpresenter.org/updates/latest.json` and `latest.json.minisig`, which the site takes from the newest release on GitHub. `latest.json` gives the newest version, its release notes page, and for each system its download with that file's own signature. The app believes it only if `latest.json.minisig` was made with **your update key**: its public half is built into the app (`crates/updates/update-key.pub`, key ID `C0AD8E6244EA03E1`), and only you hold the secret half. So even someone who took over the website or the GitHub repository couldn't make installed copies accept something you didn't sign. (Downloading and installing updates come later, ADR-0092.)
 
-**Once:** make the key (`brew install minisign` first), choosing a password:
+**Your update key** is a minisign key, separate from the Apple and Windows certificates. It was made once, with `minisign -G -p ~/.minisign/openpresenter-update.pub -s ~/.minisign/openpresenter-update.key` and a random password kept in a password manager. Keep the secret key file (`~/.minisign/openpresenter-update.key`) and its password backed up and private:
 
-```sh
-minisign -G -p crates/updates/update-key.pub -s ~/.minisign/openpresenter-update.key
+- **Lost:** installed copies can never accept another update. Make a new key, put its public half in `crates/updates/update-key.pub`, and release; everyone has to download that release by hand once.
+- **Leaked:** someone who also controls the website or the repository could ship an "update". Do the same as above, straight away.
+
+**What `make-update.py` does.** `make-update.py VERSION NOTES_URL DOWNLOAD_URL FILE…`, where:
+
+| | What it is | For 1.2.0 |
+|---|---|---|
+| `VERSION` | The version, without the `v`, exactly as tagged | `1.2.0` |
+| `NOTES_URL` | The page the app's **Release Notes** button opens (openpresenter.org makes it from the release's notes on GitHub) | `https://openpresenter.org/releases/1.2.0` |
+| `DOWNLOAD_URL` | Where openpresenter.org serves that release's installers | `https://openpresenter.org/download/1.2.0` |
+| `FILE…` | The installers. Each is recognized by the end of its name (`-macOS-AppleSilicon.dmg`, `-macOS-Intel.dmg`, `-Windows-Setup.exe`, `-Linux-x86_64.AppImage`); anything else is skipped | `OpenPresenter-1.2.0-*` |
+
+It signs each installer with your secret key, writes `latest.json` (the version, the notes page, and each installer's address, size and signature), then signs `latest.json` into `latest.json.minisig`. It changes no installer. It finds the key at `~/.minisign/openpresenter-update.key`, or wherever `OPENPRESENTER_UPDATE_KEY` says. The result looks like this:
+
+```json
+{
+  "version": "1.2.0",
+  "notes": "https://openpresenter.org/releases/1.2.0",
+  "downloads": {
+    "macos-aarch64": {
+      "url": "https://openpresenter.org/download/1.2.0/OpenPresenter-1.2.0-macOS-AppleSilicon.dmg",
+      "size": 32101234,
+      "signature": "untrusted comment: signature from minisign secret key\n…"
+    },
+    "…": "macos-x86_64, windows-x86_64, linux-x86_64 the same way"
+  }
+}
 ```
-
-Commit `crates/updates/update-key.pub`: builds made after that check updates with it. **Back up the secret key file and its password** somewhere safe and private (a password manager). Lost, installed copies can never accept another update; leaked, someone who also took over the website could ship one.
-
-**Each release**, after building, signing and notarizing, in `dist/`:
-
-```sh
-../packaging/make-update.py 1.2.0 https://openpresenter.org/releases/1.2.0 \
-    https://openpresenter.org/download/1.2.0 OpenPresenter-1.2.0-*
-```
-
-It signs each installer and writes `latest.json` and `latest.json.minisig` (minisign asks for the password each time). Attach both to the GitHub release with the installers (see *Publishing a release*). openpresenter.org reads them from the newest release and serves them at `https://openpresenter.org/updates/`, and the installers at `https://openpresenter.org/download/<version>/` (the website repository's README explains how). Installed copies see the new version at their next check.
 
 ## Signing the macOS app
 

@@ -37,8 +37,9 @@ pub const MANIFEST_URL: &str = "https://openpresenter.org/updates/latest.json";
 /// `.minisig`.
 pub const SIGNATURE_URL: &str = "https://openpresenter.org/updates/latest.json.minisig";
 
-/// The developer's minisign public key (`minisign -G` makes it). Empty until
-/// the developer adds theirs; checks then say updates aren't set up.
+/// The developer's minisign public key (key ID C0AD8E6244EA03E1; the
+/// secret half stays with the developer, `packaging/README.md`). A build
+/// with an empty one says updates aren't set up.
 const PUBLIC_KEY: &str = include_str!("../update-key.pub");
 
 /// The manifest and its signature are small; anything bigger is refused
@@ -401,6 +402,11 @@ mod tests {
             verify_stream(changed.as_slice(), signature, &key()),
             Err(UpdateError::BadSignature)
         ));
+    }
+
+    #[test]
+    fn the_developers_built_in_key_reads() {
+        public_key(PUBLIC_KEY).expect("crates/updates/update-key.pub is a minisign public key");
     }
 
     #[test]
