@@ -11,8 +11,9 @@
 #   packaging/macos/build-app.sh 1.2.3-beta.1 apple-silicon   one
 #   packaging/macos/build-app.sh 1.2.3-beta.1 intel           the other
 #
-# Needs: macOS 14 or later (for dmgbuild), Rust with the Apple
-# target(s), pkgconf and rsvg-convert (`brew install pkgconf librsvg`). GStreamer: the official framework if it is
+# Needs: macOS 14 or later and Python 3.11 or newer (for dmgbuild), Rust
+# with the Apple target(s), pkgconf and rsvg-convert (`brew install
+# pkgconf librsvg`). GStreamer: the official framework if it is
 # installed in /Library/Frameworks; otherwise the script downloads the
 # official packages once and unpacks them into
 # ~/Library/Caches/OpenPresenter (nothing is installed, no password).
@@ -80,6 +81,11 @@ export RUSTFLAGS="-C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreame
 # dmgbuild (ADR-0087), in its own Python environment in the cache.
 DMGBUILD="$HOME/Library/Caches/OpenPresenter/dmgbuild-$DMGBUILD_VERSION"
 if [[ ! -x "$DMGBUILD/bin/dmgbuild" ]]; then
+    # dmgbuild 2 needs Python 3.11; the one with Apple's tools is older.
+    if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+        echo "Python 3.11 or newer is needed (python.org, or brew install python)." >&2
+        exit 1
+    fi
     echo "Installing dmgbuild $DMGBUILD_VERSION (once)..."
     rm -rf "$DMGBUILD"
     python3 -m venv "$DMGBUILD"

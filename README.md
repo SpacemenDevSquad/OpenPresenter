@@ -56,43 +56,7 @@ cargo build --release
 
 Nothing is shown on a projector until you add a display in **Settings → Connections → Displays**. `./target/release/openpresenter-output --list-displays` lists the displays; the output engine's log is `openpresenter-output.log` in the temporary folder.
 
-## Building the installers
-
-You can build the same installers that are attached to OpenPresenter's releases. Each system builds its own; the files land in `dist/`. Replace `1.0.0` with the version you are building. Details (what goes in, signing the macOS app, publishing a release) are in [`packaging/README.md`](packaging/README.md).
-
-**macOS** (`OpenPresenter-1.0.0-macOS-AppleSilicon.dmg` and `OpenPresenter-1.0.0-macOS-Intel.dmg`, one app for each kind of Mac), on macOS 14 or later:
-
-1. Install Rust and the Mac targets: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
-2. Install the tools: `brew install pkgconf librsvg`.
-3. Run `packaging/macos/build-app.sh 1.0.0` for both apps, or add `apple-silicon` or `intel` for one. The first run downloads the official GStreamer for macOS, and dmgbuild (which lays out the disk image), into `~/Library/Caches/OpenPresenter`; nothing is installed on your Mac. Unsigned unless you set the signing details described in `packaging/README.md`.
-
-**Windows** (`OpenPresenter-1.0.0-Windows-Setup.exe`), on 64-bit Windows 10 or 11:
-
-1. Install Rust with the MSVC toolchain (rustup's default on Windows, with Visual Studio Build Tools' "Desktop development with C++").
-2. Install the **official GStreamer** for Windows (MSVC 64-bit): both the **runtime** and the **development** installer, choosing **Complete**.
-3. Install [Python 3](https://www.python.org), [Inno Setup 6](https://jrsoftware.org/isinfo.php) and pkg-config (for example `choco install pkgconfiglite`).
-4. In PowerShell, point the build at GStreamer (adjust the folder if it was installed elsewhere):
-
-   ```powershell
-   $gst = "C:\Program Files\gstreamer\1.0\msvc_x86_64"
-   $env:PKG_CONFIG_PATH = "$gst\lib\pkgconfig"
-   $env:PATH = "$gst\bin;$env:PATH"
-   ```
-5. Run `pwsh packaging\windows\build-installer.ps1 -Version 1.0.0`.
-
-**Linux** (`OpenPresenter-1.0.0-Linux-x86_64.AppImage`), on 64-bit Ubuntu 22.04 (the AppImage runs on that and newer systems; build on the oldest you want to support):
-
-1. Install Rust.
-2. Install GStreamer and the tools:
-
-   ```sh
-   sudo apt-get install libfontconfig1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-       gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
-       gstreamer1.0-libav gstreamer1.0-pulseaudio gstreamer1.0-alsa gstreamer1.0-x librsvg2-bin curl
-   ```
-3. Run `packaging/linux/build-appimage.sh 1.0.0`.
-
-Or, from any computer with [Docker](https://www.docker.com) (a Mac too), run `packaging/linux/build-in-docker.sh 1.0.0`, which does all of the above in an Ubuntu 22.04 container. On an Apple Silicon Mac it's slow (the first build takes about an hour); turning on Docker Desktop's **Use Rosetta for x86_64/amd64 emulation** helps.
+To build the installers for macOS, Windows and Linux yourself, see [`packaging/README.md`](packaging/README.md).
 
 ## Checks (same as CI)
 
