@@ -250,6 +250,9 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_set_video_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
     ui.on_video_settings_shown(|| with_controller(|c| c.show_video_settings()));
     ui.on_logging_settings_shown(|| with_controller(|c| c.show_logging_settings()));
+    ui.on_update_settings_shown(|| with_controller(|c| c.show_update_settings()));
+    ui.on_set_check_updates(|on| with_controller(|c| c.set_check_updates(on)));
+    ui.on_check_for_updates(|| with_controller(|c| c.check_for_updates()));
     ui.on_set_detailed_logs(|on| with_controller(|c| c.set_detailed_logs(on)));
     ui.on_open_logs_folder(|| with_controller(|c| c.open_logs_folder()));
     ui.on_purge_logs(|| with_controller(|c| c.purge_logs()));
@@ -417,6 +420,11 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     // Once the window is up: a notice if a program crashed (ADR-0090).
     slint::Timer::single_shot(std::time::Duration::from_millis(500), || {
         with_controller(|c| c.notice_crashes());
+    });
+    // Never at startup: a minute later, if the user turned checks on
+    // (ADR-0092).
+    slint::Timer::single_shot(controller::UPDATE_CHECK_DELAY, || {
+        with_controller(|c| c.check_for_updates_if_due());
     });
     ui.run().context("the window closed unexpectedly")?;
     CONTROLLER.with(|cell| *cell.borrow_mut() = None);

@@ -93,6 +93,27 @@ Releases are built by hand, on each system, and attached to a GitHub release:
 
    openpresenter.org links to the release's files.
 
+## Updates
+
+Installed copies can check openpresenter.org for a newer version (Settings → Updates, ADR-0092). They only believe update information signed with **your update key**, a minisign key separate from the Apple and Windows certificates.
+
+**Once:** make the key (`brew install minisign` first), choosing a password:
+
+```sh
+minisign -G -p crates/updates/update-key.pub -s ~/.minisign/openpresenter-update.key
+```
+
+Commit `crates/updates/update-key.pub`: builds made after that check updates with it. **Back up the secret key file and its password** somewhere safe and private (a password manager). Lost, installed copies can never accept another update; leaked, someone who also took over the website could ship one.
+
+**Each release**, after building, signing and notarizing, in `dist/`:
+
+```sh
+../packaging/make-update.py 1.2.0 https://openpresenter.org/releases/1.2.0 \
+    https://openpresenter.org/download/1.2.0 OpenPresenter-1.2.0-*
+```
+
+It signs each installer and writes `latest.json` and `latest.json.minisig` (minisign asks for the password each time). Upload the installers to the download address first, then `latest.json` and `latest.json.minisig` to `https://openpresenter.org/updates/`. Installed copies see the new version at their next check.
+
 ## Signing the macOS app
 
 Signed and notarized with an Apple Developer account, the app opens normally on any Mac. `build-app.sh` signs with your certificate when `MACOS_SIGNING_IDENTITY` is set, and notarizes when it also has `NOTARY_PROFILE` (or `APPLE_ID`, `APPLE_APP_PASSWORD` and `APPLE_TEAM_ID`).

@@ -217,8 +217,26 @@ pub const CREDITS: &[(&str, &[Credit])] = &[
                 "https://github.com/tauri-apps/global-hotkey",
             ),
             credit(
+                "ureq",
+                "Checking for updates",
+                MIT_APACHE,
+                "https://github.com/algesten/ureq",
+            ),
+            credit(
+                "rustls",
+                "Secure connections for update checks",
+                "Apache-2.0, ISC or MIT",
+                "https://github.com/rustls/rustls",
+            ),
+            credit(
+                "minisign-verify",
+                "Checking that updates are genuine",
+                "MIT",
+                "https://github.com/jedisct1/rust-minisign-verify",
+            ),
+            credit(
                 "chrono",
-                "The time of day, for timers",
+                "The time of day, for timers and log files",
                 MIT_APACHE,
                 "https://github.com/chronotope/chrono",
             ),

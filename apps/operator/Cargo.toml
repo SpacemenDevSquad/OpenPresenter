@@ -34,6 +34,7 @@ chrono.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 logs.workspace = true
+updates.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true

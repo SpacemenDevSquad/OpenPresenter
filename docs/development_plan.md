@@ -553,12 +553,14 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - Packaging scripts (ADR-0084, ADR-0085, `packaging/README.md`): the `.dmg`, the setup `.exe` and the AppImage, each with only the GStreamer plugins OpenPresenter uses; built by hand, with instructions in the README.
 - Log files and local crash logs, with Settings → Configuration → Logging (ADR-0090).
 - The database, files and protocol at version 1 (ADR-0091).
+- Update checks (groundwork, ADR-0092): Settings → Updates, signed `latest.json`, `packaging/make-update.py`.
 
 **In scope**
 - Packaging: signed + notarized macOS apps (Apple Silicon and Intel), Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021). The macOS app says why it uses the camera, microphone and screen recording (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, screen capture), for Live Input and its previews (ADR-0073, ADR-0076, ADR-0079)
 - The app's name and logo everywhere: the macOS menu bar says "OpenPresenter" (not the program's file name) and the Dock, the window and the Windows/Linux taskbar show `logo.svg` (deferred here from Phase 5 by the owner: it comes with the app bundle)
 - Release pipeline in CI
 - Local crash logs; first-launch setup (library folder, displays)
+- Updates (moved here from Future by the owner): opt-in checks for a newer version, signed by the developer, then downloading and installing it (ADR-0092)
 - User guide basics
 - A real Sunday service run on OpenPresenter
 - **A clean database for 1.0** (the owner's decision): delete every database upgrade step written during the pre-releases (`crates/database`, `migrate` and the `upgrade_to_version_*` steps and their tests) and make the current schema **version 1**, created in one step. Databases from the alpha pre-releases aren't upgraded: they may be refused or have their data wiped, which is fine before 1.0. From 1.0 on, every schema change gets an upgrade step that keeps the user's data.

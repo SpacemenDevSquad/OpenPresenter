@@ -37,6 +37,8 @@ mod show_drops;
 mod slides;
 mod sounds;
 mod themes;
+mod updates;
+pub(crate) use updates::DELAY_AFTER_START as UPDATE_CHECK_DELAY;
 mod videos;
 
 use crate::connection::{Link, LinkEvent};
