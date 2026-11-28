@@ -208,6 +208,8 @@ export component LibrarySidebar inherits Rectangle {
     callback filter-changed(int);
     callback add(int);
     callback open-deck(int);
+    // The Library tab's +: a new, empty deck.
+    callback library-new-deck();
     callback rename-deck(int);
     callback duplicate-deck(int);
     // Export…: save the deck as a .opd file (ADR-0020).
@@ -316,10 +318,23 @@ export component LibrarySidebar inherits Rectangle {
 
         if root.tab == 0: library := VerticalLayout {
             spacing: 10px;
-        LineEdit {
-            placeholder-text: "Search titles and lyrics";
-            text <=> root.search-text;
-            edited(text) => { root.search(text); }
+        HorizontalLayout {
+            spacing: 6px;
+            LineEdit {
+                horizontal-stretch: 1;
+                placeholder-text: "Search titles and lyrics";
+                text <=> root.search-text;
+                edited(text) => { root.search(text); }
+            }
+            // A new, empty deck in the library.
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: "+";
+                    tooltip: "New Deck";
+                    clicked => { root.library-new-deck(); }
+                }
+            }
         }
         ComboBox {
             model: root.filters;

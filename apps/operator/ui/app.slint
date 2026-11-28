@@ -404,6 +404,7 @@ export component AppWindow inherits Window {
     callback library-filter-changed(int);
     callback library-add-deck(int);
     callback library-open-deck(int);
+    callback library-new-deck();
     callback library-rename-deck(int);
     callback library-duplicate-deck(int);
     callback library-export-deck(int);
@@ -829,6 +830,7 @@ export component AppWindow inherits Window {
                     filter-changed(index) => { root.library-filter-changed(index); }
                     add(id) => { root.library-add-deck(id); }
                     open-deck(id) => { root.library-open-deck(id); }
+                    library-new-deck => { root.library-new-deck(); }
                     rename-deck(id) => { root.library-rename-deck(id); }
                     duplicate-deck(id) => { root.library-duplicate-deck(id); }
                     export-deck(id) => { root.library-export-deck(id); }

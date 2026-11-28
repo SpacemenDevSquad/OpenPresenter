@@ -75,6 +75,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Categories (one per deck), filtered in the sidebar and managed in Settings | P4 |
 | ✅ | Library sidebar on the Show tab that expands and collapses; click to open a deck; right-click to add it to the presentation | P4 |
 | ✅ | Open a library deck to view and edit it; rename it; change its category; delete it | P4 |
+| ✅ | New empty deck in the library: the Library tab's + makes "Untitled" (one blank slide, the Settings → Deck defaults, in the category being viewed) and opens it (asked for by the owner) | P12 |
 | ✅ | Add decks from a presentation to the library (⋯ → Add to Library on each item) | P4 |
 | ✅ | Same title asks: Overwrite / Keep both / Skip | P4 |
 | ✅ | Clear the library; export and import whole libraries (`.oplib`) | P4 |

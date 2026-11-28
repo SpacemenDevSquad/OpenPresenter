@@ -171,6 +171,40 @@ impl Controller {
         self.show_grid();
     }
 
+    /// The Library tab's + (asked for by the owner): an "Untitled" deck
+    /// (numbered if taken) with one blank slide and the Settings → Deck
+    /// defaults, in the category being viewed; it opens to be edited.
+    pub fn new_library_deck(&mut self) {
+        let defaults = self.deck_defaults();
+        let category = match self.library_filter {
+            CategoryFilter::Category(id) => self
+                .categories
+                .iter()
+                .find(|category| category.id == id)
+                .map(|category| category.name.clone()),
+            _ => None,
+        };
+        let deck = LibraryDeck {
+            title: "Untitled".to_string(),
+            category,
+            slide_size: defaults.slide_size,
+            slides: vec![model::Slide::blank(defaults.slide_size)],
+            fade_ms: Some(defaults.fade_ms),
+            info: model::DeckInfo::default(),
+        };
+        let Some(database) = self.database() else {
+            return;
+        };
+        match database.add_deck(&deck, OnSameTitle::KeepBoth) {
+            Ok(Added::New(id) | Added::Overwrote(id)) => {
+                self.refresh_library();
+                self.open_library_deck(id);
+            }
+            Ok(Added::Skipped) => {}
+            Err(error) => show_error("Couldn't make the deck", &error.to_string()),
+        }
+    }
+
     /// Right-click → Duplicate: a copy in the library, titled `Title [1]`
     /// (or the next free number), in the same category.
     pub fn duplicate_library_deck(&mut self, id: DeckId) {

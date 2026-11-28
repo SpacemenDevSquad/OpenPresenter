@@ -314,6 +314,7 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     });
     ui.on_library_add_deck(|id| with_controller(|c| c.add_library_deck(i64::from(id))));
     ui.on_library_open_deck(|id| with_controller(|c| c.open_library_deck(i64::from(id))));
+    ui.on_library_new_deck(|| with_controller(|c| c.new_library_deck()));
     ui.on_library_rename_deck(|id| with_controller(|c| c.rename_library_deck(i64::from(id))));
     ui.on_library_duplicate_deck(|id| with_controller(|c| c.duplicate_library_deck(i64::from(id))));
     ui.on_library_export_deck(|id| with_controller(|c| c.export_library_deck(i64::from(id))));
