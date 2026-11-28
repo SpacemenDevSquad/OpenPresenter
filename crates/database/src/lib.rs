@@ -17,54 +17,32 @@
 //!
 //! ## Schema
 //!
-//! Version 21, stored in `PRAGMA user_version`. A newer version is refused
-//! rather than misread. Slides are stored as JSON so the database stays
-//! readable with ordinary SQLite tools.
+//! Version 1, OpenPresenter 1.0's (ADR-0091), stored in `PRAGMA
+//! user_version`; `PRAGMA application_id` marks the file as OpenPresenter's
+//! ([`APPLICATION_ID`]). A newer version is refused rather than misread. A
+//! database without the mark is from a pre-release version: it is refused
+//! as damaged, and the operator renames it aside at startup
+//! ([`set_aside_prerelease`]). From 1.0 on, every schema change comes with
+//! an upgrade step that keeps the user's data.
 //!
-//! - 1: the first library of songs (ADR-0008).
-//! - 2: songs have a slide size, and slides are styled text boxes
-//!   (ADR-0009).
-//! - 3: slides are lists of elements: text boxes and rectangles (ADR-0010).
-//! - 4: songs are called decks: the `songs` tables become `decks` tables,
-//!   keeping every row.
-//! - 5: decks have a fade time (ADR-0013); existing decks get none (the
-//!   default).
-//! - 6: decks have an author, copyright and CCLI number (ADR-0016);
-//!   existing decks get none.
-//! - 7: pictures (ADR-0023): an `images` table (written by the operator,
-//!   read by the output engine) and `deck_images`, which pictures each
-//!   library deck uses, so unused pictures can be removed.
-//! - 8: props (ADR-0024): a `props` table (written by the operator) and
-//!   `prop_images`, which pictures each prop uses, so they are kept.
-//! - 9: themes (ADR-0025): `themes` and `theme_images`, like props;
-//!   `prop_images.prop_id` is renamed `design_id` to match.
-//! - 10: screens (ADR-0034): `screens` and `screen_images`, like themes,
-//!   and `display_screens`, the screen each display uses (written by the
-//!   operator; a display without a row uses the default look).
-//! - 11: screens have a Hide slide setting (ADR-0035).
-//! - 12: screens can override the fade time (ADR-0036).
-//! - 13: videos (ADR-0037): a `media` table (the files are in the media
-//!   folder, [`media_folder`]). The `*_images` tables list every file a
-//!   deck or design uses, pictures and videos alike.
-//! - 14: `media.source`, the fingerprint of the file a video was made from
-//!   (ADR-0037; since 15 the same as its id).
-//! - 15: `media.state`: converting, converted or original (ADR-0039).
-//! - 16: `media.name`, the file a video was added from, and
-//!   `media.poster`, the picture (in `images`) the editor shows for it
-//!   (ADR-0044).
-//! - 17: macros (ADR-0065): a `macros` table, written by the operator, each
-//!   with its name, its place in the list and its blocks (JSON).
-//! - 18: macros have a symbol and can be pinned (ADR-0067).
-//! - 19: the first sample blocks are replaced by blocks that run
-//!   (ADR-0068): every macro's blocks are cleared (before 1.0, old data
-//!   isn't converted); names, symbols and pins stay.
-//! - 20: props have a fade time (`props.fade_ms`, ADR-0069).
-//! - 21: screens choose which kinds of the slide's elements Hide slide
-//!   content leaves out (`screens.hidden_kinds`, ADR-0072).
-//! - 22: macros can have a hotkey (`macros.hotkey`, ADR-0074).
+//! Slides are stored as JSON so the database stays readable with ordinary
+//! SQLite tools. The tables:
 //!
-//! Upgrading from version 1 or 2 **empties the songs table**: before 1.0 old
-//! slide data isn't converted. Displays, settings and categories stay.
+//! - `settings`: the operator's settings, key and value.
+//! - `displays` (written by the output engine) and `display_screens`, the
+//!   screen each display uses (written by the operator; a display without a
+//!   row uses the default look, ADR-0034).
+//! - `categories`, `decks` and `decks_search`, the library (ADR-0008); the
+//!   search index follows `decks` through triggers.
+//! - `images` (pictures, ADR-0023) and `media` (videos and sounds, whose
+//!   files are in the media folder, [`media_folder`], ADR-0037).
+//! - `props`, `themes` and `screens`, the designs (ADR-0024, ADR-0025,
+//!   ADR-0034).
+//! - `deck_images`, `prop_images`, `theme_images` and `screen_images`: every
+//!   file a deck or design uses, pictures and videos alike, so unused ones
+//!   can be removed.
+//! - `macros` (ADR-0065): each with its name, place in the list, symbol,
+//!   pin, hotkey and blocks (JSON).
 
 use model::{
     DeckInfo, Design, ImageId, ImageKind, LibraryDeck, MediaId, Slide, SlideSize, StoredImage,
@@ -78,7 +56,11 @@ use std::time::Duration;
 pub const FILE_NAME: &str = "openpresenter.db";
 
 /// The schema version this build creates and understands.
-pub const SCHEMA_VERSION: u32 = 22;
+pub const SCHEMA_VERSION: u32 = 1;
+
+/// `PRAGMA application_id` of OpenPresenter's databases since 1.0: "OPPR".
+/// Pre-release databases don't have it.
+pub const APPLICATION_ID: i32 = 0x4F50_5052;
 
 /// How long to wait for the other app to finish writing before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
@@ -107,6 +89,10 @@ pub enum DbError {
          understands version {SCHEMA_VERSION}. Please update OpenPresenter"
     )]
     NewerSchema(u32),
+    /// The file isn't a 1.0 database: damaged, or from a pre-release
+    /// version.
+    #[error("the database is damaged, or from a pre-release version of OpenPresenter")]
+    Damaged,
     /// A stored deck's slides couldn't be read.
     #[error("a deck's slides are damaged: {0}")]
     Slides(#[from] serde_json::Error),
@@ -158,6 +144,61 @@ fn settings_folder() -> Option<PathBuf> {
             Some(PathBuf::from(home).join(".config"))
         })?;
     Some(base.join("openpresenter"))
+}
+
+/// A database's `user_version` and `application_id`.
+fn versions(connection: &Connection) -> Result<(u32, i32), DbError> {
+    let version = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    let application = connection.query_row("PRAGMA application_id", [], |row| row.get(0))?;
+    Ok((version, application))
+}
+
+/// At the operator's startup, before anything opens the database: if it is
+/// from a pre-release version (no [`APPLICATION_ID`]), renames it to
+/// `openpresenter-damaged-<date and time>.db` beside it, so 1.0 starts with
+/// an empty library (ADR-0091). Nothing is deleted. Returns the new name,
+/// if it was renamed.
+pub fn set_aside_prerelease() -> Result<Option<PathBuf>, DbError> {
+    match default_path() {
+        Ok(path) => set_aside_prerelease_at(&path),
+        Err(_) => Ok(None),
+    }
+}
+
+fn set_aside_prerelease_at(path: &Path) -> Result<Option<PathBuf>, DbError> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let (version, application) = {
+        let connection =
+            Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        versions(&connection)?
+    };
+    if version == 0 || application == APPLICATION_ID {
+        return Ok(None);
+    }
+    let folder = path.parent().unwrap_or(Path::new("."));
+    let stamp = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S");
+    let aside = folder.join(format!("openpresenter-damaged-{stamp}.db"));
+    let rename = |from: &Path, to: &Path| {
+        std::fs::rename(from, to).map_err(|source| DbError::Folder {
+            path: from.to_path_buf(),
+            source,
+        })
+    };
+    rename(path, &aside)?;
+    // Its write-ahead log holds its latest changes: they go with it.
+    for ending in ["-wal", "-shm"] {
+        let mut from = path.as_os_str().to_owned();
+        from.push(ending);
+        let from = PathBuf::from(from);
+        if from.exists() {
+            let mut to = aside.as_os_str().to_owned();
+            to.push(ending);
+            rename(&from, Path::new(&to))?;
+        }
+    }
+    Ok(Some(aside))
 }
 
 /// A deck's row id.
@@ -342,248 +383,38 @@ impl Database {
         Ok(database)
     }
 
-    /// Creates the tables, or upgrades older ones, inside one transaction.
+    /// Creates the tables in a brand-new database, or checks that an
+    /// existing one is a 1.0 database this build understands.
     fn migrate(&self) -> Result<(), DbError> {
-        let version: u32 = self
-            .connection
-            .query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        let (version, application) = versions(&self.connection)?;
+        if version == 0 {
+            return self.create_schema();
+        }
+        if application != APPLICATION_ID {
+            return Err(DbError::Damaged);
+        }
         if version > SCHEMA_VERSION {
             return Err(DbError::NewerSchema(version));
-        }
-        if version == 0 {
-            self.create_version_1()?;
-        }
-        if version < 2 {
-            self.upgrade_to_version_2()?;
-        }
-        if version < 3 {
-            self.upgrade_to_version_3()?;
-        }
-        if version < 4 {
-            self.upgrade_to_version_4()?;
-        }
-        if version < 5 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 ALTER TABLE decks ADD COLUMN fade_ms INTEGER;
-                 PRAGMA user_version = 5;
-                 COMMIT;",
-            )?;
-        }
-        if version < 6 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 ALTER TABLE decks ADD COLUMN author TEXT NOT NULL DEFAULT '';
-                 ALTER TABLE decks ADD COLUMN copyright TEXT NOT NULL DEFAULT '';
-                 ALTER TABLE decks ADD COLUMN ccli_number INTEGER;
-                 PRAGMA user_version = 6;
-                 COMMIT;",
-            )?;
-        }
-        if version < 7 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 CREATE TABLE images (
-                     id TEXT PRIMARY KEY,
-                     kind TEXT NOT NULL,
-                     width INTEGER NOT NULL,
-                     height INTEGER NOT NULL,
-                     data BLOB NOT NULL
-                 );
-                 CREATE TABLE deck_images (
-                     deck_id INTEGER NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
-                     image_id TEXT NOT NULL,
-                     PRIMARY KEY (deck_id, image_id)
-                 );
-                 PRAGMA user_version = 7;
-                 COMMIT;",
-            )?;
-        }
-        if version < 8 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 CREATE TABLE props (
-                     id INTEGER PRIMARY KEY,
-                     position INTEGER NOT NULL,
-                     name TEXT NOT NULL,
-                     slide_width INTEGER NOT NULL,
-                     slide_height INTEGER NOT NULL,
-                     slide TEXT NOT NULL
-                 );
-                 CREATE TABLE prop_images (
-                     prop_id INTEGER NOT NULL REFERENCES props(id) ON DELETE CASCADE,
-                     image_id TEXT NOT NULL,
-                     PRIMARY KEY (prop_id, image_id)
-                 );
-                 PRAGMA user_version = 8;
-                 COMMIT;",
-            )?;
-        }
-        if version < 9 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 ALTER TABLE prop_images RENAME COLUMN prop_id TO design_id;
-                 CREATE TABLE themes (
-                     id INTEGER PRIMARY KEY,
-                     position INTEGER NOT NULL,
-                     name TEXT NOT NULL,
-                     slide_width INTEGER NOT NULL,
-                     slide_height INTEGER NOT NULL,
-                     slide TEXT NOT NULL
-                 );
-                 CREATE TABLE theme_images (
-                     design_id INTEGER NOT NULL REFERENCES themes(id) ON DELETE CASCADE,
-                     image_id TEXT NOT NULL,
-                     PRIMARY KEY (design_id, image_id)
-                 );
-                 PRAGMA user_version = 9;
-                 COMMIT;",
-            )?;
-        }
-        if version < 10 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 CREATE TABLE screens (
-                     id INTEGER PRIMARY KEY,
-                     position INTEGER NOT NULL,
-                     name TEXT NOT NULL,
-                     slide_width INTEGER NOT NULL,
-                     slide_height INTEGER NOT NULL,
-                     slide TEXT NOT NULL
-                 );
-                 CREATE TABLE screen_images (
-                     design_id INTEGER NOT NULL REFERENCES screens(id) ON DELETE CASCADE,
-                     image_id TEXT NOT NULL,
-                     PRIMARY KEY (design_id, image_id)
-                 );
-                 CREATE TABLE display_screens (
-                     display TEXT PRIMARY KEY,
-                     screen_id INTEGER NOT NULL REFERENCES screens(id) ON DELETE CASCADE
-                 );
-                 PRAGMA user_version = 10;
-                 COMMIT;",
-            )?;
-        }
-        if version < 11 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 ALTER TABLE screens ADD COLUMN hide_slide INTEGER NOT NULL DEFAULT 0;
-                 PRAGMA user_version = 11;
-                 COMMIT;",
-            )?;
-        }
-        if version < 12 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 ALTER TABLE screens ADD COLUMN fade_ms INTEGER;
-                 PRAGMA user_version = 12;
-                 COMMIT;",
-            )?;
-        }
-        if version < 13 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 CREATE TABLE media (
-                     id TEXT PRIMARY KEY,
-                     kind TEXT NOT NULL,
-                     width INTEGER NOT NULL,
-                     height INTEGER NOT NULL,
-                     duration_ms INTEGER NOT NULL,
-                     file TEXT NOT NULL
-                 );
-                 PRAGMA user_version = 13;
-                 COMMIT;",
-            )?;
-        }
-        if version < 14 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 ALTER TABLE media ADD COLUMN source TEXT NOT NULL DEFAULT '';
-                 PRAGMA user_version = 14;
-                 COMMIT;",
-            )?;
-        }
-        if version < 15 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 ALTER TABLE media ADD COLUMN state TEXT NOT NULL DEFAULT 'converted';
-                 PRAGMA user_version = 15;
-                 COMMIT;",
-            )?;
-        }
-        if version < 16 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 ALTER TABLE media ADD COLUMN name TEXT NOT NULL DEFAULT '';
-                 ALTER TABLE media ADD COLUMN poster TEXT;
-                 PRAGMA user_version = 16;
-                 COMMIT;",
-            )?;
-        }
-        if version < 17 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 CREATE TABLE macros (
-                     id INTEGER PRIMARY KEY,
-                     position INTEGER NOT NULL,
-                     name TEXT NOT NULL,
-                     stacks TEXT NOT NULL
-                 );
-                 PRAGMA user_version = 17;
-                 COMMIT;",
-            )?;
-        }
-        if version < 18 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 ALTER TABLE macros ADD COLUMN symbol TEXT NOT NULL DEFAULT 'Star';
-                 ALTER TABLE macros ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
-                 PRAGMA user_version = 18;
-                 COMMIT;",
-            )?;
-        }
-        if version < 19 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 UPDATE macros SET stacks = '[]';
-                 PRAGMA user_version = 19;
-                 COMMIT;",
-            )?;
-        }
-        if version < 20 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 ALTER TABLE props ADD COLUMN fade_ms INTEGER;
-                 PRAGMA user_version = 20;
-                 COMMIT;",
-            )?;
-        }
-        if version < 21 {
-            // Everything left out, as Hide slide content did before.
-            self.connection.execute_batch(
-                "BEGIN;
-                 ALTER TABLE screens ADD COLUMN hidden_kinds INTEGER NOT NULL DEFAULT 15;
-                 PRAGMA user_version = 21;
-                 COMMIT;",
-            )?;
-        }
-        if version < 22 {
-            self.connection.execute_batch(
-                "BEGIN;
-                 ALTER TABLE macros ADD COLUMN hotkey TEXT;
-                 PRAGMA user_version = 22;
-                 COMMIT;",
-            )?;
         }
         Ok(())
     }
 
-    /// Version 4: songs are called decks. The rows are copied into new
-    /// `decks` tables (the search index is rebuilt) and the `songs` tables
-    /// are dropped. Nothing is lost.
-    fn upgrade_to_version_4(&self) -> Result<(), DbError> {
-        self.connection.execute_batch(
+    /// The whole schema, version 1, in one transaction.
+    fn create_schema(&self) -> Result<(), DbError> {
+        self.connection.execute_batch(&format!(
             "BEGIN;
+             CREATE TABLE settings (
+                 key   TEXT PRIMARY KEY,
+                 value TEXT NOT NULL
+             );
+             CREATE TABLE displays (
+                 label  TEXT PRIMARY KEY,
+                 screen TEXT NOT NULL
+             );
+             CREATE TABLE categories (
+                 id   INTEGER PRIMARY KEY,
+                 name TEXT NOT NULL UNIQUE COLLATE NOCASE
+             );
              CREATE TABLE decks (
                  id           INTEGER PRIMARY KEY,
                  title        TEXT NOT NULL,
@@ -593,22 +424,18 @@ impl Database {
                  lyrics       TEXT NOT NULL,
                  modified     INTEGER NOT NULL,
                  slide_width  INTEGER NOT NULL DEFAULT 1920,
-                 slide_height INTEGER NOT NULL DEFAULT 1080
+                 slide_height INTEGER NOT NULL DEFAULT 1080,
+                 fade_ms      INTEGER,
+                 author       TEXT NOT NULL DEFAULT '',
+                 copyright    TEXT NOT NULL DEFAULT '',
+                 ccli_number  INTEGER
              );
-             INSERT INTO decks(id, title, title_key, category_id, slides, lyrics, modified,
-                               slide_width, slide_height)
-                 SELECT id, title, title_key, category_id, slides, lyrics, modified,
-                        slide_width, slide_height
-                 FROM songs;
-             DROP TABLE songs_search;
-             DROP TABLE songs;
              CREATE INDEX decks_by_category ON decks(category_id);
              CREATE VIRTUAL TABLE decks_search USING fts5(
                  title, lyrics,
                  content = 'decks', content_rowid = 'id',
                  tokenize = 'unicode61 remove_diacritics 2'
              );
-             INSERT INTO decks_search(decks_search) VALUES ('rebuild');
              CREATE TRIGGER decks_added AFTER INSERT ON decks BEGIN
                  INSERT INTO decks_search(rowid, title, lyrics)
                  VALUES (new.id, new.title, new.lyrics);
@@ -623,98 +450,90 @@ impl Database {
                  INSERT INTO decks_search(rowid, title, lyrics)
                  VALUES (new.id, new.title, new.lyrics);
              END;
-             PRAGMA user_version = 4;
-             COMMIT;",
-        )?;
-        Ok(())
-    }
-
-    /// The first schema, for a brand-new database (version 0).
-    fn create_version_1(&self) -> Result<(), DbError> {
-        self.connection.execute_batch(
-            "BEGIN;
-             CREATE TABLE settings (
-                 key   TEXT PRIMARY KEY,
-                 value TEXT NOT NULL
+             CREATE TABLE images (
+                 id     TEXT PRIMARY KEY,
+                 kind   TEXT NOT NULL,
+                 width  INTEGER NOT NULL,
+                 height INTEGER NOT NULL,
+                 data   BLOB NOT NULL
              );
-             CREATE TABLE displays (
-                 label  TEXT PRIMARY KEY,
-                 screen TEXT NOT NULL
+             CREATE TABLE deck_images (
+                 deck_id  INTEGER NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+                 image_id TEXT NOT NULL,
+                 PRIMARY KEY (deck_id, image_id)
              );
-             CREATE TABLE categories (
-                 id   INTEGER PRIMARY KEY,
-                 name TEXT NOT NULL UNIQUE COLLATE NOCASE
+             CREATE TABLE props (
+                 id           INTEGER PRIMARY KEY,
+                 position     INTEGER NOT NULL,
+                 name         TEXT NOT NULL,
+                 slide_width  INTEGER NOT NULL,
+                 slide_height INTEGER NOT NULL,
+                 slide        TEXT NOT NULL,
+                 fade_ms      INTEGER
              );
-             CREATE TABLE songs (
-                 id          INTEGER PRIMARY KEY,
-                 title       TEXT NOT NULL,
-                 title_key   TEXT NOT NULL UNIQUE,
-                 category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
-                 slides      TEXT NOT NULL,
-                 lyrics      TEXT NOT NULL,
-                 modified    INTEGER NOT NULL
+             CREATE TABLE prop_images (
+                 design_id INTEGER NOT NULL REFERENCES props(id) ON DELETE CASCADE,
+                 image_id  TEXT NOT NULL,
+                 PRIMARY KEY (design_id, image_id)
              );
-             CREATE INDEX songs_by_category ON songs(category_id);
-             CREATE VIRTUAL TABLE songs_search USING fts5(
-                 title, lyrics,
-                 content = 'songs', content_rowid = 'id',
-                 tokenize = 'unicode61 remove_diacritics 2'
+             CREATE TABLE themes (
+                 id           INTEGER PRIMARY KEY,
+                 position     INTEGER NOT NULL,
+                 name         TEXT NOT NULL,
+                 slide_width  INTEGER NOT NULL,
+                 slide_height INTEGER NOT NULL,
+                 slide        TEXT NOT NULL
              );
-             CREATE TRIGGER songs_added AFTER INSERT ON songs BEGIN
-                 INSERT INTO songs_search(rowid, title, lyrics)
-                 VALUES (new.id, new.title, new.lyrics);
-             END;
-             CREATE TRIGGER songs_removed AFTER DELETE ON songs BEGIN
-                 INSERT INTO songs_search(songs_search, rowid, title, lyrics)
-                 VALUES ('delete', old.id, old.title, old.lyrics);
-             END;
-             CREATE TRIGGER songs_changed AFTER UPDATE ON songs BEGIN
-                 INSERT INTO songs_search(songs_search, rowid, title, lyrics)
-                 VALUES ('delete', old.id, old.title, old.lyrics);
-                 INSERT INTO songs_search(rowid, title, lyrics)
-                 VALUES (new.id, new.title, new.lyrics);
-             END;
-             PRAGMA user_version = 1;
-             COMMIT;",
-        )?;
-        Ok(())
-    }
-
-    /// Version 3: slides are lists of elements. Songs saved in the version 2
-    /// slide format are removed rather than converted (before 1.0).
-    fn upgrade_to_version_3(&self) -> Result<(), DbError> {
-        self.remove_old_decks()?;
-        self.connection
-            .execute_batch("BEGIN; DELETE FROM songs; PRAGMA user_version = 3; COMMIT;")?;
-        Ok(())
-    }
-
-    /// Logs how many songs an upgrade is about to remove.
-    fn remove_old_decks(&self) -> Result<(), DbError> {
-        let removed = self
-            .connection
-            .query_row("SELECT COUNT(*) FROM songs", [], |row| row.get::<_, i64>(0))?;
-        if removed > 0 {
-            tracing::warn!(
-                removed,
-                "library songs from an older test version were removed"
-            );
-        }
-        Ok(())
-    }
-
-    /// Version 2: a slide size per song. Old songs are removed rather than
-    /// converted (no old data is kept before 1.0, ADR-0009).
-    fn upgrade_to_version_2(&self) -> Result<(), DbError> {
-        self.remove_old_decks()?;
-        self.connection.execute_batch(
-            "BEGIN;
-             DELETE FROM songs;
-             ALTER TABLE songs ADD COLUMN slide_width INTEGER NOT NULL DEFAULT 1920;
-             ALTER TABLE songs ADD COLUMN slide_height INTEGER NOT NULL DEFAULT 1080;
-             PRAGMA user_version = 2;
-             COMMIT;",
-        )?;
+             CREATE TABLE theme_images (
+                 design_id INTEGER NOT NULL REFERENCES themes(id) ON DELETE CASCADE,
+                 image_id  TEXT NOT NULL,
+                 PRIMARY KEY (design_id, image_id)
+             );
+             CREATE TABLE screens (
+                 id           INTEGER PRIMARY KEY,
+                 position     INTEGER NOT NULL,
+                 name         TEXT NOT NULL,
+                 slide_width  INTEGER NOT NULL,
+                 slide_height INTEGER NOT NULL,
+                 slide        TEXT NOT NULL,
+                 hide_slide   INTEGER NOT NULL DEFAULT 0,
+                 fade_ms      INTEGER,
+                 hidden_kinds INTEGER NOT NULL DEFAULT 15
+             );
+             CREATE TABLE screen_images (
+                 design_id INTEGER NOT NULL REFERENCES screens(id) ON DELETE CASCADE,
+                 image_id  TEXT NOT NULL,
+                 PRIMARY KEY (design_id, image_id)
+             );
+             CREATE TABLE display_screens (
+                 display   TEXT PRIMARY KEY,
+                 screen_id INTEGER NOT NULL REFERENCES screens(id) ON DELETE CASCADE
+             );
+             CREATE TABLE media (
+                 id          TEXT PRIMARY KEY,
+                 kind        TEXT NOT NULL,
+                 width       INTEGER NOT NULL,
+                 height      INTEGER NOT NULL,
+                 duration_ms INTEGER NOT NULL,
+                 file        TEXT NOT NULL,
+                 source      TEXT NOT NULL DEFAULT '',
+                 state       TEXT NOT NULL DEFAULT 'converted',
+                 name        TEXT NOT NULL DEFAULT '',
+                 poster      TEXT
+             );
+             CREATE TABLE macros (
+                 id       INTEGER PRIMARY KEY,
+                 position INTEGER NOT NULL,
+                 name     TEXT NOT NULL,
+                 stacks   TEXT NOT NULL,
+                 symbol   TEXT NOT NULL DEFAULT 'Star',
+                 pinned   INTEGER NOT NULL DEFAULT 0,
+                 hotkey   TEXT
+             );
+             PRAGMA application_id = {APPLICATION_ID};
+             PRAGMA user_version = {SCHEMA_VERSION};
+             COMMIT;"
+        ))?;
         Ok(())
     }
 
@@ -2247,116 +2066,55 @@ mod tests {
     }
 
     #[test]
-    fn upgrading_from_an_older_version_empties_the_decks_only() {
-        let folder = std::env::temp_dir().join(format!("opdb-upgrade-test-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).expect("temp folder");
-        let path = folder.join(FILE_NAME);
-        {
-            let database = Database::open(&path).expect("opens");
-            database.add_display("PJ", "Audience").expect("writes");
-            database.set_setting("key", "value").expect("writes");
-            database.category_named("Hymns").expect("writes");
-            database
-                .add_deck(&deck("Deck", Some("Hymns"), &["words"]), OnSameTitle::Skip)
-                .expect("adds");
-        }
-        // Make it look like a version 1 database again: the songs table
-        // without slide sizes.
-        let raw = Connection::open(&path).expect("opens raw");
-        raw.execute_batch(
-            "DROP TABLE macros;
-             DROP TABLE media;
-             DROP TABLE display_screens;
-             DROP TABLE screen_images;
-             DROP TABLE screens;
-             DROP TABLE theme_images;
-             DROP TABLE themes;
-             DROP TABLE prop_images;
-             DROP TABLE props;
-             DROP TABLE deck_images;
-             DROP TABLE images;
-             DROP TABLE decks_search;
-             DROP TABLE decks;
-             CREATE TABLE songs (
-                 id          INTEGER PRIMARY KEY,
-                 title       TEXT NOT NULL,
-                 title_key   TEXT NOT NULL UNIQUE,
-                 category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
-                 slides      TEXT NOT NULL,
-                 lyrics      TEXT NOT NULL,
-                 modified    INTEGER NOT NULL
-             );
-             CREATE VIRTUAL TABLE songs_search USING fts5(
-                 title, lyrics, content = 'songs', content_rowid = 'id'
-             );
-             INSERT INTO songs VALUES (1, 'Old', 'old', NULL, '[]', '', 0);
-             PRAGMA user_version = 1;",
-        )
-        .expect("downgrades");
-        drop(raw);
-
-        let database = Database::open(&path).expect("upgrades");
-        assert_eq!(database.deck_count().expect("counts"), 0);
-        assert_eq!(database.display_setup().expect("reads").labels(), ["PJ"]);
+    fn a_new_database_is_marked_as_version_1() {
+        let database = Database::open_in_memory().expect("opens");
         assert_eq!(
-            database.setting("key").expect("reads").as_deref(),
-            Some("value")
+            versions(&database.connection).expect("reads"),
+            (1, APPLICATION_ID)
         );
-        assert_eq!(database.categories().expect("reads")[0].name, "Hymns");
-        drop(database);
-        let _ = std::fs::remove_dir_all(folder);
     }
 
     #[test]
-    fn upgrading_from_version_3_keeps_every_song_as_a_deck() {
-        let folder = std::env::temp_dir().join(format!("opdb-v4-test-{}", std::process::id()));
+    fn a_prerelease_database_is_refused_and_set_aside() {
+        let folder = std::env::temp_dir().join(format!("opdb-prerelease-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).expect("temp folder");
         let path = folder.join(FILE_NAME);
-        // A version 3 database, made the way version 3 made it.
-        {
-            let raw = Connection::open(&path).expect("opens raw");
-            let old = Database { connection: raw };
-            old.create_version_1().expect("v1");
-            old.upgrade_to_version_2().expect("v2");
-            old.upgrade_to_version_3().expect("v3");
-            let slides =
-                serde_json::to_string(&[Slide::from_text("Amazing grace", SlideSize::default())])
-                    .expect("encodes");
-            old.connection
-                .execute(
-                    "INSERT INTO songs(title, title_key, slides, lyrics, modified)
-                     VALUES ('Amazing Grace', 'amazing grace', ?1, 'Amazing grace', 0)",
-                    [slides],
-                )
-                .expect("adds a song");
-        }
-        let database = Database::open(&path).expect("upgrades");
-        assert_eq!(database.deck_count().expect("counts"), 1);
-        assert_eq!(
-            titles(
-                &database
-                    .search("amaz", CategoryFilter::All)
-                    .expect("searches")
-            ),
-            ["Amazing Grace"],
-            "the search index was rebuilt"
-        );
-        let Added::New(_) = database
-            .add_deck(&deck("New", None, &["fresh words"]), OnSameTitle::Skip)
-            .expect("adds")
-        else {
-            panic!("should be new");
-        };
-        assert_eq!(
-            titles(
-                &database
-                    .search("fresh", CategoryFilter::All)
-                    .expect("searches")
-            ),
-            ["New"],
-            "the triggers work"
-        );
+        // A pre-release database: a schema version, no application id.
+        let raw = Connection::open(&path).expect("opens raw");
+        raw.execute_batch(
+            "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+             INSERT INTO settings VALUES ('old', 'value');
+             PRAGMA user_version = 22;",
+        )
+        .expect("makes an old database");
+        drop(raw);
+        assert!(matches!(Database::open(&path), Err(DbError::Damaged)));
+
+        let aside = set_aside_prerelease_at(&path)
+            .expect("sets aside")
+            .expect("was set aside");
+        assert!(!path.exists());
+        let name = aside
+            .file_name()
+            .expect("named")
+            .to_string_lossy()
+            .into_owned();
+        assert!(name.starts_with("openpresenter-damaged-"), "{name}");
+        let kept = Connection::open(&aside).expect("still there");
+        let value: String = kept
+            .query_row("SELECT value FROM settings", [], |row| row.get(0))
+            .expect("nothing was deleted");
+        assert_eq!(value, "value");
+
+        let database = Database::open(&path).expect("a new one");
+        assert_eq!(database.deck_count().expect("counts"), 0);
         drop(database);
+        assert_eq!(
+            set_aside_prerelease_at(&path).expect("checks"),
+            None,
+            "1.0's stays"
+        );
         let _ = std::fs::remove_dir_all(folder);
     }
 
@@ -2574,41 +2332,6 @@ mod tests {
             ["Worship"],
             "themes are separate"
         );
-    }
-
-    #[test]
-    fn a_version_8_database_keeps_its_props_and_their_pictures() {
-        let database = Database::open_in_memory().expect("opens");
-        let logo = picture(b"a logo");
-        database.put_image(&logo).expect("stores");
-        let mut design = Design::new("Logo");
-        design.slide = deck_with_picture("Deck", &logo).slides.remove(0);
-        database
-            .add_design(DesignKind::Prop, &design)
-            .expect("adds");
-        // Back to how version 8 left it.
-        database
-            .connection
-            .execute_batch(
-                "DROP TABLE macros;
-                 DROP TABLE media;
-                 DROP TABLE display_screens;
-                 DROP TABLE screen_images;
-                 DROP TABLE screens;
-                 DROP TABLE theme_images;
-                 DROP TABLE themes;
-                 ALTER TABLE prop_images RENAME COLUMN design_id TO prop_id;
-                 ALTER TABLE props DROP COLUMN fade_ms;
-                 PRAGMA user_version = 8;",
-            )
-            .expect("fakes version 8");
-        database.migrate().expect("upgrades");
-        database.remove_unused_images(&[]).expect("cleans");
-        assert!(database.image(&logo.id).expect("reads").is_some());
-        assert_eq!(database.designs(DesignKind::Prop).expect("reads").len(), 1);
-        database
-            .add_design(DesignKind::Theme, &Design::new("Worship"))
-            .expect("themes work");
     }
 
     #[test]

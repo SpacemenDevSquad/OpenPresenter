@@ -110,3 +110,4 @@ Write an ADR when you:
 | [0088](0088-dmgbuild-2-and-lzma-disk-images.md) | dmgbuild 2 and LZMA disk images | Accepted (changes 0087) |
 | [0089](0089-macos-10-15-minimum.md) | macOS 10.15 is the oldest supported | Accepted (changes 0001) |
 | [0090](0090-log-files-and-crash-logs.md) | Log files and crash logs | Accepted |
+| [0091](0091-version-1-formats.md) | Version 1 of the database, files and protocol | Accepted |

@@ -126,12 +126,24 @@ fn main() -> ExitCode {
             }
         }
     }
+    // A pre-release library database is renamed aside before anything
+    // opens it, so 1.0 starts with an empty library (ADR-0091). Logged once
+    // logging has started.
+    let set_aside = database::set_aside_prerelease();
     // "Detailed logs" in Settings is the same as --debug (ADR-0090).
     let debug = debug || controller::logging::detailed_chosen();
     // To the terminal and this launch's log file; kept until the end, when
     // dropping it notes a normal end.
     let mut logging = logs::start("operator", debug, &[env!("CARGO_CRATE_NAME")]);
     logging.mark_running();
+    match set_aside {
+        Ok(Some(aside)) => tracing::warn!(
+            aside = %aside.display(),
+            "the library database was from a pre-release version; renamed, starting empty"
+        ),
+        Ok(None) => {}
+        Err(error) => tracing::error!(%error, "couldn't set the pre-release database aside"),
+    }
     let result = run(debug, file);
     drop(logging);
     match result {
