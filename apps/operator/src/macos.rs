@@ -80,68 +80,85 @@ pub fn register_window_menu() -> bool {
 // Files opened from Finder (ADR-0095)
 // ---------------------------------------------------------------------------
 
-use objc2::runtime::ProtocolObject;
-use objc2::{ClassType, DeclaredClass, declare_class, msg_send_id, mutability};
-use objc2_app_kit::NSApplicationDelegate;
-use objc2_foundation::{NSArray, NSObject, NSObjectProtocol, NSURL};
+use objc2::runtime::{AnyClass, Sel};
+use objc2::sel;
+use objc2_foundation::{NSArray, NSURL};
 
-declare_class!(
-    /// The application delegate: macOS tells it about files double-clicked
-    /// in Finder or dropped on the Dock icon, at launch or while running.
-    /// winit installs no delegate of its own, and leaves this to apps.
-    struct OpenFilesDelegate;
-
-    // SAFETY: NSObject has no rules for subclasses beyond these; the class
-    // is used on the main thread only, and its name is unique to us.
-    unsafe impl ClassType for OpenFilesDelegate {
-        type Super = NSObject;
-        type Mutability = mutability::MainThreadOnly;
-        const NAME: &'static str = "OpenPresenterAppDelegate";
-    }
-
-    impl DeclaredClass for OpenFilesDelegate {}
-
-    // SAFETY: NSObjectProtocol has no requirements.
-    unsafe impl NSObjectProtocol for OpenFilesDelegate {}
-
-    // SAFETY: the one method matches `application:openURLs:`'s signature.
-    unsafe impl NSApplicationDelegate for OpenFilesDelegate {
-        #[method(application:openURLs:)]
-        fn application_open_urls(&self, _application: &NSApplication, urls: &NSArray<NSURL>) {
-            let paths = urls
-                .iter()
-                // SAFETY: a plain getter on a URL macOS handed us.
-                .filter(|url| unsafe { url.isFileURL() })
-                // SAFETY: as above.
-                .filter_map(|url| unsafe { url.path() })
-                .map(|path| std::path::PathBuf::from(path.to_string()))
-                .collect();
-            crate::opened_files::arrived(paths);
-        }
-    }
-);
-
-thread_local! {
-    /// NSApplication holds its delegate weakly: this keeps ours alive.
-    static DELEGATE: std::cell::OnceCell<Retained<OpenFilesDelegate>> =
-        const { std::cell::OnceCell::new() };
+/// `application:openURLs:`, added to winit's own application delegate:
+/// macOS calls it with files double-clicked in Finder or dropped on the
+/// Dock icon, at launch or while running. (winit installs a delegate and
+/// panics if it is replaced, so it is taught this one method instead.)
+///
+/// Called by the Objective-C runtime, so it must never unwind: nothing in it
+/// panics, and a panic would abort.
+unsafe extern "C" fn open_urls(
+    _delegate: *mut AnyObject,
+    _command: Sel,
+    _application: *mut AnyObject,
+    urls: *mut NSArray<NSURL>,
+) {
+    // SAFETY: macOS passes the array of URLs, alive for this call.
+    let Some(urls) = (unsafe { urls.as_ref() }) else {
+        return;
+    };
+    let paths = urls
+        .iter()
+        // SAFETY: a plain getter on a URL macOS handed us.
+        .filter(|url| unsafe { url.isFileURL() })
+        // SAFETY: as above.
+        .filter_map(|url| unsafe { url.path() })
+        .map(|path| std::path::PathBuf::from(path.to_string()))
+        .collect();
+    crate::opened_files::arrived(paths);
 }
 
 /// Listens for files opened from Finder. Call once the event loop exists
-/// (after the first window is made) and before it runs, so a file that
-/// launched OpenPresenter arrives too.
+/// (after the first window is made, when winit has set its delegate) and
+/// before it runs, so a file that launched OpenPresenter arrives too.
 pub fn receive_opened_files() {
     let Some(main_thread) = MainThreadMarker::new() else {
         tracing::warn!("files opened from Finder can only be received on the main thread");
         return;
     };
-    // SAFETY: `init` on a freshly allocated NSObject subclass with no
-    // instance variables of its own.
-    let delegate: Retained<OpenFilesDelegate> =
-        unsafe { msg_send_id![super(main_thread.alloc().set_ivars(())), init] };
     let app = NSApplication::sharedApplication(main_thread);
-    app.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-    DELEGATE.with(|cell| {
-        let _ = cell.set(delegate);
-    });
+    // SAFETY: reading the delegate property on the main thread.
+    let Some(delegate) = (unsafe { app.delegate() }) else {
+        tracing::warn!("there's no application delegate to receive opened files");
+        return;
+    };
+    // SAFETY: a protocol object is the object itself, seen through one of
+    // its protocols; here it is seen as a plain object, to find its class.
+    let object: &AnyObject = unsafe { &*std::ptr::from_ref(&*delegate).cast::<AnyObject>() };
+    let class: &AnyClass = object.class();
+    let added = {
+        // The method's types: returns void; takes self, the selector, the
+        // application and the array of URLs ("v@:@@").
+        let types = c"v@:@@";
+        let implementation: unsafe extern "C" fn(
+            *mut AnyObject,
+            Sel,
+            *mut AnyObject,
+            *mut NSArray<NSURL>,
+        ) = open_urls;
+        // SAFETY: `open_urls` has exactly the signature the types describe,
+        // which is `application:openURLs:`'s. Adding a method to the
+        // delegate's class changes nothing else, and fails (false) if the
+        // class already has one.
+        unsafe {
+            objc2::ffi::class_addMethod(
+                std::ptr::from_ref(class).cast_mut().cast(),
+                sel!(application:openURLs:).as_ptr(),
+                Some(std::mem::transmute::<
+                    unsafe extern "C" fn(*mut AnyObject, Sel, *mut AnyObject, *mut NSArray<NSURL>),
+                    unsafe extern "C" fn(),
+                >(implementation)),
+                types.as_ptr(),
+            )
+        }
+    };
+    if objc2::runtime::Bool::from_raw(added).as_bool() {
+        tracing::debug!("listening for files opened from Finder");
+    } else {
+        tracing::warn!("the application delegate already handles opened files");
+    }
 }
