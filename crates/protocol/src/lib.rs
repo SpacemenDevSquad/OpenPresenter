@@ -32,61 +32,8 @@
 //!
 //! ## Versions
 //!
-//! - 1: Phase 3 (v0.3.0).
-//! - 2: Phase 4. Slides are made of styled text boxes, and a presentation
-//!   has a slide size (ADR-0009). The display commands save to the local
-//!   database instead of `displays.toml` (ADR-0008).
-//! - 3: Phase 5. Slides carry an optional section label (ADR-0015).
-//! - 4: Phase 6. Decks carry song details: author, copyright and CCLI
-//!   number (ADR-0016).
-//! - 5: Phase 6. Text boxes carry styled parts and a vertical alignment
-//!   (ADR-0017); slides can be disabled (ADR-0019).
-//! - 6: Phase 8. Slides can show pictures, named by their fingerprint; the
-//!   pictures themselves are read from the shared database (ADR-0023).
-//! - 7: Phase 8. Slides can show circles (ellipses).
-//! - 8: Phase 8. Text boxes can be a theme's import box (ADR-0026).
-//! - 9: Phase 8. Autosize can have a smallest and largest size (ADR-0028).
-//! - 10: Phase 8. Screens per display ([`Command::SetScreens`]), elements
-//!   with class names and text boxes showing another slide's text
-//!   (ADR-0035).
-//! - 11: Phase 8. A screen can override the fade time (ADR-0036).
-//! - 12: Phase 9. Slides can show videos, named by fingerprint; the files
-//!   are in the shared media folder (ADR-0037).
-//! - 13: Phase 9. [`Command::MediaChanged`]: a video finished converting
-//!   (ADR-0039).
-//! - 14: Phase 9. [`Command::SetDebugOverlay`] (ADR-0040).
-//! - 15: Phase 9. Videos have a brightness (ADR-0041).
-//! - 16: Phase 9. Videos have a start and an end (ADR-0042).
-//! - 17: Phase 9. Videos have skips (ADR-0044).
-//! - 18: Phase 9. Videos have a volume (ADR-0045).
-//! - 19: Phase 9. [`Command::SetAudioOutput`] (ADR-0046).
-//! - 20: Phase 9. Sounds on slides (`model::Element::Audio`, ADR-0055).
-//! - 21: Phase 10. Elements can be turned (`model::Frame::rotation`,
-//!   ADR-0060).
-//! - 22: Phase 10. Triangles, stars and hearts (`model::Element::Shape`,
-//!   ADR-0061).
-//! - 23: Phase 10. Elements can be hidden (`hidden`, ADR-0063).
-//! - 24: Phase 11. [`Command::SetDisplayBlack`], for macros (ADR-0068).
-//! - 25: Phase 11. Props on screen: [`Command::ShowProp`],
-//!   [`Command::HideProp`] and [`Command::HideAllProps`] (ADR-0069).
-//! - 26: Phase 11. [`Command::SetClassText`] and
-//!   [`Command::SetClassHidden`] (ADR-0070).
-//! - 27: Phase 11. [`Event::PropsChanged`] and [`OutputState::props`]:
-//!   which props are on screen, for macros' conditions (ADR-0071).
-//! - 28: Phase 11. Screens choose which kinds of the slide's elements Hide
-//!   slide content leaves out (`model::Design::hidden_kinds`, ADR-0072).
-//! - 29: Phase 11. Slides can show a camera (`model::Element::LiveInput`,
-//!   ADR-0073).
-//! - 30: Phase 11. A live input is a camera, a sound input or a display
-//!   (`model::LiveInputBox`, ADR-0076).
-//! - 31: Phase 11. Pictures, videos and live pictures can be cropped
-//!   (`model::Crop`, ADR-0077).
-//! - 32: Phase 11. [`DisplayInfo::capture`], for the editor's preview of
-//!   a display capture (ADR-0079).
-//! - 33: Phase 11. [`Command::SetOutputLevel`]: Audio Output's volume
-//!   (ADR-0080).
-//! - 34: Phase 11. [`Command::SetSlideLevel`], and macro blocks that set
-//!   volumes (`model::Block::SetOutputVolume` and the others, ADR-0081).
+//! - 1: OpenPresenter 1.0 (ADR-0091). The pre-release versions (up to 34)
+//!   are gone; the two programs always come from the same build.
 
 use model::Presentation;
 use serde::de::DeserializeOwned;
@@ -98,7 +45,7 @@ pub const DISPLAY_TRIAL_SECONDS: u64 = 15;
 
 /// Version of this protocol. Both sides must match exactly. Bump it on any
 /// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 34;
+pub const PROTOCOL_VERSION: u32 = 1;
 
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
