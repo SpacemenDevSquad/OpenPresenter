@@ -126,37 +126,22 @@ fn main() -> ExitCode {
             }
         }
     }
-    init_logging(debug);
-    match run(debug, file) {
+    // "Detailed logs" in Settings is the same as --debug (ADR-0090).
+    let debug = debug || controller::logging::detailed_chosen();
+    // To the terminal and this launch's log file; kept until the end, when
+    // dropping it notes a normal end.
+    let mut logging = logs::start("operator", debug, &[env!("CARGO_CRATE_NAME")]);
+    logging.mark_running();
+    let result = run(debug, file);
+    drop(logging);
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
+            tracing::error!("{error:#}");
             eprintln!("error: {error:#}");
             ExitCode::FAILURE
         }
     }
-}
-
-fn init_logging(debug: bool) {
-    use tracing_subscriber::filter::Targets;
-    use tracing_subscriber::layer::SubscriberExt;
-    use tracing_subscriber::util::SubscriberInitExt;
-
-    let own_level = if debug {
-        tracing::Level::DEBUG
-    } else {
-        tracing::Level::INFO
-    };
-    let filter = Targets::new()
-        .with_target(env!("CARGO_CRATE_NAME"), own_level)
-        .with_default(tracing::Level::WARN);
-    tracing_subscriber::registry()
-        .with(
-            tracing_subscriber::fmt::layer()
-                .with_target(false)
-                .with_writer(std::io::stderr),
-        )
-        .with(filter)
-        .init();
 }
 
 fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
@@ -252,6 +237,10 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_set_debug_overlay(|on| with_controller(|c| c.set_debug_overlay(on)));
     ui.on_set_video_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
     ui.on_video_settings_shown(|| with_controller(|c| c.show_video_settings()));
+    ui.on_logging_settings_shown(|| with_controller(|c| c.show_logging_settings()));
+    ui.on_set_detailed_logs(|on| with_controller(|c| c.set_detailed_logs(on)));
+    ui.on_open_logs_folder(|| with_controller(|c| c.open_logs_folder()));
+    ui.on_purge_logs(|| with_controller(|c| c.purge_logs()));
     ui.on_set_video_max(|on, index| with_controller(|c| c.set_max_resolution(on, index)));
     ui.on_file_export_bundle(|| with_controller(|c| c.file_export_bundle()));
     ui.on_file_import_bundle(|| with_controller(|c| c.file_import_bundle()));
@@ -413,6 +402,10 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     // menu the macOS Window menu.
     #[cfg(target_os = "macos")]
     register_window_menu_soon(0);
+    // Once the window is up: a notice if a program crashed (ADR-0090).
+    slint::Timer::single_shot(std::time::Duration::from_millis(500), || {
+        with_controller(|c| c.notice_crashes());
+    });
     ui.run().context("the window closed unexpectedly")?;
     CONTROLLER.with(|cell| *cell.borrow_mut() = None);
     Ok(())

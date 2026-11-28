@@ -3422,6 +3422,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "logs"
+version = "0.0.1"
+dependencies = [
+ "chrono",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "lyon_algorithms"
 version = "1.0.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4100,6 +4109,7 @@ dependencies = [
  "import-propresenter",
  "import-text",
  "ipc",
+ "logs",
  "media",
  "model",
  "objc2 0.5.3",
@@ -4112,7 +4122,6 @@ dependencies = [
  "slint",
  "slint-build",
  "tracing",
- "tracing-subscriber",
  "windows-sys 0.61.2",
 ]
 
@@ -4167,6 +4176,7 @@ dependencies = [
  "image",
  "ipc",
  "keepawake",
+ "logs",
  "model",
  "objc2-app-kit 0.2.2",
  "objc2-foundation 0.2.2",
@@ -4174,7 +4184,6 @@ dependencies = [
  "protocol",
  "slide-render",
  "tracing",
- "tracing-subscriber",
  "wgpu",
  "winit",
 ]

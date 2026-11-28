@@ -30,6 +30,7 @@ import-propresenter = { path = "crates/import-propresenter" }
 import-text = { path = "crates/import-text" }
 media = { path = "crates/media" }
 import-pptx = { path = "crates/import-pptx" }
+logs = { path = "crates/logs" }
 
 # Text layout and drawing (slide-render). No fontconfig: we only use our
 # bundled font, so there is no system font scan at startup. See ADR-0002.

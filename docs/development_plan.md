@@ -551,6 +551,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 **Built** (being tried by the owner):
 - Settings → Credits (ADR-0083).
 - Packaging scripts (ADR-0084, ADR-0085, `packaging/README.md`): the `.dmg`, the setup `.exe` and the AppImage, each with only the GStreamer plugins OpenPresenter uses; built by hand, with instructions in the README.
+- Log files and local crash logs, with Settings → Configuration → Logging (ADR-0090).
 
 **In scope**
 - Packaging: signed + notarized macOS apps (Apple Silicon and Intel), Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021). The macOS app says why it uses the camera, microphone and screen recording (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, screen capture), for Live Input and its previews (ADR-0073, ADR-0076, ADR-0079)

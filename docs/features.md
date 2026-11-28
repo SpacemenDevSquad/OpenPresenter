@@ -190,7 +190,7 @@ The architecture is built for this from Phase 3, but the features come later.
 |---|---|---|
 | ✅ | Builds for macOS (Apple Silicon + Intel), Windows and Linux in CI | P0 |
 | 🚧 | Signed and notarized macOS app; Windows installer; Linux package: built by hand with the scripts in `packaging/` (ADR-0084, ADR-0085) | P12 |
-| ⬜ | Crash logs written locally (never uploaded) | P12 |
+| ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Logging shows their size, opens and purges the folder, and turns on detailed logs (ADR-0090) | P12 |
 | ⬜ | Auto-update check (opt-in, no tracking) | Future |
 | ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list | Future |
 

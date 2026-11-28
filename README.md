@@ -56,7 +56,7 @@ cargo build --release
 ./target/release/openpresenter
 ```
 
-Nothing is shown on a projector until you add a display in **Settings → Connections → Displays**. `./target/release/openpresenter-output --list-displays` lists the displays; the output engine's log is `openpresenter-output.log` in the temporary folder.
+Nothing is shown on a projector until you add a display in **Settings → Connections → Displays**. `./target/release/openpresenter-output --list-displays` lists the displays; logs (and crash logs) are in **Settings → Configuration → Logging → Open Logs Folder**.
 
 To build the installers for macOS, Windows and Linux yourself, see [`packaging/README.md`](packaging/README.md).
 

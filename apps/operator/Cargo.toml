@@ -33,7 +33,7 @@ global-hotkey.workspace = true
 chrono.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
-tracing-subscriber.workspace = true
+logs.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true

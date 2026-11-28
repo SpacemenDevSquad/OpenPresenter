@@ -862,7 +862,7 @@ fn folder_size(folder: &std::path::Path) -> u64 {
 }
 
 /// A size for people: "0 bytes", "820 KB", "1.4 GB".
-fn format_size(bytes: u64) -> String {
+pub(super) fn format_size(bytes: u64) -> String {
     const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
     if bytes < 1000 {
         return format!("{bytes} bytes");

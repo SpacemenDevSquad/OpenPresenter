@@ -24,6 +24,7 @@ pub use editor::{ColorTarget, Reorder};
 pub use playlist::SlideAction;
 mod designs;
 mod library;
+pub(crate) mod logging;
 mod macros;
 mod playback;
 mod playlist;
