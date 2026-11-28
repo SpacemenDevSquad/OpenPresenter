@@ -16,6 +16,8 @@
 # installed in /Library/Frameworks; otherwise the script downloads the
 # official packages once and unpacks them into
 # ~/Library/Caches/OpenPresenter (nothing is installed, no password).
+# dmgbuild, which lays out the disk image's window, is installed there
+# too, the first time.
 #
 # Signing (optional): MACOS_SIGNING_IDENTITY is the certificate's name,
 # "Developer ID Application: Name (TEAMID)", from your keychain. Without
@@ -33,6 +35,7 @@ VERSION="${FULL_VERSION%%-*}"   # macOS wants 1.2.3, without "-beta.1"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DIST="$ROOT/dist"
 GSTREAMER_VERSION="${GSTREAMER_VERSION:-1.26.10}"   # the same as CI
+DMGBUILD_VERSION=1.6.7
 
 # GStreamer: the installed official framework, or the official packages
 # downloaded and unpacked (not installed) into a cache folder.
@@ -75,16 +78,38 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
 # libraries from its top or its lib folder: both are searched.
 export RUSTFLAGS="-C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreamer/lib -C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreamer"
 
-# The icon, made once for both apps.
-ICONSET="$DIST/AppIcon.iconset"
-ICON="$DIST/AppIcon.icns"
-rm -rf "$ICONSET" && mkdir -p "$ICONSET"
-for size in 16 32 128 256 512; do
-    rsvg-convert -w $size -h $size docs/assets/logo.svg -o "$ICONSET/icon_${size}x${size}.png"
-    rsvg-convert -w $((size * 2)) -h $((size * 2)) docs/assets/logo.svg -o "$ICONSET/icon_${size}x${size}@2x.png"
-done
-iconutil -c icns "$ICONSET" -o "$ICON"
-rm -rf "$ICONSET"
+# dmgbuild (ADR-0087), in its own Python environment in the cache.
+DMGBUILD="$HOME/Library/Caches/OpenPresenter/dmgbuild-$DMGBUILD_VERSION"
+if [[ ! -x "$DMGBUILD/bin/dmgbuild" ]]; then
+    echo "Installing dmgbuild $DMGBUILD_VERSION (once)..."
+    rm -rf "$DMGBUILD"
+    python3 -m venv "$DMGBUILD"
+    "$DMGBUILD/bin/pip" install --quiet --disable-pip-version-check "dmgbuild==$DMGBUILD_VERSION"
+fi
+
+# Makes an .icns icon from an SVG.
+make_icns() {
+    local svg="$1" icns="$2" iconset="$DIST/icon.iconset" size
+    rm -rf "$iconset" && mkdir -p "$iconset"
+    for size in 16 32 128 256 512; do
+        rsvg-convert -w $size -h $size "$svg" -o "$iconset/icon_${size}x${size}.png"
+        rsvg-convert -w $((size * 2)) -h $((size * 2)) "$svg" -o "$iconset/icon_${size}x${size}@2x.png"
+    done
+    iconutil -c icns "$iconset" -o "$icns"
+    rm -rf "$iconset"
+}
+
+# The pictures, made once for both apps: the app's icon, the disk image's
+# icon, and its window's background (for normal and Retina screens).
+ART="$DIST/art"
+rm -rf "$ART" && mkdir -p "$ART"
+ICON="$ART/AppIcon.icns"
+make_icns docs/assets/logo.svg "$ICON"
+make_icns packaging/macos/dmg/volume-icon.svg "$ART/VolumeIcon.icns"
+rsvg-convert -w 720 -h 440 packaging/macos/dmg/background.svg -o "$ART/background.png"
+rsvg-convert -w 1440 -h 880 packaging/macos/dmg/background.svg -o "$ART/background@2x.png"
+tiffutil -cathidpicheck "$ART/background.png" "$ART/background@2x.png" \
+    -out "$ART/background.tiff" 2>/dev/null
 
 # Signs with the certificate and the hardened runtime, which notarizing
 # requires; without a certificate, with a local signature.
@@ -157,13 +182,11 @@ build_for() {
     sign --entitlements packaging/macos/entitlements.plist "$app"
     codesign --verify --strict --verbose=2 "$app"
 
-    # The disk image people download: the app and a link to Applications.
-    local stage="$DIST/dmg"
-    rm -rf "$stage" && mkdir -p "$stage"
-    cp -R "$app" "$stage/"
-    ln -s /Applications "$stage/Applications"
-    hdiutil create -volname "OpenPresenter" -srcfolder "$stage" -ov -format UDZO "$dmg"
-    rm -rf "$stage"
+    # The disk image people download: the app and a link to Applications
+    # on the background, with its own icon (dmg/dmg-settings.py).
+    "$DMGBUILD/bin/dmgbuild" -s packaging/macos/dmg/dmg-settings.py \
+        -D app="$app" -D background="$ART/background.tiff" \
+        -D volume_icon="$ART/VolumeIcon.icns" "OpenPresenter" "$dmg"
 
     if [[ -n "${MACOS_SIGNING_IDENTITY:-}" ]]; then
         codesign --force --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$dmg"
@@ -181,4 +204,4 @@ build_for() {
 for kind in "${KINDS[@]}"; do
     build_for "$kind"
 done
-rm -f "$ICON"
+rm -rf "$ART"

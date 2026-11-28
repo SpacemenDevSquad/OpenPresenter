@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" width="720" height="440">
+  <!-- The disk image window's background (ADR-0087), 720 × 440 points.
+       The icons sit at the centers given in dmg-settings.py: the app at
+       (190, 212), Applications at (530, 212), 128 points, names in 12
+       points. Finder draws the names in black, so each sits on a white
+       pill. -->
+  <defs>
+    <!-- The logo's gradient. -->
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3B6BFF"/>
+      <stop offset="1" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="720" height="440" fill="url(#sky)"/>
+  <!-- Soft light and gentle waves, for depth. -->
+  <circle cx="110" cy="60" r="220" fill="url(#glow)"/>
+  <circle cx="640" cy="400" r="180" fill="url(#glow)" opacity="0.7"/>
+  <path d="M0 372 C 140 340, 260 400, 400 376 S 620 340, 720 362 L 720 440 L 0 440 Z"
+        fill="#FFFFFF" fill-opacity="0.07"/>
+  <path d="M0 404 C 160 384, 300 428, 460 408 S 660 386, 720 400 L 720 440 L 0 440 Z"
+        fill="#FFFFFF" fill-opacity="0.08"/>
+
+  <!-- A box around each icon. -->
+  <g fill="#FFFFFF" fill-opacity="0.12" stroke="#FFFFFF" stroke-width="3">
+    <rect x="78" y="108" width="224" height="224" rx="32"/>
+    <rect x="418" y="108" width="224" height="224" rx="32"/>
+  </g>
+
+  <!-- Behind the names. -->
+  <g fill="#FFFFFF">
+    <rect x="130" y="284" width="120" height="21" rx="10.5"/>
+    <rect x="470" y="284" width="120" height="21" rx="10.5"/>
+  </g>
+
+  <!-- The arrow: drag the app to Applications. -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M326 212 H 392"/>
+    <path d="M374 192 L 396 212 L 374 232"/>
+  </g>
+</svg>

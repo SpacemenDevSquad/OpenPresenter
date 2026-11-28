@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- The disk image's icon: a violet external drive in the macOS 26
+       style, with the logo's screen on it (ADR-0087). -->
+  <defs>
+    <!-- The body: the logo's violet, lighter at the top. -->
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A584FA"/>
+      <stop offset="0.55" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#7646EC"/>
+    </linearGradient>
+    <!-- Glass: a soft shine over the top half. -->
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <!-- The bright edge around the glass. -->
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.85"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.45"/>
+    </linearGradient>
+    <!-- The band along the bottom: frosted, faintly violet. -->
+    <linearGradient id="band" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F4F0FE"/>
+      <stop offset="1" stop-color="#D5CAF5"/>
+    </linearGradient>
+    <linearGradient id="glyphShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F1ECFF"/>
+    </linearGradient>
+    <clipPath id="shape">
+      <rect x="152" y="56" width="720" height="912" rx="72"/>
+    </clipPath>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="18"/>
+      <feOffset dy="16"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.35"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glyphDrop" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="6"/>
+      <feOffset dy="6"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.25"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <g filter="url(#drop)">
+    <g clip-path="url(#shape)">
+      <rect x="152" y="56" width="720" height="912" fill="url(#body)"/>
+      <rect x="152" y="56" width="720" height="912" fill="url(#shine)"/>
+      <!-- The band and the light. -->
+      <rect x="152" y="790" width="720" height="178" fill="url(#band)"/>
+      <rect x="152" y="790" width="720" height="3" fill="#FFFFFF" fill-opacity="0.9"/>
+      <rect x="152" y="787" width="720" height="3" fill="#5B33C9" fill-opacity="0.35"/>
+    </g>
+    <rect x="156" y="60" width="712" height="904" rx="68" fill="none"
+          stroke="url(#rim)" stroke-width="8"/>
+    <circle cx="790" cy="880" r="16" fill="#8B5CF6"/>
+    <circle cx="790" cy="876" r="6" fill="#FFFFFF" fill-opacity="0.6"/>
+  </g>
+
+  <!-- The logo's screen and stand, in white; its lines in the drive's
+       violet. Logo coordinates (docs/assets/logo.svg), five times larger. -->
+  <g filter="url(#glyphDrop)" transform="translate(302 236) scale(5) translate(-22 -28)">
+    <rect x="22" y="28" width="84" height="54" rx="7" fill="url(#glyphShade)"/>
+    <rect x="34" y="42" width="60" height="7" rx="3.5" fill="#8B5CF6"/>
+    <rect x="42" y="56" width="44" height="7" rx="3.5" fill="#8B5CF6"/>
+    <rect x="60" y="82" width="8" height="14" fill="#FFFFFF"/>
+    <rect x="42" y="94" width="44" height="7" rx="3.5" fill="#FFFFFF"/>
+  </g>
+</svg>

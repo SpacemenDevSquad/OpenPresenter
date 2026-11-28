@@ -106,3 +106,4 @@ Write an ADR when you:
 | [0084](0084-packaging-and-releases.md) | Packaging and release builds | Accepted (changed by 0085, 0086) |
 | [0085](0085-releases-built-by-hand-and-ci-on-pull-requests.md) | Releases built by hand; CI on pull requests only | Accepted (changes 0084) |
 | [0086](0086-separate-apple-silicon-and-intel-apps.md) | Separate Apple Silicon and Intel apps | Accepted (changes 0084) |
+| [0087](0087-disk-image-look.md) | How the macOS disk image looks | Accepted |
