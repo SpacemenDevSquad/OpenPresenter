@@ -13,9 +13,9 @@ Each one carries both programs, the fonts (with their licenses), and **only the 
 
 ## Publishing Releases
 
-Releases are built by hand and attached to a GitHub release. openpresenter.org reads them from there: it shows the downloads and release notes, and serves the update file installed copies check. Below, replace `1.2.0` with the version: `1.2.0` for a release, or `1.2.0-beta.1` for a pre-release (with the dot, so `beta.10` sorts after `beta.9`).
+Releases are built by hand and attached to a GitHub release. openpresenter.org reads them from there: it shows the downloads and release notes, and serves the update file installed copies check. Its download links send people (and the app's updater) straight to GitHub's copy, so installers never pass through the website; the repository has to be public for anyone who isn't signed in to GitHub with access, the app included. Below, replace `1.2.0` with the version: `1.2.0` for a release, or `1.2.0-beta.1` for a pre-release (with the dot, so `beta.10` sorts after `beta.9`).
 
-**The version you give the build scripts is the version the app reports** (in Settings, its logs, and to update checks, ADR-0093), so you never change `Cargo.toml` for a release. Use the same version for every system and for the tag.
+**The version you give the build scripts is the version the app reports** (in Settings, its logs, and to update checks, ADR-0093), so you never change `Cargo.toml` for a release. Use the same version for every system and for the tag. **Never reuse a version number**, even for tests: caches between GitHub and people (Cloudflare, browsers) may keep an older file under the same name; publish `1.2.0-beta.3` rather than rebuilding `1.2.0-beta.2`.
 
 1. **Tag it.** Merge into `main`, then `git tag v1.2.0` and `git push origin v1.2.0`.
 2. **Build the installers** from that tag, each on its own system:
@@ -83,7 +83,7 @@ openpresenter.org offers the newest **full** release; until there is one, the ne
 |---|---|---|
 | `VERSION` | The version, without the `v`, exactly as tagged and built | `1.2.0` |
 | `NOTES_URL` | The page the app's **Release Notes** button opens (openpresenter.org makes it from the release's notes on GitHub) | `https://openpresenter.org/releases/1.2.0` |
-| `DOWNLOAD_URL` | Where openpresenter.org serves that release's installers | `https://openpresenter.org/download/1.2.0` |
+| `DOWNLOAD_URL` | The release's download address on openpresenter.org, which sends people on to GitHub's copy of each installer | `https://openpresenter.org/download/1.2.0` |
 | `FILE…` | The installers. Each is recognized by the end of its name (`-macOS-AppleSilicon.dmg`, `-macOS-Intel.dmg`, `-Windows-Setup.exe`, `-Linux-x86_64.AppImage`); anything else is skipped | `OpenPresenter-1.2.0-*` |
 
 It signs each installer with your secret key, writes `latest.json` (the version, the notes page, and each installer's address, size and signature), then signs `latest.json` into `latest.json.minisig`. It changes no installer. It finds the key at `~/.minisign/openpresenter-update.key`, or wherever `OPENPRESENTER_UPDATE_KEY` says. The result looks like this:
