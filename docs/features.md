@@ -194,7 +194,7 @@ The architecture is built for this from Phase 3, but the features come later.
 | ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Logging shows their size, opens and purges the folder, and turns on detailed logs (ADR-0090) | P12 |
 | ✅ | OpenPresenter's files (`.opp`, `.opb`, `.oplib`, `.opd`) have their own icons and open in OpenPresenter when double-clicked, on macOS and Windows, and on Linux with an AppImage integration tool; a running OpenPresenter opens them itself (ADR-0095) | P12 |
 | ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0092); Update Found offers Update Now, Release Notes or Ignore, or updates install themselves when OpenPresenter quits (ADR-0094) | P12 |
-| ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list | Future |
+| ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list; the user guide and first-launch setup guide live there too. Planned in the openpresenter.org repository's `features.md` | Future |
 
 ---
 

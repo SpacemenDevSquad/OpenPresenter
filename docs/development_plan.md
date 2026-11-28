@@ -548,6 +548,8 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - **Releases built by hand** (ADR-0085): the repository stays private until OpenPresenter is finished, so to save Actions minutes the owner builds the three installers with the `packaging/` scripts and attaches them to GitHub releases; the README explains how anyone can build them. CI runs only on pull requests, and not for documentation-only ones.
 - Extensive testing by users.
 
+**Moved out by the owner:** the release pipeline in CI (releases are built by hand, ADR-0085), and the user guide and first-launch setup, which become guides on openpresenter.org (the website repository's `features.md`), not part of this phase.
+
 **Built** (being tried by the owner):
 - Settings → Credits (ADR-0083).
 - Packaging scripts (ADR-0084, ADR-0085, `packaging/README.md`): the `.dmg`, the setup `.exe` and the AppImage, each with only the GStreamer plugins OpenPresenter uses; built by hand, with instructions in the README. Separate Apple Silicon and Intel apps (ADR-0086), a styled disk image (ADR-0087, ADR-0088), macOS 10.15 on Intel (ADR-0089), and the AppImage built in Docker from any computer.
@@ -559,11 +561,9 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 **In scope**
 - Packaging: signed + notarized macOS apps (Apple Silicon and Intel), Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021). The macOS app says why it uses the camera, microphone and screen recording (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, screen capture), for Live Input and its previews (ADR-0073, ADR-0076, ADR-0079)
 - The app's name and logo everywhere: the macOS menu bar says "OpenPresenter" (not the program's file name) and the Dock, the window and the Windows/Linux taskbar show `logo.svg` (deferred here from Phase 5 by the owner: it comes with the app bundle)
-- Release pipeline in CI
-- Local crash logs; first-launch setup (library folder, displays)
+- Local crash logs
 - File icons and opening OpenPresenter's own files from the system (added by the owner, ADR-0095)
 - Updates (moved here from Future by the owner): opt-in checks for a newer version, signed by the developer, then downloading and installing it (ADR-0092)
-- User guide basics
 - A real Sunday service run on OpenPresenter
 - **A clean database for 1.0** (the owner's decision): delete every database upgrade step written during the pre-releases (`crates/database`, `migrate` and the `upgrade_to_version_*` steps and their tests) and make the current schema **version 1**, created in one step. Databases from the alpha pre-releases aren't upgraded: they may be refused or have their data wiped, which is fine before 1.0. From 1.0 on, every schema change gets an upgrade step that keeps the user's data.
 - **Clean file formats and protocol for 1.0** (the owner's decision), for the same reason: less code to ship. `.opp`, `.opd` and `.oplib` files go back to **format version 1**, and the protocol between the two apps to **version 1**. Remove the old-version fixtures and anything kept only for pre-release versions, and write a new set of version-1 fixtures. Files saved by the alpha pre-releases won't open in 1.0, which is fine. From 1.0 on, files saved by any released version keep opening.
