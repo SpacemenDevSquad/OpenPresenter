@@ -88,6 +88,8 @@ pub struct Controller {
     trial: Option<(String, std::time::Instant)>,
     /// Updates the trial countdown while a display is on trial.
     trial_timer: slint::Timer,
+    /// Updates found, ignored, downloading or ready this session (ADR-0094).
+    update_state: updates::UpdateState,
 
     /// The items the slide grid shows: the presentation's, or an opened
     /// library deck's.
@@ -201,6 +203,7 @@ impl Controller {
             slide_models: Vec::new(),
             trial: None,
             trial_timer: slint::Timer::default(),
+            update_state: updates::UpdateState::default(),
             shown_items: Vec::new(),
             database: database::default_path()
                 .and_then(|path| database::Database::open(&path))

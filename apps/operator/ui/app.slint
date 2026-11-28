@@ -160,6 +160,19 @@ export component AppWindow inherits Window {
     callback update-settings-shown();
     callback set-check-updates(bool);
     callback check-for-updates();
+    // Updates installed on their own when OpenPresenter quits (ADR-0094),
+    // and the update pop-up: mode 0 found (Update Now, Release Notes,
+    // Ignore), 1 working, 2 updated (Release Notes, OK), 3 failed (OK).
+    // Answers: 0 Update Now, 1 Release Notes, 2 Ignore or OK.
+    in-out property <bool> auto-install-updates;
+    callback set-auto-install-updates(bool);
+    in property <bool> update-dialog-open;
+    in property <int> update-dialog-mode;
+    in property <string> update-dialog-title;
+    in property <string> update-dialog-text;
+    in property <bool> update-dialog-can-install;
+    in property <bool> update-dialog-has-notes;
+    callback update-dialog-answer(int);
     // File → Export → OpenPresenter Bundle (ADR-0052).
     callback file-export-bundle();
     callback file-import-bundle();
@@ -652,6 +665,7 @@ export component AppWindow inherits Window {
             if (root.current-tab != 0 || root.add-dialog-open || root.trial-display != ""
                 || root.category-dialog-open || root.conflict-dialog-open
                 || root.confirm-dialog-open || root.name-dialog-open || root.divider-dialog-open
+                || root.update-dialog-open
                 || root.label-dialog-open || root.theme-dialog-open || root.importing-open) {
                 return reject;
             }
@@ -2018,6 +2032,16 @@ export component AppWindow inherits Window {
                                 color: Theme.muted-text;
                                 wrap: word-wrap;
                             }
+                            CheckBox {
+                                text: "Automatically install updates";
+                                checked <=> root.auto-install-updates;
+                                toggled => { root.set-auto-install-updates(self.checked); }
+                            }
+                            Text {
+                                text: "Updates download in the background and install when you quit OpenPresenter, never during a service.";
+                                color: Theme.muted-text;
+                                wrap: word-wrap;
+                            }
                             Text {
                                 text: root.update-status;
                                 color: Theme.text;
@@ -2329,6 +2353,34 @@ export component AppWindow inherits Window {
                     text: "Overwrite";
                     primary: true;
                     clicked => { root.conflict-answer(0); }
+                }
+            }
+        }
+
+        // ----- an update (ADR-0094) -----
+        if root.update-dialog-open: Dialog {
+            DialogTitle { text: root.update-dialog-title; }
+            DialogText { text: root.update-dialog-text; }
+            if root.update-dialog-mode != 1: HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                if root.update-dialog-mode == 0 && root.update-dialog-can-install: ThemeButton {
+                    text: "Update Now";
+                    primary: true;
+                    clicked => { root.update-dialog-answer(0); }
+                }
+                if root.update-dialog-has-notes: ThemeButton {
+                    text: "Release Notes";
+                    clicked => { root.update-dialog-answer(1); }
+                }
+                if root.update-dialog-mode == 0: ThemeButton {
+                    text: "Ignore";
+                    clicked => { root.update-dialog-answer(2); }
+                }
+                if root.update-dialog-mode >= 2: ThemeButton {
+                    text: "OK";
+                    primary: true;
+                    clicked => { root.update-dialog-answer(2); }
                 }
             }
         }

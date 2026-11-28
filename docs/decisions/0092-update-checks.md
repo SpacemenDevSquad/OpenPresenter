@@ -1,6 +1,6 @@
 # 0092 — Update checks, signed by the developer
 
-- **Status:** Accepted (groundwork: checking; downloading and installing come next)
+- **Status:** Accepted; downloading and installing are ADR-0094
 - **Date:** 2026-11-27
 - **Phase:** 12 (moved from Future by the owner)
 

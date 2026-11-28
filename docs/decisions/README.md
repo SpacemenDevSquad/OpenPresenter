@@ -111,5 +111,6 @@ Write an ADR when you:
 | [0089](0089-macos-10-15-minimum.md) | macOS 10.15 is the oldest supported | Accepted (changes 0001) |
 | [0090](0090-log-files-and-crash-logs.md) | Log files and crash logs | Accepted |
 | [0091](0091-version-1-formats.md) | Version 1 of the database, files and protocol | Accepted |
-| [0092](0092-update-checks.md) | Update checks, signed by the developer | Accepted (groundwork) |
+| [0092](0092-update-checks.md) | Update checks, signed by the developer | Accepted (installing: 0094) |
 | [0093](0093-version-from-the-build.md) | The app's version comes from the build | Accepted |
+| [0094](0094-installing-updates.md) | Installing updates | Accepted |

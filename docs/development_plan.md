@@ -553,7 +553,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - Packaging scripts (ADR-0084, ADR-0085, `packaging/README.md`): the `.dmg`, the setup `.exe` and the AppImage, each with only the GStreamer plugins OpenPresenter uses; built by hand, with instructions in the README. Separate Apple Silicon and Intel apps (ADR-0086), a styled disk image (ADR-0087, ADR-0088), macOS 10.15 on Intel (ADR-0089), and the AppImage built in Docker from any computer.
 - Log files and local crash logs, with Settings → Configuration → Logging (ADR-0090).
 - The database, files and protocol at version 1 (ADR-0091).
-- Update checks (groundwork, ADR-0092): Settings → Updates, signed `latest.json`, `packaging/make-update.py`.
+- Updates (ADR-0092, ADR-0094): Settings → Updates, signed `latest.json` and installers, `packaging/make-update.py`; Update Found with Update Now, or automatic installs at quit. Installing is tried on macOS; Windows and Linux still need trying.
 
 **In scope**
 - Packaging: signed + notarized macOS apps (Apple Silicon and Intel), Windows installer, Linux package (AppImage or Flatpak), with GStreamer bundled, and the shared `fonts` folder where both programs find it (ADR-0021). The macOS app says why it uses the camera, microphone and screen recording (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, screen capture), for Live Input and its previews (ADR-0073, ADR-0076, ADR-0079)

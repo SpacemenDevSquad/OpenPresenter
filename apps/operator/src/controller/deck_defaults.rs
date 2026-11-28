@@ -171,7 +171,8 @@ impl Controller {
         );
     }
 
-    fn save_setting(&self, key: &str, value: &str) {
+    /// Saves a setting, logging a failure.
+    pub(super) fn save_setting(&self, key: &str, value: &str) {
         if let Some(database) = self.database()
             && let Err(error) = database.set_setting(key, value)
         {
