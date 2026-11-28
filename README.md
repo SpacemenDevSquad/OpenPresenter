@@ -66,8 +66,10 @@ To build the installers for macOS, Windows and Linux yourself, see [`packaging/R
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo deny check        # needs: cargo install cargo-deny
+cargo deny check
 ```
+
+`cargo deny` is installed with `cargo install cargo-deny`.
 
 ## Verifying a download
 

@@ -8,10 +8,12 @@ Thanks for helping! OpenPresenter is built carefully, one step at a time.
 
 ## Quick start
 
+Build everything, run the tests, format the code, and lint it, before committing:
+
 ```sh
-cargo build            # build everything
-cargo test --workspace # run the tests
-cargo fmt              # format before committing
+cargo build
+cargo test --workspace
+cargo fmt
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 

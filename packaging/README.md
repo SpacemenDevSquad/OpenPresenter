@@ -85,8 +85,10 @@ Releases are built by hand and attached to a GitHub release. openpresenter.org r
    ```sh
    cd dist
    shasum -a 256 OpenPresenter-1.2.0-* > SHA256SUMS.txt
-   shasum -a 256 -c SHA256SUMS.txt    # each file: OK
+   shasum -a 256 -c SHA256SUMS.txt
    ```
+
+   The last command should say `OK` for each installer.
 4. **Make the update file**, still in `dist/` (what it does is under *Updates* below):
 
    ```sh
