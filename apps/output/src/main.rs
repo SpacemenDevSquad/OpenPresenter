@@ -52,6 +52,14 @@ use std::process::ExitCode;
 use std::time::Instant;
 use winit::event_loop::EventLoop;
 
+/// The version this build reports: the one the packaging scripts built
+/// it as (`OPENPRESENTER_VERSION`, ADR-0093), or `Cargo.toml`'s for a plain
+/// `cargo build`.
+pub(crate) const VERSION: &str = match option_env!("OPENPRESENTER_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 fn main() -> ExitCode {
     let launched = Instant::now();
     let action = match cli::parse(std::env::args_os().skip(1)) {
@@ -68,7 +76,7 @@ fn main() -> ExitCode {
             Ok(())
         }
         cli::Action::Version => {
-            println!("openpresenter-output {}", env!("CARGO_PKG_VERSION"));
+            println!("openpresenter-output {VERSION}");
             Ok(())
         }
         cli::Action::ListDisplays => list_displays(),
@@ -99,7 +107,12 @@ fn serve(debug: bool, launched: Instant) -> anyhow::Result<()> {
     // own crates to debug level; other crates (winit, wgpu) stay at
     // warnings, since their debug output is huge. Kept until serving ends,
     // when dropping it notes a normal end.
-    let mut logging = logs::start("output", debug, &[env!("CARGO_CRATE_NAME"), "slide_render"]);
+    let mut logging = logs::start(
+        "output",
+        VERSION,
+        debug,
+        &[env!("CARGO_CRATE_NAME"), "slide_render"],
+    );
 
     let server = match ipc::Server::listen(&ipc::SocketName::for_current_user()) {
         Ok(server) => server,

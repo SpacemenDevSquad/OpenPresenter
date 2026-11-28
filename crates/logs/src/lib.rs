@@ -77,6 +77,7 @@ pub fn folder() -> Option<PathBuf> {
 #[derive(Debug)]
 pub struct Logging {
     program: &'static str,
+    version: &'static str,
     folder: Option<PathBuf>,
     file: Option<PathBuf>,
     running: Option<PathBuf>,
@@ -100,7 +101,7 @@ impl Logging {
             return;
         };
         let marker = folder.join(format!("{}{RUNNING_SUFFIX}", self.program));
-        note_unexpected_end(&folder, self.program, &marker);
+        note_unexpected_end(&folder, self.program, self.version, &marker);
         let log_name = self
             .file
             .as_deref()
@@ -123,7 +124,8 @@ impl Drop for Logging {
     }
 }
 
-/// Starts logging for `program` (`"operator"` or `"output"`): to the
+/// Starts logging for `program` (`"operator"` or `"output"`, version
+/// `version`, which log and crash files name): to the
 /// terminal and to this launch's log file. Messages from `own_targets` (the
 /// program's crates) are kept from info level up, or debug with `debug`;
 /// other libraries' from warnings up, since their detail is huge. Older
@@ -132,7 +134,12 @@ impl Drop for Logging {
 ///
 /// Logging to the file is skipped (with a warning) if the folder can't be
 /// written; the program runs either way.
-pub fn start(program: &'static str, debug: bool, own_targets: &[&'static str]) -> Logging {
+pub fn start(
+    program: &'static str,
+    version: &'static str,
+    debug: bool,
+    own_targets: &[&'static str],
+) -> Logging {
     use tracing_subscriber::filter::Targets;
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::util::SubscriberInitExt;
@@ -195,10 +202,12 @@ pub fn start(program: &'static str, debug: bool, own_targets: &[&'static str]) -
         tracing::warn!("{problem}; logging to the terminal only");
     }
     if let Some(folder) = &folder {
-        install_panic_hook(program, folder.clone(), file_path.clone());
+        install_panic_hook(program, version, folder.clone(), file_path.clone());
     }
+    tracing::info!("OpenPresenter {program} {version}");
     Logging {
         program,
+        version,
         folder,
         file: file_path,
         running: None,
@@ -237,7 +246,7 @@ pub fn purge() -> std::io::Result<usize> {
     let Some(folder) = folder() else {
         return Ok(0);
     };
-    let own = CRASH_PLACE.get().and_then(|(_, _, log)| log.as_deref());
+    let own = CRASH_PLACE.get().and_then(|(_, _, _, log)| log.as_deref());
     let in_use_output = newest(&folder, &format!("_output{LOG_SUFFIX}"));
     purge_in(&folder, &[own, in_use_output.as_deref()])
 }
@@ -344,7 +353,7 @@ fn purge_in(folder: &Path, keep: &[Option<&Path>]) -> std::io::Result<usize> {
 
 /// If `marker` from a previous run is still there, that run didn't end
 /// normally. Writes a crash file for it unless a panic did already.
-fn note_unexpected_end(folder: &Path, program: &str, marker: &Path) {
+fn note_unexpected_end(folder: &Path, program: &str, version: &str, marker: &Path) {
     let Ok(log_name) = fs::read_to_string(marker) else {
         return;
     };
@@ -373,7 +382,6 @@ fn note_unexpected_end(folder: &Path, program: &str, marker: &Path) {
          Noticed: {now}\n\
          Log: {log_name}\n\n\
          The end of its log:\n{tail}",
-        version = env!("CARGO_PKG_VERSION"),
         now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S"),
     );
     write_crash_file(folder, program, &report);
@@ -400,17 +408,23 @@ fn write_crash_file(folder: &Path, program: &str, report: &str) -> Option<PathBu
 
 /// Where a panic's crash file goes, and this launch's log: set once, by
 /// [`start`].
-static CRASH_PLACE: OnceLock<(&'static str, PathBuf, Option<PathBuf>)> = OnceLock::new();
+static CRASH_PLACE: OnceLock<(&'static str, &'static str, PathBuf, Option<PathBuf>)> =
+    OnceLock::new();
 
 /// On a panic: a crash file with what happened, where, and the call stack;
 /// then Rust's usual message on the terminal.
-fn install_panic_hook(program: &'static str, folder: PathBuf, log: Option<PathBuf>) {
-    if CRASH_PLACE.set((program, folder, log)).is_err() {
+fn install_panic_hook(
+    program: &'static str,
+    version: &'static str,
+    folder: PathBuf,
+    log: Option<PathBuf>,
+) {
+    if CRASH_PLACE.set((program, version, folder, log)).is_err() {
         return;
     }
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        if let Some((program, folder, log)) = CRASH_PLACE.get() {
+        if let Some((program, version, folder, log)) = CRASH_PLACE.get() {
             let message = info
                 .payload()
                 .downcast_ref::<&str>()
@@ -435,7 +449,6 @@ fn install_panic_hook(program: &'static str, folder: PathBuf, log: Option<PathBu
                  Where: {place}\n\
                  Log: {log}\n\n\
                  Call stack:\n{stack}\n",
-                version = env!("CARGO_PKG_VERSION"),
                 now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S"),
                 os = std::env::consts::OS,
                 arch = std::env::consts::ARCH,
@@ -520,11 +533,12 @@ mod tests {
             "operator.running",
             "2026-11-27_10-00-00_operator.log",
         );
-        note_unexpected_end(&folder, "operator", &marker);
+        note_unexpected_end(&folder, "operator", "1.2.0", &marker);
         let crashes = crashes_in(&folder, None);
         assert_eq!(crashes.len(), 1);
         let report = fs::read_to_string(folder.join(&crashes[0])).expect("readable");
         assert!(report.contains("ended without closing normally"));
+        assert!(report.contains("operator 1.2.0"), "names the version");
         assert!(report.contains("line 50"));
         assert!(report.contains("line 11"));
         assert!(!report.contains("line 10\n"), "only the last 40 lines");
@@ -537,7 +551,7 @@ mod tests {
         let marker = folder.join("output.running");
         touch(&folder, "output.running", "");
         touch(&folder, "2026-11-27_10-00-00_output_crash.txt", "panicked");
-        note_unexpected_end(&folder, "output", &marker);
+        note_unexpected_end(&folder, "output", "1.2.0", &marker);
         assert_eq!(crashes_in(&folder, None).len(), 1);
         let _ = fs::remove_dir_all(&folder);
     }
@@ -545,7 +559,12 @@ mod tests {
     #[test]
     fn a_normal_end_leaves_nothing_to_report() {
         let folder = test_folder("normal");
-        note_unexpected_end(&folder, "operator", &folder.join("operator.running"));
+        note_unexpected_end(
+            &folder,
+            "operator",
+            "1.2.0",
+            &folder.join("operator.running"),
+        );
         assert!(crashes_in(&folder, None).is_empty());
         let _ = fs::remove_dir_all(&folder);
     }

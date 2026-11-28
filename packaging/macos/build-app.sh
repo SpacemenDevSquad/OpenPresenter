@@ -30,6 +30,13 @@
 set -euo pipefail
 
 FULL_VERSION="${1:?usage: build-app.sh VERSION [apple-silicon|intel]}"
+# The app reports this version (ADR-0093): 1.2.3, or 1.2.3-beta.1 for a
+# pre-release (dots between the parts, so beta.10 sorts after beta.9).
+if [[ ! "$FULL_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+    echo "\"$FULL_VERSION\" isn't a version like 1.2.3 or 1.2.3-beta.1" >&2
+    exit 1
+fi
+export OPENPRESENTER_VERSION="$FULL_VERSION"
 KINDS=("${2:-apple-silicon}")
 [[ $# -lt 2 ]] && KINDS=(apple-silicon intel)
 VERSION="${FULL_VERSION%%-*}"   # macOS wants 1.2.3, without "-beta.1"

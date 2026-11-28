@@ -113,7 +113,7 @@ pub fn platform() -> String {
 }
 
 /// Asks openpresenter.org whether a version newer than `current` (this
-/// build's, `CARGO_PKG_VERSION`) is out. Blocking: up to 20 seconds.
+/// build's version) is out. Blocking: up to 20 seconds.
 pub fn check(current: &str) -> Result<Check, UpdateError> {
     let key = public_key(PUBLIC_KEY)?;
     let agent = agent();

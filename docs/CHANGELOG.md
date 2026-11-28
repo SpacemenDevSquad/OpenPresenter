@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The Intel Mac app runs on **macOS 10.15 Catalina** and later; the Apple Silicon app on macOS 11 and later (ADR-0089).
 - CI runs only on pull requests, and not when one changes only documentation (ADR-0085).
 - The output engine writes its own log, in the logs folder, instead of `openpresenter-output.log` in the temporary folder.
+- The app reports the version its installer was built as, given to the packaging scripts, rather than `Cargo.toml`'s (ADR-0093). `packaging/README.md` is reorganized: publishing releases, updates, then building and signing for each system.
 
 ## [0.11.0] — 2026-11-27 — Phase 11: Macros (pre-release)
 

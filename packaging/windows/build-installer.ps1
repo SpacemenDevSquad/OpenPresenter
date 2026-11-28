@@ -9,6 +9,13 @@
 param([Parameter(Mandatory = $true)][string]$Version)
 $ErrorActionPreference = "Stop"
 
+# The app reports this version (ADR-0093): 1.2.3, or 1.2.3-beta.1 for a
+# pre-release (dots between the parts, so beta.10 sorts after beta.9).
+if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$') {
+    throw "`"$Version`" isn't a version like 1.2.3 or 1.2.3-beta.1"
+}
+$env:OPENPRESENTER_VERSION = $Version
+
 $root = Resolve-Path "$PSScriptRoot\..\.."
 Set-Location $root
 $gst = @("C:\Program Files\gstreamer\1.0\msvc_x86_64", "C:\gstreamer\1.0\msvc_x86_64") |

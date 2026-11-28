@@ -13,6 +13,13 @@
 set -euo pipefail
 
 VERSION="${1:?usage: build-appimage.sh VERSION}"
+# The app reports this version (ADR-0093): 1.2.3, or 1.2.3-beta.1 for a
+# pre-release (dots between the parts, so beta.10 sorts after beta.9).
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+    echo "\"$VERSION\" isn't a version like 1.2.3 or 1.2.3-beta.1" >&2
+    exit 1
+fi
+export OPENPRESENTER_VERSION="$VERSION"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DIST="$ROOT/dist"
 APPDIR="$DIST/AppDir"

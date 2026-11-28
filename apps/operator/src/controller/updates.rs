@@ -28,9 +28,7 @@ impl Controller {
         if let Some(ui) = self.ui.upgrade() {
             ui.set_check_updates(self.checks_on_their_own());
             if ui.get_update_status().is_empty() {
-                ui.set_update_status(
-                    format!("This is OpenPresenter {}.", env!("CARGO_PKG_VERSION")).into(),
-                );
+                ui.set_update_status(format!("This is OpenPresenter {}.", crate::VERSION).into());
             }
         }
     }
@@ -84,7 +82,7 @@ impl Controller {
         let spawned = std::thread::Builder::new()
             .name("update-check".into())
             .spawn(|| {
-                let found = updates::check(env!("CARGO_PKG_VERSION"));
+                let found = updates::check(crate::VERSION);
                 let _ = slint::invoke_from_event_loop(move || {
                     crate::with_controller(|controller| controller.update_checked(found));
                 });
@@ -103,7 +101,7 @@ impl Controller {
         ui.set_update_checking(false);
         let (status, notes) = match found {
             Ok(updates::Check::UpToDate) => (
-                format!("OpenPresenter {} is up to date.", env!("CARGO_PKG_VERSION")),
+                format!("OpenPresenter {} is up to date.", crate::VERSION),
                 String::new(),
             ),
             Ok(updates::Check::Available {

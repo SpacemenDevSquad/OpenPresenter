@@ -71,6 +71,14 @@ OPTIONS:
     -V, --version Print the version and exit
 ";
 
+/// The version this build reports: the one the packaging scripts built
+/// it as (`OPENPRESENTER_VERSION`, ADR-0093), or `Cargo.toml`'s for a plain
+/// `cargo build`.
+pub(crate) const VERSION: &str = match option_env!("OPENPRESENTER_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 thread_local! {
     /// The controller lives on the UI thread. Messages from other threads
     /// reach it through `slint::invoke_from_event_loop`, which runs code on
@@ -111,7 +119,7 @@ fn main() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             Some("-V" | "--version") => {
-                println!("openpresenter {}", env!("CARGO_PKG_VERSION"));
+                println!("openpresenter {VERSION}");
                 return ExitCode::SUCCESS;
             }
             Some("--debug") => debug = true,
@@ -134,7 +142,7 @@ fn main() -> ExitCode {
     let debug = debug || controller::logging::detailed_chosen();
     // To the terminal and this launch's log file; kept until the end, when
     // dropping it notes a normal end.
-    let mut logging = logs::start("operator", debug, &[env!("CARGO_CRATE_NAME")]);
+    let mut logging = logs::start("operator", VERSION, debug, &[env!("CARGO_CRATE_NAME")]);
     logging.mark_running();
     match set_aside {
         Ok(Some(aside)) => tracing::warn!(
