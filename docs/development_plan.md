@@ -569,7 +569,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - **Clean file formats and protocol for 1.0** (the owner's decision), for the same reason: less code to ship. `.opp`, `.opd` and `.oplib` files go back to **format version 1**, and the protocol between the two apps to **version 1**. Remove the old-version fixtures and anything kept only for pre-release versions, and write a new set of version-1 fixtures. Files saved by the alpha pre-releases won't open in 1.0, which is fine. From 1.0 on, files saved by any released version keep opening.
 
 **Done when**
-- [ ] Public release testing done (see **Releases and testing**): every supported platform by hand, all budgets met on the reference hardware, and the church iMac Pro with its real projector
+- [ ] Public release testing done (see **Releases and testing**, and the checklist in [`user_testing.md`](user_testing.md)): every supported platform by hand, all budgets met on the reference hardware, and the church iMac Pro with its real projector
 - [x] The database starts again at schema version 1, with no pre-release upgrade steps left *(ADR-0091; a pre-release database is renamed aside at startup)*
 - [x] `.opp`/`.opd`/`.oplib` files and the protocol start again at version 1, with only version-1 fixtures *(ADR-0091)*
 - [ ] A volunteer installs and runs a service with no developer help
