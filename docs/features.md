@@ -191,6 +191,7 @@ The architecture is built for this from Phase 3, but the features come later.
 | ✅ | Builds for macOS (Apple Silicon + Intel), Windows and Linux in CI | P0 |
 | 🚧 | Signed and notarized macOS app; Windows installer; Linux package: built by hand with the scripts in `packaging/` (ADR-0084, ADR-0085) | P12 |
 | ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Logging shows their size, opens and purges the folder, and turns on detailed logs (ADR-0090) | P12 |
+| ✅ | OpenPresenter's files (`.opp`, `.opb`, `.oplib`, `.opd`) have their own icons and open in OpenPresenter when double-clicked, on macOS and Windows, and on Linux with an AppImage integration tool; a running OpenPresenter opens them itself (ADR-0095) | P12 |
 | ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0092); Update Found offers Update Now, Release Notes or Ignore, or updates install themselves when OpenPresenter quits (ADR-0094) | P12 |
 | ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list | Future |
 

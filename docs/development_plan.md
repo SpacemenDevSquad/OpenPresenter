@@ -553,6 +553,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - Packaging scripts (ADR-0084, ADR-0085, `packaging/README.md`): the `.dmg`, the setup `.exe` and the AppImage, each with only the GStreamer plugins OpenPresenter uses; built by hand, with instructions in the README. Separate Apple Silicon and Intel apps (ADR-0086), a styled disk image (ADR-0087, ADR-0088), macOS 10.15 on Intel (ADR-0089), and the AppImage built in Docker from any computer.
 - Log files and local crash logs, with Settings → Configuration → Logging (ADR-0090).
 - The database, files and protocol at version 1 (ADR-0091).
+- File icons for `.opp`, `.opb`, `.oplib` and `.opd`, and opening them by double-clicking (ADR-0095). Tried in code on macOS; Windows and Linux still need trying.
 - Updates (ADR-0092, ADR-0094): Settings → Updates, signed `latest.json` and installers, `packaging/make-update.py`; Update Found with Update Now, or automatic installs at quit. Installing is tried on macOS; Windows and Linux still need trying.
 
 **In scope**
@@ -560,6 +561,7 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - The app's name and logo everywhere: the macOS menu bar says "OpenPresenter" (not the program's file name) and the Dock, the window and the Windows/Linux taskbar show `logo.svg` (deferred here from Phase 5 by the owner: it comes with the app bundle)
 - Release pipeline in CI
 - Local crash logs; first-launch setup (library folder, displays)
+- File icons and opening OpenPresenter's own files from the system (added by the owner, ADR-0095)
 - Updates (moved here from Future by the owner): opt-in checks for a newer version, signed by the developer, then downloading and installing it (ADR-0092)
 - User guide basics
 - A real Sunday service run on OpenPresenter

@@ -31,6 +31,8 @@ enum Dropped {
     Folder,
     Text,
     Deck,
+    /// A library file, imported into the library (ADR-0095).
+    Library,
     Picture,
     PowerPoint,
     Video,
@@ -61,6 +63,8 @@ fn kind_of(path: &Path) -> Dropped {
         Dropped::Text
     } else if extension(presentation_file::DECK_EXTENSION) {
         Dropped::Deck
+    } else if extension(presentation_file::LIBRARY_EXTENSION) {
+        Dropped::Library
     } else if media::EXTENSIONS.iter().any(|picture| extension(picture)) {
         Dropped::Picture
     } else if import_pptx::EXTENSIONS.iter().any(|kind| extension(kind)) {
@@ -105,12 +109,14 @@ impl Controller {
         let mut sounds = Vec::new();
         let mut to_open: Vec<(PathBuf, Dropped)> = Vec::new();
         let mut others = Vec::new();
+        let mut libraries = Vec::new();
         for path in paths {
             match kind_of(&path) {
                 Dropped::Song => songs.push(path),
                 Dropped::Folder => songs.extend(import_propresenter::find_songs(&path)),
                 Dropped::Text => texts.push(path),
                 Dropped::Deck => decks.push(path),
+                Dropped::Library => libraries.push(path),
                 Dropped::Picture => pictures.push(path),
                 Dropped::PowerPoint => powerpoints.push(path),
                 Dropped::Video => videos.push(path),
@@ -144,6 +150,9 @@ impl Controller {
         }
         if !decks.is_empty() {
             self.import_deck_files(decks);
+        }
+        for library in libraries {
+            self.import_library_file(&library);
         }
         // On the Show tab, pictures, videos and sounds go into the slide
         // they were dropped on (ADR-0057).
@@ -204,6 +213,24 @@ impl Controller {
             show_error("Unsupported file type", "");
         }
     }
+
+    /// Files opened from the system (double-clicked, the Dock, Open With,
+    /// or named when starting OpenPresenter, ADR-0095): handled as if
+    /// dropped on the window. A playlist opened before the output engine
+    /// has connected opens once it has, instead of the last playlist.
+    pub fn open_files(&mut self, mut paths: Vec<PathBuf>) {
+        if !self.connected_before
+            && let Some(first) = paths
+                .iter()
+                .position(|path| kind_of(path) == Dropped::Presentation)
+        {
+            self.file_to_open = Some(paths.remove(first));
+        }
+        if !paths.is_empty() {
+            tracing::info!(files = paths.len(), "opening files from the system");
+            self.files_dropped(paths, None);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -224,6 +251,7 @@ mod tests {
         assert_eq!(kind_of(Path::new("Intro.MOV")), Dropped::Video);
         assert_eq!(kind_of(Path::new("lyrics.txt")), Dropped::Text);
         assert_eq!(kind_of(Path::new("Amazing Grace.opd")), Dropped::Deck);
+        assert_eq!(kind_of(Path::new("Church.OPLIB")), Dropped::Library);
         assert_eq!(kind_of(Path::new("photo.jpg")), Dropped::Picture);
         assert_eq!(kind_of(Path::new("logo.SVG")), Dropped::Picture);
         assert_eq!(kind_of(Path::new("notes.docx")), Dropped::Other);

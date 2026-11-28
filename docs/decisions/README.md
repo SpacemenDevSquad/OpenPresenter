@@ -114,3 +114,4 @@ Write an ADR when you:
 | [0092](0092-update-checks.md) | Update checks, signed by the developer | Accepted (installing: 0094) |
 | [0093](0093-version-from-the-build.md) | The app's version comes from the build | Accepted |
 | [0094](0094-installing-updates.md) | Installing updates | Accepted |
+| [0095](0095-file-types-and-icons.md) | OpenPresenter's file types: icons, and opening them from the system | Accepted |

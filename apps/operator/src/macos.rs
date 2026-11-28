@@ -1,5 +1,5 @@
 //! macOS: making the menu bar's **Window** menu a real macOS Window menu
-//! (ADR-0014).
+//! (ADR-0014), and receiving files opened from Finder (ADR-0095).
 //!
 //! Slint builds the menu bar, but doesn't tell macOS which menu is the
 //! Window menu. Once told, macOS fills it the way Finder's is: Fill,
@@ -74,4 +74,74 @@ pub fn register_window_menu() -> bool {
     }
     tracing::debug!("registered the Window menu with macOS");
     true
+}
+
+// ---------------------------------------------------------------------------
+// Files opened from Finder (ADR-0095)
+// ---------------------------------------------------------------------------
+
+use objc2::runtime::ProtocolObject;
+use objc2::{ClassType, DeclaredClass, declare_class, msg_send_id, mutability};
+use objc2_app_kit::NSApplicationDelegate;
+use objc2_foundation::{NSArray, NSObject, NSObjectProtocol, NSURL};
+
+declare_class!(
+    /// The application delegate: macOS tells it about files double-clicked
+    /// in Finder or dropped on the Dock icon, at launch or while running.
+    /// winit installs no delegate of its own, and leaves this to apps.
+    struct OpenFilesDelegate;
+
+    // SAFETY: NSObject has no rules for subclasses beyond these; the class
+    // is used on the main thread only, and its name is unique to us.
+    unsafe impl ClassType for OpenFilesDelegate {
+        type Super = NSObject;
+        type Mutability = mutability::MainThreadOnly;
+        const NAME: &'static str = "OpenPresenterAppDelegate";
+    }
+
+    impl DeclaredClass for OpenFilesDelegate {}
+
+    // SAFETY: NSObjectProtocol has no requirements.
+    unsafe impl NSObjectProtocol for OpenFilesDelegate {}
+
+    // SAFETY: the one method matches `application:openURLs:`'s signature.
+    unsafe impl NSApplicationDelegate for OpenFilesDelegate {
+        #[method(application:openURLs:)]
+        fn application_open_urls(&self, _application: &NSApplication, urls: &NSArray<NSURL>) {
+            let paths = urls
+                .iter()
+                // SAFETY: a plain getter on a URL macOS handed us.
+                .filter(|url| unsafe { url.isFileURL() })
+                // SAFETY: as above.
+                .filter_map(|url| unsafe { url.path() })
+                .map(|path| std::path::PathBuf::from(path.to_string()))
+                .collect();
+            crate::opened_files::arrived(paths);
+        }
+    }
+);
+
+thread_local! {
+    /// NSApplication holds its delegate weakly: this keeps ours alive.
+    static DELEGATE: std::cell::OnceCell<Retained<OpenFilesDelegate>> =
+        const { std::cell::OnceCell::new() };
+}
+
+/// Listens for files opened from Finder. Call once the event loop exists
+/// (after the first window is made) and before it runs, so a file that
+/// launched OpenPresenter arrives too.
+pub fn receive_opened_files() {
+    let Some(main_thread) = MainThreadMarker::new() else {
+        tracing::warn!("files opened from Finder can only be received on the main thread");
+        return;
+    };
+    // SAFETY: `init` on a freshly allocated NSObject subclass with no
+    // instance variables of its own.
+    let delegate: Retained<OpenFilesDelegate> =
+        unsafe { msg_send_id![super(main_thread.alloc().set_ivars(())), init] };
+    let app = NSApplication::sharedApplication(main_thread);
+    app.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+    DELEGATE.with(|cell| {
+        let _ = cell.set(delegate);
+    });
 }

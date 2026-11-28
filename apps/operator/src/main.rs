@@ -26,8 +26,10 @@ mod controller;
 mod credits;
 mod drops;
 mod hotkeys;
+mod instance;
 #[cfg(target_os = "macos")]
 mod macos;
+mod opened_files;
 mod previews;
 
 /// The UI generated from `ui/app.slint` at build time.
@@ -63,7 +65,10 @@ const USAGE: &str = "\
 OpenPresenter
 
 USAGE:
-    openpresenter [--debug] [PRESENTATION.opp]
+    openpresenter [--debug] [FILE...]
+
+    FILE is a playlist (.opp, .opb), deck (.opd) or library (.oplib) to
+    open. If OpenPresenter is already running, it opens them instead.
 
 OPTIONS:
     --debug       Log more detail (also starts the output engine with --debug)
@@ -111,7 +116,7 @@ pub(crate) fn try_with_controller(action: impl FnOnce(&mut Controller)) -> bool 
 
 fn main() -> ExitCode {
     let mut debug = false;
-    let mut file = None;
+    let mut files = Vec::new();
     for argument in std::env::args_os().skip(1) {
         match argument.to_str() {
             Some("-h" | "--help") => {
@@ -127,12 +132,13 @@ fn main() -> ExitCode {
                 eprintln!("error: unknown option `{text}`\n\n{USAGE}");
                 return ExitCode::from(2);
             }
-            _ if file.is_none() => file = Some(PathBuf::from(argument)),
-            _ => {
-                eprintln!("error: only one presentation can be opened\n\n{USAGE}");
-                return ExitCode::from(2);
-            }
+            _ => files.push(PathBuf::from(argument)),
         }
+    }
+    // Already running for this user: it opens the files (or comes to the
+    // front), and this copy is done (ADR-0095).
+    if instance::hand_over(&files) {
+        return ExitCode::SUCCESS;
     }
     // A pre-release library database is renamed aside before anything
     // opens it, so 1.0 starts with an empty library (ADR-0091). Logged once
@@ -152,7 +158,7 @@ fn main() -> ExitCode {
         Ok(None) => {}
         Err(error) => tracing::error!(%error, "couldn't set the pre-release database aside"),
     }
-    let result = run(debug, file);
+    let result = run(debug, files);
     drop(logging);
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -164,12 +170,19 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
+fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     // Before AppKit starts: "Enter Full Screen" lives in our Window menu,
     // not in View, and there are no window-tab items.
     #[cfg(target_os = "macos")]
     macos::tidy_automatic_menu_items();
     let ui = AppWindow::new().context("could not create the window")?;
+    // Files opened from the system (ADR-0095): from Finder (macOS), from
+    // later copies, and the ones this copy was started with. They wait
+    // until the controller exists.
+    #[cfg(target_os = "macos")]
+    macos::receive_opened_files();
+    instance::listen();
+    opened_files::arrived(files);
 
     let ui_handle = ui.as_weak();
     let previews = previews::Previews::start(move |drawn| {
@@ -189,7 +202,8 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
 
     // Before the controller reads the macros and takes their hotkeys.
     hotkeys::start();
-    CONTROLLER.with(|cell| *cell.borrow_mut() = Some(Controller::new(&ui, link, previews, file)));
+    CONTROLLER.with(|cell| *cell.borrow_mut() = Some(Controller::new(&ui, link, previews)));
+    opened_files::deliver();
 
     ui.on_slide_clicked(|index, shift, toggle| {
         with_controller(|c| {

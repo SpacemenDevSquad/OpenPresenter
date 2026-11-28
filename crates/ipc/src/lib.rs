@@ -8,6 +8,10 @@
 //! - The operator calls [`connect`].
 //! - Each connection is a [`LineReader`] and a [`LineWriter`] that read and
 //!   write protocol messages, one line of JSON each.
+//! - [`SocketName::for_operator`] is a second socket, only between copies of
+//!   the operator: a second copy started to open a file hands it to the one
+//!   already running and quits (ADR-0095). It carries no protocol messages
+//!   and never reaches the output engine.
 //!
 //! Everything here blocks, so callers run it on their own threads, never on
 //! a render thread.
@@ -44,8 +48,9 @@ pub enum IpcError {
     /// The other side sent a message longer than 64 MB.
     #[error("message too long")]
     TooLong,
-    /// Another output engine is already running for this user.
-    #[error("another OpenPresenter output engine is already running")]
+    /// Something already answers on this socket: another output engine (or
+    /// operator) is running for this user.
+    #[error("another OpenPresenter is already running")]
     AlreadyRunning,
 }
 
@@ -62,6 +67,12 @@ impl SocketName {
     /// The socket for the current user.
     pub fn for_current_user() -> Self {
         Self::with_suffix("")
+    }
+
+    /// The operator's own socket for the current user: one running operator
+    /// receives files opened by a second copy (ADR-0095).
+    pub fn for_operator() -> Self {
+        Self::with_suffix("-operator")
     }
 
     /// A separate socket for tests, so they never touch a running app.
@@ -134,7 +145,7 @@ pub struct Server {
 
 impl Server {
     /// Starts listening. Fails with [`IpcError::AlreadyRunning`] if another
-    /// output engine answers on `name`. A socket file left behind by a crash
+    /// program answers on `name`. A socket file left behind by a crash
     /// is replaced.
     pub fn listen(name: &SocketName) -> Result<Self, IpcError> {
         if let SocketName::Path(path) = name
@@ -243,6 +254,35 @@ impl LineWriter {
 mod tests {
     use super::*;
     use protocol::{ClientMessage, Command, PROTOCOL_VERSION, ServerMessage};
+
+    /// What a second copy of the operator sends the running one (ADR-0095):
+    /// the files to open, on its own socket.
+    #[test]
+    fn a_second_copy_hands_its_files_over() {
+        let name = SocketName::for_test("hand-over");
+        let server = Server::listen(&name).expect("listens");
+        assert!(
+            matches!(Server::listen(&name), Err(IpcError::AlreadyRunning)),
+            "only one copy listens"
+        );
+        // The check above connected and left at once: like the running
+        // operator, skip connections that send nothing.
+        let waiter = std::thread::spawn(move || {
+            loop {
+                let (mut reader, _writer) = server.accept().expect("accepts");
+                if let Some(files) = reader.read::<Vec<String>>().expect("reads") {
+                    return files;
+                }
+            }
+        });
+        let (_reader, mut writer) = connect(&name).expect("connects");
+        let files = vec![
+            "/Users/me/Sunday.opp".to_string(),
+            "C:\\Songs\\Hymns.oplib".to_string(),
+        ];
+        writer.write(&files).expect("writes");
+        assert_eq!(waiter.join().expect("joins"), files);
+    }
 
     #[test]
     fn messages_travel_both_ways() {

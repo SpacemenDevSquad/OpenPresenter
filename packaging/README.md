@@ -124,6 +124,8 @@ The first run needs the internet: it downloads the official GStreamer for macOS 
 
 The disk image has its own icon and a background showing where to drag the app (ADR-0087): `macos/dmg/volume-icon.svg`, `macos/dmg/background.svg`, and the window layout in `macos/dmg/dmg-settings.py` (read by dmgbuild). The icons' places are in both of the last two, so change them together.
 
+**File types** (ADR-0095): `Info.plist` declares `.opp`, `.opb`, `.oplib` and `.opd` with their icons (`Resources/<type>.icns`, from `packaging/file-icons`). macOS registers them when it first sees the app.
+
 **Inside the app:** `OpenPresenter.app/Contents/MacOS/` (both programs, for that kind of Mac only, like everything in the app), `Resources/` (fonts, icon, license), `Frameworks/GStreamer/` (`lib/`, `lib/plugins/` and `libexec/scanner/`, with links named `gstreamer-1.0` to them, since `codesign` rejects a folder with that name).
 
 ### Signing and notarizing
@@ -155,6 +157,10 @@ An app signed only locally opens on the Mac that built it. On another Mac (downl
 
 The bundle identifier is `com.spacemendevsquad.openpresenter` (`macos/Info.plist`). Don't change it after release: macOS remembers camera, microphone and screen-recording permissions by it.
 
+### File icons
+
+The icons of `.opp`, `.opb`, `.oplib` and `.opd` files on every system (ADR-0095) are made on a Mac by `file-icons/make-file-icons.py`, from one template, and committed: `<type>.icns` (macOS), `<type>.ico` (Windows) and `<type>-<size>.png` (Linux), so the Windows and Linux builds only copy them. To change them, edit the script, run it (`brew install librsvg` first), and commit what it writes.
+
 ## Building and Signing for Windows
 
 `OpenPresenter-1.2.0-Windows-Setup.exe`, for 64-bit Windows 10 and 11.
@@ -175,7 +181,7 @@ On 64-bit Windows 10 or 11:
    ```
 5. Run `pwsh packaging\windows\build-installer.ps1 -Version 1.2.0`.
 
-**Installed:** under Program Files, `bin\` (both programs, the fonts, GStreamer's DLLs), `lib\gstreamer-1.0\`, `libexec\gstreamer-1.0\`, with a Start menu entry and an uninstaller.
+**Installed:** under Program Files, `bin\` (both programs, the fonts, GStreamer's DLLs), `lib\gstreamer-1.0\`, `libexec\gstreamer-1.0\`, `icons\` (the file types' icons), with a Start menu entry and an uninstaller. The installer registers `.opp`, `.opb`, `.oplib` and `.opd` to open with OpenPresenter, with their icons (ADR-0095), and the uninstaller removes them.
 
 ### Signing
 
@@ -209,7 +215,7 @@ On 64-bit Ubuntu 22.04 (the AppImage runs on that and newer systems; build on th
 
 Or, from any computer with [Docker](https://www.docker.com) (a Mac too), run `packaging/linux/build-in-docker.sh 1.2.0`, which does all of the above in an Ubuntu 22.04 container. On an Apple Silicon Mac it's slow (the first build takes about an hour); turning on Docker Desktop's **Use Rosetta for x86_64/amd64 emulation** helps.
 
-**Inside the AppImage:** `usr/bin/`, `usr/share/openpresenter/fonts/`, `usr/lib/gstreamer-1.0/`, `usr/libexec/gstreamer-1.0/`, and the libraries linuxdeploy adds.
+**Inside the AppImage:** `usr/bin/`, `usr/share/openpresenter/fonts/`, `usr/lib/gstreamer-1.0/`, `usr/libexec/gstreamer-1.0/`, the file types and their icons (`usr/share/mime/packages/`, `usr/share/icons/`, ADR-0095), and the libraries linuxdeploy adds. An AppImage can't register file types by itself; tools that integrate AppImages (such as AppImageLauncher) do.
 
 ### Signing
 

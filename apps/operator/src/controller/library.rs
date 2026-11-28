@@ -11,6 +11,7 @@ use database::{Added, CategoryFilter, CategoryId, Database, DeckId, OnSameTitle}
 use model::LibraryDeck;
 use slint::{ModelRc, VecModel};
 use std::collections::VecDeque;
+use std::path::Path;
 
 /// Setting: whether the library sidebar is open ("true"/"false").
 const SIDEBAR_OPEN_SETTING: &str = "library.sidebar_open";
@@ -581,7 +582,17 @@ impl Controller {
         else {
             return;
         };
-        let mut file = match presentation_file::load_library(&path) {
+        self.import_library_file(&path);
+    }
+
+    /// Adds every deck of the `.oplib` file at `path`, asking about same
+    /// titles: from "Import library…", a drop, or a file opened from the
+    /// system (ADR-0095).
+    pub fn import_library_file(&mut self, path: &Path) {
+        if self.database().is_none() {
+            return;
+        }
+        let mut file = match presentation_file::load_library(path) {
             Ok(file) => file,
             Err(error) => {
                 show_error("Couldn't import the library", &error.to_string());
@@ -602,13 +613,18 @@ impl Controller {
             }
         }
         tracing::info!(file = %path.display(), decks = library.decks.len(), "importing a library");
-        self.adding = Some(AddQueue {
-            decks: library.decks.into(),
-            current: None,
-            for_all: None,
-            added: 0,
-        });
-        self.continue_adding();
+        // A second library while the first is still being added joins it.
+        if let Some(adding) = self.adding.as_mut() {
+            adding.decks.extend(library.decks);
+        } else {
+            self.adding = Some(AddQueue {
+                decks: library.decks.into(),
+                current: None,
+                for_all: None,
+                added: 0,
+            });
+            self.continue_adding();
+        }
         self.refresh_library();
     }
 

@@ -177,14 +177,9 @@ pub struct Controller {
 }
 
 impl Controller {
-    /// Creates the controller. `file_to_open` is opened once the output
-    /// engine is connected.
-    pub fn new(
-        ui: &AppWindow,
-        link: Link,
-        previews: Previews,
-        file_to_open: Option<PathBuf>,
-    ) -> Self {
+    /// Creates the controller. Files opened from the system come through
+    /// [`Controller::open_files`].
+    pub fn new(ui: &AppWindow, link: Link, previews: Previews) -> Self {
         let mut controller = Self {
             ui: ui.as_weak(),
             link,
@@ -199,7 +194,7 @@ impl Controller {
             preview_display: None,
             preview_serial: 0,
             connected_before: false,
-            file_to_open,
+            file_to_open: None,
             slide_models: Vec::new(),
             trial: None,
             trial_timer: slint::Timer::default(),
@@ -254,6 +249,18 @@ impl Controller {
         // The command keys, before any key is pressed (ADR-0075).
         controller.load_commands();
         controller
+    }
+
+    /// Brings the window to the front, for a file opened from the system or
+    /// a second copy started.
+    pub fn bring_to_front(&self) {
+        if let Some(ui) = self.ui.upgrade() {
+            let window = ui.window();
+            window.set_minimized(false);
+            if let Err(error) = window.show() {
+                tracing::warn!(%error, "couldn't bring the window to the front");
+            }
+        }
     }
 
     /// A link on Settings → Credits was clicked (ADR-0083): it opens in
