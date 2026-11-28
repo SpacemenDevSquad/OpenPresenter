@@ -19,6 +19,8 @@ OpenPresenter puts song lyrics, scripture, pictures and video on projectors and 
 
 > **Status: pre-alpha** (Phases 1–11 done). What it does now and what is planned is in [`features.md`](docs/features.md); where the project is, in [`development_plan.md`](docs/development_plan.md).
 
+**Download OpenPresenter only from [openpresenter.org](https://openpresenter.org) or this repository's [Releases](https://github.com/SpacemenDevSquad/OpenPresenter/releases).** Copies from anywhere else may have been changed; see [Verifying a download](#verifying-a-download).
+
 ## Why
 
 ProPresenter, which most churches use, is slow to start and to use, saves to the cloud, and is expensive. The open-source alternatives are much less developed. OpenPresenter aims to do the core job well, on whatever computer the church already owns:
@@ -66,6 +68,18 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo deny check        # needs: cargo install cargo-deny
 ```
+
+## Verifying a download
+
+Each release has a `SHA256SUMS.txt` file listing a checksum, a fingerprint of each download's exact contents. If one byte of a file changes, its checksum changes completely. To check a download, put `SHA256SUMS.txt` in the same folder as it and run, in that folder:
+
+- **macOS:** `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`
+- **Linux:** `sha256sum -c SHA256SUMS.txt --ignore-missing`
+- **Windows** (PowerShell): `Get-FileHash .\OpenPresenter-1.0.0-Windows-Setup.exe`, then compare the long code it prints with the file's line in `SHA256SUMS.txt`.
+
+`OK` (or matching codes) means the file is exactly the one that was published. Anything else: delete it and download it again from [openpresenter.org](https://openpresenter.org).
+
+On a Mac, the app also carries its developer's signature: `spctl -a -vv /Applications/OpenPresenter.app` should say `accepted` and `source=Notarized Developer ID`.
 
 ## Contributing
 

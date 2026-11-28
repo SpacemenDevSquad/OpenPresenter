@@ -71,15 +71,27 @@ Releases are built by hand, on each system, and attached to a GitHub release:
 
 1. Merge the phase into `main` and tag it: `git tag v0.12.0` (or a pre-release such as `v0.12.0-beta.1`), then `git push origin v0.12.0`.
 2. Build each installer from that tag, with the version without its `v` (see *Building the installers*).
-3. On GitHub, **Releases → Draft a new release**, choose the tag, write the notes (the changelog's entry for that version), attach the four files, and tick **Set as a pre-release** for a pre-release. Or from a terminal with the GitHub CLI:
+3. Put the four files in one folder (`dist/` on the Mac) and make the checksums file, which lets people check their download is exactly what you published (README → *Verifying a download*):
+
+   ```sh
+   cd dist
+   shasum -a 256 OpenPresenter-0.12.0-beta.1-* > SHA256SUMS.txt
+   shasum -a 256 -c SHA256SUMS.txt    # each file: OK
+   ```
+
+   Make it after signing and notarizing: stapling changes the `.dmg`, and so its checksum.
+4. On GitHub, **Releases → Draft a new release**, choose the tag, write the notes (the changelog's entry for that version), attach the four files and `SHA256SUMS.txt`, and tick **Set as a pre-release** for a pre-release. Or from a terminal with the GitHub CLI, in `dist/`:
 
    ```sh
    gh release create v0.12.0-beta.1 --prerelease --notes-file notes.md \
-       dist/OpenPresenter-0.12.0-beta.1-macOS-AppleSilicon.dmg \
-       dist/OpenPresenter-0.12.0-beta.1-macOS-Intel.dmg \
+       OpenPresenter-0.12.0-beta.1-macOS-AppleSilicon.dmg \
+       OpenPresenter-0.12.0-beta.1-macOS-Intel.dmg \
        OpenPresenter-0.12.0-beta.1-Windows-Setup.exe \
-       OpenPresenter-0.12.0-beta.1-Linux-x86_64.AppImage
+       OpenPresenter-0.12.0-beta.1-Linux-x86_64.AppImage \
+       SHA256SUMS.txt
    ```
+
+   openpresenter.org links to the release's files.
 
 ## Signing the macOS app
 
