@@ -7,11 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added — Phase 12: First real release (in progress)
-- **Downloads for macOS, Windows and Linux** (ADR-0084): a universal macOS app in a `.dmg` (signed and notarized when built with an Apple Developer certificate), a Windows setup `.exe`, and a Linux AppImage, each with only the GStreamer it uses. The README explains how to build each one (ADR-0085).
+- **Downloads for macOS, Windows and Linux** (ADR-0084): a `.dmg` for Apple Silicon Macs and one for Intel Macs (ADR-0086), signed and notarized when built with an Apple Developer certificate, with their own violet drive icon and a background showing where to drag the app (ADR-0087, ADR-0088); a Windows setup `.exe`; and a Linux AppImage, which can also be built in Docker from any computer. Each carries only the GStreamer it uses, and `packaging/README.md` explains how to build them (ADR-0085).
 - **Settings → Credits** (ADR-0083): the libraries, components and fonts OpenPresenter is built with, what each is for, its license, and a link to its home page.
+- **Log files and crash logs** (ADR-0090), kept on the computer and never uploaded: the last 10 launches, a crash file when OpenPresenter crashes, a notice at the next start, and Settings → Configuration → Logging to see their size, open or purge them, and turn on detailed logs.
+- **Update checks** (ADR-0092), off until turned on in Settings → Configuration → Updates: OpenPresenter asks openpresenter.org for the newest version and believes the answer only if it is signed with the developer's key. Downloading and installing updates come next.
+- **Verifying a download**: each release has a `SHA256SUMS.txt`, and the README explains how to check a download with it.
 
 ### Changed
+- **Version 1.0.0**, and version 1 of the database, the `.opp`/`.opd`/`.oplib`/`.opb` files and the protocol (ADR-0091). Files and libraries from the pre-releases aren't read: a pre-release library database is renamed aside at startup, and OpenPresenter starts with an empty library.
+- The Intel Mac app runs on **macOS 10.15 Catalina** and later; the Apple Silicon app on macOS 11 and later (ADR-0089).
 - CI runs only on pull requests, and not when one changes only documentation (ADR-0085).
+- The output engine writes its own log, in the logs folder, instead of `openpresenter-output.log` in the temporary folder.
 
 ## [0.11.0] — 2026-11-27 — Phase 11: Macros (pre-release)
 
