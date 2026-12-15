@@ -30,7 +30,7 @@ How to do it is in `packaging/README.md`; this is why it is done that way.
 - The result is a **draft**. Nothing is public until the owner publishes it.
 - Only GitHub's own actions run near the keys, with no restored cache. A tag without the Apple certificate fails rather than making an unsigned release.
 
-**CI runs only on pull requests,** and not for changes to documentation alone.
+**CI runs on pull requests, and on `main` after each merge,** but not for changes to documentation alone. Only the run on `main` saves compiled dependencies, because pull requests can reuse `main`'s but not each other's. Releases never use them.
 
 ## Why not
 
