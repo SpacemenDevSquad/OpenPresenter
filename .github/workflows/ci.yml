@@ -1,9 +1,19 @@
 name: CI
 
-# Pull requests only: everything reaches main through one. A pull request
-# that changes only documentation skips CI. Releases: release.yml.
+# On pull requests, and on main after each merge. The run on main saves the
+# compiled dependencies: pull requests can reuse main's saved work, but not
+# each other's, so only main saves it. Changes to documentation alone skip
+# CI. Releases: release.yml.
 on:
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
+  push:
+    branches: [main]
     paths-ignore:
       - "**.md"
       - "docs/**"
@@ -51,6 +61,8 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install Linux build dependencies (Slint needs fontconfig; GStreamer)
         if: runner.os == 'Linux'
         run: >-
@@ -96,6 +108,8 @@ jobs:
         with:
           targets: x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: rustup target add x86_64-apple-darwin
       - name: Install GStreamer (universal, so the Intel build links)
         run: |
@@ -118,6 +132,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install Linux build dependencies (Slint needs fontconfig; GStreamer)
         run: >-
           sudo apt-get update && sudo apt-get install -y libfontconfig1-dev

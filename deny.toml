@@ -1,4 +1,4 @@
-# cargo-deny configuration — run `cargo deny check` (CI runs it on every push).
+# cargo-deny configuration — run `cargo deny check` (CI runs it too).
 # Keeps every dependency GPL-compatible, maintained and from crates.io.
 
 [graph]
