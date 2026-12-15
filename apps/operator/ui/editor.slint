@@ -373,7 +373,8 @@ export global Editor {
     // which edges the handle moves: 1 left, 2 right, 4 top, 8 bottom.
     callback resize-element(int, int, int, int, int, bool, int, bool);
     callback finish-change();
-    callback start-typing(int);
+    // The text box, and where it was double-clicked (in slide pixels).
+    callback start-typing(int, float, float);
     callback text-edited(int, string);
     // Typing on the styled text (ADR-0018). The invisible field reports its
     // caret (cursor, anchor); the editor moves it for Up/Down and line
@@ -1598,7 +1599,9 @@ export component SlideEditor inherits Rectangle {
                             }
                             double-clicked => {
                                 if (element.kind == 0) {
-                                    Editor.start-typing(index);
+                                    Editor.start-typing(index,
+                                        element.x + self.mouse-x / 1px / canvas.scale,
+                                        element.y + self.mouse-y / 1px / canvas.scale);
                                 } else if (element.kind == 2 || element.kind == 4 || element.kind == 9 || element.kind == 11) {
                                     // Pictures, videos and live pictures:
                                     // crop mode (ADR-0077).
@@ -1638,6 +1641,10 @@ export component SlideEditor inherits Rectangle {
                                 }
                             }
                             FocusScope {
+                                // It covers the text. Left on, it would take each press
+                                // made while the typing field has the keys, to get them
+                                // itself: every second click, and most drags, were lost.
+                                focus-on-click: false;
                                 // Keys whose meaning depends on the drawn lines.
                                 // ⌘ is Ctrl on Windows and Linux.
                                 capture-key-pressed(event) => {

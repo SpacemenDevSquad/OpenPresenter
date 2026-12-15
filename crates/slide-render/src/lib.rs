@@ -1169,11 +1169,31 @@ impl TextGeometry {
     /// The byte offset nearest to the point (`x`, `y`): on the line at that
     /// height (the nearest line above or below it), at the nearest caret.
     pub fn hit(&self, x: f32, y: f32) -> Option<usize> {
-        let line = self
-            .lines
+        nearest_caret(self.nearest_line(y)?, x).map(|caret| caret.offset)
+    }
+
+    /// The byte offset of the character drawn at the point (`x`, `y`), for
+    /// clicks that choose a word or a line: on the line at that height, the
+    /// character whose own width covers `x` (the first or last one beside
+    /// the line). Unlike [`hit`](Self::hit), the right half of a letter is
+    /// still that letter. An empty line gives the line's offset.
+    pub fn character_at(&self, x: f32, y: f32) -> Option<usize> {
+        let carets = &self.nearest_line(y)?.carets;
+        // The last caret is after the last character.
+        let characters = &carets[..carets.len().saturating_sub(1).max(1).min(carets.len())];
+        characters
             .iter()
-            .min_by(|a, b| distance_to_line(a, y).total_cmp(&distance_to_line(b, y)))?;
-        nearest_caret(line, x).map(|caret| caret.offset)
+            .rev()
+            .find(|caret| caret.x <= x)
+            .or(characters.first())
+            .map(|caret| caret.offset)
+    }
+
+    /// The line at height `y`, or the nearest above or below it.
+    fn nearest_line(&self, y: f32) -> Option<&CaretLine> {
+        self.lines
+            .iter()
+            .min_by(|a, b| distance_to_line(a, y).total_cmp(&distance_to_line(b, y)))
     }
 
     /// The offset `lines` lines below (negative: above) `offset`, at about
@@ -2891,6 +2911,16 @@ mod tests {
             .hit(line.carets[1].x, line.top + line.height / 2.0)
             .expect("hits");
         assert_eq!(hit, 7);
+        // Anywhere on a letter is that letter, its right half too; beside
+        // the line, its first or last letter.
+        let middle = line.top + line.height / 2.0;
+        let (left, right) = (line.carets[1].x, line.carets[2].x);
+        for along in [0.05, 0.5, 0.95] {
+            let x = left + (right - left) * along;
+            assert_eq!(geometry.character_at(x, middle), Some(7), "{along}");
+        }
+        assert_eq!(geometry.character_at(0.0, middle), Some(6));
+        assert_eq!(geometry.character_at(1.0e6, middle), Some(10));
         assert_eq!(geometry.line_ends(8), Some((6, 11)));
         // A selection across the line break covers both lines.
         assert_eq!(geometry.selection(3, 8).len(), 2);

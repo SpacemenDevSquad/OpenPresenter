@@ -24,6 +24,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The output engine writes its own log, in the logs folder, instead of `openpresenter-output.log` in the temporary folder.
 - The app reports the version its installer was built as, given to the packaging scripts, rather than `Cargo.toml`'s (ADR-0093). `packaging/README.md` is reorganized: publishing releases, updates, then building and signing for each system.
 
+### Fixed
+- **Selecting text in the slide editor**: every second click, and most drags, were lost while typing in a text box. A double-click now selects its word the first time, also when it starts the typing, and a third click selects the line.
+
 ## [0.11.0] — 2026-11-27 — Phase 11: Macros (pre-release)
 
 Tried by hand by the owner on macOS Apple Silicon (M1 Pro) while it was built. CI builds and tests on macOS, Windows and Linux. Other platforms are tested before the first public release.

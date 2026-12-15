@@ -769,8 +769,9 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
-    /// A text box was double-clicked: type into it.
-    pub fn editor_start_typing(&mut self, index: usize) {
+    /// A text box was double-clicked at slide position (`x`, `y`): type
+    /// into it, with the word there selected.
+    pub fn editor_start_typing(&mut self, index: usize, x: f32, y: f32) {
         // A theme's import box shows "Text" placeholders and can't be typed
         // into (ADR-0027).
         if !matches!(
@@ -785,9 +786,11 @@ impl Controller {
         self.editor.geometry = None;
         self.show_editor_selection();
         // The caret starts at the end of the text; the drawing that follows
-        // brings where it can stand (ADR-0018).
+        // brings where the letters are (ADR-0018), and then the word that
+        // was double-clicked is selected.
         let end = self.typed_box().map_or(0, |text_box| text_box.text.len());
         self.set_caret(end, end);
+        self.double_click_to_type(x, y);
         self.request_editor_image();
     }
 
@@ -796,6 +799,9 @@ impl Controller {
         if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
             // Styled parts move with the typed text (ADR-0017).
             text_box.set_text(text.to_string());
+            // Typing ends a run of clicks, and any click still waiting for
+            // the text to be drawn.
+            self.editor.last_press = None;
             self.editor_slide_changed(false);
         }
     }
@@ -1870,6 +1876,8 @@ impl Controller {
         {
             self.editor.geometry = Some(geometry);
             self.show_caret();
+            // A press that came before the text was drawn.
+            self.select_pressed();
         }
         // The text field types at the fitted size, and with Autosize the
         // size field shows it.
@@ -2101,6 +2109,7 @@ impl Controller {
     fn end_typing(&mut self) {
         if self.editor.typing.take().is_some() {
             self.editor.geometry = None;
+            self.editor.last_press = None;
             self.show_caret();
             self.editor_slide_changed(true);
         }

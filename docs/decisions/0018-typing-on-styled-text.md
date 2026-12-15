@@ -64,3 +64,10 @@ No format change: this edits the styled parts from ADR-0017.
   - A drag starts only after the mouse moves 3 pixels, so a click's wobble doesn't shrink what it selected.
   - Dragging after a double- or triple-click extends by whole words or lines.
 
+
+## Update (2026-12-15, after the owner's release testing)
+
+- **Every second press was lost.** The `FocusScope` around the invisible typing field covers the text, and Slint's default (`focus-on-click`) made it take any press made while the typing field had the keys. Double-clicks and drags needed many tries. It is off there now.
+- **A double-click starts typing with the word selected**, and a third click selects the line (the owner's choice). Presses made before the text has been drawn wait for it instead of being dropped.
+- **Clicks count as one double- or triple-click within 10 points**, as in Slint. It was 6 pixels, which is 3 points on a Retina screen.
+- **Words are found from the letter under the mouse**, not the nearest gap between letters: the last half of a letter is still its word, and a space or a sign selects itself rather than nothing or the next word.
