@@ -14,24 +14,24 @@
 //! - Phase 3: a [`Presentation`] is a list of [`Item`]s (such as decks), each
 //!   with its slides.
 //! - Phase 4: the library: a [`LibraryDeck`] has a title, a category and
-//!   slides; a whole [`Library`] is what `.oplib` files hold (ADR-0008).
+//!   slides; a whole [`Library`] is what `.oplib` files hold (ADR-0004).
 //!   Slides are made of [`Element`]s (styled [`TextBox`]es and
 //!   [`Rectangle`]s), laid out on a [`SlideSize`] chosen per presentation
-//!   and per library deck (ADR-0009, ADR-0010).
+//!   and per library deck (ADR-0005).
 //!
 //! ## Changing these types changes the file format
 //!
 //! [`Presentation`], [`Item`] and [`Slide`] are saved in `.opp` files, and
 //! [`Library`] and [`LibraryDeck`] in `.oplib` files, with `postcard`, which
-//! stores no field names (ADR-0006, ADR-0008). Adding, removing or
+//! stores no field names (ADR-0004). Adding, removing or
 //! reordering a field changes the format: bump the `.opp` format version and
 //! add code that converts older files. They are also sent over the protocol
-//! (ADR-0005), so the protocol version must be bumped too.
+//! (ADR-0001), so the protocol version must be bumped too.
 
 use serde::{Deserialize, Serialize};
 
 /// The font used when none is chosen. It is bundled with the app, so it is
-/// always available (ADR-0009).
+/// always available (ADR-0005).
 pub const DEFAULT_FONT_FAMILY: &str = "Noto Sans";
 
 /// How long the fade into a slide takes when its deck doesn't set one,
@@ -49,7 +49,7 @@ const DEFAULT_MARGIN_FRACTION: f64 = 0.05;
 /// shrink to fit on, longer text is drawn smaller.
 const DEFAULT_FONT_FRACTION: f64 = 0.10;
 
-/// The size slides are designed at, in slide pixels (ADR-0009).
+/// The size slides are designed at, in slide pixels (ADR-0005).
 ///
 /// Each presentation and library deck has one. Text box positions and font
 /// sizes are in these pixels; a screen of another size scales the slide,
@@ -163,7 +163,7 @@ impl Color {
 /// Where an element sits on its slide, in slide pixels from the slide's
 /// top-left corner. An element may reach past the slide's edges.
 ///
-/// A turned element (`rotation`, Phase 10, ADR-0060) is this box turned
+/// A turned element (`rotation`, Phase 10, ADR-0005) is this box turned
 /// about its center: `x`, `y`, `width` and `height` are the box before
 /// turning.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -279,7 +279,7 @@ pub struct TextStyle {
     /// while still fitting.
     pub autosize: bool,
     /// With Autosize: never smaller than this (slide pixels), even if the
-    /// text then doesn't fit (ADR-0028). `None`: no limit.
+    /// text then doesn't fit (ADR-0005). `None`: no limit.
     #[serde(default)]
     pub autosize_min: Option<u32>,
     /// With Autosize: never larger than this (slide pixels). `None`: no
@@ -301,13 +301,13 @@ pub struct TextStyle {
     /// Show the text in capitals (what's typed is kept as typed).
     #[serde(default)]
     pub all_caps: bool,
-    /// Where the lines sit from top to bottom (ADR-0017).
+    /// Where the lines sit from top to bottom (ADR-0005).
     #[serde(default)]
     pub vertical_alignment: VerticalAlignment,
 }
 
 /// Part of a text box's text that looks different from the rest of the box
-/// (ADR-0017), such as a smaller author line under a song title. Each
+/// (ADR-0005), such as a smaller author line under a song title. Each
 /// setting that is `None` follows the box's [`TextStyle`].
 ///
 /// `start..end` is a byte range of [`TextBox::text`]. Ranges that don't
@@ -398,29 +398,29 @@ pub struct TextBox {
     #[serde(default)]
     pub corner_radius: u32,
     /// Parts of the text styled differently from the box, in order
-    /// (ADR-0017). Usually empty.
+    /// (ADR-0005). Usually empty.
     #[serde(default)]
     pub spans: Vec<TextSpan>,
-    /// On a theme (ADR-0026): this box receives the text of imported
+    /// On a theme (ADR-0010): this box receives the text of imported
     /// songs, this many lines per slide. `None` on every other box. At
     /// most one box of a theme has it.
     #[serde(default)]
     pub import_lines: Option<u32>,
-    /// On a screen (ADR-0035): this box shows the text of a slide (the
+    /// On a screen (ADR-0010): this box shows the text of a slide (the
     /// live one, or the one before or after it) instead of its own.
     #[serde(default)]
     pub text_source: Option<TextSource>,
-    /// The element's class name, for macros to find it (ADR-0035). Empty
+    /// The element's class name, for macros to find it (ADR-0010). Empty
     /// for none.
     #[serde(default)]
     pub class: String,
-    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     #[serde(default)]
     pub hidden: bool,
 }
 
-/// Which slide's text a screen's text box shows (ADR-0035): all the text
+/// Which slide's text a screen's text box shows (ADR-0010): all the text
 /// on that slide, from every text box, one after another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TextSource {
@@ -472,7 +472,7 @@ impl TextBox {
         }
     }
 
-    /// What a theme's import box shows (ADR-0027): "Text" once per line it
+    /// What a theme's import box shows (ADR-0010): "Text" once per line it
     /// holds, so it can be styled and sized but not typed into.
     pub fn import_placeholder(lines: u32) -> String {
         vec!["Text"; lines.max(1) as usize].join("\n")
@@ -547,7 +547,7 @@ impl TextBox {
         self.text = text;
     }
 
-    /// Splits the box at byte `at` (Reflow's Insert Slide Break, ADR-0059):
+    /// Splits the box at byte `at` (Reflow's Insert Slide Break, ADR-0006):
     /// this box keeps the text before it and returns a copy with the text
     /// after it. Styled parts go with their text. `at` past the end (or not
     /// on a character boundary) is moved back to the nearest boundary.
@@ -577,7 +577,7 @@ impl TextBox {
     }
 
     /// Adds `other`'s text (with its styled parts) after this box's, on a
-    /// new line (Reflow joining two slides, ADR-0059). Nothing is added
+    /// new line (Reflow joining two slides, ADR-0006). Nothing is added
     /// for an empty `other`; an empty box simply takes its text.
     pub fn append(&mut self, other: &TextBox) {
         if other.text.is_empty() {
@@ -607,7 +607,7 @@ impl TextBox {
     }
 
     /// Changes the style of the text in `range` (bytes) only, such as making
-    /// one word bold (ADR-0018). `change` gets the part's span (empty where
+    /// one word bold (ADR-0006). `change` gets the part's span (empty where
     /// the text had none) and the box's style. Afterwards spans that repeat
     /// the box's style are tidied away and neighbors that look the same are
     /// joined. An end inside a character is moved to that character's
@@ -811,10 +811,10 @@ pub struct Rectangle {
     pub stroke_color: Color,
     /// Corner radius in slide pixels; 0 for square corners.
     pub corner_radius: u32,
-    /// The element's class name, for macros (ADR-0035). Empty for none.
+    /// The element's class name, for macros (ADR-0010). Empty for none.
     #[serde(default)]
     pub class: String,
-    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     #[serde(default)]
     pub hidden: bool,
@@ -852,10 +852,10 @@ pub struct Ellipse {
     pub stroke_style: StrokeStyle,
     /// Outline color.
     pub stroke_color: Color,
-    /// The element's class name, for macros (ADR-0035). Empty for none.
+    /// The element's class name, for macros (ADR-0010). Empty for none.
     #[serde(default)]
     pub class: String,
-    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     #[serde(default)]
     pub hidden: bool,
@@ -878,7 +878,7 @@ impl Ellipse {
     }
 }
 
-/// What a [`Shape`] is (Phase 10, ADR-0061).
+/// What a [`Shape`] is (Phase 10, ADR-0005).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ShapeKind {
     /// Pointing up, its base along the bottom of its frame.
@@ -889,7 +889,7 @@ pub enum ShapeKind {
     Heart,
 }
 
-/// A triangle, star or heart on a slide (Phase 10, ADR-0061). It fills its
+/// A triangle, star or heart on a slide (Phase 10, ADR-0005). It fills its
 /// frame; stretched, it stretches. Like a circle, it has a fill and an
 /// outline but no corners.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -906,10 +906,10 @@ pub struct Shape {
     pub stroke_style: StrokeStyle,
     /// Outline color.
     pub stroke_color: Color,
-    /// The element's class name, for macros (ADR-0035). Empty for none.
+    /// The element's class name, for macros (ADR-0010). Empty for none.
     #[serde(default)]
     pub class: String,
-    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     #[serde(default)]
     pub hidden: bool,
@@ -935,7 +935,7 @@ impl Shape {
 }
 
 /// An image's name: a fingerprint of its stored bytes, as 32 hexadecimal
-/// digits (ADR-0023). The same picture added twice has the same name, so
+/// digits (ADR-0009). The same picture added twice has the same name, so
 /// it is stored once. Slides refer to images by name; the bytes live in
 /// the library database and inside presentation, deck and library files.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -967,26 +967,26 @@ impl ImageId {
     }
 }
 
-/// How an image is stored (ADR-0023): every picture is converted to one of
+/// How an image is stored (ADR-0009): every picture is converted to one of
 /// these when it is added.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ImageKind {
     /// A still picture (photos and everything else), as WebP.
     WebP,
-    /// An animated GIF, kept as a GIF: it plays on the output (ADR-0054),
+    /// An animated GIF, kept as a GIF: it plays on the output (ADR-0009),
     /// and shows its first frame in the editor and previews.
     Gif,
     /// A drawing, kept as SVG.
     Svg,
 }
 
-/// A video kept in the media folder (ADR-0037): what the database records
+/// A video kept in the media folder (ADR-0011): what the database records
 /// about it. The bytes stay in the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredMedia {
     /// Its name: a fingerprint of the file it was added from. It never
     /// changes, so slides keep pointing at it while it is converted
-    /// (ADR-0039).
+    /// (ADR-0011).
     pub id: MediaId,
     /// Width in pixels.
     pub width: u32,
@@ -1003,12 +1003,12 @@ pub struct StoredMedia {
     /// The name of the file it was added from, such as `Welcome.mov`
     /// (shown in the editor). Empty if unknown.
     pub name: String,
-    /// A video, or a sound (ADR-0055).
+    /// A video, or a sound (ADR-0012).
     #[serde(default)]
     pub kind: MediaKind,
 }
 
-/// What a stored media file is (ADR-0055).
+/// What a stored media file is (ADR-0012).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum MediaKind {
     /// A video: H.264 with AAC sound, in MP4, once converted.
@@ -1036,7 +1036,7 @@ impl MediaKind {
     }
 }
 
-/// Where a stored video is in being made ready (ADR-0039).
+/// Where a stored video is in being made ready (ADR-0011).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MediaState {
     /// A copy waits in the media folder's `converting` folder while it is
@@ -1087,7 +1087,7 @@ pub struct StoredImage {
     pub bytes: Vec<u8>,
 }
 
-/// A picture on a slide (ADR-0023), stretched to its frame. It has a
+/// A picture on a slide (ADR-0009), stretched to its frame. It has a
 /// background and outline like the other elements.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ImageBox {
@@ -1106,13 +1106,13 @@ pub struct ImageBox {
     pub stroke_color: Color,
     /// Corner radius in slide pixels: rounds the picture's corners too.
     pub corner_radius: u32,
-    /// The element's class name, for macros (ADR-0035). Empty for none.
+    /// The element's class name, for macros (ADR-0010). Empty for none.
     #[serde(default)]
     pub class: String,
-    /// How much of each side is cut off (ADR-0077); none to start.
+    /// How much of each side is cut off (ADR-0006); none to start.
     #[serde(default)]
     pub crop: Crop,
-    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     #[serde(default)]
     pub hidden: bool,
@@ -1144,7 +1144,7 @@ impl ImageBox {
     }
 
     /// A picture filling a whole slide of `size` (a PowerPoint slide,
-    /// ADR-0030).
+    /// ADR-0008).
     pub fn filling(size: SlideSize, image: ImageId) -> Self {
         Self {
             frame: Frame {
@@ -1189,24 +1189,24 @@ pub enum Element {
     Text(TextBox),
     /// A rectangle.
     Rectangle(Rectangle),
-    /// A picture (ADR-0023).
+    /// A picture (ADR-0009).
     Image(ImageBox),
     /// An ellipse (the editor's "Circle").
     Ellipse(Ellipse),
-    /// A video (ADR-0037).
+    /// A video (ADR-0011).
     Video(VideoBox),
-    /// A sound (ADR-0055): plays while its slide is live; the operator
+    /// A sound (ADR-0012): plays while its slide is live; the operator
     /// shows it as a small icon, the output not at all.
     Audio(AudioBox),
-    /// A triangle, star or heart (ADR-0061).
+    /// A triangle, star or heart (ADR-0005).
     Shape(Shape),
-    /// A live input (ADR-0073, ADR-0076): a camera, a sound input or a
+    /// A live input (ADR-0013): a camera, a sound input or a
     /// display.
     LiveInput(LiveInputBox),
 }
 
 /// A video file's name: a fingerprint of its bytes, as 32 hexadecimal
-/// digits, like [`ImageId`] (ADR-0037). The file itself lives in the
+/// digits, like [`ImageId`] (ADR-0011). The file itself lives in the
 /// media folder, named after it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct MediaId(String);
@@ -1251,7 +1251,7 @@ impl MediaHasher {
     }
 }
 
-/// A video on a slide (ADR-0037), stretched to its frame, with the
+/// A video on a slide (ADR-0011), stretched to its frame, with the
 /// background and outline every element has.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct VideoBox {
@@ -1272,39 +1272,39 @@ pub struct VideoBox {
     pub stroke_color: Color,
     /// Corner radius in slide pixels.
     pub corner_radius: u32,
-    /// The element's class name, for macros (ADR-0035). Empty for none.
+    /// The element's class name, for macros (ADR-0010). Empty for none.
     pub class: String,
-    /// How much of each side is cut off (ADR-0077); none to start.
+    /// How much of each side is cut off (ADR-0006); none to start.
     #[serde(default)]
     pub crop: Crop,
-    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     #[serde(default)]
     pub hidden: bool,
-    /// How bright it plays, in percent (ADR-0041): 50 is as recorded, 0
+    /// How bright it plays, in percent (ADR-0011): 50 is as recorded, 0
     /// black, 100 twice as bright (for dim projectors).
     #[serde(default = "VideoBox::natural_brightness")]
     pub brightness: u32,
     /// Where it starts playing, in milliseconds from the video's beginning
-    /// (ADR-0042). 0 plays from the beginning.
+    /// (ADR-0011). 0 plays from the beginning.
     #[serde(default)]
     pub start_ms: u64,
     /// Where it stops (or loops back to `start_ms`), in milliseconds from
-    /// the video's beginning (ADR-0042). `None` plays to the end.
+    /// the video's beginning (ADR-0011). `None` plays to the end.
     #[serde(default)]
     pub end_ms: Option<u64>,
-    /// Parts left out while it plays (ADR-0044), in order, not
+    /// Parts left out while it plays (ADR-0011), in order, not
     /// overlapping.
     #[serde(default)]
     pub skips: Vec<VideoSkip>,
-    /// How loud its sound plays, in percent (ADR-0045): 50 is as recorded,
+    /// How loud its sound plays, in percent (ADR-0011): 50 is as recorded,
     /// 0 silent, 100 twice as loud.
     #[serde(default = "VideoBox::natural_volume")]
     pub volume: u32,
 }
 
 /// A camera, capture card, sound input or display, as the system names it
-/// (ADR-0073).
+/// (ADR-0013).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct InputDevice {
     /// The system's own id for it, the same on every run: what finds it.
@@ -1315,7 +1315,7 @@ pub struct InputDevice {
 }
 
 /// How much of a picture, video or live picture is cut off on each side
-/// (ADR-0077), in hundredths of a percent of its whole size: 1000 is 10%.
+/// (ADR-0006), in hundredths of a percent of its whole size: 1000 is 10%.
 /// The element's frame is what is left, so cropping shrinks the box and
 /// the picture stays where it was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -1420,7 +1420,7 @@ impl Crop {
     }
 }
 
-/// A live input on a slide (ADR-0073, ADR-0076): a camera or capture card,
+/// A live input on a slide (ADR-0013): a camera or capture card,
 /// a sound input, or a display of this computer. It starts with no type;
 /// the editor's CONFIG section chooses one. The output engine shows (or
 /// plays) it while its slide is live; the operator shows a placeholder, or
@@ -1437,9 +1437,9 @@ pub struct LiveInputBox {
     /// A display is named by its label, as the output engine gives it.
     pub source: Option<InputDevice>,
     /// How bright a picture shows, in percent: 50 as it comes in (like a
-    /// video's, ADR-0041).
+    /// video's, ADR-0011).
     pub brightness: u32,
-    /// How loud a sound plays, in percent: 50 as it comes in (ADR-0045).
+    /// How loud a sound plays, in percent: 50 as it comes in (ADR-0011).
     pub volume: u32,
     /// A display capture shows the mouse pointer.
     pub show_pointer: bool,
@@ -1453,12 +1453,12 @@ pub struct LiveInputBox {
     pub stroke_color: Color,
     /// Corner radius in slide pixels.
     pub corner_radius: u32,
-    /// The element's class name, for macros (ADR-0035). Empty for none.
+    /// The element's class name, for macros (ADR-0010). Empty for none.
     pub class: String,
-    /// How much of each side is cut off (ADR-0077); none to start.
+    /// How much of each side is cut off (ADR-0006); none to start.
     #[serde(default)]
     pub crop: Crop,
-    /// Hidden with the element list's eye (ADR-0063).
+    /// Hidden with the element list's eye (ADR-0005).
     pub hidden: bool,
 }
 
@@ -1539,7 +1539,7 @@ impl LiveInputBox {
     }
 }
 
-/// A sound on a slide (ADR-0055). It plays (through Settings → Audio →
+/// A sound on a slide (ADR-0012). It plays (through Settings → Audio →
 /// Audio Output) while its slide is live and stops when it leaves; the same
 /// sound on the next slide carries on. The operator shows it as a small
 /// icon at `frame`, which can be moved but not resized; the output never
@@ -1552,21 +1552,21 @@ pub struct AudioBox {
     pub media: MediaId,
     /// Start again at the end.
     pub looping: bool,
-    /// Where it starts playing, in milliseconds (ADR-0042).
+    /// Where it starts playing, in milliseconds (ADR-0011).
     #[serde(default)]
     pub start_ms: u64,
-    /// Where it stops; `None` at the end (ADR-0042).
+    /// Where it stops; `None` at the end (ADR-0011).
     #[serde(default)]
     pub end_ms: Option<u64>,
-    /// Parts left out (ADR-0044).
+    /// Parts left out (ADR-0011).
     #[serde(default)]
     pub skips: Vec<VideoSkip>,
-    /// How loud, in percent: 50 is as recorded (ADR-0045).
+    /// How loud, in percent: 50 is as recorded (ADR-0011).
     #[serde(default = "VideoBox::natural_volume")]
     pub volume: u32,
-    /// The element's class name, for macros (ADR-0035). Empty for none.
+    /// The element's class name, for macros (ADR-0010). Empty for none.
     pub class: String,
-    /// Hidden with the element list's eye (ADR-0063): drawn nowhere and
+    /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     #[serde(default)]
     pub hidden: bool,
@@ -1620,8 +1620,7 @@ impl AudioBox {
     }
 }
 
-/// How a video or sound plays: what the Playback window sets (ADR-0042 to
-/// ADR-0045, ADR-0055).
+/// How a video or sound plays: what the Playback window sets (ADR-0011, ADR-0012).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Playback {
     /// Where it starts, in milliseconds.
@@ -1636,7 +1635,7 @@ pub struct Playback {
     pub volume: u32,
 }
 
-/// A part of a video that is skipped while it plays (ADR-0044), in
+/// A part of a video that is skipped while it plays (ADR-0011), in
 /// milliseconds from the video's beginning.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct VideoSkip {
@@ -1646,7 +1645,7 @@ pub struct VideoSkip {
     pub end_ms: u64,
 }
 
-/// The parts of a video that play, in order (ADR-0044): from `start_ms` to
+/// The parts of a video that play, in order (ADR-0011): from `start_ms` to
 /// `end_ms` (`None`: the video's end), without the `skips`. Each part is a
 /// start and an end (`None`: the video's end). Skips outside the played
 /// part, or overlapping, are allowed; a video that is all skipped plays
@@ -1969,7 +1968,7 @@ impl Element {
         }
     }
 
-    /// Whether the element is hidden (ADR-0063): drawn nowhere, never
+    /// Whether the element is hidden (ADR-0005): drawn nowhere, never
     /// played, and not selectable in the editor.
     pub fn hidden(&self) -> bool {
         match self {
@@ -1998,7 +1997,7 @@ impl Element {
         }
     }
 
-    /// How it is cropped, if it can be (ADR-0077): pictures, videos and
+    /// How it is cropped, if it can be (ADR-0006): pictures, videos and
     /// live pictures.
     pub fn crop(&self) -> Option<Crop> {
         match self {
@@ -2027,7 +2026,7 @@ impl Element {
     }
 
     /// True for an element shown as a fixed-size icon only the operator
-    /// sees: a sound (ADR-0055) or a live sound input (ADR-0076). It can be
+    /// sees: a sound (ADR-0012) or a live sound input (ADR-0013). It can be
     /// moved, but not resized or turned.
     pub fn is_icon(&self) -> bool {
         match self {
@@ -2047,7 +2046,7 @@ impl Element {
         }
     }
 
-    /// The element's class name (ADR-0035); empty for none.
+    /// The element's class name (ADR-0010); empty for none.
     pub fn class(&self) -> &str {
         match self {
             Self::Text(text_box) => &text_box.class,
@@ -2098,7 +2097,7 @@ impl Element {
     }
 
     /// How this video or sound plays (the Playback window's settings), if
-    /// it is one (ADR-0042 to ADR-0045, ADR-0055).
+    /// it is one (ADR-0011, ADR-0012).
     pub fn playback(&self) -> Option<Playback> {
         let (start_ms, end_ms, skips, looping, volume) = match self {
             Self::Video(video) => (
@@ -2158,7 +2157,7 @@ impl Element {
         }
     }
 
-    /// The video or sound this element plays, if any (ADR-0055).
+    /// The video or sound this element plays, if any (ADR-0012).
     pub fn media(&self) -> Option<&MediaId> {
         match self {
             Self::Video(video) => Some(&video.media),
@@ -2195,7 +2194,7 @@ pub fn media_used<'a>(slides: impl IntoIterator<Item = &'a Slide>) -> Vec<MediaI
 }
 
 /// Every video used on `slides`, without sounds (each once, in order of
-/// first use): what a bundle carries (ADR-0052, ADR-0056).
+/// first use): what a bundle carries (ADR-0004, ADR-0012).
 pub fn videos_used<'a>(slides: impl IntoIterator<Item = &'a Slide>) -> Vec<MediaId> {
     let mut videos: Vec<MediaId> = Vec::new();
     for slide in slides {
@@ -2211,16 +2210,16 @@ pub fn videos_used<'a>(slides: impl IntoIterator<Item = &'a Slide>) -> Vec<Media
 /// One slide: what is shown on screen at a time.
 ///
 /// A slide is a list of [`Element`]s on black, drawn in order: later
-/// elements are on top, including videos (ADR-0037).
+/// elements are on top, including videos (ADR-0011).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct Slide {
     /// The slide's elements, back to front.
     pub elements: Vec<Element>,
     /// The section label the slide belongs to (Verse 1, Chorus…), shown
-    /// only in the operator window, never on screen (ADR-0015).
+    /// only in the operator window, never on screen (ADR-0005).
     #[serde(default)]
     pub label: Option<SlideLabel>,
-    /// Disabled (ADR-0019): it never goes live; Next and Previous skip it.
+    /// Disabled (ADR-0005): it never goes live; Next and Previous skip it.
     /// It can still be edited, and shows dimmed in the operator window.
     #[serde(default)]
     pub disabled: bool,
@@ -2295,7 +2294,7 @@ impl Slide {
     }
 
     /// Splits the slide in two at byte `at` of its text box `element`
-    /// (Reflow's Insert Slide Break, ADR-0059). This slide keeps the text
+    /// (Reflow's Insert Slide Break, ADR-0006). This slide keeps the text
     /// before it; the returned slide looks the same (background, other
     /// elements, styles) with the text after it, no section label and not
     /// disabled. The slide's other text boxes keep their text on both. A
@@ -2322,7 +2321,7 @@ impl Slide {
     }
 
     /// Joins `next` onto this slide (Reflow's Backspace at the start of a
-    /// slide, ADR-0059): each of its text boxes' text goes, on a new line,
+    /// slide, ADR-0006): each of its text boxes' text goes, on a new line,
     /// into this slide's text box in the same place among the text boxes;
     /// text of boxes this slide doesn't have goes into its last text box.
     /// Apart from `next`'s text box number `joining` (counted among its
@@ -2396,7 +2395,7 @@ pub struct Item {
     pub slides: Vec<Slide>,
     /// Deck or divider.
     pub kind: ItemKind,
-    /// The size the deck's slides are designed at (ADR-0013). Each deck
+    /// The size the deck's slides are designed at (ADR-0005). Each deck
     /// has its own; a screen of another shape shows black bars.
     pub slide_size: SlideSize,
     /// How long the fade into one of this deck's slides takes, in
@@ -2407,7 +2406,7 @@ pub struct Item {
     pub info: DeckInfo,
 }
 
-/// Song details kept with a deck (ADR-0016): who wrote it, its copyright
+/// Song details kept with a deck (ADR-0007): who wrote it, its copyright
 /// line and its CCLI song number. Never shown on the projector yet; CCLI
 /// reporting and lyric footers can use them later.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -2520,31 +2519,31 @@ pub struct Design {
     pub slide_size: SlideSize,
     /// The design itself.
     pub slide: Slide,
-    /// On a screen (ADR-0035): the live slide isn't shown on displays
+    /// On a screen (ADR-0010): the live slide isn't shown on displays
     /// using it, only the screen's own elements (on black), such as the
     /// lyrics alone for a band's confidence monitor. Only the kinds of the
     /// slide's elements in [`hidden_kinds`](Self::hidden_kinds) are left
-    /// out (ADR-0072).
+    /// out (ADR-0010).
     #[serde(default)]
     pub hide_slide: bool,
     /// On a screen with [`hide_slide`](Self::hide_slide): which kinds of
     /// the live slide's elements are left out (all, unless changed).
     #[serde(default)]
     pub hidden_kinds: HiddenKinds,
-    /// On a screen (ADR-0036): displays using it fade this long (in
+    /// On a screen (ADR-0010): displays using it fade this long (in
     /// milliseconds) instead of the deck's fade time. `None`: the deck's.
-    /// On a prop (ADR-0069): how long it takes to fade on and off a
+    /// On a prop (ADR-0014): how long it takes to fade on and off a
     /// display. `None`: [`PROP_FADE_MS`].
     #[serde(default)]
     pub fade_ms: Option<u32>,
 }
 
 /// How long a prop takes to fade on and off a display unless it says
-/// otherwise (ADR-0069), in milliseconds.
+/// otherwise (ADR-0014), in milliseconds.
 pub const PROP_FADE_MS: u32 = 500;
 
 /// Which kinds of the live slide's elements a screen with Hide slide
-/// content leaves out (ADR-0072). Sounds aren't drawn anyway.
+/// content leaves out (ADR-0010). Sounds aren't drawn anyway.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct HiddenKinds {
     /// Text boxes.
@@ -2607,7 +2606,7 @@ impl HiddenKinds {
 
 impl Design {
     /// The text box imported text goes into, and how many lines it holds
-    /// (ADR-0026). `None` if no box is set to receive it.
+    /// (ADR-0010). `None` if no box is set to receive it.
     pub fn import_box(&self) -> Option<(usize, u32)> {
         self.slide
             .elements
@@ -2620,7 +2619,7 @@ impl Design {
     }
 
     /// A copy of the design's slide with `text` in its import box, styled
-    /// as that box is (ADR-0026). `None` if it has no import box.
+    /// as that box is (ADR-0010). `None` if it has no import box.
     pub fn slide_with_text(&self, text: &str) -> Option<Slide> {
         let (index, _) = self.import_box()?;
         let mut slide = self.slide.clone();
@@ -2633,8 +2632,7 @@ impl Design {
         Some(slide)
     }
 
-    /// `slide` in this theme's look, for a deck of `size` (ADR-0026,
-    /// ADR-0029): a copy of the theme, scaled to `size` if its shape
+    /// `slide` in this theme's look, for a deck of `size` (ADR-0010): a copy of the theme, scaled to `size` if its shape
     /// differs, with the slide's text in the import box. The slide's label
     /// and whether it is disabled are kept; its other elements are not.
     /// `None` if the theme has no import box.
@@ -2649,16 +2647,16 @@ impl Design {
     }
 }
 
-/// A prop (ADR-0024): a ready-made overlay, such as a logo or a lower
+/// A prop (ADR-0010): a ready-made overlay, such as a logo or a lower
 /// third, shown over whatever is on screen.
 pub type Prop = Design;
 
-/// A screen (ADR-0034): a look for what a display shows, chosen per
+/// A screen (ADR-0010): a look for what a display shows, chosen per
 /// display in Settings → Displays. For now a design like a prop; what it
 /// does to the output comes later.
 pub type Screen = Design;
 
-/// A theme (ADR-0025): how imported songs and PowerPoints will look. For
+/// A theme (ADR-0010): how imported songs and PowerPoints will look. For
 /// now a design like a prop; what imports take from it comes later.
 pub type Theme = Design;
 
@@ -2676,7 +2674,7 @@ impl Design {
     }
 
     /// What a display using this screen shows while slide `index` of
-    /// `slides` is live, for slides of `size` (ADR-0035): the live slide
+    /// `slides` is live, for slides of `size` (ADR-0010): the live slide
     /// (with [`hide_slide`](Self::hide_slide), without the kinds of
     /// elements it hides), with the screen's
     /// elements on top, scaled to `size`. A text box with a
@@ -2727,7 +2725,7 @@ fn source_text(slides: &[Slide], index: usize, source: TextSource) -> String {
         .unwrap_or_default()
 }
 
-/// A deck in the library (ADR-0008).
+/// A deck in the library (ADR-0004).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct LibraryDeck {
     /// Deck title. Two decks whose [`title_key`]s match count as the same
@@ -2782,7 +2780,7 @@ pub struct Library {
     pub decks: Vec<LibraryDeck>,
 }
 
-/// A macro (Phase 11, ADR-0064, ADR-0065): blocks snapped together into
+/// A macro (Phase 11, ADR-0014): blocks snapped together into
 /// stacks on the Macros tab's canvas, as in Scratch. The blocks don't run
 /// yet; they are kept as built.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -2791,21 +2789,21 @@ pub struct Macro {
     pub name: String,
     /// Its stacks of blocks, in the order they were placed.
     pub stacks: Vec<BlockStack>,
-    /// The symbol shown with its name, to find it quickly (ADR-0067).
+    /// The symbol shown with its name, to find it quickly (ADR-0014).
     #[serde(default)]
     pub symbol: MacroSymbol,
-    /// Pinned: shown in the Show tab's Macros area (ADR-0067).
+    /// Pinned: shown in the Show tab's Macros area (ADR-0014).
     #[serde(default)]
     pub pinned: bool,
     /// The key that runs it, even while another app is in front
-    /// (ADR-0074), as the `global-hotkey` crate writes it: modifiers, then
+    /// (ADR-0015), as the `global-hotkey` crate writes it: modifiers, then
     /// a W3C key code, such as `control+alt+Digit1` or `F5`. `None` for
     /// none.
     #[serde(default)]
     pub hotkey: Option<String>,
 }
 
-/// The symbols a macro can have (ADR-0067): simple line icons the
+/// The symbols a macro can have (ADR-0014): simple line icons the
 /// operator draws the same on every computer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[allow(missing_docs)] // Each is named after what it shows.
@@ -2893,7 +2891,7 @@ pub struct BlockStack {
     pub blocks: Vec<Block>,
 }
 
-/// A macro block (ADR-0068): what a macro does, step by step.
+/// A macro block (ADR-0014): what a macro does, step by step.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Block {
     /// "When this macro runs": starts a macro (a hat block, always on
@@ -2938,7 +2936,7 @@ pub enum Block {
         /// The blocks inside, top to bottom.
         body: Vec<Block>,
     },
-    /// "end macro" (ADR-0069): stops this run of the macro at once, every
+    /// "end macro" (ADR-0014): stops this run of the macro at once, every
     /// one of its stacks.
     EndMacro,
     /// "start macro X": starts another macro (by its id in the library),
@@ -2979,7 +2977,7 @@ pub enum Block {
     },
     /// "remove all props": takes every prop off every display.
     HideAllProps,
-    /// "forward X decks" (ADR-0070): goes to the first slide of the deck
+    /// "forward X decks" (ADR-0014): goes to the first slide of the deck
     /// `decks` decks on from the live one in the playlist.
     ForwardDecks {
         /// How many decks (at least 1).
@@ -3004,7 +3002,7 @@ pub enum Block {
     SetClassText {
         /// The class name.
         class: String,
-        /// What they show: text, a timer, or both joined (ADR-0082).
+        /// What they show: text, a timer, or both joined (ADR-0014).
         text: TextValue,
     },
     /// "hide class X elements": hides screens' elements of class `class`
@@ -3018,7 +3016,7 @@ pub enum Block {
         /// The class name.
         class: String,
     },
-    /// A variable on its own on the canvas (ADR-0071): a display, prop or
+    /// A variable on its own on the canvas (ADR-0014): a display, prop or
     /// screen, waiting to be dropped into a block. It doesn't run.
     Variable(Variable),
     /// "X is Y" (or "is not") on its own on the canvas, waiting to be
@@ -3042,7 +3040,7 @@ pub enum Block {
         /// The blocks run when it doesn't.
         else_body: Vec<Block>,
     },
-    /// "set audio output volume to X %" (ADR-0081): Settings → Audio →
+    /// "set audio output volume to X %" (ADR-0014): Settings → Audio →
     /// Audio Output's volume, kept.
     SetOutputVolume {
         /// From 0 to 100 (normal).
@@ -3059,7 +3057,7 @@ pub enum Block {
         /// From 0 to 100 (normal).
         percent: u32,
     },
-    /// "create timer NAME (NAME)" (ADR-0082): names a timer of this macro.
+    /// "create timer NAME (NAME)" (ADR-0014): names a timer of this macro.
     /// It does nothing when the macro runs; its timer's block is dragged
     /// out of it.
     CreateTimer {
@@ -3125,7 +3123,7 @@ pub enum Block {
     TimerCheck(TimerCondition),
 }
 
-/// What a text place of a macro block holds (ADR-0082): typed text, a
+/// What a text place of a macro block holds (ADR-0014): typed text, a
 /// timer (its time, as it counts), or two of these joined. Typed text is
 /// kept as a plain string, as text was before timers.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -3157,7 +3155,7 @@ impl Default for TextValue {
     }
 }
 
-/// "timer T is done" or "timer T is running" (ADR-0082).
+/// "timer T is done" or "timer T is running" (ADR-0014).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TimerCondition {
     /// The timer; `None` until one is dropped in.
@@ -3167,7 +3165,7 @@ pub struct TimerCondition {
     pub running: bool,
 }
 
-/// A variable (ADR-0071): a display, prop or screen, chosen from a menu.
+/// A variable (ADR-0014): a display, prop or screen, chosen from a menu.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Variable {
     /// A display, by label (empty: none chosen).
@@ -3178,7 +3176,7 @@ pub enum Variable {
     Screen(Option<ScreenChoice>),
 }
 
-/// "X is Y" or "X is not Y" (ADR-0071): what it means depends on what X
+/// "X is Y" or "X is not Y" (ADR-0014): what it means depends on what X
 /// and Y are (a prop on a display: "is currently overlaying"; a display
 /// and a screen: "is set to"; two of a kind: the same one).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -3189,13 +3187,13 @@ pub struct Condition {
     pub right: Option<Variable>,
     /// "is not".
     pub negated: bool,
-    /// A timer check in place of "is" (ADR-0082): then the sides are
+    /// A timer check in place of "is" (ADR-0014): then the sides are
     /// unused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timer: Option<TimerCondition>,
 }
 
-/// A screen a display can be given (ADR-0070).
+/// A screen a display can be given (ADR-0014).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ScreenChoice {
     /// The default look (no screen).
@@ -3580,7 +3578,7 @@ mod tests {
             view.text_boxes()
                 .all(|text_box| text_box.text_source.is_none())
         );
-        // Only some kinds hidden (ADR-0072): the slide's text stays.
+        // Only some kinds hidden (ADR-0010): the slide's text stays.
         screen.hidden_kinds = HiddenKinds {
             text: false,
             ..HiddenKinds::ALL
@@ -3664,7 +3662,7 @@ mod tests {
         assert_eq!(video.brightness_factor(), 2.0);
         assert_eq!((video.start_ms, video.end_ms), (0, None), "plays it all");
         assert_eq!(video.play_parts(), [(0, None)]);
-        // A sound (ADR-0055): a fixed-size icon, listed with the videos.
+        // A sound (ADR-0012): a fixed-size icon, listed with the videos.
         let audio = AudioBox::new_on(size, id_for_brightness());
         assert_eq!(
             (audio.frame.width, audio.frame.height),

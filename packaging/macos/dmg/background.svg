@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" width="720" height="440">
-  <!-- The disk image window's background (ADR-0087), 720 × 440 points.
+  <!-- The disk image window's background (ADR-0017), 720 × 440 points.
        The icons sit at the centers given in dmg-settings.py: the app at
        (190, 212), Applications at (530, 212), 128 points, names in 12
        points. Finder draws the names in black, so each sits on a white

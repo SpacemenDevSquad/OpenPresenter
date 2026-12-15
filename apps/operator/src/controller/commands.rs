@@ -1,4 +1,4 @@
-//! Settings → Hotkeys → Commands (ADR-0075): the key of each of the
+//! Settings → Hotkeys → Commands (ADR-0015): the key of each of the
 //! operator's commands, kept in the settings table. The commands and their
 //! defaults are in [`crate::commands`].
 

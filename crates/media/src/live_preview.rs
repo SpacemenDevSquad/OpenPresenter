@@ -1,8 +1,8 @@
-//! The editor's small preview of a Live Input (ADR-0079): a camera's or a
+//! The editor's small preview of a Live Input (ADR-0013): a camera's or a
 //! display's picture, about 15 times a second at a small size, or how loud
 //! a sound input is, so the user can tell they chose the right source.
 //!
-//! It opens the source itself (the output engine has its own, ADR-0078),
+//! It opens the source itself (the output engine has its own, ADR-0013),
 //! on a thread of its own, and closes it when dropped. A sound input is
 //! only measured, never played. Display capture uses each system's source,
 //! as the output engine does (`apps/output/src/live.rs`).
@@ -165,7 +165,7 @@ fn pipeline(
         PreviewSource::Camera(id) => {
             let camera = find_device("Video/Source", id)?;
             // A small mode in the usual shape: left to itself, a camera may
-            // pick one with a broken pixel shape (ADR-0078's fix, here for
+            // pick one with a broken pixel shape (ADR-0013's fix, here for
             // a small picture).
             let mode = camera.caps().and_then(|caps| small_mode(&caps));
             let element = camera.create_element(None)?;
@@ -495,8 +495,10 @@ mod tests {
             },
         )
         .expect("starts");
+        // Long: GStreamer's first use on a computer (or after it was
+        // updated) looks through every plugin, which can take half a minute.
         assert_eq!(
-            received.recv_timeout(std::time::Duration::from_secs(10)),
+            received.recv_timeout(std::time::Duration::from_secs(120)),
             Ok(true)
         );
         drop(preview);

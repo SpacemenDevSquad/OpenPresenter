@@ -1,0 +1,191 @@
+# User testing before a full release
+
+Hand checks on each system, from the installed app (not a developer build). Tick each column (✓, or ✗ and report it). Tests marked *(macOS)*, *(Windows)* or *(Linux)* apply to that system only. Use at least two displays (the computer's screen plus a projector or TV).
+
+## Install
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Download page offers this computer's installer | | | |
+| Download checksum matches `SHA256SUMS.txt` | | | |
+| *(macOS)* Apple Silicon `.dmg` opens with its icon, background and arrow | | – | – |
+| *(macOS)* Intel `.dmg` installs and runs on an Intel Mac | | – | – |
+| *(macOS)* Dragging to Applications installs it; it opens with no "damaged" or "unidentified developer" warning | | – | – |
+| *(macOS)* Runs on macOS 10.15 (Intel) and 11 (Apple Silicon) | | – | – |
+| *(Windows)* Setup installs; Start menu entry starts it | – | | – |
+| *(Windows)* Uninstall removes it | – | | – |
+| *(Linux)* AppImage runs after `chmod +x` | – | – | |
+| App name and logo in the menu bar / taskbar / Dock | | | |
+| A pre-release library is set aside; the app starts with an empty library | | | |
+
+## Start and quit
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Starts in about a second | | | |
+| Output engine starts with it (status dot green) | | | |
+| Idle: near-zero CPU in Activity Monitor / Task Manager | | | |
+| Quit closes the output windows too | | | |
+| Unsaved playlist asks before quitting | | | |
+| Reopens the last playlist at the next start | | | |
+| Starting it again while it runs brings the window forward (no second window) | | | |
+
+## Displays and output
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Add a display: red ring, 15-second confirmation, reverts if not confirmed | | | |
+| Output covers the whole display, above the menu bar / taskbar | | | |
+| Several displays show the same slide in sync | | | |
+| Unplugging and replugging a display restores it | | | |
+| Displays are remembered at the next start | | | |
+| Rename and remove a display | | | |
+| Screen (look) per display: confidence screen shows its own view | | | |
+| Screen saver and sleep stay off during a show | | | |
+| ✕ on an output window removes that display | | | |
+
+## Running a service
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Click a slide: it goes live; live indicator shows | | | |
+| Next / Previous keys; the grid follows the live slide | | | |
+| Disabled slides are skipped | | | |
+| Crossfade, and Cut with fade 0 | | | |
+| Clear text, clear all, black | | | |
+| Props on and off over the live slide | | | |
+| Whole service by keyboard only | | | |
+| Command keys changed in Settings → Hotkeys work | | | |
+| Macro hotkeys work while another app is in front | | | |
+| Output keeps showing if the operator is force-quit; reopened operator takes over | | | |
+
+## Playlists and files
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| New, save, open, Save As (`.opp`) | | | |
+| Autosave writes the file (Settings → Saving) | | | |
+| Playlist tab: + New Deck, + New Divider, rename, delete, click to scroll | | | |
+| Divider color and text | | | |
+| Undo / redo in the playlist and in an opened deck | | | |
+| Export Playlist → Bundle (`.opb`), open it on another computer with its media | | | |
+| `.opp`, `.opb`, `.oplib`, `.opd` files show their own icons | | | |
+| Double-click `.opp` / `.opb` with the app closed: opens it | | | |
+| Double-click `.opp` with the app open: opens in the running window | | | |
+| Double-click `.opd` / `.oplib`: imported into the library | | | |
+| *(Linux)* File icons and double-click work with AppImageLauncher | – | – | |
+
+## Library
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Library tab + makes "Untitled" in the viewed category and opens it | | | |
+| Search titles and lyrics as you type | | | |
+| Category filter; add, rename, delete categories in Settings | | | |
+| Open a deck, edit it, edits saved to the library | | | |
+| Rename, duplicate, change category, delete a deck | | | |
+| Add a playlist deck to the library; same title asks Overwrite / Keep both / Skip | | | |
+| Export / import a deck (`.opd`) | | | |
+| Export / import / clear the library (`.oplib`) | | | |
+| Drop an `.oplib` on the window: imported | | | |
+
+## Imports
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| ProPresenter 7 `.pro` song: text, styling, labels, CCLI | | | |
+| ProPresenter library folder | | | |
+| ProPresenter playlist (`.proplaylist`) | | | |
+| Lyrics text / SongSelect `.txt`, with an import theme | | | |
+| PowerPoint `.pptx` with PowerPoint | | | |
+| PowerPoint `.pptx` with LibreOffice | | | |
+| Drag and drop each of the above onto the window | | | |
+
+## Editing slides
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Add text box, rectangle, circle, triangle, star, heart | | | |
+| Type on the slide; style selected characters (font, size, bold, italic, underline, color) | | | |
+| Double-click a text box: typing starts with that word selected; a third click selects the line | | | |
+| While typing: click, double-click, triple-click and drag each work the first time | | | |
+| A slightly shaky double-click doesn't move the text box | | | |
+| Autosize with min / max | | | |
+| Bundled fonts and the computer's fonts in the font list | | | |
+| Move, resize, rotate; snapping and guide lines; ⌘/Ctrl turns snapping off | | | |
+| Select several; move and restyle together | | | |
+| Element list: select, reorder, hide (eye) | | | |
+| Fill, outline styles, corner radius, color wheel, hex codes | | | |
+| Copy, paste, duplicate elements and slides | | | |
+| Reorder slides by dragging (grid and editor list) | | | |
+| Slide labels and colors | | | |
+| Reflow tab edits text of every slide | | | |
+| Aspect ratio and fade per deck; black bars on other screen shapes | | | |
+| Song details (author, copyright, CCLI) | | | |
+| ⌘/Ctrl+Delete deletes; Backspace alone doesn't | | | |
+
+## Pictures, video and sound
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Pictures: PNG, JPEG, GIF, WebP, SVG; *(macOS)* HEIC | | | |
+| Animated GIF plays on the output | | | |
+| Drop a picture / video / sound onto a slide in the Show grid | | | |
+| Video converts in the background; plays smoothly live | | | |
+| Video loop (seamless), start/end, skips, brightness, volume | | | |
+| Looping video background behind lyrics | | | |
+| Sound on a slide plays while live; stops when the slide changes | | | |
+| Audio Output device and volume; Audio Monitoring in Playback window | | | |
+| Crop a picture and a video, by number and by dragging | | | |
+| Settings → Video: folder size, open, purge | | | |
+
+## Live Input
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Camera / capture card on a slide; preview in the editor | | | |
+| Sound input plays live | | | |
+| Display capture | | | |
+| *(macOS)* Camera, microphone and screen recording permission prompts appear and work | | – | – |
+
+## Overlays and macros
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Make a theme, prop and screen in the Overlays tab | | | |
+| Screen hides chosen element kinds | | | |
+| Macros tab: blocks snap together; save, symbol, pin | | | |
+| Pinned macros run from the Show sidebar | | | |
+| If / condition blocks, props, classes, volumes | | | |
+| Countdown timer shown on a screen | | | |
+
+## Settings
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Settings → Deck defaults used by new decks | | | |
+| Settings → Logging: size, Open Logs Folder, Purge Logs, Detailed logs | | | |
+| A crash (force-quit) shows the notice at the next start | | | |
+| Settings → Credits links open in the browser | | | |
+| Settings → Debug frame times on the displays | | | |
+| Tooltips on settings and buttons | | | |
+| Menu bar: Import to Library, Edit, Window menu | | | |
+
+## Updates
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Check for updates off by default; Check Now works | | | |
+| Update Found: Update Now downloads, quits, installs, reopens as the new version | | | |
+| Release Notes opens the page | | | |
+| Ignore: no pop-up again this session; Check Now still shows it | | | |
+| Automatically install updates: installs at quit; "Updated" notice at next start | | | |
+| Settings → Updates shows the new version afterwards | | | |
+
+## Reference hardware
+
+| Test | Potato macOS | Potato Windows | Church iMac Pro |
+|---|---|---|---|
+| Starts in under a second | | | |
+| No stutter changing slides, with video | | | |
+| A full service on the real projector | | | |

@@ -1,4 +1,4 @@
-//! Typing on the styled text itself (ADR-0018).
+//! Typing on the styled text itself (ADR-0006).
 //!
 //! The editor's image shows the text box exactly as it will look, styled
 //! parts and all. An invisible text field takes the keys, so every
@@ -16,10 +16,12 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
-/// Presses closer together than this (in time, and in pixels of the
-/// editor's image) count as a double or triple click.
+/// Presses closer together than this, in time and in points on screen (as
+/// the mouse moves, not the pixels of a Retina screen), count as a double
+/// or triple click. The same as Slint's own, which decides the double-click
+/// that starts typing.
 const MULTI_CLICK_TIME: Duration = Duration::from_millis(500);
-const MULTI_CLICK_PIXELS: f32 = 6.0;
+const MULTI_CLICK_POINTS: f32 = 10.0;
 
 /// The last press on the text being typed.
 #[derive(Debug, Clone)]
@@ -29,12 +31,50 @@ pub(in crate::controller) struct Press {
     y: f32,
     /// 1, 2 or 3: a click, double-click or triple-click.
     clicks: u8,
+    /// Shift was held: selects from where the caret was.
+    extend: bool,
     /// What the press selected (the caret, a word or a line); a drag keeps
-    /// it selected.
-    origin: Range<usize>,
-    /// The mouse was dragged after the press (so it doesn't count toward
-    /// a double click).
+    /// it selected. `None` until the text has been drawn: typing has only
+    /// just started, and where the letters are isn't known yet.
+    origin: Option<Range<usize>>,
+    /// The mouse left the press's spot, so it was a drag, not a click.
     dragged: bool,
+    /// Where a drag got to while `origin` wasn't known yet.
+    drag_to: Option<(f32, f32)>,
+}
+
+impl Press {
+    fn new(at: Instant, x: f32, y: f32, clicks: u8, extend: bool) -> Self {
+        Self {
+            at,
+            x,
+            y,
+            clicks,
+            extend,
+            origin: None,
+            dragged: false,
+            drag_to: None,
+        }
+    }
+
+    /// Which click a new press at (`x`, `y`) is: 2 or 3 if it follows this
+    /// one closely in time and place (`near`, in slide pixels), otherwise
+    /// the first. A fourth quick click starts over.
+    fn next_click(&self, at: Instant, x: f32, y: f32, near: f32) -> u8 {
+        if !self.dragged
+            && !self.extend
+            && at.duration_since(self.at) <= MULTI_CLICK_TIME
+            && self.is_near(x, y, near)
+        {
+            self.clicks % 3 + 1
+        } else {
+            1
+        }
+    }
+
+    fn is_near(&self, x: f32, y: f32, near: f32) -> bool {
+        (x - self.x).abs() <= near && (y - self.y).abs() <= near
+    }
 }
 
 /// Keys the editor moves the caret for itself (the field's own lines
@@ -107,83 +147,112 @@ impl Controller {
     /// A press on the text being typed, at slide position (`x`, `y`): as
     /// in other apps, one click places the caret (with Shift, selects up
     /// to there), a double-click selects the word and a triple-click the
-    /// line (the text between line breaks). Only clicks that weren't drags,
-    /// close together in time and place, count as double or triple.
+    /// line (the text between line breaks).
     pub fn editor_caret_press(&mut self, x: f32, y: f32, extend: bool) {
-        let Some(offset) = self.hit_text(x, y) else {
-            return;
-        };
-        let Some(text) = self.typed_box().map(|text_box| text_box.text.clone()) else {
-            return;
-        };
         let now = Instant::now();
         let near = self.multi_click_distance();
         let clicks = match &self.editor.last_press {
-            Some(press)
-                if !extend
-                    && !press.dragged
-                    && now.duration_since(press.at) <= MULTI_CLICK_TIME
-                    && (x - press.x).abs() <= near
-                    && (y - press.y).abs() <= near =>
-            {
-                (press.clicks % 3) + 1
-            }
+            Some(press) if !extend => press.next_click(now, x, y, near),
             _ => 1,
         };
-        let origin = match clicks {
-            2 => word_at(&text, offset),
-            3 => line_at(&text, offset),
-            _ if extend => self.editor.caret.1..self.editor.caret.1,
-            _ => offset..offset,
+        self.editor.last_press = Some(Press::new(now, x, y, clicks, extend));
+        self.select_pressed();
+    }
+
+    /// The double-click that started typing, at slide position (`x`, `y`):
+    /// selects the word there once the text is drawn. A third click then
+    /// selects the line.
+    pub(super) fn double_click_to_type(&mut self, x: f32, y: f32) {
+        self.editor.last_press = Some(Press::new(Instant::now(), x, y, 2, false));
+        self.select_pressed();
+    }
+
+    /// Selects what the last press chose, if the text has been drawn;
+    /// otherwise [`editor_drawn`](Self::editor_drawn) calls this again.
+    pub(super) fn select_pressed(&mut self) {
+        let Some(press) = self.editor.last_press.clone() else {
+            return;
         };
-        match clicks {
-            2 | 3 => self.set_caret(origin.end, origin.start),
-            _ => self.set_caret(offset, origin.start),
+        if press.origin.is_some() {
+            return;
         }
-        self.editor.last_press = Some(Press {
-            at: now,
-            x,
-            y,
-            clicks,
-            origin,
-            dragged: false,
-        });
+        let Some(unit) = self.unit_at(press.x, press.y, press.clicks) else {
+            return;
+        };
+        let origin = if press.extend {
+            self.editor.caret.1..self.editor.caret.1
+        } else {
+            unit.clone()
+        };
+        self.set_caret(unit.end, origin.start);
+        if let Some(kept) = &mut self.editor.last_press {
+            kept.origin = Some(origin);
+        }
+        if let Some((x, y)) = press.drag_to {
+            self.editor_caret_drag(x, y);
+        }
     }
 
     /// Dragging over the text being typed (the mouse has moved a few
-    /// pixels since the press): selects from the press to (`x`, `y`), by
+    /// points since the press): selects from the press to (`x`, `y`), by
     /// whole words after a double-click and whole lines after a
     /// triple-click, always keeping what the press selected.
     pub fn editor_caret_drag(&mut self, x: f32, y: f32) {
-        let Some(offset) = self.hit_text(x, y) else {
-            return;
-        };
-        let Some(text) = self.typed_box().map(|text_box| text_box.text.clone()) else {
-            return;
-        };
+        let near = self.multi_click_distance();
         let Some(press) = &mut self.editor.last_press else {
             return;
         };
-        press.dragged = true;
-        let origin = press.origin.clone();
-        let unit = match press.clicks {
-            2 => word_at(&text, offset),
-            3 => line_at(&text, offset),
-            _ => offset..offset,
-        };
-        if offset < origin.start {
-            self.set_caret(unit.start, origin.end);
+        if !press.dragged && press.is_near(x, y, near) {
+            // Still on the spot: a hand's wobble. It doesn't stop the next
+            // press from being a double-click, and doesn't change the word
+            // or line a double- or triple-click selected.
+            if press.clicks > 1 {
+                return;
+            }
         } else {
-            self.set_caret(unit.end.max(origin.end), origin.start);
+            press.dragged = true;
         }
+        let clicks = press.clicks;
+        let Some(origin) = press.origin.clone() else {
+            press.drag_to = Some((x, y));
+            return;
+        };
+        let Some(unit) = self.unit_at(x, y, clicks) else {
+            return;
+        };
+        let (cursor, anchor) = dragged_selection(&origin, &unit);
+        self.set_caret(cursor, anchor);
+    }
+
+    /// What click number `clicks` chooses at slide position (`x`, `y`): the
+    /// place between two letters (1), the word (2) or the line (3). `None`
+    /// while the text hasn't been drawn.
+    fn unit_at(&self, x: f32, y: f32, clicks: u8) -> Option<Range<usize>> {
+        let geometry = self.editor.geometry.as_ref()?;
+        let text = &self.typed_box()?.text;
+        Some(match clicks {
+            2 => word_at(text, geometry.character_at(x, y)?),
+            3 => line_at(text, geometry.character_at(x, y)?),
+            _ => {
+                let offset = char_floor(text, geometry.hit(x, y)?);
+                offset..offset
+            }
+        })
     }
 
     /// How close (slide pixels) presses must be to count as one double or
-    /// triple click: a few pixels on screen.
+    /// triple click: a few points on screen.
     fn multi_click_distance(&self) -> f32 {
-        let slide_width = self.editor_slide_size().width.max(1) as f32;
-        let canvas_width = self.editor.canvas.0.max(1) as f32;
-        MULTI_CLICK_PIXELS * slide_width / canvas_width
+        let scale = self
+            .ui
+            .upgrade()
+            .map_or(1.0, |ui| ui.window().scale_factor());
+        slide_distance(
+            MULTI_CLICK_POINTS,
+            self.editor_slide_size().width,
+            self.editor.canvas.0,
+            scale,
+        )
     }
 
     /// ⌘B, ⌘I or ⌘U while typing: toggles bold, italic or underline for
@@ -273,10 +342,21 @@ impl Controller {
         self.show_caret();
         self.show_editor_toolbar();
     }
+}
 
-    /// The byte offset of the text being typed at slide position (`x`, `y`).
-    fn hit_text(&self, x: f32, y: f32) -> Option<usize> {
-        self.editor.geometry.as_ref()?.hit(x, y)
+/// `points` on screen as pixels of a slide `slide_width` wide, drawn on a
+/// canvas of `canvas_width` **physical** pixels (`scale` to a point).
+fn slide_distance(points: f32, slide_width: u32, canvas_width: u32, scale: f32) -> f32 {
+    points * scale * slide_width.max(1) as f32 / canvas_width.max(1) as f32
+}
+
+/// The selection (caret, and where it starts) of a drag from `origin` to
+/// `unit`: everything from one to the other, both included.
+fn dragged_selection(origin: &Range<usize>, unit: &Range<usize>) -> (usize, usize) {
+    if unit.start < origin.start {
+        (unit.start, origin.end)
+    } else {
+        (unit.end.max(origin.end), origin.start)
     }
 }
 
@@ -290,23 +370,29 @@ fn char_floor(text: &str, offset: usize) -> usize {
     offset
 }
 
-/// The word around byte `offset` (letters, digits and apostrophes); just
-/// `offset` when it isn't in or next to one.
+/// What a double-click on the character at byte `offset` selects: its word
+/// (letters, digits, accents and apostrophes), or the spaces or the single
+/// sign there. Nothing at a line break or the end of the text.
 fn word_at(text: &str, offset: usize) -> Range<usize> {
-    let is_word = |c: char| c.is_alphanumeric() || c == '\'' || c == '’';
     let offset = char_floor(text, offset);
-    let start = text[..offset]
-        .char_indices()
-        .rev()
-        .take_while(|(_, c)| is_word(*c))
-        .last()
-        .map_or(offset, |(index, _)| index);
-    let end = text[offset..]
-        .char_indices()
-        .take_while(|(_, c)| is_word(*c))
-        .last()
-        .map_or(offset, |(index, c)| offset + index + c.len_utf8());
-    start..end
+    let Some(clicked) = text[offset..].chars().next().filter(|c| *c != '\n') else {
+        return offset..offset;
+    };
+    let is_word = |c: char| {
+        // Accents written as characters of their own belong to their letter.
+        c.is_alphanumeric() || matches!(c, '\'' | '’' | '\u{300}'..='\u{36F}')
+    };
+    let is_space = |c: char| c.is_whitespace() && c != '\n';
+    let same: &dyn Fn(char) -> bool = if is_word(clicked) {
+        &is_word
+    } else if is_space(clicked) {
+        &is_space
+    } else {
+        return offset..offset + clicked.len_utf8();
+    };
+    let before = text[..offset].trim_end_matches(same).len();
+    let after = text[offset..].trim_start_matches(same).len();
+    before..text.len() - after
 }
 
 /// The line around byte `offset`: the text between the line breaks before
@@ -324,14 +410,107 @@ fn line_at(text: &str, offset: usize) -> Range<usize> {
 mod tests {
     use super::*;
 
+    /// What a double-click on the `nth` character selects.
+    fn double_click(text: &str, nth: usize) -> &str {
+        let offset = text
+            .char_indices()
+            .nth(nth)
+            .map_or(text.len(), |(at, _)| at);
+        &text[word_at(text, offset)]
+    }
+
     #[test]
     fn a_double_click_selects_the_word() {
-        let text = "Amazing grace, how sweet";
-        assert_eq!(&text[word_at(text, 10)], "grace");
-        assert_eq!(&text[word_at(text, 8)], "grace", "at its start");
-        assert_eq!(&text[word_at(text, 13)], "grace", "at its end");
-        assert_eq!(word_at(text, 14), 14..14, "a space between words");
-        assert_eq!(&"it’s here"[word_at("it’s here", 1)], "it’s");
+        let text = "Amazing grace,  how sweet";
+        for letter in 8..13 {
+            assert_eq!(double_click(text, letter), "grace", "letter {letter}");
+        }
+        assert_eq!(double_click(text, 13), ",", "a sign is selected alone");
+        assert_eq!(double_click(text, 14), "  ", "spaces together");
+        assert_eq!(double_click(text, 7), " ", "not the word after it");
+        assert_eq!(double_click("it’s here", 2), "it’s");
+        assert_eq!(double_click("Cafe\u{301} no\u{308}el", 1), "Cafe\u{301}");
+        assert_eq!(double_click("one\ntwo", 3), "", "the line break");
+        assert_eq!(double_click("one\ntwo", 4), "two");
+        assert_eq!(double_click("one", 99), "", "past the end");
+        assert_eq!(double_click("", 0), "");
+    }
+
+    #[test]
+    fn clicks_count_up_when_close_in_time_and_place() {
+        let start = Instant::now();
+        let later = |milliseconds| start + Duration::from_millis(milliseconds);
+        let first = Press::new(start, 100.0, 100.0, 1, false);
+        assert_eq!(first.next_click(later(200), 100.0, 100.0, 10.0), 2);
+        assert_eq!(
+            first.next_click(later(200), 109.0, 92.0, 10.0),
+            2,
+            "moved a bit"
+        );
+        assert_eq!(
+            first.next_click(later(200), 111.0, 100.0, 10.0),
+            1,
+            "elsewhere"
+        );
+        assert_eq!(
+            first.next_click(later(600), 100.0, 100.0, 10.0),
+            1,
+            "too late"
+        );
+
+        let second = Press::new(start, 100.0, 100.0, 2, false);
+        assert_eq!(second.next_click(later(200), 100.0, 100.0, 10.0), 3);
+        let third = Press::new(start, 100.0, 100.0, 3, false);
+        assert_eq!(
+            third.next_click(later(200), 100.0, 100.0, 10.0),
+            1,
+            "starts over"
+        );
+
+        let mut dragged = first.clone();
+        dragged.dragged = true;
+        assert_eq!(
+            dragged.next_click(later(200), 100.0, 100.0, 10.0),
+            1,
+            "was a drag"
+        );
+        let mut shifted = first;
+        shifted.extend = true;
+        assert_eq!(shifted.next_click(later(200), 100.0, 100.0, 10.0), 1);
+    }
+
+    /// The bug behind having to click again and again: on a Retina screen
+    /// (two pixels to a point) the distance was half what was meant.
+    #[test]
+    fn the_click_distance_is_the_same_on_a_retina_screen() {
+        let normal = slide_distance(10.0, 1920, 960, 1.0);
+        let retina = slide_distance(10.0, 1920, 1920, 2.0);
+        assert_eq!(normal, 20.0);
+        assert_eq!(normal, retina);
+    }
+
+    #[test]
+    fn dragging_keeps_what_the_press_selected() {
+        // Pressed on "grace" (8..13) of "Amazing grace how sweet".
+        let word = 8..13;
+        assert_eq!(
+            dragged_selection(&word, &(14..17)),
+            (17, 8),
+            "on to \"how\""
+        );
+        assert_eq!(
+            dragged_selection(&word, &(0..7)),
+            (0, 13),
+            "back to \"Amazing\""
+        );
+        assert_eq!(
+            dragged_selection(&word, &word),
+            (13, 8),
+            "on the word itself"
+        );
+        // From a caret, by letters.
+        assert_eq!(dragged_selection(&(5..5), &(9..9)), (9, 5));
+        assert_eq!(dragged_selection(&(5..5), &(2..2)), (2, 5));
     }
 
     #[test]

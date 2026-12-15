@@ -1,4 +1,4 @@
-//! Changes macros make to screens' elements by class name (ADR-0070):
+//! Changes macros make to screens' elements by class name (ADR-0014):
 //! text boxes showing other text, and elements hidden. Kept only while
 //! the output engine runs: they are never saved, and are gone after a
 //! restart.
@@ -61,7 +61,7 @@ impl ClassChanges {
             if let Element::Text(text_box) = element
                 && let Some((_, text)) = self.texts.iter().find(|(known, _)| *known == class)
             {
-                // Its own text now, not another slide's (ADR-0035).
+                // Its own text now, not another slide's (ADR-0010).
                 text_box.text_source = None;
                 text_box.set_text(text.clone());
             }

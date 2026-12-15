@@ -2,7 +2,8 @@
 Type=Application
 Name=OpenPresenter
 Comment=Show song lyrics, scripture, pictures and video on projectors
-Exec=openpresenter %f
+Exec=openpresenter %F
 Icon=openpresenter
 Categories=AudioVideo;Presentation;
 Terminal=false
+MimeType=application/x-openpresenter-playlist;application/x-openpresenter-bundle;application/x-openpresenter-library;application/x-openpresenter-deck;

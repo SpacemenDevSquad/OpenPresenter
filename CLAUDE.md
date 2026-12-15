@@ -1,5 +1,110 @@
-# CLAUDE.md
+# OpenPresenter
 
-The development rules for this project live in [`docs/CLAUDE.md`](docs/CLAUDE.md). This root file only exists so that AI assistants that look for `CLAUDE.md` at the repository root load those rules automatically.
+A fast, native, open-source (GPL-3.0) church presentation app in Rust, replacing ProPresenter. These rules are for every contributor, human or AI. If a request conflicts with them, say so before acting.
 
-@docs/CLAUDE.md
+Before starting work, read `docs/development_plan.md` for the current phase. Why things are the way they are is in `docs/decisions/`; code comments cite those notes as `ADR-NNNN`.
+
+## Commands
+
+```sh
+cargo build --workspace            # both programs: the operator starts the output engine beside it
+cargo run -p operator              # after building the workspace
+cargo test -p operator ui_tests    # one crate, filtered by name; prefer this while working
+```
+
+Before calling a change done (CI runs the same, with warnings as errors):
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+cargo deny check                   # after changing dependencies
+```
+
+## One step at a time
+
+- Work only on the current phase. No features from later ones, not even partly: no placeholders, unused parameters or abstractions "for later". New ideas go in `docs/features.md` under **Later**.
+- One logical change per commit. Finish (built, tested, documented) before starting the next.
+
+**Stop and ask the owner** before:
+
+- working outside the current phase
+- adding a dependency
+- changing the protocol, a file format, the database schema or the architecture
+- anything that could slow startup or rendering
+- deleting or rewriting a lot of existing code
+
+## Architecture
+
+| Where | Job |
+|---|---|
+| `apps/operator` | The window people use (Slint). Owns presentations and macros |
+| `apps/output` | Draws to the displays (winit, wgpu, GStreamer). Owns what is live |
+| `crates/protocol`, `ipc` | Messages between the two, and the socket that carries them |
+| `crates/model` | Plain data. No I/O, drawing or UI; depends on nothing internal |
+| `crates/slide-render` | Slide → image. No windows or GPU |
+| `crates/database`, `presentation-file` | The SQLite library and settings; `.opp`, `.opd`, `.oplib`, `.opb` files |
+| `crates/media` | Converting and previewing pictures, video, sound and live sources |
+| `crates/import-*` | One crate per format |
+| `crates/logs`, `updates` | Log and crash files; signed updates |
+
+- The two programs talk **only** through `crates/protocol`. The output must keep running if the operator crashes.
+- The database is storage, not a channel. Each table has one writer: the output engine writes `displays`, the operator the rest.
+- Every control action is a `Command`, safe to resend, as if a remote had sent it.
+- Only `apps/operator` uses Slint. Only `apps/output` uses winit and wgpu. Only `apps/output` and `crates/media` use GStreamer.
+- Changing a message bumps `PROTOCOL_VERSION`. Changing a type saved in files is a new format version, because `postcard` stores no field names.
+- From 1.0 on, whatever a released version saved must keep opening. Pre-release data is never converted.
+
+## Speed
+
+It must run well on a ten-year-old laptop. The budgets are in `docs/development_plan.md`.
+
+- Draw a slide once and show it many times. Never lay out or draw text per frame.
+- Redraw only when something changes. Idle is near zero CPU and GPU.
+- Files, imports, searches, decoding and device lists stay off the window and render threads.
+- Startup does the minimum: no network, font scans, library scans or media loading.
+- Measure anything that could affect speed, and report the numbers.
+
+## Never
+
+- Web views, React or Electron in the app.
+- Cloud sync, accounts or telemetry. No network calls unless the user turns on a network feature.
+- `unsafe`, unless unavoidable, in a small module, with a `// SAFETY:` comment.
+- GPL-incompatible dependencies.
+- Private or copyrighted files in the repository (songs, videos, keys). Use made-up or public-domain samples.
+
+## Code
+
+- Full, clear names: `slide_index`, not `si`. American spelling.
+- Comments say *why*, not *what*. Every public item has rustdoc; every crate says its job and limits in `//!`.
+- Libraries return `thiserror` types; programs may use `anyhow`. Outside tests, no `unwrap()`, and `expect()` only for a guaranteed invariant that it explains.
+- Log with `tracing`, never per frame.
+- Code for one system goes behind `#[cfg(target_os = …)]` in its own small module. Every feature works, or degrades cleanly, on macOS, Windows and Linux.
+- Silence a lint only with a comment saying why.
+
+## Tests
+
+- New behavior gets tests. A bug gets a test that fails before the fix.
+- Unit tests sit beside the code. `slide-render` has PNG snapshots (`insta`): look at them before accepting new ones.
+- Clicks and drags in the UI are tested without a window in `apps/operator/src/ui_tests.rs`.
+- Tests that need real files or devices run only when their `OPENPRESENTER_…` variable is set.
+- Say exactly what was checked and on which system. Never claim something works without running it.
+
+## Dependencies
+
+After the owner agrees: check the license with `cargo deny check`, pin it in the workspace `Cargo.toml` with a comment saying what it is for, and add it to `apps/operator/src/credits.rs`.
+
+## Docs
+
+Part of the change, in plain words, and short.
+
+- A finished feature: `docs/features.md`, and one line in `docs/CHANGELOG.md` under **Unreleased**.
+- Something to try by hand: a row in `docs/user_testing.md`.
+- A decision: edit its note in `docs/decisions/` so it is true today. Add a note only for a new topic.
+- On-screen text is short: a few words, no explanations under controls.
+
+## Git
+
+- Branch from `main` as `phase-N/short-description`. `main` changes only by pull request.
+- Conventional Commits: `fix(output): restore the window after hotplug`. Say why when it isn't obvious.

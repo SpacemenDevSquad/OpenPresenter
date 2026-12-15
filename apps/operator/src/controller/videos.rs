@@ -1,4 +1,4 @@
-//! Adding and converting videos (ADR-0037, ADR-0038, ADR-0039).
+//! Adding and converting videos (ADR-0011).
 //!
 //! A video added in the editor is copied into the media folder at once and
 //! put on its slide, so it can already play. With video conversion on
@@ -7,7 +7,7 @@
 //! background, one video at a time, with a small progress bar beside the
 //! output's status. When it is done, the output engine is told. A live
 //! video keeps playing its copy until its slide leaves the screen; the
-//! copy is deleted then (ADR-0040). With conversion off, the video is kept
+//! copy is deleted then (ADR-0011). With conversion off, the video is kept
 //! as it was added. Videos are never removed automatically (a saved
 //! playlist may need one): Settings → Video shows the folder's size, opens
 //! it, and purges it.
@@ -19,10 +19,10 @@ use protocol::Command;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 
-/// Settings key: "false" turns video conversion off (ADR-0039).
+/// Settings key: "false" turns video conversion off (ADR-0011).
 const CONVERT_SETTING: &str = "video.convert";
 
-/// Settings keys (ADR-0048): "true" when imported videos are limited to a
+/// Settings keys (ADR-0011): "true" when imported videos are limited to a
 /// smaller resolution than 4K, and that limit's lines (1080, 720…), kept
 /// while the limit is off so turning it on again restores it.
 const MAX_RESOLUTION_ON_SETTING: &str = "video.max_resolution.on";
@@ -31,7 +31,7 @@ const MAX_RESOLUTION_SETTING: &str = "video.max_resolution";
 /// The limit offered first when the box is ticked: 1080p.
 const DEFAULT_MAX_LINES: u32 = 1080;
 
-/// Settings key: "true" shows the output's frame-time overlay (ADR-0040).
+/// Settings key: "true" shows the output's frame-time overlay (ADR-0011).
 const DEBUG_OVERLAY_SETTING: &str = "debug.output_overlay";
 
 /// The videos being converted.
@@ -48,7 +48,7 @@ pub(super) struct Conversions {
     /// Display names of the files being converted, by video.
     names: std::collections::HashMap<model::MediaId, String>,
     /// Waiting copies of converted videos, deleted once their video isn't
-    /// live (the output keeps playing the copy until then, ADR-0040).
+    /// live (the output keeps playing the copy until then, ADR-0011).
     old_copies: Vec<(model::MediaId, String)>,
     /// Videos being copied in (their copies may be landing in the
     /// `converting` folder).
@@ -95,7 +95,7 @@ impl Controller {
             .is_some_and(|value| value == "true")
     }
 
-    /// The largest a video is converted to (ADR-0048): the chosen limit
+    /// The largest a video is converted to (ADR-0011): the chosen limit
     /// when it is on, else 4K.
     fn max_resolution(&self) -> media::MaxResolution {
         if self.max_resolution_on() {
@@ -160,7 +160,7 @@ impl Controller {
         }
     }
 
-    /// Settings → Video → Purge Videos… (ADR-0040): after asking, deletes
+    /// Settings → Video → Purge Videos… (ADR-0011): after asking, deletes
     /// every video. Videos aren't removed automatically, since a saved
     /// playlist may still need one; slides that used a purged video show a
     /// placeholder until it is added again.
@@ -285,7 +285,7 @@ impl Controller {
                         model::MediaKind::Video => media::add_video(&path, &folder, convert, known),
                         model::MediaKind::Audio => media::add_audio(&path, &folder, convert, known),
                     };
-                    // A video's poster for the editor (ADR-0044), unless it
+                    // A video's poster for the editor (ADR-0011), unless it
                     // has one from being added before. Sounds have none.
                     let poster = result
                         .as_ref()
@@ -367,7 +367,7 @@ impl Controller {
     /// quit (run once the output engine is connected).
     pub(super) fn resume_conversions(&mut self) {
         // Leftovers of a crash or forced quit go first: half-written files,
-        // and copies and videos the database doesn't know (ADR-0040).
+        // and copies and videos the database doesn't know (ADR-0011).
         if let (Some(database), Ok(folder)) = (self.database(), database::media_folder()) {
             let removed = media::tidy_media_folder(&folder, |id| {
                 database.media(id).ok().flatten().map(|video| video.file)
@@ -390,7 +390,7 @@ impl Controller {
         self.wipe_converting_folder();
     }
 
-    /// Makes posters (ADR-0044) for videos without one, in the background
+    /// Makes posters (ADR-0011) for videos without one, in the background
     /// (videos added before posters existed), then redraws the slides.
     fn make_missing_posters(&self) {
         let (Some(database), Ok(folder)) = (self.database(), database::media_folder()) else {
@@ -551,7 +551,7 @@ impl Controller {
     }
 
     /// Deletes the waiting copies of converted videos that aren't live now
-    /// (ADR-0040) or open in the Playback window (ADR-0042). A live one keeps
+    /// (ADR-0011) or open in the Playback window (ADR-0011). A live one keeps
     /// playing from its copy until its slide leaves the screen; this runs
     /// again whenever the live slide changes and when the Playback window
     /// closes.
@@ -561,7 +561,7 @@ impl Controller {
             return;
         }
         let mut keep = self.live_videos();
-        // The Playback window may be playing it (ADR-0042).
+        // The Playback window may be playing it (ADR-0011).
         keep.extend(self.playback_held_video().cloned());
         let Ok(folder) = database::media_folder() else {
             return;
@@ -602,7 +602,7 @@ impl Controller {
     }
 
     // ---------------------------------------------------------------------
-    // Videos in library files (ADR-0050)
+    // Videos in library files (ADR-0004)
     // ---------------------------------------------------------------------
 
     /// The names of the videos `slides` use whose file isn't in the video
@@ -654,7 +654,7 @@ impl Controller {
 
     /// The videos `slides` use, each with its file, for exporting a
     /// library or a bundle. Videos whose file is missing are left out
-    /// (logged). Sounds travel inside files instead (ADR-0056).
+    /// (logged). Sounds travel inside files instead (ADR-0012).
     pub(super) fn library_videos<'a>(
         &self,
         slides: impl IntoIterator<Item = &'a model::Slide>,
@@ -682,7 +682,7 @@ impl Controller {
     }
 
     /// Copies the videos of an imported library or an opened bundle
-    /// (ADR-0052) into the video folder in the background, one at a time;
+    /// (ADR-0004) into the video folder in the background, one at a time;
     /// those already there are skipped.
     pub(super) fn unpack_videos<T: Send + 'static>(
         &mut self,
@@ -881,7 +881,7 @@ pub(super) fn format_size(bytes: u64) -> String {
 }
 
 /// A connection of its own, for a background thread.
-/// Video `video`'s poster (ADR-0044), or `None` if it can't be made (logged).
+/// Video `video`'s poster (ADR-0011), or `None` if it can't be made (logged).
 fn make_poster(folder: &std::path::Path, video: &StoredMedia) -> Option<model::StoredImage> {
     media::video_poster(
         &folder.join(&video.file),

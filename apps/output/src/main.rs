@@ -6,7 +6,7 @@
 //! It runs separately from the operator app so that the projector keeps
 //! showing the current slide even if the operator crashes. It takes
 //! instructions only through the `protocol` crate, over the local socket
-//! from `ipc` (ADR-0005). The operator starts it, and it closes when the
+//! from `ipc` (ADR-0001). The operator starts it, and it closes when the
 //! operator quits normally.
 //!
 //! ## Status
@@ -24,7 +24,7 @@
 //! - **keep-awake**: holds the "don't sleep the display" request.
 
 // Installed on Windows (release builds), no console window opens beside
-// it (ADR-0084); debug builds keep theirs, for the log.
+// it (ADR-0017); debug builds keep theirs, for the log.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
@@ -53,7 +53,7 @@ use std::time::Instant;
 use winit::event_loop::EventLoop;
 
 /// The version this build reports: the one the packaging scripts built
-/// it as (`OPENPRESENTER_VERSION`, ADR-0093), or `Cargo.toml`'s for a plain
+/// it as (`OPENPRESENTER_VERSION`, ADR-0017), or `Cargo.toml`'s for a plain
 /// `cargo build`.
 pub(crate) const VERSION: &str = match option_env!("OPENPRESENTER_VERSION") {
     Some(version) => version,
@@ -103,7 +103,7 @@ fn list_displays() -> anyhow::Result<()> {
 
 /// The normal mode: serve the operator until it says to shut down.
 fn serve(debug: bool, launched: Instant) -> anyhow::Result<()> {
-    // To stderr and this launch's log file (ADR-0090). `--debug` raises our
+    // To stderr and this launch's log file (ADR-0016). `--debug` raises our
     // own crates to debug level; other crates (winit, wgpu) stay at
     // warnings, since their debug output is huge. Kept until serving ends,
     // when dropping it notes a normal end.
@@ -131,7 +131,7 @@ fn serve(debug: bool, launched: Instant) -> anyhow::Result<()> {
     {
         use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
         // No app menu, so Cmd+Q can't close the output: closing it is the
-        // operator's job (ADR-0005).
+        // operator's job (ADR-0001).
         builder.with_default_menu(false);
         // A helper of the operator: no Dock icon of its own, and starting
         // (or restarting after a crash) must not take keyboard focus away

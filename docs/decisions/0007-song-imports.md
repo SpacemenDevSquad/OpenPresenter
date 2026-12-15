@@ -1,0 +1,25 @@
+# 0007 — Importing songs: ProPresenter 7 and lyrics text
+
+- **Status:** Accepted
+
+## Decision
+
+**ProPresenter** (`crates/import-propresenter`): songs and library folders go to the library; a playlist opens in place of the current one.
+
+- The files are protocol buffers, read with `prost`. The few messages we need are written by hand from the community's `.proto` files (MIT, credited in `proto.rs`); unknown fields are skipped, so no `protoc` or generated code is needed. A small reader of our own handles the RTF text.
+- **It should look as it did in ProPresenter:** positions, fonts, sizes, colors, mixed styles, backgrounds, outlines, arrangement order, disabled slides and song details come over. The deck takes the nearest of our three shapes.
+- **Every label gets a color.** ProPresenter keeps some group colors outside its exports, so a group without one takes the color of a same-named group in the import, else violet, blue, red and green in turn, never matching its neighbor.
+- **Nothing is dropped silently.** Media, shadows, letter outlines, line spacing and missing songs are listed after the import.
+
+**Lyrics text** (`crates/import-text`), such as a SongSelect download: the title, the sections (as labels) and the CCLI footer are recognized, and slides are split evenly to the number of lines the chosen theme holds (2 with no theme). Sections keep the file's order. Text with no headers or footer becomes one slide per block.
+
+## Why not
+
+- **Generating code from every `.proto`:** thousands of lines and a build tool, for about 30 small structs.
+- **A separate SongSelect import:** CCLI closed its API partner program, and its download is a plain text file.
+- **Repeating the chorus after each verse:** the owner chose the file's order.
+
+## Watch out
+
+- The owner's real songs are copyrighted and never committed. Run them with `OPENPRESENTER_PROPRESENTER_SAMPLES` or `OPENPRESENTER_TEXT_SAMPLES` set to their folder.
+- A slide leaves out "is enabled" when it is disabled. A song where no slide has the flag comes from software that doesn't write it, and is imported enabled.

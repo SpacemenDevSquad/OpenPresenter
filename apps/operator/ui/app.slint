@@ -1,13 +1,13 @@
-// OpenPresenter operator window (ADR-0005, ADR-0007, ADR-0008).
+// OpenPresenter operator window (ADR-0001, ADR-0003, ADR-0004).
 //
 // Four tabs:
 //   Show      the library sidebar (left, collapsible), slide previews (click
 //             or keys to go live), and a right sidebar with an output
 //             preview and a Macros area.
-//   Edit      the slide editor (editor.slint, ADR-0009).
+//   Edit      the slide editor (editor.slint, ADR-0006).
 //   Overlays  props and themes, edited with the same slide editor
-//             (ADR-0024, ADR-0025; screens are coming soon).
-//   Settings  two categories in a left sidebar (ADR-0047): Configuration,
+//             (ADR-0010; screens are coming soon).
+//   Settings  two categories in a left sidebar (ADR-0016): Configuration,
 //             one page to scroll through (Library, Deck, Video, Audio,
 //             Debug; their names in the sidebar jump there), and
 //             Connections: Displays (added displays, with "Add display…",
@@ -29,7 +29,7 @@ import { Commands, CommandRow } from "commands.slint";
 
 export { Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
 
-// A project on Settings → Credits (ADR-0083): its heading on the first
+// A project on Settings → Credits (ADR-0016): its heading on the first
 // under it (empty otherwise), what it is for, its license and home page.
 export struct CreditRow {
     heading: string,
@@ -40,7 +40,7 @@ export struct CreditRow {
 }
 
 export struct DisplayData {
-    // What finds it (ADR-0004).
+    // What finds it (ADR-0003).
     label: string,
     // What the user calls it: their name for it, or its label.
     name: string,
@@ -50,7 +50,7 @@ export struct DisplayData {
     // False for an added display that isn't plugged in: shown in red with
     // a [DISCONNECTED] tag.
     connected: bool,
-    // Its screen (ADR-0034): an index into `screen-names` (0 Default).
+    // Its screen (ADR-0010): an index into `screen-names` (0 Default).
     screen: int,
 }
 
@@ -100,6 +100,9 @@ component SidebarLink inherits Rectangle {
 
 export component AppWindow inherits Window {
     title: root.window-title;
+    // The window's (and, on Windows and Linux, the taskbar's) icon (ADR-0017).
+    // macOS uses the app bundle's icon instead.
+    icon: @image-url("../../../packaging/file-icons/app-256.png");
     preferred-width: 1200px;
     preferred-height: 760px;
     min-width: 820px;
@@ -125,17 +128,17 @@ export component AppWindow inherits Window {
     in property <[DisplayData]> added-displays;
     // True while the output shows on at least one display.
     in property <bool> outputs-showing;
-    // Videos converting in the background (ADR-0037): progress of the one
+    // Videos converting in the background (ADR-0011): progress of the one
     // converting now (0 to 1), and the details shown on hover.
     in property <bool> converting;
     in property <float> converting-progress;
     in property <string> converting-details;
-    // Settings → Video: convert added videos to H.264 MP4 (ADR-0039); the
-    // video folder's size, opening it and purging it (ADR-0040).
+    // Settings → Video: convert added videos to H.264 MP4 (ADR-0011); the
+    // video folder's size, opening it and purging it (ADR-0011).
     in-out property <bool> video-conversion: true;
     in property <string> video-folder-size;
     callback set-video-conversion(bool);
-    // Settings → Video → Set max imported video resolution (ADR-0048):
+    // Settings → Video → Set max imported video resolution (ADR-0011):
     // on/off, and an index into the choices below.
     in-out property <bool> video-max-on;
     in-out property <int> video-max-index: 2;
@@ -143,7 +146,7 @@ export component AppWindow inherits Window {
     callback video-settings-shown();
     callback open-video-folder();
     callback purge-videos();
-    // Settings → Logging (ADR-0090): how much the logs take, the detailed
+    // Settings → Logging (ADR-0016): how much the logs take, the detailed
     // switch (used from the next start), opening and purging the folder.
     in property <string> logs-size;
     in-out property <bool> detailed-logs;
@@ -151,7 +154,7 @@ export component AppWindow inherits Window {
     callback set-detailed-logs(bool);
     callback open-logs-folder();
     callback purge-logs();
-    // Settings → Updates (ADR-0092): checks on their own (off until turned
+    // Settings → Updates (ADR-0018): checks on their own (off until turned
     // on), Check Now, and what the last check found (with its notes page).
     in-out property <bool> check-updates;
     in property <bool> update-checking;
@@ -160,20 +163,33 @@ export component AppWindow inherits Window {
     callback update-settings-shown();
     callback set-check-updates(bool);
     callback check-for-updates();
-    // File → Export → OpenPresenter Bundle (ADR-0052).
+    // Updates installed on their own when OpenPresenter quits (ADR-0018),
+    // and the update pop-up: mode 0 found (Update Now, Release Notes,
+    // Ignore), 1 working, 2 updated (Release Notes, OK), 3 failed (OK).
+    // Answers: 0 Update Now, 1 Release Notes, 2 Ignore or OK.
+    in-out property <bool> auto-install-updates;
+    callback set-auto-install-updates(bool);
+    in property <bool> update-dialog-open;
+    in property <int> update-dialog-mode;
+    in property <string> update-dialog-title;
+    in property <string> update-dialog-text;
+    in property <bool> update-dialog-can-install;
+    in property <bool> update-dialog-has-notes;
+    callback update-dialog-answer(int);
+    // File → Export → OpenPresenter Bundle (ADR-0004).
     callback file-export-bundle();
     callback file-import-bundle();
-    // File → Open Recent (ADR-0051): the recent files' names.
+    // File → Open Recent (ADR-0004): the recent files' names.
     in property <[string]> recent-files;
     callback open-recent(int);
-    // Settings → Saving (ADR-0049): autosave on/off and its seconds.
+    // Settings → Saving (ADR-0004): autosave on/off and its seconds.
     in-out property <bool> autosave-on: true;
     in-out property <string> autosave-seconds: "15";
     callback saving-settings-shown();
     callback set-autosave(bool);
     callback set-autosave-seconds(string);
     callback step-autosave-seconds(int);
-    // Settings → Audio (ADR-0046): the sound devices slides play through
+    // Settings → Audio (ADR-0012): the sound devices slides play through
     // and the Playback window's preview plays through ("System Default"
     // first).
     in property <[string]> audio-output-names: ["System Default"];
@@ -183,17 +199,17 @@ export component AppWindow inherits Window {
     callback audio-settings-shown();
     callback set-audio-output(int, string);
     callback set-audio-monitor(int, string);
-    // Their volumes (ADR-0080), in percent: 100 (the default) as it is;
+    // Their volumes (ADR-0012), in percent: 100 (the default) as it is;
     // they only make things quieter.
     in-out property <float> audio-output-level: 100;
     in-out property <float> audio-monitor-level: 100;
     callback set-audio-output-level(int);
     callback set-audio-monitor-level(int);
-    // Settings → Debug: the output's frame-time overlay (ADR-0040).
+    // Settings → Debug: the output's frame-time overlay (ADR-0011).
     in-out property <bool> debug-overlay;
     callback set-debug-overlay(bool);
     // Settings → Displays: "Default", then every screen from the Overlays
-    // tab (ADR-0034).
+    // tab (ADR-0010).
     in property <[string]> screen-names: ["Default"];
     in property <[DisplayData]> available-displays;
     // The display on trial (empty if none) and seconds left to confirm it.
@@ -201,18 +217,18 @@ export component AppWindow inherits Window {
     in property <int> trial-seconds-left;
     in-out property <int> current-tab: 0;
     // Leaving Settings, or its Hotkeys page, stops recording a key
-    // (ADR-0074).
+    // (ADR-0015).
     changed current-tab => {
         Macros.stop-recording();
         // Live Input previews run only on the Edit and Overlays tabs
-        // (ADR-0079).
+        // (ADR-0013).
         Editor.shown-changed(root.current-tab == 1 || root.current-tab == 2);
     }
     changed settings-page => { Macros.stop-recording(); }
-    // The Show grid's slide the pointer last passed over (ADR-0057): where
+    // The Show grid's slide the pointer last passed over (ADR-0006): where
     // a dropped file lands. -1 until one is.
     in-out property <int> pointed-slide: -1;
-    // The sidebar's Reflow tab (ADR-0059).
+    // The sidebar's Reflow tab (ADR-0006).
     in property <[ReflowRow]> reflow-rows;
     in-out property <int> reflow-focus: -1;
     in property <int> reflow-focus-offset;
@@ -250,7 +266,7 @@ export component AppWindow inherits Window {
     in-out property <bool> add-dialog-open: false;
     in-out property <string> add-dialog-choice;
 
-    // Library (ADR-0008).
+    // Library (ADR-0004).
     in property <bool> library-open: true;
     in property <[LibraryRow]> library-decks;
     // The Playlist tab: the playlist's decks and dividers, and the selected
@@ -261,14 +277,14 @@ export component AppWindow inherits Window {
     in-out property <int> deck-default-size-index: 0;
     // In seconds, as text.
     in-out property <string> deck-default-fade: "0.5";
-    // Text imports (ADR-0022): the most lines per slide of a song section,
+    // Text imports (ADR-0007): the most lines per slide of a song section,
     // and whether songs start with a Title slide.
     in-out property <bool> deck-default-title-slide: true;
     // Settings → Deck: the app that draws PowerPoint slides (0 PowerPoint,
-    // 1 LibreOffice), and which are installed (ADR-0031).
+    // 1 LibreOffice), and which are installed (ADR-0008).
     in-out property <int> powerpoint-engine: 0;
     // Its entries: the two apps, or "No target" first when neither is
-    // installed (ADR-0033).
+    // installed (ADR-0008).
     in property <[string]> powerpoint-engines: ["PowerPoint", "LibreOffice"];
     in property <string> powerpoint-engine-note;
     // The sidebar's tab: 0 Library, 1 Playlist, 2 Reflow.
@@ -308,15 +324,15 @@ export component AppWindow inherits Window {
     in property <[string]> category-names;
     in-out property <string> category-choice;
     in-out property <string> new-category-name;
-    // Choose a theme for text files being imported (ADR-0026, ADR-0027):
+    // Choose a theme for text files being imported (ADR-0010):
     // a dropdown ("No theme" first) and a preview of a middle slide.
-    // A slow import is running (PowerPoint, ADR-0032): a window with a
+    // A slow import is running (PowerPoint, ADR-0008): a window with a
     // spinner, what is being imported, and Cancel.
     in property <bool> importing-open;
     in property <string> importing-text;
     callback importing-cancel();
     in property <bool> theme-dialog-open;
-    // Its words: importing, or applying a theme to slides (ADR-0029).
+    // Its words: importing, or applying a theme to slides (ADR-0010).
     in property <string> theme-dialog-title;
     in property <string> theme-dialog-message;
     // Shown in red when not empty.
@@ -351,12 +367,12 @@ export component AppWindow inherits Window {
     callback file-save-as();
     callback file-import-text();
     // File → Import to Library → ProPresenter Library Folder… / Songs…, and
-    // File → Import Playlist → ProPresenter Playlist… (ADR-0016).
+    // File → Import Playlist → ProPresenter Playlist… (ADR-0007).
     callback file-import-propresenter-folder();
     callback file-import-propresenter-songs();
     callback file-import-powerpoint();
     callback file-import-propresenter-playlist();
-    // File → Import to Library → OpenPresenter Deck… (ADR-0020).
+    // File → Import to Library → OpenPresenter Deck… (ADR-0004).
     callback file-import-deck();
     callback quit-requested();
     // How many slides are selected in the grid.
@@ -391,6 +407,7 @@ export component AppWindow inherits Window {
     callback library-filter-changed(int);
     callback library-add-deck(int);
     callback library-open-deck(int);
+    callback library-new-deck();
     callback library-rename-deck(int);
     callback library-duplicate-deck(int);
     callback library-export-deck(int);
@@ -470,7 +487,7 @@ export component AppWindow inherits Window {
                 shortcut: Commands.open;
                 activated => { root.file-open(); }
             }
-            // The last playlists opened or saved, newest first (ADR-0051).
+            // The last playlists opened or saved, newest first (ADR-0004).
             Menu {
                 title: "Open Recent";
                 for name[index] in root.recent-files: MenuItem {
@@ -552,7 +569,7 @@ export component AppWindow inherits Window {
         }
         // No keyboard shortcuts on these: a menu shortcut would also catch
         // ⌘X/⌘C/⌘V/⌘Z while typing in a text field. The Show and Edit tabs
-        // handle those keys themselves (ADR-0011). Each item acts on the
+        // handle those keys themselves (ADR-0006). Each item acts on the
         // tab that is open.
         Menu {
             title: "Edit";
@@ -624,7 +641,7 @@ export component AppWindow inherits Window {
         }
         // On macOS this becomes the system's Window menu, which adds Fill,
         // Center, Move & Resize, Full Screen Tile, Move to another display,
-        // Bring All to Front and the window list (ADR-0014).
+        // Bring All to Front and the window list (ADR-0015).
         Menu {
             title: "Window";
             MenuItem {
@@ -652,10 +669,11 @@ export component AppWindow inherits Window {
             if (root.current-tab != 0 || root.add-dialog-open || root.trial-display != ""
                 || root.category-dialog-open || root.conflict-dialog-open
                 || root.confirm-dialog-open || root.name-dialog-open || root.divider-dialog-open
+                || root.update-dialog-open
                 || root.label-dialog-open || root.theme-dialog-open || root.importing-open) {
                 return reject;
             }
-            // The command keys (Settings → Hotkeys, ADR-0075).
+            // The command keys (Settings → Hotkeys, ADR-0015).
             if (Commands.pressed("undo")) {
                 root.undo();
                 return accept;
@@ -815,6 +833,7 @@ export component AppWindow inherits Window {
                     filter-changed(index) => { root.library-filter-changed(index); }
                     add(id) => { root.library-add-deck(id); }
                     open-deck(id) => { root.library-open-deck(id); }
+                    library-new-deck => { root.library-new-deck(); }
                     rename-deck(id) => { root.library-rename-deck(id); }
                     duplicate-deck(id) => { root.library-duplicate-deck(id); }
                     export-deck(id) => { root.library-export-deck(id); }
@@ -1161,7 +1180,7 @@ export component AppWindow inherits Window {
                             padding: 14px;
                             spacing: 10px;
                             SectionTitle { text: "MACROS"; }
-                            // The pinned macros (ADR-0067).
+                            // The pinned macros (ADR-0014).
                             PinnedMacros {
                                 vertical-stretch: 1;
                                 add-clicked => { root.current-tab = 4; }
@@ -1176,12 +1195,12 @@ export component AppWindow inherits Window {
                 items: root.items;
             }
 
-            // ----- Overlays (ADR-0024, ADR-0025) -----
+            // ----- Overlays (ADR-0010) -----
             if root.current-tab == 2: SlideEditor {
                 overlays-mode: true;
             }
 
-            // ----- Macros (Phase 11, ADR-0064) -----
+            // ----- Macros (Phase 11, ADR-0014) -----
             if root.current-tab == 4: MacrosView { }
 
             // ----- Settings -----
@@ -1214,7 +1233,7 @@ export component AppWindow inherits Window {
                             clicked => { root.settings-page = 0; }
                         }
                         Rectangle { height: 10px; }
-                        // Command keys and macro hotkeys (ADR-0074, ADR-0075).
+                        // Command keys and macro hotkeys (ADR-0015).
                         SidebarEntry {
                             text: "Hotkeys";
                             active: root.settings-page == 2;
@@ -1225,7 +1244,7 @@ export component AppWindow inherits Window {
                             clicked => { root.jump-to-hotkeys(index); }
                         }
                         Rectangle { height: 10px; }
-                        // What OpenPresenter is built with (ADR-0083).
+                        // What OpenPresenter is built with (ADR-0016).
                         SidebarEntry {
                             text: "Credits";
                             active: root.settings-page == 3;
@@ -1234,7 +1253,7 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                // Credits (ADR-0083)
+                // Credits (ADR-0016)
                 if root.settings-page == 3: ScrollView {
                     VerticalLayout {
                         padding: 22px;
@@ -1291,7 +1310,7 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                // Hotkeys (ADR-0074, ADR-0075)
+                // Hotkeys (ADR-0015)
                 if root.settings-page == 2: hotkeys-scroll := ScrollView {
                     property <int> jump: root.settings-jump;
                     property <length> target: [commands-section.y, macro-keys-section.y][root.settings-section];
@@ -1303,7 +1322,7 @@ export component AppWindow inherits Window {
                     }
                     VerticalLayout {
                         alignment: start;
-                        // Every command and its key (ADR-0075).
+                        // Every command and its key (ADR-0015).
                         commands-section := VerticalLayout {
                             padding: 22px;
                             spacing: 10px;
@@ -1359,7 +1378,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         Rectangle { height: 1px; background: Theme.line; }
-                        // Hotkeys that run macros (ADR-0074).
+                        // Hotkeys that run macros (ADR-0015).
                         macro-keys-section := VerticalLayout {
                             padding: 22px;
                             spacing: 10px;
@@ -1484,7 +1503,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                             Rectangle { horizontal-stretch: 1; }
-                            // Its look: the default, or a screen (ADR-0034).
+                            // Its look: the default, or a screen (ADR-0010).
                             VerticalLayout {
                                 alignment: center;
                                 HorizontalLayout {
@@ -2018,6 +2037,16 @@ export component AppWindow inherits Window {
                                 color: Theme.muted-text;
                                 wrap: word-wrap;
                             }
+                            CheckBox {
+                                text: "Automatically install updates";
+                                checked <=> root.auto-install-updates;
+                                toggled => { root.set-auto-install-updates(self.checked); }
+                            }
+                            Text {
+                                text: "Updates download in the background and install when you quit OpenPresenter, never during a service.";
+                                color: Theme.muted-text;
+                                wrap: word-wrap;
+                            }
                             Text {
                                 text: root.update-status;
                                 color: Theme.text;
@@ -2215,7 +2244,7 @@ export component AppWindow inherits Window {
             }
         }
 
-        // ----- a slow import is running (ADR-0032) -----
+        // ----- a slow import is running (ADR-0008) -----
         if root.importing-open: Dialog {
             card-width: 360px;
             HorizontalLayout {
@@ -2249,7 +2278,7 @@ export component AppWindow inherits Window {
             }
         }
 
-        // ----- theme for a text import (ADR-0026) -----
+        // ----- theme for a text import (ADR-0010) -----
         if root.theme-dialog-open: Dialog {
             card-width: 520px;
             DialogTitle { text: root.theme-dialog-title; }
@@ -2329,6 +2358,34 @@ export component AppWindow inherits Window {
                     text: "Overwrite";
                     primary: true;
                     clicked => { root.conflict-answer(0); }
+                }
+            }
+        }
+
+        // ----- an update (ADR-0018) -----
+        if root.update-dialog-open: Dialog {
+            DialogTitle { text: root.update-dialog-title; }
+            DialogText { text: root.update-dialog-text; }
+            if root.update-dialog-mode != 1: HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                if root.update-dialog-mode == 0 && root.update-dialog-can-install: ThemeButton {
+                    text: "Update Now";
+                    primary: true;
+                    clicked => { root.update-dialog-answer(0); }
+                }
+                if root.update-dialog-has-notes: ThemeButton {
+                    text: "Release Notes";
+                    clicked => { root.update-dialog-answer(1); }
+                }
+                if root.update-dialog-mode == 0: ThemeButton {
+                    text: "Ignore";
+                    clicked => { root.update-dialog-answer(2); }
+                }
+                if root.update-dialog-mode >= 2: ThemeButton {
+                    text: "OK";
+                    primary: true;
+                    clicked => { root.update-dialog-answer(2); }
                 }
             }
         }

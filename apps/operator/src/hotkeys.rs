@@ -1,4 +1,4 @@
-//! Hotkeys that run macros (ADR-0074), even while another app is in
+//! Hotkeys that run macros (ADR-0015), even while another app is in
 //! front.
 //!
 //! The `global-hotkey` crate registers them with the system: Carbon's
@@ -10,7 +10,7 @@
 //! A hotkey is **recorded** from the key actually pressed. Slint's key
 //! events only carry the typed character (on a Mac, ⌥1 types "¡"), so the
 //! window's key events are read through Slint's winit hook (shared with
-//! [`crate::drops`], ADR-0016), whose physical key codes are the W3C codes
+//! [`crate::drops`], ADR-0006), whose physical key codes are the W3C codes
 //! `global-hotkey` uses. While recording, the hotkeys are let go, so
 //! pressing one that is already used reaches the window.
 //!
@@ -148,7 +148,7 @@ pub fn window_event(event: &WindowEvent) -> EventResult {
             });
             let hotkey = HotKey::new(Some(modifiers_of(modifiers)), code);
             // Which commands it is, for the key handlers Slint runs next
-            // (ADR-0075).
+            // (ADR-0015).
             crate::commands::note_pressed((!recording).then_some(hotkey));
             if recording {
                 if !event.repeat {

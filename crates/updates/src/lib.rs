@@ -1,6 +1,6 @@
 //! # Updates
 //!
-//! Finds out whether a newer OpenPresenter is out (ADR-0092). Only when the
+//! Finds out whether a newer OpenPresenter is out (ADR-0018). Only when the
 //! user has turned update checks on (or clicks Check Now): OpenPresenter
 //! makes no network calls otherwise.
 //!
@@ -19,15 +19,23 @@
 //! the website is taken over. A download is checked the same way, with its
 //! own signature from the manifest ([`verify_download`]).
 //!
+//! Installing an update ([`download`], then [`install`]) downloads this
+//! system's installer, checks its signature as it arrives, unpacks it next
+//! to the installed app, and hands over to a small helper that replaces
+//! the app once OpenPresenter has quit (ADR-0018).
+//!
 //! ## Boundaries
 //!
 //! - Blocking calls: run them off the UI thread. Never at startup, never on
 //!   the output engine's side.
-//! - No UI. Downloading and installing come later (ADR-0092).
+//! - No UI.
+
+pub mod install;
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
-use std::io::Read;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Where the newest version is described.
@@ -104,6 +112,13 @@ pub enum UpdateError {
     /// The file couldn't be understood.
     #[error("the update information is damaged: {0}")]
     Damaged(String),
+    /// This copy of OpenPresenter wasn't installed from an installer (a
+    /// developer build), so there is nothing to replace.
+    #[error("only an installed OpenPresenter can update itself")]
+    NotInstalled,
+    /// Unpacking or installing the update failed.
+    #[error("{0}")]
+    Install(String),
 }
 
 /// This system's name in the manifest: `macos-aarch64`, `macos-x86_64`,
@@ -116,7 +131,7 @@ pub fn platform() -> String {
 /// build's version) is out. Blocking: up to 20 seconds.
 pub fn check(current: &str) -> Result<Check, UpdateError> {
     let key = public_key(PUBLIC_KEY)?;
-    let agent = agent();
+    let agent = agent(Some(TIMEOUT));
     let manifest = fetch(&agent, MANIFEST_URL)?;
     let signature = fetch(&agent, SIGNATURE_URL)?;
     let signature = String::from_utf8(signature)
@@ -138,16 +153,144 @@ fn public_key(text: &str) -> Result<minisign_verify::PublicKey, UpdateError> {
         .map_err(|_| UpdateError::Damaged("the built-in public key".into()))
 }
 
+/// Whether `candidate` is a newer version than `current` (false if either
+/// isn't a version).
+pub fn is_newer(candidate: &str, current: &str) -> bool {
+    match (Version::parse(candidate), Version::parse(current)) {
+        (Some(candidate), Some(current)) => candidate > current,
+        _ => false,
+    }
+}
+
+/// Where downloaded updates wait to be installed: OpenPresenter's cache
+/// folder (`~/Library/Caches/OpenPresenter/Updates` on macOS,
+/// `%LOCALAPPDATA%\OpenPresenter\Updates` on Windows,
+/// `~/.cache/openpresenter/updates` elsewhere).
+pub fn download_folder() -> Option<PathBuf> {
+    let home = |name| {
+        std::env::var_os(name)
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+    };
+    if cfg!(target_os = "macos") {
+        home("HOME").map(|home| home.join("Library/Caches/OpenPresenter/Updates"))
+    } else if cfg!(windows) {
+        home("LOCALAPPDATA").map(|local| local.join("OpenPresenter").join("Updates"))
+    } else {
+        home("XDG_CACHE_HOME")
+            .filter(|folder| folder.is_absolute())
+            .or_else(|| home("HOME").map(|home| home.join(".cache")))
+            .map(|cache| cache.join("openpresenter").join("updates"))
+    }
+}
+
+/// Downloads `download` into `folder`, checking its signature as it
+/// arrives; a file that doesn't match is deleted. `progress` hears the
+/// bytes so far and the total. Blocking: as long as the download takes.
+pub fn download(
+    download: &Download,
+    folder: &Path,
+    progress: impl FnMut(u64, u64),
+) -> Result<PathBuf, UpdateError> {
+    download_with(
+        download,
+        folder,
+        &public_key(PUBLIC_KEY)?,
+        progress,
+        |url| {
+            let response = agent(None)
+                .get(url)
+                .call()
+                .map_err(|error| UpdateError::Network(error.to_string()))?;
+            Ok(Box::new(response.into_body().into_reader()))
+        },
+    )
+}
+
+/// [`download`], with the key and the way the file is fetched given (so
+/// tests needn't use the network).
+fn download_with(
+    download: &Download,
+    folder: &Path,
+    key: &minisign_verify::PublicKey,
+    mut progress: impl FnMut(u64, u64),
+    fetch: impl FnOnce(&str) -> Result<Box<dyn Read>, UpdateError>,
+) -> Result<PathBuf, UpdateError> {
+    let signature = minisign_verify::Signature::decode(&download.signature)
+        .map_err(|_| UpdateError::BadSignature)?;
+    let mut verifier = key
+        .verify_stream(&signature)
+        .map_err(|_| UpdateError::BadSignature)?;
+    // The file's own name from its address, with nothing that could reach
+    // outside the folder.
+    let name: String = download
+        .url
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+        .collect();
+    let name = if name.trim_matches('.').is_empty() {
+        "update".to_string()
+    } else {
+        name
+    };
+    let failed = |error: std::io::Error| UpdateError::Install(error.to_string());
+    std::fs::create_dir_all(folder).map_err(failed)?;
+    let path = folder.join(&name);
+    let partial = folder.join(format!("{name}.part"));
+    let result = (|| {
+        let mut reader = fetch(&download.url)?;
+        let mut file = std::fs::File::create(&partial).map_err(failed)?;
+        let mut buffer = vec![0u8; 256 * 1024];
+        let mut received = 0u64;
+        loop {
+            let read = reader
+                .read(&mut buffer)
+                .map_err(|error| UpdateError::Network(error.to_string()))?;
+            if read == 0 {
+                break;
+            }
+            received += read as u64;
+            if received > download.size {
+                return Err(UpdateError::Damaged(
+                    "the download is bigger than it should be".into(),
+                ));
+            }
+            verifier.update(&buffer[..read]);
+            file.write_all(&buffer[..read]).map_err(failed)?;
+            progress(received, download.size);
+        }
+        if received != download.size {
+            return Err(UpdateError::Network(
+                "the download stopped before the end".into(),
+            ));
+        }
+        verifier.finalize().map_err(|_| UpdateError::BadSignature)?;
+        file.sync_all().map_err(failed)?;
+        std::fs::rename(&partial, &path).map_err(failed)
+    })();
+    if let Err(error) = result {
+        let _ = std::fs::remove_file(&partial);
+        return Err(error);
+    }
+    Ok(path)
+}
+
 /// An HTTPS client that trusts what this computer trusts (so it also works
 /// behind a church's or school's filtering proxy) and says only that it is
-/// OpenPresenter.
-fn agent() -> ureq::Agent {
+/// OpenPresenter. `whole` limits a whole request; a download has none, but
+/// gives up if no data arrives for 30 seconds.
+fn agent(whole: Option<Duration>) -> ureq::Agent {
     let tls = ureq::tls::TlsConfig::builder()
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
         .build();
     ureq::Agent::config_builder()
         .tls_config(tls)
-        .timeout_global(Some(TIMEOUT))
+        .timeout_global(whole)
+        .timeout_connect(Some(TIMEOUT))
+        .timeout_per_read(Some(Duration::from_secs(30)))
         .user_agent("OpenPresenter")
         .https_only(true)
         .build()
@@ -407,6 +550,77 @@ mod tests {
     #[test]
     fn the_developers_built_in_key_reads() {
         public_key(PUBLIC_KEY).expect("crates/updates/update-key.pub is a minisign public key");
+    }
+
+    #[test]
+    fn downloads_are_saved_only_when_their_signature_matches() {
+        let folder = std::env::temp_dir().join(format!("op-update-dl-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let manifest: Manifest = serde_json::from_slice(MANIFEST).expect("reads");
+        let good = manifest.downloads["macos-aarch64"].clone();
+        let mut heard = 0;
+        let path = download_with(
+            &good,
+            &folder,
+            &key(),
+            |so_far, _| heard = so_far,
+            |_| Ok(Box::new(DOWNLOAD)),
+        )
+        .expect("a signed download is kept");
+        assert_eq!(std::fs::read(&path).expect("there"), DOWNLOAD);
+        assert_eq!(heard, DOWNLOAD.len() as u64);
+        assert_eq!(
+            path.file_name().expect("named"),
+            "OpenPresenter-1.2.0-macOS-AppleSilicon.dmg"
+        );
+
+        let mut changed = DOWNLOAD.to_vec();
+        changed[3] ^= 1;
+        let refused = download_with(
+            &good,
+            &folder,
+            &key(),
+            |_, _| {},
+            |_| Ok(Box::new(std::io::Cursor::new(changed))),
+        );
+        assert!(matches!(refused, Err(UpdateError::BadSignature)));
+        let short = download_with(
+            &good,
+            &folder,
+            &key(),
+            |_, _| {},
+            |_| Ok(Box::new(&DOWNLOAD[..10])),
+        );
+        assert!(matches!(short, Err(UpdateError::Network(_))));
+        let mut sneaky = good.clone();
+        sneaky.url = "https://example.org/../../etc/passwd".into();
+        let named = download_with(
+            &sneaky,
+            &folder,
+            &key(),
+            |_, _| {},
+            |_| Ok(Box::new(DOWNLOAD)),
+        )
+        .expect("kept");
+        assert_eq!(
+            named.parent(),
+            Some(folder.as_path()),
+            "stays in the folder"
+        );
+        let parts = std::fs::read_dir(&folder)
+            .expect("reads")
+            .flatten()
+            .filter(|entry| entry.file_name().to_string_lossy().ends_with(".part"))
+            .count();
+        assert_eq!(parts, 0, "refused downloads leave nothing behind");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn newer_compares_versions() {
+        assert!(is_newer("0.12.0-beta.2", "0.12.0-beta.1"));
+        assert!(!is_newer("0.12.0-beta.1", "0.12.0-beta.1"));
+        assert!(!is_newer("not a version", "1.0.0"));
     }
 
     #[test]

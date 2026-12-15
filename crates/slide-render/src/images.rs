@@ -1,5 +1,5 @@
-//! Pictures on slides (ADR-0023): decoding stored WebP, GIF (its first
-//! frame: the output engine plays them, ADR-0054) and SVG pictures, and drawing
+//! Pictures on slides (ADR-0009): decoding stored WebP, GIF (its first
+//! frame: the output engine plays them, ADR-0009) and SVG pictures, and drawing
 //! them stretched to their frame, with rounded corners if asked.
 //!
 //! Pictures come from an [`ImageSource`] the program provides (the library
@@ -16,7 +16,7 @@ pub trait ImageSource: Send {
     /// The stored picture named `id`, or `None` if it isn't there.
     fn load(&self, id: &ImageId) -> Option<StoredImage>;
 
-    /// Video `media`'s poster (ADR-0044), drawn where the video can't
+    /// Video `media`'s poster (ADR-0011), drawn where the video can't
     /// play. `None` (the default) draws a gray box instead.
     fn poster(&self, _media: &MediaId) -> Option<StoredImage> {
         None
@@ -67,8 +67,8 @@ impl Images {
         self.posters.clear();
     }
 
-    /// Draws `video`'s poster into its frame (ADR-0044), cropped like it
-    /// (ADR-0077). Returns false if it has none (or it can't be read).
+    /// Draws `video`'s poster into its frame (ADR-0011), cropped like it
+    /// (ADR-0006). Returns false if it has none (or it can't be read).
     pub(crate) fn draw_poster(
         &mut self,
         video: &model::VideoBox,
@@ -150,7 +150,7 @@ impl Images {
 }
 
 /// Draws a decoded picture stretched into `frame`, with rounded corners;
-/// cropped (ADR-0077), only the part left, the whole picture drawn larger
+/// cropped (ADR-0006), only the part left, the whole picture drawn larger
 /// around the frame and cut to it.
 fn draw_decoded(
     decoded: &Decoded,
@@ -227,7 +227,7 @@ fn decode(stored: &StoredImage) -> Option<Decoded> {
     match stored.kind {
         ImageKind::WebP => raster(image::ImageFormat::WebP),
         // The first frame: the output engine plays the animation itself
-        // (ADR-0054).
+        // (ADR-0009).
         ImageKind::Gif => raster(image::ImageFormat::Gif),
         ImageKind::Svg => resvg::usvg::Tree::from_data(
             &stored.bytes,

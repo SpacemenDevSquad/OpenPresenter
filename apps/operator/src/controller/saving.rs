@@ -1,4 +1,4 @@
-//! Settings → Saving: autosaving (ADR-0049).
+//! Settings → Saving: autosaving (ADR-0004).
 //!
 //! Every few seconds (15 by default; on by default), the open playlist is
 //! saved to its file if it has unsaved changes. Only a playlist that has a
@@ -122,7 +122,7 @@ impl Controller {
         }
         let presentation = self.presentation.clone();
         let images = self.images_of(presentation.slides());
-        // Sounds go inside (ADR-0056), read on the thread.
+        // Sounds go inside (ADR-0012), read on the thread.
         let sound_files = self.sound_files(presentation.slides());
         self.autosaving = true;
         let spawned = std::thread::Builder::new()

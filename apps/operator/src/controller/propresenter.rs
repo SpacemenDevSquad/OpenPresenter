@@ -1,4 +1,4 @@
-//! ProPresenter 7 import (ADR-0016): songs into the library, and a
+//! ProPresenter 7 import (ADR-0007): songs into the library, and a
 //! playlist as a new playlist.
 //!
 //! - File → Import to Library → ProPresenter Library Folder… imports every

@@ -1,5 +1,5 @@
-// The slide editor: the Edit tab (ADR-0009), and the Overlays tab, which
-// uses it to edit props (ADR-0024) and themes (ADR-0025): there the left
+// The slide editor: the Edit tab (ADR-0006), and the Overlays tab, which
+// uses it to edit props (ADR-0010) and themes (ADR-0010): there the left
 // sidebar lists them (with Screens to come) instead of slides.
 //
 //   left    every slide of what is being edited (the presentation, or the
@@ -13,7 +13,7 @@
 //
 // The state lives in Rust and reaches this file through the `Editor`
 // global. Positions are in slide pixels; `canvas.scale` turns them into
-// window pixels (ADR-0009, ADR-0010).
+// window pixels (ADR-0006).
 
 import { Commands } from "commands.slint";
 import { ScrollView, LineEdit, ComboBox, CheckBox, ListView, Slider } from "std-widgets.slint";
@@ -38,7 +38,7 @@ export struct SelectionRect {
     height: float,
 }
 
-// A snapping guide (ADR-0058), in slide pixels: a vertical line at x =
+// A snapping guide (ADR-0006), in slide pixels: a vertical line at x =
 // `at` (or a horizontal one at y = `at`), from `from` to `to` along the
 // other axis.
 export struct GuideLine {
@@ -51,8 +51,8 @@ export struct GuideLine {
 // One element of the slide being edited.
 export struct EditorElement {
     // 0 text box, 1 rectangle, 2 picture, 3 circle, 4 video, 5 sound (an
-    // icon: moved, never resized, ADR-0055), 6 triangle, 7 star, 8 heart
-    // (ADR-0061).
+    // icon: moved, never resized, ADR-0012), 6 triangle, 7 star, 8 heart
+    // (ADR-0005).
     kind: int,
     // Position and size, in slide pixels (the box before turning).
     x: int,
@@ -60,7 +60,7 @@ export struct EditorElement {
     width: int,
     height: int,
     // How far it is turned clockwise about its center, in degrees
-    // (ADR-0060).
+    // (ADR-0005).
     rotation: float,
     // Text boxes only, for typing in place:
     text: string,
@@ -81,16 +81,16 @@ export struct EditorElement {
     // (the slide image is drawn without it until the drag ends).
     sprite: image,
     has-sprite: bool,
-    // What the element list calls it (ADR-0062): a text box's first words,
+    // What the element list calls it (ADR-0006): a text box's first words,
     // a video's or sound's name, otherwise what it is.
     label: string,
-    // Hidden with the element list's eye (ADR-0063): not drawn, and can't
+    // Hidden with the element list's eye (ADR-0005): not drawn, and can't
     // be selected or moved.
     hidden: bool,
 }
 
 // A row of a screen's list of kinds of slide elements to hide
-// (ADR-0072); the first is "Select All".
+// (ADR-0010); the first is "Select All".
 export struct KindRow {
     name: string,
     checked: bool,
@@ -116,23 +116,23 @@ export global Editor {
     // "Multiple") and the lock that keeps each one's shape (on until
     // turned off).
     in property <bool> size-shown;
-    // The Angle field (ADR-0060): shown for any selection but sounds alone.
+    // The Angle field (ADR-0005): shown for any selection but sounds alone.
     in property <bool> rotation-shown;
     in-out property <string> rotation-text;
     // Only videos (or only sounds) are selected: the VIDEO (or AUDIO)
     // section.
     in property <bool> video-shown;
-    // They are sounds (ADR-0055): AUDIO, without Brightness.
+    // They are sounds (ADR-0012): AUDIO, without Brightness.
     in property <bool> media-is-audio;
-    // Exactly one video is selected: its Playback… button works (ADR-0042).
+    // Exactly one video is selected: its Playback… button works (ADR-0011).
     in property <bool> video-playback-enabled;
     // The file the video was added from ("2 videos" for several).
     in property <string> video-name;
     callback open-playback();
-    // How bright the videos play, in percent: 50 as recorded (ADR-0041).
+    // How bright the videos play, in percent: 50 as recorded (ADR-0011).
     in-out property <float> video-brightness: 50;
     callback set-video-brightness(int);
-    // Only Live Inputs are selected (ADR-0076): CONFIG chooses what they
+    // Only Live Inputs are selected (ADR-0013): CONFIG chooses what they
     // take in (0 nothing, 1 Video, 2 Audio, 3 Display Capture; -1 when the
     // selected ones differ), then that type's section shows.
     in property <bool> live-shown;
@@ -149,7 +149,7 @@ export global Editor {
     callback set-live-brightness(int);
     in-out property <float> live-volume: 50;
     callback set-live-volume(int);
-    // The one selected Live Input's preview (ADR-0079): its picture (and
+    // The one selected Live Input's preview (ADR-0013): its picture (and
     // shape), or for sound a wave as tall as it is loud (path commands in a
     // 200 x 40 box); `live-preview-missing` when its source can't be
     // opened.
@@ -166,7 +166,7 @@ export global Editor {
     // A display capture shows the mouse pointer.
     in-out property <bool> live-pointer;
     callback set-live-pointer(bool);
-    // Cropping (ADR-0077): the CROP section's sides in percent (0 top,
+    // Cropping (ADR-0006): the CROP section's sides in percent (0 top,
     // 1 bottom, 2 left, 3 right), the element in crop mode (-1 none), and
     // in crop mode its whole picture, shown faintly around it (slide
     // pixels, upright about its center, then turned).
@@ -201,7 +201,7 @@ export global Editor {
     in-out property <string> element-width-text;
     in-out property <string> element-height-text;
     in-out property <bool> size-locked: true;
-    // The edited slide's section label and color (ADR-0015).
+    // The edited slide's section label and color (ADR-0005).
     in-out property <string> slide-label;
     in property <color> slide-label-color;
     in-out property <string> slide-label-hex;
@@ -210,7 +210,7 @@ export global Editor {
     in property <string> mixed-note;
     // The toolbar's tab: 0 Deck, 1 Slide.
     in-out property <int> toolbar-tab: 1;
-    // ----- the Overlays tab (ADR-0024, ADR-0025) -----
+    // ----- the Overlays tab (ADR-0010) -----
     // The left sidebar's tab: 0 Props, 1 Themes, 2 Screens.
     in property <int> overlay-section: 0;
     // The section's props or themes.
@@ -231,23 +231,23 @@ export global Editor {
     callback paste-design();
     callback duplicate-design(int);
     callback set-design-size(int);
-    // A screen's Hide slide setting (ADR-0035).
+    // A screen's Hide slide setting (ADR-0010).
     in-out property <bool> design-hide-slide;
     callback set-design-hide-slide(bool);
     // With Hide slide content: which kinds of the slide's elements are
-    // left out (ADR-0072), and "Select All" (a list of one, made new each
+    // left out (ADR-0010), and "Select All" (a list of one, made new each
     // time so its box shows what is saved). Row 0 ("Select All") or 1 to
     // 4 (the kinds) was ticked or unticked.
     in property <[KindRow]> design-hide-all;
     in property <[KindRow]> design-hidden-kinds;
     callback set-design-hidden-kind(int, bool);
-    // A screen's own fade time, in seconds (ADR-0036).
+    // A screen's own fade time, in seconds (ADR-0010).
     in-out property <bool> design-fade-override;
     in-out property <string> design-fade-text;
     callback set-design-fade-override(bool);
     callback set-design-fade-text(string);
     callback step-design-fade(int);
-    // A screen's element (ADR-0035): the Config section with its class and,
+    // A screen's element (ADR-0010): the Config section with its class and,
     // for a text box, which slide's text it shows (0 its own, 1 current,
     // 2 previous, 3 next).
     in property <bool> screen-config-shown;
@@ -256,7 +256,7 @@ export global Editor {
     in-out property <string> element-class;
     callback set-text-source(int);
     callback set-element-class(string);
-    // A theme's text box: the Config section (ADR-0026), shown with one
+    // A theme's text box: the Config section (ADR-0010), shown with one
     // text box selected while editing a theme.
     in property <bool> import-config-shown;
     // The box receives imported text, and how many lines it holds.
@@ -269,7 +269,7 @@ export global Editor {
     in property <string> deck-title;
     // Its fade time in seconds, as text.
     in-out property <string> deck-fade: "0.5";
-    // Its song details (ADR-0016); the CCLI number as text ("" for none).
+    // Its song details (ADR-0007); the CCLI number as text ("" for none).
     in-out property <string> deck-author;
     in-out property <string> deck-copyright;
     in-out property <string> deck-ccli;
@@ -290,7 +290,7 @@ export global Editor {
     in property <bool> fill-mixed;
     in property <bool> stroke-color-mixed;
     in-out property <bool> autosize;
-    // Autosize's smallest and largest sizes (ADR-0028): empty is no limit.
+    // Autosize's smallest and largest sizes (ADR-0005): empty is no limit.
     in-out property <string> autosize-min-text;
     in-out property <string> autosize-max-text;
     // The selected boxes' limits differ.
@@ -359,23 +359,24 @@ export global Editor {
     // Element index and its new position or rectangle, in slide pixels.
     // Sent while dragging; `finish-change` follows when the mouse is
     // released.
-    // The last argument: ⌘ is held, so it doesn't snap (ADR-0058).
+    // The last argument: ⌘ is held, so it doesn't snap (ADR-0006).
     callback move-element(int, int, int, bool);
-    // The element list (ADR-0062): element `from` dragged to place `to`
+    // The element list (ADR-0006): element `from` dragged to place `to`
     // (both counted back to front).
     callback move-layer(int, int);
-    // The element list's eye: hides or shows an element (ADR-0063).
+    // The element list's eye: hides or shows an element (ADR-0005).
     callback toggle-hidden(int);
     // An arrow key: move the selected elements by this much, in slide
-    // pixels (ADR-0058).
+    // pixels (ADR-0006).
     callback nudge(int, int);
     // The element, its new frame, whether to keep its shape (Shift), and
     // which edges the handle moves: 1 left, 2 right, 4 top, 8 bottom.
     callback resize-element(int, int, int, int, int, bool, int, bool);
     callback finish-change();
-    callback start-typing(int);
+    // The text box, and where it was double-clicked (in slide pixels).
+    callback start-typing(int, float, float);
     callback text-edited(int, string);
-    // Typing on the styled text (ADR-0018). The invisible field reports its
+    // Typing on the styled text (ADR-0006). The invisible field reports its
     // caret (cursor, anchor); the editor moves it for Up/Down and line
     // starts and ends (0 up, 1 down, 2 line start, 3 line end; Shift
     // extends), for presses and drags at slide positions, and for a
@@ -391,7 +392,7 @@ export global Editor {
     in property <float> caret-y;
     in property <float> caret-height;
     in property <[SelectionRect]> selection-rects;
-    // What a moving or resized element snapped to (ADR-0058).
+    // What a moving or resized element snapped to (ADR-0006).
     in property <[GuideLine]> guides;
     // Bumped to move the invisible field's caret to the requested place.
     in property <int> caret-request;
@@ -461,7 +462,7 @@ component Handle inherits Rectangle {
     in property <float> scale;
     in property <MouseCursor> cursor;
     // The distance dragged (slide pixels), whether Shift is held (keep
-    // the element's shape) and whether ⌘ is (no snapping, ADR-0058).
+    // the element's shape) and whether ⌘ is (no snapping, ADR-0006).
     callback dragged(int, int, bool, bool);
     callback released();
     property <bool> shift;
@@ -493,7 +494,7 @@ component Handle inherits Rectangle {
     }
 }
 
-// A crop handle (ADR-0077): a dark bar on an edge or corner of an element
+// A crop handle (ADR-0006): a dark bar on an edge or corner of an element
 // in crop mode. Reports how far it was dragged, in slide pixels.
 component CropHandle inherits Rectangle {
     in property <float> scale;
@@ -547,7 +548,7 @@ component ElementIcon inherits Path {
         : "M 8 14 C 3 10 1.5 8 1.5 5.5 C 1.5 3.5 3 2 5 2 C 6.3 2 7.4 2.7 8 3.8 C 8.6 2.7 9.7 2 11 2 C 13 2 14.5 3.5 14.5 5.5 C 14.5 8 13 10 8 14 Z";
 }
 
-// The element list's eye (ADR-0063): open while the element shows, shut
+// The element list's eye (ADR-0005): open while the element shows, shut
 // while it is hidden.
 component EyeButton inherits Rectangle {
     in property <bool> shut;
@@ -573,7 +574,7 @@ component EyeButton inherits Rectangle {
     touch := TouchArea { clicked => { root.clicked(); } }
 }
 
-// A row of the element list (ADR-0062). `position` counts from the front.
+// A row of the element list (ADR-0006). `position` counts from the front.
 // A press selects it (`chosen`, adding to the selection with ⌘ or Shift);
 // dragging it up or down reports the gap it would go into, and dropping
 // it there `dropped`.
@@ -584,7 +585,7 @@ component ElementRow inherits Rectangle {
     callback chosen(bool);
     callback dragging-to(int);
     callback dropped(int);
-    // The eye was clicked (ADR-0063).
+    // The eye was clicked (ADR-0005).
     callback eye-clicked();
     height: 28px;
     background: root.element.selected ? #8B5CF640 : touch.has-hover ? Theme.surface-raised : transparent;
@@ -599,7 +600,7 @@ component ElementRow inherits Rectangle {
         }
         Text {
             text: root.element.label;
-            // Dimmed while hidden (ADR-0063).
+            // Dimmed while hidden (ADR-0005).
             color: root.element.hidden ? Theme.muted-text : Theme.text;
             font-size: 12px;
             overflow: elide;
@@ -645,7 +646,7 @@ component ElementRow inherits Rectangle {
     }
 }
 
-// The turn handle above the selected element (ADR-0060). Reports the angle
+// The turn handle above the selected element (ADR-0005). Reports the angle
 // of the mouse around the element's center, measured from straight up,
 // clockwise, along the element's own sides (add the element's turn for the
 // angle on the slide).
@@ -1179,7 +1180,7 @@ component OverlaysSidebar inherits Rectangle {
 export component SlideEditor inherits Rectangle {
     in property <[ItemData]> items;
     // The Overlays tab: the left sidebar lists props and themes, and the
-    // toolbar has no Deck tab or slide label (ADR-0024, ADR-0025).
+    // toolbar has no Deck tab or slide label (ADR-0010).
     in property <bool> overlays-mode;
     // While a slide in the list is dragged: its number (else -1), the
     // pointer's height (window coordinates) and where it would land.
@@ -1343,7 +1344,7 @@ export component SlideEditor inherits Rectangle {
                     }
                     return reject;
                 }
-                // The command keys (Settings → Hotkeys, ADR-0075).
+                // The command keys (Settings → Hotkeys, ADR-0015).
                 if (Commands.pressed("delete")) {
                     Editor.delete-selection();
                     return accept;
@@ -1385,7 +1386,7 @@ export component SlideEditor inherits Rectangle {
                     return accept;
                 }
                 // Move keys fine-tune where the selected elements are
-                // (ADR-0058): 2 slide pixels a press.
+                // (ADR-0006): 2 slide pixels a press.
                 if (Editor.selected-count > 0) {
                     if (Commands.pressed("nudge-left")) {
                         Editor.nudge(-2, 0);
@@ -1485,8 +1486,8 @@ export component SlideEditor inherits Rectangle {
                     }
 
                     // While typing: the selection and a blinking caret, on
-                    // the drawn text (ADR-0018).
-                    // On the typed box, turned with it (ADR-0060): the caret
+                    // the drawn text (ADR-0006).
+                    // On the typed box, turned with it (ADR-0005): the caret
                     // and selection are measured on the box before turning.
                     if Editor.typing >= 0: typing-layer := Rectangle {
                         property <EditorElement> typed: Editor.elements[Editor.typing];
@@ -1526,7 +1527,7 @@ export component SlideEditor inherits Rectangle {
                         y: element.y * canvas.scale * 1px;
                         width: element.width * canvas.scale * 1px;
                         height: element.height * canvas.scale * 1px;
-                        // Turned about its center (ADR-0060); the mouse is
+                        // Turned about its center (ADR-0005); the mouse is
                         // then measured along its own sides.
                         transform-rotation: element.rotation * 1deg;
                         if element.has-sprite: Image {
@@ -1535,7 +1536,7 @@ export component SlideEditor inherits Rectangle {
                             source: element.sprite;
                             image-fit: fill;
                         }
-                        // A hidden element (ADR-0063) shows nothing and
+                        // A hidden element (ADR-0005) shows nothing and
                         // can't be clicked or moved.
                         visible: !element.hidden;
                         border-width: element.selected ? 2px : 1px;
@@ -1548,7 +1549,7 @@ export component SlideEditor inherits Rectangle {
                             property <bool> dragged;
                             // A ⌘/Shift-click only changes the selection.
                             property <bool> toggled;
-                            // ⌘ held while dragging: no snapping (ADR-0058).
+                            // ⌘ held while dragging: no snapping (ADR-0006).
                             property <bool> free;
                             pointer-event(event) => {
                                 if (event.kind == PointerEventKind.move) {
@@ -1577,15 +1578,20 @@ export component SlideEditor inherits Rectangle {
                             // The element follows the mouse, so the distance
                             // from where it was pressed is the step to move.
                             moved => {
-                                if (self.pressed && !self.toggled) {
+                                // Only after a few pixels, so a double-click's little
+                                // wobble doesn't nudge the element.
+                                if (self.pressed && !self.toggled && !self.dragged
+                                        && (Math.abs(self.mouse-x - self.pressed-x) > 4px || Math.abs(self.mouse-y - self.pressed-y) > 4px)) {
                                     self.dragged = true;
+                                }
+                                if (self.pressed && self.dragged) {
                                     // Measured along a turned element's own
                                     // sides: turned back onto the slide's.
                                     let along-x = (self.mouse-x - self.pressed-x) / 1px / canvas.scale;
                                     let along-y = (self.mouse-y - self.pressed-y) / 1px / canvas.scale;
                                     let turn = element.rotation * 1deg;
                                     if (Editor.cropping == index) {
-                                        // Crop mode (ADR-0077): the crop moves
+                                        // Crop mode (ADR-0006): the crop moves
                                         // over the picture, which stays put.
                                         Editor.crop-pan(index, Math.round(along-x), Math.round(along-y));
                                     } else {
@@ -1598,16 +1604,18 @@ export component SlideEditor inherits Rectangle {
                             }
                             double-clicked => {
                                 if (element.kind == 0) {
-                                    Editor.start-typing(index);
+                                    Editor.start-typing(index,
+                                        element.x + self.mouse-x / 1px / canvas.scale,
+                                        element.y + self.mouse-y / 1px / canvas.scale);
                                 } else if (element.kind == 2 || element.kind == 4 || element.kind == 9 || element.kind == 11) {
                                     // Pictures, videos and live pictures:
-                                    // crop mode (ADR-0077).
+                                    // crop mode (ADR-0006).
                                     Editor.toggle-crop(index);
                                 }
                             }
                         }
 
-                        // Typing (ADR-0018): the image shows the styled text;
+                        // Typing (ADR-0006): the image shows the styled text;
                         // an invisible field takes the keys, and the caret and
                         // selection are drawn below from where the text is.
                         if Editor.typing == index: Rectangle {
@@ -1638,6 +1646,10 @@ export component SlideEditor inherits Rectangle {
                                 }
                             }
                             FocusScope {
+                                // It covers the text. Left on, it would take each press
+                                // made while the typing field has the keys, to get them
+                                // itself: every second click, and most drags, were lost.
+                                focus-on-click: false;
                                 // Keys whose meaning depends on the drawn lines.
                                 // ⌘ is Ctrl on Windows and Linux.
                                 capture-key-pressed(event) => {
@@ -1732,7 +1744,7 @@ export component SlideEditor inherits Rectangle {
 
                     }
 
-                    // Crop mode (ADR-0077): the whole picture, faintly, so the
+                    // Crop mode (ADR-0006): the whole picture, faintly, so the
                     // part cut off shows around what is left.
                     if Editor.cropping >= 0 && Editor.has-crop-whole: Image {
                         x: Editor.crop-whole-x * canvas.scale * 1px;
@@ -1753,7 +1765,7 @@ export component SlideEditor inherits Rectangle {
                         y: element.y * canvas.scale * 1px;
                         width: element.width * canvas.scale * 1px;
                         height: element.height * canvas.scale * 1px;
-                        // Turned with the element (ADR-0060): each handle
+                        // Turned with the element (ADR-0005): each handle
                         // then works along the element's own sides.
                         transform-rotation: element.rotation * 1deg;
                         // In crop mode, crop handles: each cuts from the edges
@@ -1903,7 +1915,7 @@ export component SlideEditor inherits Rectangle {
                         }
                     }
 
-                    // Snapping guides (ADR-0058), over the elements.
+                    // Snapping guides (ADR-0006), over the elements.
                     for guide in Editor.guides: Rectangle {
                         x: guide.vertical ? guide.at * canvas.scale * 1px - 0.5px : guide.from * canvas.scale * 1px;
                         y: guide.vertical ? guide.from * canvas.scale * 1px : guide.at * canvas.scale * 1px - 0.5px;
@@ -2091,7 +2103,7 @@ export component SlideEditor inherits Rectangle {
                                     }
                                 }
                                 // Props: how long they take to fade on and off
-                                // a display (ADR-0069).
+                                // a display (ADR-0014).
                                 if Editor.overlay-section == 0: FieldRow {
                                     label: "Fade (s)";
                                     // The arrows step by a tenth of a second.
@@ -2102,7 +2114,7 @@ export component SlideEditor inherits Rectangle {
                                         step(step) => { Editor.step-design-fade(step); }
                                     }
                                 }
-                                // Screens only (ADR-0035).
+                                // Screens only (ADR-0010).
                                 // On the left edge, lined up with the labels.
                                 if Editor.overlay-section == 2: HorizontalLayout {
                                     alignment: start;
@@ -2113,7 +2125,7 @@ export component SlideEditor inherits Rectangle {
                                     }
                                 }
                                 // Which kinds of the slide's elements are left
-                                // out (ADR-0072), in a box of its own height.
+                                // out (ADR-0010), in a box of its own height.
                                 if Editor.overlay-section == 2 && Editor.design-hide-slide: Rectangle {
                                     height: 170px;
                                     border-width: 1px;
@@ -2208,7 +2220,7 @@ export component SlideEditor inherits Rectangle {
                         }
                         if Editor.current-slide < 0: Rectangle { height: 16px; }
 
-                        // The slide's elements, front first (ADR-0062): a
+                        // The slide's elements, front first (ADR-0006): a
                         // click selects one (⌘/Shift-click: several), a
                         // drag moves it in front of or behind the others.
                         // A fixed height that scrolls on its own.
@@ -2239,7 +2251,7 @@ export component SlideEditor inherits Rectangle {
                                     count: element-scroll.count;
                                     eye-clicked => { Editor.toggle-hidden(self.element-index); }
                                     chosen(add) => {
-                                        // A hidden element can't be selected (ADR-0063).
+                                        // A hidden element can't be selected (ADR-0005).
                                         if (self.element.hidden) {
                                             return;
                                         }
@@ -2403,7 +2415,7 @@ export component SlideEditor inherits Rectangle {
                             }
                         }
 
-                        // ----- rotation (ADR-0060) -----
+                        // ----- rotation (ADR-0005) -----
                         if Editor.rotation-shown: VerticalLayout {
                             Divider { }
                             Section {
@@ -2421,7 +2433,7 @@ export component SlideEditor inherits Rectangle {
                         }
 
                         // ----- font (text boxes) -----
-                        // ----- a screen's element (ADR-0035) -----
+                        // ----- a screen's element (ADR-0010) -----
                         if Editor.screen-config-shown: VerticalLayout {
                             Divider { }
                             Section {
@@ -2465,7 +2477,7 @@ export component SlideEditor inherits Rectangle {
                                 }
                             }
                         }
-                        // ----- a theme's import box (ADR-0026) -----
+                        // ----- a theme's import box (ADR-0010) -----
                         if Editor.import-config-shown: VerticalLayout {
                             Divider { }
                             Section {
@@ -2633,7 +2645,7 @@ export component SlideEditor inherits Rectangle {
                             }
                         }
 
-                        // ----- video (ADR-0037) -----
+                        // ----- video (ADR-0011) -----
                         if Editor.video-shown: VerticalLayout {
                             Divider { }
                             Section {
@@ -2672,7 +2684,7 @@ export component SlideEditor inherits Rectangle {
                             }
                         }
 
-                        // ----- live input (ADR-0076) -----
+                        // ----- live input (ADR-0013) -----
                         // On a screen, Input is in the screen's CONFIG.
                         if Editor.live-shown && !Editor.screen-config-shown: VerticalLayout {
                             Divider { }
@@ -2897,7 +2909,7 @@ export component SlideEditor inherits Rectangle {
                             }
                         }
 
-                        // ----- crop (pictures, videos, live pictures; ADR-0077) -----
+                        // ----- crop (pictures, videos, live pictures; ADR-0006) -----
                         if Editor.crop-shown: VerticalLayout {
                             Divider { }
                             Section {

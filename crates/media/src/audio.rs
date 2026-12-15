@@ -1,4 +1,4 @@
-//! Sound devices (Settings → Audio, ADR-0046): listing them for the user
+//! Sound devices (Settings → Audio, ADR-0012): listing them for the user
 //! to choose from, and playing the Playback window's preview through the
 //! chosen monitoring device.
 
@@ -71,7 +71,7 @@ fn sink_devices() -> Vec<gst::Device> {
 
 /// A device's id, the same on every run: its system's own id where
 /// GStreamer gives one (macOS `unique-id`, and `avf.unique_id` for
-/// cameras, ADR-0073; Windows `device.id`, PipeWire
+/// cameras, ADR-0013; Windows `device.id`, PipeWire
 /// and PulseAudio node and device names), else its name.
 ///
 /// Must match `device_id` in the output engine (`apps/output/src/audio.rs`),

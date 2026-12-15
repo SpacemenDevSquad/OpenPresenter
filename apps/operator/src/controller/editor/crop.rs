@@ -1,4 +1,4 @@
-//! Cropping pictures, videos and live pictures (ADR-0077).
+//! Cropping pictures, videos and live pictures (ADR-0006).
 //!
 //! The CROP section has Top, Bottom, Left and Right, in percent of the
 //! whole picture, and a Crop button. Crop (or a double-click on the
@@ -106,7 +106,7 @@ impl Controller {
         let frame = *element.frame();
         let [x, y, width, height] = crop.whole(frame);
         // The whole picture's center, turned with the element about the
-        // element's center (ADR-0060).
+        // element's center (ADR-0005).
         let (center_x, center_y) = (
             f64::from(frame.x) + f64::from(frame.width) / 2.0,
             f64::from(frame.y) + f64::from(frame.height) / 2.0,

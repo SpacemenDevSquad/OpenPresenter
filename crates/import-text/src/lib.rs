@@ -1,6 +1,6 @@
 //! # Text import
 //!
-//! Turns plain-text lyrics into a deck (ADR-0022). Two kinds of file are
+//! Turns plain-text lyrics into a deck (ADR-0007). Two kinds of file are
 //! understood:
 //!
 //! - **Song lyrics with section headers**, such as a CCLI SongSelect

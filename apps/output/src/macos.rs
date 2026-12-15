@@ -27,7 +27,7 @@ use winit::window::Window;
 /// Must be called on the main thread.
 pub fn display_name(monitor: &MonitorHandle) -> Option<String> {
     let screen = ns_screen(monitor)?;
-    // SAFETY: a plain getter, available since macOS 10.15, our oldest (ADR-0089). objc2
+    // SAFETY: a plain getter, available since macOS 10.15, our oldest (ADR-0017). objc2
     // marks it `unsafe` only because the binding hasn't been audited.
     let name = unsafe { screen.localizedName() };
     Some(name.to_string())
@@ -47,7 +47,7 @@ fn ns_screen(monitor: &MonitorHandle) -> Option<&NSScreen> {
 }
 
 /// The display's place in AppKit's screen list: what `avfvideosrc`'s
-/// screen capture counts by (ADR-0076). `None` if AppKit no longer lists
+/// screen capture counts by (ADR-0013). `None` if AppKit no longer lists
 /// it, or not on the main thread.
 pub fn screen_index(monitor: &MonitorHandle) -> Option<usize> {
     let wanted = monitor.ns_screen()?;
@@ -75,7 +75,7 @@ pub fn cover_display(window: &Window, monitor: &MonitorHandle) -> anyhow::Result
 
 /// Like [`cover_display`], but covers only a strip `thickness` points wide
 /// along one edge of the display. Used for the red ring that shows which
-/// display is being chosen (ADR-0007).
+/// display is being chosen (ADR-0003).
 pub fn cover_display_edge(
     window: &Window,
     monitor: &MonitorHandle,

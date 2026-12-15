@@ -22,8 +22,7 @@ Phase N —
 
 ## Checklist
 
-- [ ] `cargo fmt`, `cargo clippy -- -D warnings` and `cargo test` pass
-- [ ] Public items have rustdoc
-- [ ] `features.md` updated (if a feature changed status)
-- [ ] ADR added (if this makes an architecture decision or adds a major dependency)
+- [ ] The checks in `CLAUDE.md` pass
+- [ ] `features.md` and `CHANGELOG.md` updated, if users would notice
+- [ ] `docs/decisions/` still true
 - [ ] No work from later phases

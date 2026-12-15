@@ -1,5 +1,5 @@
 //! Dropping pictures, videos and sounds into a slide of the Show grid
-//! (ADR-0057).
+//! (ADR-0006).
 //!
 //! The slide is the one under the mouse when the files were dropped (or,
 //! where the system doesn't say where the mouse is, the selected slide).
@@ -31,7 +31,7 @@ pub(super) struct ShowSlide {
 pub(super) enum MediaTarget {
     /// The slide being edited (Add Element, or dropped in the Edit tab).
     Editor(EditorPlace),
-    /// A slide of the Show grid it was dropped on (ADR-0057).
+    /// A slide of the Show grid it was dropped on (ADR-0006).
     Show(ShowSlide),
 }
 
@@ -175,7 +175,7 @@ pub(super) fn not_placed(what: &str) {
 }
 
 /// The largest frame of `width` x `height`'s shape that fits a slide of
-/// `size`, centered (ADR-0057).
+/// `size`, centered (ADR-0006).
 fn fitting(size: SlideSize, width: u32, height: u32) -> Frame {
     if width == 0 || height == 0 {
         return Frame::centered(size, size.width, size.height);

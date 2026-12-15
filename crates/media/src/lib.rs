@@ -1,8 +1,8 @@
 //! # Media
 //!
-//! Turns a picture someone adds into what OpenPresenter stores (ADR-0023):
+//! Turns a picture someone adds into what OpenPresenter stores (ADR-0009):
 //!
-//! - **Animated GIFs** stay GIFs (the output plays them, ADR-0054), rewritten with
+//! - **Animated GIFs** stay GIFs (the output plays them, ADR-0009), rewritten with
 //!   only their frames and timing.
 //! - **SVG drawings** stay SVGs, rewritten in a plain form: no metadata,
 //!   comments or editor data, and text turned into shapes so it looks the
@@ -20,20 +20,20 @@
 //!   database.
 //! - Used by the operator only (the output engine only draws stored
 //!   pictures, in `slide-render`).
-//! - **Videos** (ADR-0037, ADR-0039, [`add_video`], [`convert_video`]): read with GStreamer (on a
+//! - **Videos** (ADR-0011, [`add_video`], [`convert_video`]): read with GStreamer (on a
 //!   background thread), named by a fingerprint and copied into the media
 //!   folder. This crate is the one place outside the output engine that
-//!   uses GStreamer (CLAUDE.md, Rule 3).
-//! - **Playback preview** (ADR-0042, [`VideoPreview`]): plays a video with
+//!   uses GStreamer (CLAUDE.md, Architecture).
+//! - **Playback preview** (ADR-0011, [`VideoPreview`]): plays a video with
 //!   its sound in the operator's Playback window, so the user can choose
 //!   where it starts and stops; and **posters** ([`video_poster`],
-//!   ADR-0044): a picture from each video for the editor.
-//! - **Sound devices** ([`audio_devices`], ADR-0046): the list Settings →
+//!   ADR-0011): a picture from each video for the editor.
+//! - **Sound devices** ([`audio_devices`], ADR-0012): the list Settings →
 //!   Audio picks from; the preview plays through the chosen monitoring
 //!   device.
 //! - **Cameras and sound inputs** ([`video_inputs`], [`sound_inputs`],
-//!   ADR-0073): the lists a Live Input picks from; and the editor's small
-//!   preview of the one chosen ([`LivePreview`], ADR-0079), which opens it
+//!   ADR-0013): the lists a Live Input picks from; and the editor's small
+//!   preview of the one chosen ([`LivePreview`], ADR-0013), which opens it
 //!   while it is selected.
 
 mod audio;
@@ -99,10 +99,10 @@ pub enum MediaError {
     /// The picture couldn't be converted.
     #[error("the picture couldn't be converted: {0}")]
     Convert(String),
-    /// The file isn't a video OpenPresenter can read (ADR-0037).
+    /// The file isn't a video OpenPresenter can read (ADR-0011).
     #[error("this isn't a video OpenPresenter can read ({0})")]
     NotAVideo(String),
-    /// The file isn't a sound OpenPresenter can read (ADR-0055).
+    /// The file isn't a sound OpenPresenter can read (ADR-0012).
     #[error("this isn't a sound file OpenPresenter can read ({0})")]
     NotAudio(String),
 }
@@ -168,7 +168,7 @@ fn still(bytes: &[u8]) -> Result<StoredImage, MediaError> {
 }
 
 /// Stores a picture given as straight RGBA pixels (`width * height * 4`
-/// bytes), such as a drawn PowerPoint slide (ADR-0030): shrunk to fit 4K
+/// bytes), such as a drawn PowerPoint slide (ADR-0008): shrunk to fit 4K
 /// and encoded as WebP like any other still picture.
 pub fn import_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Result<StoredImage, MediaError> {
     let picture = image::RgbaImage::from_raw(width, height, rgba)

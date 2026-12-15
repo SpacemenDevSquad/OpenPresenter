@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Copies the GStreamer OpenPresenter uses into an app being packaged
-(ADR-0084): the plugins in gstreamer-plugins.txt for this system, the
+(ADR-0017): the plugins in gstreamer-plugins.txt for this system, the
 plugin scanner, and every GStreamer library they and OpenPresenter's own
 programs need (found by following their links), nothing more.
 

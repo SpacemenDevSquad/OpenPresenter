@@ -6,7 +6,7 @@
 //!
 //! It starts the output engine and controls it through the `protocol`
 //! crate over the `ipc` socket; it never draws to the projectors itself
-//! (ADR-0005). Quitting normally closes the output engine too; a crash
+//! (ADR-0001). Quitting normally closes the output engine too; a crash
 //! leaves the projector showing.
 //!
 //! ## Threads
@@ -17,7 +17,7 @@
 //! - **previews**: draws slide previews.
 
 // Installed on Windows (release builds), no console window opens beside
-// it (ADR-0084); debug builds keep theirs, for the log.
+// it (ADR-0017); debug builds keep theirs, for the log.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod commands;
@@ -26,9 +26,13 @@ mod controller;
 mod credits;
 mod drops;
 mod hotkeys;
+mod instance;
 #[cfg(target_os = "macos")]
 mod macos;
+mod opened_files;
 mod previews;
+#[cfg(test)]
+mod ui_tests;
 
 /// The UI generated from `ui/app.slint` at build time.
 mod ui {
@@ -63,7 +67,10 @@ const USAGE: &str = "\
 OpenPresenter
 
 USAGE:
-    openpresenter [--debug] [PRESENTATION.opp]
+    openpresenter [--debug] [FILE...]
+
+    FILE is a playlist (.opp, .opb), deck (.opd) or library (.oplib) to
+    open. If OpenPresenter is already running, it opens them instead.
 
 OPTIONS:
     --debug       Log more detail (also starts the output engine with --debug)
@@ -72,7 +79,7 @@ OPTIONS:
 ";
 
 /// The version this build reports: the one the packaging scripts built
-/// it as (`OPENPRESENTER_VERSION`, ADR-0093), or `Cargo.toml`'s for a plain
+/// it as (`OPENPRESENTER_VERSION`, ADR-0017), or `Cargo.toml`'s for a plain
 /// `cargo build`.
 pub(crate) const VERSION: &str = match option_env!("OPENPRESENTER_VERSION") {
     Some(version) => version,
@@ -111,7 +118,7 @@ pub(crate) fn try_with_controller(action: impl FnOnce(&mut Controller)) -> bool 
 
 fn main() -> ExitCode {
     let mut debug = false;
-    let mut file = None;
+    let mut files = Vec::new();
     for argument in std::env::args_os().skip(1) {
         match argument.to_str() {
             Some("-h" | "--help") => {
@@ -127,18 +134,19 @@ fn main() -> ExitCode {
                 eprintln!("error: unknown option `{text}`\n\n{USAGE}");
                 return ExitCode::from(2);
             }
-            _ if file.is_none() => file = Some(PathBuf::from(argument)),
-            _ => {
-                eprintln!("error: only one presentation can be opened\n\n{USAGE}");
-                return ExitCode::from(2);
-            }
+            _ => files.push(PathBuf::from(argument)),
         }
     }
+    // Already running for this user: it opens the files (or comes to the
+    // front), and this copy is done (ADR-0019).
+    if instance::hand_over(&files) {
+        return ExitCode::SUCCESS;
+    }
     // A pre-release library database is renamed aside before anything
-    // opens it, so 1.0 starts with an empty library (ADR-0091). Logged once
+    // opens it, so 1.0 starts with an empty library (ADR-0004). Logged once
     // logging has started.
     let set_aside = database::set_aside_prerelease();
-    // "Detailed logs" in Settings is the same as --debug (ADR-0090).
+    // "Detailed logs" in Settings is the same as --debug (ADR-0016).
     let debug = debug || controller::logging::detailed_chosen();
     // To the terminal and this launch's log file; kept until the end, when
     // dropping it notes a normal end.
@@ -152,7 +160,7 @@ fn main() -> ExitCode {
         Ok(None) => {}
         Err(error) => tracing::error!(%error, "couldn't set the pre-release database aside"),
     }
-    let result = run(debug, file);
+    let result = run(debug, files);
     drop(logging);
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -164,12 +172,19 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
+fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     // Before AppKit starts: "Enter Full Screen" lives in our Window menu,
     // not in View, and there are no window-tab items.
     #[cfg(target_os = "macos")]
     macos::tidy_automatic_menu_items();
     let ui = AppWindow::new().context("could not create the window")?;
+    // Files opened from the system (ADR-0019): from Finder (macOS), from
+    // later copies, and the ones this copy was started with. They wait
+    // until the controller exists.
+    #[cfg(target_os = "macos")]
+    macos::receive_opened_files();
+    instance::listen();
+    opened_files::arrived(files);
 
     let ui_handle = ui.as_weak();
     let previews = previews::Previews::start(move |drawn| {
@@ -189,7 +204,8 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
 
     // Before the controller reads the macros and takes their hotkeys.
     hotkeys::start();
-    CONTROLLER.with(|cell| *cell.borrow_mut() = Some(Controller::new(&ui, link, previews, file)));
+    CONTROLLER.with(|cell| *cell.borrow_mut() = Some(Controller::new(&ui, link, previews)));
+    opened_files::deliver();
 
     ui.on_slide_clicked(|index, shift, toggle| {
         with_controller(|c| {
@@ -209,7 +225,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_highlight_display(|label| with_controller(|c| c.highlight_display(&label)));
     ui.on_add_display(|label| with_controller(|c| c.add_display(&label)));
     ui.on_remove_display(|label| with_controller(|c| c.remove_display(&label)));
-    // Settings → Credits (ADR-0083): the same list every run.
+    // Settings → Credits (ADR-0016): the same list every run.
     let credits: Vec<ui::CreditRow> = credits::CREDITS
         .iter()
         .flat_map(|(heading, credits)| {
@@ -260,7 +276,9 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     ui.on_logging_settings_shown(|| with_controller(|c| c.show_logging_settings()));
     ui.on_update_settings_shown(|| with_controller(|c| c.show_update_settings()));
     ui.on_set_check_updates(|on| with_controller(|c| c.set_check_updates(on)));
-    ui.on_check_for_updates(|| with_controller(|c| c.check_for_updates()));
+    ui.on_check_for_updates(|| with_controller(|c| c.check_for_updates(true)));
+    ui.on_set_auto_install_updates(|on| with_controller(|c| c.set_auto_install_updates(on)));
+    ui.on_update_dialog_answer(|answer| with_controller(|c| c.update_dialog_answer(answer)));
     ui.on_set_detailed_logs(|on| with_controller(|c| c.set_detailed_logs(on)));
     ui.on_open_logs_folder(|| with_controller(|c| c.open_logs_folder()));
     ui.on_purge_logs(|| with_controller(|c| c.purge_logs()));
@@ -298,6 +316,7 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     });
     ui.on_library_add_deck(|id| with_controller(|c| c.add_library_deck(i64::from(id))));
     ui.on_library_open_deck(|id| with_controller(|c| c.open_library_deck(i64::from(id))));
+    ui.on_library_new_deck(|| with_controller(|c| c.new_library_deck()));
     ui.on_library_rename_deck(|id| with_controller(|c| c.rename_library_deck(i64::from(id))));
     ui.on_library_duplicate_deck(|id| with_controller(|c| c.duplicate_library_deck(i64::from(id))));
     ui.on_library_export_deck(|id| with_controller(|c| c.export_library_deck(i64::from(id))));
@@ -425,16 +444,20 @@ fn run(debug: bool, file: Option<PathBuf>) -> anyhow::Result<()> {
     // menu the macOS Window menu.
     #[cfg(target_os = "macos")]
     register_window_menu_soon(0);
-    // Once the window is up: a notice if a program crashed (ADR-0090).
+    // Once the window is up: a notice if a program crashed (ADR-0016).
     slint::Timer::single_shot(std::time::Duration::from_millis(500), || {
         with_controller(|c| c.notice_crashes());
+        // And if it was updated since it last ran (ADR-0018).
+        with_controller(|c| c.notice_update_installed());
     });
     // Never at startup: a minute later, if the user turned checks on
-    // (ADR-0092).
+    // (ADR-0018).
     slint::Timer::single_shot(controller::UPDATE_CHECK_DELAY, || {
         with_controller(|c| c.check_for_updates_if_due());
     });
     ui.run().context("the window closed unexpectedly")?;
+    // A ready update is installed once OpenPresenter has ended (ADR-0018).
+    with_controller(|c| c.install_waiting_update());
     CONTROLLER.with(|cell| *cell.borrow_mut() = None);
     Ok(())
 }
@@ -446,7 +469,7 @@ fn wire_editor(ui: &AppWindow) {
     fn index(value: i32) -> usize {
         usize::try_from(value).unwrap_or_default()
     }
-    // The Macros tab's canvas (ADR-0064).
+    // The Macros tab's canvas (ADR-0014).
     let macros = ui.global::<ui::Macros>();
     macros.on_start_new(|kind, x, y| with_controller(|c| c.macros_start_new(kind, x, y)));
     macros.on_drag_start(|id| with_controller(|c| c.macros_drag_start(index(id))));
@@ -619,7 +642,9 @@ fn wire_editor(ui: &AppWindow) {
     editor
         .on_move_layer(|from, to| with_controller(|c| c.editor_move_layer(index(from), index(to))));
     editor.on_nudge(|dx, dy| with_controller(|c| c.editor_nudge(dx, dy)));
-    editor.on_start_typing(|element| with_controller(|c| c.editor_start_typing(index(element))));
+    editor.on_start_typing(|element, x, y| {
+        with_controller(|c| c.editor_start_typing(index(element), x, y));
+    });
     editor.on_text_edited(|element, text| {
         with_controller(|c| c.editor_text_edited(index(element), &text))
     });

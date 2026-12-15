@@ -1,9 +1,9 @@
-//! The Playback window (ADR-0042 to ADR-0045): how a video plays, chosen
+//! The Playback window (ADR-0011): how a video plays, chosen
 //! while watching it.
 //!
 //! The editor's VIDEO section → Playback… opens a separate window that
 //! plays the selected video (with its sound, through
-//! [`media::VideoPreview`]) at the video's volume (ADR-0045). A timebar
+//! [`media::VideoPreview`]) at the video's volume (ADR-0011). A timebar
 //! shows the whole video, with a bar at the start and the end: drag them or
 //! type the times. **Skips** (red on the timebar) are parts left out: Add
 //! Skip adds one at the play line, their bars can be dragged, and a
@@ -63,7 +63,7 @@ pub(super) struct PlaybackSession {
     skip_model: Rc<VecModel<SkipData>>,
     looping: bool,
     playing: bool,
-    /// How loud, in percent: 50 as recorded (ADR-0045).
+    /// How loud, in percent: 50 as recorded (ADR-0011).
     volume: u32,
     /// Where the part playing now stops.
     stop_ms: u64,
@@ -210,7 +210,7 @@ impl Controller {
                 .into(),
             );
         } else if sound {
-            // No picture: its name, under a note (ADR-0055).
+            // No picture: its name, under a note (ADR-0012).
             let name = stored
                 .as_ref()
                 .map(|stored| stored.name.clone())
@@ -407,7 +407,7 @@ impl Controller {
         self.show_playback(false);
     }
 
-    /// The volume slider (ADR-0045): `volume` percent, 50 as recorded.
+    /// The volume slider (ADR-0011): `volume` percent, 50 as recorded.
     /// Heard at once in the preview; saved with Done.
     pub fn playback_set_volume(&mut self, volume: i32) {
         let level = self.monitor_level();
@@ -420,7 +420,7 @@ impl Controller {
         }
     }
 
-    /// Audio Monitoring's volume changed (ADR-0080): an open preview plays
+    /// Audio Monitoring's volume changed (ADR-0012): an open preview plays
     /// at it at once.
     pub(super) fn playback_monitor_level_changed(&mut self) {
         let level = self.monitor_level();
@@ -499,7 +499,7 @@ impl Controller {
         }
     }
 
-    /// Add Skip (ADR-0044): a 5-second skip from the play line (shorter if
+    /// Add Skip (ADR-0011): a 5-second skip from the play line (shorter if
     /// another skip or the end bar comes first), selected. On a skip,
     /// selects that one instead.
     pub fn playback_add_skip(&mut self) {

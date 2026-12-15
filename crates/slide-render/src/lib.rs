@@ -18,7 +18,7 @@
 //! ## How it works
 //!
 //! - A slide is designed at its [`SlideSize`]. It is scaled to fit the
-//!   image, and if the shapes differ, the rest is black bars (ADR-0009).
+//!   image, and if the shapes differ, the rest is black bars (ADR-0005).
 //! - Elements are drawn back to front into a `tiny-skia` pixmap and clipped
 //!   to the slide. A [`TextBox`] is laid out with `cosmic-text` in its own
 //!   style, centered top to bottom in its box; at a fixed size long lines wrap
@@ -27,9 +27,9 @@
 //!   frame (solid, dashed or dotted, with rounded corners); an
 //!   [`Ellipse`](model::Ellipse) the same, as an oval filling its frame,
 //!   and a [`Shape`](model::Shape) as a triangle, star or heart filling
-//!   its frame (ADR-0061).
+//!   its frame (ADR-0005).
 //! - **Autosize:** the largest whole size at which the text fits its box,
-//!   preferring to keep typed lines unwrapped (ADR-0010).
+//!   preferring to keep typed lines unwrapped (ADR-0005).
 //! - **Fonts:** a set of OFL fonts ([`BUNDLED_FAMILIES`]) is read from one
 //!   fonts folder shared with the other program ([`bundled_fonts_dir`]).
 //!   System fonts are loaded only when a slide asks for a family that isn't
@@ -108,7 +108,7 @@ impl std::fmt::Debug for RenderedSlide {
 }
 
 /// A slide with moving elements (videos, animated pictures), drawn for
-/// playing them ([`SlideRenderer::render_moving`], ADR-0053): what to draw,
+/// playing them ([`SlideRenderer::render_moving`], ADR-0011): what to draw,
 /// bottom to top.
 #[derive(Debug, Clone)]
 pub struct MovingLayers {
@@ -191,11 +191,11 @@ pub struct SlideRenderer {
     /// True once system fonts have been loaded (they are loaded at most
     /// once, the first time a slide needs one).
     system_fonts_loaded: bool,
-    /// Pictures (ADR-0023): where they come from, and the ones already
+    /// Pictures (ADR-0009): where they come from, and the ones already
     /// decoded.
     images: images::Images,
     /// Sounds show as an icon (the operator's editor and thumbnails); the
-    /// output and the live preview leave it off (ADR-0055).
+    /// output and the live preview leave it off (ADR-0012).
     show_audio: bool,
 }
 
@@ -227,7 +227,7 @@ impl SlideRenderer {
         }
     }
 
-    /// Whether sounds on slides show as an icon (ADR-0055): on in the
+    /// Whether sounds on slides show as an icon (ADR-0012): on in the
     /// operator's editor and thumbnails, off (the default) for what the
     /// audience sees.
     pub fn set_show_audio(&mut self, show: bool) {
@@ -253,7 +253,7 @@ impl SlideRenderer {
     }
 
     /// Draws `slide` like [`SlideRenderer::render`] but on a see-through
-    /// background, to lay over another image: a prop on screen (ADR-0069).
+    /// background, to lay over another image: a prop on screen (ADR-0014).
     pub fn render_overlay(
         &mut self,
         slide: &Slide,
@@ -265,8 +265,7 @@ impl SlideRenderer {
     }
 
     /// The slide split around its moving elements (those `moving` says
-    /// yes to: videos, animated pictures), for playing them (ADR-0037,
-    /// ADR-0053). Still elements are drawn into images between them, in the
+    /// yes to: videos, animated pictures), for playing them (ADR-0011). Still elements are drawn into images between them, in the
     /// slide's order. Each moving element's background goes into the image
     /// under it and its outline into the one over it. `None` if nothing on
     /// the slide moves.
@@ -281,7 +280,7 @@ impl SlideRenderer {
         height: u32,
         moving: impl Fn(&Element) -> bool,
     ) -> Result<Option<MovingLayers>, RenderError> {
-        // Hidden elements (ADR-0063) are drawn nowhere and never played.
+        // Hidden elements (ADR-0005) are drawn nowhere and never played.
         let moving = |element: &Element| !element.hidden() && moving(element);
         if !slide.elements.iter().any(&moving) {
             return Ok(None);
@@ -365,7 +364,7 @@ impl SlideRenderer {
         height: u32,
     ) -> Result<RenderedSlide, RenderError> {
         let mut alone = element.clone();
-        // A sound's icon is always the same size (ADR-0055).
+        // A sound's icon is always the same size (ADR-0012).
         if alone.is_icon() {
             let icon = alone.shown_frame();
             *alone.frame_mut() = icon;
@@ -409,11 +408,11 @@ impl SlideRenderer {
         // Shapes are clipped to the slide with a mask, made only if needed.
         let mut shape_clip = None;
         for element in &slide.elements {
-            // Hidden with the element list's eye (ADR-0063).
+            // Hidden with the element list's eye (ADR-0005).
             if element.hidden() {
                 continue;
             }
-            // A turned element (ADR-0060) is drawn upright on its own, then
+            // A turned element (ADR-0005) is drawn upright on its own, then
             // turned onto the slide. Sounds are never turned.
             if element.frame().is_rotated() && !element.is_icon() {
                 let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
@@ -434,7 +433,7 @@ impl SlideRenderer {
                 continue;
             }
             // A video is drawn as a placeholder here: the output engine
-            // plays it between `render_moving`'s images (ADR-0037).
+            // plays it between `render_moving`'s images (ADR-0011).
             if let Element::Video(video) = element {
                 let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
                 draw_video_placeholder(
@@ -447,11 +446,11 @@ impl SlideRenderer {
                 );
                 continue;
             }
-            // A live picture is a placeholder here too (ADR-0073): only
+            // A live picture is a placeholder here too (ADR-0013): only
             // the output engine opens the camera.
             if let Element::LiveInput(live) = element {
                 let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
-                // A sound input is an icon for the operator (ADR-0076),
+                // A sound input is an icon for the operator (ADR-0013),
                 // nothing for the audience.
                 if live.kind == model::LiveKind::Audio {
                     if self.show_audio {
@@ -711,7 +710,7 @@ impl SlideRenderer {
     }
 
     /// Where a caret can stand in `text_box`'s text, as it is drawn, in
-    /// slide pixels (ADR-0018). The slide editor draws its own caret and
+    /// slide pixels (ADR-0006). The slide editor draws its own caret and
     /// selection on the drawn slide with this, so typing looks exactly
     /// like the result.
     pub fn text_geometry(&mut self, text_box: &TextBox) -> TextGeometry {
@@ -793,7 +792,7 @@ impl SlideRenderer {
         box_height: f32,
     ) -> (f32, Buffer) {
         // A line can't be taller than the box, nor larger than the box's
-        // largest size; nor smaller than its smallest (ADR-0028), even if
+        // largest size; nor smaller than its smallest (ADR-0005), even if
         // the text then doesn't fit.
         let style = &text_box.style;
         let mut max_size = ((box_height / LINE_HEIGHT_SCALE).floor() as u32).max(1);
@@ -916,7 +915,7 @@ impl SlideRenderer {
                 Some(align),
             );
         } else {
-            // Styled parts (ADR-0017). Their sizes keep their ratio to the
+            // Styled parts (ADR-0005). Their sizes keep their ratio to the
             // box's size, which Autosize changes.
             let ratio = font_size / text_box.style.font_size.max(1) as f32;
             let pieces = text_box.pieces();
@@ -1169,11 +1168,31 @@ impl TextGeometry {
     /// The byte offset nearest to the point (`x`, `y`): on the line at that
     /// height (the nearest line above or below it), at the nearest caret.
     pub fn hit(&self, x: f32, y: f32) -> Option<usize> {
-        let line = self
-            .lines
+        nearest_caret(self.nearest_line(y)?, x).map(|caret| caret.offset)
+    }
+
+    /// The byte offset of the character drawn at the point (`x`, `y`), for
+    /// clicks that choose a word or a line: on the line at that height, the
+    /// character whose own width covers `x` (the first or last one beside
+    /// the line). Unlike [`hit`](Self::hit), the right half of a letter is
+    /// still that letter. An empty line gives the line's offset.
+    pub fn character_at(&self, x: f32, y: f32) -> Option<usize> {
+        let carets = &self.nearest_line(y)?.carets;
+        // The last caret is after the last character.
+        let characters = &carets[..carets.len().saturating_sub(1).max(1).min(carets.len())];
+        characters
             .iter()
-            .min_by(|a, b| distance_to_line(a, y).total_cmp(&distance_to_line(b, y)))?;
-        nearest_caret(line, x).map(|caret| caret.offset)
+            .rev()
+            .find(|caret| caret.x <= x)
+            .or(characters.first())
+            .map(|caret| caret.offset)
+    }
+
+    /// The line at height `y`, or the nearest above or below it.
+    fn nearest_line(&self, y: f32) -> Option<&CaretLine> {
+        self.lines
+            .iter()
+            .min_by(|a, b| distance_to_line(a, y).total_cmp(&distance_to_line(b, y)))
     }
 
     /// The offset `lines` lines below (negative: above) `offset`, at about
@@ -1409,7 +1428,7 @@ fn clip_mask(clip: Clip, width: u32, height: u32) -> Option<tiny_skia::Mask> {
 }
 
 /// A video where it doesn't play (the editor, thumbnails, the preview):
-/// its poster (ADR-0044) on its background, or without a poster a gray box
+/// its poster (ADR-0011) on its background, or without a poster a gray box
 /// (so its shape shows on black); a play sign; then its outline.
 fn draw_video_placeholder(
     video: &model::VideoBox,
@@ -1475,7 +1494,7 @@ fn draw_video_placeholder(
     draw_outline(video.frame, line, Form::Box, placement, mask, pixmap);
 }
 
-/// A live picture where it doesn't play (ADR-0073, ADR-0076): its
+/// A live picture where it doesn't play (ADR-0013): its
 /// background, a gray box and its type's symbol above the middle. Its name and outline go
 /// on top ([`live_label`]).
 fn draw_live_placeholder(
@@ -1582,7 +1601,7 @@ fn draw_live_placeholder(
     }
 }
 
-/// A live sound input's icon (ADR-0076): a dark circle with a white
+/// A live sound input's icon (ADR-0013): a dark circle with a white
 /// microphone, filling `frame`, like a sound's.
 fn draw_microphone_icon(
     frame: model::Frame,
@@ -1688,7 +1707,7 @@ fn live_label(live: &model::LiveInputBox) -> model::TextBox {
     label
 }
 
-/// A sound's icon (ADR-0055): a dark circle with a white speaker and two
+/// A sound's icon (ADR-0012): a dark circle with a white speaker and two
 /// sound waves, filling `frame`.
 fn draw_audio_icon(
     frame: model::Frame,
@@ -1766,7 +1785,7 @@ enum Form {
     Box,
     /// An oval filling its frame (a circle).
     Oval,
-    /// A triangle, star or heart filling its frame (ADR-0061).
+    /// A triangle, star or heart filling its frame (ADR-0005).
     Drawn(model::ShapeKind),
 }
 
@@ -2772,7 +2791,7 @@ mod tests {
         insta::assert_binary_snapshot!(".png", encode_png(&render("Amazing Grace")));
     }
 
-    /// A title with a smaller, red author line under it (ADR-0017).
+    /// A title with a smaller, red author line under it (ADR-0005).
     fn title_and_author(change: impl FnOnce(&mut TextBox)) -> Slide {
         let mut text_box = TextBox::filling(SIZE, "Amazing Grace\nJohn Newton");
         text_box.style.font_size = 120;
@@ -2891,6 +2910,16 @@ mod tests {
             .hit(line.carets[1].x, line.top + line.height / 2.0)
             .expect("hits");
         assert_eq!(hit, 7);
+        // Anywhere on a letter is that letter, its right half too; beside
+        // the line, its first or last letter.
+        let middle = line.top + line.height / 2.0;
+        let (left, right) = (line.carets[1].x, line.carets[2].x);
+        for along in [0.05, 0.5, 0.95] {
+            let x = left + (right - left) * along;
+            assert_eq!(geometry.character_at(x, middle), Some(7), "{along}");
+        }
+        assert_eq!(geometry.character_at(0.0, middle), Some(6));
+        assert_eq!(geometry.character_at(1.0e6, middle), Some(10));
         assert_eq!(geometry.line_ends(8), Some((6, 11)));
         // A selection across the line break covers both lines.
         assert_eq!(geometry.selection(3, 8).len(), 2);
@@ -3089,7 +3118,7 @@ mod tests {
         );
         let symbol = pixel(&image, 75, 38);
         assert!(symbol[0] > 0x80, "the camera symbol: {symbol:?}");
-        // The output plays it between the still images (ADR-0073).
+        // The output plays it between the still images (ADR-0013).
         let layers = renderer
             .render_moving(&slide(&live), SIZE, 160, 90, |element| {
                 matches!(element, Element::LiveInput(_))
@@ -3398,7 +3427,7 @@ mod tests {
             height: 4,
             bytes,
         };
-        // Its left half cut off (ADR-0077): only blue, all over its box.
+        // Its left half cut off (ADR-0006): only blue, all over its box.
         let slide = left_half(&stored, |image| {
             image.crop = model::Crop {
                 left: 5000,

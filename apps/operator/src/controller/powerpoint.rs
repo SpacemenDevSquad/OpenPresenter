@@ -1,4 +1,4 @@
-//! PowerPoint import (ADR-0030): each slide becomes a picture, and the
+//! PowerPoint import (ADR-0008): each slide becomes a picture, and the
 //! file becomes a library deck of full-slide pictures. PowerPoint or
 //! LibreOffice draws the slides (`import-pptx`), off the UI thread.
 
@@ -232,7 +232,7 @@ fn offer_converters() {
 }
 
 /// The user chose `engine` in Settings → Deck, but it isn't installed:
-/// says so, with a button to get it (ADR-0033).
+/// says so, with a button to get it (ADR-0008).
 pub(super) fn offer_install(engine: import_pptx::Engine) {
     let (name, url) = match engine {
         import_pptx::Engine::PowerPoint => ("PowerPoint", POWERPOINT_URL),

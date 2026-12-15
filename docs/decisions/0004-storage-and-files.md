@@ -1,0 +1,51 @@
+# 0004 — One local database, and OpenPresenter's files
+
+- **Status:** Accepted
+
+## Decision
+
+### The database
+
+One SQLite file, `openpresenter.db`, in the system's settings folder, holds the library, designs, macros, displays and settings (`crates/database`; SQLite is compiled in, with full-text search).
+
+- **Storage, not a channel.** Both programs open it, but each table has one writer: the output engine writes `displays`, the operator everything else. To make the other program do something, use the protocol.
+- Write-ahead logging with a 2-second wait. The engine notices outside changes through `PRAGMA data_version`.
+- Slides and macros are stored as JSON, so new fields can default and any SQLite tool can read them.
+- Titles that match ignoring case and extra spaces are the same deck; adding one asks Overwrite, Keep both or Skip.
+
+### Files
+
+| File | Holds |
+|---|---|
+| `.opp` | A playlist |
+| `.opd` | One deck |
+| `.oplib` | A whole library, with its videos |
+| `.opb` | A playlist with its videos, to take to another computer (read-only: opening one makes a new, unsaved playlist) |
+
+All four share one container (`crates/presentation-file`): 8 bytes naming the type, a format version, a section table, then the sections.
+
+- The data is `postcard`, compressed with Brotli. Pictures, sounds and videos are sections of their own, stored as they are, because they are compressed already (Brotli gains 1–2% on video).
+- Pictures and sounds are inside every file. Videos are only in `.oplib` and `.opb`: a playlist is saved often, and copying gigabytes each time would be too slow.
+- Videos are copied in and out a piece at a time, on a background thread.
+- Every file is written under a temporary name, then renamed, so a crash never leaves half a file.
+
+### Versions
+
+The database, the files and the protocol are all at **version 1** for 1.0. Nothing from the pre-releases is converted: a pre-release database is renamed aside at startup and the library starts empty. **From 1.0 on, everything a released version saved must keep opening**: a new format or schema comes with code that reads or upgrades the older ones, and its fixtures are added beside the old ones, never in place of them.
+
+### Autosave and recent files
+
+- **Autosave** (on, every 15 seconds) writes the open playlist to its own file in the background, when it has unsaved changes and its folder is there. A never-saved playlist isn't autosaved.
+- **Open Recent** lists the last 10. A missing file stays listed, since its drive may come back. The playlist open at quit opens again at the next start.
+
+## Why not
+
+- **One file per song:** the owner wants one library inside the app, moved by export and import.
+- **ZIP:** no Brotli, and a heavy crate for few of its features.
+- **JSON in the files:** 20 to 40% larger.
+- **A hidden recovery copy for unsaved playlists:** the owner chose not to.
+
+## Watch out
+
+- `postcard` stores no field names: **any change to a type saved in files is a new format version.**
+- The database is the only copy of the library; exporting is the backup.

@@ -1,4 +1,4 @@
-//! The operator's link to the output engine (ADR-0005).
+//! The operator's link to the output engine (ADR-0001).
 //!
 //! A background thread keeps the link up, so the UI never waits on the
 //! socket:
@@ -97,7 +97,7 @@ fn output_engine_path() -> std::io::Result<PathBuf> {
 }
 
 /// Starts the output engine in its own process group. It writes its own
-/// log file (ADR-0090).
+/// log file (ADR-0016).
 fn start_output_engine(arguments: &[String]) -> std::io::Result<()> {
     let path = output_engine_path()?;
     let mut command = std::process::Command::new(&path);

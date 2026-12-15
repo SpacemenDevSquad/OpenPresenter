@@ -1,10 +1,10 @@
-// The Playback window (ADR-0042): how a video plays, chosen while watching
+// The Playback window (ADR-0011): how a video plays, chosen while watching
 // it. Below the picture: a timebar with a bar at the start and at the end
 // (drag them), the start and end times under its ends (type them), and at
 // the bottom Play, Add Skip, Remove Skip, Loop, the volume, Cancel and
 // Done.
 //
-// Skip sections (ADR-0044) are red on the timebar, with a bar at each end;
+// Skip sections (ADR-0011) are red on the timebar, with a bar at each end;
 // a click selects one (its times then show under the timebar, and Delete
 // removes it).
 //
@@ -220,7 +220,7 @@ component PlayControls inherits HorizontalLayout {
     }
 }
 
-// Loop and the volume slider (ADR-0045).
+// Loop and the volume slider (ADR-0011).
 component SoundControls inherits HorizontalLayout {
     in property <bool> looping;
     in-out property <float> volume: 50;
@@ -277,6 +277,7 @@ component FinishButtons inherits HorizontalLayout {
 
 export component PlaybackWindow inherits Window {
     title: "Playback";
+    icon: @image-url("../../../packaging/file-icons/app-256.png");
     background: Theme.background;
     preferred-width: 720px;
     preferred-height: 560px;
@@ -295,7 +296,7 @@ export component PlaybackWindow inherits Window {
     in-out property <string> start-text;
     in-out property <string> end-text;
     in property <bool> playing;
-    // How loud, in percent: 50 as recorded (ADR-0045).
+    // How loud, in percent: 50 as recorded (ADR-0011).
     in-out property <float> volume: 50;
     in property <bool> looping;
     in property <[SkipData]> skips;
@@ -355,7 +356,7 @@ export component PlaybackWindow inherits Window {
     // being typed.
     keys := FocusScope {
         key-pressed(event) => {
-            // The Delete command (Settings → Hotkeys, ADR-0075).
+            // The Delete command (Settings → Hotkeys, ADR-0015).
             if (Commands.pressed("delete") && root.selected-skip >= 0) {
                 root.remove-skip();
                 return accept;

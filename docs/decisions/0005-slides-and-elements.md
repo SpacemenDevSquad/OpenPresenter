@@ -1,0 +1,37 @@
+# 0005 — Slides, decks and elements
+
+- **Status:** Accepted
+
+## Decision
+
+**A slide is an ordered list of elements**, the last on top. Each has a `Frame` in whole slide pixels (so it can be compared and hashed) and a rotation in whole degrees about its center. New kinds of element fit into the same list, editor and layer order.
+
+| Element | Notes |
+|---|---|
+| Text box | Style, styled parts, background and outline |
+| Rectangle, circle, shape | Triangle, star and heart are one `Shape` with a kind. Outlines are drawn inside the frame |
+| Image, video, sound, live input | See 0009, 0011, 0012, 0013 |
+
+**Text boxes.** A box has one style, plus `spans`: parts whose font, size, weight, color and so on differ. Broken spans are ignored, never a crash, and spans follow the text as it is typed. All caps keeps the text as typed and draws it in capitals. Autosize can have a smallest and a largest size; text that doesn't fit at the smallest overflows, so the user can see it.
+
+**Rotated elements** are drawn upright into an image, which is then turned. Videos and moving pictures are turned by the GPU.
+
+**Hidden elements** (the eye in the element list) are drawn nowhere, never play, and can't be selected.
+
+**Each deck has its own** aspect ratio (16:9, 16:10 or 4:3), fade time (500 ms by default, 0 is a cut) and song details. A display of another shape shows black bars. The fade into a slide is its own deck's. Settings → Deck only sets what new decks start with.
+
+**Labels** (Verse 1, Chorus…) are on every slide of a section, not just the first, so labeling some slides never changes others. Only the operator shows them.
+
+**Disabled slides** can't go live, and Next and Previous skip them. The output engine enforces this, so keys on an output window and future remotes obey it too. A live slide that gets disabled stays up until the next move.
+
+**Dividers** are playlist items with a name and a color and no slides, so they don't affect slide numbers.
+
+## Why not
+
+- **Splitting a box with mixed styles into several boxes:** positions would be guessed.
+- **A "section starts here" marker:** labeling slides 3 to 5 would also change 6 onward.
+- **Removing disabled slides before sending them:** the two programs would number slides differently.
+
+## Watch out
+
+- A turned text box cuts off text that reaches past the box.

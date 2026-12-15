@@ -1,4 +1,4 @@
-//! Playing an animated GIF on a slide (ADR-0054), like a video
+//! Playing an animated GIF on a slide (ADR-0009), like a video
 //! (`crate::video`): a small thread decodes its frames and keeps the newest
 //! one for the window thread, which copies it to the GPU. Only the newest
 //! frame is kept, so a slow window never builds up a queue.

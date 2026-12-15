@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the Linux AppImage from any computer with Docker, a Mac included
-# (ADR-0085): build-appimage.sh runs in a 64-bit Intel Ubuntu 22.04
+# (ADR-0017): build-appimage.sh runs in a 64-bit Intel Ubuntu 22.04
 # container, and the AppImage lands in dist/ as usual.
 #
 #   packaging/linux/build-in-docker.sh 1.2.3-beta.1

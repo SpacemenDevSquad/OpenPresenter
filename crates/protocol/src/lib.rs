@@ -7,7 +7,7 @@
 //! engine ("go to slide 4", "black"), and [`Event`]s come back ("the live
 //! slide changed", "a display was connected"). A future network remote will
 //! speak this same protocol, so every command must make sense coming from
-//! another device. See ADR-0005.
+//! another device. See ADR-0001.
 //!
 //! ## On the wire
 //!
@@ -32,7 +32,7 @@
 //!
 //! ## Versions
 //!
-//! - 1: OpenPresenter 1.0 (ADR-0091). The pre-release versions (up to 34)
+//! - 1: OpenPresenter 1.0 (ADR-0004). The pre-release versions (up to 34)
 //!   are gone; the two programs always come from the same build.
 
 use model::Presentation;
@@ -102,7 +102,7 @@ pub enum Command {
         /// True for black.
         on: bool,
     },
-    /// Black out (or bring back) one display only (ADR-0068), whatever the
+    /// Black out (or bring back) one display only (ADR-0014), whatever the
     /// others show. Moving to a slide brings it back, as with
     /// [`Command::SetBlack`].
     SetDisplayBlack {
@@ -111,7 +111,7 @@ pub enum Command {
         /// True for black.
         on: bool,
     },
-    /// Lays a prop over whatever shows (ADR-0069), on one display or on
+    /// Lays a prop over whatever shows (ADR-0014), on one display or on
     /// every display (`display` `None`, displays added later included). It
     /// fades on over its own fade time and stays, through slide changes,
     /// until taken off; a blacked-out display hides it. Sent whole, as the
@@ -137,7 +137,7 @@ pub enum Command {
     /// Takes every prop off every display.
     HideAllProps,
     /// Screens' text boxes of class `class` show `text` instead of their
-    /// own (ADR-0070). Not saved: gone when the output engine restarts.
+    /// own (ADR-0014). Not saved: gone when the output engine restarts.
     SetClassText {
         /// The class name (as set in the Overlays tab).
         class: String,
@@ -145,7 +145,7 @@ pub enum Command {
         text: String,
     },
     /// Hides (or shows again) screens' elements of class `class`
-    /// (ADR-0070). Not saved: gone when the output engine restarts.
+    /// (ADR-0014). Not saved: gone when the output engine restarts.
     SetClassHidden {
         /// The class name.
         class: String,
@@ -156,13 +156,13 @@ pub enum Command {
     /// [`Command::ConfirmDisplay`] arrives within [`DISPLAY_TRIAL_SECONDS`],
     /// the output engine removes it again by itself. This way a display
     /// that covers the operator's own screen can't lock anyone out
-    /// (ADR-0007). Not saved until confirmed.
+    /// (ADR-0003). Not saved until confirmed.
     AddDisplay {
         /// Display label, as in [`DisplayInfo::label`].
         display: String,
     },
     /// Keep a display added with [`Command::AddDisplay`]. Saved in the
-    /// output engine's local database (ADR-0008).
+    /// output engine's local database (ADR-0004).
     ConfirmDisplay {
         /// Display label.
         display: String,
@@ -178,7 +178,7 @@ pub enum Command {
         /// Display label, or `None` for no ring.
         display: Option<String>,
     },
-    /// The screen each display uses (ADR-0035): displays not listed show
+    /// The screen each display uses (ADR-0010): displays not listed show
     /// the default look. Replaces the previous list. The operator sends it
     /// after connecting and whenever a screen or a display's choice
     /// changes. Pictures on screens are read from the shared database, as
@@ -187,7 +187,7 @@ pub enum Command {
         /// Each display that has a screen, by display label.
         screens: Vec<DisplayScreen>,
     },
-    /// A video's file changed (ADR-0039): it finished converting, so slides
+    /// A video's file changed (ADR-0011): it finished converting, so slides
     /// showing it now play the converted file. The output engine reads the
     /// video's new file from the database and draws again.
     MediaChanged {
@@ -196,13 +196,13 @@ pub enum Command {
     },
     /// Shows or hides the frame-time overlay (draw time and frames per
     /// second) in a corner of every output window (Settings → Debug,
-    /// ADR-0040), as `--debug` does.
+    /// ADR-0011), as `--debug` does.
     SetDebugOverlay {
         /// Shown.
         on: bool,
     },
     /// The sound device slides play their sound through (Settings → Audio
-    /// → Audio Output, ADR-0046). Sent after connecting and whenever it
+    /// → Audio Output, ADR-0012). Sent after connecting and whenever it
     /// changes; a playing video moves to it at once.
     SetAudioOutput {
         /// The device's id as GStreamer's device monitor gives it (on
@@ -212,7 +212,7 @@ pub enum Command {
         device: Option<String>,
     },
     /// How loud everything the output engine plays is (Settings → Audio →
-    /// Audio Output's volume, ADR-0080): `percent` of each sound's own
+    /// Audio Output's volume, ADR-0012): `percent` of each sound's own
     /// volume, 100 (the default) as it is. Sent after connecting and
     /// whenever it changes.
     SetOutputLevel {
@@ -220,7 +220,7 @@ pub enum Command {
         percent: u32,
     },
     /// How loud the live slide's sound is (a macro's "set this slide's
-    /// volume", ADR-0081): `percent` of its videos', sounds' and live
+    /// volume", ADR-0014): `percent` of its videos', sounds' and live
     /// sound inputs' own volumes, until another slide goes live (then 100
     /// again). Never saved.
     SetSlideLevel {
@@ -231,7 +231,7 @@ pub enum Command {
     Shutdown,
 }
 
-/// A display and the screen it uses (ADR-0035).
+/// A display and the screen it uses (ADR-0010).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DisplayScreen {
     /// The display's label (see [`DisplayInfo::label`]).
@@ -274,7 +274,7 @@ pub enum Event {
     },
     /// The live slide, clear or black changed.
     LiveChanged(LiveState),
-    /// The props on screen changed (ADR-0071): every prop put on screen,
+    /// The props on screen changed (ADR-0014): every prop put on screen,
     /// and where it shows.
     PropsChanged {
         /// The props.
@@ -298,12 +298,12 @@ pub struct OutputState {
     pub live: LiveState,
     /// The displays.
     pub displays: Vec<DisplayInfo>,
-    /// The props put on screen (ADR-0071).
+    /// The props put on screen (ADR-0014).
     #[serde(default)]
     pub props: Vec<PropShown>,
 }
 
-/// Where a prop shows (ADR-0069, ADR-0071).
+/// Where a prop shows (ADR-0014).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PropPlace {
     /// On every display except these (by label).
@@ -325,7 +325,7 @@ impl PropPlace {
     }
 }
 
-/// A prop put on screen, and where it shows (ADR-0071).
+/// A prop put on screen, and where it shows (ADR-0014).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PropShown {
     /// Its id in the library.
@@ -359,7 +359,7 @@ impl LiveState {
 /// One display, as the output engine sees it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DisplayInfo {
-    /// Unique name, used to assign it (see ADR-0004).
+    /// Unique name, used to assign it (see ADR-0003).
     pub label: String,
     /// Width in pixels (0 if not connected).
     pub width: u32,
@@ -377,14 +377,14 @@ pub struct DisplayInfo {
     pub on_trial: bool,
     /// An output window is open on it right now.
     pub has_output: bool,
-    /// How this computer's display capture finds it (ADR-0079), for the
+    /// How this computer's display capture finds it (ADR-0013), for the
     /// editor's preview of a display capture; `None` if it isn't
     /// connected (or can't be captured).
     #[serde(default)]
     pub capture: Option<CaptureSpot>,
 }
 
-/// Where a connected display is for display capture (ADR-0079): what each
+/// Where a connected display is for display capture (ADR-0013): what each
 /// system's capture source finds it by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CaptureSpot {

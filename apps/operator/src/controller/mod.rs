@@ -5,7 +5,7 @@
 //! `library` submodule.
 //!
 //! The output engine is the single source of truth for what is live
-//! (ADR-0005): buttons and keys send commands, and the UI changes when the
+//! (ADR-0001): buttons and keys send commands, and the UI changes when the
 //! output's events come back. The operator owns the presentation and its
 //! file.
 
@@ -84,15 +84,17 @@ pub struct Controller {
     file_to_open: Option<PathBuf>,
     /// One model per item, so thumbnails can be filled in as they arrive.
     slide_models: Vec<Rc<VecModel<SlideData>>>,
-    /// The display on trial and when this window first saw it (ADR-0007).
+    /// The display on trial and when this window first saw it (ADR-0003).
     trial: Option<(String, std::time::Instant)>,
     /// Updates the trial countdown while a display is on trial.
     trial_timer: slint::Timer,
+    /// Updates found, ignored, downloading or ready this session (ADR-0018).
+    update_state: updates::UpdateState,
 
     /// The items the slide grid shows: the presentation's, or an opened
     /// library deck's.
     shown_items: Vec<Item>,
-    /// The local database (ADR-0008), or why it couldn't be opened.
+    /// The local database (ADR-0004), or why it couldn't be opened.
     database: Result<database::Database, String>,
     /// Whether the library sidebar is open.
     library_open: bool,
@@ -110,37 +112,37 @@ pub struct Controller {
     adding: Option<library::AddQueue>,
     /// The slide editor (Edit tab).
     editor: editor::EditorState,
-    /// Videos being converted in the background (ADR-0037).
+    /// Videos being converted in the background (ADR-0011).
     conversions: videos::Conversions,
-    /// Saves the playlist every few seconds (ADR-0049).
+    /// Saves the playlist every few seconds (ADR-0004).
     autosave_timer: slint::Timer,
     /// An autosave is being written.
     autosaving: bool,
-    /// The Reflow tab (ADR-0059).
+    /// The Reflow tab (ADR-0006).
     reflow: reflow::ReflowState,
-    /// The props on screen, as the output engine reports them (ADR-0071).
+    /// The props on screen, as the output engine reports them (ADR-0014).
     props_on_screen: Vec<protocol::PropShown>,
-    /// The Macros tab's block canvas (ADR-0064).
+    /// The Macros tab's block canvas (ADR-0014).
     macros: macros::MacrosState,
-    /// Each command's chosen key (ADR-0075), in the order of
+    /// Each command's chosen key (ADR-0015), in the order of
     /// `crate::commands::COMMANDS`.
     command_choices: Vec<crate::commands::Choice>,
-    /// Settings → Audio's dropdowns as last shown (ADR-0046).
+    /// Settings → Audio's dropdowns as last shown (ADR-0012).
     audio_choices: audio::AudioChoices,
-    /// The open Playback window (ADR-0042).
+    /// The open Playback window (ADR-0011).
     playback: Option<playback::PlaybackSession>,
     /// Counts Playback windows opened, to ignore a closed one's reports.
     playback_serial: u64,
     /// The screen each display uses, as last sent to the output engine
-    /// (ADR-0035); the output preview draws the same.
+    /// (ADR-0010); the output preview draws the same.
     display_screens: Vec<protocol::DisplayScreen>,
     /// A PowerPoint import running in the background, and its cancel flag
-    /// (ADR-0032).
+    /// (ADR-0008).
     powerpoint_import: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Increases with every import preview the theme dialog asks for
-    /// (ADR-0027); older ones are ignored.
+    /// (ADR-0010); older ones are ignored.
     import_preview: u64,
-    /// The Overlays tab's props and themes (ADR-0024, ADR-0025).
+    /// The Overlays tab's props and themes (ADR-0010).
     designs: designs::DesignsState,
     /// Undo history of the playlist.
     presentation_history: history::History<Presentation>,
@@ -175,14 +177,9 @@ pub struct Controller {
 }
 
 impl Controller {
-    /// Creates the controller. `file_to_open` is opened once the output
-    /// engine is connected.
-    pub fn new(
-        ui: &AppWindow,
-        link: Link,
-        previews: Previews,
-        file_to_open: Option<PathBuf>,
-    ) -> Self {
+    /// Creates the controller. Files opened from the system come through
+    /// [`Controller::open_files`].
+    pub fn new(ui: &AppWindow, link: Link, previews: Previews) -> Self {
         let mut controller = Self {
             ui: ui.as_weak(),
             link,
@@ -197,10 +194,11 @@ impl Controller {
             preview_display: None,
             preview_serial: 0,
             connected_before: false,
-            file_to_open,
+            file_to_open: None,
             slide_models: Vec::new(),
             trial: None,
             trial_timer: slint::Timer::default(),
+            update_state: updates::UpdateState::default(),
             shown_items: Vec::new(),
             database: database::default_path()
                 .and_then(|path| database::Database::open(&path))
@@ -246,14 +244,26 @@ impl Controller {
         controller.attach_designs();
         controller.restart_autosave();
         controller.show_recent_files();
-        // The Show tab shows the pinned macros (ADR-0067).
+        // The Show tab shows the pinned macros (ADR-0014).
         controller.load_macros();
-        // The command keys, before any key is pressed (ADR-0075).
+        // The command keys, before any key is pressed (ADR-0015).
         controller.load_commands();
         controller
     }
 
-    /// A link on Settings → Credits was clicked (ADR-0083): it opens in
+    /// Brings the window to the front, for a file opened from the system or
+    /// a second copy started.
+    pub fn bring_to_front(&self) {
+        if let Some(ui) = self.ui.upgrade() {
+            let window = ui.window();
+            window.set_minimized(false);
+            if let Err(error) = window.show() {
+                tracing::warn!(%error, "couldn't bring the window to the front");
+            }
+        }
+    }
+
+    /// A link on Settings → Credits was clicked (ADR-0016): it opens in
     /// the browser.
     pub fn open_web_link(&self, url: &str) {
         if let Err(error) = powerpoint::open_link(url) {
@@ -282,7 +292,7 @@ impl Controller {
             LinkEvent::Event(Event::LiveChanged(live)) => {
                 self.live = live;
                 self.show_live();
-                // Converted videos' copies go once off screen (ADR-0040).
+                // Converted videos' copies go once off screen (ADR-0011).
                 self.delete_old_copies();
                 if std::mem::take(&mut self.follow_live) {
                     self.scroll_to_live();
@@ -291,10 +301,10 @@ impl Controller {
             LinkEvent::Event(Event::DisplaysChanged { displays }) => {
                 self.displays = displays;
                 self.show_displays();
-                // A display capture's Display menu lists them (ADR-0076).
+                // A display capture's Display menu lists them (ADR-0013).
                 self.show_live_section();
             }
-            // Which props are on screen, for macros' conditions (ADR-0071).
+            // Which props are on screen, for macros' conditions (ADR-0014).
             LinkEvent::Event(Event::PropsChanged { props }) => self.props_on_screen = props,
         }
     }
@@ -316,7 +326,7 @@ impl Controller {
             self.live = state.live;
             self.show_live();
         } else if first_connection && self.reopen_last_file() {
-            // The playlist open when OpenPresenter quit (ADR-0051).
+            // The playlist open when OpenPresenter quit (ADR-0004).
         } else if !self.presentation.items.is_empty() {
             // The output engine restarted (it crashed): give it the
             // presentation and the live slide back.
@@ -337,11 +347,11 @@ impl Controller {
             self.live = state.live;
             self.show_live();
         }
-        // The overlay is the operator's setting (ADR-0040).
+        // The overlay is the operator's setting (ADR-0011).
         self.send_debug_overlay();
-        // So is the sound device slides play through (ADR-0046).
+        // So is the sound device slides play through (ADR-0012).
         self.send_audio_output();
-        // The output engine keeps no screens of its own (ADR-0035): send
+        // The output engine keeps no screens of its own (ADR-0010): send
         // them again even if they haven't changed here.
         self.display_screens.clear();
         self.link.send(Command::SetScreens {
@@ -350,14 +360,14 @@ impl Controller {
         self.send_screens();
         if first_connection {
             // Pictures left from a crash or forced quit go, now that what
-            // is on screen is known (ADR-0023).
+            // is on screen is known (ADR-0009).
             self.clean_up_images();
-            // Videos left converting carry on, in the background (ADR-0039).
+            // Videos left converting carry on, in the background (ADR-0011).
             self.resume_conversions();
         }
     }
 
-    /// Sends each display's screen to the output engine (ADR-0035), from
+    /// Sends each display's screen to the output engine (ADR-0010), from
     /// the database: after connecting, and whenever a display's choice or
     /// a screen changes. Also redraws the output preview.
     pub(super) fn send_screens(&mut self) {
@@ -451,7 +461,7 @@ impl Controller {
     }
 
     /// The "Add display" dialog points at a display (or at none, with an
-    /// empty label): ring it in red on the output side (ADR-0007).
+    /// empty label): ring it in red on the output side (ADR-0003).
     pub fn highlight_display(&self, label: &str) {
         self.link.send(Command::HighlightDisplay {
             display: (!label.is_empty()).then(|| label.to_string()),
@@ -576,7 +586,7 @@ impl Controller {
             Ok((presentation, images, sounds)) => {
                 tracing::info!(file = %path.display(), "opened presentation");
                 // Its pictures go into the database first: the output reads
-                // them from there (ADR-0023). Its sounds too (ADR-0056).
+                // them from there (ADR-0009). Its sounds too (ADR-0012).
                 self.store_images(&images);
                 self.store_sounds(sounds);
                 self.file = Some(path.to_path_buf());
@@ -591,7 +601,7 @@ impl Controller {
         }
     }
 
-    /// Opens a playlist bundle (ADR-0052) as a new playlist: it has no
+    /// Opens a playlist bundle (ADR-0004) as a new playlist: it has no
     /// file (bundles are only read), so it is unsaved and Save asks where,
     /// suggesting the bundle's name. Its videos are copied into the video
     /// folder in the background. Not listed in Open Recent.
@@ -619,7 +629,7 @@ impl Controller {
         self.unpack_videos(bundle);
     }
 
-    /// File → Import Playlist → OpenPresenter Bundle (.opb)… (ADR-0052):
+    /// File → Import Playlist → OpenPresenter Bundle (.opb)… (ADR-0004):
     /// opens a bundle as a new playlist.
     pub fn file_import_bundle(&mut self) {
         if !self.confirm_discard() {
@@ -638,13 +648,13 @@ impl Controller {
         self.open_bundle(&path);
     }
 
-    /// File → Export → OpenPresenter Bundle (.opb)… (ADR-0052): the
+    /// File → Export → OpenPresenter Bundle (.opb)… (ADR-0004): the
     /// playlist with its pictures and videos, in one file to take to
     /// another computer. Videos that are missing are named first, and left
     /// out only if the user agrees.
     pub fn file_export_bundle(&mut self) {
         // No videos: a bundle adds nothing to a playlist file (.opp).
-        // Sounds don't count: they travel in .opp files (ADR-0056).
+        // Sounds don't count: they travel in .opp files (ADR-0012).
         if model::videos_used(self.presentation.slides()).is_empty() {
             let answer = rfd::MessageDialog::new()
                 .set_level(rfd::MessageLevel::Info)
@@ -720,7 +730,7 @@ impl Controller {
         let presentation = self.presentation.clone();
         let images = self.images_of(presentation.slides());
         let videos = self.library_videos(presentation.slides());
-        // Its sounds travel inside, as in a playlist file (ADR-0056).
+        // Its sounds travel inside, as in a playlist file (ADR-0012).
         let sound_files = self.sound_files(presentation.slides());
         // Copying the videos in can take a while: in the background.
         let spawned = std::thread::Builder::new()
@@ -784,7 +794,7 @@ impl Controller {
 
     fn save_to(&mut self, path: &Path) -> bool {
         let images = self.images_of(self.presentation.slides());
-        // Its sounds go inside, like its pictures (ADR-0056).
+        // Its sounds go inside, like its pictures (ADR-0012).
         let sounds = self.packed_sounds(self.presentation.slides());
         match presentation_file::save(path, &self.presentation, &images, &sounds) {
             Ok(()) => {
@@ -793,7 +803,7 @@ impl Controller {
                 self.file = Some(path.to_path_buf());
                 self.unsaved = false;
                 if renamed {
-                    // A new file: it joins the recent files (ADR-0051).
+                    // A new file: it joins the recent files (ADR-0004).
                     self.remember_recent(path);
                     self.send_presentation(true);
                 }
@@ -813,8 +823,8 @@ impl Controller {
         if !self.confirm_discard() {
             return false;
         }
-        // A normal quit closes the output engine too (ADR-0005), and the
-        // open playlist's pictures leave the database (ADR-0023).
+        // A normal quit closes the output engine too (ADR-0001), and the
+        // open playlist's pictures leave the database (ADR-0009).
         self.link.shutdown();
         self.remember_last_file();
         self.delete_copies_on_quit();
@@ -988,7 +998,7 @@ impl Controller {
         let mut index = 0;
         for item in &self.shown_items {
             let slide_size = item.slide_size;
-            // Only a section's first slide shows its label (ADR-0015).
+            // Only a section's first slide shows its label (ADR-0005).
             let starts = model::section_starts(&item.slides);
             let slides: Vec<SlideData> = item
                 .slides
@@ -1050,12 +1060,12 @@ impl Controller {
         }
         self.show_slide_selection();
         self.editor_refresh();
-        // The Reflow tab lists the same slides (ADR-0059).
+        // The Reflow tab lists the same slides (ADR-0006).
         self.show_reflow();
     }
 
     /// The slide size of slide `index` of what the grid shows: its deck's
-    /// (ADR-0013). The default size if there is no such slide.
+    /// (ADR-0005). The default size if there is no such slide.
     pub(super) fn slide_size_at(&self, index: usize) -> SlideSize {
         match &self.viewing {
             Some((_, deck)) => deck.slide_size,
@@ -1102,7 +1112,7 @@ impl Controller {
     }
 
     /// A display's screen was chosen in Settings → Displays: `index` 0 is
-    /// the default look, then the screens in Overlays order (ADR-0034).
+    /// the default look, then the screens in Overlays order (ADR-0010).
     pub fn set_display_screen(&mut self, label: &str, index: usize) {
         let (screens, _) = self.display_screens();
         let screen = index
@@ -1113,8 +1123,8 @@ impl Controller {
     }
 
     /// Gives display `label` screen `screen` (`None`: the default look),
-    /// remembered, and sends the displays' screens (ADR-0034; also the
-    /// "set display X to screen X" block, ADR-0070).
+    /// remembered, and sends the displays' screens (ADR-0010; also the
+    /// "set display X to screen X" block, ADR-0014).
     pub(super) fn set_screen_of(&mut self, label: &str, screen: Option<database::DesignId>) {
         if let Some(database) = self.database()
             && let Err(error) = database.set_display_screen(label, screen)
@@ -1147,7 +1157,7 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        // Each display's screen (ADR-0034): "Default", then the screens.
+        // Each display's screen (ADR-0010): "Default", then the screens.
         let (screens, chosen) = self.display_screens();
         let mut names = vec![slint::SharedString::from("Default")];
         names.extend(
@@ -1191,7 +1201,7 @@ impl Controller {
         // display, blue ("Output disconnected") when it shows on none.
         ui.set_outputs_showing(self.displays.iter().any(|display| display.has_output));
         ui.set_available_displays(ModelRc::new(VecModel::from(available)));
-        // The display blocks offer the added displays (ADR-0068).
+        // The display blocks offer the added displays (ADR-0014).
         self.show_macro_displays();
 
         // A display on trial opens the confirmation dialog; when the trial
@@ -1266,7 +1276,7 @@ impl Controller {
             Some((slide, deck)) => {
                 let preview_height = (PREVIEW_WIDTH as u64 * height as u64 / width as u64).max(1);
                 // What this display shows: with its screen, if it has one
-                // (ADR-0035).
+                // (ADR-0010).
                 let screen = self
                     .display_screens
                     .iter()

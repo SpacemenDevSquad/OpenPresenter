@@ -1,4 +1,4 @@
-//! Recent files (ADR-0051): File → Open Recent lists the last 10 playlists
+//! Recent files (ADR-0004): File → Open Recent lists the last 10 playlists
 //! opened or saved, newest first, by name; and the playlist open when
 //! OpenPresenter quit opens again when it starts, if it can be found.
 //!

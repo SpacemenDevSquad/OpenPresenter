@@ -1,4 +1,4 @@
-//! Timers in macros (ADR-0082): each macro's timers, counting down for a
+//! Timers in macros (ADR-0014): each macro's timers, counting down for a
 //! length or to a time of day, and the screens' text boxes showing them.
 //!
 //! A timer belongs to its macro and is known by its name there. It counts
@@ -164,7 +164,7 @@ impl Controller {
         self.tick_timers();
     }
 
-    /// What macro `macro_id`'s timers say for `condition`s (ADR-0082):
+    /// What macro `macro_id`'s timers say for `condition`s (ADR-0014):
     /// each timer's (done, running).
     pub(super) fn timer_facts(&self, macro_id: MacroId) -> HashMap<String, (bool, bool)> {
         self.macros

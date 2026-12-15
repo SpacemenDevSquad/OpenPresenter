@@ -1,5 +1,5 @@
-//! Pictures in the library database (ADR-0023). (Videos aren't removed
-//! automatically: a saved playlist may still need one, ADR-0040.)
+//! Pictures in the library database (ADR-0009). (Videos aren't removed
+//! automatically: a saved playlist may still need one, ADR-0011.)
 //!
 //! The operator stores every picture it adds or opens in the database's
 //! `images` table; slides refer to them by name, and the output engine
@@ -61,7 +61,7 @@ impl Controller {
             Ok(removed) => tracing::info!(removed, "removed pictures nothing uses"),
             Err(error) => tracing::warn!(%error, "couldn't remove unused pictures"),
         }
-        // Sounds go the same way (ADR-0056).
+        // Sounds go the same way (ADR-0012).
         self.clean_up_sounds();
     }
 

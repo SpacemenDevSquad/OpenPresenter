@@ -36,7 +36,7 @@ impl Controller {
             .filter_map(|index| Some((*index, *slide.elements.get(*index)?.frame())))
             .collect();
         // Each sprite is drawn at the size it shows: an icon's square, not
-        // its stored frame (a live sound input's is a picture's, ADR-0076).
+        // its stored frame (a live sound input's is a picture's, ADR-0013).
         let shown: Vec<(usize, Frame)> = indices
             .iter()
             .filter_map(|index| Some((*index, slide.elements.get(*index)?.shown_frame())))
@@ -151,7 +151,7 @@ impl Edges {
 }
 
 /// Where a turned element's box goes (`x`, `y`) at its new `width` and
-/// `height`, while a handle moving `edges` resizes it (ADR-0060). The
+/// `height`, while a handle moving `edges` resizes it (ADR-0005). The
 /// handle works along the element's own sides, so the side or corner
 /// opposite it must stay where it was on screen when the drag started
 /// (`start`): measured from the start, nothing drifts during a drag. Not

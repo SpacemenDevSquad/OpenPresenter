@@ -6,7 +6,7 @@
 //! MIT License, Copyright (c) 2023 greyshirtguy), keeping each message's
 //! name and field numbers. Fields we don't need are left out: a protocol
 //! buffer reader skips fields it doesn't know, so this reads whole files
-//! (ADR-0016).
+//! (ADR-0007).
 
 /// `rv.data.UUID`.
 #[derive(Clone, PartialEq, prost::Message)]

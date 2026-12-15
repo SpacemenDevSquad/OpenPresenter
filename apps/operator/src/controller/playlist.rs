@@ -36,10 +36,10 @@ pub enum SlideAction {
     /// Remove Label.
     RemoveLabel,
     /// Disable it (and the other selected slides), or enable them if it is
-    /// disabled (ADR-0019).
+    /// disabled (ADR-0005).
     ToggleDisabled,
     /// Apply Theme…: give it (and the other selected slides) a theme's
-    /// look, keeping only the text (ADR-0029).
+    /// look, keeping only the text (ADR-0010).
     ApplyTheme,
 }
 

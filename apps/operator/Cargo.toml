@@ -24,9 +24,9 @@ import-pptx.workspace = true
 media.workspace = true
 database.workspace = true
 slide-render.workspace = true
-# `unstable-winit-030`: files dropped on the window (ADR-0016).
+# `unstable-winit-030`: files dropped on the window (ADR-0006).
 # `unstable-fontique-012`: the bundled fonts for the font picker, from the
-# shared fonts folder instead of a second copy (ADR-0021).
+# shared fonts folder instead of a second copy (ADR-0002).
 slint = { workspace = true, features = ["unstable-winit-030", "unstable-fontique-012"] }
 rfd.workspace = true
 global-hotkey.workspace = true
@@ -36,16 +36,20 @@ tracing.workspace = true
 logs.workspace = true
 updates.workspace = true
 
+[dev-dependencies]
+i-slint-backend-testing.workspace = true
+
 [build-dependencies]
+winresource.workspace = true
 slint-build.workspace = true
 
-# macOS only: the Window menu (ADR-0014).
+# macOS only: the Window menu (ADR-0015).
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
 objc2-app-kit.workspace = true
 objc2-foundation.workspace = true
 
-# Windows only: where the mouse is when a file is dropped (ADR-0057).
+# Windows only: where the mouse is when a file is dropped (ADR-0006).
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys.workspace = true
 

@@ -1,4 +1,4 @@
-//! The blocks on the Macros canvas (ADR-0064, ADR-0066, ADR-0068), with no
+//! The blocks on the Macros canvas (ADR-0014), with no
 //! UI: stacks of blocks, "repeat" blocks holding stacks of their own, the
 //! values typed into blocks, snapping, the selection, and copying.
 //!
@@ -44,7 +44,7 @@ pub(super) const IF_ELSE: i32 = 29;
 pub(super) const SET_OUTPUT_VOLUME: i32 = 30;
 pub(super) const SET_MONITOR_VOLUME: i32 = 31;
 pub(super) const SET_SLIDE_VOLUME: i32 = 32;
-// Timers (ADR-0082).
+// Timers (ADR-0014).
 pub(super) const CREATE_TIMER: i32 = 33;
 pub(super) const TIMER: i32 = 34;
 pub(super) const COUNT_FOR: i32 = 35;
@@ -65,7 +65,7 @@ const VALUE_HEIGHT: f32 = 40.0;
 /// An "if … else" block's middle bar (with "else").
 const ELSE_BAR: f32 = 40.0;
 
-/// Variables (ADR-0071): round blocks that go into other blocks.
+/// Variables (ADR-0014): round blocks that go into other blocks.
 fn is_variable(kind: i32) -> bool {
     (VARIABLE_DISPLAY..=VARIABLE_SCREEN).contains(&kind)
 }
@@ -76,7 +76,7 @@ fn is_compare(kind: i32) -> bool {
 }
 
 /// Round blocks that go into other blocks' places: variables, timers and
-/// "join" (ADR-0082).
+/// "join" (ADR-0014).
 fn is_reporter(kind: i32) -> bool {
     is_variable(kind) || kind == TIMER || kind == JOIN
 }
@@ -134,26 +134,26 @@ pub(super) enum Value {
     Count(u32),
     /// Tenths of a second.
     Tenths(u32),
-    /// A volume, in percent from 0 to 100 (ADR-0081).
+    /// A volume, in percent from 0 to 100 (ADR-0014).
     Percent(u32),
-    /// A timer's place: its name, once one is dropped in (ADR-0082).
+    /// A timer's place: its name, once one is dropped in (ADR-0014).
     Timer(Option<String>),
-    /// A text place that also takes a timer or a "join" (ADR-0082).
+    /// A text place that also takes a timer or a "join" (ADR-0014).
     Rich(model::TextValue),
     /// "create timer"'s timer, to drag copies out of (named by the
     /// block's first place).
     TimerSource,
     /// A display's label (empty: none chosen).
     Display(String),
-    /// A macro's id (ADR-0069).
+    /// A macro's id (ADR-0014).
     Macro(Option<i64>),
-    /// A prop's id (ADR-0069).
+    /// A prop's id (ADR-0014).
     Prop(Option<i64>),
-    /// A screen, or the default look (ADR-0070).
+    /// A screen, or the default look (ADR-0014).
     Screen(Option<model::ScreenChoice>),
-    /// Text typed in: a class name, or what text boxes show (ADR-0070).
+    /// Text typed in: a class name, or what text boxes show (ADR-0014).
     Text(String),
-    /// A side of "is": a variable dropped in, if any (ADR-0071).
+    /// A side of "is": a variable dropped in, if any (ADR-0014).
     Side(Option<model::Variable>),
     /// An "if"'s condition: an "is" block dropped in, if any.
     Condition(Option<model::Condition>),
@@ -278,7 +278,7 @@ pub(super) struct ShownCondition {
     pub right: String,
     pub right_kind: i32,
     pub negated: bool,
-    /// A timer check (ADR-0082): -1 none, 0 "is done", 1 "is running";
+    /// A timer check (ADR-0014): -1 none, 0 "is done", 1 "is running";
     /// its timer shows as the left side.
     pub timer_check: i32,
 }
@@ -295,7 +295,7 @@ pub(super) struct Canvas {
     /// An "if … else" block's second stack, by id.
     else_bodies: Vec<Vec<usize>>,
     deleted: Vec<bool>,
-    /// Where a dragged variable or "is" block would go in (ADR-0071): a
+    /// Where a dragged variable or "is" block would go in (ADR-0014): a
     /// block and a place in it, as the window reports from the mouse.
     slot_target: Option<(usize, usize)>,
     pub(super) stacks: Vec<Stack>,
@@ -886,7 +886,7 @@ impl Canvas {
     fn side_kind(&self, id: usize, slot: usize) -> i32 {
         match &self.values[id][slot] {
             Value::Side(Some(side)) => variable_kind(side),
-            // What a timer or text place holds (ADR-0082).
+            // What a timer or text place holds (ADR-0014).
             Value::Timer(Some(_))
             | Value::TimerSource
             | Value::Rich(model::TextValue::Timer { .. }) => TIMER,
@@ -1198,7 +1198,7 @@ impl Canvas {
             | (Value::Screen(_), VARIABLE_SCREEN) => variable.as_ref().map(variable_value),
             (Value::Side(_), _) if is_variable(kind) => Some(Value::Side(variable)),
             (Value::Condition(_), _) if is_check(kind) => Some(Value::Condition(condition)),
-            // Timers (ADR-0082): into a timer's place, or a text place.
+            // Timers (ADR-0014): into a timer's place, or a text place.
             (Value::Timer(_), TIMER) => match &dropped {
                 Block::TimerName { name } => Some(Value::Timer(Some(name.clone()))),
                 _ => None,
@@ -1226,7 +1226,7 @@ impl Canvas {
             let Value::Condition(Some(held)) = &mut values[0] else {
                 return false;
             };
-            // A timer check's timer (ADR-0082).
+            // A timer check's timer (ADR-0014).
             if let Some(check) = &mut held.timer {
                 check.timer.take().map(|name| Block::TimerName { name })
             } else {
@@ -1250,7 +1250,7 @@ impl Canvas {
                         None => Block::Compare(condition),
                     })
                 }
-                // Timers (ADR-0082): out of a timer's place or a text place.
+                // Timers (ADR-0014): out of a timer's place or a text place.
                 Some(Value::Timer(timer)) => timer.take().map(|name| Block::TimerName { name }),
                 Some(Value::Rich(text)) => match std::mem::take(text) {
                     model::TextValue::Timer { timer } => Some(Block::TimerName { name: timer }),
@@ -1421,7 +1421,7 @@ impl Canvas {
             | Value::Screen(_) => old.clone(),
         };
         self.values[id][slot] = new.clone();
-        // A timer renamed: its copies follow (ADR-0082).
+        // A timer renamed: its copies follow (ADR-0014).
         if self.kinds[id] == CREATE_TIMER
             && slot == 0
             && let (Value::Text(before), Value::Text(after)) = (&old, &new)
@@ -1464,7 +1464,7 @@ impl Canvas {
     }
 
     /// Timer `before` is now called `after` (its "create timer" block was
-    /// renamed): every block of this macro using it follows (ADR-0082).
+    /// renamed): every block of this macro using it follows (ADR-0014).
     fn rename_timer(&mut self, before: &str, after: &str) {
         let name = |timer: &mut Option<String>| {
             if timer.as_deref() == Some(before) {
@@ -1564,7 +1564,7 @@ impl Canvas {
     }
 }
 
-/// What a timer or "join" block puts into a text place (ADR-0082).
+/// What a timer or "join" block puts into a text place (ADR-0014).
 fn text_value_of(block: &Block) -> Option<model::TextValue> {
     match block {
         Block::TimerName { name } => Some(model::TextValue::Timer {

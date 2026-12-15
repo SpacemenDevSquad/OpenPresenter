@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <!-- The disk image's icon: a violet external drive in the macOS 26
-       style, with the logo's screen on it (ADR-0087). -->
+       style, with the logo's screen on it (ADR-0017). -->
   <defs>
     <!-- The body: the logo's violet, lighter at the top. -->
     <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">

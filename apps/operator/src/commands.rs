@@ -1,4 +1,4 @@
-//! The operator's commands and their keys (ADR-0075): Settings → Hotkeys →
+//! The operator's commands and their keys (ADR-0015): Settings → Hotkeys →
 //! Commands.
 //!
 //! Every key the operator reacts to, apart from typing and dialog keys
@@ -9,7 +9,7 @@
 //! one.
 //!
 //! Keys are matched by the key physically pressed, like macro hotkeys
-//! ([`crate::hotkeys`], ADR-0074), so ⌥ combinations work on a Mac: the
+//! ([`crate::hotkeys`], ADR-0015), so ⌥ combinations work on a Mac: the
 //! winit hook notes which commands the pressed key is ([`note_pressed`])
 //! just before Slint handles the same key, and the Slint key handlers ask
 //! `Commands.pressed("undo")` instead of looking at the typed text. Menu

@@ -3,7 +3,7 @@
 //! The operator shows a small image of every slide and, in the sidebar, an
 //! image of what one display is showing. They're drawn with the same
 //! `slide-render` code as the projector, so they look exactly like it, and
-//! each is drawn once (ADR-0005). Drawing never happens on the UI thread.
+//! each is drawn once (ADR-0001). Drawing never happens on the UI thread.
 
 use model::{Slide, SlideSize};
 use slide_render::{RenderedSlide, SlideRenderer};
@@ -33,7 +33,7 @@ pub enum Purpose {
         /// Increases with every request.
         serial: u64,
     },
-    /// The theme dialog's preview of an import (ADR-0027). Only the
+    /// The theme dialog's preview of an import (ADR-0010). Only the
     /// newest request matters.
     ImportPreview {
         /// Increases with every request.
@@ -46,7 +46,7 @@ pub enum Purpose {
         /// The design's place in the list.
         index: usize,
     },
-    /// The editor's element in crop mode drawn whole (ADR-0077), its
+    /// The editor's element in crop mode drawn whole (ADR-0006), its
     /// only element: shown faintly around the cropped one.
     CropWhole {
         /// The drawing's number (older ones are ignored).
@@ -72,7 +72,7 @@ pub struct Job {
     /// The size the slide is designed at.
     pub slide_size: SlideSize,
     /// For the editor: the text box being typed into, whose caret
-    /// positions are measured too (ADR-0018).
+    /// positions are measured too (ADR-0006).
     pub caret_box: Option<usize>,
     /// Image width in pixels.
     pub width: u32,
@@ -143,7 +143,7 @@ impl Previews {
                         },
                         Purpose::Sprite { index, .. } => match job.slide.elements.get(index) {
                             Some(element) => {
-                                // A dragged sound shows its icon (ADR-0055).
+                                // A dragged sound shows its icon (ADR-0012).
                                 renderer.set_show_audio(true);
                                 renderer.render_element(element, job.width, job.height)
                             }
@@ -152,7 +152,7 @@ impl Previews {
                         _ => {
                             // Sounds are icons for the operator, but not in
                             // the preview of what the audience sees
-                            // (ADR-0055).
+                            // (ADR-0012).
                             renderer.set_show_audio(!matches!(
                                 job.purpose,
                                 Purpose::OutputPreview { .. }
@@ -242,7 +242,7 @@ impl Queues {
 }
 
 /// Pictures for a renderer, and videos' posters, read from the shared
-/// database (ADR-0023, ADR-0044). The
+/// database (ADR-0009, ADR-0011). The
 /// thread opens its own connection; a picture that can't be read is left
 /// off the slide (and logged by the renderer).
 fn database_images() -> Box<dyn slide_render::ImageSource> {
@@ -259,7 +259,7 @@ fn database_images() -> Box<dyn slide_render::ImageSource> {
     Box::new(DatabaseImages(database))
 }
 
-/// Pictures and videos' posters (ADR-0044) from the database.
+/// Pictures and videos' posters (ADR-0011) from the database.
 struct DatabaseImages(Option<database::Database>);
 
 impl slide_render::ImageSource for DatabaseImages {

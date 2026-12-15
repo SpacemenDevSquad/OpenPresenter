@@ -1,6 +1,6 @@
 # Bundled fonts
 
-The fonts that come with OpenPresenter (ADR-0009). Both programs read them from this one folder, which ships next to them (ADR-0021). Every family is under the SIL Open Font License 1.1; each folder has that family's `OFL.txt`, which must ship with the app (installers included).
+The fonts that come with OpenPresenter. Both programs read them from this one folder, which ships next to them (ADR-0002). Every family is under the SIL Open Font License 1.1; each folder has that family's `OFL.txt`, which must ship with the app (installers included).
 
 All files come from [google/fonts](https://github.com/google/fonts) (`ofl/<family>/`). They were downloaded on 2026-11-22 and renamed to drop the `[wght]`-style suffixes. Most are **variable fonts**: one file holds every weight.
 

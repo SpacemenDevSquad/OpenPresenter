@@ -1,4 +1,4 @@
-//! Playing a video in the operator's Playback window (ADR-0042).
+//! Playing a video in the operator's Playback window (ADR-0011).
 //!
 //! `playbin` decodes the file on GStreamer's own threads and plays its
 //! sound on the default output. Pictures arrive shrunk to the window's
@@ -51,7 +51,7 @@ impl VideoPreview {
     /// Opens the video at `path`, its pictures shrunk to `width` x
     /// `height` (keep the video's shape), its sound through sound device
     /// `audio_device` ([`crate::AudioDevice::id`]; `None` for the default
-    /// output; silent if it isn't plugged in, ADR-0046). `report` is called
+    /// output; silent if it isn't plugged in, ADR-0012). `report` is called
     /// on GStreamer's threads. With a device chosen, lists the devices
     /// first (40 to 150 ms).
     pub fn open(
@@ -190,7 +190,7 @@ impl VideoPreview {
         self.pipeline.set_property("mute", muted);
     }
 
-    /// How loud it plays (ADR-0045): 1.0 as recorded, 0.0 silent, 2.0
+    /// How loud it plays (ADR-0011): 1.0 as recorded, 0.0 silent, 2.0
     /// twice as loud.
     pub fn set_volume(&self, volume: f64) {
         self.pipeline.set_property("volume", volume.clamp(0.0, 2.0));
@@ -208,7 +208,7 @@ impl Drop for VideoPreview {
     }
 }
 
-/// The largest a video's poster is (ADR-0044): enough for the editor and
+/// The largest a video's poster is (ADR-0011): enough for the editor and
 /// thumbnails, small in the database.
 const POSTER_SIZE: (u32, u32) = (640, 360);
 
@@ -219,7 +219,7 @@ const POSTER_AT_MS: u64 = 1000;
 /// How long reading the poster's picture may take.
 const POSTER_TIMEOUT_SECONDS: u64 = 15;
 
-/// Makes a video's **poster** (ADR-0044): its picture 1 second in, shrunk
+/// Makes a video's **poster** (ADR-0011): its picture 1 second in, shrunk
 /// to at most 640 × 360 and stored as WebP like any picture. `width`,
 /// `height` and `duration_ms` are the video's ([`model::StoredMedia`]).
 /// Reads the file: call it off the UI thread.

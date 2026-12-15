@@ -1,4 +1,4 @@
-//! Settings → Hotkeys (ADR-0074): a hotkey for each macro, which runs it
+//! Settings → Hotkeys (ADR-0015): a hotkey for each macro, which runs it
 //! even while another app is in front. The keys themselves are handled by
 //! [`crate::hotkeys`].
 
