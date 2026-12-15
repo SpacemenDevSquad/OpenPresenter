@@ -495,8 +495,10 @@ mod tests {
             },
         )
         .expect("starts");
+        // Long: GStreamer's first use on a computer (or after it was
+        // updated) looks through every plugin, which can take half a minute.
         assert_eq!(
-            received.recv_timeout(std::time::Duration::from_secs(10)),
+            received.recv_timeout(std::time::Duration::from_secs(120)),
             Ok(true)
         );
         drop(preview);
