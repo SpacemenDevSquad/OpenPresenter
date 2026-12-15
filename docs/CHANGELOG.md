@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 - **Selecting text in the slide editor**: every second click, and most drags, were lost while typing in a text box. A double-click now selects its word the first time, also when it starts the typing, and a third click selects the line.
+- A slightly shaky double-click no longer nudges the text box: an element moves once the mouse has gone a few points.
 
 ## [0.11.0] — 2026-11-27 — Phase 11: Macros (pre-release)
 

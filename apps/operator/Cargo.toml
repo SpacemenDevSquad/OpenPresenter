@@ -36,6 +36,9 @@ tracing.workspace = true
 logs.workspace = true
 updates.workspace = true
 
+[dev-dependencies]
+i-slint-backend-testing.workspace = true
+
 [build-dependencies]
 winresource.workspace = true
 slint-build.workspace = true

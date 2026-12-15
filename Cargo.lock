@@ -4154,6 +4154,7 @@ dependencies = [
  "chrono",
  "database",
  "global-hotkey",
+ "i-slint-backend-testing",
  "import-pptx",
  "import-propresenter",
  "import-text",

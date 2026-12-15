@@ -31,6 +31,8 @@ mod instance;
 mod macos;
 mod opened_files;
 mod previews;
+#[cfg(test)]
+mod ui_tests;
 
 /// The UI generated from `ui/app.slint` at build time.
 mod ui {

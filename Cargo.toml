@@ -66,6 +66,9 @@ serde_json = "1"
 # rfd shows the OS's native open/save dialogs. See ADR-0005.
 slint = "1.19"
 slint-build = "1.19"
+# Clicks through the real UI in tests, with no window (tests only). Its
+# version goes with slint's.
+i-slint-backend-testing = "1.19"
 rfd = "0.18"
 # Hotkeys that run macros while another app is in front (ADR-0074).
 global-hotkey = "0.10"

@@ -1578,8 +1578,13 @@ export component SlideEditor inherits Rectangle {
                             // The element follows the mouse, so the distance
                             // from where it was pressed is the step to move.
                             moved => {
-                                if (self.pressed && !self.toggled) {
+                                // Only after a few pixels, so a double-click's little
+                                // wobble doesn't nudge the element.
+                                if (self.pressed && !self.toggled && !self.dragged
+                                        && (Math.abs(self.mouse-x - self.pressed-x) > 4px || Math.abs(self.mouse-y - self.pressed-y) > 4px)) {
                                     self.dragged = true;
+                                }
+                                if (self.pressed && self.dragged) {
                                     // Measured along a turned element's own
                                     // sides: turned back onto the slide's.
                                     let along-x = (self.mouse-x - self.pressed-x) / 1px / canvas.scale;
