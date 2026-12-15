@@ -35,7 +35,7 @@ To only try the installers, use **Actions → Release → Run workflow**. No rel
 
 | Environment | Secrets |
 |---|---|
-| `macos-signing` | `MACOS_CERTIFICATE` (the Developer ID certificate with its key, as a `.p12` in base64), `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGNING_IDENTITY` (`Developer ID Application: Your Name (ABCDE12345)`), `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` |
+| `macos-signing` | `MACOS_CERTIFICATE` (the Developer ID certificate with its key, as a `.p12` in base64), `MACOS_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` |
 | `release`, with you as a **required reviewer** | `UPDATE_KEY` (the whole text of the secret key file), `UPDATE_KEY_PASSWORD` |
 
 ## Releasing by hand

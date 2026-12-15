@@ -87,7 +87,6 @@ jobs:
         env:
           CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
           CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
         run: |
           if [[ -z "$CERTIFICATE" ]]; then
             if [[ "$GITHUB_EVENT_NAME" == push ]]; then
@@ -107,10 +106,18 @@ jobs:
           security import "$certificate" -P "$CERTIFICATE_PASSWORD" \
             -T /usr/bin/codesign -f pkcs12 -k "$keychain"
           rm -f "$certificate"
+          # Found in the certificate itself, by its fingerprint, so there is no
+          # name to mistype. Checked here, before the long build.
+          identity="$(security find-identity -p codesigning "$keychain" |
+            awk '/"Developer ID Application: / { print $2; exit }')"
+          if [[ -z "$identity" ]]; then
+            echo "::error::MACOS_CERTIFICATE has no Developer ID Application certificate with its private key: export it again from Keychain Access, under My Certificates"
+            exit 1
+          fi
+          echo "MACOS_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
           security set-key-partition-list -S apple-tool:,apple:,codesign: \
             -s -k "$password" "$keychain" >/dev/null
           security list-keychains -d user -s "$keychain" login.keychain-db
-          echo "MACOS_SIGNING_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
       - name: Build, sign and notarize
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
