@@ -178,9 +178,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Install GStreamer and the tools
+        # libunwind-dev is named because the runner comes with LLVM's version,
+        # which blocks GStreamer's packages until apt is told to replace it.
         run: |
           sudo apt-get update
-          sudo apt-get install -y libfontconfig1-dev \
+          sudo apt-get install -y libunwind-dev libfontconfig1-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
             gstreamer1.0-libav gstreamer1.0-pulseaudio gstreamer1.0-alsa gstreamer1.0-x \
