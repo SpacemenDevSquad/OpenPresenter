@@ -1,5 +1,5 @@
 //! Compiles the Slint UI (`ui/app.slint`) into Rust at build time, and on
-//! Windows puts the app's icon inside the program (ADR-0096).
+//! Windows puts the app's icon inside the program (ADR-0017).
 
 fn main() {
     // Build scripts may panic: a broken UI file must stop the build, and

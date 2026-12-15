@@ -1,5 +1,5 @@
 //! On Windows, puts the app's icon inside the output engine's program
-//! (ADR-0096), so Task Manager and the taskbar show it.
+//! (ADR-0017), so Task Manager and the taskbar show it.
 
 fn main() {
     // Building for Windows only (it needs Windows' resource compiler).

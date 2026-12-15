@@ -1,0 +1,43 @@
+# 0011 — Videos
+
+- **Status:** Accepted
+
+## Decision
+
+### Format and storage
+
+- **H.264 with AAC in MP4**, up to 4K: every computer of the last decade decodes it in hardware. Files already in H.264 are only rewritten, without metadata. Others are converted with **the computer's own encoder** (VideoToolbox, Media Foundation, VA-API…). x264 is never used, since it doesn't ship. Settings can set a smaller maximum, or turn conversion off.
+- Videos live in a **`media` folder** beside the database, named by the fingerprint of the file they were **added** from. That name never changes, so slides needn't be rewritten when converting ends. (Hardware encoders don't make the same bytes twice, so the result can't be the name.)
+- **Videos are never deleted on their own:** a saved playlist may refer to one. Settings → Video shows the folder's size and can purge it.
+
+### Adding
+
+The video goes on its slide at once and plays from a copy while it converts in the background, one at a time (the encoder is the limit: two at once were no faster). **A live video is never switched to its converted file**; that waits until its slide leaves the screen. After a crash, half-written files are cleared and waiting videos convert again.
+
+### Playing
+
+- **GStreamer** plays in the output engine only. A slide is split around its **moving elements** (videos, GIFs, live inputs) into still images and layers, and the GPU puts them together, so lyrics sit over a motion background and crossfades work as usual. One player serves every display.
+- There is no limit on videos per slide. Pictures are made at the size shown, and frames are batched. On an M1 Pro at 4K, 25 videos took about 1.3 cores and 790 MB and stayed smooth.
+- A video that can't play shows why, in a gray box in its place: still converting, conversion is off, or "Video File Missing".
+- Brightness is a multiply in the shader: 50% is as recorded.
+
+### The Playback window
+
+Start, end, skipped parts, Loop and volume (50% as recorded, 100% twice as loud) are settings on the element; the file isn't cut. The output plays the parts as GStreamer segments, so skips and loops have no gap. The window previews through the `media` crate.
+
+The editor and thumbnails show a **poster**, the picture 1 second in, stored like any picture.
+
+### In the operator
+
+The `media` crate may use GStreamer to read, convert and preview, always on background threads.
+
+## Why not
+
+- **WebM (VP9, AV1):** smaller, but 2015-era computers can't decode it in hardware.
+- **Each system's own video framework:** nothing to bundle, but three implementations.
+- **Videos in the database or in every playlist file:** huge records and slow saves.
+
+## Watch out
+
+- Frames are converted to RGBA on the processor. Doing it on the GPU is the next step if older computers struggle.
+- Homebrew's GStreamer is for development only; see 0017 for what ships.

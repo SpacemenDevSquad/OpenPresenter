@@ -1,4 +1,4 @@
-# The GStreamer plugins OpenPresenter bundles (ADR-0037, ADR-0084): only what
+# The GStreamer plugins OpenPresenter bundles (ADR-0011, ADR-0017): only what
 # it uses, to keep the app small. One plugin per line: its name (the
 # library is libgst<name>), then the systems it is for ("all", or any of
 # macos, windows, linux). A plugin missing from a system's GStreamer is

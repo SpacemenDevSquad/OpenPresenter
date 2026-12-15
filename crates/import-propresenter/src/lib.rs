@@ -1,7 +1,7 @@
 //! # ProPresenter 7 import
 //!
 //! Turns ProPresenter 7 songs (`.pro` files) and playlists (`.proplaylist`
-//! files) into OpenPresenter decks and playlists (ADR-0016).
+//! files) into OpenPresenter decks and playlists (ADR-0007).
 //!
 //! What comes over:
 //! - each slide's **text** (every text box on it, one after another; fonts,
@@ -156,7 +156,7 @@ fn read_song_uncolored(
     let mut slides = Vec::new();
     let mut uncolored = Vec::new();
     let mut with_media = 0;
-    // Disabled slides stay disabled (ADR-0019). A song where no slide says
+    // Disabled slides stay disabled (ADR-0005). A song where no slide says
     // it is enabled comes from software that doesn't write the flag: all
     // of its slides are enabled.
     let writes_enabled = presentation.cues.iter().any(|cue| cue.is_enabled);

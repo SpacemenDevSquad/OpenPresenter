@@ -1,4 +1,4 @@
-//! The Reflow tab (Phase 10, ADR-0059): every slide the grid shows, as
+//! The Reflow tab (Phase 10, ADR-0006): every slide the grid shows, as
 //! plain text, to fix typos and change words quickly without touching how
 //! anything looks.
 //!
@@ -85,7 +85,7 @@ impl Controller {
                     .enumerate()
                     .filter_map(|(element, found)| match found {
                         // A screen's box showing another slide's text isn't
-                        // its own text (ADR-0035).
+                        // its own text (ADR-0010).
                         Element::Text(text_box) if text_box.text_source.is_none() => {
                             Some((element, text_box.text.as_str()))
                         }
@@ -227,7 +227,7 @@ impl Controller {
     }
 
     /// Insert Slide Break (or ⌘Enter) in field `row`, with the cursor at
-    /// byte `at` of its text: the slide splits in two there (ADR-0059).
+    /// byte `at` of its text: the slide splits in two there (ADR-0006).
     pub fn reflow_break(&mut self, row: i32, at: i32) {
         let Some(found) = self.reflow_row(row).filter(|found| found.element >= 0) else {
             return;
@@ -248,7 +248,7 @@ impl Controller {
     }
 
     /// Backspace at the start of field `row` (any of a slide's fields):
-    /// the slide joins onto the one before, in the same deck (ADR-0059).
+    /// the slide joins onto the one before, in the same deck (ADR-0006).
     pub fn reflow_merge(&mut self, row: i32) {
         let Some(found) = self
             .reflow_row(row)

@@ -1,4 +1,4 @@
-# Run by the AppImage before OpenPresenter starts (ADR-0084): GStreamer
+# Run by the AppImage before OpenPresenter starts (ADR-0017): GStreamer
 # uses only the plugins inside the AppImage, never the system's (they may
 # be another version), and keeps its plugin list in the user's cache.
 export GST_PLUGIN_SYSTEM_PATH_1_0="$APPDIR/usr/lib/gstreamer-1.0"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the signed update information for a release (ADR-0092):
+"""Makes the signed update information for a release (ADR-0018):
 latest.json and latest.json.minisig, which OpenPresenter fetches from
 https://openpresenter.org/updates/ when it checks for updates.
 
@@ -14,7 +14,7 @@ Each installer is signed with your minisign key (its signature goes into
 latest.json), then latest.json itself, and every signature is checked
 against the public key built into the app. minisign asks for the key's
 password each time, unless OPENPRESENTER_UPDATE_KEY_PASSWORD holds it (the
-release workflow, ADR-0097). The key is OPENPRESENTER_UPDATE_KEY, or
+release workflow, ADR-0017). The key is OPENPRESENTER_UPDATE_KEY, or
 ~/.minisign/openpresenter-update.key. Attach latest.json and
 latest.json.minisig to the GitHub release with the installers.
 """

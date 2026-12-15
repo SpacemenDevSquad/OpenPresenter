@@ -1,4 +1,4 @@
-//! Turning a PowerPoint file into a PDF with an installed app (ADR-0030).
+//! Turning a PowerPoint file into a PDF with an installed app (ADR-0008).
 
 use crate::PptxError;
 use std::path::{Path, PathBuf};
@@ -6,7 +6,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Which app the user prefers for drawing PowerPoint slides (Settings →
-/// Deck, ADR-0031).
+/// Deck, ADR-0008).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Engine {
     /// Microsoft PowerPoint (the default).

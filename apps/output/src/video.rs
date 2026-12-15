@@ -1,4 +1,4 @@
-//! Playing a video on a slide (ADR-0037), with GStreamer.
+//! Playing a video on a slide (ADR-0011), with GStreamer.
 //!
 //! `playbin` reads and decodes the file (in hardware where the computer
 //! can), plays its sound on the default output, and hands each picture to
@@ -6,7 +6,7 @@
 //! kept; the window thread is woken to copy it to the GPU, so GStreamer's
 //! threads never touch the GPU.
 //!
-//! A trimmed video (ADR-0042) or one with skips (ADR-0044) plays in
+//! A trimmed video (ADR-0011) or one with skips (ADR-0011) plays in
 //! parts: it starts paused, jumps to its first part once GStreamer is
 //! ready, and each part is played as a *segment*. When one ends, GStreamer
 //! says so and the next is queued without flushing, so the jump over a skip
@@ -29,7 +29,7 @@ pub struct Frame {
 }
 
 impl Frame {
-    /// A picture from an app sink (a live picture's, ADR-0073).
+    /// A picture from an app sink (a live picture's, ADR-0013).
     pub(crate) fn from_sample(sample: gst::Sample) -> Self {
         Self { sample }
     }
@@ -53,7 +53,7 @@ impl Frame {
     }
 }
 
-/// The parts of a video that play (ADR-0042, ADR-0044), in order: each a
+/// The parts of a video that play (ADR-0011), in order: each a
 /// start and an end (`None`: the video's end), in milliseconds from its
 /// beginning ([`model::play_parts`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,21 +110,21 @@ pub struct PlaySettings {
     pub looping: bool,
     /// The parts that play.
     pub trim: Trim,
-    /// How loud (ADR-0045): 1.0 as recorded, 0.0 silent, 2.0 twice as loud.
+    /// How loud (ADR-0011): 1.0 as recorded, 0.0 silent, 2.0 twice as loud.
     pub volume: f64,
     /// Where to start, in milliseconds from the video's beginning (when
-    /// it moves to another sound device while playing, ADR-0046); `None`
+    /// it moves to another sound device while playing, ADR-0012); `None`
     /// from the start of its first part.
     pub from_ms: Option<u64>,
     /// Where its sound goes ([`crate::audio::AudioOutput::sink`]); `None`
     /// for the computer's default output.
     pub audio_sink: Option<gst::Element>,
-    /// The size its pictures are made at, in pixels (ADR-0053): the size
+    /// The size its pictures are made at, in pixels (ADR-0011): the size
     /// it is shown at when that is smaller than the video, so a small video
     /// box costs less to convert and copy to the GPU. `None`: the video's
     /// own size.
     pub size: Option<(u32, u32)>,
-    /// Only its sound (a sound on a slide, ADR-0055): no pictures are
+    /// Only its sound (a sound on a slide, ADR-0012): no pictures are
     /// decoded.
     pub sound_only: bool,
 }
@@ -319,7 +319,7 @@ impl Player {
                         }
                         // The chosen sound device failed (unplugged): the
                         // video starts again where it was, silent until the
-                        // device is back (ADR-0046).
+                        // device is back (ADR-0012).
                         (gst::MessageView::Error(error), _)
                             if audio_sink.as_ref().is_some_and(|sink| {
                                 error.src().is_some_and(|source| {
@@ -339,7 +339,7 @@ impl Player {
                                 "video playback failed"
                             );
                             // Shown instead: a message in the video's place
-                            // (ADR-0039).
+                            // (ADR-0011).
                             failed();
                             break;
                         }
@@ -390,8 +390,7 @@ impl Player {
         self.looping.store(looping, Ordering::Relaxed);
     }
 
-    /// Changes the parts that play (the Playback window, ADR-0042,
-    /// ADR-0044). A video on screen isn't jumped about: the change is used
+    /// Changes the parts that play (the Playback window, ADR-0011). A video on screen isn't jumped about: the change is used
     /// from its next part, loop or start.
     pub fn set_trim(&self, trim: Trim) {
         if let Ok(mut current) = self.trim.lock() {
@@ -399,7 +398,7 @@ impl Player {
         }
     }
 
-    /// Changes how loud it plays (ADR-0045): 1.0 as recorded, 0.0 silent,
+    /// Changes how loud it plays (ADR-0011): 1.0 as recorded, 0.0 silent,
     /// 2.0 twice as loud. Applied at once.
     pub fn set_volume(&self, volume: f64) {
         self.pipeline.set_property("volume", volume.clamp(0.0, 2.0));
@@ -463,8 +462,8 @@ mod tests {
             .flatten()
         {
             let path = std::fs::canonicalize(entry.path()).expect("a real file");
-            // The whole video, a trimmed part (ADR-0042), and a skip from
-            // 0.5 s to 1.5 s (ADR-0044).
+            // The whole video, a trimmed part (ADR-0011), and a skip from
+            // 0.5 s to 1.5 s (ADR-0011).
             for trim in [
                 Trim::default(),
                 Trim {
@@ -533,7 +532,7 @@ mod tests {
                 drop(player);
             }
             // Carrying on from 1.5 s into a silent sink, as when the sound
-            // device is unplugged (ADR-0046).
+            // device is unplugged (ADR-0012).
             let (wake, woken) = mpsc::channel();
             let silent = gst::ElementFactory::make("fakesink")
                 .property("sync", true)
@@ -547,7 +546,7 @@ mod tests {
                     volume: 1.0,
                     from_ms: Some(1500),
                     audio_sink: Some(silent),
-                    // Shown small: made small (ADR-0053).
+                    // Shown small: made small (ADR-0011).
                     size: Some((320, 180)),
                     sound_only: false,
                 },

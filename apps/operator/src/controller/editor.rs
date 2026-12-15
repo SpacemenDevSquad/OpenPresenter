@@ -1,4 +1,4 @@
-//! The slide editor: the Edit tab (ADR-0009, ADR-0010).
+//! The slide editor: the Edit tab (ADR-0006).
 //!
 //! It edits what the Show grid shows: the presentation, or the library deck
 //! opened from the library. The slide in the center is drawn by
@@ -88,7 +88,7 @@ pub(super) struct EditorState {
     source: Option<database::DeckId>,
     /// True since the Overlays tab was opened (until the Edit tab is): the
     /// editor edits the selected prop's or theme's slide instead
-    /// (ADR-0024, ADR-0025).
+    /// (ADR-0010).
     overlays_mode: bool,
     /// The Edit tab's slide while the Overlays tab uses the editor, to go
     /// back to.
@@ -140,11 +140,11 @@ pub(super) struct EditorState {
     /// Video and sound names for the element list, looked up once each
     /// (the rows are rebuilt while dragging).
     media_names: std::cell::RefCell<std::collections::HashMap<model::MediaId, String>>,
-    /// The cameras and sound inputs, as last listed (ADR-0073).
+    /// The cameras and sound inputs, as last listed (ADR-0013).
     live_inputs: live::LiveInputs,
     /// What the LIVE VIDEO section's menus choose.
     live_choices: std::cell::RefCell<live::LiveChoices>,
-    /// The selected Live Input's preview (ADR-0079): what it shows, the
+    /// The selected Live Input's preview (ADR-0013): what it shows, the
     /// running preview, and its number (older ones' pictures are
     /// ignored).
     live_preview: std::cell::RefCell<Option<(media::PreviewSource, media::LivePreview)>>,
@@ -155,7 +155,7 @@ pub(super) struct EditorState {
     wave_width: std::cell::Cell<f32>,
     /// The Edit or Overlays tab is open: only then do previews run.
     editor_open: std::cell::Cell<bool>,
-    /// The element in crop mode (ADR-0077), its whole picture drawn
+    /// The element in crop mode (ADR-0006), its whole picture drawn
     /// (shown faintly around it), and that drawing's number.
     cropping: std::cell::Cell<Option<usize>>,
     crop_whole: std::cell::RefCell<Option<slint::Image>>,
@@ -174,7 +174,7 @@ struct ShapeSize {
     last: (u32, u32),
 }
 
-/// Where a video being converted will go (ADR-0037): a slide of what was
+/// Where a video being converted will go (ADR-0011): a slide of what was
 /// being edited when it was added.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct EditorPlace {
@@ -186,8 +186,8 @@ pub(super) struct EditorPlace {
 }
 
 /// An element's frame for snapping: an icon's frame, which is always the
-/// same size (ADR-0055, ADR-0076); the upright box around a turned element
-/// (ADR-0060).
+/// same size (ADR-0012, ADR-0013); the upright box around a turned element
+/// (ADR-0005).
 fn snapped_frame(element: &Element) -> model::Frame {
     if element.is_icon() {
         element.shown_frame()
@@ -215,7 +215,7 @@ fn has_no_corners(element: &Element) -> bool {
 }
 
 /// How close (in degrees) a turn dragged with the handle comes to a right
-/// angle before it snaps to it (ADR-0060).
+/// angle before it snaps to it (ADR-0005).
 const RIGHT_ANGLE_SNAP: f32 = 4.0;
 
 /// A turn dragged with the handle to `degrees`, in whole degrees from 0 to
@@ -319,7 +319,7 @@ impl Controller {
                 .spawn(move || {
                     let families = slide_render::font_families();
                     // The bundled fonts for the font picker, read from the
-                    // shared fonts folder here, off the UI thread (ADR-0021).
+                    // shared fonts folder here, off the UI thread (ADR-0002).
                     let bundled: Vec<Vec<u8>> = slide_render::bundled_font_files()
                         .iter()
                         .filter_map(|path| match std::fs::read(path) {
@@ -417,7 +417,7 @@ impl Controller {
     /// the selection (so dragging it moves them all).
     pub fn editor_select_element(&mut self, index: i32) {
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
-        // A hidden element can't be selected (ADR-0063).
+        // A hidden element can't be selected (ADR-0005).
         if usize::try_from(index).is_ok_and(|index| self.element_hidden(index)) {
             return;
         }
@@ -478,7 +478,7 @@ impl Controller {
 
     /// An element is being dragged to (`x`, `y`): where the mouse alone
     /// puts it. Every selected element moves by the same amount, then they
-    /// snap together, unless `free` (⌘ held, ADR-0058).
+    /// snap together, unless `free` (⌘ held, ADR-0006).
     pub fn editor_move_element(&mut self, index: usize, x: i32, y: i32, free: bool) {
         let Some(frame) = self
             .editor_slide()
@@ -494,7 +494,7 @@ impl Controller {
         if !moving.contains(&index) {
             moving = vec![index];
         }
-        // Hidden elements never move (ADR-0063).
+        // Hidden elements never move (ADR-0005).
         moving.retain(|index| !self.element_hidden(*index));
         if moving.is_empty() {
             return;
@@ -509,7 +509,7 @@ impl Controller {
                 }
             }
         }
-        // Snap the box around everything moving, as one (ADR-0058).
+        // Snap the box around everything moving, as one (ADR-0006).
         let mut guides = Vec::new();
         if !free
             && let Some((targets, distance)) = self.snap_targets(&moving)
@@ -538,7 +538,7 @@ impl Controller {
         self.editor_slide_changed(false);
     }
 
-    /// What dragged elements (`moving`) can snap to (ADR-0058): the slide's
+    /// What dragged elements (`moving`) can snap to (ADR-0006): the slide's
     /// edges and centers and every other element's, and how close counts,
     /// in slide pixels. `None` before the editor knows its size.
     fn snap_targets(&self, moving: &[usize]) -> Option<(snapping::Targets, f32)> {
@@ -553,7 +553,7 @@ impl Controller {
             return None;
         }
         let distance = snapping::SNAP_DISTANCE * size.width as f32 / shown_width;
-        // Hidden elements (ADR-0063) aren't there to line up with.
+        // Hidden elements (ADR-0005) aren't there to line up with.
         let others = slide
             .elements
             .iter()
@@ -609,7 +609,7 @@ impl Controller {
             .editor_slide()
             .and_then(|slide| slide.elements.get(index))
             .is_some_and(|element| element.frame().is_rotated());
-        // The edges being dragged snap (ADR-0058), unless ⌘ is held.
+        // The edges being dragged snap (ADR-0006), unless ⌘ is held.
         let mut guides = Vec::new();
         let (x, y, width, height) = match self
             .snap_targets(&[index])
@@ -651,7 +651,7 @@ impl Controller {
             };
             (frame.x, frame.width) = clamp_edge(frame.x, frame.width, x, width);
             (frame.y, frame.height) = clamp_edge(frame.y, frame.height, y, height);
-            // Turned (ADR-0060): the handle works along the element's own
+            // Turned (ADR-0005): the handle works along the element's own
             // sides; the side opposite it stays where it was on screen.
             if turned {
                 let start = start.unwrap_or(*frame);
@@ -668,7 +668,7 @@ impl Controller {
     }
 
     /// The turn handle of element `index` is being dragged to `degrees`
-    /// clockwise (ADR-0060): in 15° steps with `steps` (Shift held),
+    /// clockwise (ADR-0005): in 15° steps with `steps` (Shift held),
     /// otherwise snapping to right angles. Saved when the drag ends.
     pub fn editor_rotate_element(&mut self, index: usize, degrees: f32, steps: bool) {
         let rotation = handle_rotation(degrees, steps);
@@ -726,7 +726,7 @@ impl Controller {
         self.show_size_fields();
     }
 
-    /// An arrow key (ADR-0058): the selected elements move by `dx`, `dy`
+    /// An arrow key (ADR-0006): the selected elements move by `dx`, `dy`
     /// slide pixels, without snapping (it is for fine-tuning). Saved, so
     /// each press can be undone.
     pub fn editor_nudge(&mut self, dx: i32, dy: i32) {
@@ -738,7 +738,7 @@ impl Controller {
             return;
         };
         for index in selected {
-            // Hidden elements never move (ADR-0063).
+            // Hidden elements never move (ADR-0005).
             if let Some(element) = slide.elements.get_mut(index)
                 && !element.hidden()
             {
@@ -773,7 +773,7 @@ impl Controller {
     /// into it, with the word there selected.
     pub fn editor_start_typing(&mut self, index: usize, x: f32, y: f32) {
         // A theme's import box shows "Text" placeholders and can't be typed
-        // into (ADR-0027).
+        // into (ADR-0010).
         if !matches!(
             self.editor_element_mut(index),
             Some(Element::Text(text_box))
@@ -786,7 +786,7 @@ impl Controller {
         self.editor.geometry = None;
         self.show_editor_selection();
         // The caret starts at the end of the text; the drawing that follows
-        // brings where the letters are (ADR-0018), and then the word that
+        // brings where the letters are (ADR-0006), and then the word that
         // was double-clicked is selected.
         let end = self.typed_box().map_or(0, |text_box| text_box.text.len());
         self.set_caret(end, end);
@@ -797,7 +797,7 @@ impl Controller {
     /// The text being typed changed.
     pub fn editor_text_edited(&mut self, index: usize, text: &str) {
         if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
-            // Styled parts move with the typed text (ADR-0017).
+            // Styled parts move with the typed text (ADR-0005).
             text_box.set_text(text.to_string());
             // Typing ends a run of clicks, and any click still waiting for
             // the text to be drawn.
@@ -863,8 +863,8 @@ impl Controller {
 
     /// "+ Add Element" → Image…: a picture is chosen, converted on another
     /// thread (a large photo takes a moment), stored, and put in the middle
-    /// of the slide (ADR-0023).
-    /// Add Element → Video: chooses a video to add to the slide (ADR-0037).
+    /// of the slide (ADR-0009).
+    /// Add Element → Video: chooses a video to add to the slide (ADR-0011).
     fn editor_add_video(&mut self) {
         let Some(path) = rfd::FileDialog::new()
             .set_title("Add a video")
@@ -878,7 +878,7 @@ impl Controller {
 
     /// Adds video files to the slide being edited (Add Element → Video, or
     /// videos dropped on the window in the Edit tab): each is copied and put
-    /// on the slide, then converted in the background (ADR-0039).
+    /// on the slide, then converted in the background (ADR-0011).
     pub(in crate::controller) fn editor_add_videos(&mut self, paths: Vec<std::path::PathBuf>) {
         self.end_typing();
         let Some(place) = self.editor_place() else {
@@ -891,7 +891,7 @@ impl Controller {
         );
     }
 
-    /// Add Element → Audio: chooses a sound to add to the slide (ADR-0055).
+    /// Add Element → Audio: chooses a sound to add to the slide (ADR-0012).
     fn editor_add_sound(&mut self) {
         let Some(path) = rfd::FileDialog::new()
             .set_title("Add a sound")
@@ -905,7 +905,7 @@ impl Controller {
 
     /// Adds sound files to the slide being edited (Add Element → Audio, or
     /// sounds dropped on the window in the Edit tab), as videos are added
-    /// (ADR-0055): each is copied and put on the slide as an icon, then
+    /// (ADR-0012): each is copied and put on the slide as an icon, then
     /// converted to AAC in the background.
     pub(in crate::controller) fn editor_add_sounds(&mut self, paths: Vec<std::path::PathBuf>) {
         self.end_typing();
@@ -984,7 +984,7 @@ impl Controller {
     }
 
     /// Changes the video or sound `element` of the slide at `place` with
-    /// `change` (the Playback window's Done, ADR-0042, ADR-0044, ADR-0055),
+    /// `change` (the Playback window's Done, ADR-0011, ADR-0012),
     /// if that slide is still being edited and the element still plays
     /// `media`. Returns false if it couldn't be found.
     pub(super) fn editor_change_media(
@@ -1139,7 +1139,7 @@ impl Controller {
         self.show_editor_selection();
     }
 
-    /// Whether element `index` of the edited slide is hidden (ADR-0063).
+    /// Whether element `index` of the edited slide is hidden (ADR-0005).
     fn element_hidden(&self, index: usize) -> bool {
         self.editor_slide()
             .and_then(|slide| slide.elements.get(index))
@@ -1147,7 +1147,7 @@ impl Controller {
     }
 
     /// The eye of element `index` in the element list was clicked
-    /// (ADR-0063): it is hidden (drawn nowhere, never played, and taken out
+    /// (ADR-0005): it is hidden (drawn nowhere, never played, and taken out
     /// of the selection) or shown again. Saved, so it can be undone.
     pub fn editor_toggle_hidden(&mut self, index: usize) {
         if self.editor.typing == Some(index) {
@@ -1166,7 +1166,7 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
-    /// An element of the list was dragged to another place (ADR-0062):
+    /// An element of the list was dragged to another place (ADR-0006):
     /// element `from` goes to `to` (both counted back to front), in front
     /// of or behind the others, and is selected.
     pub fn editor_move_layer(&mut self, from: usize, to: usize) {
@@ -1312,7 +1312,7 @@ impl Controller {
     }
 
     /// Autosize's Min (`side` 0) or Max (1) field was left or Enter was
-    /// pressed in it (ADR-0028). Empty means no limit; anything else that
+    /// pressed in it (ADR-0005). Empty means no limit; anything else that
     /// isn't a size puts the field back.
     pub fn editor_set_autosize_limit_text(&mut self, side: i32, text: &str) {
         let text = text.trim();
@@ -1564,7 +1564,7 @@ impl Controller {
             .collect();
         let size_shown = !selected.is_empty() && shapes.len() == selected.len();
         editor.set_size_shown(size_shown);
-        // The Angle field (ADR-0060): every selected element but sounds.
+        // The Angle field (ADR-0005): every selected element but sounds.
         let turnable: Vec<i32> = selected
             .iter()
             .filter(|(_, element)| !element.is_icon())
@@ -1596,7 +1596,7 @@ impl Controller {
             .is_none_or(|ui| ui.global::<Editor>().get_size_locked())
     }
 
-    /// The VIDEO section's Brightness slider was let go (ADR-0041): every
+    /// The VIDEO section's Brightness slider was let go (ADR-0011): every
     /// selected video plays at `brightness` percent (50 as recorded).
     pub fn editor_set_video_brightness(&mut self, brightness: i32) {
         let brightness = brightness.clamp(0, 100) as u32;
@@ -1618,7 +1618,7 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
-    /// A screen's Config section → Text (ADR-0035): 0 the box's own text,
+    /// A screen's Config section → Text (ADR-0010): 0 the box's own text,
     /// 1 the current slide's, 2 the previous slide's, 3 the next slide's.
     /// A box showing a slide's text says which in the editor and can't be
     /// typed into.
@@ -1647,7 +1647,7 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
-    /// A screen's Config section → Class (ADR-0035): the selected element's
+    /// A screen's Config section → Class (ADR-0010): the selected element's
     /// class name, for macros. Spaces around it are dropped.
     pub fn editor_set_element_class(&mut self, class: &str) {
         let [index] = self.editor.selected[..] else {
@@ -1663,7 +1663,7 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
-    /// The Config section's checkbox (ADR-0026): the selected text box
+    /// The Config section's checkbox (ADR-0010): the selected text box
     /// receives imported text, or no longer does. Only one box of a theme
     /// can: turning it on turns it off on the others.
     pub fn editor_set_import_box(&mut self, on: bool) {
@@ -2025,7 +2025,7 @@ impl Controller {
         let Some(slide) = self.editor_slide_mut() else {
             return;
         };
-        // Only a theme has an import box, and only one (ADR-0026): pasted
+        // Only a theme has an import box, and only one (ADR-0010): pasted
         // boxes stop being one unless the theme has none yet.
         let free = theme && !has_import_box(&slide.elements);
         let first = slide.elements.len();
@@ -2121,7 +2121,7 @@ impl Controller {
     }
 
     /// Changes a text setting: for the selected characters while typing
-    /// with text selected (`part`, ADR-0018), otherwise for the whole of
+    /// with text selected (`part`, ADR-0006), otherwise for the whole of
     /// every selected text box (`whole`). Saves at once.
     fn change_text(
         &mut self,
@@ -2279,7 +2279,7 @@ impl Controller {
     }
 
     fn editor_element_row(&self, element: &Element, fitted_size: Option<u32>) -> EditorElement {
-        // An icon is always the same size (ADR-0055, ADR-0076).
+        // An icon is always the same size (ADR-0012, ADR-0013).
         let shown = element.shown_frame();
         let frame = &shown;
         let mut row = EditorElement {
@@ -2442,7 +2442,7 @@ impl Controller {
             });
         }
         // Only videos: the VIDEO section; only sounds: the AUDIO section
-        // (ADR-0055), the same without Brightness.
+        // (ADR-0012), the same without Brightness.
         let videos: Vec<&model::VideoBox> = selected
             .iter()
             .filter_map(|(_, element)| match element {
@@ -2472,7 +2472,7 @@ impl Controller {
                 videos.iter().map(|video| &video.media).collect()
             };
             editor.set_video_playback_enabled(media.len() == 1);
-            // Which file it is: the one it was added from (ADR-0044).
+            // Which file it is: the one it was added from (ADR-0011).
             let missing = if all_sounds {
                 "Audio File Missing"
             } else {
@@ -2567,7 +2567,7 @@ impl Controller {
                 mixed.push("autosize");
             }
             editor.set_autosize(autosize.unwrap_or(false));
-            // Autosize's smallest and largest sizes (ADR-0028): empty shows
+            // Autosize's smallest and largest sizes (ADR-0005): empty shows
             // "None" (no limit), or "Multiple" when the boxes differ.
             for (side, limit) in [
                 common(texts.iter().map(|text| text.1.style.autosize_min)),
@@ -2979,7 +2979,7 @@ fn elements_touching(
         .enumerate()
         .filter(|(_, element)| !element.hidden())
         .filter(|(_, element)| {
-            // A turned element: the upright box around it (ADR-0060).
+            // A turned element: the upright box around it (ADR-0005).
             let frame = element.frame().bounds();
             let (frame_right, frame_bottom) =
                 (frame.x + frame.width as i32, frame.y + frame.height as i32);

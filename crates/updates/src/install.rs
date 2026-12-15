@@ -1,4 +1,4 @@
-//! Installing a downloaded update (ADR-0094), in two steps:
+//! Installing a downloaded update (ADR-0018), in two steps:
 //!
 //! 1. [`prepare`], while OpenPresenter runs: unpacks the downloaded
 //!    installer into a ready copy beside the installed app (macOS: the new

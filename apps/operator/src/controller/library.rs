@@ -1,4 +1,4 @@
-//! The library (ADR-0008): the sidebar on the Show tab, adding decks (with
+//! The library (ADR-0004): the sidebar on the Show tab, adding decks (with
 //! the category and same-title prompts), and Settings → Library.
 //!
 //! Dialogs are part of the window, so they don't block: opening one stores
@@ -23,11 +23,11 @@ const LAST_CATEGORY_SETTING: &str = "library.last_category";
 pub(super) enum Pending {
     /// Choosing a category for decks about to be added.
     CategoryForAdd(Vec<LibraryDeck>),
-    /// Choosing a theme for text files about to be imported (ADR-0026):
+    /// Choosing a theme for text files about to be imported (ADR-0010):
     /// the files, and the themes offered (those with an import box).
     ThemeForImport(Vec<std::path::PathBuf>, Vec<model::Theme>),
     /// Choosing a theme to apply to slides of what the grid shows
-    /// (ADR-0029), and the themes offered.
+    /// (ADR-0010), and the themes offered.
     ThemeForSlides(Vec<usize>, Vec<model::Theme>),
     /// Choosing a new category for one deck.
     CategoryForMove(DeckId),
@@ -35,7 +35,7 @@ pub(super) enum Pending {
     SameTitle,
     /// "Are you sure?" before deleting a deck.
     DeleteDeck(DeckId),
-    /// "Are you sure?" before deleting a macro (ADR-0065).
+    /// "Are you sure?" before deleting a macro (ADR-0014).
     DeleteMacro(database::MacroId),
     /// "Are you sure?" before clearing the library.
     ClearLibrary,
@@ -262,7 +262,7 @@ impl Controller {
         );
     }
 
-    /// Right-click → Export…: saves the deck as a `.opd` file (ADR-0020),
+    /// Right-click → Export…: saves the deck as a `.opd` file (ADR-0004),
     /// named after it.
     pub fn export_library_deck(&mut self, id: DeckId) {
         let Some(deck) = self.read_deck(id) else {
@@ -287,7 +287,7 @@ impl Controller {
             path.set_extension(presentation_file::DECK_EXTENSION);
         }
         let images = self.images_of(&deck.slides);
-        // Its sounds go in too, like its pictures (ADR-0056).
+        // Its sounds go in too, like its pictures (ADR-0012).
         let sounds = self.packed_sounds(&deck.slides);
         match presentation_file::save_deck(&path, &deck, &images, &sounds) {
             Ok(()) => {
@@ -318,7 +318,7 @@ impl Controller {
             match presentation_file::load_deck(&path) {
                 Ok((deck, images, sounds)) => {
                     // Pictures and sounds a skipped deck brought are
-                    // removed once adding ends (ADR-0023, ADR-0056).
+                    // removed once adding ends (ADR-0009, ADR-0012).
                     self.store_images(&images);
                     self.store_sounds(sounds);
                     decks.push(deck);
@@ -363,7 +363,7 @@ impl Controller {
     /// File → Import to Library → Text File…: each text file becomes a
     /// library deck, after choosing a category. Song lyrics (a CCLI
     /// SongSelect download, say) get sections, song details and a Title
-    /// slide (ADR-0022).
+    /// slide (ADR-0007).
     pub fn file_import_text(&mut self) {
         let Some(paths) = rfd::FileDialog::new()
             .set_title("Import text files to the library")
@@ -397,8 +397,8 @@ impl Controller {
 
     /// A text file as a new deck. With a theme, each slide is a copy of the
     /// theme with the slide's text in its import box, at most that box's
-    /// number of lines, at the theme's size (ADR-0026). Without one,
-    /// slides get two lines (ADR-0027). Other settings come from Settings
+    /// number of lines, at the theme's size (ADR-0010). Without one,
+    /// slides get two lines (ADR-0010). Other settings come from Settings
     /// → Deck.
     pub(super) fn text_deck(
         &self,
@@ -488,7 +488,7 @@ impl Controller {
                 self.adding = None;
                 tracing::info!(added, "finished adding decks to the library");
                 self.refresh_library();
-                // Pictures of skipped decks go (ADR-0023).
+                // Pictures of skipped decks go (ADR-0009).
                 self.clean_up_images();
                 return;
             };
@@ -573,10 +573,10 @@ impl Controller {
             path.set_extension(presentation_file::LIBRARY_EXTENSION);
         }
         let images = self.images_of(library.decks.iter().flat_map(|deck| &deck.slides));
-        // The videos its decks use go in too (ADR-0050). Copying them in
+        // The videos its decks use go in too (ADR-0004). Copying them in
         // can take a while: it happens in the background.
         let videos = self.library_videos(library.decks.iter().flat_map(|deck| &deck.slides));
-        // Sounds go inside, like pictures (ADR-0056); read on the thread.
+        // Sounds go inside, like pictures (ADR-0012); read on the thread.
         let sound_files = self.sound_files(library.decks.iter().flat_map(|deck| &deck.slides));
         let spawned = std::thread::Builder::new()
             .name("export-library".into())
@@ -621,7 +621,7 @@ impl Controller {
 
     /// Adds every deck of the `.oplib` file at `path`, asking about same
     /// titles: from "Import library…", a drop, or a file opened from the
-    /// system (ADR-0095).
+    /// system (ADR-0019).
     pub fn import_library_file(&mut self, path: &Path) {
         if self.database().is_none() {
             return;
@@ -637,7 +637,7 @@ impl Controller {
         self.store_sounds(std::mem::take(&mut file.sounds));
         let library = std::mem::take(&mut file.data);
         // Its videos are copied into the video folder in the background
-        // (ADR-0050); slides using one show it once it is there.
+        // (ADR-0004); slides using one show it once it is there.
         self.unpack_videos(file);
         if let Some(database) = self.database() {
             for name in &library.categories {
@@ -784,7 +784,7 @@ impl Controller {
         ui.set_category_dialog_open(false);
         let pending = self.dialog.take();
         if !ok {
-            // Pictures stored for decks that weren't added go (ADR-0023).
+            // Pictures stored for decks that weren't added go (ADR-0009).
             self.clean_up_images();
             return;
         }
@@ -915,7 +915,7 @@ impl Controller {
             show_error("Couldn't change the library", &error.to_string());
         }
         self.refresh_library();
-        // Pictures only deleted decks used go (ADR-0023).
+        // Pictures only deleted decks used go (ADR-0009).
         self.clean_up_images();
     }
 
@@ -1092,7 +1092,7 @@ fn file_name_safe(title: &str) -> String {
 
 /// `slides` in `theme`'s look: each a copy of the theme with the slide's
 /// text in its import box, keeping the slide's label and whether it is
-/// disabled (ADR-0026).
+/// disabled (ADR-0010).
 fn themed(theme: &model::Theme, slides: Vec<model::Slide>) -> Vec<model::Slide> {
     slides
         .into_iter()

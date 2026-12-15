@@ -1,6 +1,6 @@
 //! # OpenPresenter IPC
 //!
-//! The local socket between the operator and the output engine (ADR-0005).
+//! The local socket between the operator and the output engine (ADR-0001).
 //! Both apps use this crate, so the transport is written once.
 //!
 //! - [`SocketName::for_current_user`] is the one name both sides use.
@@ -10,7 +10,7 @@
 //!   write protocol messages, one line of JSON each.
 //! - [`SocketName::for_operator`] is a second socket, only between copies of
 //!   the operator: a second copy started to open a file hands it to the one
-//!   already running and quits (ADR-0095). It carries no protocol messages
+//!   already running and quits (ADR-0019). It carries no protocol messages
 //!   and never reaches the output engine.
 //!
 //! Everything here blocks, so callers run it on their own threads, never on
@@ -70,7 +70,7 @@ impl SocketName {
     }
 
     /// The operator's own socket for the current user: one running operator
-    /// receives files opened by a second copy (ADR-0095).
+    /// receives files opened by a second copy (ADR-0019).
     pub fn for_operator() -> Self {
         Self::with_suffix("-operator")
     }
@@ -255,7 +255,7 @@ mod tests {
     use super::*;
     use protocol::{ClientMessage, Command, PROTOCOL_VERSION, ServerMessage};
 
-    /// What a second copy of the operator sends the running one (ADR-0095):
+    /// What a second copy of the operator sends the running one (ADR-0019):
     /// the files to open, on its own socket.
     #[test]
     fn a_second_copy_hands_its_files_over() {

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- OpenPresenter's own file types (ADR-0095), for shared-mime-info. The
+<!-- OpenPresenter's own file types (ADR-0019), for shared-mime-info. The
      AppImage carries this as usr/share/mime/packages/openpresenter.xml;
      tools that integrate AppImages (such as AppImageLauncher) register it,
      with the icons in usr/share/icons and the desktop entry's MimeType. -->

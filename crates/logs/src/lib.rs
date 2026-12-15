@@ -1,7 +1,7 @@
 //! # Logs
 //!
 //! OpenPresenter's log files and crash files, kept on this computer and
-//! never uploaded (ADR-0090). Both programs call [`start`] first: it logs
+//! never uploaded (ADR-0016). Both programs call [`start`] first: it logs
 //! to the terminal and to a file of this launch's own in the system's logs
 //! folder ([`folder`]), keeps the last [`KEEP`] launches' logs, and writes
 //! a crash file if the program panics. [`Logging::mark_running`] also

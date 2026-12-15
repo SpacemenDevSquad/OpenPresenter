@@ -1,6 +1,6 @@
 //! # Updates
 //!
-//! Finds out whether a newer OpenPresenter is out (ADR-0092). Only when the
+//! Finds out whether a newer OpenPresenter is out (ADR-0018). Only when the
 //! user has turned update checks on (or clicks Check Now): OpenPresenter
 //! makes no network calls otherwise.
 //!
@@ -22,7 +22,7 @@
 //! Installing an update ([`download`], then [`install`]) downloads this
 //! system's installer, checks its signature as it arrives, unpacks it next
 //! to the installed app, and hands over to a small helper that replaces
-//! the app once OpenPresenter has quit (ADR-0094).
+//! the app once OpenPresenter has quit (ADR-0018).
 //!
 //! ## Boundaries
 //!

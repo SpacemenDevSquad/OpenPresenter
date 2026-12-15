@@ -6,7 +6,7 @@
 //!
 //! It starts the output engine and controls it through the `protocol`
 //! crate over the `ipc` socket; it never draws to the projectors itself
-//! (ADR-0005). Quitting normally closes the output engine too; a crash
+//! (ADR-0001). Quitting normally closes the output engine too; a crash
 //! leaves the projector showing.
 //!
 //! ## Threads
@@ -17,7 +17,7 @@
 //! - **previews**: draws slide previews.
 
 // Installed on Windows (release builds), no console window opens beside
-// it (ADR-0084); debug builds keep theirs, for the log.
+// it (ADR-0017); debug builds keep theirs, for the log.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod commands;
@@ -79,7 +79,7 @@ OPTIONS:
 ";
 
 /// The version this build reports: the one the packaging scripts built
-/// it as (`OPENPRESENTER_VERSION`, ADR-0093), or `Cargo.toml`'s for a plain
+/// it as (`OPENPRESENTER_VERSION`, ADR-0017), or `Cargo.toml`'s for a plain
 /// `cargo build`.
 pub(crate) const VERSION: &str = match option_env!("OPENPRESENTER_VERSION") {
     Some(version) => version,
@@ -138,15 +138,15 @@ fn main() -> ExitCode {
         }
     }
     // Already running for this user: it opens the files (or comes to the
-    // front), and this copy is done (ADR-0095).
+    // front), and this copy is done (ADR-0019).
     if instance::hand_over(&files) {
         return ExitCode::SUCCESS;
     }
     // A pre-release library database is renamed aside before anything
-    // opens it, so 1.0 starts with an empty library (ADR-0091). Logged once
+    // opens it, so 1.0 starts with an empty library (ADR-0004). Logged once
     // logging has started.
     let set_aside = database::set_aside_prerelease();
-    // "Detailed logs" in Settings is the same as --debug (ADR-0090).
+    // "Detailed logs" in Settings is the same as --debug (ADR-0016).
     let debug = debug || controller::logging::detailed_chosen();
     // To the terminal and this launch's log file; kept until the end, when
     // dropping it notes a normal end.
@@ -178,7 +178,7 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     #[cfg(target_os = "macos")]
     macos::tidy_automatic_menu_items();
     let ui = AppWindow::new().context("could not create the window")?;
-    // Files opened from the system (ADR-0095): from Finder (macOS), from
+    // Files opened from the system (ADR-0019): from Finder (macOS), from
     // later copies, and the ones this copy was started with. They wait
     // until the controller exists.
     #[cfg(target_os = "macos")]
@@ -225,7 +225,7 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     ui.on_highlight_display(|label| with_controller(|c| c.highlight_display(&label)));
     ui.on_add_display(|label| with_controller(|c| c.add_display(&label)));
     ui.on_remove_display(|label| with_controller(|c| c.remove_display(&label)));
-    // Settings → Credits (ADR-0083): the same list every run.
+    // Settings → Credits (ADR-0016): the same list every run.
     let credits: Vec<ui::CreditRow> = credits::CREDITS
         .iter()
         .flat_map(|(heading, credits)| {
@@ -444,19 +444,19 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     // menu the macOS Window menu.
     #[cfg(target_os = "macos")]
     register_window_menu_soon(0);
-    // Once the window is up: a notice if a program crashed (ADR-0090).
+    // Once the window is up: a notice if a program crashed (ADR-0016).
     slint::Timer::single_shot(std::time::Duration::from_millis(500), || {
         with_controller(|c| c.notice_crashes());
-        // And if it was updated since it last ran (ADR-0094).
+        // And if it was updated since it last ran (ADR-0018).
         with_controller(|c| c.notice_update_installed());
     });
     // Never at startup: a minute later, if the user turned checks on
-    // (ADR-0092).
+    // (ADR-0018).
     slint::Timer::single_shot(controller::UPDATE_CHECK_DELAY, || {
         with_controller(|c| c.check_for_updates_if_due());
     });
     ui.run().context("the window closed unexpectedly")?;
-    // A ready update is installed once OpenPresenter has ended (ADR-0094).
+    // A ready update is installed once OpenPresenter has ended (ADR-0018).
     with_controller(|c| c.install_waiting_update());
     CONTROLLER.with(|cell| *cell.borrow_mut() = None);
     Ok(())
@@ -469,7 +469,7 @@ fn wire_editor(ui: &AppWindow) {
     fn index(value: i32) -> usize {
         usize::try_from(value).unwrap_or_default()
     }
-    // The Macros tab's canvas (ADR-0064).
+    // The Macros tab's canvas (ADR-0014).
     let macros = ui.global::<ui::Macros>();
     macros.on_start_new(|kind, x, y| with_controller(|c| c.macros_start_new(kind, x, y)));
     macros.on_drag_start(|id| with_controller(|c| c.macros_drag_start(index(id))));

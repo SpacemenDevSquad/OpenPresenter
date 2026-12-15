@@ -1,4 +1,4 @@
-//! One operator per user (ADR-0095). On Windows and Linux, double-clicking
+//! One operator per user (ADR-0019). On Windows and Linux, double-clicking
 //! a file starts a new copy of OpenPresenter with the file's path; if one is
 //! running already, the new copy hands the path over on the operator's own
 //! socket (`ipc::SocketName::for_operator`) and quits, and the running one

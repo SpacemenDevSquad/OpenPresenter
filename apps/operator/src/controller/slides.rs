@@ -57,7 +57,7 @@ impl Controller {
         } else {
             self.slide_selection.clear();
             self.selection_anchor = Some(index);
-            // A disabled slide never goes live (ADR-0019).
+            // A disabled slide never goes live (ADR-0005).
             if !self.shown_slide_disabled(index) {
                 self.go_to(index);
             }
@@ -76,7 +76,7 @@ impl Controller {
     }
 
     /// Disables (or enables) the slides at `indices` of what the grid shows
-    /// (ADR-0019), and saves. A live slide that gets disabled stays on
+    /// (ADR-0005), and saves. A live slide that gets disabled stays on
     /// screen until the next move.
     pub(super) fn set_slides_disabled(&mut self, indices: &[usize], disabled: bool) {
         let mut changed = false;
@@ -175,10 +175,10 @@ impl Controller {
     /// 6 delete, on the open tab (`tab`: 0 Show, 1 Edit; Settings has
     /// nothing to cut or paste).
     pub fn edit_command(&mut self, tab: i32, command: i32) {
-        /// The Macros tab's number (ADR-0064).
+        /// The Macros tab's number (ADR-0014).
         const MACROS_TAB: i32 = 4;
         match (command, tab) {
-            // The Macros tab undoes the open macro's blocks (ADR-0072), not
+            // The Macros tab undoes the open macro's blocks (ADR-0014), not
             // the playlist out of sight.
             (0, MACROS_TAB) => self.macros_undo(),
             (1, MACROS_TAB) => self.macros_redo(),

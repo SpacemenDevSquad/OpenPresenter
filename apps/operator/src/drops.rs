@@ -1,6 +1,6 @@
 //! Files dragged onto the window from Finder, Explorer or a file manager
-//! (ADR-0016). The same winit hook passes key events to
-//! [`crate::hotkeys`] (ADR-0074).
+//! (ADR-0006). The same winit hook passes key events to
+//! [`crate::hotkeys`] (ADR-0015).
 //!
 //! Slint has no event for files dropped from outside the app, so this reads
 //! winit's `DroppedFile` through Slint's winit hook (its `unstable-winit-030`
@@ -13,7 +13,7 @@
 //! once. A drop that arrives while a dialog is open waits until it closes.
 //!
 //! winit doesn't say *where* a file was dropped. To drop pictures, videos
-//! and sounds into a slide of the Show grid (ADR-0057), the mouse position
+//! and sounds into a slide of the Show grid (ADR-0006), the mouse position
 //! is read from the system when the first file of a drop arrives: AppKit
 //! on macOS, `GetCursorPos` on Windows. Elsewhere it is unknown (Wayland
 //! doesn't tell apps), and the selected slide is used instead.
@@ -54,7 +54,7 @@ pub fn watch(ui: &crate::AppWindow) {
     use slint::ComponentHandle;
     UI.with(|stored| *stored.borrow_mut() = Some(ui.as_weak()));
     // Slint keeps one winit hook per window: key events go to the
-    // hotkeys first (ADR-0074).
+    // hotkeys first (ADR-0015).
     ui.window().on_winit_window_event(|window, event| {
         if let EventResult::PreventDefault = crate::hotkeys::window_event(event) {
             return EventResult::PreventDefault;
@@ -83,7 +83,7 @@ pub fn watch(ui: &crate::AppWindow) {
 }
 
 /// Files started hovering over the window: highlight the slide under the
-/// mouse as it moves (ADR-0057).
+/// mouse as it moves (ADR-0006).
 fn start_hover() {
     LAST_HOVER.with(|last| *last.borrow_mut() = None);
     HOVER_TIMER.with(|timer| {
@@ -152,7 +152,7 @@ fn deliver() {
     }
 }
 
-/// Where the mouse is (ADR-0057), read from the system: winit doesn't say
+/// Where the mouse is (ADR-0006), read from the system: winit doesn't say
 /// where files are dropped.
 mod pointer {
     use slint::LogicalPosition;

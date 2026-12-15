@@ -1,4 +1,4 @@
-//! The editor's sections for a Live Input (ADR-0073, ADR-0076): CONFIG
+//! The editor's sections for a Live Input (ADR-0013): CONFIG
 //! chooses what it takes in (nothing, Video, Audio or Display Capture);
 //! then VIDEO (a camera and its brightness), AUDIO (a sound input and its
 //! volume) or DISPLAY CAPTURE (a display, its brightness, and whether the
@@ -136,7 +136,7 @@ impl Controller {
     }
 
     /// Runs the preview of the one Live Input selected, if it has a source
-    /// and the Edit or Overlays tab is open; stops it otherwise (ADR-0079).
+    /// and the Edit or Overlays tab is open; stops it otherwise (ADR-0013).
     fn update_live_preview(&self, live: &[LiveInputBox]) {
         let wanted = match live {
             [one] if self.editor.editor_open.get() => self.preview_source(one),
@@ -362,7 +362,7 @@ impl Controller {
 /// How wide the sound preview's box is for its height, as last told.
 const WAVE_HEIGHT: f32 = 40.0;
 
-/// The sound preview's wave (ADR-0079), in a box `WAVE_HEIGHT` tall and
+/// The sound preview's wave (ADR-0013), in a box `WAVE_HEIGHT` tall and
 /// `width` wide (the box's own shape, so it fills it): flat in silence
 /// (`level` 0.0), and the louder, the taller and tighter (`level` 1.0
 /// nearly fills the box's height, with short waves), moved along by

@@ -4,7 +4,7 @@
 [graph]
 all-features = true
 # Only the systems OpenPresenter is built for. Others (WebAssembly, phones)
-# pull in crates that never reach a build of ours (ADR-0092).
+# pull in crates that never reach a build of ours (ADR-0018).
 targets = [
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",
@@ -18,7 +18,7 @@ version = 2
 yanked = "deny"
 ignore = [
     # chrono is unmaintained (not a security problem). Slint depends on it,
-    # and timers use it for the local time of day (ADR-0082). Take this out
+    # and timers use it for the local time of day (ADR-0014). Take this out
     # once Slint no longer needs chrono, and move timers to a maintained
     # crate then.
     { id = "RUSTSEC-2026-0543", reason = "Slint depends on chrono; no maintained replacement in its tree yet" },
@@ -40,7 +40,7 @@ allow = [
     "MPL-2.0",
     "LGPL-2.1-or-later",
     "GPL-3.0-or-later",
-    # Slint, used under its GPL-3.0-only option (ADR-0005).
+    # Slint, used under its GPL-3.0-only option (ADR-0001).
     "GPL-3.0-only",
     # BSD Zero Clause: public-domain-equivalent, no conditions. Used by two
     # small dependencies of `interprocess` (approved by the owner, Phase 3).

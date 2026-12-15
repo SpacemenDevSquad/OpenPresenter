@@ -115,7 +115,7 @@ impl Canvas {
 }
 
 /// Every second press, and most drags, were lost: the `FocusScope` over the
-/// text took them to get the keys (ADR-0018).
+/// text took them to get the keys (ADR-0006).
 #[test]
 fn every_press_and_drag_on_typed_text_arrives() {
     let canvas = Canvas::new();

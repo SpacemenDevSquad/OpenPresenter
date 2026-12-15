@@ -1,4 +1,4 @@
-//! Running a macro (ADR-0068), with no UI or timers: a [`Runner`] steps
+//! Running a macro (ADR-0014), with no UI or timers: a [`Runner`] steps
 //! through one stack of blocks and hands out what to do next, one action
 //! at a time. The controller carries the actions out, and waits where a
 //! "Wait" block says to before asking for the next.
@@ -19,7 +19,7 @@ pub(super) enum Action {
     Clear(Option<String>),
     /// Waits this long before the next action.
     Wait(Duration),
-    /// Stops this run of the macro, every stack of it (ADR-0069).
+    /// Stops this run of the macro, every stack of it (ADR-0014).
     End,
     /// Starts another macro (`None`: none chosen), and with `wait` waits
     /// for it to finish.
@@ -38,7 +38,7 @@ pub(super) enum Action {
     /// Takes every prop off every display.
     HideAllProps,
     /// Moves this many decks on (positive) or back (negative) in the
-    /// playlist (ADR-0070).
+    /// playlist (ADR-0014).
     Decks(i64),
     /// Gives a display (by label; empty: none chosen) a screen (`None`:
     /// none chosen).
@@ -47,20 +47,20 @@ pub(super) enum Action {
         screen: Option<model::ScreenChoice>,
     },
     /// Screens' text boxes of a class show this: text, a timer's time
-    /// (kept up to date), or both (ADR-0082).
+    /// (kept up to date), or both (ADR-0014).
     ClassText {
         class: String,
         text: model::TextValue,
     },
-    /// Does something to one of this macro's timers (ADR-0082).
+    /// Does something to one of this macro's timers (ADR-0014).
     Timer { timer: String, does: TimerDoes },
     /// Hides (or shows) screens' elements of a class.
     ClassHidden { class: String, hidden: bool },
-    /// Sets a volume, in percent (ADR-0081).
+    /// Sets a volume, in percent (ADR-0014).
     Volume { which: VolumeOf, percent: u32 },
 }
 
-/// What a timer block does to its timer (ADR-0082).
+/// What a timer block does to its timer (ADR-0014).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum TimerDoes {
     /// Counts down for a length, or to a time of day (`until`), as typed;
@@ -77,7 +77,7 @@ pub(super) enum TimerDoes {
     Add(String),
 }
 
-/// Which volume a volume block sets (ADR-0081).
+/// Which volume a volume block sets (ADR-0014).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum VolumeOf {
     /// Audio Output's (kept, as the Settings slider).
@@ -116,7 +116,7 @@ impl Runner {
     }
 
     /// What to do next, or `None` when the stack is done. `holds` says
-    /// whether an "if"'s condition holds now (ADR-0071).
+    /// whether an "if"'s condition holds now (ADR-0014).
     pub(super) fn next_action(
         &mut self,
         holds: &dyn Fn(&model::Condition) -> bool,
@@ -294,7 +294,7 @@ pub(super) fn runnable(stacks: &[model::BlockStack]) -> Vec<Vec<Block>> {
 }
 
 /// The stacks of `stacks` that start when timer `timer` ends: those that
-/// start with "When timer `timer` ends" (ADR-0082).
+/// start with "When timer `timer` ends" (ADR-0014).
 pub(super) fn runnable_when_ended(stacks: &[model::BlockStack], timer: &str) -> Vec<Vec<Block>> {
     started_by(
         stacks,
@@ -312,7 +312,7 @@ fn started_by(stacks: &[model::BlockStack], hat: &Block) -> Vec<Vec<Block>> {
         .collect()
 }
 
-/// What conditions are checked against (ADR-0071): the props on screen
+/// What conditions are checked against (ADR-0014): the props on screen
 /// (as the output engine reports them), the displays added in Settings,
 /// and the screen each display is set to (missing: the default look).
 #[derive(Debug, Default)]
@@ -321,7 +321,7 @@ pub(super) struct Facts {
     pub displays: Vec<String>,
     pub screens: std::collections::HashMap<String, i64>,
     /// The running macro's timers, by name: whether each is done (reached
-    /// zero) and running (counting, not paused) (ADR-0082).
+    /// zero) and running (counting, not paused) (ADR-0014).
     pub timers: std::collections::HashMap<String, (bool, bool)>,
 }
 
@@ -336,7 +336,7 @@ impl Facts {
     /// empty, or nothing chosen, doesn't hold (nor does its "is not").
     pub(super) fn holds(&self, condition: &model::Condition) -> bool {
         use model::Variable::{Display, Prop, Screen};
-        // "timer T is done" / "is running" (ADR-0082); a timer never
+        // "timer T is done" / "is running" (ADR-0014); a timer never
         // started is neither.
         if let Some(check) = &condition.timer {
             let Some(timer) = &check.timer else {
@@ -389,7 +389,7 @@ impl Facts {
     }
 }
 
-/// Where "forward / back X decks" goes (ADR-0070): from the deck of live
+/// Where "forward / back X decks" goes (ADR-0014): from the deck of live
 /// slide `live` (numbered across the playlist), `decks` decks on (back
 /// when negative), its first slide that can go live. Dividers and decks
 /// with no slide that can go live are skipped; it stops at the first or

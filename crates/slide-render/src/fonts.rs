@@ -1,5 +1,5 @@
-//! The fonts that come with the app (ADR-0009): files in one fonts folder
-//! that the operator and the output engine share (ADR-0021). See
+//! The fonts that come with the app (ADR-0002): files in one fonts folder
+//! that the operator and the output engine share (ADR-0002). See
 //! `fonts/README.md` for where they come from and how the Noto files were
 //! trimmed.
 
@@ -49,7 +49,7 @@ const BUNDLED_FONT_FILES: &[&str] = &[
 ];
 
 /// The folder holding the bundled fonts, shared by the operator and the
-/// output engine (ADR-0021), or `None` if it can't be found. Looked for, in
+/// output engine (ADR-0002), or `None` if it can't be found. Looked for, in
 /// order:
 ///
 /// - `fonts` next to the program (Windows, and a portable copy);
@@ -77,7 +77,7 @@ pub fn bundled_fonts_dir() -> Option<PathBuf> {
 
 /// The bundled font files, from the shared fonts folder (empty if it
 /// isn't found). The operator gives them to its own UI toolkit, so the
-/// font picker shows each family in itself (ADR-0021).
+/// font picker shows each family in itself (ADR-0002).
 pub fn bundled_font_files() -> Vec<PathBuf> {
     bundled_fonts_dir()
         .map(|folder| {

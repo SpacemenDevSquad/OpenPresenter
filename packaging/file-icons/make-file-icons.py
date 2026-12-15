@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Makes the icons of OpenPresenter's own file types (ADR-0095): a white
+"""Makes the icons of OpenPresenter's own file types (ADR-0019): a white
 page with a folded corner, the logo, and a colored band naming the type.
 One template, four colors, so they stay alike. Also the app's own icon on
-Windows and Linux (ADR-0096): app.ico, built into the programs and the
+Windows and Linux (ADR-0017): app.ico, built into the programs and the
 installer, and app-256.png, the window's icon.
 
     packaging/file-icons/make-file-icons.py

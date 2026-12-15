@@ -1,7 +1,7 @@
 //! # PowerPoint import
 //!
 //! Turns a PowerPoint file (`.pptx`, also `.ppt`) into one picture per
-//! slide (ADR-0030). The slides aren't converted into editable text: they
+//! slide (ADR-0008). The slides aren't converted into editable text: they
 //! look exactly as they were drawn.
 //!
 //! OpenPresenter can't draw PowerPoint slides itself. An app the user has

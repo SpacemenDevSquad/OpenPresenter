@@ -1,4 +1,4 @@
-//! The Macros tab (Phase 11, ADR-0064 to ADR-0068): the macro list, the
+//! The Macros tab (Phase 11, ADR-0014): the macro list, the
 //! block canvas, and running macros.
 //!
 //! Macros are made of blocks snapped together, as in Scratch (the canvas's
@@ -63,17 +63,17 @@ struct Entry {
     name: String,
     symbol: MacroSymbol,
     pinned: bool,
-    /// Its hotkey, as kept (ADR-0074).
+    /// Its hotkey, as kept (ADR-0015).
     hotkey: Option<String>,
 }
 
 /// Whose key Settings → Hotkeys is recording.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Recording {
-    /// A macro's hotkey (ADR-0074).
+    /// A macro's hotkey (ADR-0015).
     Macro(MacroId),
     /// A command's key: its place in `crate::commands::COMMANDS`
-    /// (ADR-0075).
+    /// (ADR-0015).
     Command(usize),
 }
 
@@ -109,21 +109,21 @@ pub(super) struct MacrosState {
     /// Blocks copied with ⌘C, and how many times they were pasted since.
     clipboard: Option<CopiedBlocks>,
     pastes: u32,
-    /// Each macro's undo history of its blocks (ADR-0072), kept while
+    /// Each macro's undo history of its blocks (ADR-0014), kept while
     /// OpenPresenter runs.
     histories: std::collections::HashMap<MacroId, super::history::History<Vec<model::BlockStack>>>,
     /// The macros running now, and the last run's number.
     running: Vec<Running>,
     next_run: u64,
-    /// The props the prop blocks offer (ADR-0069), and the screens the
-    /// screen block offers (ADR-0070): id and name, read when the tab
+    /// The props the prop blocks offer (ADR-0014), and the screens the
+    /// screen block offers (ADR-0014): id and name, read when the tab
     /// opens.
     props: Vec<(database::DesignId, String)>,
     screens: Vec<(database::DesignId, String)>,
-    /// Settings → Hotkeys (ADR-0074, ADR-0075): the macro or command whose
+    /// Settings → Hotkeys (ADR-0015): the macro or command whose
     /// key is being recorded, and the macros whose hotkey another app has.
     pub(super) recording: Option<Recording>,
-    /// The macros' timers, and the classes showing them (ADR-0082).
+    /// The macros' timers, and the classes showing them (ADR-0014).
     timers: timers::Timers,
     refused: Vec<MacroId>,
 }
@@ -525,7 +525,7 @@ impl Controller {
     }
 
     /// The window reports that the dragged variable or "is" block is over
-    /// place `place` of block `id` (`over`), or no longer is (ADR-0071).
+    /// place `place` of block `id` (`over`), or no longer is (ADR-0014).
     pub fn macros_hover(&mut self, id: usize, place: usize, over: bool) {
         self.macros.canvas.hover(id, place, over);
     }
@@ -733,7 +733,7 @@ impl Controller {
                         return;
                     }
                 }
-                // Timers belong to their macro (ADR-0082).
+                // Timers belong to their macro (ADR-0014).
                 Action::Timer { timer, does } => self.timer_action(macro_id, timer, does),
                 Action::ClassText { class, text } if !class.is_empty() => {
                     self.set_class_text(macro_id, class, text);
@@ -743,7 +743,7 @@ impl Controller {
         }
     }
 
-    /// What "if" blocks' conditions are checked against (ADR-0071).
+    /// What "if" blocks' conditions are checked against (ADR-0014).
     fn condition_facts(&self, macro_id: MacroId) -> run::Facts {
         run::Facts {
             timers: self.timer_facts(macro_id),
@@ -848,7 +848,7 @@ impl Controller {
             Action::ClassHidden { class, hidden } => {
                 self.link.send(Command::SetClassHidden { class, hidden });
             }
-            // Volumes (ADR-0081): the two in Settings are kept, as their
+            // Volumes (ADR-0014): the two in Settings are kept, as their
             // sliders do; the slide's lasts until another slide goes live.
             Action::Volume { which, percent } => match which {
                 run::VolumeOf::Output => self.set_audio_level(true, percent as i32),
@@ -908,7 +908,7 @@ impl Controller {
             return;
         };
         let stacks = self.macros.canvas.to_stacks();
-        // One undo step (ADR-0072).
+        // One undo step (ADR-0014).
         self.macros.histories.entry(id).or_default().commit(&stacks);
         if let Some(mut found) = self.read_macro(id) {
             found.stacks = stacks;
@@ -916,7 +916,7 @@ impl Controller {
         }
     }
 
-    /// ⌘Z on the Macros tab (ADR-0072): the open macro's blocks go back a
+    /// ⌘Z on the Macros tab (ADR-0014): the open macro's blocks go back a
     /// step.
     pub fn macros_undo(&mut self) {
         self.step_macro_history(true);
@@ -1175,7 +1175,7 @@ impl Controller {
             macros.set_blocks(ModelRc::from(self.macros.rows.clone()));
         }
         // A variable or "is" block being dragged: the window shows which
-        // place it would go into (ADR-0071).
+        // place it would go into (ADR-0014).
         match self.macros.canvas.dragged_value() {
             Some((kind, x, y)) => {
                 macros.set_drag_kind(kind);

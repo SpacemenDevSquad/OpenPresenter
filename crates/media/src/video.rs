@@ -1,4 +1,4 @@
-//! Adding a video (ADR-0037): every video is stored as **H.264 MP4**
+//! Adding a video (ADR-0011): every video is stored as **H.264 MP4**
 //! (sound as AAC), without metadata, at most 4K, named by a fingerprint of
 //! the stored file and kept once in the media folder.
 //!
@@ -27,7 +27,7 @@ pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "m4v", "mov", "webm", "mkv", "avi
 const DISCOVER_TIMEOUT_SECONDS: u64 = 15;
 
 /// The largest a stored video can be (Settings → Video → Set max imported
-/// video resolution, ADR-0048), by its shorter side: 2160 lines (4K, the
+/// video resolution, ADR-0011), by its shorter side: 2160 lines (4K, the
 /// largest kept, as for pictures), 1440, 1080, 720 or 480. Either way
 /// round: a 1080 limit keeps landscape videos within 1920 × 1080 and
 /// portrait ones within 1080 × 1920.
@@ -67,7 +67,7 @@ impl MaxResolution {
     }
 }
 
-/// The computer's own H.264 encoders, best first (ADR-0037).
+/// The computer's own H.264 encoders, best first (ADR-0011).
 #[cfg(target_os = "macos")]
 const VIDEO_ENCODERS: &[&str] = &["vtenc_h264_hw", "vtenc_h264"];
 #[cfg(target_os = "windows")]
@@ -98,7 +98,7 @@ struct Probe {
 /// The media folder's folder for copies waiting to be converted.
 pub const CONVERTING_FOLDER: &str = "converting";
 
-/// Adds the video at `path` (ADR-0039): reads it, names it by a fingerprint
+/// Adds the video at `path` (ADR-0011): reads it, names it by a fingerprint
 /// of the file, and copies it into `media_folder`. With `convert`, the
 /// copy waits in the `converting` folder for [`convert_video`]; without, it
 /// is kept as it is. `known` looks up a video already added from the same
@@ -125,12 +125,12 @@ pub fn add_video(
     )
 }
 
-/// File extensions of sounds that can be added (ADR-0055).
+/// File extensions of sounds that can be added (ADR-0012).
 pub const AUDIO_EXTENSIONS: &[&str] = &[
     "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "aif", "aiff", "wma",
 ];
 
-/// Adds the sound at `path` (ADR-0055), as [`add_video`] adds a video: named
+/// Adds the sound at `path` (ADR-0012), as [`add_video`] adds a video: named
 /// by a fingerprint and copied into `media_folder`, waiting in the
 /// `converting` folder for [`convert_video`] with `convert`. Reads the
 /// whole file: call it off the UI thread.
@@ -199,12 +199,12 @@ fn add_media(
 }
 
 /// Converts a video waiting in the `converting` folder to H.264 MP4 as
-/// `<name>.mp4` (ADR-0038, ADR-0039), keeping its name; a sound to AAC as
-/// `<name>.m4a` (ADR-0055; AAC is only rewritten, and `max` doesn't
+/// `<name>.mp4` (ADR-0011), keeping its name; a sound to AAC as
+/// `<name>.m4a` (ADR-0012; AAC is only rewritten, and `max` doesn't
 /// apply). The waiting copy
 /// stays: it may be playing on screen. Delete it with
-/// [`remove_waiting_copy`] once it isn't (ADR-0040). A video larger than
-/// `max` is shrunk to fit it (ADR-0048). `progress` is called with 0.0 to
+/// [`remove_waiting_copy`] once it isn't (ADR-0011). A video larger than
+/// `max` is shrunk to fit it (ADR-0011). `progress` is called with 0.0 to
 /// 1.0. If it can't be converted, the copy is kept as it was
 /// ([`MediaState::Unconvertible`]) and the error returned with it. Slow:
 /// call it off the UI thread.
@@ -297,7 +297,7 @@ pub fn convert_video(
 }
 
 /// Deletes a converted video's waiting copy (`file`, relative to the media
-/// folder), and the `converting` folder once it is empty (ADR-0040).
+/// folder), and the `converting` folder once it is empty (ADR-0011).
 pub fn remove_waiting_copy(media_folder: &Path, file: &str) {
     match std::fs::remove_file(media_folder.join(file)) {
         Ok(()) => {}
@@ -308,7 +308,7 @@ pub fn remove_waiting_copy(media_folder: &Path, file: &str) {
     let _ = std::fs::remove_dir(media_folder.join(CONVERTING_FOLDER));
 }
 
-/// Tidies the media folder at startup (ADR-0040), after a crash or a forced
+/// Tidies the media folder at startup (ADR-0011), after a crash or a forced
 /// quit: deletes half-written files, waiting copies and videos the
 /// database doesn't know (`recorded` answers, for a video's name, the file
 /// it is recorded with), and the `converting` folder once it is empty.
@@ -416,7 +416,7 @@ struct AudioProbe {
     aac: bool,
 }
 
-/// Reads a sound file's length and codec (ADR-0055).
+/// Reads a sound file's length and codec (ADR-0012).
 fn probe_audio(path: &Path) -> Result<AudioProbe, MediaError> {
     crate::gstreamer_setup::init().map_err(|error| MediaError::Convert(error.to_string()))?;
     let uri = file_uri(path)?;
@@ -442,7 +442,7 @@ fn probe_audio(path: &Path) -> Result<AudioProbe, MediaError> {
     })
 }
 
-/// Stores a sound as AAC in M4A (ADR-0055): AAC is only rewritten, anything
+/// Stores a sound as AAC in M4A (ADR-0012): AAC is only rewritten, anything
 /// else is converted with the computer's own AAC encoder.
 fn audio_pipeline(aac: bool) -> Result<String, MediaError> {
     crate::gstreamer_setup::init().map_err(|error| MediaError::Convert(error.to_string()))?;
@@ -727,7 +727,7 @@ mod tests {
         make_test_file(&description, &path, 60).then_some(path)
     }
 
-    /// Converts a sound file to AAC in M4A and checks it (ADR-0055).
+    /// Converts a sound file to AAC in M4A and checks it (ADR-0012).
     fn check_sound(source: &Path, folder: &Path) {
         let media = folder.join("media");
         let added = add_audio(source, &media, true, |_| None).expect("adds");

@@ -17,7 +17,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # Video and audio (ADR-0037): the official GStreamer installers for macOS
+  # Video and audio (ADR-0011): the official GStreamer installers for macOS
   # (universal) and Windows (MSVC). Linux uses the distribution's packages.
   GSTREAMER_VERSION: "1.26.10"
 

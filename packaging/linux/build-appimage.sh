@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds OpenPresenter-<version>-Linux-x86_64.AppImage in dist/ (ADR-0084):
+# Builds OpenPresenter-<version>-Linux-x86_64.AppImage in dist/ (ADR-0017):
 # both programs, the fonts, the icon, and the GStreamer plugins it uses
 # with the libraries they need (linuxdeploy finds those, leaving out what
 # every Linux system has).
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 VERSION="${1:?usage: build-appimage.sh VERSION}"
-# The app reports this version (ADR-0093): 1.2.3, or 1.2.3-beta.1 for a
+# The app reports this version (ADR-0017): 1.2.3, or 1.2.3-beta.1 for a
 # pre-release (dots between the parts, so beta.10 sorts after beta.9).
 if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
     echo "\"$VERSION\" isn't a version like 1.2.3 or 1.2.3-beta.1" >&2
@@ -38,7 +38,7 @@ cp LICENSE "$APPDIR/usr/share/openpresenter/LICENSE"
 cp packaging/linux/gstreamer-hook.sh "$APPDIR/apprun-hooks/gstreamer.sh"
 rsvg-convert -w 256 -h 256 docs/assets/logo.svg -o "$DIST/openpresenter.png"
 
-# Its own file types and their icons (ADR-0095), for tools that integrate
+# Its own file types and their icons (ADR-0019), for tools that integrate
 # AppImages into the system.
 mkdir -p "$APPDIR/usr/share/mime/packages"
 cp packaging/linux/openpresenter-mime.xml "$APPDIR/usr/share/mime/packages/openpresenter.xml"

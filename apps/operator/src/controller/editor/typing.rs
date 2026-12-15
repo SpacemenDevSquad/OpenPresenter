@@ -1,4 +1,4 @@
-//! Typing on the styled text itself (ADR-0018).
+//! Typing on the styled text itself (ADR-0006).
 //!
 //! The editor's image shows the text box exactly as it will look, styled
 //! parts and all. An invisible text field takes the keys, so every

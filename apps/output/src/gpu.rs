@@ -43,7 +43,7 @@ struct Pipelines {
     format: wgpu::TextureFormat,
     crossfade: wgpu::RenderPipeline,
     overlay: wgpu::RenderPipeline,
-    /// A slide's layers and its video, as they are (ADR-0037).
+    /// A slide's layers and its video, as they are (ADR-0011).
     layer: wgpu::RenderPipeline,
 }
 
@@ -369,7 +369,7 @@ impl Gpu {
         upload_texture(&self.device, &self.queue, self.slide_format, image)
     }
 
-    /// A texture for a playing video's frames (ADR-0037), shared by every
+    /// A texture for a playing video's frames (ADR-0011), shared by every
     /// output showing it. Fully transparent until the first frame arrives,
     /// so the video's background shows through.
     pub fn video_texture(&self, width: u32, height: u32) -> VideoTexture {
@@ -509,7 +509,7 @@ impl VideoTexture {
 }
 
 /// Draws a slide with moving elements into one image for one window
-/// ([`OutputSurface::composer`], ADR-0053). Its bind groups are made once,
+/// ([`OutputSurface::composer`], ADR-0011). Its bind groups are made once,
 /// so each new frame costs one render pass (a quad per layer) and no
 /// allocations, however many videos play.
 pub struct Composer {
@@ -566,7 +566,7 @@ impl Composer {
 pub enum Corner {
     /// The `--debug` frame times.
     TopLeft,
-    /// The ✕ that removes a display (ADR-0007).
+    /// The ✕ that removes a display (ADR-0003).
     TopRight,
 }
 
@@ -594,12 +594,12 @@ pub struct OutputSurface {
     blending: bool,
     /// Indexed by [`Corner`].
     badges: [Badge; 2],
-    /// Props over the picture (ADR-0069), bottom to top: which (prop and
+    /// Props over the picture (ADR-0014), bottom to top: which (prop and
     /// version), drawn with what.
     props: Vec<PropLayer>,
 }
 
-/// A prop over an output's picture (ADR-0069).
+/// A prop over an output's picture (ADR-0014).
 struct PropLayer {
     key: (i64, u64),
     params: wgpu::Buffer,
@@ -683,10 +683,10 @@ impl OutputSurface {
 
     /// Makes a composer for this window: draws `layers` (an image, where it
     /// goes in pixels, `None` for the whole window, how bright, how far
-    /// it is turned clockwise in degrees, ADR-0060, and how much of it is
-    /// cut off on each side, ADR-0077) bottom to top into one
+    /// it is turned clockwise in degrees, ADR-0005, and how much of it is
+    /// cut off on each side, ADR-0006) bottom to top into one
     /// image of the window's size, again for every new frame of a moving
-    /// picture (ADR-0037, ADR-0053).
+    /// picture (ADR-0011).
     pub fn composer(&self, gpu: &Gpu, layers: &[ComposerLayer<'_>]) -> Composer {
         let size = self.size();
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
@@ -741,7 +741,7 @@ impl OutputSurface {
         }
     }
 
-    /// The props to draw over the picture (ADR-0069), bottom to top: each
+    /// The props to draw over the picture (ADR-0014), bottom to top: each
     /// with its key (prop and version), image and opacity. The layers are
     /// rebuilt only when the props or their images change; the opacities
     /// every frame.
@@ -893,7 +893,7 @@ impl OutputSurface {
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.draw(0..3, 0..1);
 
-        // Props over the picture (ADR-0069). Not in a frozen frame (for the
+        // Props over the picture (ADR-0014). Not in a frozen frame (for the
         // start of a crossfade): they are drawn over it every frame anyway.
         if with_badges {
             for prop in &self.props {

@@ -19,7 +19,7 @@ Thumbs.db
 # Private sample files that must never be committed (e.g. copyrighted songs)
 /tests/fixtures/private/
 
-# Packaged apps (packaging/, ADR-0084).
+# Packaged apps (packaging/, ADR-0017).
 /dist/
 
 # Python caches (packaging scripts).

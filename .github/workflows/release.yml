@@ -1,6 +1,6 @@
 name: Release
 
-# Builds everything a release needs (ADR-0097): the Apple Silicon and Intel
+# Builds everything a release needs (ADR-0017): the Apple Silicon and Intel
 # .dmg, the Windows setup .exe, the Linux AppImage, SHA256SUMS.txt, and the
 # signed update file (latest.json, latest.json.minisig).
 #

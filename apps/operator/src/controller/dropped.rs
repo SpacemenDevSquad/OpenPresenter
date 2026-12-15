@@ -1,4 +1,4 @@
-//! Files dropped on the window (ADR-0016): each kind is handled as its menu
+//! Files dropped on the window (ADR-0006): each kind is handled as its menu
 //! item would.
 //!
 //! - ProPresenter songs (`.pro`) and folders (a ProPresenter library): added
@@ -10,7 +10,7 @@
 //!   offering to save it. Only one can be opened; if several are dropped,
 //!   the first is.
 //! - Pictures: added to the slide being edited, in the Edit tab
-//!   (ADR-0023).
+//!   (ADR-0009).
 //! - Anything else: "Unsupported file type".
 
 use super::{Controller, show_error};
@@ -31,12 +31,12 @@ enum Dropped {
     Folder,
     Text,
     Deck,
-    /// A library file, imported into the library (ADR-0095).
+    /// A library file, imported into the library (ADR-0019).
     Library,
     Picture,
     PowerPoint,
     Video,
-    /// A sound (ADR-0055).
+    /// A sound (ADR-0012).
     Audio,
     ProPresenterPlaylist,
     Presentation,
@@ -57,7 +57,7 @@ fn kind_of(path: &Path) -> Dropped {
     } else if extension(presentation_file::EXTENSION)
         || extension(presentation_file::BUNDLE_EXTENSION)
     {
-        // A bundle opens like a presentation, as a new playlist (ADR-0052).
+        // A bundle opens like a presentation, as a new playlist (ADR-0004).
         Dropped::Presentation
     } else if extension("txt") {
         Dropped::Text
@@ -98,7 +98,7 @@ impl Controller {
     }
 
     /// Files and folders were dropped on the window; `position` is where
-    /// the mouse was, in the window, if the system tells (ADR-0057).
+    /// the mouse was, in the window, if the system tells (ADR-0006).
     pub fn files_dropped(&mut self, paths: Vec<PathBuf>, position: Option<slint::LogicalPosition>) {
         let mut songs = Vec::new();
         let mut texts = Vec::new();
@@ -155,7 +155,7 @@ impl Controller {
             self.import_library_file(&library);
         }
         // On the Show tab, pictures, videos and sounds go into the slide
-        // they were dropped on (ADR-0057).
+        // they were dropped on (ADR-0006).
         if !(pictures.is_empty() && videos.is_empty() && sounds.is_empty())
             && let Some(index) = self.show_slide_dropped_on(position)
         {
@@ -215,7 +215,7 @@ impl Controller {
     }
 
     /// Files opened from the system (double-clicked, the Dock, Open With,
-    /// or named when starting OpenPresenter, ADR-0095): handled as if
+    /// or named when starting OpenPresenter, ADR-0019): handled as if
     /// dropped on the window. A playlist opened before the output engine
     /// has connected opens once it has, instead of the last playlist.
     pub fn open_files(&mut self, mut paths: Vec<PathBuf>) {

@@ -1,5 +1,5 @@
 //! Starting GStreamer, with the plugins bundled in an installed app
-//! (ADR-0084).
+//! (ADR-0017).
 //!
 //! Installed, OpenPresenter carries only the GStreamer plugins it uses, in
 //! a folder of its own: `Frameworks/GStreamer/lib/gstreamer-1.0` in the

@@ -15,7 +15,7 @@ cosmic-text.workspace = true
 tiny-skia.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
-# Pictures on slides (ADR-0023): WebP and GIF decoding, SVG drawing.
+# Pictures on slides (ADR-0009): WebP and GIF decoding, SVG drawing.
 image.workspace = true
 resvg.workspace = true
 

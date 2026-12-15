@@ -3,7 +3,7 @@
 //! A display's **label** is its name, made unique: if several connected
 //! displays share a name, the first keeps it and the others become
 //! `Name #2`, `Name #3`, in the order the OS lists them. Labels are what the
-//! config file and the protocol use (see ADR-0004).
+//! config file and the protocol use (see ADR-0003).
 
 use winit::event_loop::ActiveEventLoop;
 use winit::monitor::MonitorHandle;

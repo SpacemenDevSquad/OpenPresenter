@@ -1,4 +1,4 @@
-//! Section labels on slides (ADR-0015): "Verse 1", "Chorus" and a color.
+//! Section labels on slides (ADR-0005): "Verse 1", "Chorus" and a color.
 //! Consecutive slides of a deck with the same label form a section; the
 //! first slide shows the label and every slide shows the color, in the
 //! Show grid and the editor's slide list. Labels never reach the screen.

@@ -1,4 +1,4 @@
-//! Cameras, capture cards and sound inputs (ADR-0073): the lists a Live
+//! Cameras, capture cards and sound inputs (ADR-0013): the lists a Live
 //! Video element chooses from. Only the output engine opens them.
 
 use crate::audio::device_id;

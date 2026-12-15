@@ -1,4 +1,4 @@
-//! Props on screen (ADR-0069): which props show on which displays, and
+//! Props on screen (ADR-0014): which props show on which displays, and
 //! how far each output has faded each one on or off.
 //!
 //! Pure state with no windowing or GPU code. A prop shows on every display
@@ -10,7 +10,7 @@ use protocol::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// Where a prop shows (shared with the operator, ADR-0071).
+/// Where a prop shows (shared with the operator, ADR-0014).
 use protocol::PropPlace as Where;
 
 /// A prop the operator put on screen (and maybe took off since).
@@ -55,7 +55,7 @@ impl Props {
     }
 
     /// Every prop put on screen and where it shows, for the operator
-    /// (ADR-0071).
+    /// (ADR-0014).
     pub fn report(&self) -> Vec<protocol::PropShown> {
         self.shown
             .iter()

@@ -1,4 +1,4 @@
-//! Settings → Audio (ADR-0046): which sound device slides play through
+//! Settings → Audio (ADR-0012): which sound device slides play through
 //! (**Audio Output**, used by the output engine) and which one the Playback
 //! window's preview plays through (**Audio Monitoring**).
 //!
@@ -20,7 +20,7 @@ const MONITOR_SETTING: &str = "audio.monitor";
 const MONITOR_NAME_SETTING: &str = "audio.monitor.name";
 
 /// Settings keys: Audio Output's and Audio Monitoring's volumes, in
-/// percent (ADR-0080); missing is 100.
+/// percent (ADR-0012); missing is 100.
 const OUTPUT_LEVEL_SETTING: &str = "audio.output.level";
 const MONITOR_LEVEL_SETTING: &str = "audio.monitor.level";
 
@@ -75,7 +75,7 @@ impl Controller {
         });
     }
 
-    /// A volume, in percent (ADR-0080): 100 unless set lower.
+    /// A volume, in percent (ADR-0012): 100 unless set lower.
     fn audio_level(&self, key: &str) -> u32 {
         self.database()
             .and_then(|database| database.setting(key).ok().flatten())
@@ -84,7 +84,7 @@ impl Controller {
     }
 
     /// How much the Playback window's preview is multiplied by: Audio
-    /// Monitoring's volume (ADR-0080), 1.0 at 100%.
+    /// Monitoring's volume (ADR-0012), 1.0 at 100%.
     pub(super) fn monitor_level(&self) -> f64 {
         f64::from(self.audio_level(MONITOR_LEVEL_SETTING)) / 100.0
     }
@@ -103,7 +103,7 @@ impl Controller {
         {
             tracing::warn!(%error, "couldn't save a volume");
         }
-        // The slider shows it (a macro may have set it, ADR-0081).
+        // The slider shows it (a macro may have set it, ADR-0014).
         if let Some(ui) = self.ui.upgrade() {
             if output {
                 ui.set_audio_output_level(percent as f32);

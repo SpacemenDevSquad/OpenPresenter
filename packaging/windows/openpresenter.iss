@@ -1,10 +1,10 @@
-; The Windows installer (ADR-0084), made with Inno Setup by
+; The Windows installer (ADR-0017), made with Inno Setup by
 ; build-installer.ps1, which passes AppVersion (1.2.3-beta.1), Stage (the
 ; folder of files to install) and Output (where the setup .exe goes).
 ;
 ; Installed layout: bin\ (both programs, the fonts and GStreamer's DLLs),
 ; lib\gstreamer-1.0\ (its plugins), libexec\gstreamer-1.0\ (its scanner),
-; icons\ (its own files' icons, ADR-0095).
+; icons\ (its own files' icons, ADR-0019).
 
 [Setup]
 ; Never change AppId: Windows knows the installed app by it.
@@ -25,7 +25,7 @@ MinVersion=10.0
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-; The setup program's own icon (ADR-0096).
+; The setup program's own icon (ADR-0017).
 SetupIconFile=..\file-icons\app.ico
 PrivilegesRequiredOverridesAllowed=dialog
 ; Tell Explorer when the file types below change.
@@ -35,7 +35,7 @@ ChangesAssociations=yes
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Registry]
-; OpenPresenter's own files (ADR-0095): each extension names a ProgID,
+; OpenPresenter's own files (ADR-0019): each extension names a ProgID,
 ; which has the type's name, icon and open command. HKA is the current
 ; user's or the computer's, as the install is. Uninstalling removes them.
 Root: HKA; Subkey: "Software\Classes\.opp"; ValueType: string; ValueName: ""; ValueData: "OpenPresenter.Playlist"; Flags: uninsdeletevalue

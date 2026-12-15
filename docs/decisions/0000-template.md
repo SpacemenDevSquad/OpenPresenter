@@ -1,23 +1,15 @@
 # NNNN — Title
 
-- **Status:** Proposed | Accepted | Superseded by NNNN
-- **Date:** YYYY-MM-DD
-- **Phase:** N
-
-## Context
-
-What problem are we solving? What constraints matter (speed, platforms, licensing, effort)?
+- **Status:** Accepted
 
 ## Decision
 
-What we chose, stated plainly.
+What we chose and how it works, stated plainly, with the reason beside anything that isn't obvious.
 
-## Alternatives considered
+## Why not
 
-| Option | Why not |
-|---|---|
-| … | … |
+- **The other option:** why we passed on it.
 
-## Consequences
+## Watch out
 
-What gets easier, what gets harder, and what we must watch out for.
+What this makes harder, and what would break it. Leave out if there is nothing.

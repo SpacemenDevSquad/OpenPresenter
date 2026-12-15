@@ -46,47 +46,47 @@ pollster = "1"
 bytemuck = { version = "1", features = ["derive"] }
 keepawake = "0.6"
 # macOS only: raise the output window above the menu bar (ADR-0003), and
-# register the operator's Window menu (ADR-0014). Same versions winit 0.30
+# register the operator's Window menu (ADR-0015). Same versions winit 0.30
 # already uses, so nothing new is compiled.
 objc2 = { version = "0.5", default-features = false, features = ["std"] }
 objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow", "NSScreen", "NSApplication", "NSMenu", "NSMenuItem", "NSEvent"] }
 objc2-foundation = { version = "0.2", default-features = false, features = ["std", "NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSThread", "NSArray", "NSGeometry", "NSURL"] }
 # Where the mouse is when a file is dropped on the operator window
-# (ADR-0057): GetCursorPos. Already in the build through other libraries.
+# (ADR-0006): GetCursorPos. Already in the build through other libraries.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 
 # Serialization for the protocol, files and the database.
 serde = { version = "1", features = ["derive"] }
 
-# Protocol and local socket (ADR-0005)
+# Protocol and local socket (ADR-0001)
 interprocess = "2"
 serde_json = "1"
 
 # Operator UI (apps/operator only). Slint under its GPL-3.0-only option;
-# rfd shows the OS's native open/save dialogs. See ADR-0005.
+# rfd shows the OS's native open/save dialogs. See ADR-0001.
 slint = "1.19"
 slint-build = "1.19"
 # Clicks through the real UI in tests, with no window (tests only). Its
 # version goes with slint's.
 i-slint-backend-testing = "1.19"
 rfd = "0.18"
-# Hotkeys that run macros while another app is in front (ADR-0074).
+# Hotkeys that run macros while another app is in front (ADR-0015).
 global-hotkey = "0.10"
-# The local time of day, for timers counting down to one (ADR-0082). Already
+# The local time of day, for timers counting down to one (ADR-0014). Already
 # in the build through Slint.
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-# Update checks (crates/updates, ADR-0092): HTTPS with the system's own
+# Update checks (crates/updates, ADR-0018): HTTPS with the system's own
 # trusted certificates, and minisign signatures on the update file.
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "_ring", "platform-verifier"] }
 minisign-verify = "0.3"
-# The icon inside the Windows programs (build scripts only, ADR-0096).
+# The icon inside the Windows programs (build scripts only, ADR-0017).
 winresource = { version = "0.1", default-features = false }
 
-# .opp presentation files (ADR-0006)
+# .opp presentation files (ADR-0004)
 postcard = { version = "1", default-features = false, features = ["use-std"] }
 brotli = "9"
 
-# Images (ADR-0023): reading every common type, and SVG drawings (both
+# Images (ADR-0009): reading every common type, and SVG drawings (both
 # already built for Slint); libwebp for small (lossy) WebP files.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff", "ico"] }
 resvg = { version = "0.49", default-features = false, features = ["raster-images"] }
@@ -95,7 +95,7 @@ webp = { version = "0.3", default-features = false }
 # Rewriting animated GIFs without their metadata (already built for `image`).
 gif = "0.14"
 
-# Video and audio (ADR-0037): GStreamer, in the output engine (playback)
+# Video and audio (ADR-0011): GStreamer, in the output engine (playback)
 # and the media crate (reading, thumbnails, converting). Developers need
 # GStreamer installed (see the README).
 gstreamer = "0.25"
@@ -103,11 +103,11 @@ gstreamer-app = "0.25"
 gstreamer-video = "0.25"
 gstreamer-pbutils = "0.25"
 
-# PowerPoint import (ADR-0030): PowerPoint or LibreOffice turns the file
+# PowerPoint import (ADR-0008): PowerPoint or LibreOffice turns the file
 # into a PDF, and hayro (pure Rust) draws each page as a slide picture.
 hayro = "0.9"
 
-# ProPresenter 7 import (ADR-0016): its files are protocol buffers, and a
+# ProPresenter 7 import (ADR-0007): its files are protocol buffers, and a
 # .proplaylist is a zip archive. Only reading is needed; no protoc at build
 # time (the few messages we read are written out by hand).
 prost = { version = "0.14", default-features = false, features = ["std", "derive"] }
@@ -116,12 +116,12 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 # the PowerPoint import, hayro also turns on flate2's (pure Rust) zlib-rs
 # backend, which flate2 then uses for the whole workspace: PNGs are written
 # with different bytes (the same pixels), so the slide-render snapshots
-# were re-encoded once (ADR-0030). zlib-rs is named here too, so
+# were re-encoded once (ADR-0008). zlib-rs is named here too, so
 # slide-render's snapshot tests write the same bytes when the crate is
 # tested on its own, without hayro.
 flate2 = { version = "1", default-features = false, features = ["rust_backend", "zlib-rs"] }
 
-# The local database (ADR-0008). `bundled` compiles SQLite (with full-text
+# The local database (ADR-0004). `bundled` compiles SQLite (with full-text
 # search) into the app, so every OS gets the same version.
 rusqlite = { version = "0.43", features = ["bundled"] }
 

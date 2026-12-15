@@ -1,4 +1,4 @@
-//! Live inputs on a slide (ADR-0073, ADR-0076), with GStreamer: a camera
+//! Live inputs on a slide (ADR-0013), with GStreamer: a camera
 //! or capture card, a display of this computer, or a sound input.
 //!
 //! A picture goes to an app sink as RGBA at the size the element is shown,
@@ -120,7 +120,7 @@ impl LivePlayer {
     }
 
     /// Lets its pictures through (on screen) or drops them as they come
-    /// (kept open, ready, ADR-0078): the camera keeps running, so showing
+    /// (kept open, ready, ADR-0013): the camera keeps running, so showing
     /// it again takes only its next picture, while a dropped picture costs
     /// no scaling, converting or copying. Hiding forgets the last picture,
     /// so an old one never shows.
@@ -479,7 +479,7 @@ fn picture_pipeline(
             .property("max-size-time", 0u64)
             .property_from_str("leaky", "downstream")
             .build()?;
-        // Off screen, pictures stop here (ADR-0078).
+        // Off screen, pictures stop here (ADR-0013).
         let showing = valve.lock().map_or(true, |valve| valve.1);
         let gate = gst::ElementFactory::make("valve")
             .property("drop", !showing)

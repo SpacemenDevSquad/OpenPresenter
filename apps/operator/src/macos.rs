@@ -1,5 +1,5 @@
 //! macOS: making the menu bar's **Window** menu a real macOS Window menu
-//! (ADR-0014), and receiving files opened from Finder (ADR-0095).
+//! (ADR-0015), and receiving files opened from Finder (ADR-0019).
 //!
 //! Slint builds the menu bar, but doesn't tell macOS which menu is the
 //! Window menu. Once told, macOS fills it the way Finder's is: Fill,
@@ -77,7 +77,7 @@ pub fn register_window_menu() -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Files opened from Finder (ADR-0095)
+// Files opened from Finder (ADR-0019)
 // ---------------------------------------------------------------------------
 
 use objc2::runtime::{AnyClass, Sel};

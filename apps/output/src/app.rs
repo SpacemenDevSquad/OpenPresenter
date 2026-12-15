@@ -10,13 +10,13 @@
 //!
 //! - **Single source of truth:** the live state lives here. Commands from
 //!   clients and keys on output windows change it, and every change is sent
-//!   to every client (ADR-0005).
+//!   to every client (ADR-0001).
 //! - **In sync:** a new slide only starts fading in once its image is ready
 //!   for every open window, and every window uses the same start time.
 //! - **Hotplug:** once a second (and right away when the OS moves or resizes
 //!   a window, or a display is assigned) the connected displays and
 //!   `displays.toml` are checked, and windows are opened or closed to match
-//!   (ADR-0004).
+//!   (ADR-0003).
 
 use crate::displays::{self, ConnectedDisplay, Geometry};
 use crate::frame_stats::FrameStats;
@@ -56,7 +56,7 @@ const CURSOR_IDLE: Duration = Duration::from_secs(3);
 /// Font size of the ✕ that removes a display, in logical pixels.
 const CLOSE_BUTTON_FONT_SIZE: f32 = 40.0;
 
-/// The screen added displays go on (ADR-0004). Named screens with their own
+/// The screen added displays go on (ADR-0003). Named screens with their own
 /// content come later.
 const AUDIENCE_SCREEN: &str = "Audience";
 
@@ -69,20 +69,20 @@ const OVERLAY_FONT_SIZE: f32 = 22.0;
 pub enum UserEvent {
     /// A slide finished drawing in the background.
     SlideFinished(Box<prerender::Finished>),
-    /// Playing videos have new pictures (ADR-0037). Sent once until the
-    /// window thread takes them, however many videos play (ADR-0053).
+    /// Playing videos have new pictures (ADR-0011). Sent once until the
+    /// window thread takes them, however many videos play (ADR-0011).
     VideoFrame,
-    /// A playing video can't be played (ADR-0039): which player.
+    /// A playing video can't be played (ADR-0011): which player.
     VideoFailed(u64),
-    /// Sound devices were found, plugged in or out (ADR-0046).
+    /// Sound devices were found, plugged in or out (ADR-0012).
     AudioDevicesChanged,
-    /// The chosen sound device failed while a video played (ADR-0046).
+    /// The chosen sound device failed while a video played (ADR-0012).
     AudioLost,
     /// A client connected, sent a command or left.
     Client(ClientEvent),
 }
 
-/// The size a video's pictures are made at (ADR-0053): the size it is
+/// The size a video's pictures are made at (ADR-0011): the size it is
 /// shown at, but never larger than the video itself, in even pixels.
 fn made_size(video: (u32, u32), shown: (u32, u32)) -> (u32, u32) {
     let even = |side: u32| (side.max(2) + 1) & !1;
@@ -110,7 +110,7 @@ enum Content {
 enum SlideImage {
     /// One image.
     Plain(wgpu::TextureView),
-    /// A slide with moving elements (ADR-0037, ADR-0053): still images
+    /// A slide with moving elements (ADR-0011): still images
     /// and the moving pieces between them, bottom to top.
     Moving {
         draws: Vec<GpuDraw>,
@@ -132,15 +132,15 @@ enum GpuDraw {
 #[derive(Debug, Clone)]
 struct Piece {
     rect: [f32; 4],
-    /// How far it is turned clockwise, in degrees (ADR-0060).
+    /// How far it is turned clockwise, in degrees (ADR-0005).
     rotation: f32,
     /// How much of its picture is cut off on each side, as fractions
-    /// (ADR-0077).
+    /// (ADR-0006).
     crop: [f32; 4],
     source: PieceSource,
 }
 
-/// What moves: a video, or an animated GIF (ADR-0054).
+/// What moves: a video, or an animated GIF (ADR-0009).
 #[derive(Debug, Clone)]
 enum PieceSource {
     Video(VideoPiece),
@@ -149,16 +149,16 @@ enum PieceSource {
         /// Its size in pixels.
         size: (u32, u32),
     },
-    /// A camera's live picture (ADR-0073).
+    /// A camera's live picture (ADR-0013).
     Live(LivePiece),
 }
 
-/// What to show for a live picture (ADR-0073, ADR-0076).
+/// What to show for a live picture (ADR-0013).
 #[derive(Debug, Clone, PartialEq)]
 struct LivePiece {
     /// Where it comes from; `None` if none is chosen (nothing shows).
     picture: Option<LivePicture>,
-    /// How much its colors are multiplied by (ADR-0041).
+    /// How much its colors are multiplied by (ADR-0011).
     brightness: f32,
 }
 
@@ -172,7 +172,7 @@ enum LivePicture {
 }
 
 /// A camera or display the playlist or a screen uses, kept open all the
-/// time (ADR-0078) so it shows the moment its slide goes live. Off screen
+/// time (ADR-0013) so it shows the moment its slide goes live. Off screen
 /// its pictures are dropped as they come.
 struct WarmLive {
     player: crate::live::LivePlayer,
@@ -180,28 +180,28 @@ struct WarmLive {
     size: (u32, u32),
 }
 
-/// A live sound input playing while its slide is live (ADR-0076).
+/// A live sound input playing while its slide is live (ADR-0013).
 struct LiveSound {
     /// Which input: it keeps playing when the next slide has it too.
     device: String,
     volume: f64,
     /// `None` if it couldn't start (logged).
     player: Option<crate::live::LivePlayer>,
-    /// Where its sound goes (ADR-0046).
+    /// Where its sound goes (ADR-0012).
     route: crate::audio::Route,
 }
 
-/// A sound playing while its slide is live (ADR-0055).
+/// A sound playing while its slide is live (ADR-0012).
 struct Sound {
     /// Which sound: it keeps playing when the next slide has it too.
     media: model::MediaId,
     file: Option<std::path::PathBuf>,
     /// `None` if it couldn't start (logged).
     player: Option<crate::video::Player>,
-    /// Where its sound goes (ADR-0046).
+    /// Where its sound goes (ADR-0012).
     route: crate::audio::Route,
     /// How much its sound is multiplied by, before Audio Output's volume
-    /// (ADR-0080).
+    /// (ADR-0012).
     volume: f64,
 }
 
@@ -225,7 +225,7 @@ impl PieceSource {
         }
     }
 
-    /// How much its colors are multiplied by (ADR-0041; GIFs as they are).
+    /// How much its colors are multiplied by (ADR-0011; GIFs as they are).
     fn brightness(&self) -> f32 {
         match self {
             Self::Video(video) => video.brightness,
@@ -245,30 +245,30 @@ struct VideoPiece {
     /// Its size in pixels, as recorded.
     size: (u32, u32),
     looping: bool,
-    /// The parts that play (ADR-0042, ADR-0044).
+    /// The parts that play (ADR-0011).
     trim: crate::video::Trim,
     state: model::MediaState,
-    /// How much its colors are multiplied by (ADR-0041).
+    /// How much its colors are multiplied by (ADR-0011).
     brightness: f32,
-    /// How much its sound is multiplied by (ADR-0045).
+    /// How much its sound is multiplied by (ADR-0011).
     volume: f64,
 }
 
-/// A video or GIF being played (ADR-0037, ADR-0054): one decoder for every
+/// A video or GIF being played (ADR-0011, ADR-0009): one decoder for every
 /// output, its pictures in one texture.
 struct Playing {
     /// Tells its reports (it failed) from other players'.
     id: u64,
     /// Which video or GIF. While its slide stays live a video keeps playing
-    /// the same file, even if it was converted meanwhile (ADR-0040).
+    /// the same file, even if it was converted meanwhile (ADR-0011).
     key: PieceKey,
     /// The GIF's player (then `player` is `None`).
     gif: Option<crate::gif::GifPlayer>,
     /// A live picture's source (then `player` is `None`): its pictures
-    /// come from the kept-open player in `live_pool` (ADR-0078).
+    /// come from the kept-open player in `live_pool` (ADR-0013).
     live: Option<LivePicture>,
     /// How much its sound is multiplied by, before Audio Output's volume
-    /// (ADR-0080).
+    /// (ADR-0012).
     volume: f64,
     /// Its file, `None` if missing (to tell a missing file from one that
     /// can't play).
@@ -278,7 +278,7 @@ struct Playing {
     texture: crate::gpu::VideoTexture,
     /// Converted yet, or kept as it was: what the message says.
     state: model::MediaState,
-    /// Where its sound goes (ADR-0046).
+    /// Where its sound goes (ADR-0012).
     route: crate::audio::Route,
 }
 
@@ -296,7 +296,7 @@ struct Transition {
 impl Transition {
     /// Progress from 0.0 (old image) to 1.0 (new image) of this fade if it
     /// lasts `duration`: the deck's [`Transition::duration`], or a
-    /// screen's own fade time (ADR-0036), so a display with its own starts
+    /// screen's own fade time (ADR-0010), so a display with its own starts
     /// with the others and finishes at its own pace.
     fn amount_over(&self, now: Instant, duration: Duration) -> f32 {
         if duration.is_zero() {
@@ -316,9 +316,9 @@ struct Output {
     /// a new or resized window still waiting for its image.
     showing: Option<Content>,
     /// The fade into what it shows (each window has its own: one display
-    /// can be blacked out alone, ADR-0068).
+    /// can be blacked out alone, ADR-0014).
     transition: Option<Transition>,
-    /// How far each prop is faded on (ADR-0069).
+    /// How far each prop is faded on (ADR-0014).
     prop_fades: Vec<crate::props::PropFade>,
     /// True if the last frame drawn was part of a crossfade.
     animating: bool,
@@ -336,7 +336,7 @@ struct Output {
     stats: Option<FrameStats>,
     /// While it shows a slide with moving elements: which image, for which
     /// playing list (`Running::playing_serial`), and what draws them into
-    /// it (ADR-0037, ADR-0053).
+    /// it (ADR-0011).
     composer: Option<(ImageKey, u64, crate::gpu::Composer)>,
 }
 
@@ -369,13 +369,13 @@ struct Running {
     /// Created with the first window, since there may be none at startup.
     gpu: Option<Gpu>,
     outputs: Vec<Output>,
-    /// The props put on screen (ADR-0069), their images (by prop and
+    /// The props put on screen (ADR-0014), their images (by prop and
     /// output size: the version drawn, and the image), and the images
     /// being drawn.
     props: crate::props::Props,
     prop_images: HashMap<(i64, (u32, u32)), (u64, wgpu::TextureView)>,
     pending_props: HashSet<(i64, u64, (u32, u32))>,
-    /// The local database (ADR-0008), or `None` if it couldn't be opened
+    /// The local database (ADR-0004), or `None` if it couldn't be opened
     /// (then nothing is shown, and opening is retried at every check).
     database: Option<Database>,
     /// The display setup, as last read from the database.
@@ -387,7 +387,7 @@ struct Running {
     next_check: Instant,
     /// Displays as last sent to clients, to send only changes.
     displays: Vec<DisplayInfo>,
-    /// Displays added on trial and when the trial ends (ADR-0007).
+    /// Displays added on trial and when the trial ends (ADR-0003).
     trials: Vec<(String, Instant)>,
     /// The display that should have the red ring, if any.
     highlight: Option<String>,
@@ -399,7 +399,7 @@ struct Running {
     /// The presentation's slides in running order, shared with the drawing
     /// thread.
     slides: Arc<[Slide]>,
-    /// The size each slide is designed at: its deck's (ADR-0013).
+    /// The size each slide is designed at: its deck's (ADR-0005).
     slide_sizes: Vec<SlideSize>,
     /// The fade into each slide: its deck's fade time.
     fades: Vec<Duration>,
@@ -411,10 +411,10 @@ struct Running {
     /// Bumped whenever the set of output sizes changes, so the drawing
     /// thread can skip requests for sizes no longer needed.
     generation: u64,
-    /// The screens displays use (ADR-0035), each once.
+    /// The screens displays use (ADR-0010), each once.
     looks: Vec<Arc<model::Screen>>,
     /// Each display's screen as the operator sent it, and the changes
-    /// macros made to screens' classes (ADR-0070): `looks` are these with
+    /// macros made to screens' classes (ADR-0014): `looks` are these with
     /// the changes made.
     sent_screens: Vec<protocol::DisplayScreen>,
     class_changes: crate::classes::ClassChanges,
@@ -424,32 +424,32 @@ struct Running {
     /// Uploaded slide images.
     textures: HashMap<ImageKey, SlideImage>,
     /// The videos being played, one per moving piece of the slide on
-    /// screen, in its order (ADR-0037, ADR-0053).
+    /// screen, in its order (ADR-0011).
     playing: Vec<Playing>,
-    /// Each slide's sounds (ADR-0055), by presentation version and slide,
+    /// Each slide's sounds (ADR-0012), by presentation version and slide,
     /// as the drawing thread found them.
     sounds_of: HashMap<(u64, usize), Vec<prerender::FoundSound>>,
     /// The sounds playing: those of the slide on screen.
     sounds: Vec<Sound>,
     /// Every camera and display the playlist and screens use, kept open
-    /// (ADR-0078).
+    /// (ADR-0013).
     live_pool: HashMap<LivePicture, WarmLive>,
-    /// Settings → Audio → Audio Output's volume (ADR-0080): every sound is
+    /// Settings → Audio → Audio Output's volume (ADR-0012): every sound is
     /// multiplied by it, 1.0 (the most) by default.
     output_level: f64,
-    /// The live slide's volume set by a macro (ADR-0081), and which slide
+    /// The live slide's volume set by a macro (ADR-0014), and which slide
     /// it is for: back to 1.0 when another goes live.
     slide_level: f64,
     slide_level_for: Option<Content>,
-    /// The live sound inputs playing (ADR-0076), and each slide's.
+    /// The live sound inputs playing (ADR-0013), and each slide's.
     live_sounds: Vec<LiveSound>,
     live_sounds_of: HashMap<(u64, usize), Vec<prerender::FoundLiveSound>>,
     /// The connected displays, as last listed: what display capture
-    /// finds a display by (ADR-0076).
+    /// finds a display by (ADR-0013).
     connected: Vec<ConnectedDisplay>,
     /// For each moving piece of the slide on screen, in its order, which
     /// of `playing` draws it. Copies of one GIF share a player and its
-    /// texture (they show the same frames, ADR-0054); each video has its
+    /// texture (they show the same frames, ADR-0009); each video has its
     /// own (copies may be trimmed differently).
     piece_players: Vec<usize>,
     /// Changes whenever `playing` changes, so composers are made again.
@@ -462,14 +462,14 @@ struct Running {
     /// Set while a `VideoFrame` event is on its way: players' new pictures
     /// wake the window thread once, however many videos play.
     frames_pending: Arc<std::sync::atomic::AtomicBool>,
-    /// The sound device videos play through (ADR-0046).
+    /// The sound device videos play through (ADR-0012).
     audio: crate::audio::AudioOutput,
     /// Wakes the window thread when the video has a new picture.
     proxy: EventLoopProxy<UserEvent>,
     /// Images requested from the drawing thread and not yet received.
     pending: HashSet<ImageKey>,
     /// What every output shows, or is fading to (an output blacked out on
-    /// its own shows black instead, ADR-0068).
+    /// its own shows black instead, ADR-0014).
     shown: Content,
 
     /// Connected clients that completed the handshake, with their queues.
@@ -632,7 +632,7 @@ impl ApplicationHandler<UserEvent> for App {
             return;
         };
         match event {
-            // Closing the output is the operator's job (ADR-0005), so a
+            // Closing the output is the operator's job (ADR-0001), so a
             // window close request (or a stray key) is ignored.
             WindowEvent::CloseRequested => {}
             WindowEvent::Resized(size) => {
@@ -759,7 +759,7 @@ struct DisplaySummary {
     height: u32,
     refresh_hz: Option<u32>,
     primary: bool,
-    /// How display capture finds it (ADR-0079).
+    /// How display capture finds it (ADR-0013).
     capture: Option<protocol::CaptureSpot>,
 }
 
@@ -861,7 +861,7 @@ impl Running {
             ClientEvent::Gone { id } => {
                 if self.clients.remove(&id).is_some() {
                     // The output keeps showing: a crashed operator must not
-                    // take the projector down (ADR-0005).
+                    // take the projector down (ADR-0001).
                     tracing::info!("client disconnected; output keeps running");
                 }
                 Outcome::Continue
@@ -922,7 +922,7 @@ impl Running {
         Outcome::Continue
     }
 
-    /// Each display's screen changed (ADR-0035): every image is drawn
+    /// Each display's screen changed (ADR-0010): every image is drawn
     /// again, and each output cuts to its new look once it is ready.
     fn set_screens(&mut self, screens: Vec<protocol::DisplayScreen>) {
         self.sent_screens = screens;
@@ -930,7 +930,7 @@ impl Running {
     }
 
     /// Builds each display's look from its screen, with the changes macros
-    /// made to classes (ADR-0070), then draws every image again.
+    /// made to classes (ADR-0014), then draws every image again.
     fn build_looks(&mut self) {
         let old_looks = std::mem::take(&mut self.looks);
         let old_look_of = std::mem::take(&mut self.look_of);
@@ -953,7 +953,7 @@ impl Running {
         );
         // Only what changed is drawn again: with the same displays on the
         // same looks, a look whose screen is unchanged keeps its images
-        // (a timer's text changes every second, ADR-0082, and other
+        // (a timer's text changes every second, ADR-0014, and other
         // displays mustn't redraw for it). Otherwise everything is.
         let same_places = old_look_of == self.look_of && old_looks.len() == self.looks.len();
         let changed: Vec<usize> = (0..self.looks.len())
@@ -986,7 +986,7 @@ impl Running {
     }
 
     /// How far the running fade is on display `label`: at its screen's own
-    /// fade time if it has one (ADR-0036), else the deck's. 1.0 when no
+    /// fade time if it has one (ADR-0010), else the deck's. 1.0 when no
     /// fade is running.
     fn fade_amount(&self, output: &Output, now: Instant) -> f32 {
         let Some(transition) = output.transition else {
@@ -1047,7 +1047,7 @@ impl Running {
     /// Starts showing the output on a display for a trial period. Unless
     /// it's confirmed in time, `check_for_changes` removes it again, so a
     /// display that hides the operator's screen can't lock anyone out
-    /// (ADR-0007).
+    /// (ADR-0003).
     fn add_display_on_trial(&mut self, label: String) {
         if self.setup.screen_of(&label).is_some()
             || self.trials.iter().any(|(trial, _)| *trial == label)
@@ -1290,7 +1290,7 @@ impl Running {
             self.broadcast(Event::DisplaysChanged { displays: infos });
         }
         // Outputs opened, closed or resized, or a display to capture came
-        // or went (ADR-0078).
+        // or went (ADR-0013).
         self.refresh_live_pool();
     }
 
@@ -1353,7 +1353,7 @@ impl Running {
     }
 
     // ---------------------------------------------------------------------
-    // The ✕ failsafe (ADR-0007)
+    // The ✕ failsafe (ADR-0003)
     // ---------------------------------------------------------------------
 
     /// The mouse moved over an output window: show the pointer and the ✕
@@ -1473,7 +1473,7 @@ impl Running {
     // ---------------------------------------------------------------------
 
     /// What output `output` should show now: the live content, or black
-    /// if its display is blacked out on its own (ADR-0068).
+    /// if its display is blacked out on its own (ADR-0014).
     fn target_for(&self, output: &Output, target: Content) -> Content {
         if self.show.display_black(&output.label) {
             Content::Black
@@ -1496,7 +1496,7 @@ impl Running {
 
     fn slide_finished(&mut self, finished: prerender::Finished) {
         let request = finished.request;
-        // A prop's image (ADR-0069).
+        // A prop's image (ADR-0014).
         if let Some(prop) = request.prop {
             let size = (request.width, request.height);
             self.pending_props
@@ -1522,7 +1522,7 @@ impl Running {
             request.look,
         );
         // Drawn with a screen that has changed since (a timer's next
-        // second, ADR-0082): its newer drawing is on its way.
+        // second, ADR-0014): its newer drawing is on its way.
         if let Some(look) = request.look
             && self.looks.get(look).map(|screen| &**screen) != request.screen.as_deref()
         {
@@ -1660,7 +1660,7 @@ impl Running {
 
     /// The image of `content` for output `index`, if it's ready. For a slide
     /// with moving elements, the output's composer draws their current
-    /// pictures into it (ADR-0037, ADR-0053).
+    /// pictures into it (ADR-0011).
     fn output_image(&mut self, content: Content, index: usize) -> Option<wgpu::TextureView> {
         let gpu = self.gpu.as_ref()?;
         let Some(key) = self.key_of(content, &self.outputs[index]) else {
@@ -1712,14 +1712,14 @@ impl Running {
     }
 
     /// Plays the videos of the slide that should be on screen, one player
-    /// per moving piece, and stops any others (ADR-0037, ADR-0053). A video
+    /// per moving piece, and stops any others (ADR-0011). A video
     /// that was playing already carries on (motion backgrounds across
     /// slides), even from its old copy if it was converted meanwhile:
-    /// never a switch on screen (ADR-0040). Only its Loop, Trim and Volume
+    /// never a switch on screen (ADR-0011). Only its Loop, Trim and Volume
     /// settings follow the slide (Trim from its next loop).
     fn play_target_video(&mut self, target: Content) {
         // A slide's volume set by a macro lasts only while it is live
-        // (ADR-0081).
+        // (ADR-0014).
         if self.slide_level_for.is_some_and(|slide| slide != target) {
             self.slide_level = 1.0;
             self.slide_level_for = None;
@@ -1755,7 +1755,7 @@ impl Running {
                     .collect()
             });
             for ((_, shown), piece) in wanted.iter_mut().zip(pieces) {
-                // Cropped (ADR-0077), only part of its picture shows: the
+                // Cropped (ADR-0006), only part of its picture shows: the
                 // whole is made larger, so that part stays sharp.
                 let [left, top, right, bottom] = piece.crop;
                 let width = piece.rect[2] / (1.0 - left - right).max(0.01);
@@ -1830,7 +1830,7 @@ impl Running {
                     continue;
                 }
                 PieceSource::Live(live) => {
-                    // From the kept-open player (ADR-0078), at its size: the
+                    // From the kept-open player (ADR-0013), at its size: the
                     // GPU stretches it to its box.
                     let size = live
                         .picture
@@ -1909,7 +1909,7 @@ impl Running {
     }
 
     /// Plays the sounds of the slide that should be on screen and stops any
-    /// others (ADR-0055). A sound that was playing carries on when the next
+    /// others (ADR-0012). A sound that was playing carries on when the next
     /// slide has it too; its Loop, Trim and Volume follow the slide.
     fn play_target_sounds(&mut self, target: Content) {
         self.play_target_live_sounds(target);
@@ -1979,7 +1979,7 @@ impl Running {
         self.note_playing();
     }
 
-    /// Tells the sound device watcher whether anything plays (ADR-0047).
+    /// Tells the sound device watcher whether anything plays (ADR-0012).
     fn note_playing(&self) {
         self.audio.set_playing(
             self.playing.iter().any(|playing| playing.player.is_some())
@@ -1988,7 +1988,7 @@ impl Running {
         );
     }
 
-    /// Starts playing the animated GIF `image` (ADR-0054). Its bytes are
+    /// Starts playing the animated GIF `image` (ADR-0009). Its bytes are
     /// read from the database on its own thread, never the window's. Its
     /// new frames wake the window thread like videos' (`frames_pending`).
     fn start_gif(&self, image: model::ImageId) -> Option<crate::gif::GifPlayer> {
@@ -2054,7 +2054,7 @@ impl Running {
 
     /// Every camera and display the playlist (its enabled slides) and the
     /// screens use, each with the largest size it is shown at on the open
-    /// outputs (ADR-0078). None without outputs.
+    /// outputs (ADR-0013). None without outputs.
     fn wanted_live(&self) -> HashMap<LivePicture, (u32, u32)> {
         let mut wanted: HashMap<LivePicture, (u32, u32)> = HashMap::new();
         let sizes: Vec<(u32, u32)> = self
@@ -2081,7 +2081,7 @@ impl Running {
                     slide_render::Placement::fit(slide_size, width, height).scale
                 })
                 .fold(0.0, f32::max);
-            // The whole picture, so a cropped one stays sharp (ADR-0077).
+            // The whole picture, so a cropped one stays sharp (ADR-0006).
             let [_, _, width, height] = live.crop.whole(live.frame);
             let width = ((width as f32 * scale).round() as u32).clamp(2, 3840);
             let height = ((height as f32 * scale).round() as u32).clamp(2, 2160);
@@ -2106,7 +2106,7 @@ impl Running {
     }
 
     /// Keeps open every camera and display the playlist and screens use,
-    /// and closes the others (ADR-0078). One shown larger than it was
+    /// and closes the others (ADR-0013). One shown larger than it was
     /// opened for opens again at the new size; a live picture on screen
     /// then gets a texture of that size.
     fn refresh_live_pool(&mut self) {
@@ -2142,7 +2142,7 @@ impl Running {
     }
 
     /// Opens camera or display `picture`, its pictures made at `size`
-    /// (ADR-0073, ADR-0076), not shown yet (ADR-0078); `None` if the display
+    /// (ADR-0013), not shown yet (ADR-0013); `None` if the display
     /// isn't connected. Its pictures wake the window thread like videos'.
     fn start_live(
         &self,
@@ -2186,7 +2186,7 @@ impl Running {
     }
 
     /// Opens the sound input `device`, playing at `volume` (times Audio
-    /// Output's volume, ADR-0080) through Audio Output (ADR-0076).
+    /// Output's volume, ADR-0012) through Audio Output (ADR-0013).
     fn start_live_sound(&self, device: &str, volume: f64) -> Option<crate::live::LivePlayer> {
         let lost = self.proxy.clone();
         crate::live::LivePlayer::start(
@@ -2208,7 +2208,7 @@ impl Running {
     }
 
     /// Plays the live sound inputs of the slide on screen and stops any
-    /// others (ADR-0076). One that was playing carries on; its volume
+    /// others (ADR-0013). One that was playing carries on; its volume
     /// follows the slide.
     fn play_target_live_sounds(&mut self, target: Content) {
         let wanted = match target {
@@ -2251,7 +2251,7 @@ impl Running {
         self.live_sounds = sounds;
     }
 
-    /// Settings → Audio → Audio Output's volume (ADR-0080): every sound
+    /// Settings → Audio → Audio Output's volume (ADR-0012): every sound
     /// plays at `percent` of its own volume, at once.
     fn set_output_level(&mut self, percent: u32) {
         self.output_level = f64::from(percent.min(100)) / 100.0;
@@ -2259,7 +2259,7 @@ impl Running {
         self.apply_levels();
     }
 
-    /// A macro set the live slide's volume (ADR-0081): its sound plays at
+    /// A macro set the live slide's volume (ADR-0014): its sound plays at
     /// `percent` until another slide goes live.
     fn set_slide_level(&mut self, percent: u32) {
         self.slide_level = f64::from(percent.min(100)) / 100.0;
@@ -2269,7 +2269,7 @@ impl Running {
     }
 
     /// How much every sound is multiplied by now: Audio Output's volume
-    /// times the live slide's (ADR-0080, ADR-0081).
+    /// times the live slide's (ADR-0012, ADR-0014).
     fn level(&self) -> f64 {
         self.output_level * self.slide_level
     }
@@ -2294,7 +2294,7 @@ impl Running {
         }
     }
 
-    /// Settings → Audio → Audio Output (ADR-0046): videos play their sound
+    /// Settings → Audio → Audio Output (ADR-0012): videos play their sound
     /// through `device` (`None`: the default output), playing ones at once.
     fn set_audio_output(&mut self, device: Option<String>) {
         tracing::info!(?device, "sound device chosen");
@@ -2336,7 +2336,7 @@ impl Running {
             playing.player = player;
             playing.route = route;
         }
-        // Live sound inputs open again with the new sound sink (ADR-0076).
+        // Live sound inputs open again with the new sound sink (ADR-0013).
         for index in 0..self.live_sounds.len() {
             let sound = &self.live_sounds[index];
             if !force && sound.route == route {
@@ -2349,7 +2349,7 @@ impl Running {
             sound.player = player;
             sound.route = route;
         }
-        // Sounds on slides move too (ADR-0055).
+        // Sounds on slides move too (ADR-0012).
         for index in 0..self.sounds.len() {
             let sound = &self.sounds[index];
             if !force && sound.route == route {
@@ -2376,7 +2376,7 @@ impl Running {
         }
     }
 
-    /// Player `id` can't play its video (ADR-0039): it stops, and a message
+    /// Player `id` can't play its video (ADR-0011): it stops, and a message
     /// shows in its place, saying why as far as is known.
     fn video_failed(&mut self, id: u64) {
         if let Some(playing) = self.playing.iter_mut().find(|playing| playing.id == id) {
@@ -2431,7 +2431,7 @@ impl Running {
     }
 
     /// Shows or hides the frame-time overlay on every output (Settings →
-    /// Debug, ADR-0040).
+    /// Debug, ADR-0011).
     fn set_debug_overlay(&mut self, on: bool) {
         if on {
             self.label_renderer.get_or_insert_with(SlideRenderer::new);
@@ -2448,7 +2448,7 @@ impl Running {
         }
     }
 
-    /// A video's file changed (it finished converting, ADR-0039): every
+    /// A video's file changed (it finished converting, ADR-0011): every
     /// image is drawn again, so slides showing it use the new file, and the
     /// video starts again from it.
     fn media_changed(&mut self, media: &model::MediaId) {
@@ -2465,7 +2465,7 @@ impl Running {
 
     /// Playing videos have new pictures: copies each to the GPU once, then
     /// draws every output showing them once (however many videos moved),
-    /// and asks those windows to redraw (ADR-0053).
+    /// and asks those windows to redraw (ADR-0011).
     fn video_frame(&mut self) {
         self.frames_pending
             .store(false, std::sync::atomic::Ordering::Release);
@@ -2525,7 +2525,7 @@ impl Running {
     fn update(&mut self, now: Instant) {
         let target = self.target_content();
         // What each output should show (one blacked out on its own shows
-        // black, ADR-0068).
+        // black, ADR-0014).
         let wanted: Vec<Content> = self
             .outputs
             .iter()
@@ -2618,7 +2618,7 @@ impl Running {
         self.update_props(now);
     }
 
-    /// Props on screen (ADR-0069): each output fades each prop on or off
+    /// Props on screen (ADR-0014): each output fades each prop on or off
     /// as it should show there (not while that display is black), once its
     /// image is drawn at the output's size.
     fn update_props(&mut self, now: Instant) {
@@ -2760,7 +2760,7 @@ impl Running {
             }
         }
 
-        // Props over the picture, at how far each has faded (ADR-0069).
+        // Props over the picture, at how far each has faded (ADR-0014).
         let size = output.surface.size();
         let mut props = Vec::new();
         let mut props_fading = false;
@@ -2846,7 +2846,7 @@ impl Running {
 /// `macos::cover_display`. That is plain text, not a doc link, because the
 /// `macos` module only exists in macOS builds and the docs are also built
 /// on Linux.
-/// Where a live input's picture comes from (ADR-0076): `None` for a sound
+/// Where a live input's picture comes from (ADR-0013): `None` for a sound
 /// input, or before a source is chosen.
 fn live_picture(live: &model::LiveInputBox) -> Option<LivePicture> {
     let source = live.source.as_ref()?;
@@ -2860,7 +2860,7 @@ fn live_picture(live: &model::LiveInputBox) -> Option<LivePicture> {
     }
 }
 
-/// How the system's capture source finds `display` (ADR-0076). Must be
+/// How the system's capture source finds `display` (ADR-0013). Must be
 /// called on the main thread (macOS reads its screen list there).
 fn screen_of(display: &ConnectedDisplay, pointer: bool) -> Option<crate::live::Screen> {
     let geometry = display.geometry();
@@ -2926,7 +2926,7 @@ fn keep_display_awake() -> mpsc::Sender<()> {
     stop
 }
 
-/// A video's message (ADR-0039, ADR-0041), drawn at the video's size:
+/// A video's message (ADR-0011), drawn at the video's size:
 /// light text, centered, on gray (so the video's shape shows on black).
 fn video_message(
     renderer: &mut SlideRenderer,

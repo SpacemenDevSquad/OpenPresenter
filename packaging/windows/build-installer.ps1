@@ -1,4 +1,4 @@
-# Builds OpenPresenter-<version>-Windows-Setup.exe in dist\ (ADR-0084):
+# Builds OpenPresenter-<version>-Windows-Setup.exe in dist\ (ADR-0017):
 # both programs, the fonts and the GStreamer they use, in an Inno Setup
 # installer.
 #
@@ -9,7 +9,7 @@
 param([Parameter(Mandatory = $true)][string]$Version)
 $ErrorActionPreference = "Stop"
 
-# The app reports this version (ADR-0093): 1.2.3, or 1.2.3-beta.1 for a
+# The app reports this version (ADR-0017): 1.2.3, or 1.2.3-beta.1 for a
 # pre-release (dots between the parts, so beta.10 sorts after beta.9).
 if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$') {
     throw "`"$Version`" isn't a version like 1.2.3 or 1.2.3-beta.1"
@@ -32,7 +32,7 @@ New-Item -ItemType Directory -Force -Path "$stage\bin" | Out-Null
 Copy-Item "target\release\openpresenter.exe", "target\release\openpresenter-output.exe" "$stage\bin"
 Copy-Item "crates\slide-render\fonts" "$stage\bin\fonts" -Recurse
 Copy-Item "LICENSE" "$stage\LICENSE"
-# Its own files' icons (ADR-0095), which the installer registers.
+# Its own files' icons (ADR-0019), which the installer registers.
 New-Item -ItemType Directory -Force -Path "$stage\icons" | Out-Null
 Copy-Item "packaging\file-icons\*.ico" "$stage\icons"
 

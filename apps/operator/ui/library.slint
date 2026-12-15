@@ -1,7 +1,7 @@
 // The sidebar on the left of the Show tab. It expands and collapses, and
 // has three tabs:
 //
-//   Library   search, category filter and the deck list (ADR-0008). A click
+//   Library   search, category filter and the deck list (ADR-0004). A click
 //             on a deck opens it (in the Show grid, and for editing in the
 //             Edit tab). Right-click offers Add to Presentation, Rename,
 //             Change Category and Delete.
@@ -9,7 +9,7 @@
 //             click scrolls the grid to it (the live slide doesn't change);
 //             + adds a deck or a divider after the selected one.
 //   Reflow    every slide's text, to fix words without changing how
-//             anything looks (ADR-0059).
+//             anything looks (ADR-0006).
 
 import { Commands } from "commands.slint";
 import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
@@ -30,7 +30,7 @@ export struct PlaylistRow {
     color: color,
 }
 
-// One row of the Reflow tab (ADR-0059): a deck's title (`heading` set), or
+// One row of the Reflow tab (ADR-0006): a deck's title (`heading` set), or
 // one text box of a slide (`element` -1 for a slide without text).
 export struct ReflowRow {
     heading: string,
@@ -142,7 +142,7 @@ component ReflowField inherits Rectangle {
                     border-color: Theme.accent-violet;
                     FocusScope {
                         capture-key-pressed(event) => {
-                            // The command keys (Settings → Hotkeys, ADR-0075).
+                            // The command keys (Settings → Hotkeys, ADR-0015).
                             if (Commands.pressed("undo")) {
                                 root.undo();
                                 return accept;
@@ -212,7 +212,7 @@ export component LibrarySidebar inherits Rectangle {
     callback library-new-deck();
     callback rename-deck(int);
     callback duplicate-deck(int);
-    // Export…: save the deck as a .opd file (ADR-0020).
+    // Export…: save the deck as a .opd file (ADR-0004).
     callback export-deck(int);
     callback change-category(int);
     callback delete-deck(int);
@@ -238,7 +238,7 @@ export component LibrarySidebar inherits Rectangle {
     // 0 Library, 1 Playlist, 2 Reflow.
     in-out property <int> tab: 0;
 
-    // The Reflow tab (ADR-0059).
+    // The Reflow tab (ADR-0006).
     in property <[ReflowRow]> reflow-rows;
     in-out property <int> reflow-focus: -1;
     in property <int> reflow-focus-offset;

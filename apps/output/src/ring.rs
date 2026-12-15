@@ -1,4 +1,4 @@
-//! The red ring that shows which display is being chosen (ADR-0007).
+//! The red ring that shows which display is being chosen (ADR-0003).
 //!
 //! While the operator's "Add display" list hovers over a display, the
 //! output engine draws a red ring along that display's edges: four thin,

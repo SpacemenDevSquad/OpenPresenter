@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- The macOS app's description (ADR-0084). build-app.sh fills in
+<!-- The macOS app's description (ADR-0017). build-app.sh fills in
      @VERSION@ (1.2.3) and @BUILD@ (the full version, such as 1.2.3-beta.1). -->
 <plist version="1.0">
 <dict>
@@ -30,7 +30,7 @@
     <string>NSApplication</string>
     <key>NSHumanReadableCopyright</key>
     <string>OpenPresenter is free software under the GNU GPL, version 3.</string>
-    <!-- OpenPresenter's own files (ADR-0095): their kinds, icons (in
+    <!-- OpenPresenter's own files (ADR-0019): their kinds, icons (in
          Resources, from packaging/file-icons), and OpenPresenter as the
          app that opens them. Playlists and decks are opened and saved;
          bundles and libraries are only read. -->
@@ -184,7 +184,7 @@
             </dict>
         </dict>
     </array>
-    <!-- Live Input (ADR-0073, ADR-0076, ADR-0079). Display capture asks for
+    <!-- Live Input (ADR-0013). Display capture asks for
          Screen Recording on its own; it has no text of its own here. -->
     <key>NSCameraUsageDescription</key>
     <string>OpenPresenter shows cameras and capture cards on slides.</string>

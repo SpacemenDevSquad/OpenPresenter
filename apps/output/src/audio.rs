@@ -1,5 +1,5 @@
 //! The sound device videos play through (Settings → Audio → Audio Output,
-//! ADR-0046).
+//! ADR-0012).
 //!
 //! Finding devices takes GStreamer 40 to 150 ms, too long for the window
 //! thread. So while a device is chosen, a small thread keeps the list of
@@ -225,7 +225,7 @@ fn silent_sink() -> Option<gst::Element> {
 
 /// A device's id, the same on every run: its system's own id where
 /// GStreamer gives one (macOS `unique-id`, and `avf.unique_id` for
-/// cameras, ADR-0073; Windows `device.id`, PipeWire
+/// cameras, ADR-0013; Windows `device.id`, PipeWire
 /// and PulseAudio node and device names), else its name.
 ///
 /// Must match `media::audio_devices` in the operator, which lists the

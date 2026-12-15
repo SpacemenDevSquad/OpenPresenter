@@ -1,5 +1,5 @@
-//! The Overlays tab: props (ADR-0024), themes (ADR-0025) and screens
-//! (ADR-0034), each made as one slide and kept in the library database,
+//! The Overlays tab: props (ADR-0010), themes (ADR-0010) and screens
+//! (ADR-0010), each made as one slide and kept in the library database,
 //! edited with the slide editor.
 //!
 //! The Overlays tab uses the same editor as the Edit tab (`editor`
@@ -341,18 +341,18 @@ impl Controller {
     }
 
     /// True while a theme is being edited (its text boxes have the Config
-    /// section, ADR-0026).
+    /// section, ADR-0010).
     pub(super) fn editing_theme(&self) -> bool {
         self.design_kind() == Some(DesignKind::Theme) && self.current_design().is_some()
     }
 
     /// True while a screen is being edited (its elements have the Config
-    /// section's text source and class, ADR-0035).
+    /// section's text source and class, ADR-0010).
     pub(super) fn editing_screen(&self) -> bool {
         self.design_kind() == Some(DesignKind::Screen) && self.current_design().is_some()
     }
 
-    /// The SCREEN section's Override fade time checkbox (ADR-0036): on, the
+    /// The SCREEN section's Override fade time checkbox (ADR-0010): on, the
     /// screen starts with the default fade time from Settings → Deck.
     pub fn set_design_fade_override(&mut self, on: bool) {
         let fade_ms = on.then(|| self.deck_defaults().fade_ms);
@@ -385,7 +385,7 @@ impl Controller {
 
     /// The fade time the field shows: a screen's override (`None` when it
     /// has none), or a prop's fade on and off (its default if not set,
-    /// ADR-0069).
+    /// ADR-0014).
     fn current_fade_ms(&self) -> Option<u32> {
         let prop = self.design_kind() == Some(DesignKind::Prop);
         let design = self.current_design()?;
@@ -411,7 +411,7 @@ impl Controller {
         self.show_current_design();
     }
 
-    /// The SCREEN section's Hide slide checkbox (ADR-0035).
+    /// The SCREEN section's Hide slide checkbox (ADR-0010).
     pub fn set_design_hide_slide(&mut self, on: bool) {
         let Some(design) = self.current_design_mut() else {
             return;
@@ -425,7 +425,7 @@ impl Controller {
     }
 
     /// A row of the screen's list of kinds to hide was ticked or unticked
-    /// (ADR-0072): 0 "Select All" (every kind), then text boxes, shapes,
+    /// (ADR-0010): 0 "Select All" (every kind), then text boxes, shapes,
     /// images and videos.
     pub fn set_design_hidden_kind(&mut self, row: usize, on: bool) {
         let Some(design) = self.current_design_mut() else {
@@ -578,7 +578,7 @@ impl Controller {
             self.designs.model.set_row_data(index, data);
         }
         self.request_design_thumbnail(index, &design);
-        // Displays using this screen show the change (ADR-0035).
+        // Displays using this screen show the change (ADR-0010).
         if kind == DesignKind::Screen {
             self.send_screens();
         }

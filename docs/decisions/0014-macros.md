@@ -1,0 +1,45 @@
+# 0014 — Macros
+
+- **Status:** Accepted
+
+## Decision
+
+People build their own shortcuts by snapping blocks together, as in Scratch, on the **Macros tab**. A macro has a name and a symbol, and can be pinned to the Show tab or given a hotkey (0015). Macros are in the library database, and aren't exported yet.
+
+**The canvas** (`controller/macros/canvas.rs`, tested without a window) keeps blocks in stacks. Dragging a block takes everything under it. Blocks snap within 32 units; hat blocks start a stack; dropping on the palette deletes. The view never pans away from the blocks. Each macro has its own undo.
+
+**Blocks:**
+
+| Category | What they do |
+|---|---|
+| Events | When this macro runs; end, start, or start and wait for a macro |
+| Slides | Forward or back by slides or decks; the display variable |
+| Props | Props on and off; black and clear, on one display or all |
+| Screens | Change a display's screen; change or hide elements by class |
+| Audio | Output, monitoring or this slide's volume |
+| Timers | Count down for a length or until a time, past zero if wanted; pause, resume, add; "when it ends" |
+| Logic | Wait, repeat, if, if … else, "is" and "is not" |
+
+**Running** (`controller/macros/run.rs`) is in the operator, with the same commands a remote could send.
+
+- Every stack under "When this macro runs" runs at once. A clicked macro stays lit until done and can't be started twice; one started by a block is a run of its own, at most 32 at a time.
+- A run uses the macro as it was when started.
+- A prop is read from the library when its block runs, so the latest edit shows.
+- "is" says what it checks from its two sides: a prop on a display is "is currently overlaying", a display and a screen "is set to". The output engine reports which props are on screen, so conditions follow what is really there. An empty side never holds.
+- Macros, props and screens are referred to by id, so renaming breaks nothing.
+
+**Timers** belong to their macro and count in the operator by the computer's clock. They show on a screen through a class ("set class X text boxes to…"). Only the screens that change are redrawn, once a second.
+
+**Temporary changes:** class changes last until restart, and "this slide's volume" until another slide goes live. Screen choices and device volumes are saved, like the same settings.
+
+## Why not
+
+- **Running macros in the output engine:** every step would need a message of its own.
+- **One countdown block guessing length or time of day:** "1:00" is both.
+- **Tracking props in the operator:** wrong after an output restart.
+- **`jiff` for timers:** maintained, but new; `chrono` was already in the build through Slint. Its "unmaintained" advisory is allowed in `deny.toml` until Slint drops it.
+
+## Watch out
+
+- If the operator closes, macros and timers stop.
+- The operator's preview shows neither props nor changes made by class.

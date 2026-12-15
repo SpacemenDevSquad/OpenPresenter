@@ -1,7 +1,7 @@
-//! Sounds stored like pictures (ADR-0056).
+//! Sounds stored like pictures (ADR-0012).
 //!
 //! A sound's file stays in the media folder (it is converted there like a
-//! video, ADR-0055), but it is kept only while something uses it, as
+//! video, ADR-0012), but it is kept only while something uses it, as
 //! pictures are: the open playlist and what the operator has open, or a
 //! library deck, prop, theme or screen. Otherwise it is deleted with the
 //! pictures nothing uses. It travels inside `.opp`, `.opd` and `.oplib`
@@ -86,7 +86,7 @@ impl Controller {
         }
     }
 
-    /// Deletes the sounds nothing uses (ADR-0056), with the pictures: those
+    /// Deletes the sounds nothing uses (ADR-0012), with the pictures: those
     /// no library deck, prop, theme or screen uses, and that the operator
     /// doesn't have open, isn't converting and isn't playing on screen.
     pub(super) fn clean_up_sounds(&self) {

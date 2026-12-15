@@ -18,14 +18,14 @@ use std::time::{Duration, Instant};
 pub struct Request {
     /// The presentation's slides, shared (cheap to clone).
     pub slides: Arc<[Slide]>,
-    /// The size the slides are designed at (ADR-0009).
+    /// The size the slides are designed at (ADR-0005).
     pub slide_size: SlideSize,
     /// Changes whenever a new presentation is loaded, so images of an old
     /// presentation can be recognized and thrown away.
     pub presentation_version: u64,
     /// Which slide.
     pub slide_index: usize,
-    /// The screen of the displays it is for (ADR-0035): what they show is
+    /// The screen of the displays it is for (ADR-0010): what they show is
     /// built from the slide with [`model::Design::screen_view`]. `None`
     /// for the default look.
     pub screen: Option<Arc<model::Screen>>,
@@ -38,7 +38,7 @@ pub struct Request {
     /// Changes whenever the output size changes, so results drawn for an
     /// old size can be recognized and thrown away.
     pub generation: u64,
-    /// A prop to lay over the outputs (ADR-0069): its id. The slide
+    /// A prop to lay over the outputs (ADR-0014): its id. The slide
     /// (`slides[slide_index]`) is then the prop's, drawn on a see-through
     /// background, and `presentation_version` is the prop's version.
     pub prop: Option<i64>,
@@ -53,14 +53,14 @@ pub struct Finished {
     pub result: Result<Drawn, slide_render::RenderError>,
     /// How long drawing took (for logging).
     pub elapsed: Duration,
-    /// The slide's sounds (ADR-0055), which play while it is live.
+    /// The slide's sounds (ADR-0012), which play while it is live.
     pub sounds: Vec<FoundSound>,
-    /// The slide's live sound inputs (ADR-0076), which play while it is
+    /// The slide's live sound inputs (ADR-0013), which play while it is
     /// live.
     pub live_sounds: Vec<FoundLiveSound>,
 }
 
-/// A live sound input on a slide (ADR-0076).
+/// A live sound input on a slide (ADR-0013).
 #[derive(Debug, Clone, PartialEq)]
 pub struct FoundLiveSound {
     /// The sound input's id.
@@ -85,10 +85,10 @@ pub struct FoundSound {
 pub enum Drawn {
     /// One image.
     Plain(RenderedSlide),
-    /// A slide with moving elements (ADR-0037, ADR-0053): still images and
+    /// A slide with moving elements (ADR-0011): still images and
     /// the moving elements between them, with what the database says about
     /// each video, in the order of [`MovingLayers::moving`] (a message
-    /// shows instead of a video that is missing or can't play, ADR-0041).
+    /// shows instead of a video that is missing or can't play, ADR-0011).
     Moving {
         /// What to draw, bottom to top.
         layers: Box<MovingLayers>,
@@ -121,7 +121,7 @@ impl Prerenderer {
                 renderer.set_image_source(database_images());
                 let video_file = database_media();
                 let image_info = database_image_info();
-                // Videos move, and so do animated GIFs (ADR-0054): GIFs
+                // Videos move, and so do animated GIFs (ADR-0009): GIFs
                 // are only kept as GIFs when they have several frames.
                 let gif_size = |element: &model::Element| match element {
                     model::Element::Image(image) => image_info(&image.image)
@@ -137,7 +137,7 @@ impl Prerenderer {
                         continue;
                     };
                     let started = Instant::now();
-                    // A prop (ADR-0069): drawn alone, see-through, to lay
+                    // A prop (ADR-0014): drawn alone, see-through, to lay
                     // over the outputs; it has no moving parts or sounds.
                     if request.prop.is_some() {
                         let result = renderer
@@ -164,12 +164,12 @@ impl Prerenderer {
                     let (size, width, height) = (request.slide_size, request.width, request.height);
                     // A slide with videos is always drawn as layers, so
                     // each video (or its message, if it can't play) goes
-                    // between them (ADR-0041, ADR-0053).
+                    // between them (ADR-0011).
                     let result = renderer
                         .render_moving(shown, size, width, height, |element| {
                             match element {
                                 model::Element::Video(_) => true,
-                                // A camera or display (ADR-0076); a sound
+                                // A camera or display (ADR-0013); a sound
                                 // input has no picture.
                                 model::Element::LiveInput(live) => live.is_picture(),
                                 _ => gif_size(element).is_some(),
@@ -201,7 +201,7 @@ impl Prerenderer {
                                 .map(Drawn::Plain),
                         });
                     // The slide's own sounds, whatever look it is shown in;
-                    // hidden ones (ADR-0063) don't play.
+                    // hidden ones (ADR-0005) don't play.
                     let sounds = slide
                         .elements
                         .iter()
@@ -257,7 +257,7 @@ impl Prerenderer {
     }
 }
 
-/// Pictures for a renderer, read from the shared database (ADR-0023). The
+/// Pictures for a renderer, read from the shared database (ADR-0009). The
 /// thread opens its own connection; a picture that can't be read is left
 /// off the slide (and logged by the renderer).
 fn database_images() -> Box<dyn slide_render::ImageSource> {
@@ -280,9 +280,9 @@ pub enum FoundPiece {
     /// A video, with what the database says about it (`None` if it isn't
     /// recorded).
     Video(Option<FoundVideo>),
-    /// A camera's live picture (ADR-0073): nothing to look up.
+    /// A camera's live picture (ADR-0013): nothing to look up.
     Live,
-    /// An animated GIF (ADR-0054): which picture, and its size.
+    /// An animated GIF (ADR-0009): which picture, and its size.
     Gif {
         /// The picture.
         image: model::ImageId,
@@ -291,7 +291,7 @@ pub enum FoundPiece {
     },
 }
 
-/// A picture's kind and size, read from the database (ADR-0054). The
+/// A picture's kind and size, read from the database (ADR-0009). The
 /// thread opens its own connection.
 fn database_image_info() -> impl Fn(&model::ImageId) -> Option<(model::ImageKind, u32, u32)> {
     let database = database::default_path()
@@ -311,8 +311,8 @@ pub struct FoundVideo {
     pub state: model::MediaState,
 }
 
-/// Where a video's file is in the media folder (ADR-0037), if it is there,
-/// with its size and state (ADR-0039), if it is recorded and the file is there. The thread opens its own
+/// Where a video's file is in the media folder (ADR-0011), if it is there,
+/// with its size and state (ADR-0011), if it is recorded and the file is there. The thread opens its own
 /// connection.
 fn database_media() -> impl Fn(&model::MediaId) -> Option<FoundVideo> {
     let database = database::default_path()

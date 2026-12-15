@@ -16,7 +16,7 @@ export struct SlideData {
     label-color: color,
     // The label's text on a section's first slide, otherwise "".
     label: string,
-    // Disabled (ADR-0019): dimmed, with a crossed-out eye; never goes live.
+    // Disabled (ADR-0005): dimmed, with a crossed-out eye; never goes live.
     disabled: bool,
 }
 
@@ -118,9 +118,9 @@ export component SlideCard inherits Rectangle {
     callback drag-moved(length, length);
     callback drag-ended(bool);
     // The pointer passed over it (also a move the app sends where a file
-    // was dropped, to find the slide under it, ADR-0057).
+    // was dropped, to find the slide under it, ADR-0006).
     callback pointed();
-    // Files hovering over the window would be dropped into it (ADR-0057).
+    // Files hovering over the window would be dropped into it (ADR-0006).
     in property <bool> drop-target;
     // Drawn faded while it is being dragged.
     in property <bool> dragged;
@@ -149,7 +149,7 @@ export component SlideCard inherits Rectangle {
         vertical-alignment: center;
         width: parent.width - 12px;
     }
-    // The section strip (operator window only, ADR-0015).
+    // The section strip (operator window only, ADR-0005).
     property <length> strip-height: root.slide.has-label ? 16px : 0px;
     if root.slide.has-label: Rectangle {
         x: 0;
@@ -175,7 +175,7 @@ export component SlideCard inherits Rectangle {
         color: Theme.muted-text;
         font-size: 10px;
     }
-    // Where hovering files would be dropped: tinted (ADR-0057).
+    // Where hovering files would be dropped: tinted (ADR-0006).
     if root.drop-target: Rectangle {
         background: Theme.accent-soft;
         border-radius: 5px;

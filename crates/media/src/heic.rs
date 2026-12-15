@@ -1,5 +1,5 @@
 //! HEIC/HEIF pictures (iPhone photos), read with the computer's own decoder
-//! (the owner's choice, ADR-0023): no codec is bundled.
+//! (the owner's choice, ADR-0009): no codec is bundled.
 //!
 //! - **macOS** has one built in; its `sips` tool turns the picture into a
 //!   PNG, which is then converted like any other picture.

@@ -1,7 +1,7 @@
 //! Command-line parsing.
 //!
 //! The output engine is normally started by the operator, with no options,
-//! and controlled over the protocol (ADR-0005). The few options left are for
+//! and controlled over the protocol (ADR-0001). The few options left are for
 //! troubleshooting. Parsed by hand: a parser crate would add compile time
 //! for no real gain (see ADR-0002).
 
@@ -114,7 +114,7 @@ mod tests {
 
     #[test]
     fn old_phase_2_options_are_refused() {
-        // Slides and displays now come from the operator (ADR-0005).
+        // Slides and displays now come from the operator (ADR-0001).
         assert_eq!(
             parse_strs(&["decks.txt"]),
             Err(CliError::Unknown("decks.txt".into()))

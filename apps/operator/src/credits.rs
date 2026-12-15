@@ -1,6 +1,6 @@
 //! Settings → Credits: the main libraries, components and fonts
 //! OpenPresenter is built with, what each does, its license and a link
-//! to its home page (ADR-0083).
+//! to its home page (ADR-0016).
 //!
 //! Only what OpenPresenter uses directly is listed. Licenses are as each
 //! project states them (Cargo's metadata for Rust crates). Keep this list

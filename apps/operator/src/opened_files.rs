@@ -1,4 +1,4 @@
-//! Files opened from the system (ADR-0095): double-clicked or dropped on the
+//! Files opened from the system (ADR-0019): double-clicked or dropped on the
 //! Dock icon (macOS, through `macos.rs`), handed over by a second copy of
 //! OpenPresenter (`instance.rs`), or named when starting it. They wait here
 //! until the controller exists, then open as if dropped on the window.

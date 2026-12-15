@@ -2,7 +2,7 @@
 //!
 //! Reads and writes OpenPresenter's own file type: one self-contained file
 //! per presentation, as small as possible, so it is easy to send to other
-//! people. The format is described in ADR-0006:
+//! people. The format is described in ADR-0004:
 //!
 //! ```text
 //! "OPENPRES" | format version u16 | section count u16 | section table | section bytes
@@ -12,37 +12,37 @@
 //! `postcard` and compressed with Brotli at its highest quality. Pictures
 //! and sounds travel in sections of their own, stored as they are.
 //!
-//! Format 1 is OpenPresenter 1.0's (ADR-0091). Files from the pre-release
+//! Format 1 is OpenPresenter 1.0's (ADR-0004). Files from the pre-release
 //! versions aren't read. From 1.0 on, a file saved by any released version
 //! keeps opening: a new format version comes with code that reads the
 //! older ones.
 //!
-//! Library files (`.oplib`, ADR-0008) use the same container with their own
+//! Library files (`.oplib`, ADR-0004) use the same container with their own
 //! magic, `OPENPLIB`, and a [`model::Library`] as the data. They also carry
-//! (ADR-0050) the videos their decks use: a list of them
+//! (ADR-0004) the videos their decks use: a list of them
 //! ([`PackedVideo`]), then each video file's bytes as they are, in a
 //! section of its own. Those are written and read a piece at a time
 //! ([`save_library`], [`LibraryFile::copy_video`]), so a library with
 //! gigabytes of video never has to fit in memory.
 //!
 //! Sounds travel inside `.opp`, `.opd` and `.oplib` files as pictures do
-//! (ADR-0056): each with its record and bytes, in one section. Videos never
+//! (ADR-0012): each with its record and bytes, in one section. Videos never
 //! do: they go in bundles and libraries only.
 //!
-//! Playlist bundles (`.opb`, ADR-0052) are a presentation with its pictures
+//! Playlist bundles (`.opb`, ADR-0004) are a presentation with its pictures
 //! and videos, packed like a library (magic `OPENPBND`), to take a whole
 //! playlist to another computer. They are only read, never saved to.
 //!
-//! Deck files (`.opd`, ADR-0020) hold one library deck to share: magic
+//! Deck files (`.opd`, ADR-0004) hold one library deck to share: magic
 //! `OPENPDCK`, a [`model::LibraryDeck`] as the data.
 //!
-//! (Text imports are in the `import-text` crate, ADR-0022.)
+//! (Text imports are in the `import-text` crate, ADR-0007.)
 //!
 //! ## Boundaries
 //!
 //! - Converts between files and `model` types. No UI, no rendering.
 //! - Used by the operator only. The output engine never opens files
-//!   (ADR-0005).
+//!   (ADR-0001).
 
 use model::{
     ImageId, Item, Library, LibraryDeck, Presentation, SlideSize, StoredImage, StoredMedia,
@@ -62,32 +62,32 @@ pub const FORMAT_VERSION: u16 = 1;
 /// File extension of library files, without the dot.
 pub const LIBRARY_EXTENSION: &str = "oplib";
 
-/// File extension of deck files (one library deck, ADR-0020), without the
+/// File extension of deck files (one library deck, ADR-0004), without the
 /// dot.
 pub const DECK_EXTENSION: &str = "opd";
 
 /// First bytes of every `.opp` file.
 const MAGIC: &[u8; 8] = b"OPENPRES";
 
-/// First bytes of every `.oplib` file (ADR-0008).
+/// First bytes of every `.oplib` file (ADR-0004).
 const LIBRARY_MAGIC: &[u8; 8] = b"OPENPLIB";
 
-/// File extension of playlist bundles (ADR-0052), without the dot.
+/// File extension of playlist bundles (ADR-0004), without the dot.
 pub const BUNDLE_EXTENSION: &str = "opb";
 
-/// First bytes of every `.opb` bundle (ADR-0052).
+/// First bytes of every `.opb` bundle (ADR-0004).
 const BUNDLE_MAGIC: &[u8; 8] = b"OPENPBND";
 
-/// First bytes of every `.opd` file (ADR-0020).
+/// First bytes of every `.opd` file (ADR-0004).
 const DECK_MAGIC: &[u8; 8] = b"OPENPDCK";
 
 /// Size of the fixed header before the section table.
 const HEADER_SIZE: usize = 12;
 
-/// Section kind: the pictures the data uses (ADR-0023).
+/// Section kind: the pictures the data uses (ADR-0009).
 const KIND_IMAGES: u16 = 2;
 
-/// Section kind: the list of videos packed in the file (ADR-0050), in the
+/// Section kind: the list of videos packed in the file (ADR-0004), in the
 /// order of their [`KIND_VIDEO`] sections.
 const KIND_VIDEOS: u16 = 3;
 
@@ -95,7 +95,7 @@ const KIND_VIDEOS: u16 = 3;
 /// compressed already).
 const KIND_VIDEO: u16 = 4;
 
-/// Section kind: the sounds the data uses (ADR-0056), with their bytes,
+/// Section kind: the sounds the data uses (ADR-0012), with their bytes,
 /// stored as they are (AAC is compressed already). Sounds travel inside
 /// files like pictures; videos only in bundles and libraries.
 const KIND_SOUNDS: u16 = 5;
@@ -198,7 +198,7 @@ pub fn load(path: &Path) -> Result<(Presentation, Vec<StoredImage>, Vec<PackedSo
 }
 
 /// Encodes a whole library and its pictures as the bytes of a `.oplib`
-/// file (ADR-0008).
+/// file (ADR-0004).
 pub fn encode_library(
     library: &Library,
     images: &[StoredImage],
@@ -214,7 +214,7 @@ pub fn decode_library(
     decode_container(LIBRARY_MAGIC, bytes, FileError::NotALibrary)
 }
 
-/// A sound packed in a file (ADR-0056): what the database records about it,
+/// A sound packed in a file (ADR-0012): what the database records about it,
 /// and the file's bytes (small: AAC).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackedSound {
@@ -224,18 +224,18 @@ pub struct PackedSound {
     pub bytes: Vec<u8>,
 }
 
-/// A video packed in a library file (ADR-0050): what the database records
+/// A video packed in a library file (ADR-0004): what the database records
 /// about it, and its poster.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackedVideo {
     /// Its record; `file` is its name in the media folder it came from.
     pub media: StoredMedia,
-    /// Its poster (ADR-0044), if it had one.
+    /// Its poster (ADR-0011), if it had one.
     pub poster: Option<StoredImage>,
 }
 
 /// Exports a library to a `.oplib` file with its pictures and the videos
-/// its decks use (ADR-0050): each video with the file it is copied from.
+/// its decks use (ADR-0004): each video with the file it is copied from.
 /// The videos are copied in as they are, a piece at a time, so a library
 /// with gigabytes of video never has to fit in memory. Written to a
 /// temporary file first, like [`save`]. Slow with videos: call it off the
@@ -250,7 +250,7 @@ pub fn save_library(
     save_packed(path, LIBRARY_MAGIC, library, (images, sounds), videos)
 }
 
-/// Exports a playlist as a bundle (`.opb`, ADR-0052): the presentation,
+/// Exports a playlist as a bundle (`.opb`, ADR-0004): the presentation,
 /// its pictures and the videos its slides use, each video with the file it
 /// is copied from, written like [`save_library`]. Slow with videos: call it
 /// off the UI thread.
@@ -264,7 +264,7 @@ pub fn save_bundle(
     save_packed(path, BUNDLE_MAGIC, presentation, (images, sounds), videos)
 }
 
-/// Writes a container with videos (ADR-0050), a piece at a time.
+/// Writes a container with videos (ADR-0004), a piece at a time.
 fn save_packed<T: Serialize>(
     path: &Path,
     magic: &[u8; 8],
@@ -332,9 +332,9 @@ pub struct PackedFile<T> {
     pub data: T,
     /// Its pictures.
     pub images: Vec<StoredImage>,
-    /// Its sounds (ADR-0056).
+    /// Its sounds (ADR-0012).
     pub sounds: Vec<PackedSound>,
-    /// The videos its slides use (ADR-0050).
+    /// The videos its slides use (ADR-0004).
     pub videos: Vec<PackedVideo>,
     path: PathBuf,
     video_ranges: Vec<(u64, u64)>,
@@ -389,10 +389,10 @@ pub fn load_library(path: &Path) -> Result<LibraryFile, FileError> {
 /// An opened `.oplib` file.
 pub type LibraryFile = PackedFile<Library>;
 
-/// An opened `.opb` bundle (ADR-0052).
+/// An opened `.opb` bundle (ADR-0004).
 pub type BundleFile = PackedFile<Presentation>;
 
-/// Opens a playlist bundle (`.opb`, ADR-0052): reads its presentation,
+/// Opens a playlist bundle (`.opb`, ADR-0004): reads its presentation,
 /// pictures and list of videos, not the videos themselves. A bundle is
 /// read-only: it opens as a new playlist, saved elsewhere as `.opp`.
 pub fn load_bundle(path: &Path) -> Result<BundleFile, FileError> {
@@ -422,7 +422,7 @@ fn load_packed<T: DeserializeOwned>(
 }
 
 /// Encodes one library deck and its pictures as the bytes of a `.opd` file
-/// (ADR-0020): its title, category, size, fade, song details and slides.
+/// (ADR-0004): its title, category, size, fade, song details and slides.
 pub fn encode_deck(
     deck: &LibraryDeck,
     images: &[StoredImage],
@@ -460,7 +460,7 @@ type Section = (u16, u16, Vec<u8>);
 
 /// The sections every container has: the data (postcard, then Brotli), the
 /// pictures if any (stored: WebP and GIF are compressed already,
-/// ADR-0023), and the list of videos if any (ADR-0050).
+/// ADR-0009), and the list of videos if any (ADR-0004).
 fn memory_sections<T: Serialize>(
     value: &T,
     images: &[StoredImage],
@@ -509,7 +509,7 @@ fn container_header(magic: &[u8; 8], entries: &[(u16, u16, u64)]) -> Vec<u8> {
     bytes
 }
 
-/// Writes the container from ADR-0006 into memory: header, data section,
+/// Writes the container from ADR-0004 into memory: header, data section,
 /// pictures.
 fn encode_container<T: Serialize>(
     magic: &[u8; 8],
@@ -540,7 +540,7 @@ struct Container<T> {
     video_ranges: Vec<(u64, u64)>,
 }
 
-/// Reads the container from ADR-0006 from `reader` (`length` bytes long).
+/// Reads the container from ADR-0004 from `reader` (`length` bytes long).
 /// Video sections aren't read, only found: copy them with
 /// [`LibraryFile::copy_video`]. `wrong_file` is returned when the magic
 /// doesn't match (a different kind of file).
@@ -667,7 +667,7 @@ fn read_at(reader: &mut (impl Read + Seek), offset: u64, size: u64) -> Result<Ve
     Ok(bytes)
 }
 
-/// What a file holds besides its data (ADR-0023, ADR-0056): the pictures
+/// What a file holds besides its data (ADR-0009, ADR-0012): the pictures
 /// and sounds it uses.
 pub type Attachments = (Vec<StoredImage>, Vec<PackedSound>);
 
@@ -774,7 +774,7 @@ mod tests {
         let mut slide = Slide::default();
         let mut picture = model::ImageBox::new_on(size, sample_image().id, 580, 580);
         picture.corner_radius = 16;
-        // Turned (ADR-0060).
+        // Turned (ADR-0005).
         picture.frame.rotation = 30;
         slide.elements.push(Element::Image(picture));
         let mut video = model::VideoBox::new_on(
@@ -794,11 +794,11 @@ mod tests {
         }];
         video.class = "background".into();
         slide.elements.push(Element::Video(video));
-        // A star (ADR-0061), hidden (ADR-0063).
+        // A star (ADR-0005), hidden (ADR-0005).
         let mut star = model::Shape::new_on(size, model::ShapeKind::Star);
         star.hidden = true;
         slide.elements.push(Element::Shape(star));
-        // A camera and a sound input (ADR-0076).
+        // A camera and a sound input (ADR-0013).
         let mut live = model::LiveInputBox::new_on(size);
         live.kind = model::LiveKind::Video;
         live.source = Some(model::InputDevice {
@@ -806,7 +806,7 @@ mod tests {
             name: "Capture Card".into(),
         });
         live.brightness = 60;
-        // Cropped (ADR-0077).
+        // Cropped (ADR-0006).
         live.crop = model::Crop {
             left: 1000,
             top: 250,
@@ -821,7 +821,7 @@ mod tests {
         });
         live.volume = 40;
         slide.elements.push(Element::LiveInput(live));
-        // A sound on the slide (ADR-0055).
+        // A sound on the slide (ADR-0012).
         let mut sound = model::AudioBox::new_on(
             size,
             model::MediaId::from_hex(&"a0".repeat(16)).expect("hex"),
@@ -1131,7 +1131,7 @@ mod tests {
         assert_eq!(std::fs::read(&copy).expect("reads"), bytes);
         assert!(opened.copy_video(1, &copy).is_err(), "no such video");
 
-        // A playlist bundle packs the same way (ADR-0052).
+        // A playlist bundle packs the same way (ADR-0004).
         let bundle = folder.join("Sunday.opb");
         let presentation = sample();
         save_bundle(

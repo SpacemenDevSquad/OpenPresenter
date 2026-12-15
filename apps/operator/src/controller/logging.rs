@@ -1,4 +1,4 @@
-//! Settings → Configuration → Logging (ADR-0090): how much the logs folder
+//! Settings → Configuration → Logging (ADR-0016): how much the logs folder
 //! holds, opening and purging it, the "Detailed logs" switch, and the
 //! notice after a crash. The log files themselves are the `logs` crate's.
 

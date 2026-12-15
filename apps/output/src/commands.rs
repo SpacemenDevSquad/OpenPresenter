@@ -1,5 +1,5 @@
 //! `--list-displays`: prints the displays and exits, for troubleshooting.
-//! Display assignment itself happens in the operator (ADR-0005).
+//! Display assignment itself happens in the operator (ADR-0001).
 //!
 //! They still run inside a winit event loop, because displays can only be
 //! listed from one.

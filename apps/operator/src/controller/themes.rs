@@ -1,6 +1,6 @@
 //! Using themes: the theme dialog, with a dropdown and a preview, for
-//! importing text files with a theme (ADR-0026, ADR-0027) and for applying
-//! a theme to slides in the Show tab (ADR-0029).
+//! importing text files with a theme (ADR-0010) and for applying
+//! a theme to slides in the Show tab (ADR-0010).
 
 use super::library::Pending;
 use super::{Controller, show_error};
@@ -86,7 +86,7 @@ impl Controller {
 
     /// Gives slides `indices` of what the grid shows `theme`'s look: each
     /// keeps only its text (in the theme's import box), its label and
-    /// whether it is disabled (ADR-0029). Saved like any slide change, so
+    /// whether it is disabled (ADR-0010). Saved like any slide change, so
     /// it can be undone.
     fn apply_theme(&mut self, indices: &[usize], theme: &Theme) {
         let mut changed = 0;
@@ -116,7 +116,7 @@ impl Controller {
                 self.presentation_changed();
             }
         }
-        // Pictures only the replaced elements used may go (ADR-0023);
+        // Pictures only the replaced elements used may go (ADR-0009);
         // undo keeps them while it can bring them back.
         self.clean_up_images();
     }

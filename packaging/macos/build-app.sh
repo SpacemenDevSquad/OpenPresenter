@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds OpenPresenter for Macs in dist/ (ADR-0086): one app and disk
+# Builds OpenPresenter for Macs in dist/ (ADR-0017): one app and disk
 # image for Apple Silicon Macs, OpenPresenter-<version>-macOS-AppleSilicon.dmg,
 # and one for Intel Macs, OpenPresenter-<version>-macOS-Intel.dmg. Each
 # has both programs, the fonts, the icon and the GStreamer it uses, for
@@ -30,7 +30,7 @@
 set -euo pipefail
 
 FULL_VERSION="${1:?usage: build-app.sh VERSION [apple-silicon|intel]}"
-# The app reports this version (ADR-0093): 1.2.3, or 1.2.3-beta.1 for a
+# The app reports this version (ADR-0017): 1.2.3, or 1.2.3-beta.1 for a
 # pre-release (dots between the parts, so beta.10 sorts after beta.9).
 if [[ ! "$FULL_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
     echo "\"$FULL_VERSION\" isn't a version like 1.2.3 or 1.2.3-beta.1" >&2
@@ -85,7 +85,7 @@ export PKG_CONFIG_ALLOW_CROSS=1
 # libraries from its top or its lib folder: both are searched.
 export RUSTFLAGS="-C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreamer/lib -C link-arg=-Wl,-rpath,@executable_path/../Frameworks/GStreamer"
 
-# dmgbuild (ADR-0087), in its own Python environment in the cache.
+# dmgbuild (ADR-0017), in its own Python environment in the cache.
 DMGBUILD="$HOME/Library/Caches/OpenPresenter/dmgbuild-$DMGBUILD_VERSION"
 if [[ ! -x "$DMGBUILD/bin/dmgbuild" ]]; then
     # dmgbuild 2 needs Python 3.11; the one with Apple's tools is older.
@@ -137,7 +137,7 @@ sign() {
 build_for() {
     local kind="$1" target arch name minimum
     case "$kind" in
-        # The oldest macOS each runs on (ADR-0089): every Apple Silicon Mac
+        # The oldest macOS each runs on (ADR-0017): every Apple Silicon Mac
         # came with macOS 11.
         apple-silicon) target=aarch64-apple-darwin arch=arm64 name=AppleSilicon minimum=11.0 ;;
         intel) target=x86_64-apple-darwin arch=x86_64 name=Intel minimum=10.15 ;;
@@ -160,7 +160,7 @@ build_for() {
     cp -R crates/slide-render/fonts "$app/Contents/Resources/fonts"
     cp LICENSE "$app/Contents/Resources/LICENSE"
     cp "$ICON" "$app/Contents/Resources/AppIcon.icns"
-    # Its own files' icons (ADR-0095), named in Info.plist.
+    # Its own files' icons (ADR-0019), named in Info.plist.
     cp packaging/file-icons/{opp,opb,oplib,opd}.icns "$app/Contents/Resources/"
 
     # Only the GStreamer it uses, and only the code for this kind of Mac

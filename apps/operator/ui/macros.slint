@@ -1,4 +1,4 @@
-// The Macros tab (Phase 11, ADR-0064, ADR-0065): where macros are built
+// The Macros tab (Phase 11, ADR-0014): where macros are built
 // from blocks snapped together, as in Scratch.
 //
 // A dotted grid fills the tab; drag empty space (or scroll) to pan it,
@@ -16,7 +16,7 @@ import { Theme, IconButton, SectionTitle, ThemeButton, Dialog, DialogTitle } fro
 import { LineEdit } from "std-widgets.slint";
 import { MacroIcon, Symbols } from "symbols.slint";
 
-// A macro in the list (and in the Show tab when pinned, ADR-0067).
+// A macro in the list (and in the Show tab when pinned, ADR-0014).
 export struct MacroEntry {
     name: string,
     // Its place in `model::MacroSymbol::ALL`.
@@ -48,19 +48,19 @@ export struct MacroBlock {
     // The kinds of variable in its two places (sides of "is"; -1: none).
     value-kind: int,
     value2-kind: int,
-    // An "if"'s condition (ADR-0071).
+    // An "if"'s condition (ADR-0014).
     has-condition: bool,
     condition-left: string,
     condition-left-kind: int,
     condition-right: string,
     condition-right-kind: int,
     condition-negated: bool,
-    // A timer check in place of "is" (ADR-0082): -1 none, 0 "is done",
+    // A timer check in place of "is" (ADR-0014): -1 none, 0 "is done",
     // 1 "is running" (its timer is `condition-left`).
     condition-timer: int,
 }
 
-// A macro on Settings → Hotkeys (ADR-0074).
+// A macro on Settings → Hotkeys (ADR-0015).
 export struct HotkeyRow {
     name: string,
     symbol: int,
@@ -144,7 +144,7 @@ export global Macros {
     // with ⌘ or Shift). A click is a box with no size: it clears it.
     callback select-in(float, float, float, float, bool);
     // ⌘Z and ⌘⇧Z (⌘Y): the open macro's blocks back or forward a step
-    // (ADR-0072).
+    // (ADR-0014).
     callback undo();
     callback redo();
     // ⌘Delete, ⌘C, ⌘X, ⌘V and ⌘D on the selected blocks.
@@ -168,7 +168,7 @@ export global Macros {
     // A pinned macro was clicked (its place among the pinned ones).
     callback run-pinned(int);
 
-    // How each block reads (ADR-0068 to ADR-0071): three runs of words
+    // How each block reads (ADR-0014): three runs of words
     // with up to two values between them, and what each value is (0 none,
     // 1 a number, 2 a display, 3 a macro, 4 a prop, 5 text, 6 a screen, 7
     // a side of "is" (a variable goes in), 8 an "if"'s condition (an "is"
@@ -181,11 +181,11 @@ export global Macros {
     // text, 21 hide class, 22 show class, 23 display (variable), 24 prop,
     // 25 screen, 26 is, 27 is not, 28 if, 29 if else, 30 set audio output
     // volume, 31 set monitoring volume, 32 set this slide's volume
-    // (ADR-0081), 33 create timer, 34 a timer, 35 count down for, 36 …
+    // (ADR-0014), 33 create timer, 34 a timer, 35 count down for, 36 …
     // and keep going, 37 count down until, 38 … and keep going, 39 stop
     // timer, 40 pause timer, 41 resume timer, 42 add time, 43 When timer
-    // ends, 44 timer is done, 45 timer is running, 46 join (ADR-0082).
-    // Places 9 to 12 (ADR-0082): 9 a timer (one goes in), 10 text that also
+    // ends, 44 timer is done, 45 timer is running, 46 join (ADR-0014).
+    // Places 9 to 12 (ADR-0014): 9 a timer (one goes in), 10 text that also
     // takes a timer or "join", 11 "create timer"'s timer (copies are
     // dragged out of it), 12 a timer's own name.
     public pure function words(kind: int, part: int) -> string {
@@ -311,7 +311,7 @@ export global Macros {
             : kind >= 19 ? #5B2A86
             : #1E7B45;
     }
-    // What "is" says, from the kinds of variable on its sides (ADR-0071):
+    // What "is" says, from the kinds of variable on its sides (ADR-0014):
     // a prop and a display or screen, "is currently overlaying"; a
     // display and a screen, "is set to" (reversed, "overlaid by", "set
     // on"); otherwise (two of a kind, or a side empty) "is".
@@ -335,7 +335,7 @@ export global Macros {
     public pure function is-variable(kind: int) -> bool {
         return kind >= 23 && kind <= 25;
     }
-    // Round blocks: variables, timers and "join" (ADR-0082).
+    // Round blocks: variables, timers and "join" (ADR-0014).
     public pure function is-round(kind: int) -> bool {
         return (kind >= 23 && kind <= 25) || kind == 34 || kind == 46;
     }
@@ -356,7 +356,7 @@ export global Macros {
     // The palette is open (wide) or folded to a strip.
     in-out property <bool> palette-open: true;
     // A variable or "is" block being dragged (-1: none): its kind and
-    // top-left corner on the canvas, so places it fits light up (ADR-0071).
+    // top-left corner on the canvas, so places it fits light up (ADR-0014).
     in property <int> drag-kind: -1;
     in property <float> drag-x;
     in property <float> drag-y;
@@ -370,7 +370,7 @@ export global Macros {
 }
 
 // Whether a dragged block of `drag-kind` fits a place of type `input`
-// (ADR-0071): a variable into a matching menu or a side of "is", an "is"
+// (ADR-0014): a variable into a matching menu or a side of "is", an "is"
 // block into an "if".
 global Fits {
     public pure function fits(input: int, drag-kind: int) -> bool {
@@ -387,7 +387,7 @@ global Fits {
     }
 }
 
-// A side of "is" (ADR-0071): a round variable, or an empty round hole for
+// A side of "is" (ADR-0014): a round variable, or an empty round hole for
 // one. A variable dragged near lights it; a variable in it can be dragged
 // back out.
 component SidePill inherits Rectangle {
@@ -455,7 +455,7 @@ component SidePill inherits Rectangle {
     }
 }
 
-// An "if"'s condition (ADR-0071): a pointed "is" block with its two sides,
+// An "if"'s condition (ADR-0014): a pointed "is" block with its two sides,
 // or an empty pointed hole for one. An "is" block dragged near lights it;
 // it, or a variable in it, can be dragged back out.
 component ConditionSlot inherits Rectangle {
@@ -465,7 +465,7 @@ component ConditionSlot inherits Rectangle {
     in property <int> left-kind: -1;
     in property <string> right;
     in property <int> right-kind: -1;
-    // A timer check (ADR-0082): -1 none, 0 "is done", 1 "is running"; its
+    // A timer check (ADR-0014): -1 none, 0 "is done", 1 "is running"; its
     // timer is the left side.
     in property <int> timer-check: -1;
     in property <bool> interactive;
@@ -576,7 +576,7 @@ component ConditionSlot inherits Rectangle {
 
 // A value in a block: a number in a white oval to type into, or a display,
 // macro or prop in a darker oval with an arrow, chosen from a menu. A
-// variable dragged near a menu it fits lights it up (ADR-0071).
+// variable dragged near a menu it fits lights it up (ADR-0014).
 component ValueSlot inherits Rectangle {
     in property <int> input;
     in property <string> value;
@@ -685,7 +685,7 @@ component Grip inherits TouchArea {
 // under it (to fit the next block's notch), a dome on hat blocks, a C
 // around the blocks inside "repeat" and "if" (two for "if … else"), a
 // round shape for variables and pointed ends for "is" (they go into other
-// blocks, ADR-0071). `ghost` draws it gray, without words: where dragged
+// blocks, ADR-0014). `ghost` draws it gray, without words: where dragged
 // blocks would go. With `interactive`, it can be grabbed and its values
 // changed (on the canvas; not in the palette).
 component BlockShape inherits Rectangle {
@@ -740,7 +740,7 @@ component BlockShape inherits Rectangle {
     property <length> bar: root.round || root.pointed ? 40px : 48px;
     // Where the top bar starts (under a hat block's dome).
     property <length> body-top: root.hat ? 16px : 0px;
-    // "create timer" (ADR-0082): a hat with no tab under it, as nothing
+    // "create timer" (ADR-0014): a hat with no tab under it, as nothing
     // goes under it.
     property <bool> alone: root.kind == 33;
     property <float> w: root.width / 1px;
@@ -883,7 +883,7 @@ component BlockShape inherits Rectangle {
             pulled(dx, dy) => { root.pulled(dx, dy); }
             let-go(at) => { root.pull-let-go(at); }
         }
-        // Timers (ADR-0082): a timer's place, text that takes one, the
+        // Timers (ADR-0014): a timer's place, text that takes one, the
         // timer "create timer" names, and a timer's own name.
         if Macros.input(root.kind, 0) == 9 || (Macros.input(root.kind, 0) == 10 && root.value-kind >= 0)
                 || (Macros.input(root.kind, 0) == 11 && !root.in-palette): SidePill {
@@ -969,7 +969,7 @@ component BlockShape inherits Rectangle {
             pulled(dx, dy) => { root.pulled(dx, dy); }
             let-go(at) => { root.pull-let-go(at); }
         }
-        // Timers (ADR-0082): a timer's place, text that takes one, the
+        // Timers (ADR-0014): a timer's place, text that takes one, the
         // timer "create timer" names, and a timer's own name.
         if Macros.input(root.kind, 1) == 9 || (Macros.input(root.kind, 1) == 10 && root.value2-kind >= 0)
                 || (Macros.input(root.kind, 1) == 11 && !root.in-palette): SidePill {
@@ -1430,7 +1430,7 @@ export component MacrosView inherits Rectangle {
         width: 0px;
         height: 0px;
         key-pressed(event) => {
-            // The command keys (Settings → Hotkeys, ADR-0075).
+            // The command keys (Settings → Hotkeys, ADR-0015).
             if (Commands.pressed("delete")) {
                 Macros.delete-blocks();
                 return accept;
@@ -1954,7 +1954,7 @@ export component MacrosView inherits Rectangle {
         }
     }
 
-    // ----- the name-and-symbol dialog (ADR-0067) -----
+    // ----- the name-and-symbol dialog (ADR-0014) -----
     if Macros.dialog-open: Dialog {
         card-width: 420px;
         DialogTitle { text: Macros.dialog-title; }
@@ -1990,7 +1990,7 @@ export component MacrosView inherits Rectangle {
     }
 }
 
-// The Show tab's Macros area (ADR-0067, ADR-0068): the pinned macros, as
+// The Show tab's Macros area (ADR-0014): the pinned macros, as
 // a grid of buttons (symbol above name) or a list (Settings → Macros);
 // with none pinned, a button to the Macros tab. A click runs the macro: it
 // lights up violet until it is done, and can't be started again till then

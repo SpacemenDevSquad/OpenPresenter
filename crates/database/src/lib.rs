@@ -1,6 +1,6 @@
 //! # OpenPresenter database
 //!
-//! The app's one local SQLite database, `openpresenter.db` (ADR-0008). It
+//! The app's one local SQLite database, `openpresenter.db` (ADR-0004). It
 //! holds the deck library, its categories, the display setup and user
 //! settings.
 //!
@@ -17,7 +17,7 @@
 //!
 //! ## Schema
 //!
-//! Version 1, OpenPresenter 1.0's (ADR-0091), stored in `PRAGMA
+//! Version 1, OpenPresenter 1.0's (ADR-0004), stored in `PRAGMA
 //! user_version`; `PRAGMA application_id` marks the file as OpenPresenter's
 //! ([`APPLICATION_ID`]). A newer version is refused rather than misread. A
 //! database without the mark is from a pre-release version: it is refused
@@ -31,17 +31,16 @@
 //! - `settings`: the operator's settings, key and value.
 //! - `displays` (written by the output engine) and `display_screens`, the
 //!   screen each display uses (written by the operator; a display without a
-//!   row uses the default look, ADR-0034).
-//! - `categories`, `decks` and `decks_search`, the library (ADR-0008); the
+//!   row uses the default look, ADR-0010).
+//! - `categories`, `decks` and `decks_search`, the library (ADR-0004); the
 //!   search index follows `decks` through triggers.
-//! - `images` (pictures, ADR-0023) and `media` (videos and sounds, whose
-//!   files are in the media folder, [`media_folder`], ADR-0037).
-//! - `props`, `themes` and `screens`, the designs (ADR-0024, ADR-0025,
-//!   ADR-0034).
+//! - `images` (pictures, ADR-0009) and `media` (videos and sounds, whose
+//!   files are in the media folder, [`media_folder`], ADR-0011).
+//! - `props`, `themes` and `screens`, the designs (ADR-0010).
 //! - `deck_images`, `prop_images`, `theme_images` and `screen_images`: every
 //!   file a deck or design uses, pictures and videos alike, so unused ones
 //!   can be removed.
-//! - `macros` (ADR-0065): each with its name, place in the list, symbol,
+//! - `macros` (ADR-0014): each with its name, place in the list, symbol,
 //!   pin, hotkey and blocks (JSON).
 
 use model::{
@@ -111,7 +110,7 @@ pub fn default_path() -> Result<PathBuf, DbError> {
         .ok_or(DbError::NoSettingsFolder)
 }
 
-/// The media folder (ADR-0037): video files, each once, named by
+/// The media folder (ADR-0011): video files, each once, named by
 /// fingerprint, next to the database. Both apps read it; the operator
 /// writes it.
 pub fn media_folder() -> Result<PathBuf, DbError> {
@@ -156,7 +155,7 @@ fn versions(connection: &Connection) -> Result<(u32, i32), DbError> {
 /// At the operator's startup, before anything opens the database: if it is
 /// from a pre-release version (no [`APPLICATION_ID`]), renames it to
 /// `openpresenter-damaged-<date and time>.db` beside it, so 1.0 starts with
-/// an empty library (ADR-0091). Nothing is deleted. Returns the new name,
+/// an empty library (ADR-0004). Nothing is deleted. Returns the new name,
 /// if it was renamed.
 pub fn set_aside_prerelease() -> Result<Option<PathBuf>, DbError> {
     match default_path() {
@@ -207,18 +206,18 @@ pub type DeckId = i64;
 /// A design's row id (in its kind's table).
 pub type DesignId = i64;
 
-/// A macro's row id (ADR-0065).
+/// A macro's row id (ADR-0014).
 pub type MacroId = i64;
 
 /// The kinds of one-slide designs the Overlays tab makes, each in its own
 /// table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DesignKind {
-    /// Props (ADR-0024).
+    /// Props (ADR-0010).
     Prop,
-    /// Themes (ADR-0025).
+    /// Themes (ADR-0010).
     Theme,
-    /// Screens (ADR-0034).
+    /// Screens (ADR-0010).
     Screen,
 }
 
@@ -232,7 +231,7 @@ impl DesignKind {
     }
 
     /// What to read for a design's Hide slide setting: only screens have
-    /// it (ADR-0035).
+    /// it (ADR-0010).
     fn hide_slide_column(self) -> &'static str {
         match self {
             Self::Screen => "hide_slide",
@@ -241,7 +240,7 @@ impl DesignKind {
     }
 
     /// What to read for which kinds of the slide's elements a screen's
-    /// Hide slide content leaves out (ADR-0072): only screens have it.
+    /// Hide slide content leaves out (ADR-0010): only screens have it.
     fn hidden_kinds_column(self) -> &'static str {
         match self {
             Self::Screen => "hidden_kinds",
@@ -250,7 +249,7 @@ impl DesignKind {
     }
 
     /// What to read for a design's fade time: a screen's override
-    /// (ADR-0036) or a prop's fade on and off (ADR-0069); themes have none.
+    /// (ADR-0010) or a prop's fade on and off (ADR-0014); themes have none.
     fn fade_column(self) -> &'static str {
         match self {
             Self::Screen | Self::Prop => "fade_ms",
@@ -324,7 +323,7 @@ pub enum Added {
     Skipped,
 }
 
-/// The display setup: which displays are on which screen (ADR-0004).
+/// The display setup: which displays are on which screen (ADR-0003).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct DisplaySetup {
     /// (display label, screen name), in the order they were added.
@@ -816,7 +815,7 @@ impl Database {
     }
 
     /// Saves an edited deck's slides, slide size, fade time and song details
-    /// (the slide editor saves library decks directly, ADR-0009). Its title
+    /// (the slide editor saves library decks directly, ADR-0006). Its title
     /// and category aren't changed.
     pub fn save_deck(&self, id: DeckId, deck: &LibraryDeck) -> Result<(), DbError> {
         self.connection.execute(
@@ -1020,7 +1019,7 @@ impl Database {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// The screen each display uses (ADR-0034), by display name. A display
+    /// The screen each display uses (ADR-0010), by display name. A display
     /// that isn't listed uses the default look.
     pub fn display_screens(&self) -> Result<std::collections::HashMap<String, DesignId>, DbError> {
         let mut statement = self
@@ -1031,7 +1030,7 @@ impl Database {
     }
 
     /// Sets the screen display `display` uses, or the default look with
-    /// `None`. Written by the operator only (ADR-0008).
+    /// `None`. Written by the operator only (ADR-0004).
     pub fn set_display_screen(
         &self,
         display: &str,
@@ -1050,7 +1049,7 @@ impl Database {
         Ok(())
     }
 
-    /// Every macro (ADR-0065), in the order they are listed.
+    /// Every macro (ADR-0014), in the order they are listed.
     pub fn macros(&self) -> Result<Vec<(MacroId, model::Macro)>, DbError> {
         let mut statement = self.connection.prepare(
             "SELECT id, name, stacks, symbol, pinned, hotkey FROM macros
@@ -1189,7 +1188,7 @@ impl Database {
                 ],
             )?;
         }
-        // A prop's fade on and off (ADR-0069).
+        // A prop's fade on and off (ADR-0014).
         if kind == DesignKind::Prop {
             self.connection.execute(
                 "UPDATE props SET fade_ms = ?1 WHERE id = ?2",
@@ -1226,7 +1225,7 @@ impl Database {
         Ok(())
     }
 
-    /// Records which pictures deck `id` uses (ADR-0023), so pictures no
+    /// Records which pictures deck `id` uses (ADR-0009), so pictures no
     /// deck uses can be removed.
     fn set_deck_images(&self, id: DeckId, slides: &[Slide]) -> Result<(), DbError> {
         self.connection
@@ -1240,7 +1239,7 @@ impl Database {
         Ok(())
     }
 
-    /// Stores a picture (ADR-0023). A picture already stored (same name)
+    /// Stores a picture (ADR-0009). A picture already stored (same name)
     /// is left as it is.
     pub fn put_image(&self, image: &StoredImage) -> Result<(), DbError> {
         self.connection.execute(
@@ -1257,7 +1256,7 @@ impl Database {
     }
 
     /// A stored picture's kind and size, without its bytes (the output
-    /// engine asks which pictures move, ADR-0054).
+    /// engine asks which pictures move, ADR-0009).
     pub fn image_info(&self, id: &ImageId) -> Result<Option<(ImageKind, u32, u32)>, DbError> {
         let row = self
             .connection
@@ -1309,7 +1308,7 @@ impl Database {
     /// isn't in `in_use` (what the operator has open: the playlist, undo
     /// history, the clipboard). Returns how many were removed. This is how
     /// a playlist's pictures leave the database once it is closed, unless
-    /// its decks were added to the library (ADR-0023).
+    /// its decks were added to the library (ADR-0009).
     pub fn remove_unused_images(&self, in_use: &[ImageId]) -> Result<usize, DbError> {
         let stored: Vec<String> = self
             .connection
@@ -1334,11 +1333,11 @@ impl Database {
         Ok(removed)
     }
 
-    /// Forgets every sound (ADR-0056) that no library deck, prop, theme or
+    /// Forgets every sound (ADR-0012) that no library deck, prop, theme or
     /// screen uses and that isn't in `in_use` (what the operator has open),
     /// and returns their records, for the caller to delete their files.
     /// Sounds are cleaned up like pictures, since files carry them;
-    /// videos aren't (a saved playlist only refers to them, ADR-0040).
+    /// videos aren't (a saved playlist only refers to them, ADR-0011).
     pub fn remove_unused_sounds(&self, in_use: &[MediaId]) -> Result<Vec<StoredMedia>, DbError> {
         let unused: Vec<StoredMedia> = self
             .connection
@@ -1362,8 +1361,8 @@ impl Database {
         Ok(unused)
     }
 
-    /// Records a video in the media folder (ADR-0037), or updates its
-    /// record (when it has been converted, ADR-0039).
+    /// Records a video in the media folder (ADR-0011), or updates its
+    /// record (when it has been converted, ADR-0011).
     pub fn put_media(&self, media: &StoredMedia) -> Result<(), DbError> {
         self.connection.execute(
             "INSERT INTO media (id, kind, width, height, duration_ms, file, source, state, name)
@@ -1397,7 +1396,7 @@ impl Database {
             .optional()?)
     }
 
-    /// Every video still waiting to be converted (ADR-0039): their
+    /// Every video still waiting to be converted (ADR-0011): their
     /// conversion carries on after a restart.
     pub fn media_converting(&self) -> Result<Vec<StoredMedia>, DbError> {
         let mut statement = self.connection.prepare(
@@ -1408,7 +1407,7 @@ impl Database {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// Every video without a poster yet (ADR-0044): added before posters
+    /// Every video without a poster yet (ADR-0011): added before posters
     /// were made, or whose poster couldn't be made. Sounds have none.
     pub fn media_without_poster(&self) -> Result<Vec<StoredMedia>, DbError> {
         let mut statement = self.connection.prepare(
@@ -1419,7 +1418,7 @@ impl Database {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// Stores `poster` (a picture from the video, ADR-0044) and makes it
+    /// Stores `poster` (a picture from the video, ADR-0011) and makes it
     /// video `id`'s poster. Nothing happens if the video isn't recorded.
     pub fn set_media_poster(&self, id: &MediaId, poster: &StoredImage) -> Result<(), DbError> {
         self.in_transaction(|database| {
@@ -1452,7 +1451,7 @@ impl Database {
         }
     }
 
-    /// Forgets every video (Settings → Video → Purge, ADR-0040) and
+    /// Forgets every video (Settings → Video → Purge, ADR-0011) and
     /// returns their names and files, for the caller to delete from the
     /// media folder. Videos aren't removed automatically like pictures: a
     /// saved playlist may still need one.
@@ -1618,7 +1617,7 @@ mod tests {
 
     #[test]
     fn full_text_search_is_available() {
-        // The bundled SQLite must include FTS5 (ADR-0008).
+        // The bundled SQLite must include FTS5 (ADR-0004).
         let database = database();
         let options: Vec<String> = database
             .connection
@@ -2416,7 +2415,7 @@ mod tests {
         database.put_media(&video).expect("updates");
         assert_eq!(database.media(&id).expect("reads"), Some(video.clone()));
         assert!(database.media_converting().expect("reads").is_empty());
-        // Its poster (ADR-0044): a picture that is kept while the video is.
+        // Its poster (ADR-0011): a picture that is kept while the video is.
         assert_eq!(
             database.media_without_poster().expect("reads"),
             std::slice::from_ref(&video)
@@ -2434,7 +2433,7 @@ mod tests {
             Some((poster.kind, poster.width, poster.height))
         );
         assert_eq!(database.remove_unused_images(&[]).expect("cleans"), 0);
-        // A sound (ADR-0055): its kind comes back, and it needs no poster.
+        // A sound (ADR-0012): its kind comes back, and it needs no poster.
         let sound_id = MediaId::from_hex(&"ef".repeat(16)).expect("hex");
         let sound = StoredMedia {
             id: sound_id.clone(),

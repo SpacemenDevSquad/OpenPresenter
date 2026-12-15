@@ -1,4 +1,4 @@
-//! A ProPresenter slide as an OpenPresenter slide (ADR-0017): each text box
+//! A ProPresenter slide as an OpenPresenter slide (ADR-0007): each text box
 //! where it is and styled as it is (font, size, weight, italic, underline,
 //! strikethrough, color, alignment, capitals, background and outline,
 //! including parts of the text styled differently), shapes as rectangles,

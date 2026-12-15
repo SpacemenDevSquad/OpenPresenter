@@ -1,4 +1,4 @@
-# How the OpenPresenter disk image looks when opened (ADR-0087): read by
+# How the OpenPresenter disk image looks when opened (ADR-0017): read by
 # dmgbuild, which build-app.sh runs as
 #
 #   dmgbuild -s dmg-settings.py -D app=PATH -D background=TIFF \
@@ -12,7 +12,7 @@ import os
 app = defines["app"]  # noqa: F821 (given by dmgbuild)
 app_name = os.path.basename(app)
 
-# LZMA: the smallest download; opens on macOS 10.15 and later (ADR-0088).
+# LZMA: the smallest download; opens on macOS 10.15 and later (ADR-0017).
 format = "ULMO"
 files = [app]
 symlinks = {"Applications": "/Applications"}

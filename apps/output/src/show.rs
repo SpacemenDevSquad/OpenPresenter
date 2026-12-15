@@ -1,5 +1,5 @@
 //! What should be on screen: which slide is live, and whether it is cleared
-//! or blacked out, everywhere or on one display (ADR-0068).
+//! or blacked out, everywhere or on one display (ADR-0014).
 //!
 //! Pure state with no windowing, GPU or socket code, so every command's
 //! behavior is easy to test. Commands come from the protocol (the operator,
@@ -11,12 +11,12 @@ use protocol::{Command, LiveState};
 /// live) and what is live.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Show {
-    /// For each slide, whether it can go live. Disabled slides (ADR-0019)
+    /// For each slide, whether it can go live. Disabled slides (ADR-0005)
     /// are skipped by Next and Previous and can't be gone to.
     enabled: Vec<bool>,
     live: LiveState,
     /// Displays blacked out on their own (by label), and displays brought
-    /// back while every output is black (ADR-0068).
+    /// back while every output is black (ADR-0014).
     blacked: Vec<String>,
     unblacked: Vec<String>,
 }
@@ -129,11 +129,11 @@ impl Show {
             | Command::SetAudioOutput { .. }
             | Command::SetOutputLevel { .. }
             | Command::SetSlideLevel { .. }
-            // Props are kept by `props::Props` (ADR-0069).
+            // Props are kept by `props::Props` (ADR-0014).
             | Command::ShowProp { .. }
             | Command::HideProp { .. }
             | Command::HideAllProps
-            // Screens' classes are changed by `classes` (ADR-0070).
+            // Screens' classes are changed by `classes` (ADR-0014).
             | Command::SetClassText { .. }
             | Command::SetClassHidden { .. }
             | Command::Shutdown => {}

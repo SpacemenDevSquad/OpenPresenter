@@ -1,7 +1,7 @@
 //! Settings → Deck: the slide size and fade time new decks start with
-//! (ADR-0013), and whether text imports start with a Title slide
-//! (ADR-0022). How many lines go on an imported slide is set by the theme
-//! chosen for the import (ADR-0027). They're copied
+//! (ADR-0005), and whether text imports start with a Title slide
+//! (ADR-0007). How many lines go on an imported slide is set by the theme
+//! chosen for the import (ADR-0010). They're copied
 //! into each deck when it is made (New Deck, imports), so changing them
 //! later doesn't change existing decks.
 
@@ -15,14 +15,14 @@ const SIZE_SETTING: &str = "deck.default_slide_size";
 const FADE_SETTING: &str = "deck.default_fade_ms";
 
 /// Settings key: the app that draws PowerPoint slides ("powerpoint" or
-/// "libreoffice", ADR-0031).
+/// "libreoffice", ADR-0008).
 const POWERPOINT_ENGINE_SETTING: &str = "import.powerpoint_engine";
 
 /// Settings key: whether imported songs start with a Title slide.
 const TITLE_SLIDE_SETTING: &str = "deck.title_slide";
 
 /// Lines per slide of a text import without a theme, and what a theme's
-/// new import box starts with (ADR-0027).
+/// new import box starts with (ADR-0010).
 pub(super) const DEFAULT_LINES_PER_SLIDE: usize = 2;
 
 /// The most lines a theme's import box can hold.
@@ -95,7 +95,7 @@ impl Controller {
     /// Settings → Deck: the app that draws PowerPoint slides was chosen
     /// (0 PowerPoint, 1 LibreOffice).
     ///
-    /// Only an installed app can be chosen (ADR-0033): choosing one that
+    /// Only an installed app can be chosen (ADR-0008): choosing one that
     /// isn't offers to install it, and the box goes back to what it was.
     pub fn set_powerpoint_engine(&mut self, index: i32) {
         // The entry's name, not its place: an app may have been installed
@@ -190,7 +190,7 @@ fn installed_engines() -> (bool, bool) {
 }
 
 /// What the Drawn by box lists, given which apps are installed
-/// (PowerPoint, LibreOffice), and which entry it shows (ADR-0033). With
+/// (PowerPoint, LibreOffice), and which entry it shows (ADR-0008). With
 /// neither, "No target" is shown first (choosing an app offers to install
 /// it). Otherwise it shows the preferred app if installed, else the other.
 fn engine_choices(

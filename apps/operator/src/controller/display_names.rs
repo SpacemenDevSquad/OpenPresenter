@@ -1,7 +1,7 @@
 //! Names the user gives displays (Settings → Displays → Rename), so they
 //! are easy to tell apart in the live preview, macros and display capture.
 //!
-//! A display's label stays what finds it (ADR-0004): macros, screens and
+//! A display's label stays what finds it (ADR-0003): macros, screens and
 //! the output engine keep using it. Only what the operator shows changes,
 //! so the name is kept in the operator's settings (`display.name.<label>`),
 //! and nothing goes through the protocol.
