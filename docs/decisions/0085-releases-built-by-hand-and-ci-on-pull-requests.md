@@ -1,6 +1,6 @@
 # 0085 — Releases built by hand; CI on pull requests only
 
-- **Status:** Accepted (changes ADR-0084)
+- **Status:** Accepted (changes ADR-0084); releases are built on GitHub again since ADR-0097
 - **Date:** 2026-11-27
 - **Phase:** 12
 

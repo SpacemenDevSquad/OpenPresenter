@@ -116,3 +116,4 @@ Write an ADR when you:
 | [0094](0094-installing-updates.md) | Installing updates | Accepted |
 | [0095](0095-file-types-and-icons.md) | OpenPresenter's file types: icons, and opening them from the system | Accepted |
 | [0096](0096-app-icon-on-windows-and-linux.md) | The app's icon on Windows and Linux | Accepted |
+| [0097](0097-release-builds-on-github.md) | Releases built on GitHub, signed after approval | Accepted (changes 0085, 0092) |

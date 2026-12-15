@@ -545,10 +545,10 @@ Props (Phase 8, ADR-0024) are put on screen here: they show over whatever is on 
 - **macOS:** signed and notarized apps in `.dmg`s, one for Apple Silicon and one for Intel Macs (ADR-0086); the owner has an Apple Developer account.
 - **Windows:** an installer `.exe` (Inno Setup), with GStreamer bundled.
 - **Linux:** an AppImage, with GStreamer bundled.
-- **Releases built by hand** (ADR-0085): the repository stays private until OpenPresenter is finished, so to save Actions minutes the owner builds the three installers with the `packaging/` scripts and attaches them to GitHub releases; the README explains how anyone can build them. CI runs only on pull requests, and not for documentation-only ones.
+- **Releases built on GitHub** (ADR-0097), now that the repository is public: a version tag builds the four installers, and once the owner approves, signs them and drafts the release. The `packaging/` scripts still work by hand. CI runs only on pull requests, and not for documentation-only ones.
 - Extensive testing by users.
 
-**Moved out by the owner:** the release pipeline in CI (releases are built by hand, ADR-0085), and the user guide and first-launch setup, which become guides on openpresenter.org (the website repository's `features.md`), not part of this phase.
+**Moved out by the owner:** the user guide and first-launch setup, which become guides on openpresenter.org (the website repository's `features.md`), not part of this phase.
 
 **Built** (being tried by the owner):
 - Settings → Credits (ADR-0083).

@@ -13,11 +13,32 @@ Each one carries both programs, the fonts (with their licenses), and **only the 
 
 ## Publishing Releases
 
-Releases are built by hand and attached to a GitHub release. openpresenter.org reads them from there: it shows the downloads and release notes, and serves the update file installed copies check. Its download links send people (and the app's updater) straight to GitHub's copy, so installers never pass through the website; the repository has to be public for anyone who isn't signed in to GitHub with access, the app included. Below, replace `1.2.0` with the version: `1.2.0` for a release, or `1.2.0-beta.1` for a pre-release (with the dot, so `beta.10` sorts after `beta.9`).
+GitHub builds a release from a version tag; you approve the signing, try the draft, and publish it. openpresenter.org reads them from there: it shows the downloads and release notes, and serves the update file installed copies check. Its download links send people (and the app's updater) straight to GitHub's copy, so installers never pass through the website; the repository has to be public for anyone who isn't signed in to GitHub with access, the app included. Below, replace `1.2.0` with the version: `1.2.0` for a release, or `1.2.0-beta.1` for a pre-release (with the dot, so `beta.10` sorts after `beta.9`).
 
 **The version you give the build scripts is the version the app reports** (in Settings, its logs, and to update checks, ADR-0093), so you never change `Cargo.toml` for a release. Use the same version for every system and for the tag. **Never reuse a version number**, even for tests: caches between GitHub and people (Cloudflare, browsers) may keep an older file under the same name; publish `1.2.0-beta.3` rather than rebuilding `1.2.0-beta.2`.
 
+### On GitHub
+
+`.github/workflows/release.yml` (ADR-0097) does everything below with the same scripts:
+
 1. **Tag it.** Merge into `main`, then `git tag v1.2.0` and `git push origin v1.2.0`.
+2. **Wait for the builds** on the **Actions** tab: both `.dmg`s (signed and notarized), the setup `.exe` and the AppImage.
+3. **Approve the signing:** open the run, **Review deployments → release → Approve and deploy**. Only approve a run you started. It makes `SHA256SUMS.txt`, `latest.json` and `latest.json.minisig`, and drafts the release with the changelog's entry as its notes.
+4. **Try the draft's installers**, edit the notes, then **Publish release**. Nothing is public before that.
+5. **Check it**, as in step 6 below.
+
+To only try the installers, use **Actions → Release → Run workflow**: they stay with the run, and no release is made.
+
+**Set up once**, under the repository's **Settings → Environments**, each limited to the branch `main` and tags `v*`:
+
+| Environment | Secrets |
+|---|---|
+| `macos-signing` | `MACOS_CERTIFICATE` (the Developer ID certificate and its key as a `.p12`, in base64), `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGNING_IDENTITY` (`Developer ID Application: Your Name (ABCDE12345)`), `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` |
+| `release`, with you as a **required reviewer** | `UPDATE_KEY` (the whole text of `~/.minisign/openpresenter-update.key`), `UPDATE_KEY_PASSWORD` |
+
+### By hand
+
+1. **Tag it**, as above.
 2. **Build the installers** from that tag, each on its own system:
    - [macOS](#building-and-signing-for-macos): `packaging/macos/build-app.sh 1.2.0`, signed and notarized;
    - [Windows](#building-and-signing-for-windows): `pwsh packaging\windows\build-installer.ps1 -Version 1.2.0`;
@@ -68,11 +89,11 @@ openpresenter.org offers the newest **full** release; until there is one, the ne
 
 ## Updates
 
-**How it works.** An installed copy with **Settings → Updates** turned on (or after **Check Now**) fetches `https://openpresenter.org/updates/latest.json` and `latest.json.minisig`, which the site takes from the newest release on GitHub. `latest.json` gives the newest version, its release notes page, and for each system its download with that file's own signature. The app believes it only if `latest.json.minisig` was made with **your update key**: its public half is built into the app (`crates/updates/update-key.pub`, key ID `C0AD8E6244EA03E1`), and only you hold the secret half. So even someone who took over the website or the GitHub repository couldn't make installed copies accept something you didn't sign.
+**How it works.** An installed copy with **Settings → Updates** turned on (or after **Check Now**) fetches `https://openpresenter.org/updates/latest.json` and `latest.json.minisig`, which the site takes from the newest release on GitHub. `latest.json` gives the newest version, its release notes page, and for each system its download with that file's own signature. The app believes it only if `latest.json.minisig` was made with **your update key**: its public half is built into the app (`crates/updates/update-key.pub`, key ID `C0AD8E6244EA03E1`), and the secret half is with you and in GitHub's protected `release` environment, which signs only when you approve. So someone who took over the website couldn't make installed copies accept something you didn't sign.
 
 **Installing** (ADR-0094): **Update Now** in the **Update Found** pop-up, or, with **Automatically install updates** on, quietly when OpenPresenter quits. The app downloads this system's installer from the address in `latest.json`, checks its signature, unpacks it next to the installed app (macOS: the app from the `.dmg`, which must pass `codesign` and be signed by the same Apple team; Linux: the AppImage; Windows: the setup `.exe` as it is), and once OpenPresenter has quit a small helper swaps it in (Windows: runs the installer quietly). So each installer must be the finished, signed and notarized file, with the names `make-update.py` recognizes.
 
-**Your update key** is a minisign key, separate from the Apple and Windows certificates. It was made once, with `minisign -G -p ~/.minisign/openpresenter-update.pub -s ~/.minisign/openpresenter-update.key` and a random password kept in a password manager. Keep the secret key file (`~/.minisign/openpresenter-update.key`) and its password backed up and private:
+**Your update key** is a minisign key, separate from the Apple and Windows certificates. It was made once, with `minisign -G -E -p ~/.minisign/openpresenter-update.pub -s ~/.minisign/openpresenter-update.key` (`-E` matters since minisign 2.0: without it, it makes a newer kind of key the app can't read) and a random password kept in a password manager. Keep the secret key file (`~/.minisign/openpresenter-update.key`) and its password backed up and private:
 
 - **Lost:** installed copies can never accept another update. Make a new key, put its public half in `crates/updates/update-key.pub`, and release; everyone has to download that release by hand once.
 - **Leaked:** someone who also controls the website or the repository could ship an "update". Do the same as above, straight away.
@@ -86,7 +107,7 @@ openpresenter.org offers the newest **full** release; until there is one, the ne
 | `DOWNLOAD_URL` | The release's download address on openpresenter.org, which sends people on to GitHub's copy of each installer | `https://openpresenter.org/download/1.2.0` |
 | `FILE…` | The installers. Each is recognized by the end of its name (`-macOS-AppleSilicon.dmg`, `-macOS-Intel.dmg`, `-Windows-Setup.exe`, `-Linux-x86_64.AppImage`); anything else is skipped | `OpenPresenter-1.2.0-*` |
 
-It signs each installer with your secret key, writes `latest.json` (the version, the notes page, and each installer's address, size and signature), then signs `latest.json` into `latest.json.minisig`. It changes no installer. It finds the key at `~/.minisign/openpresenter-update.key`, or wherever `OPENPRESENTER_UPDATE_KEY` says. The result looks like this:
+It signs each installer with your secret key, writes `latest.json` (the version, the notes page, and each installer's address, size and signature), then signs `latest.json` into `latest.json.minisig`. It changes no installer. It finds the key at `~/.minisign/openpresenter-update.key`, or wherever `OPENPRESENTER_UPDATE_KEY` says. It checks every signature against the app's public key before it finishes. The result looks like this:
 
 ```json
 {

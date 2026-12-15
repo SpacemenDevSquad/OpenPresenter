@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 - **Version 1.0.0**, and version 1 of the database, the `.opp`/`.opd`/`.oplib`/`.opb` files and the protocol (ADR-0091). Files and libraries from the pre-releases aren't read: a pre-release library database is renamed aside at startup, and OpenPresenter starts with an empty library.
 - The Intel Mac app runs on **macOS 10.15 Catalina** and later; the Apple Silicon app on macOS 11 and later (ADR-0089).
+- **Releases are built on GitHub** (ADR-0097): a version tag builds the four installers, and once the owner approves, makes `SHA256SUMS.txt` and the signed update file and drafts the release.
 - CI runs only on pull requests, and not when one changes only documentation (ADR-0085).
 - The output engine writes its own log, in the logs folder, instead of `openpresenter-output.log` in the temporary folder.
 - The app reports the version its installer was built as, given to the packaging scripts, rather than `Cargo.toml`'s (ADR-0093). `packaging/README.md` is reorganized: publishing releases, updates, then building and signing for each system.

@@ -1,0 +1,273 @@
+name: Release
+
+# Builds everything a release needs (ADR-0097): the Apple Silicon and Intel
+# .dmg, the Windows setup .exe, the Linux AppImage, SHA256SUMS.txt, and the
+# signed update file (latest.json, latest.json.minisig).
+#
+# - Pushing a version tag (v1.0.0, or a pre-release like v1.0.0-beta.1)
+#   builds the four installers, waits for the owner's approval to sign, and
+#   attaches everything to a DRAFT release. Nothing is public until the
+#   owner publishes the draft.
+# - "Run workflow" on the Actions tab only builds the installers, to try
+#   them: they stay with the run, with no signing of updates and no release.
+#
+# Signing keys are handled here, so: only GitHub's own actions are used, no
+# build cache is restored (another workflow could have written it), and each
+# secret lives in an environment only main and version tags can use. How to
+# set those up: packaging/README.md.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, without the v (no release is made)"
+        required: true
+        default: "0.0.0-test.1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # The same GStreamer as CI (ci.yml).
+  GSTREAMER_VERSION: "1.26.10"
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        env:
+          WANTED: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+        run: |
+          version="${WANTED#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::\"$version\" isn't a version like 1.2.0 or 1.2.0-beta.1"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macOS (${{ matrix.kind }})
+    needs: version
+    runs-on: macos-latest
+    timeout-minutes: 90
+    # Holds the Apple certificate and notarizing details.
+    environment: macos-signing
+    strategy:
+      matrix:
+        include:
+          - kind: apple-silicon
+            target: aarch64-apple-darwin
+          - kind: intel
+            target: x86_64-apple-darwin
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust's target and the tools
+        run: |
+          rustup target add "${{ matrix.target }}"
+          for tool in pkgconf librsvg; do
+            brew list "$tool" >/dev/null 2>&1 || brew install "$tool"
+          done
+      - name: Signing certificate
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+        run: |
+          if [[ -z "$CERTIFICATE" ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+              echo "::error::MACOS_CERTIFICATE isn't set: a release must be signed"
+              exit 1
+            fi
+            echo "::warning::No certificate: this test build is signed only locally"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          certificate="$RUNNER_TEMP/certificate.p12"
+          (umask 077 && printf '%s' "$CERTIFICATE" | base64 --decode > "$certificate")
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$certificate" -P "$CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign -f pkcs12 -k "$keychain"
+          rm -f "$certificate"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          echo "MACOS_SIGNING_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+      - name: Build, sign and notarize
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: packaging/macos/build-app.sh "$VERSION" "${{ matrix.kind }}"
+      - name: Remove the certificate
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-macos-${{ matrix.kind }}
+          path: dist/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+
+  windows:
+    name: Windows
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install GStreamer, pkg-config and Inno Setup
+        shell: pwsh
+        run: |
+          $base = "https://gstreamer.freedesktop.org/data/pkg/windows/$env:GSTREAMER_VERSION/msvc"
+          foreach ($name in "gstreamer-1.0-msvc-x86_64-$env:GSTREAMER_VERSION.msi", "gstreamer-1.0-devel-msvc-x86_64-$env:GSTREAMER_VERSION.msi") {
+            Invoke-WebRequest "$base/$name" -OutFile $name
+            Start-Process msiexec -ArgumentList "/i", $name, "/qn", "ADDLOCAL=ALL" -Wait
+          }
+          $root = @("C:\Program Files\gstreamer\1.0\msvc_x86_64", "C:\gstreamer\1.0\msvc_x86_64") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $root) { throw "GStreamer wasn't installed where expected" }
+          "PKG_CONFIG_PATH=$root\lib\pkgconfig" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$root\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          choco install pkgconfiglite --no-progress -y
+          # Usually on the runner already. Version 6: the script looks for it.
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --version=6.7.1 --no-progress -y
+          }
+      - name: Build the installer
+        shell: pwsh
+        run: packaging\windows\build-installer.ps1 -Version $env:VERSION
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-windows
+          path: dist/*-Windows-Setup.exe
+          if-no-files-found: error
+          compression-level: 0
+
+  linux:
+    name: Linux
+    needs: version
+    # The oldest supported Ubuntu: the AppImage runs on systems as new or newer.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install GStreamer and the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+            gstreamer1.0-libav gstreamer1.0-pulseaudio gstreamer1.0-alsa gstreamer1.0-x \
+            librsvg2-bin
+      - name: Build the AppImage
+        run: packaging/linux/build-appimage.sh "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-linux
+          path: dist/OpenPresenter-*.AppImage
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Sign and draft the release
+    # Only for a pushed version tag; a hand-started run stops at the builds.
+    if: github.event_name == 'push'
+    needs: [version, macos, windows, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Holds the update key. It waits here until the owner approves.
+    environment: release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: installer-*
+          merge-multiple: true
+      - name: Check that all four installers are here
+        working-directory: dist
+        run: |
+          for ending in macOS-AppleSilicon.dmg macOS-Intel.dmg Windows-Setup.exe Linux-x86_64.AppImage; do
+            test -s "OpenPresenter-$VERSION-$ending" || { echo "::error::no $ending"; exit 1; }
+          done
+          ls -l
+      - name: SHA256SUMS.txt
+        working-directory: dist
+        run: |
+          sha256sum "OpenPresenter-$VERSION-"* > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Install minisign
+        run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: latest.json and latest.json.minisig
+        working-directory: dist
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+          OPENPRESENTER_UPDATE_KEY_PASSWORD: ${{ secrets.UPDATE_KEY_PASSWORD }}
+        run: |
+          export OPENPRESENTER_UPDATE_KEY="$RUNNER_TEMP/update.key"
+          trap 'rm -f "$OPENPRESENTER_UPDATE_KEY"' EXIT
+          (umask 077 && printf '%s\n' "$UPDATE_KEY" > "$OPENPRESENTER_UPDATE_KEY")
+          ../packaging/make-update.py "$VERSION" \
+            "https://openpresenter.org/releases/$VERSION" \
+            "https://openpresenter.org/download/$VERSION" \
+            "OpenPresenter-$VERSION-"*
+      - name: Release notes, from the changelog
+        run: |
+          section() {
+            awk -v want="## [$1]" 'index($0, want) == 1 { on = 1; next } /^## \[/ { on = 0 } on' docs/CHANGELOG.md
+          }
+          section "$VERSION" > notes.md
+          grep -q '[^[:space:]]' notes.md || section Unreleased > notes.md
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Run again for the same tag: the old draft is replaced, but a
+          # published release is never touched.
+          if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [[ "$draft" != true ]]; then
+              echo "::error::$TAG is published already: use a new version"
+              exit 1
+            fi
+            gh release delete "$TAG" --yes
+          fi
+          options=(--draft --verify-tag --title "OpenPresenter $VERSION" --notes-file notes.md)
+          if [[ "$VERSION" == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$TAG" "${options[@]}" \
+            "dist/OpenPresenter-$VERSION-"* \
+            dist/SHA256SUMS.txt dist/latest.json dist/latest.json.minisig
+          echo "The draft is ready: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases" >> "$GITHUB_STEP_SUMMARY"

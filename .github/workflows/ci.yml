@@ -1,8 +1,7 @@
 name: CI
 
-# Pull requests only: the repository is private until 1.0, and Actions
-# minutes (macOS ones count ten times) are limited. A pull request that
-# changes only documentation skips CI.
+# Pull requests only: everything reaches main through one. A pull request
+# that changes only documentation skips CI. Releases: release.yml.
 on:
   pull_request:
     paths-ignore:

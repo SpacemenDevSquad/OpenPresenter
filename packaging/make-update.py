@@ -11,13 +11,15 @@ For example, from dist/ after building, signing and notarizing:
         https://openpresenter.org/download/1.2.0 OpenPresenter-1.2.0-*
 
 Each installer is signed with your minisign key (its signature goes into
-latest.json), then latest.json itself. minisign asks for the key's password
-each time. The key is OPENPRESENTER_UPDATE_KEY, or
-~/.minisign/openpresenter-update.key. Upload latest.json and
-latest.json.minisig to openpresenter.org/updates/, and the installers to the
-download address.
+latest.json), then latest.json itself, and every signature is checked
+against the public key built into the app. minisign asks for the key's
+password each time, unless OPENPRESENTER_UPDATE_KEY_PASSWORD holds it (the
+release workflow, ADR-0097). The key is OPENPRESENTER_UPDATE_KEY, or
+~/.minisign/openpresenter-update.key. Attach latest.json and
+latest.json.minisig to the GitHub release with the installers.
 """
 
+import base64
 import json
 import os
 import subprocess
@@ -33,15 +35,32 @@ PLATFORMS = {
     "-Linux-x86_64.AppImage": "linux-x86_64",
 }
 
+# The public key built into the app: what installed copies check with.
+PUBLIC_KEY = Path(__file__).resolve().parent.parent / "crates" / "updates" / "update-key.pub"
+
 
 def sign(key, path):
-    """Signs `path` with minisign; returns the signature's text."""
+    """Signs `path` with minisign and checks the signature as the app will;
+    returns where the signature is."""
     signature = Path(str(path) + ".minisig")
-    subprocess.run(
+    password = os.environ.get("OPENPRESENTER_UPDATE_KEY_PASSWORD")
+    signed = subprocess.run(
         ["minisign", "-S", "-s", str(key), "-m", str(path), "-x", str(signature),
          "-t", f"file:{path.name}"],
-        check=True,
+        # Each minisign gets the password itself: the first would read all of
+        # a shared input. Without one, it asks in the terminal.
+        **({} if password is None else {"input": password + "\n", "text": True}),
     )
+    if signed.returncode != 0:
+        sys.exit(f"minisign couldn't sign {path.name} (a wrong password?)")
+    # The app reads only prehashed Ed25519 signatures ("ED"), not the kind
+    # minisign 2 makes with its new default keys.
+    if base64.b64decode(signature.read_text().splitlines()[1])[:2] != b"ED":
+        sys.exit(f"{key} isn't an Ed25519 key, the only kind the app can check")
+    checked = subprocess.run(
+        ["minisign", "-V", "-q", "-p", str(PUBLIC_KEY), "-m", str(path), "-x", str(signature)])
+    if checked.returncode != 0:
+        sys.exit(f"{key} doesn't match the app's public key ({PUBLIC_KEY.name})")
     return signature
 
 
