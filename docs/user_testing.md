@@ -109,6 +109,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Type on the slide; style selected characters (font, size, bold, italic, underline, color) | | | |
 | Double-click a text box: typing starts with that word selected; a third click selects the line | | | |
 | While typing: click, double-click, triple-click and drag each work the first time | | | |
+| A slightly shaky double-click doesn't move the text box | | | |
 | Autosize with min / max | | | |
 | Bundled fonts and the computer's fonts in the font list | | | |
 | Move, resize, rotate; snapping and guide lines; ⌘/Ctrl turns snapping off | | | |
