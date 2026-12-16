@@ -35,10 +35,13 @@ The core of the app: content on screens, smoothly.
 | ⬜ | More transitions (slide, wipe, etc.) |
 | ✅ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0010); a screen can hide the slide, add its own elements, show the current, previous or next slide's text and use its own fade time |
 | ✅ | Macros: user-programmed actions in the Show sidebar, including clear and black. The Macros tab (⌘4) is built: a zoomable dotted grid where sample blocks snap together as in Scratch (ADR-0014); macros can be added, renamed, duplicated and deleted, and keep their blocks in the library; blocks can be selected with a box, moved together, copied and deleted; each macro has a symbol, and pinned macros show in the Show tab's Macros area as a grid or list; clicking a pinned macro runs it, with blocks to move slides, black out or clear one or every display, wait, and repeat, put props on screen and take them off, and start or end macros, move by decks, change a display's screen, and change or hide screens' elements by class; display, prop and screen variables, "is" / "is not" conditions, and if / if … else blocks; undo and redo; hotkeys that run macros, even from other apps (ADR-0015); every command's key can be changed on Settings → Hotkeys. Audio blocks set Audio Output's, Audio Monitoring's or the live slide's volume. Timers count down for a length or to a time of day and show on screens through classes |
+| ⬜ | Export macros, to use them on another computer |
 | ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) |
 | ⬜ | Alpha-keyed output for livestream lower thirds |
 | ⬜ | NDI output |
 | ⬜ | Syphon (macOS) / Spout (Windows) output |
+| ⬜ | An OBS plugin that shows OpenPresenter's output in OBS, as if it were a display |
+| ⬜ | Split one display into several screens (4 on one display, 3 on another, and so on) |
 
 ## 2. Media
 
@@ -130,6 +133,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Autosaving: the open playlist is saved to its file every few seconds (Settings → Saving; on, every 15 s, by default), unless it has never been saved or its drive isn't connected (ADR-0004) |
 | ✅ | Move through a whole service with the keyboard alone; the Show grid follows the live slide |
 | ⬜ | Messages / announcements overlay |
+| ⬜ | Live pop-out windows that show what each screen is showing, to preview screens on the computer's own display |
 | ✅ | Countdown timers: made with macro blocks, shown on screens through classes (ADR-0014) |
 
 ## 6. Import
@@ -188,6 +192,13 @@ The protocol is ready for these, but none is built yet.
 | ✅ | OpenPresenter's files (`.opp`, `.opb`, `.oplib`, `.opd`) have their own icons and open in OpenPresenter when double-clicked, on macOS and Windows, and on Linux with an AppImage integration tool; a running OpenPresenter opens them itself (ADR-0019); Windows and Linux still to be tried |
 | ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0018); Update Found offers Update Now, Release Notes or Ignore, or updates install themselves when OpenPresenter quits; installing on Windows and Linux still to be tried |
 | ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list; the user guide and first-launch setup guide live there too. Planned in the openpresenter.org repository's `features.md` |
+
+## 11. Design and website
+
+| Status | Feature |
+|---|---|
+| ⬜ | Redesign the operator window: more professional, still sleek and modern |
+| ⬜ | Redesign openpresenter.org to describe the features and help sell the app |
 
 ---
 
