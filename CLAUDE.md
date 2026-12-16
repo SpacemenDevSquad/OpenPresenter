@@ -24,7 +24,7 @@ cargo deny check                   # after changing dependencies
 
 ## One step at a time
 
-- Work only on the current phase. No features from later ones, not even partly: no placeholders, unused parameters or abstractions "for later". New ideas go in `docs/features.md` under **Later**.
+- Work only on the current phase. No features from later ones, not even partly: no placeholders, unused parameters or abstractions "for later". New ideas go in `docs/features.md`, tagged **Future**.
 - One logical change per commit. Finish (built, tested, documented) before starting the next.
 
 **Stop and ask the owner** before:

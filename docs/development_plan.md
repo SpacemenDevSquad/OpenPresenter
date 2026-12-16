@@ -19,13 +19,13 @@ OpenPresenter is built in small phases. Each is finished, tested and tagged befo
 
 - [ ] Every row of [`user_testing.md`](user_testing.md) is ticked on every supported system, with the budgets met on the reference hardware and the church's real projector
 - [ ] A volunteer installs it and runs a service with no help from the developer
-- [ ] A release made by the GitHub workflow has all four installers attached
+- [x] A release made by the GitHub workflow has all four installers attached (`v0.12.0-alpha.1`)
 - [x] The database, files and protocol are at version 1, with nothing left from the pre-releases
 - [x] Settings → Credits lists what OpenPresenter is built with
 - [x] `packaging/README.md` explains how to build each installer
 - [ ] Tagged `v1.0.0`
 
-**Still to try:** file opening and update installing on Windows and Linux; anything at all on macOS 10.15; the release workflow on GitHub.
+**Still to try:** file opening and update installing on Windows and Linux; anything at all on macOS 10.15.
 
 ## Performance budgets
 
@@ -73,4 +73,4 @@ All were tried by the owner on macOS (Apple Silicon). Details are in the [change
 
 ## After 1.0
 
-Picked one at a time from **Later** in [`features.md`](features.md), each as its own phase.
+Picked one at a time from the **Future** features in [`features.md`](features.md), each as its own phase.
