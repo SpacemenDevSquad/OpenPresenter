@@ -168,6 +168,8 @@ The protocol is ready for these, but none is built yet.
 | ⬜ | MIDI / OSC control input |
 | ⬜ | Mirroring: OpenPresenter on several computers connected over the local network, so someone can edit from another device while the show runs (no cloud) |
 | ⬜ | Wireless displays: any device as an output screen, in a web browser or a native app, over the local network |
+| ⬜ | Screen sharing from a computer: another Mac, Windows or Linux computer shares its screen with OpenPresenter, to show it on the displays |
+| ⬜ | Screen sharing from a phone or tablet: the same, from iPhone, iPad and Android |
 
 ## 8. Show control & lighting
 
