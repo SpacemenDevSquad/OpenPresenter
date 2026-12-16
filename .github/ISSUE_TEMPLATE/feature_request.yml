@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for the idea! Please check `features.md` first; it may already be planned.
-        New ideas are added to the **Future** list and scheduled one phase at a time.
+        New ideas are added to that list and built one at a time.
   - type: textarea
     id: problem
     attributes:

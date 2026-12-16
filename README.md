@@ -17,7 +17,7 @@
 
 OpenPresenter puts song lyrics, scripture, pictures and video on projectors and screens during worship services. It is built to replace ProPresenter: it launches fast, stays responsive, and runs well on old hardware.
 
-> **Status: getting ready for version 1.0.** See [what it does and what is planned](docs/features.md), and [where the project is](docs/development_plan.md).
+> **Status: in testing, not yet version 1.0.** See [what it does and what is planned](docs/features.md).
 
 **Download OpenPresenter only from [openpresenter.org](https://openpresenter.org) or this repository's [Releases](https://github.com/SpacemenDevSquad/OpenPresenter/releases).** Copies from anywhere else may have been changed; see [Verifying a download](#verifying-a-download).
 
@@ -85,7 +85,7 @@ On a Mac, the app also carries its developer's signature: `spctl -a -vv /Applica
 
 ## Contributing
 
-Start with [`CONTRIBUTING.md`](docs/CONTRIBUTING.md). The development rules, for people and AI assistants alike, are in [`CLAUDE.md`](CLAUDE.md), and the current phase is in [`development_plan.md`](docs/development_plan.md).
+Start with [`CONTRIBUTING.md`](docs/CONTRIBUTING.md). The development rules, for people and AI assistants alike, are in [`CLAUDE.md`](CLAUDE.md).
 
 ## License
 

@@ -1,4 +1,4 @@
-//! Snapping while moving and resizing elements (Phase 10, ADR-0006).
+//! Snapping while moving and resizing elements (ADR-0006).
 //!
 //! As in Keynote and PowerPoint: an element's edges and center snap to the
 //! slide's edges and center lines and to other elements' edges and centers,

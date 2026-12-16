@@ -11,7 +11,7 @@
 //!
 //! ## Status
 //!
-//! Phase 3: serves the protocol to the operator; shows slides on every
+//! Serves the protocol to the operator; shows slides on every
 //! assigned display, in sync, following hotplug. Run with `--help` for the
 //! troubleshooting options.
 //!

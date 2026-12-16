@@ -1877,7 +1877,7 @@ mod tests {
         assert!(!database.remove_display("PJ").expect("removes"));
     }
 
-    /// Builds a 1,000-deck library and times searches (Phase 4: "search
+    /// Builds a 1,000-deck library and times searches ("search
     /// results update as you type with no visible lag"). Run by hand:
     /// `OPENPRESENTER_BENCH_DB=/path/to/openpresenter.db cargo test -p
     /// database --release -- --ignored --nocapture benchmark`.

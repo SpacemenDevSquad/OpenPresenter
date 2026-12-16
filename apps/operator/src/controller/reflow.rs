@@ -1,4 +1,4 @@
-//! The Reflow tab (Phase 10, ADR-0006): every slide the grid shows, as
+//! The Reflow tab (ADR-0006): every slide the grid shows, as
 //! plain text, to fix typos and change words quickly without touching how
 //! anything looks.
 //!
