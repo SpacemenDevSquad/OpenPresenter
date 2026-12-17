@@ -176,7 +176,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Screen hides chosen element kinds | | | |
 | Macros tab: blocks snap together; save, symbol, pin | | | |
 | Pinned macros run from the Show sidebar | | | |
-| Props and Timers beside Macros say "Coming soon" | | | |
+| Timers beside Macros say "Coming soon" | | | |
 | If / condition blocks, props, classes, volumes | | | |
 | Countdown timer shown on a screen | | | |
 

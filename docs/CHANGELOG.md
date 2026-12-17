@@ -34,6 +34,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Fixed
 
+- **Settings' sidebar** scrolls when the window is too low for it.
 - **Selecting text on a slide:** every second click, and most drags, were lost. A double-click now selects its word the first time, and a third click selects the line.
 - A slightly shaky double-click no longer nudges the text box.
 

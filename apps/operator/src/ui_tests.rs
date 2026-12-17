@@ -545,3 +545,39 @@ fn props_are_listed_and_clicked_as_a_list_or_a_grid() {
     assert_eq!(*opened.borrow(), 1);
     assert_eq!(*clicked.borrow(), [1, 0, 1, 0]);
 }
+
+#[test]
+fn the_settings_sidebar_scrolls_in_a_low_window() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().expect("the UI loads");
+    ui.window().set_size(LogicalSize::new(820.0, 520.0));
+    ui.set_current_tab(3);
+    ui.show().expect("shows");
+    let last = || {
+        let entry =
+            i_slint_backend_testing::ElementHandle::find_by_element_type_name(&ui, "SidebarEntry")
+                .last()
+                .expect("an entry");
+        (entry.absolute_position(), entry.size())
+    };
+    let position = LogicalPosition::new(100.0, 400.0);
+    ui.window().dispatch_event(WindowEvent::PointerScrolled {
+        position,
+        delta_x: 0.0,
+        delta_y: -500.0,
+    });
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(500));
+    let (corner, size) = last();
+    assert!(corner.y + size.height < 520.0, "Credits is in view");
+    let position = LogicalPosition::new(corner.x + 20.0, corner.y + size.height / 2.0);
+    let button = PointerEventButton::Left;
+    for event in [
+        WindowEvent::PointerMoved { position },
+        WindowEvent::PointerPressed { position, button },
+        WindowEvent::PointerReleased { position, button },
+    ] {
+        ui.window().dispatch_event(event);
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
+    }
+    assert_eq!(ui.get_settings_page(), 3);
+}

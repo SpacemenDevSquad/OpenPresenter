@@ -1373,46 +1373,56 @@ export component AppWindow inherits Window {
                 // category sidebar (left)
                 Panel {
                     width: 220px;
-                    VerticalLayout {
-                        padding: 10px;
-                        spacing: 4px;
-                        alignment: start;
-                        SidebarEntry {
-                            text: "Configuration";
-                            active: root.settings-page == 1;
-                            clicked => { root.jump-to-settings(0); }
-                        }
-                        for section[index] in ["Library", "Deck", "Quick Menu", "Video", "Audio", "Saving", "Updates", "Developer"]: SidebarLink {
-                            text: section;
-                            clicked => { root.jump-to-settings(index); }
-                        }
-                        Rectangle { height: 10px; }
-                        SidebarEntry {
-                            text: "Connections";
-                            active: root.settings-page == 0;
-                            clicked => { root.settings-page = 0; }
-                        }
-                        SidebarLink {
-                            text: "Displays";
-                            clicked => { root.settings-page = 0; }
-                        }
-                        Rectangle { height: 10px; }
-                        // Command keys and macro hotkeys (ADR-0015).
-                        SidebarEntry {
-                            text: "Hotkeys";
-                            active: root.settings-page == 2;
-                            clicked => { root.jump-to-hotkeys(0); }
-                        }
-                        for section[index] in ["Commands", "Macros"]: SidebarLink {
-                            text: section;
-                            clicked => { root.jump-to-hotkeys(index); }
-                        }
-                        Rectangle { height: 10px; }
-                        // What OpenPresenter is built with (ADR-0016).
-                        SidebarEntry {
-                            text: "Credits";
-                            active: root.settings-page == 3;
-                            clicked => { root.settings-page = 3; }
+                    // Scrolls when the window is too low for it all.
+                    ScrollView {
+                        // Inside the panel's edge.
+                        x: 1px;
+                        y: 6px;
+                        width: parent.width - 2px;
+                        height: parent.height - 12px;
+                        VerticalLayout {
+                            padding: 9px;
+                            padding-top: 4px;
+                            padding-bottom: 4px;
+                            spacing: 4px;
+                            alignment: start;
+                            SidebarEntry {
+                                text: "Configuration";
+                                active: root.settings-page == 1;
+                                clicked => { root.jump-to-settings(0); }
+                            }
+                            for section[index] in ["Library", "Deck", "Quick Menu", "Video", "Audio", "Saving", "Updates", "Developer"]: SidebarLink {
+                                text: section;
+                                clicked => { root.jump-to-settings(index); }
+                            }
+                            Rectangle { height: 10px; }
+                            SidebarEntry {
+                                text: "Connections";
+                                active: root.settings-page == 0;
+                                clicked => { root.settings-page = 0; }
+                            }
+                            SidebarLink {
+                                text: "Displays";
+                                clicked => { root.settings-page = 0; }
+                            }
+                            Rectangle { height: 10px; }
+                            // Command keys and macro hotkeys (ADR-0015).
+                            SidebarEntry {
+                                text: "Hotkeys";
+                                active: root.settings-page == 2;
+                                clicked => { root.jump-to-hotkeys(0); }
+                            }
+                            for section[index] in ["Commands", "Macros"]: SidebarLink {
+                                text: section;
+                                clicked => { root.jump-to-hotkeys(index); }
+                            }
+                            Rectangle { height: 10px; }
+                            // What OpenPresenter is built with (ADR-0016).
+                            SidebarEntry {
+                                text: "Credits";
+                                active: root.settings-page == 3;
+                                clicked => { root.settings-page = 3; }
+                            }
                         }
                     }
                 }
