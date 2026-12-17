@@ -17,9 +17,9 @@ use super::{Controller, show_error};
 use slint::ComponentHandle;
 use std::path::{Path, PathBuf};
 
-/// The Show tab's number in the window's tab bar.
+/// The Show tab's number in the window's top bar.
 const SHOW_TAB: i32 = 0;
-/// The Edit tab's number in the window's tab bar.
+/// The Edit tab's number in the window's top bar.
 const EDIT_TAB: i32 = 1;
 /// The Overlays tab (it edits props and themes with the same editor).
 const OVERLAYS_TAB: i32 = 2;
@@ -176,7 +176,7 @@ impl Controller {
             } else {
                 show_error(
                     "Pictures go on slides",
-                    "Drop them on a slide in the Edit tab, or on a prop or theme in the Overlays tab.",
+                    "Drop them on a slide in Edit, or on a prop or theme in Overlays.",
                 );
             }
         }
@@ -190,7 +190,7 @@ impl Controller {
             } else {
                 show_error(
                     "Videos go on slides",
-                    "Drop them on a slide in the Edit tab, or on a prop or screen in the Overlays tab.",
+                    "Drop them on a slide in Edit, or on a prop or screen in Overlays.",
                 );
             }
         }
@@ -204,7 +204,7 @@ impl Controller {
             } else {
                 show_error(
                     "Sounds go on slides",
-                    "Drop them on a slide in the Edit tab, or on a prop or screen in the Overlays tab.",
+                    "Drop them on a slide in Edit, or on a prop or screen in Overlays.",
                 );
             }
         }

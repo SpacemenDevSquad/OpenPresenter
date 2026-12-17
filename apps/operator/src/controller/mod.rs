@@ -30,13 +30,18 @@ mod playback;
 mod playlist;
 mod powerpoint;
 mod propresenter;
+mod props;
+mod quick_menu;
 mod recent;
 mod reflow;
 mod saving;
 mod show_drops;
+
+mod sizes;
 mod slides;
 mod sounds;
 mod themes;
+mod ui_theme;
 mod updates;
 pub(crate) use updates::DELAY_AFTER_START as UPDATE_CHECK_DELAY;
 mod videos;
@@ -122,6 +127,8 @@ pub struct Controller {
     reflow: reflow::ReflowState,
     /// The props on screen, as the output engine reports them (ADR-0014).
     props_on_screen: Vec<protocol::PropShown>,
+    /// The props the quick menu lists.
+    props: props::PropsState,
     /// The Macros tab's block canvas (ADR-0014).
     macros: macros::MacrosState,
     /// Each command's chosen key (ADR-0015), in the order of
@@ -160,8 +167,7 @@ pub struct Controller {
     /// grid scrolls to it, so the operator doesn't have to follow along by
     /// hand. A click doesn't scroll (the slide is already in view).
     follow_live: bool,
-    /// The divider whose color is being changed, and the color chosen so
-    /// far.
+    /// The divider whose color is being changed, and the color it had.
     divider_edit: Option<(usize, model::Color)>,
     /// Slides selected in the Show grid (numbers across what it shows),
     /// in order.
@@ -220,6 +226,7 @@ impl Controller {
             audio_choices: audio::AudioChoices::default(),
             reflow: reflow::ReflowState::default(),
             props_on_screen: Vec::new(),
+            props: props::PropsState::default(),
             macros: macros::MacrosState::default(),
             command_choices: Vec::new(),
             autosave_timer: slint::Timer::default(),
@@ -301,11 +308,16 @@ impl Controller {
             LinkEvent::Event(Event::DisplaysChanged { displays }) => {
                 self.displays = displays;
                 self.show_displays();
+                self.show_props_on();
                 // A display capture's Display menu lists them (ADR-0013).
                 self.show_live_section();
             }
-            // Which props are on screen, for macros' conditions (ADR-0014).
-            LinkEvent::Event(Event::PropsChanged { props }) => self.props_on_screen = props,
+            // Which props are on screen, for the quick menu and macros'
+            // conditions (ADR-0014).
+            LinkEvent::Event(Event::PropsChanged { props }) => {
+                self.props_on_screen = props;
+                self.show_props_on();
+            }
         }
     }
 
@@ -314,6 +326,7 @@ impl Controller {
         self.displays = state.displays;
         self.props_on_screen = state.props;
         self.show_displays();
+        self.show_props_on();
 
         let first_connection = !self.connected_before;
         self.connected_before = true;
@@ -402,6 +415,7 @@ impl Controller {
     fn replace_presentation(&mut self, presentation: Presentation) {
         self.slide_selection.clear();
         self.selection_anchor = None;
+        self.divider_edit = None;
         self.presentation_history.reset(presentation.clone());
         self.presentation = presentation;
         self.unsaved = false;
@@ -820,6 +834,7 @@ impl Controller {
     /// Quit (menu, Cmd+Q, window close). Returns false if the user chose
     /// to keep working.
     pub fn quit(&mut self) -> bool {
+        self.divider_color_done();
         if !self.confirm_discard() {
             return false;
         }
@@ -883,6 +898,10 @@ impl Controller {
             self.theme_preview_drawn(serial, &drawn.image);
             return;
         }
+        if let Purpose::Prop { version, index } = drawn.purpose {
+            self.prop_drawn(version, index, &drawn.image);
+            return;
+        }
         if let Purpose::Design { version, index } = drawn.purpose {
             self.design_thumbnail_drawn(version, index, &drawn.image);
             return;
@@ -915,6 +934,7 @@ impl Controller {
             | Purpose::Sprite { .. }
             | Purpose::CropWhole { .. }
             | Purpose::Design { .. }
+            | Purpose::Prop { .. }
             | Purpose::ImportPreview { .. } => {}
         }
     }
@@ -962,12 +982,12 @@ impl Controller {
         };
         let count = self.presentation.slide_count();
         let item_count = self.presentation.items.len();
-        ui.set_presentation_summary(
-            match (item_count, count) {
-                (0, _) => String::new(),
-                (1, _) => format!("{} · {count} slides", self.presentation.items[0].title),
-                _ => format!("{item_count} items · {count} slides"),
-            }
+        ui.set_playlist_summary(
+            format!(
+                "{item_count} {} · {count} {}",
+                if item_count == 1 { "item" } else { "items" },
+                if count == 1 { "slide" } else { "slides" },
+            )
             .into(),
         );
         self.show_title();
@@ -1004,10 +1024,12 @@ impl Controller {
                 .slides
                 .iter()
                 .zip(starts)
-                .map(|(slide, starts_section)| {
+                .enumerate()
+                .map(|(place, (slide, starts_section))| {
                     let label = slide.label.as_ref();
                     let data = SlideData {
                         index: index as i32,
+                        number: place as i32 + 1,
                         text: slide.text().into(),
                         thumbnail: slint::Image::default(),
                         has_thumbnail: false,
@@ -1095,6 +1117,14 @@ impl Controller {
         let name = self.file_display_name();
         let marker = if self.unsaved { " •" } else { "" };
         ui.set_window_title(format!("{name}{marker} — OpenPresenter").into());
+        // The top bar and the playlist's heading leave out the extension.
+        let short_name = self
+            .file
+            .as_ref()
+            .and_then(|path| path.file_stem())
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or(name);
+        ui.set_playlist_name(format!("{short_name}{marker}").into());
     }
 
     fn show_live(&mut self) {
@@ -1197,9 +1227,9 @@ impl Controller {
             .map(row)
             .collect();
         ui.set_added_displays(ModelRc::new(VecModel::from(added)));
-        // The status beside the tabs: green while the output shows on a
-        // display, blue ("Output disconnected") when it shows on none.
-        ui.set_outputs_showing(self.displays.iter().any(|display| display.has_output));
+        // The status at the right of the top bar.
+        let showing = self.displays.iter().filter(|d| d.has_output).count();
+        ui.set_displays_showing(showing as i32);
         ui.set_available_displays(ModelRc::new(VecModel::from(available)));
         // The display blocks offer the added displays (ADR-0014).
         self.show_macro_displays();
@@ -1244,25 +1274,15 @@ impl Controller {
             self.preview_display = with_output.first().map(|display| display.label.clone());
         }
         let Some(display) = with_output
-            .iter()
-            .position(|display| Some(&display.label) == self.preview_display.as_ref())
-            .map(|position| (position, with_output[position]))
+            .into_iter()
+            .find(|display| Some(&display.label) == self.preview_display.as_ref())
         else {
             ui.set_has_preview(false);
             ui.set_preview_message("Not showing on any display".into());
             ui.set_preview_label("No output".into());
             return;
         };
-        let (position, display) = display;
-        ui.set_preview_label(
-            format!(
-                "{} ({} of {})",
-                self.display_name(&display.label),
-                position + 1,
-                with_output.len()
-            )
-            .into(),
-        );
+        ui.set_preview_label(self.display_name(&display.label).into());
         ui.set_preview_message(String::new().into());
         let (width, height) = (display.width.max(1), display.height.max(1));
         ui.set_preview_aspect(width as f32 / height as f32);

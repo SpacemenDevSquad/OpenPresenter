@@ -25,7 +25,7 @@
 
 **Deleting** takes ⌘Delete (Delete on Windows and Linux), so a stray Backspace deletes nothing.
 
-**Reflow** (a sidebar tab) lists the text of every slide shown, one field per text box. Typing changes the words, never the look. ⌘Enter splits a slide; Backspace at the start joins it to the one before. Its ⌘Z is the playlist's undo.
+**Reflow** (a sidebar tab) lists the text of every slide shown, one field per text box. Typing changes the words, never the look. ⌘Enter splits a slide; Delete Slide Break, or Backspace at the start, joins it to the one before. Its ⌘Z is the playlist's undo.
 
 **Dropping files on the window** does what the menu item for that kind of file does. Pictures, videos and sounds dropped on a slide of the Show grid go into it. Slint has no event for dropped files and winit doesn't say where they landed, so `drops.rs` listens through Slint's `unstable-winit-030` hook and asks the system where the mouse is. The operator still never depends on winit itself.
 

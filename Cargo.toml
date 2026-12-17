@@ -49,7 +49,7 @@ keepawake = "0.6"
 # register the operator's Window menu (ADR-0015). Same versions winit 0.30
 # already uses, so nothing new is compiled.
 objc2 = { version = "0.5", default-features = false, features = ["std"] }
-objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow", "NSScreen", "NSApplication", "NSMenu", "NSMenuItem", "NSEvent"] }
+objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSControl", "NSButton", "NSView", "NSWindow", "NSScreen", "NSApplication", "NSMenu", "NSMenuItem", "NSEvent"] }
 objc2-foundation = { version = "0.2", default-features = false, features = ["std", "NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSThread", "NSArray", "NSGeometry", "NSURL"] }
 # Where the mouse is when a file is dropped on the operator window
 # (ADR-0006): GetCursorPos. Already in the build through other libraries.

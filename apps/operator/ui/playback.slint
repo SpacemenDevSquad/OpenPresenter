@@ -11,9 +11,9 @@
 // Times are in milliseconds; Rust checks every change and sends back the
 // values and their text.
 
+import { TextField, CheckBox, GradientSlider } from "controls.slint";
 import { Commands } from "commands.slint";
-import { LineEdit, CheckBox, Slider } from "std-widgets.slint";
-import { Theme, ThemeButton } from "theme.slint";
+import { Theme, Backdrop, ThemeButton } from "theme.slint";
 
 // A skip section on the timebar, in milliseconds.
 export struct SkipData {
@@ -27,7 +27,7 @@ component TimeField inherits HorizontalLayout {
     in-out property <string> text;
     callback apply(string);
     property <bool> typed;
-    LineEdit {
+    TextField {
         width: 110px;
         horizontal-alignment: root.text-alignment;
         text <=> root.text;
@@ -78,7 +78,7 @@ component Timebar inherits Rectangle {
         width: root.usable;
         height: 6px;
         border-radius: 3px;
-        background: Theme.surface-raised;
+        background: Theme.hover;
     }
     // The part that plays.
     Rectangle {
@@ -86,7 +86,7 @@ component Timebar inherits Rectangle {
         y: (root.height - self.height) / 2;
         width: Math.max(0px, root.x-of(root.end) - root.x-of(root.start));
         height: 6px;
-        background: Theme.accent;
+        background: Theme.main;
     }
     seek-area := TouchArea {
         pointer-event(event) => {
@@ -168,7 +168,8 @@ component Timebar inherits Rectangle {
         width: root.bar-width;
         height: root.height;
         border-radius: 3px;
-        background: start-touch.pressed || start-touch.has-hover ? Theme.accent-hover : Theme.accent-blue;
+        background: start-touch.pressed || start-touch.has-hover ? Theme.accent-hover : Theme.accent;
+        animate background { duration: Theme.fade; easing: ease-out; }
         start-touch := TouchArea {
             mouse-cursor: ew-resize;
             moved => {
@@ -183,7 +184,8 @@ component Timebar inherits Rectangle {
         width: root.bar-width;
         height: root.height;
         border-radius: 3px;
-        background: end-touch.pressed || end-touch.has-hover ? Theme.accent-hover : Theme.accent-violet;
+        background: end-touch.pressed || end-touch.has-hover ? Theme.accent-hover : Theme.outline;
+        animate background { duration: Theme.fade; easing: ease-out; }
         end-touch := TouchArea {
             mouse-cursor: ew-resize;
             moved => {
@@ -240,7 +242,7 @@ component SoundControls inherits HorizontalLayout {
         color: Theme.muted-text;
         vertical-alignment: center;
     }
-    Slider {
+    GradientSlider {
         width: 120px;
         minimum: 0;
         maximum: 100;
@@ -278,12 +280,13 @@ component FinishButtons inherits HorizontalLayout {
 export component PlaybackWindow inherits Window {
     title: "Playback";
     icon: @image-url("../../../packaging/file-icons/app-256.png");
-    background: Theme.background;
+    background: Theme.window;
     preferred-width: 720px;
     preferred-height: 560px;
     min-width: 480px;
     min-height: 420px;
-    default-font-size: 13px;
+    default-font-family: Theme.font;
+    default-font-size: Theme.font-size;
 
     in property <image> frame;
     // Shown over the picture instead of it ("" for none).
@@ -323,6 +326,8 @@ export component PlaybackWindow inherits Window {
     callback tick();
     callback done();
     callback cancel();
+
+    Backdrop {}
 
     // Copies of the button groups, never shown and outside the layout,
     // only to measure them: how many rows the buttons need.

@@ -83,6 +83,9 @@ impl Controller {
         if let Some(ui) = self.ui.upgrade() {
             ui.set_library_open(self.library_open);
         }
+        self.restore_sizes();
+        self.restore_quick_menu();
+        self.restore_ui_theme();
         self.refresh_library();
     }
 

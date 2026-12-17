@@ -61,7 +61,7 @@ impl Controller {
         if themes.is_empty() {
             show_error(
                 "No theme to apply",
-                "Make a theme in the Overlays tab, and check \"Receive text input from import\" on one of its text boxes.",
+                "Make a theme in Overlays, and check \"Receive text input from import\" on one of its text boxes.",
             );
             return;
         }

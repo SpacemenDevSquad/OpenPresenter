@@ -1,29 +1,105 @@
-// Colors and small shared controls for the operator window.
+// Colors and small shared controls for the operator window (ADR-0020).
 //
-// Mostly black, with highlights in the app icon's gradient (logo.svg:
-// #3B6BFF blue to #8B5CF6 violet). Red is kept for "live" and for warnings.
+// "Aurora": a still, dark haze from blue to violet, with see-through panels
+// over it that look like tinted glass. Nothing is blurred, so it costs an
+// old computer no more than plain colors. Blue is for what is on; violet
+// marks selected slides and elements. Red is kept for "live" and for
+// warnings.
 
 export global Theme {
-    out property <color> background: #0B0B10;
-    out property <color> surface: #14141C;
-    out property <color> surface-raised: #1D1D28;
+    // Settings → UI Theme: 0 Violet, 1 Dark (grays, no haze), 2 Orange.
+    in-out property <int> choice;
+    // It was chosen: to be kept.
+    callback changed();
+    // The window's own color, under the backdrop.
+    out property <color> window: root.choice == 1 ? #131315 : root.choice == 2 ? #0D0704 : #0A0A1E;
+    // The window behind the panels (see `Backdrop`).
+    out property <brush> backdrop: root.choice == 1 ? #131315
+        : root.choice == 2 ? @linear-gradient(135deg, #1C0D04 0%, #0C0705 28%, #100805 50%, #351604 76%, #702E06 100%)
+        : @linear-gradient(135deg, #0A1230 0%, #080A1C 28%, #0B0820 50%, #1A0B40 76%, #34127A 100%);
+    // Panels, and the light along their edges (brightest at the top).
+    out property <brush> glass: root.choice == 1 ? #FFFFFF0B
+        : root.choice == 2 ? @linear-gradient(180deg, #3A20107A 0%, #24120866 100%)
+        : @linear-gradient(180deg, #1E22467A 0%, #16163666 100%);
+    out property <brush> glass-edge: root.choice == 1 ? @linear-gradient(180deg, #FFFFFF4D 0%, #FFFFFF26 14%, #FFFFFF1C 100%)
+        : root.choice == 2 ? @linear-gradient(180deg, #FFB98080 0%, #E0935838 14%, #E093582A 100%)
+        : @linear-gradient(180deg, #8FB0EC80 0%, #6F90CC38 14%, #6F90CC2A 100%);
+    // Solid, for what lies over other things: dialogs, and menus and
+    // buttons over a canvas.
+    out property <color> surface: root.choice == 1 ? #1D1D20 : root.choice == 2 ? #1E110A : #12132B;
+    out property <color> popup: root.choice == 1 ? #2A2A2E : root.choice == 2 ? #2E1B10 : #1E1F40;
+    // Buttons and boxes on a panel.
+    out property <color> control: root.choice == 1 ? #FFFFFF14 : root.choice == 2 ? #FFB98017 : #8FB0FF17;
+    // Something the pointer is over.
+    out property <color> hover: root.choice == 1 ? #FFFFFF26 : root.choice == 2 ? #FFB9802B : #8FB0FF2B;
+    // The chosen row or choice.
+    out property <color> selected: root.choice == 1 ? #FFFFFF40 : root.choice == 2 ? #F0BE965E : #A6BEE85E;
     out property <color> text: #F2F2F7;
-    out property <color> muted-text: #9A9AB2;
-    out property <color> line: #FFFFFF14;
-    out property <color> accent-blue: #3B6BFF;
-    out property <color> accent-violet: #8B5CF6;
+    out property <color> muted-text: root.choice == 1 ? #A3A3A9 : root.choice == 2 ? #BBA99C : #A0A7B8;
+    out property <color> line: #FFFFFF1A;
+    out property <color> accent: root.choice == 1 ? #7C7C86 : root.choice == 2 ? #E0700F : #3B6BFF;
+    out property <color> accent-hover: root.choice == 1 ? #94949E : root.choice == 2 ? #F2862A : #5480FF;
+    // A faint version, for something switched on.
+    out property <color> accent-soft: root.choice == 1 ? #FFFFFF30
+        : root.choice == 2 ? #E0700F4D
+        : #3B6BFF40;
+    // The outline of selected slides and elements, and where something is
+    // dropped.
+    out property <color> outline: root.choice == 1 ? #D6D6DC : root.choice == 2 ? #FF9436 : #8B5CF6;
+    // The fill of what is on, under white words: a running macro, a prop.
+    out property <color> highlight: root.choice == 1 ? #6C6C76 : root.choice == 2 ? #D4620A : #8B5CF6;
+    // The theme's two main colors (the logo's, in the first), for the
+    // chosen screen's icon.
+    out property <brush> logo: root.choice == 1 ? @linear-gradient(135deg, #9A9AA4 0%, #E4E4EA 70%)
+        : root.choice == 2 ? @linear-gradient(135deg, #FFB347 0%, #F05A0A 70%)
+        : @linear-gradient(135deg, #3B6BFF 0%, #8B5CF6 70%);
+    // The same across a main button, a slider or a ticked box.
+    out property <brush> main: root.choice == 1 ? @linear-gradient(90deg, #5C5C66 0%, #82828C 100%)
+        : root.choice == 2 ? @linear-gradient(90deg, #E0790F 0%, #C4400A 100%)
+        : @linear-gradient(90deg, #3B6BFF 0%, #8B5CF6 100%);
+    out property <brush> main-hover: root.choice == 1 ? @linear-gradient(90deg, #6E6E78 0%, #94949E 100%)
+        : root.choice == 2 ? @linear-gradient(90deg, #F08C24 0%, #DA5216 100%)
+        : @linear-gradient(90deg, #5480FF 0%, #9D74F8 100%);
+    out property <brush> main-pressed: root.choice == 1 ? @linear-gradient(90deg, #4E4E58 0%, #70707A 100%)
+        : root.choice == 2 ? @linear-gradient(90deg, #C4670A 0%, #A83406 100%)
+        : @linear-gradient(90deg, #2F59DB 0%, #7448D8 100%);
     // Something is fine and working (the output showing on a display).
-    out property <color> ok: #2EA043;
-    // The logo gradient, for selected and primary things.
-    out property <brush> accent: @linear-gradient(135deg, #3B6BFF 0%, #8B5CF6 100%);
-    out property <brush> accent-hover: @linear-gradient(135deg, #5480FF 0%, #9D74F8 100%);
-    out property <brush> accent-pressed: @linear-gradient(135deg, #2F59DB 0%, #7647E0 100%);
-    // A faint version of the gradient, for a selected row.
-    out property <brush> accent-soft: @linear-gradient(135deg, #3B6BFF40 0%, #8B5CF640 100%);
+    out property <color> ok: #22C55E;
     out property <color> live: #E5484D;
+    // The same font on every system; it comes with the app (ADR-0002).
+    out property <string> font: "Inter";
+    out property <length> font-size: 13px;
+    // The corners of controls and of panels, and the gaps between panels.
+    out property <length> radius: 8px;
+    out property <length> panel-radius: 12px;
+    out property <length> gap: 8px;
+    // How long a color takes to change under the pointer.
+    out property <duration> fade: 350ms;
 }
 
-// A button. `primary` fills it with the logo gradient; `danger` makes it
+// The haze behind everything in a window. Not the window's own background,
+// which must stay a plain color: only then does Slint also clear the mask
+// that lines are drawn with (femtovg's stencil). Without that, icons and
+// outlines flash while the window is resized.
+export component Backdrop inherits Rectangle {
+    x: 0;
+    y: 0;
+    width: 100%;
+    height: 100%;
+    background: Theme.backdrop;
+}
+
+// A part of the window: see-through glass. It never clips what is in it to
+// its round corners: that would draw the whole panel twice (Slint makes a
+// picture of it first), so keep things out of the corners instead.
+export component Panel inherits Rectangle {
+    background: Theme.glass;
+    border-radius: Theme.panel-radius;
+    border-width: 1px;
+    border-color: Theme.glass-edge;
+}
+
+// A button. `primary` fills it with the logo's colors; `danger` makes it
 // red, for things that delete.
 export component ThemeButton inherits Rectangle {
     in property <string> text;
@@ -31,19 +107,24 @@ export component ThemeButton inherits Rectangle {
     in property <bool> danger;
     in property <bool> enabled: true;
     callback clicked();
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { touch.clicked(); }
     height: 32px;
     min-width: label.preferred-width + 28px;
-    border-radius: 6px;
-    background: !root.enabled ? Theme.surface.with-alpha(0.5)
+    border-radius: Theme.radius;
+    background: !root.enabled ? Theme.control.with-alpha(0.05)
         : root.danger ? (touch.has-hover ? Theme.live.brighter(0.15) : Theme.live)
-        : root.primary ? (touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent)
-        : (touch.has-hover ? Theme.surface-raised : Theme.surface);
+        : root.primary ? (touch.pressed ? Theme.main-pressed : touch.has-hover ? Theme.main-hover : Theme.main)
+        : (touch.has-hover ? Theme.hover : Theme.control);
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-width: root.primary || root.danger ? 0px : 1px;
     border-color: Theme.line;
     label := Text {
         text: root.text;
         color: root.enabled ? Theme.text : Theme.muted-text.with-alpha(0.5);
-        font-weight: root.primary || root.danger ? 700 : 400;
+        font-weight: root.primary || root.danger ? 600 : 400;
         vertical-alignment: center;
         horizontal-alignment: center;
     }
@@ -51,6 +132,18 @@ export component ThemeButton inherits Rectangle {
         enabled: root.enabled;
         clicked => { root.clicked(); }
     }
+}
+
+// A line icon drawn in a 24-unit square.
+export component LineIcon inherits Path {
+    in property <color> tint: Theme.text;
+    width: 18px;
+    height: 18px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.tint;
+    stroke-width: 1.5px;
+    fill: transparent;
 }
 
 // A small square button with one symbol, such as + or ‹.
@@ -61,13 +154,29 @@ export component IconButton inherits Rectangle {
     callback clicked();
     width: 26px;
     height: 26px;
-    border-radius: 6px;
-    background: touch.has-hover ? Theme.surface-raised : transparent;
-    Text {
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    // These three are drawn: the font's own are tiny.
+    property <string> drawn: root.icon == "+" ? "M 12 5 L 12 19 M 5 12 L 19 12"
+        : root.icon == "‹" ? "M 15 5 L 8 12 L 15 19"
+        : root.icon == "›" ? "M 9 5 L 16 12 L 9 19" : "";
+    if root.drawn != "": LineIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        stroke-width: 1.8px;
+        commands: root.drawn;
+        tint: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate tint { duration: Theme.fade; easing: ease-out; }
+    }
+    if root.drawn == "": Text {
         text: root.icon;
         color: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate color { duration: Theme.fade; easing: ease-out; }
         font-size: 15px;
-        font-weight: 700;
+        font-weight: 600;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
     if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
@@ -86,14 +195,15 @@ export component ToggleButton inherits Rectangle {
     callback clicked();
     width: Math.max(34px, label.preferred-width + 20px);
     height: 30px;
-    border-radius: 6px;
-    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    border-radius: Theme.radius;
+    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
-    border-color: root.active ? Theme.accent-violet : Theme.line;
+    border-color: root.active ? Theme.accent : Theme.line;
     label := Text {
         text: root.text;
         color: root.active ? Theme.text : Theme.muted-text;
-        font-weight: 700;
+        font-weight: 600;
         font-italic: root.italic;
     }
     // Slint text can't be underlined or struck through: draw the line.
@@ -108,48 +218,190 @@ export component ToggleButton inherits Rectangle {
     if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
 }
 
-// Tabs sit on a line in the logo gradient (TabLine). Each tab has rounded
-// top corners; the selected one is filled with the gradient and reaches
-// down into the line, so it looks joined to it.
-export global TabMetrics {
-    // Thickness of the line under the tabs.
-    out property <length> line: 3px;
-}
-
-export component TabLine inherits Rectangle {
-    height: TabMetrics.line;
-    background: Theme.accent;
-}
-
-// One tab. It is `tab-height` tall plus the line's thickness: place its
-// bottom on the bottom of the line.
-export component TabButton inherits Rectangle {
+// One of the window's screens in the top bar: its icon and name.
+export component NavButton inherits Rectangle {
     in property <string> text;
+    // The icon's path, in a 24-unit square.
+    in property <string> icon;
+    // The part of the icon that fills with the logo's colors while this is
+    // the open screen; drawn over the icon's lines with `highlight-over`.
+    in property <string> highlight;
+    in property <bool> highlight-over;
     in property <bool> active;
-    in property <length> tab-height: 34px;
-    in property <length> font-size: 13px;
     callback clicked();
-    height: root.tab-height + TabMetrics.line;
-    min-width: label.preferred-width + 32px;
-    shape := Rectangle {
-        y: 0;
-        height: root.tab-height + (root.active ? TabMetrics.line : 0px);
-        border-top-left-radius: 8px;
-        border-top-right-radius: 8px;
-        background: root.active ? Theme.accent
-            : touch.has-hover ? Theme.surface-raised.brighter(0.25) : Theme.surface-raised;
-        label := Text {
-            y: (root.tab-height - self.height) / 2;
-            text: root.text;
-            font-size: root.font-size;
-            font-weight: root.active ? 700 : 400;
-            color: root.active ? Theme.text : Theme.muted-text;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    height: 32px;
+    width: label.preferred-width + 48px;
+    border-radius: Theme.radius;
+    background: root.active ? Theme.selected
+        : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    LineIcon {
+        x: 12px;
+        y: (parent.height - self.height) / 2;
+        commands: root.icon;
+        tint: label.color;
+    }
+    Path {
+        x: 12px;
+        y: (parent.height - self.height) / 2;
+        z: root.highlight-over ? 1 : -1;
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill-rule: evenodd;
+        commands: root.highlight;
+        fill: Theme.logo;
+        stroke-width: 0;
+        opacity: root.active ? 1 : 0;
+        animate opacity { duration: Theme.fade; easing: ease-out; }
+    }
+    label := Text {
+        x: 37px;
+        height: parent.height;
+        text: root.text;
+        color: root.active || touch.has-hover ? Theme.text : Theme.muted-text.brighter(0.15);
+        animate color { duration: Theme.fade; easing: ease-out; }
+        font-weight: 500;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// A boxed row of choices sharing the width, one of them filled.
+export component Segments inherits Rectangle {
+    in property <[string]> choices;
+    in property <int> current;
+    // An icon's path for each choice, in a 24-unit square (or none).
+    in property <[string]> icons;
+    callback chosen(int);
+    height: 32px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius;
+    background: Theme.control;
+    min-width: root.choices.length * 50px;
+    HorizontalLayout {
+        // Placed by hand: the choices take their width from the box, not
+        // the other way around.
+        x: 0;
+        width: root.width;
+        for choice[index] in root.choices: Rectangle {
+            // Equal shares, whatever the words' lengths.
+            width: root.width / root.choices.length;
+            accessible-role: button;
+            accessible-label: choice;
+            accessible-action-default => { root.chosen(index); }
+            border-radius: Theme.radius;
+            background: index == root.current ? Theme.selected
+                : touch.has-hover ? Theme.hover : transparent;
+            animate background { duration: Theme.fade; easing: ease-out; }
+            // Between two choices that aren't filled.
+            if index > 0 && index != root.current && index != root.current + 1: Rectangle {
+                x: 0;
+                width: 1px;
+                height: parent.height - 12px;
+                background: Theme.line;
+            }
+            HorizontalLayout {
+                alignment: center;
+                spacing: 5px;
+                if root.icons.length > index: VerticalLayout {
+                    alignment: center;
+                    LineIcon {
+                        width: 14px;
+                        height: 14px;
+                        commands: root.icons[index];
+                        tint: name.color;
+                    }
+                }
+                name := Text {
+                    text: choice;
+                    font-size: root.icons.length > 0 ? 12px : Theme.font-size;
+                    color: index == root.current || touch.has-hover ? Theme.text : Theme.muted-text;
+                    animate color { duration: Theme.fade; easing: ease-out; }
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+            }
+            touch := TouchArea { clicked => { root.chosen(index); } }
         }
     }
-    touch := TouchArea {
-        height: root.tab-height;
-        y: 0;
-        clicked => { root.clicked(); }
+    // The outline, over the filled choice's edge.
+    Rectangle {
+        border-radius: root.border-radius;
+        border-width: 1px;
+        border-color: Theme.glass-edge;
+    }
+}
+
+// An arrow to the left or right.
+export component ChevronButton inherits Rectangle {
+    in property <bool> right;
+    callback clicked();
+    width: 28px;
+    height: 28px;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    LineIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        commands: root.right ? "M 9 5 L 16 12 L 9 19" : "M 15 5 L 8 12 L 15 19";
+        stroke-width: 2px;
+        tint: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate tint { duration: Theme.fade; easing: ease-out; }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The gap beside a sidebar: drag it to make the sidebar wider or narrower.
+export component ResizeHandle inherits TouchArea {
+    // Moved this far (right is positive). The handle moves along with the
+    // sidebar, so the next move starts from its new place.
+    callback dragged(length);
+    callback let-go();
+    width: Theme.gap;
+    mouse-cursor: ew-resize;
+    moved => {
+        if (self.pressed) {
+            root.dragged(self.mouse-x - self.pressed-x);
+        }
+    }
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+            root.let-go();
+        }
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        width: 2px;
+        border-radius: 1px;
+        background: root.pressed || root.has-hover ? Theme.outline : transparent;
+        animate background { duration: Theme.fade; easing: ease-out; }
+    }
+}
+
+// How wide the sidebars are (ADR-0020). The Edit and Overlays screens share
+// theirs. Read and saved from Rust.
+// Sizes set by dragging, kept between runs.
+export global Sizes {
+    in-out property <length> show-left: 300px;
+    in-out property <length> show-right: 320px;
+    in-out property <length> edit-left: 220px;
+    in-out property <length> edit-right: 300px;
+    // Slides in a row of the Show grid: 2 to 5.
+    in-out property <int> slides-in-row: 4;
+    // The words in Reflow.
+    in-out property <length> reflow-text: 22px;
+    // Let go after dragging one.
+    callback changed();
+    // A width kept usable: not below `least`, nor over about a third of the
+    // window.
+    public pure function fit(wanted: length, least: length, window: length) -> length {
+        return Math.max(least, Math.min(wanted, window * 0.36));
     }
 }
 
@@ -159,21 +411,22 @@ export component SidebarEntry inherits Rectangle {
     in property <bool> active;
     callback clicked();
     height: 32px;
-    border-radius: 6px;
-    background: root.active ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
+    border-radius: Theme.radius;
+    background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     Text {
         x: 10px;
         text: root.text;
         color: Theme.text;
-        font-weight: root.active ? 700 : 400;
+        font-weight: root.active ? 600 : 400;
         vertical-alignment: center;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
 }
 
 export component SectionTitle inherits Text {
-    font-size: 11px;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 600;
     color: Theme.muted-text;
 }
 
@@ -188,9 +441,9 @@ export component Dialog inherits Rectangle {
         width: root.card-width;
         height: content.preferred-height;
         background: Theme.surface;
-        border-radius: 10px;
+        border-radius: Theme.panel-radius;
         border-width: 1px;
-        border-color: Theme.line;
+        border-color: Theme.glass-edge;
         content := VerticalLayout {
             padding: 20px;
             spacing: 14px;
@@ -201,7 +454,7 @@ export component Dialog inherits Rectangle {
 
 export component DialogTitle inherits Text {
     font-size: 16px;
-    font-weight: 700;
+    font-weight: 600;
     color: Theme.text;
     wrap: word-wrap;
 }

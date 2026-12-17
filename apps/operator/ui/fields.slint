@@ -1,6 +1,6 @@
 // Small text fields shared by several screens.
 
-import { LineEdit } from "std-widgets.slint";
+import { TextField } from "controls.slint";
 import { Theme } from "theme.slint";
 
 // The text field for a slide's section label. While it's empty it shows an
@@ -14,7 +14,7 @@ export component LabelField inherits Rectangle {
     min-height: 32px;
     min-width: 60px;
     horizontal-stretch: 1;
-    LineEdit {
+    TextField {
         width: parent.width;
         height: parent.height;
         text <=> root.text;
@@ -27,8 +27,8 @@ export component LabelField inherits Rectangle {
     }
     // The hint takes no clicks, so they reach the field underneath.
     if root.text == "": Text {
-        x: 12px;
-        width: parent.width - 24px;
+        x: 10px;
+        width: parent.width - 20px;
         height: parent.height;
         text: "Verse 1";
         font-italic: true;
@@ -47,7 +47,8 @@ export component StepArrows inherits VerticalLayout {
     spacing: 2px;
     for arrow in 2: Rectangle {
         border-radius: 4px;
-        background: touch.has-hover && root.enabled ? Theme.surface-raised : transparent;
+        background: touch.has-hover && root.enabled ? Theme.hover : transparent;
+        animate background { duration: Theme.fade; easing: ease-out; }
         Path {
             width: 10px;
             height: 6px;
@@ -92,7 +93,7 @@ export component NumberField inherits HorizontalLayout {
     // Typed since the last apply. Leaving the field applies only then, so
     // Enter and a click elsewhere don't apply twice.
     property <bool> typed;
-    LineEdit {
+    TextField {
         input-type: root.input-type;
         enabled: root.enabled;
         placeholder-text: root.placeholder;

@@ -23,6 +23,7 @@ Short notes on why OpenPresenter is the way it is: what we chose, what we passed
 | [0017](0017-packaging-and-releases.md) | Packaging and releases |
 | [0018](0018-updates.md) | Updates, signed by the developer |
 | [0019](0019-file-types-and-opening.md) | File icons, and opening files from the system |
+| [0020](0020-operator-look.md) | The operator window's look |
 
 ## Writing one
 

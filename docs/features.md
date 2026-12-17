@@ -100,11 +100,11 @@ The core of the app: content on screens, smoothly.
 | ✅ | ⋯ menu on presentation items: Rename, Add to library, Remove |
 | ✅ | Sidebar tabs: Library, Playlist (decks and dividers in order; click to scroll there; + adds a deck or a divider; right-click to rename or delete; Enter renames in place; drag to reorder), Reflow (ADR-0006) |
 | ✅ | Select several slides in the Show grid (Shift-click, ⌘-click) and copy, paste, duplicate or delete them |
-| ✅ | Dividers: full-width bars with large text and a color, to split a playlist into sections |
+| ✅ | Dividers: full-width bars with large text and a color, to split a playlist into sections; the color is picked in a small pop-out and changes at once |
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0006) |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides |
 | ✅ | Import themes: the user designs how imported text slides look. Themes are made in the Overlays tab (ADR-0010), and `.txt` song imports can use one: its import box receives the lyrics. Existing slides can be given a theme with Apply Theme… PowerPoint imports don't use themes (ADR-0008) |
-| ✅ | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Overlays tab (ADR-0010), with their own fade time; put on screen by macros, on one display or all (ADR-0014) |
+| ✅ | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Overlays tab (ADR-0010), with their own fade time; put on every display with a click in the quick menu on Show, or by macros on one display or all (ADR-0014) |
 | ✅ | PowerPoint (`.pptx`, `.ppt`) import: each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice (chosen in Settings → Deck), and the file becomes a library deck (ADR-0008) |
 | ⬜ | Lines |
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together |
@@ -113,7 +113,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Hide an element with the eye in the element list: drawn on no display or preview, never played, can't be selected or moved (ADR-0005) |
 | ✅ | Rotate elements (all but sounds): a turn handle (Shift steps by 15°, snaps to right angles) and an Angle field; shown turned on screen, videos included (ADR-0005) |
 | ✅ | Deleting slides, elements and skips takes ⌘Delete (Delete on Windows and Linux): a stray Backspace deletes nothing |
-| ✅ | Reflow editor (sidebar tab): every shown slide's text in one place, one field per text box, with deck titles, slide numbers and section labels and colors; edits apply as you type without changing how text looks; Insert Slide Break (⌘Enter) splits a slide, Backspace at its start joins it onto the one before (ADR-0006) |
+| ✅ | Reflow editor (sidebar tab): every shown slide's text in one place, one field per text box, with dividers, deck titles, slide numbers (from 1 in each deck) and section labels and colors; edits apply as you type without changing how text looks; Insert Slide Break (⌘Enter) splits a slide, Delete Slide Break (or Backspace at its start) joins it onto the one before (ADR-0006); a line above each slide has its number and a ⋯ menu, the same as a right-click on the slide; a slider sets the size of its text |
 | ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; kept in library decks; operator window only (ADR-0005) |
 | ✅ | A useful, tidy OS menu bar: Import to Library submenu, Edit (with Cut) in every tab, a Window menu like Finder's (ADR-0015) |
 | ✅ | Tooltips on settings and buttons |
@@ -168,6 +168,8 @@ The protocol is ready for these, but none is built yet.
 | ⬜ | MIDI / OSC control input |
 | ⬜ | Mirroring: OpenPresenter on several computers connected over the local network, so someone can edit from another device while the show runs (no cloud) |
 | ⬜ | Wireless displays: any device as an output screen, in a web browser or a native app, over the local network |
+| ⬜ | Screen sharing from a computer: another Mac, Windows or Linux computer shares its screen with OpenPresenter, to show it on the displays |
+| ⬜ | Screen sharing from a phone or tablet: the same, from iPhone, iPad and Android |
 
 ## 8. Show control & lighting
 
@@ -188,7 +190,7 @@ The protocol is ready for these, but none is built yet.
 |---|---|
 | ✅ | Builds for macOS (Apple Silicon + Intel), Windows and Linux in CI |
 | 🚧 | Signed and notarized macOS app; Windows installer; Linux package: built on GitHub from a version tag, or by hand with the scripts in `packaging/` (ADR-0017); the first GitHub release, 0.12.0-alpha.1, has all four installers; still to be tried on every system |
-| ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Logging shows their size, opens and purges the folder, and turns on detailed logs (ADR-0016) |
+| ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Developer shows their size, opens and purges the folder, and turns on detailed logs (ADR-0016) |
 | ✅ | OpenPresenter's files (`.opp`, `.opb`, `.oplib`, `.opd`) have their own icons and open in OpenPresenter when double-clicked, on macOS and Windows, and on Linux with an AppImage integration tool; a running OpenPresenter opens them itself (ADR-0019); Windows and Linux still to be tried |
 | ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0018); Update Found offers Update Now, Release Notes or Ignore, or updates install themselves when OpenPresenter quits; installing on Windows and Linux still to be tried |
 | ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list; the user guide and first-launch setup guide live there too. Planned in the openpresenter.org repository's `features.md` |
@@ -197,7 +199,11 @@ The protocol is ready for these, but none is built yet.
 
 | Status | Feature |
 |---|---|
-| ⬜ | Redesign the operator window: more professional, still sleek and modern |
+| 🚧 | Redesign the operator window: more professional, still sleek and modern (ADR-0020). Built: the top bar, glass-like panels, the playlist's heading, boxed switches, font and colors on every screen. Left: polishing from the owner's notes |
+| ✅ | A slider for how many slides go in a row on Show, 2 to 5; they fill the row (ADR-0020) |
+| ✅ | UI themes for the operator window: Violet, Dark (grays, no haze) and Orange (ADR-0020) |
+| ✅ | Props beside Macros in the Show sidebar, as a grid with pictures or a list (Settings → Quick Menu) |
+| ⬜ | Timers beside them (it says "Coming soon"). Settings → Quick Menu already has the grid or list choice |
 | ⬜ | Redesign openpresenter.org to describe the features and help sell the app |
 
 ---

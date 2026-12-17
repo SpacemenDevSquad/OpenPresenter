@@ -31,6 +31,9 @@ mod instance;
 mod macos;
 mod opened_files;
 mod previews;
+#[cfg(target_os = "macos")]
+mod title_bar;
+mod ui_fonts;
 #[cfg(test)]
 mod ui_tests;
 
@@ -176,8 +179,15 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     // Before AppKit starts: "Enter Full Screen" lives in our Window menu,
     // not in View, and there are no window-tab items.
     #[cfg(target_os = "macos")]
-    macos::tidy_automatic_menu_items();
+    {
+        macos::tidy_automatic_menu_items();
+        title_bar::prepare().context("could not start the window system")?;
+    }
     let ui = AppWindow::new().context("could not create the window")?;
+    #[cfg(target_os = "macos")]
+    title_bar::make_room(&ui);
+    // Before anything is drawn (ADR-0002).
+    ui_fonts::register_window_font();
     // Files opened from the system (ADR-0019): from Finder (macOS), from
     // later copies, and the ones this copy was started with. They wait
     // until the controller exists.
@@ -392,7 +402,7 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     });
     ui.on_divider_color_picked(|color| with_controller(|c| c.divider_color_picked(color)));
     ui.on_divider_hex_typed(|hex| with_controller(|c| c.divider_hex_typed(&hex)));
-    ui.on_divider_dialog_answer(|ok| with_controller(|c| c.divider_dialog_answer(ok)));
+    ui.on_divider_color_done(|| with_controller(|c| c.divider_color_done()));
     ui.on_label_dialog_color_picked(|color| {
         with_controller(|c| c.label_dialog_color_picked(color))
     });
@@ -420,6 +430,15 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
             let _ = slint::quit_event_loop();
         }
     });
+    ui.global::<ui::QuickMenu>()
+        .on_changed(|| with_controller(|c| c.quick_menu_changed()));
+    ui.global::<ui::Theme>()
+        .on_changed(|| with_controller(|c| c.ui_theme_changed()));
+    let props = ui.global::<ui::Props>();
+    props.on_opened(|| with_controller(|c| c.props_opened()));
+    props.on_clicked(|index| with_controller(|c| c.prop_clicked(index as usize)));
+    ui.global::<ui::Sizes>()
+        .on_changed(|| with_controller(|c| c.sizes_changed()));
     drops::watch(&ui);
     ui.window().on_close_requested(|| {
         let mut quit = false;
@@ -495,7 +514,6 @@ fn wire_editor(ui: &AppWindow) {
     macros.on_toggle_pin(|row| with_controller(|c| c.macros_toggle_pin(index(row))));
     macros.on_dialog_done(|name, symbol| with_controller(|c| c.macros_dialog_done(&name, symbol)));
     macros.on_dialog_cancel(|| with_controller(|c| c.macros_dialog_cancel()));
-    macros.on_set_pinned_grid(|grid| with_controller(|c| c.macros_set_pinned_grid(grid)));
     macros.on_record_hotkey(|row| with_controller(|c| c.macros_record_hotkey(index(row))));
     macros.on_clear_hotkey(|row| with_controller(|c| c.macros_clear_hotkey(index(row))));
     macros.on_stop_recording(|| with_controller(|c| c.macros_stop_recording()));

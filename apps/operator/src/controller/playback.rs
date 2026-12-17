@@ -45,7 +45,7 @@ const PREVIEW_SIZE: (u32, u32) = (960, 540);
 
 /// The open Playback window.
 pub(super) struct PlaybackSession {
-    window: PlaybackWindow,
+    pub(super) window: PlaybackWindow,
     /// `None` if the video can't be played (its message is shown).
     preview: Option<VideoPreview>,
     /// Which video element it is for.
@@ -165,6 +165,9 @@ impl Controller {
                 return;
             }
         };
+        window
+            .global::<crate::ui::Theme>()
+            .set_choice(self.ui_theme());
         self.playback_serial += 1;
         let serial = self.playback_serial;
 

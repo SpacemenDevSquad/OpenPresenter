@@ -25,11 +25,21 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | Starts in about a second | | | |
-| Output engine starts with it (status dot green) | | | |
+| Output engine starts with it (green dot and the number of displays) | | | |
+| Text in the window is in the same font as on the other systems; every screen fits at the smallest window size | | | |
 | Idle: near-zero CPU in Activity Monitor / Task Manager | | | |
 | Quit closes the output windows too | | | |
 | Unsaved playlist asks before quitting | | | |
 | Reopens the last playlist at the next start | | | |
+| *(macOS)* The window's three buttons stay centered in the top bar after resizing, renaming the playlist and leaving full screen | | – | – |
+| *(macOS)* The top bar's empty parts move the window; a double-click zooms it; every button in the bar still clicks | | – | – |
+| The opened playlist's name is at the top of the playlist, and changes with Save As | | | |
+| Text on every screen is easy to read over the blue and violet background | | | |
+| Props on Show (list and grid): a click shows one on every display and lights it up; another click takes it off; a macro's prop lights up too | | | |
+| The slider on Show stops at 2, 3, 4 and 5 slides in a row, and they fill it; kept at the next start | | | |
+| After using that slider, the arrow keys move through slides again | | | |
+| Icons and slide outlines stay steady while the window is resized (no flashing), also in Playback | | | |
+| Sidebars resize by dragging, and keep their width at the next start | | | |
 | Starting it again while it runs brings the window forward (no second window) | | | |
 
 ## Displays and output
@@ -67,8 +77,10 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 |---|---|---|---|
 | New, save, open, Save As (`.opp`) | | | |
 | Autosave writes the file (Settings → Saving) | | | |
+| Enter on a deck or divider: its row darkens and the name is typed over; Enter or a click elsewhere keeps it, Esc doesn't | | | |
 | Playlist tab: + New Deck, + New Divider, rename, delete, click to scroll | | | |
-| Divider color and text | | | |
+| Divider text | | | |
+| Divider color: Change Color… opens a small picker; the divider changes while dragging, typing or pasting a hex code; a click outside closes it; one undo takes it back | | | |
 | Undo / redo in the playlist and in an opened deck | | | |
 | Export Playlist → Bundle (`.opb`), open it on another computer with its media | | | |
 | `.opp`, `.opb`, `.oplib`, `.opd` files show their own icons | | | |
@@ -117,11 +129,16 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Move, resize, rotate; snapping and guide lines; ⌘/Ctrl turns snapping off | | | |
 | Select several; move and restyle together | | | |
 | Element list: select, reorder, hide (eye) | | | |
-| Fill, outline styles, corner radius, color wheel, hex codes | | | |
+| Fill, outline styles, corner radius, color picker (with opacity), hex codes | | | |
 | Copy, paste, duplicate elements and slides | | | |
 | Reorder slides by dragging (grid and editor list) | | | |
 | Slide labels and colors | | | |
 | Reflow tab edits text of every slide | | | |
+| Reflow shows the playlist's dividers; slide numbers start over in each deck there, on Show and in Edit | | | |
+| Reflow: ⋯ beside Slide 1, Slide 2… has the same menu as a right-click on the slide, and acts on that slide | | | |
+| Text fields: select, copy, paste, undo, long text scrolls, right-click menu | | | |
+| Drop-downs (Settings, Library, Edit) open, choose with a click or the arrow keys, and close | | | |
+| Reflow: Insert and Delete Slide Break, and the text size slider (kept at the next start) | | | |
 | Aspect ratio and fade per deck; black bars on other screen shapes | | | |
 | Song details (author, copyright, CCLI) | | | |
 | ⌘/Ctrl+Delete deletes; Backspace alone doesn't | | | |
@@ -154,10 +171,14 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
+| Empty parts of a slide show dark squares in Edit and Overlays, never on a display | | | |
 | Make a theme, prop and screen in the Overlays tab | | | |
 | Screen hides chosen element kinds | | | |
 | Macros tab: blocks snap together; save, symbol, pin | | | |
 | Pinned macros run from the Show sidebar | | | |
+| Settings → UI Theme: Violet, Dark and Orange change every screen and the Playback window at once; kept at the next start | | | |
+| Settings' sidebar scrolls in a low window | | | |
+| Timers beside Macros say "Coming soon" | | | |
 | If / condition blocks, props, classes, volumes | | | |
 | Countdown timer shown on a screen | | | |
 
@@ -166,10 +187,10 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | Settings → Deck defaults used by new decks | | | |
-| Settings → Logging: size, Open Logs Folder, Purge Logs, Detailed logs | | | |
+| Settings → Developer: size, Open Logs Folder, Purge Logs, Detailed logs | | | |
 | A crash (force-quit) shows the notice at the next start | | | |
 | Settings → Credits links open in the browser | | | |
-| Settings → Debug frame times on the displays | | | |
+| Settings → Developer: frame times on the displays | | | |
 | Tooltips on settings and buttons | | | |
 | Menu bar: Import to Library, Edit, Window menu | | | |
 

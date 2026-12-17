@@ -218,7 +218,7 @@ impl Controller {
     }
 
     // ---------------------------------------------------------------------
-    // Settings → Debug
+    // Settings → Developer
     // ---------------------------------------------------------------------
 
     /// Whether the output shows its frame-time overlay (off unless turned
@@ -229,7 +229,7 @@ impl Controller {
             .is_some_and(|value| value == "true")
     }
 
-    /// Settings → Debug → Show frame times on the displays.
+    /// Settings → Developer → Show frame times on the displays.
     pub fn set_debug_overlay(&mut self, on: bool) {
         if let Some(database) = self.database()
             && let Err(error) =

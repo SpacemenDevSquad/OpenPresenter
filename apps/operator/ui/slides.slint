@@ -5,6 +5,8 @@ import { Theme } from "theme.slint";
 export struct SlideData {
     // Slide number across the whole presentation (0-based).
     index: int,
+    // Its number in its deck (from 1), which the card shows.
+    number: int,
     text: string,
     thumbnail: image,
     has-thumbnail: bool,
@@ -88,16 +90,15 @@ export component SlideMenu inherits ContextMenuArea {
 // A divider in a slide list: a colored bar with the divider's text.
 export component DividerBar inherits Rectangle {
     in property <string> text;
-    in property <length> text-size: 22px;
-    border-radius: 8px;
-    clip: true;
+    in property <length> text-size: 18px;
+    border-radius: Theme.radius;
     Text {
-        x: 16px;
-        width: parent.width - 32px;
+        x: 12px;
+        width: parent.width - 24px;
         text: root.text;
         color: white;
         font-size: root.text-size;
-        font-weight: 800;
+        font-weight: 600;
         vertical-alignment: center;
         overflow: elide;
     }
@@ -128,9 +129,9 @@ export component SlideCard inherits Rectangle {
     background: black;
     border-radius: 5px;
     border-width: root.live || root.selected || root.drop-target ? 3px : touch.has-hover ? 2px : 1px;
-    border-color: root.drop-target ? Theme.accent-blue
+    border-color: root.drop-target ? Theme.accent
         : root.live ? Theme.live
-        : root.selected || touch.has-hover ? Theme.accent-violet : Theme.line;
+        : root.selected || touch.has-hover ? Theme.outline : Theme.line;
     clip: true;
     if root.slide.has-thumbnail: Image {
         x: 2px;
@@ -171,7 +172,7 @@ export component SlideCard inherits Rectangle {
     Text {
         x: root.slide.label == "" ? 6px : parent.width - self.width - 6px;
         y: parent.height - root.strip-height - self.height - 3px;
-        text: root.slide.index + 1;
+        text: root.slide.number;
         color: Theme.muted-text;
         font-size: 10px;
     }
@@ -189,7 +190,7 @@ export component SlideCard inherits Rectangle {
         height: parent.height - 6px;
         border-radius: 3px;
         border-width: 3px;
-        border-color: Theme.accent-violet;
+        border-color: Theme.outline;
     }
     // Disabled: a crossed-out eye in the corner.
     if root.slide.disabled: Rectangle {

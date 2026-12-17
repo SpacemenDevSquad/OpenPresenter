@@ -17,8 +17,8 @@
 
 **Fonts.**
 
-- Eleven OFL families ship in **one folder** that both programs read (`crates/slide-render/fonts`, with licenses). It is looked for as `fonts` beside the program, then `../Resources/fonts` (macOS), `../share/openpresenter/fonts` (Linux), then the crate's folder (development). Files are memory-mapped, so the system keeps one copy.
-- The operator hands the same files to Slint through its `unstable-fontique-012` feature when the Edit tab first opens.
+- Twelve OFL families ship in **one folder** that both programs read (`crates/slide-render/fonts`, with licenses). It is looked for as `fonts` beside the program, then `../Resources/fonts` (macOS), `../share/openpresenter/fonts` (Linux), then the crate's folder (development). Files are memory-mapped, so the system keeps one copy.
+- The operator hands the same files to Slint through its `unstable-fontique-012` feature when the Edit tab first opens. One of them, Inter, is the windows' own font, so it is read at startup (0.9 MB, under a millisecond).
 - **The computer's own fonts** are scanned only when a slide first names one, on the drawing thread. Startup never scans fonts.
 - A missing font shows in Noto Sans, and the editor says so.
 

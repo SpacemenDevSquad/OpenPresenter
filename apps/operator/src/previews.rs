@@ -46,6 +46,13 @@ pub enum Purpose {
         /// The design's place in the list.
         index: usize,
     },
+    /// A prop's picture in the quick menu on Show.
+    Prop {
+        /// The list's version (images of older lists are ignored).
+        version: u64,
+        /// The prop's place in the list.
+        index: usize,
+    },
     /// The editor's element in crop mode drawn whole (ADR-0006), its
     /// only element: shown faintly around the cropped one.
     CropWhole {
@@ -149,6 +156,17 @@ impl Previews {
                             }
                             None => continue,
                         },
+                        // Empty parts stay see-through: the editor shows
+                        // squares there.
+                        Purpose::Editor { .. } => {
+                            renderer.set_show_audio(true);
+                            renderer.render_overlay(
+                                &job.slide,
+                                job.slide_size,
+                                job.width,
+                                job.height,
+                            )
+                        }
                         _ => {
                             // Sounds are icons for the operator, but not in
                             // the preview of what the audience sees
@@ -222,9 +240,10 @@ impl Queues {
             // A newer image replaces an older one that wasn't drawn yet.
             Purpose::OutputPreview { .. } => self.preview = Some(job),
             Purpose::Editor { .. } => self.editor = Some(job),
-            Purpose::Thumbnail { .. } | Purpose::Design { .. } | Purpose::ImportPreview { .. } => {
-                self.thumbnails.push_back(job)
-            }
+            Purpose::Thumbnail { .. }
+            | Purpose::Design { .. }
+            | Purpose::Prop { .. }
+            | Purpose::ImportPreview { .. } => self.thumbnails.push_back(job),
             Purpose::Sprite { .. } | Purpose::CropWhole { .. } => self.sprites.push_back(job),
         }
     }
