@@ -246,6 +246,9 @@ The Settings tab. Audio, video, library and macro settings are with their featur
 
 | File | What it does |
 |---|---|
+| [`src/controller/settings/backups/mod.rs`](src/controller/settings/backups/mod.rs) | Makes backups of the library when they are due. |
+| [`src/controller/settings/backups/options.rs`](src/controller/settings/backups/options.rs) | When backups are made, where, and how many are kept. |
+| [`src/controller/settings/backups/restoring.rs`](src/controller/settings/backups/restoring.rs) | Restores a backup. |
 | [`src/controller/settings/commands.rs`](src/controller/settings/commands.rs) | The key of each command, in Settings → Hotkeys. |
 | [`src/controller/settings/deck_defaults.rs`](src/controller/settings/deck_defaults.rs) | The size, fade and other choices that new presentations start with. |
 | [`src/controller/settings/logging.rs`](src/controller/settings/logging.rs) | The logs folder, detailed logs, and the notice after a crash. |
@@ -335,6 +338,7 @@ The questions that appear over the window.
 | [`ui/dialogs/conflict.slint`](ui/dialogs/conflict.slint) | The title is already in the library. |
 | [`ui/dialogs/name.slint`](ui/dialogs/name.slint) | Type a name. |
 | [`ui/dialogs/progress.slint`](ui/dialogs/progress.slint) | The library is being copied. |
+| [`ui/dialogs/restore.slint`](ui/dialogs/restore.slint) | Choose a backup to restore. |
 | [`ui/dialogs/theme.slint`](ui/dialogs/theme.slint) | Choose a theme. |
 | [`ui/dialogs/update.slint`](ui/dialogs/update.slint) | An update was found, and how far it is. |
 
@@ -496,6 +500,7 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos. |
 | [`ui/settings/deck.slint`](ui/settings/deck.slint) | What new presentations start with. |
 | [`ui/settings/library.slint`](ui/settings/library.slint) | Categories, and moving a library. |
+| [`ui/settings/backups.slint`](ui/settings/backups.slint) | Backups of the library, in the same section. |
 | [`ui/settings/saving.slint`](ui/settings/saving.slint) | Autosaving. |
 | [`ui/settings/quick_menu.slint`](ui/settings/quick_menu.slint) | Grid or list for the quick menu. |
 | [`ui/settings/ui_theme.slint`](ui/settings/ui_theme.slint) | The window's colors. |

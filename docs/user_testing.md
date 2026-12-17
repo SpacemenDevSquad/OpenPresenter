@@ -107,6 +107,9 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Choose Folder with a library already in it: Use That Library, Replace It (the old one is kept beside it) and Cancel each do that | | | |
 | With the library on a USB drive, starting without the drive asks what to do; Try Again works once it is plugged in | | | |
 | *(Linux)* The AppImage reopens on its own after the library moved | – | – | |
+| Settings → Library → Backups: off at first; Every 30 Minutes makes one at once, and "Last backup" shows it; nothing in the window stutters meanwhile | | | |
+| Back up When Quitting: a pop-up shows it, Skip quits at once, and OpenPresenter then closes | | | |
+| Restore Backup…: after reopening, decks, videos, macros and displays are as they were then; the library from before it is in the list | | | |
 | Drop an `.oplib` on the window: imported | | | |
 
 ## Imports

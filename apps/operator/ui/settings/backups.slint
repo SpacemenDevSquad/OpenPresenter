@@ -1,0 +1,94 @@
+import { ThemeButton } from "../controls/buttons.slint";
+import { DropDown } from "../controls/drop_down.slint";
+import { NumberField } from "../controls/fields.slint";
+import { Theme } from "../theme/theme.slint";
+
+// Settings → Library → Backups (ADR-0004).
+export global BackupSettings {
+    in property <[string]> schedules;
+    in-out property <int> schedule;
+    in-out property <string> keep: "10";
+    in property <string> folder;
+    in property <bool> in-default-folder: true;
+    // When the last one was made, or why it failed.
+    in property <string> status;
+    in property <bool> failed;
+    callback shown();
+    callback set-schedule(int);
+    callback set-keep(string);
+    callback step-keep(int);
+    callback choose-folder();
+    callback reset-folder();
+    callback restore();
+}
+
+// The part of the Library section.
+export component BackupOptions inherits VerticalLayout {
+    spacing: 8px;
+    init => { BackupSettings.shown(); }
+    Text {
+        text: "Backups";
+        font-size: 15px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Text {
+            width: 120px;
+            text: "Back up";
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        DropDown {
+            width: 180px;
+            model: BackupSettings.schedules;
+            current-index <=> BackupSettings.schedule;
+            selected => { BackupSettings.set-schedule(self.current-index); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Text {
+            width: 120px;
+            text: "Keep the last";
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        NumberField {
+            horizontal-stretch: 0;
+            text <=> BackupSettings.keep;
+            apply(text) => { BackupSettings.set-keep(text); }
+            step(step) => { BackupSettings.step-keep(step); }
+        }
+    }
+    Text {
+        text: "Saved in " + BackupSettings.folder;
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    Text {
+        text: BackupSettings.status;
+        color: BackupSettings.failed ? Theme.live : Theme.muted-text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        ThemeButton {
+            text: "Choose Backup Folder…";
+            clicked => { BackupSettings.choose-folder(); }
+        }
+        ThemeButton {
+            text: "Use Default Folder";
+            enabled: !BackupSettings.in-default-folder;
+            clicked => { BackupSettings.reset-folder(); }
+        }
+        ThemeButton {
+            text: "Restore Backup…";
+            clicked => { BackupSettings.restore(); }
+        }
+    }
+}

@@ -100,6 +100,10 @@ pub(crate) fn run(
         // And if it was updated since it last ran (ADR-0018).
         with_controller(|c| c.notice_update_installed());
     });
+    // Not while the window and the output are still starting (ADR-0004).
+    slint::Timer::single_shot(controller::FIRST_BACKUP_DELAY, || {
+        with_controller(|c| c.start_backups());
+    });
     // Never at startup: a minute later, if the user turned checks on
     // (ADR-0018).
     slint::Timer::single_shot(controller::UPDATE_CHECK_DELAY, || {

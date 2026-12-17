@@ -7,6 +7,7 @@
 use crate::error::DbError;
 use crate::paths::{FILE_NAME, MEDIA_FOLDER};
 use crate::place::copying::{copy_database, copy_media, file_error, media_files};
+use crate::place::location::Place;
 use chrono::NaiveDateTime;
 use std::collections::HashSet;
 use std::io::Read;
@@ -14,6 +15,13 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::SystemTime;
+
+/// The folder for backups inside the settings folder.
+const DEFAULT_FOLDER: &str = "Backups";
+
+/// The folder for backups inside one the user picks, so they never mix with
+/// other files.
+const OWN_FOLDER: &str = "OpenPresenter Backups";
 
 /// A backup's file name: the date and time it was made.
 const NAME_FORMAT: &str = "OpenPresenter %Y-%m-%d %H-%M-%S.db";
@@ -34,6 +42,24 @@ pub struct Backup {
     pub file: PathBuf,
     /// When it was made, in local time.
     pub made: NaiveDateTime,
+}
+
+impl Place {
+    /// Where backups go unless the user chooses another folder: always in
+    /// the settings folder, wherever the library is.
+    pub fn default_backup_folder(&self) -> PathBuf {
+        self.default_folder().join(DEFAULT_FOLDER)
+    }
+}
+
+/// The folder backups go in when the user picks `picked`: that one if it
+/// is one for backups already, else one of their own inside it.
+pub fn backup_folder_in(picked: &Path) -> PathBuf {
+    if picked.file_name().is_some_and(|name| name == OWN_FOLDER) || !backups_in(picked).is_empty() {
+        picked.to_path_buf()
+    } else {
+        picked.join(OWN_FOLDER)
+    }
 }
 
 /// The backups in `folder`, newest first.
@@ -77,7 +103,11 @@ pub fn make_backup(
     {
         return Ok(None);
     }
-    std::fs::create_dir_all(folder).map_err(file_error(folder))?;
+    // Only the folder itself: if the one it is in isn't there, its drive
+    // isn't connected.
+    if !folder.is_dir() {
+        std::fs::create_dir(folder).map_err(file_error(folder))?;
+    }
     let unfinished = folder.join(UNFINISHED);
     let made = fill_backup(library, folder, &unfinished, newest, progress);
     if !matches!(made, Ok(true)) {

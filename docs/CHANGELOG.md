@@ -28,6 +28,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **+ Add Element** opens a pop-out with a symbol for every element.
 - **Set Label** in a slide's right-click menu lists the last 10 labels you used, with their colors. New Label… opens a small pop-out.
 - **Choose where the library is stored** in Settings → Library. It moves there with its videos, and Reset to Default moves it back.
+- **Automatic library backups** in Settings → Library, off until turned on: at launch, every 30 minutes, every hour, every day or when quitting. The last 10 are kept, or as many as you choose. Restore Backup… brings one back.
 
 ### Changed
 

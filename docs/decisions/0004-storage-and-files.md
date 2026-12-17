@@ -25,6 +25,16 @@ Moving it needs both programs closed, so OpenPresenter asks, then quits and reop
 
 A move cut short at any point leaves a whole library in the old or the new folder. If the folder already has a library, the user chooses to use it or to replace it; a replaced one is kept in a folder beside it. If the chosen folder isn't there at startup, OpenPresenter asks before it opens or makes anything.
 
+### Backups
+
+Off until turned on in Settings → Library. A backup folder holds one database file per backup, named with its date, and one `media` folder they share, with each video and sound in it once.
+
+- They go in `Backups` in the settings folder, wherever the library is, or in a folder the user chose.
+- The database is copied with SQLite's `VACUUM INTO`, which is safe while it is in use. A library that didn't change isn't backed up again: first the files' dates are compared, then the copies.
+- They are made on a background thread. Only the one made when quitting is waited for, behind a progress bar with a Skip button. An update, or a change to the library, quits without one.
+- Only the newest 10 are kept (or another number), then the media files none of them use are deleted.
+- Restoring works like a move: the present library is backed up, OpenPresenter reopens, and the backup takes its place before anything opens it. A damaged library is renamed aside. Everything in the database goes back with it: decks, themes, macros, displays and settings.
+
 ### Files
 
 | File | Holds |
@@ -60,5 +70,5 @@ For 1.0 the database is at **version 1**, and the files and the protocol at **ve
 ## Watch out
 
 - `postcard` stores no field names: **any change to a type saved in files is a new format version.**
-- The database is the only copy of the library; exporting is the backup.
+- Until backups are turned on, the database is the only copy of the library. Backups in the settings folder are on the same drive, so they don't help if it fails.
 - A library on a network drive, or in a folder that syncs, is for one computer at a time: SQLite's write-ahead log can't be shared between computers.

@@ -3,8 +3,9 @@ import { ThemeButton } from "../controls/buttons.slint";
 import { TextField } from "../controls/text_field.slint";
 import { Library } from "../library/library.slint";
 import { Theme } from "../theme/theme.slint";
+import { BackupOptions } from "backups.slint";
 
-// Settings → Library: importing, exporting and clearing it, and the
+// Settings → Library: its folder and backups, importing, exporting and clearing it, and the
 // categories (ADR-0004).
 export component LibraryOptions inherits VerticalLayout {
     padding: 22px;
@@ -51,6 +52,8 @@ export component LibraryOptions inherits VerticalLayout {
             clicked => { Library.clear(); }
         }
     }
+    Rectangle { height: 14px; }
+    BackupOptions { }
     Rectangle { height: 14px; }
     Text {
         text: "Categories";

@@ -80,7 +80,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Clear the library; export and import whole libraries (`.oplib`) |
 | ✅ | Song details: title, author, copyright, CCLI number (Deck tab) |
 | ✅ | Choose the folder the library is stored in (Settings → Library): it moves there and OpenPresenter reopens; Reset to Default moves it back. A missing folder is asked about at startup |
-| ⬜ | Automatic library backups |
+| ✅ | Automatic library backups (Settings → Library), off until turned on: at launch, every 30 minutes, every hour, every day or when quitting; in the settings folder or a chosen one; the last 10 or another number are kept; Restore Backup… |
 | ⬜ | Show CCLI license info on the first or last slide |
 | ⬜ | Song usage log for CCLI reporting (local only, exportable) |
 

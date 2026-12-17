@@ -1,4 +1,4 @@
-use super::{backups_in, make_backup};
+use super::{OWN_FOLDER, backup_folder_in, backups_in, make_backup};
 use crate::Database;
 use crate::error::DbError;
 use crate::paths::{FILE_NAME, MEDIA_FOLDER};
@@ -83,4 +83,28 @@ fn other_files_are_not_backups_and_stay() {
     back_up(&library, &folder, 1).expect("a backup");
     assert_eq!(backups_in(&folder).len(), 1);
     assert!(other.exists());
+}
+
+#[test]
+fn backups_get_a_folder_of_their_own() {
+    let test = TestFolder::new("backup-folder");
+    let own = test.0.join(OWN_FOLDER);
+    assert_eq!(backup_folder_in(&test.0), own);
+    assert_eq!(backup_folder_in(&own), own);
+    let (library, renamed) = (test.0.join("library"), test.0.join("My backups"));
+    make_library(&library, "one", &[]);
+    back_up(&library, &renamed, 1).expect("a backup");
+    assert_eq!(backup_folder_in(&renamed), renamed);
+}
+
+#[test]
+fn nothing_is_made_where_a_drive_is_missing() {
+    let test = TestFolder::new("backup-drive");
+    make_library(&test.0, "one", &[]);
+    let drive = test.0.join("Drive");
+    let failed = make_backup(&test.0, &drive.join("backups"), 1, &mut |_| {
+        ControlFlow::Continue(())
+    });
+    assert!(failed.is_err());
+    assert!(!drive.exists());
 }

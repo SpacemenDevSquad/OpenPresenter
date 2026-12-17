@@ -11,6 +11,7 @@ import { AreYouSure, ConfirmDialog } from "dialogs/confirm.slint";
 import { ConflictDialog, SameTitle } from "dialogs/conflict.slint";
 import { NameDialog, TypeName } from "dialogs/name.slint";
 import { ProgressDialog, ShowProgress } from "dialogs/progress.slint";
+import { ChooseBackup, RestoreDialog } from "dialogs/restore.slint";
 import { ChooseTheme, ThemeDialog } from "dialogs/theme.slint";
 import { UpdateDialog, UpdateNotice } from "dialogs/update.slint";
 import { AddDisplayDialog, KeepDisplayDialog } from "displays/dialogs.slint";
@@ -30,6 +31,7 @@ import { DividerPicker } from "playlist/divider_picker.slint";
 import { Playlist, PlaylistRow } from "playlist/playlist.slint";
 import { Reflow, ReflowRow } from "playlist/reflow.slint";
 import { AudioSettings } from "settings/audio.slint";
+import { BackupSettings } from "settings/backups.slint";
 import { CommandRow, Commands } from "settings/commands.slint";
 import { CreditRow, Credits } from "settings/credits.slint";
 import { DeckSettings } from "settings/deck.slint";
@@ -53,7 +55,7 @@ import { ConnectionState, Status } from "window/status.slint";
 import { FileChoice, Submenus } from "window/submenus.slint";
 import { TopBar } from "window/top_bar.slint";
 
-export { Navigation, AppActions, Status, Files, Show, OutputPreview, Playlist, Reflow, Library, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, VideoSettings, AudioSettings, SavingSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
+export { Navigation, AppActions, Status, Files, Show, OutputPreview, Playlist, Reflow, Library, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, VideoSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
 
 export component AppWindow inherits Window {
     title: root.window-title;
@@ -339,6 +341,7 @@ export component AppWindow inherits Window {
         if UpdateDialog.open: UpdateNotice {}
         if ConfirmDialog.open: AreYouSure {}
         if NameDialog.open: TypeName {}
+        if RestoreDialog.open: ChooseBackup {}
         if ProgressDialog.open: ShowProgress {}
     }
 }

@@ -28,6 +28,7 @@ pub use crate::controller::editor::colors::ColorTarget;
 pub use crate::controller::editor::layers::Reorder;
 pub use crate::controller::editor::text_effects::TextNumber;
 pub use crate::controller::playlist::list::SlideAction;
+pub(crate) use crate::controller::settings::backups::FIRST_BACKUP_DELAY;
 pub(crate) use crate::controller::settings::updates::DELAY_AFTER_START as UPDATE_CHECK_DELAY;
 pub(crate) use crate::controller::shared::{start, stop, try_with_controller, with_controller};
 use crate::previews::Previews;
@@ -91,6 +92,8 @@ pub struct Controller {
     adding: Option<library::adding::AddQueue>,
     /// Moving the library, restoring it or backing it up (ADR-0004).
     library_work: library::changing::LibraryWork,
+    /// Automatic backups (ADR-0004).
+    backups: settings::backups::BackupState,
     /// The slide editor (Edit tab).
     editor: editor::state::EditorState,
     /// Videos being converted in the background (ADR-0011).
@@ -200,6 +203,7 @@ impl Controller {
             dialog: None,
             adding: None,
             library_work: library::changing::LibraryWork::default(),
+            backups: settings::backups::BackupState::default(),
             editor: editor::state::EditorState::default(),
             display_screens: Vec::new(),
             conversions: crate::controller::media::videos::converting::Conversions::default(),
