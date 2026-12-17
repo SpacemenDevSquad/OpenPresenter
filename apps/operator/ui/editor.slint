@@ -472,7 +472,7 @@ component Handle inherits Rectangle {
     height: 10px;
     background: white;
     border-width: 1.5px;
-    border-color: Theme.accent-violet;
+    border-color: Theme.outline;
     border-radius: 2px;
     TouchArea {
         mouse-cursor: root.cursor;
@@ -590,7 +590,7 @@ component ElementRow inherits Rectangle {
     // The eye was clicked (ADR-0005).
     callback eye-clicked();
     height: 28px;
-    background: root.element.selected ? #8B5CF640 : touch.has-hover ? Theme.hover : transparent;
+    background: root.element.selected ? Theme.outline.with-alpha(0.25) : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-radius: 4px;
     HorizontalLayout {
@@ -664,7 +664,7 @@ component TurnHandle inherits Rectangle {
     height: 12px;
     background: white;
     border-width: 1.5px;
-    border-color: Theme.accent-violet;
+    border-color: Theme.outline;
     border-radius: Theme.radius;
     TouchArea {
         mouse-cursor: MouseCursor.grab;
@@ -1020,7 +1020,7 @@ component DesignCard inherits VerticalLayout {
             background: black;
             border-radius: 5px;
             border-width: root.selected ? 3px : touch.has-hover ? 2px : 1px;
-            border-color: root.selected || touch.has-hover ? Theme.accent-violet : Theme.line;
+            border-color: root.selected || touch.has-hover ? Theme.outline : Theme.line;
             animate border-color { duration: Theme.fade; easing: ease-out; }
             clip: true;
             if root.design.has-thumbnail: Image {
@@ -1269,7 +1269,7 @@ export component SlideEditor inherits Rectangle {
                                     y: root.drop-slot == position ? -4.5px : parent.height + 1.5px;
                                     height: 3px;
                                     border-radius: 1.5px;
-                                    background: Theme.accent-violet;
+                                    background: Theme.outline;
                                 }
                             }
                         }
@@ -1477,7 +1477,7 @@ export component SlideEditor inherits Rectangle {
                             y: (rect.y - typing-layer.typed.y) * canvas.scale * 1px;
                             width: rect.width * canvas.scale * 1px;
                             height: rect.height * canvas.scale * 1px;
-                            background: #8B5CF670;
+                            background: Theme.outline.with-alpha(0.44);
                         }
                         caret := Rectangle {
                             property <bool> blink-on: true;
@@ -1485,7 +1485,7 @@ export component SlideEditor inherits Rectangle {
                             y: (Editor.caret-y - typing-layer.typed.y) * canvas.scale * 1px;
                             width: 2px;
                             height: Math.max(8px, Editor.caret-height * canvas.scale * 1px);
-                            background: Theme.accent-violet;
+                            background: Theme.outline;
                             visible: Editor.caret-shown && self.blink-on && Editor.selection-rects.length == 0;
                             // Shown at once whenever it moves.
                             changed x => { self.blink-on = true; }
@@ -1516,7 +1516,7 @@ export component SlideEditor inherits Rectangle {
                         // can't be clicked or moved.
                         visible: !element.hidden;
                         border-width: element.selected ? 2px : 1px;
-                        border-color: element.selected ? Theme.accent-violet
+                        border-color: element.selected ? Theme.outline
                             : touch.has-hover ? #FFFFFF70 : #FFFFFF30;
                         animate border-color { duration: Theme.fade; easing: ease-out; }
 
@@ -1812,7 +1812,7 @@ export component SlideEditor inherits Rectangle {
                                 y: -22px;
                                 width: 1.5px;
                                 height: 17px;
-                                background: Theme.accent-violet;
+                                background: Theme.outline;
                             }
                             turn := TurnHandle {
                                 x: parent.width / 2 - 6px;
@@ -1898,7 +1898,7 @@ export component SlideEditor inherits Rectangle {
                         y: guide.vertical ? guide.from * canvas.scale * 1px : guide.at * canvas.scale * 1px - 0.5px;
                         width: guide.vertical ? 1px : (guide.to - guide.from) * canvas.scale * 1px;
                         height: guide.vertical ? (guide.to - guide.from) * canvas.scale * 1px : 1px;
-                        background: Theme.accent-violet;
+                        background: Theme.outline;
                     }
                 }
 
@@ -1908,9 +1908,9 @@ export component SlideEditor inherits Rectangle {
                     y: Math.min(marquee.pressed-y, marquee.mouse-y);
                     width: Math.abs(marquee.mouse-x - marquee.pressed-x);
                     height: Math.abs(marquee.mouse-y - marquee.pressed-y);
-                    background: #8B5CF620;
+                    background: Theme.outline.with-alpha(0.13);
                     border-width: 1px;
-                    border-color: Theme.accent-violet;
+                    border-color: Theme.outline;
                 }
             }
         }
@@ -2243,7 +2243,7 @@ export component SlideEditor inherits Rectangle {
                                     y: 4px + element-scroll.shown-gap * 28px - 1px;
                                     width: parent.width - 8px;
                                     height: 2px;
-                                    background: Theme.accent-violet;
+                                    background: Theme.outline;
                                 }
                                 // The gap a dragged row would go into (-1: none).
                                 property <int> shown-gap: -1;
@@ -2739,7 +2739,7 @@ export component SlideEditor inherits Rectangle {
                                         init => { Editor.wave-box-resized(self.width / 1px, self.height / 1px); }
                                         changed width => { Editor.wave-box-resized(self.width / 1px, self.height / 1px); }
                                         commands: Editor.live-wave;
-                                        stroke: Theme.accent-violet;
+                                        stroke: Theme.outline;
                                         stroke-width: 2px;
                                         fill: transparent;
                                     }

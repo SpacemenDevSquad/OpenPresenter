@@ -86,7 +86,7 @@ component Timebar inherits Rectangle {
         y: (root.height - self.height) / 2;
         width: Math.max(0px, root.x-of(root.end) - root.x-of(root.start));
         height: 6px;
-        background: Theme.accent;
+        background: Theme.main;
     }
     seek-area := TouchArea {
         pointer-event(event) => {
@@ -184,7 +184,7 @@ component Timebar inherits Rectangle {
         width: root.bar-width;
         height: root.height;
         border-radius: 3px;
-        background: end-touch.pressed || end-touch.has-hover ? Theme.accent-hover : Theme.accent-violet;
+        background: end-touch.pressed || end-touch.has-hover ? Theme.accent-hover : Theme.outline;
         animate background { duration: Theme.fade; easing: ease-out; }
         end-touch := TouchArea {
             mouse-cursor: ew-resize;

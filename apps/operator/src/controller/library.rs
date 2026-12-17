@@ -85,6 +85,7 @@ impl Controller {
         }
         self.restore_sizes();
         self.restore_quick_menu();
+        self.restore_ui_theme();
         self.refresh_library();
     }
 

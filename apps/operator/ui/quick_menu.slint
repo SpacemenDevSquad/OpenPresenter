@@ -39,7 +39,7 @@ component PropButton inherits Rectangle {
     accessible-checked: root.entry.on;
     accessible-action-default => { root.clicked(); }
     border-radius: Theme.radius;
-    background: root.entry.on ? Theme.accent-violet
+    background: root.entry.on ? Theme.highlight
         : touch.pressed ? Theme.accent-soft
         : touch.has-hover ? Theme.hover : root.resting;
     animate background { duration: Theme.fade; easing: ease-out; }
@@ -83,7 +83,7 @@ export component PropsMenu inherits Rectangle {
             entry: entry;
             resting: Theme.control;
             border-width: 1px;
-            border-color: entry.on ? Theme.accent-violet.brighter(0.4) : Theme.line;
+            border-color: entry.on ? Theme.highlight.brighter(0.4) : Theme.line;
             clicked => {
                 Props.clicked(index);
                 root.used();

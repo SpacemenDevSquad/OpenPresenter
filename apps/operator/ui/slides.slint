@@ -131,7 +131,7 @@ export component SlideCard inherits Rectangle {
     border-width: root.live || root.selected || root.drop-target ? 3px : touch.has-hover ? 2px : 1px;
     border-color: root.drop-target ? Theme.accent
         : root.live ? Theme.live
-        : root.selected || touch.has-hover ? Theme.accent-violet : Theme.line;
+        : root.selected || touch.has-hover ? Theme.outline : Theme.line;
     clip: true;
     if root.slide.has-thumbnail: Image {
         x: 2px;
@@ -190,7 +190,7 @@ export component SlideCard inherits Rectangle {
         height: parent.height - 6px;
         border-radius: 3px;
         border-width: 3px;
-        border-color: Theme.accent-violet;
+        border-color: Theme.outline;
     }
     // Disabled: a crossed-out eye in the corner.
     if root.slide.disabled: Rectangle {

@@ -628,7 +628,7 @@ export component LibrarySidebar inherits Panel {
                                 || (playlist-list.drop-slot == root.playlist.length && index == root.playlist.length - 1)): Rectangle {
                             y: playlist-list.drop-slot == index ? -1px : parent.height - 1px;
                             height: 2px;
-                            background: Theme.accent-violet;
+                            background: Theme.outline;
                         }
                         entry-touch := TouchArea {
                             enabled: root.playlist-renaming != index;

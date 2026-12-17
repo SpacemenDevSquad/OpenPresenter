@@ -4,7 +4,9 @@
 
 ## Decision
 
-**"Aurora": glass panels without live blur.** The window is a still, dark haze from blue to violet. Over it float see-through panels, the top bar among them, 8 points apart, with round corners and an edge that is brightest at the top, like glass. Dialogs and menus are solid. Blue is for what is on; gray for the chosen row or choice. The open screen's icon fills with the logo's blue and violet. Colors take 0.35 s to change under the pointer; slide cards change at once. Violet marks selected slides and elements and a running macro. Red means live, or a warning. Only a dark theme. The colors, corners, gaps and font are in `Theme` (`ui/theme.slint`).
+**"Aurora": glass panels without live blur.** The window is a still, dark haze from blue to violet. Over it float see-through panels, the top bar among them, 8 points apart, with round corners and an edge that is brightest at the top, like glass. Dialogs and menus are solid. Blue is for what is on; gray for the chosen row or choice. The open screen's icon fills with the logo's blue and violet. Colors take 0.35 s to change under the pointer; slide cards change at once. Violet marks selected slides and elements, a running macro and a prop that is on. Red means live, or a warning. The colors, corners, gaps and font are in `Theme` (`ui/theme.slint`).
+
+**Three themes** (Settings → UI Theme): **Violet**, as above and the default; **Dark**, all grays with no haze; and **Orange**, a black to orange haze with orange highlights. `Theme.choice` picks each color, so a change shows at once. Red for live, green for working, and the colors of macro blocks are the same in all three. There is no light theme.
 
 **Light enough for old computers.** The glass is only see-through color: nothing behind it is blurred. Panels (`Panel`) don't clip their contents to the round corners, because Slint would then draw each panel twice. Drawing a whole window on the processor alone takes as long as with the plain panels before it (Show at 1440 × 900: 2.5 ms against 2.4 ms, on the owner's Mac).
 

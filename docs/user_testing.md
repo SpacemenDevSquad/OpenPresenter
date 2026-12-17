@@ -176,6 +176,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Screen hides chosen element kinds | | | |
 | Macros tab: blocks snap together; save, symbol, pin | | | |
 | Pinned macros run from the Show sidebar | | | |
+| Settings → UI Theme: Violet, Dark and Orange change every screen and the Playback window at once; kept at the next start | | | |
+| Settings' sidebar scrolls in a low window | | | |
 | Timers beside Macros say "Coming soon" | | | |
 | If / condition blocks, props, classes, volumes | | | |
 | Countdown timer shown on a screen | | | |

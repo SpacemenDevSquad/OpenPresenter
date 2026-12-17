@@ -41,6 +41,7 @@ mod sizes;
 mod slides;
 mod sounds;
 mod themes;
+mod ui_theme;
 mod updates;
 pub(crate) use updates::DELAY_AFTER_START as UPDATE_CHECK_DELAY;
 mod videos;

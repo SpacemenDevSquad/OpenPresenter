@@ -1219,7 +1219,7 @@ component SymbolChoice inherits Rectangle {
     width: 40px;
     height: 40px;
     border-radius: 8px;
-    background: root.chosen ? Theme.accent : touch.has-hover ? Theme.hover : transparent;
+    background: root.chosen ? Theme.main : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-width: root.chosen ? 0px : 1px;
     border-color: Theme.line;
@@ -1422,9 +1422,9 @@ export component MacrosView inherits Rectangle {
         y: Math.min(root.box-y1, root.box-y2);
         width: Math.abs(root.box-x2 - root.box-x1);
         height: Math.abs(root.box-y2 - root.box-y1);
-        background: #8B5CF626;
+        background: Theme.outline.with-alpha(0.15);
         border-width: 1px;
-        border-color: Theme.accent-violet;
+        border-color: Theme.outline;
     }
 
     // Keys on the selected blocks (once the canvas has been clicked).
@@ -1991,7 +1991,7 @@ export component MacrosView inherits Rectangle {
 // The Show tab's Macros area (ADR-0014): the pinned macros, as
 // a grid of buttons (symbol above name) or a list (Settings → Quick Menu);
 // with none pinned, a button to the Macros tab. A click runs the macro: it
-// lights up violet until it is done, and can't be started again till then
+// lights up until it is done, and can't be started again till then
 // (no double runs from a panicked double click).
 export component PinnedMacros inherits Rectangle {
     callback add-clicked();
@@ -2018,12 +2018,12 @@ export component PinnedMacros inherits Rectangle {
             width: root.tile;
             height: root.tile;
             border-radius: Theme.radius;
-            background: entry.running ? Theme.accent-violet
+            background: entry.running ? Theme.highlight
                 : tile-touch.pressed ? Theme.accent-soft
                 : tile-touch.has-hover ? Theme.hover : Theme.control;
             animate background { duration: Theme.fade; easing: ease-out; }
             border-width: 1px;
-            border-color: entry.running ? Theme.accent-violet.brighter(0.4) : Theme.line;
+            border-color: entry.running ? Theme.highlight.brighter(0.4) : Theme.line;
             MacroIcon {
                 x: (parent.width - self.width) / 2;
                 y: 14px;
@@ -2059,7 +2059,7 @@ export component PinnedMacros inherits Rectangle {
             width: parent.width;
             height: 36px;
             border-radius: Theme.radius;
-            background: entry.running ? Theme.accent-violet
+            background: entry.running ? Theme.highlight
                 : row-touch.pressed ? Theme.accent-soft
                 : row-touch.has-hover ? Theme.hover : transparent;
             animate background { duration: Theme.fade; easing: ease-out; }

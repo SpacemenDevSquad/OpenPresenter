@@ -36,15 +36,20 @@ export component ColorPickerPopup inherits PopupWindow {
         return Colors.hsv(root.hue, root.saturation, root.brightness, root.alpha);
     }
     function read() {
-        if (root.color != root.chosen()) {
+        if (root.hex == "") {
+            // No color yet: start at a full one, so that the first pick
+            // is seen.
+            root.saturation = 1;
+            root.brightness = 1;
+            root.alpha = 1;
+        } else if (root.color != root.chosen()) {
             let wanted = root.color.to-hsv();
             if (wanted.saturation > 0) {
                 root.hue = wanted.hue;
             }
             root.saturation = wanted.saturation;
             root.brightness = wanted.value;
-            // No color yet: the first one picked should be seen.
-            root.alpha = root.see-through && root.hex != "" ? wanted.alpha : 1;
+            root.alpha = root.see-through ? wanted.alpha : 1;
         }
     }
     init => { root.read(); }
@@ -166,6 +171,7 @@ export component ColorPickerPopup inherits PopupWindow {
         x: 48px;
         y: root.height - 44px;
         width: 172px;
+        placeholder-text: "#RRGGBB";
         text <=> root.hex;
         edited(text) => { root.hex-typed(text); }
         accepted => { root.close(); }
