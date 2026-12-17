@@ -69,7 +69,7 @@ export component SlideMenu inherits ContextMenuArea {
             title: "Set Label";
             for label[place] in SlideLabels.recent: MenuItem {
                 title: label.name;
-                icon: label.dot;
+                icon: label.swatch;
                 activated => { root.label-action = 10 + place; }
             }
             if SlideLabels.recent.length > 0: MenuSeparator {}

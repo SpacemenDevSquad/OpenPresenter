@@ -64,6 +64,7 @@ The window itself, and what each system needs for it.
 |---|---|
 | [`src/window/fonts.rs`](src/window/fonts.rs) | Gives Slint the fonts the window is drawn with. |
 | [`src/window/menu.rs`](src/window/menu.rs) | The commands of the Window menu. |
+| [`src/window/menu_pictures.rs`](src/window/menu_pictures.rs) | macOS: makes the pictures in menus show, such as the labels' colors. |
 | [`src/window/macos.rs`](src/window/macos.rs) | Makes the Window menu a real macOS one, and receives files opened from Finder. |
 | [`src/window/bar_press.rs`](src/window/bar_press.rs) | Tells a click, a drag and a double-click on the top bar apart. |
 | [`src/window/title_bar_watcher.rs`](src/window/title_bar_watcher.rs) | Hears from macOS when the window's buttons have moved, and when full screen begins or ends. |

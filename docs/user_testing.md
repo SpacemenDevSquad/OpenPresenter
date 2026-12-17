@@ -142,7 +142,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Copy, paste, duplicate elements and slides | | | |
 | Reorder slides by dragging (grid and editor list) | | | |
 | Slide labels and colors | | | |
-| Right-click → Set Label lists the last 10 labels with a dot of their color; a click sets one on every selected slide (Show, Edit, Reflow) | | | |
+| Right-click → Set Label lists the last 10 labels with a square of their color; a click sets one on every selected slide (Show, Edit, Reflow) | | | |
+| Reflow: only slides with a label have a colored line at their left | | | |
 | New Label…: the pop-out opens by the slide; Enter or Add Label adds it; Escape or a click outside doesn't | | | |
 | The recent labels are there after a restart; importing a song doesn't change them | | | |
 | Reflow tab edits text of every slide | | | |

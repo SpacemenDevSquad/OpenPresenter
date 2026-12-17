@@ -1,4 +1,6 @@
-use crate::controller::show::recent_labels::{DOT_SIZE, MAX_RECENT, dot, join, parse, with_first};
+use crate::controller::show::recent_labels::{
+    MAX_RECENT, PICTURE_SIZE, join, parse, swatch, with_first,
+};
 use model::{Color, SlideLabel};
 
 fn label(name: &str, color: Color) -> SlideLabel {
@@ -43,10 +45,10 @@ fn they_come_back_from_the_settings() {
 }
 
 #[test]
-fn the_dot_is_round_and_in_the_color() {
-    let pixels = dot(BLUE).to_rgba8().expect("has pixels");
-    let at = |x: u32, y: u32| pixels.as_slice()[(y * DOT_SIZE + x) as usize];
-    let middle = at(DOT_SIZE / 2, DOT_SIZE / 2);
+fn the_square_is_in_the_color_with_room_around_it() {
+    let pixels = swatch(BLUE).to_rgba8().expect("has pixels");
+    let at = |x: u32, y: u32| pixels.as_slice()[(y * PICTURE_SIZE + x) as usize];
+    let middle = at(PICTURE_SIZE / 2, PICTURE_SIZE / 2);
     assert_eq!(
         (middle.r, middle.g, middle.b, middle.a),
         (0x3B, 0x82, 0xF6, 255)

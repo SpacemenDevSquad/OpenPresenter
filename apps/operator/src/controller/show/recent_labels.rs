@@ -20,8 +20,14 @@ const MAX_RECENT: usize = 10;
 /// color square changes it many times a second.
 const SAVE_COLOR_AFTER: Duration = Duration::from_millis(500);
 
-/// The size of a color's dot, in pixels: twice what a menu shows.
-const DOT_SIZE: u32 = 32;
+/// The size of the picture of a color, in pixels: twice what a menu shows,
+/// for sharp displays.
+const PICTURE_SIZE: u32 = 36;
+
+/// The square in it, and how round its corners are.
+const SWATCH_SIZE: f32 = 26.0;
+
+const CORNER: f32 = 6.0;
 
 impl Controller {
     /// Starting: reads them, for the menu.
@@ -74,7 +80,7 @@ impl Controller {
             .iter()
             .map(|label| ui::RecentLabel {
                 name: label.name.as_str().into(),
-                dot: dot(label.color),
+                swatch: swatch(label.color),
             })
             .collect();
         ui.global::<ui::SlideLabels>()
@@ -114,15 +120,18 @@ fn with_first(mut list: Vec<SlideLabel>, label: &SlideLabel) -> Vec<SlideLabel> 
     list
 }
 
-/// A round dot of `color`, with a soft edge.
-fn dot(color: Color) -> Image {
-    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(DOT_SIZE, DOT_SIZE);
-    let middle = DOT_SIZE as f32 / 2.0;
-    let radius = middle * 0.75;
+/// A small square of `color` with round corners, in the middle of a picture
+/// as tall as a menu's row.
+fn swatch(color: Color) -> Image {
+    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(PICTURE_SIZE, PICTURE_SIZE);
+    let middle = PICTURE_SIZE as f32 / 2.0;
+    // Where the round corners start, from the middle.
+    let straight = SWATCH_SIZE / 2.0 - CORNER;
     for (index, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
-        let across = (index as u32 % DOT_SIZE) as f32 + 0.5 - middle;
-        let down = (index as u32 / DOT_SIZE) as f32 + 0.5 - middle;
-        let covered = (radius - across.hypot(down) + 0.5).clamp(0.0, 1.0);
+        let across = ((index as u32 % PICTURE_SIZE) as f32 + 0.5 - middle).abs() - straight;
+        let down = ((index as u32 / PICTURE_SIZE) as f32 + 0.5 - middle).abs() - straight;
+        let outside = across.max(0.0).hypot(down.max(0.0)) - CORNER;
+        let covered = (0.5 - outside).clamp(0.0, 1.0);
         *pixel = Rgba8Pixel {
             r: color.red,
             g: color.green,

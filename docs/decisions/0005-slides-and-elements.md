@@ -27,7 +27,7 @@
 
 **Each deck has its own** aspect ratio (16:9, 16:10 or 4:3), fade time (500 ms by default, 0 is a cut) and song details. A display of another shape shows black bars. The fade into a slide is its own deck's. Settings → Deck only sets what new decks start with.
 
-**Labels** (Verse 1, Chorus…) are on every slide of a section, not just the first, so labeling some slides never changes others. Only the operator shows them. Set Label lists the last 10 the user set, one per name with its latest color, for all presentations (in `settings`); imported labels don't join, or one import would push out the rest.
+**Labels** (Verse 1, Chorus…) are on every slide of a section, not just the first, so labeling some slides never changes others. Only the operator shows them. Set Label lists the last 10 the user set, one per name with its latest color, for all presentations (in `settings`); imported labels don't join, or one import would push out the rest. macOS 27 hides pictures in menus unless each item asks, so `menu_pictures.rs` asks, or the labels' colors wouldn't show.
 
 **Disabled slides** can't go live, and Next and Previous skip them. The output engine enforces this, so keys on an output window and future remotes obey it too. A live slide that gets disabled stays up until the next move.
 
