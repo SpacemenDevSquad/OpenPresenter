@@ -2,7 +2,7 @@
 
 A fast, native, open-source (GPL-3.0) church presentation app in Rust, replacing ProPresenter. These rules are for every contributor, human or AI. If a request conflicts with them, say so before acting.
 
-Before starting work, read `docs/development_plan.md` for the current phase. Why things are the way they are is in `docs/decisions/`; code comments cite those notes as `ADR-NNNN`.
+What is built and what is wanted is in `docs/features.md`. Why things are the way they are is in `docs/decisions/`; code comments cite those notes as `ADR-NNNN`.
 
 ## Commands
 
@@ -24,12 +24,12 @@ cargo deny check                   # after changing dependencies
 
 ## One step at a time
 
-- Work only on the current phase. No features from later ones, not even partly: no placeholders, unused parameters or abstractions "for later". New ideas go in `docs/features.md` under **Later**.
+- Each branch is one feature or one bug fix. Nothing for other features, not even partly: no placeholders, unused parameters or abstractions "for later". New ideas go in `docs/features.md` as ⬜.
 - One logical change per commit. Finish (built, tested, documented) before starting the next.
 
 **Stop and ask the owner** before:
 
-- working outside the current phase
+- starting a feature they haven't asked for
 - adding a dependency
 - changing the protocol, a file format, the database schema or the architecture
 - anything that could slow startup or rendering
@@ -58,7 +58,16 @@ cargo deny check                   # after changing dependencies
 
 ## Speed
 
-It must run well on a ten-year-old laptop. The budgets are in `docs/development_plan.md`.
+It must run well on a ten-year-old laptop. Breaking one of these budgets is a bug:
+
+| What | Budget |
+|---|---|
+| Launch to a usable window | Under 1 s |
+| Key press to the start of a transition | 1 frame |
+| Transitions | Steady 60 fps on the reference hardware (`docs/user_testing.md`) |
+| Idle CPU and GPU | Near zero |
+| Memory, both programs, typical library | Under 300 MB |
+| Installed size | Goal: under 100 MB (macOS is at about 110) |
 
 - Draw a slide once and show it many times. Never lay out or draw text per frame.
 - Redraw only when something changes. Idle is near zero CPU and GPU.
@@ -106,5 +115,6 @@ Part of the change, in plain words, and short.
 
 ## Git
 
-- Branch from `main` as `phase-N/short-description`. `main` changes only by pull request.
+- Branches come from `main`: `feature/short-description` or `bugfix/short-description`. `main` changes only by pull request.
+- **AI assistants commit to the branch that is checked out, and nothing else:** never push, open pull requests, or create, switch or delete branches. The owner does.
 - Conventional Commits: `fix(output): restore the window after hotplug`. Say why when it isn't obvious.

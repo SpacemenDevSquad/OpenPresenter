@@ -19,7 +19,7 @@ Replace `1.2.0` below with the version: `1.2.0`, or `1.2.0-beta.1` for a pre-rel
 
 - The version given to the scripts is the one the app reports. Use the same one for every system and the tag. `Cargo.toml` stays as it is.
 - **Never reuse a version**, even for a test. Caches may keep the old file under the same name.
-- openpresenter.org offers the newest **full** release, and a pre-release only while there is no full one.
+- openpresenter.org offers **full** releases only. Pre-releases are downloaded from GitHub, and the app's update check never finds them.
 
 ## Releasing on GitHub
 
@@ -27,7 +27,7 @@ Replace `1.2.0` below with the version: `1.2.0`, or `1.2.0-beta.1` for a pre-rel
 2. **Wait** for the four builds on the **Actions** tab.
 3. **Approve the signing:** open the run, then **Review deployments → release → Approve and deploy**. Only approve a run you started.
 4. **Try the draft's installers**, edit the notes (taken from the changelog), and **Publish release**. Nothing is public before that.
-5. **Check it.** Within ten minutes, [the download page](https://openpresenter.org/download) and [`latest.json`](https://openpresenter.org/updates/latest.json) show the new version, and an older copy finds it with **Check Now**.
+5. **Check it** (full releases only). Within ten minutes, [the download page](https://openpresenter.org/download) and [`latest.json`](https://openpresenter.org/updates/latest.json) show the new version, and an older copy finds it with **Check Now**.
 
 To only try the installers, use **Actions → Release → Run workflow**. No release is made.
 

@@ -2,6 +2,8 @@
 
 Hand checks on each system, from the installed app (not a developer build). Tick each column (✓, or ✗ and report it). Tests marked *(macOS)*, *(Windows)* or *(Linux)* apply to that system only. Use at least two displays (the computer's screen plus a projector or TV).
 
+**A pre-release** needs CI passing and its changes tried on at least one system. **A full release** needs every row below ticked on every system (macOS Apple Silicon and Intel, Windows, Linux on X11 and Wayland), the speed budgets in `CLAUDE.md` met on the reference hardware, and, for 1.0, a volunteer installing it and running a service with no help.
+
 ## Install
 
 | Test | macOS | Windows | Linux |
@@ -183,6 +185,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Settings → Updates shows the new version afterwards | | | |
 
 ## Reference hardware
+
+Potato macOS: a ~2015 Intel Mac with macOS 10.15. Potato Windows: a ~2015 Intel laptop with integrated graphics, 8 GB and Windows 10.
 
 | Test | Potato macOS | Potato Windows | Church iMac Pro |
 |---|---|---|---|

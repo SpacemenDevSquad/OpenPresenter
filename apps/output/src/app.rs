@@ -3046,7 +3046,7 @@ mod tests {
 
     #[test]
     fn escape_does_not_quit_the_output() {
-        // Closing the output is the operator's job (Phase 3 exit criterion).
+        // Closing the output is the operator's job.
         assert_eq!(command_for_key(Key::Named(NamedKey::Escape)), None);
     }
 

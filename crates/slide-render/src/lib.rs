@@ -2084,7 +2084,7 @@ mod tests {
     const SIZE: SlideSize = SlideSize::WIDESCREEN;
 
     /// A slide with `text` in one box filling the slide, with Autosize on
-    /// (the way Phase 1 drew every slide, which the old snapshots show).
+    /// (as the oldest snapshots show).
     fn autosized(text: &str) -> Slide {
         styled(text, |style| style.autosize = true)
     }

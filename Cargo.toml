@@ -162,5 +162,5 @@ lto = "thin"
 codegen-units = 1
 # Leave out the symbol names (they only help read crash reports): about
 # 6 MB smaller, nothing changes for users. Installers that want readable
-# crash reports keep the symbols aside (Phase 12).
+# crash reports keep the symbols aside.
 strip = true

@@ -321,7 +321,7 @@ impl Controller {
             self.open_path(&path);
         } else if first_connection && !state.presentation.items.is_empty() {
             // The operator restarted while the output kept showing: take
-            // over what's on screen (Phase 3 exit criterion).
+            // over what's on screen.
             self.adopt(&state.name, state.presentation);
             self.live = state.live;
             self.show_live();

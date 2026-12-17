@@ -10,10 +10,10 @@
 //!
 //! ## Status
 //!
-//! - Phase 1: [`slides_from_text`], which splits plain text into slides.
-//! - Phase 3: a [`Presentation`] is a list of [`Item`]s (such as decks), each
+//! - [`slides_from_text`], which splits plain text into slides.
+//! - A [`Presentation`] is a list of [`Item`]s (such as decks), each
 //!   with its slides.
-//! - Phase 4: the library: a [`LibraryDeck`] has a title, a category and
+//! - The library: a [`LibraryDeck`] has a title, a category and
 //!   slides; a whole [`Library`] is what `.oplib` files hold (ADR-0004).
 //!   Slides are made of [`Element`]s (styled [`TextBox`]es and
 //!   [`Rectangle`]s), laid out on a [`SlideSize`] chosen per presentation
@@ -163,7 +163,7 @@ impl Color {
 /// Where an element sits on its slide, in slide pixels from the slide's
 /// top-left corner. An element may reach past the slide's edges.
 ///
-/// A turned element (`rotation`, Phase 10, ADR-0005) is this box turned
+/// A turned element (`rotation`, ADR-0005) is this box turned
 /// about its center: `x`, `y`, `width` and `height` are the box before
 /// turning.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -878,7 +878,7 @@ impl Ellipse {
     }
 }
 
-/// What a [`Shape`] is (Phase 10, ADR-0005).
+/// What a [`Shape`] is (ADR-0005).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ShapeKind {
     /// Pointing up, its base along the bottom of its frame.
@@ -889,7 +889,7 @@ pub enum ShapeKind {
     Heart,
 }
 
-/// A triangle, star or heart on a slide (Phase 10, ADR-0005). It fills its
+/// A triangle, star or heart on a slide (ADR-0005). It fills its
 /// frame; stretched, it stretches. Like a circle, it has a fill and an
 /// outline but no corners.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -2780,7 +2780,7 @@ pub struct Library {
     pub decks: Vec<LibraryDeck>,
 }
 
-/// A macro (Phase 11, ADR-0014): blocks snapped together into
+/// A macro (ADR-0014): blocks snapped together into
 /// stacks on the Macros tab's canvas, as in Scratch. The blocks don't run
 /// yet; they are kept as built.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

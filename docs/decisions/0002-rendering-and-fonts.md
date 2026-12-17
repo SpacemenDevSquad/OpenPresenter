@@ -34,5 +34,5 @@
 - Snapshot tests depend on exact glyphs. Changing a font, cosmic-text or Autosize means reviewing the PNGs.
 - cosmic-text ignores a color's opacity for letters but not for underlines, so text is laid out opaque and `slide-render` applies the opacity.
 - Each prepared slide holds about 8 MB of GPU memory at 1080p and 42 MB at 4K.
-- All output windows draw from one thread, so fades run at the slowest display's rate. Drawing each on its own thread is listed under Later in `features.md`.
+- All output windows draw from one thread, so fades run at the slowest display's rate. Drawing each on its own thread is listed in `features.md`.
 - `unstable-fontique-012` may change in a minor Slint release.

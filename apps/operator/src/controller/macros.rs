@@ -1,4 +1,4 @@
-//! The Macros tab (Phase 11, ADR-0014): the macro list, the
+//! The Macros tab (ADR-0014): the macro list, the
 //! block canvas, and running macros.
 //!
 //! Macros are made of blocks snapped together, as in Scratch (the canvas's

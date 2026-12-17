@@ -2,11 +2,6 @@
 
 <!-- What does this change do, and why is it needed? -->
 
-## Phase
-
-<!-- Which phase in development_plan.md, and which "In scope" item? -->
-Phase N — 
-
 ## How it was tested
 
 - [ ] macOS (Apple Silicon)
@@ -25,4 +20,4 @@ Phase N —
 - [ ] The checks in `CLAUDE.md` pass
 - [ ] `features.md` and `CHANGELOG.md` updated, if users would notice
 - [ ] `docs/decisions/` still true
-- [ ] No work from later phases
+- [ ] One feature or bug fix, and nothing else
