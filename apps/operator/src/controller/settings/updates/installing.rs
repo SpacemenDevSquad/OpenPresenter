@@ -2,10 +2,15 @@
 
 use crate::controller::Controller;
 use crate::controller::settings::updates::LAST_VERSION_SETTING;
-use crate::controller::settings::updates::state::{DIALOG_FAILED, DIALOG_UPDATED};
+use crate::controller::settings::updates::state::{
+    DIALOG_FAILED, DIALOG_INSTALLING, DIALOG_UPDATED,
+};
 use crate::ui;
 use ::updates::install::Prepared;
 use slint::ComponentHandle;
+use std::ops::ControlFlow;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use updates::{Download, UpdateError};
 
 /// The version being installed, and its release notes page, for the
@@ -32,6 +37,8 @@ impl Controller {
             return;
         };
         self.update_state.busy = true;
+        let canceled = Arc::new(AtomicBool::new(false));
+        self.update_state.canceled = canceled.clone();
         if let Some(ui) = self.ui.upgrade() {
             ui.global::<ui::UpdateSettings>()
                 .set_status(format!("Downloading OpenPresenter {version}…").into());
@@ -42,22 +49,25 @@ impl Controller {
                 let mut shown = 0;
                 let shown_version = version.clone();
                 let result = ::updates::download(&download, &folder, |so_far, total| {
+                    if canceled.load(Ordering::Relaxed) {
+                        return ControlFlow::Break(());
+                    }
                     let percent = so_far * 100 / total.max(1);
-                    if percent >= shown + 5 {
+                    if percent > shown {
                         shown = percent;
                         let version = shown_version.clone();
-                        let _ = slint::invoke_from_event_loop(move || {
-                            crate::controller::with_controller(|c| {
-                                c.update_progress(&version, percent, now)
-                            });
+                        on_window(&canceled, move |c| {
+                            c.update_progress(&version, percent, now);
                         });
                     }
+                    ControlFlow::Continue(())
                 })
-                .and_then(|path| ::updates::install::prepare(&path));
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|c| {
-                        c.update_prepared(result, version, notes, now)
-                    });
+                .and_then(|path| {
+                    on_window(&canceled, move |c| c.update_installing(now));
+                    ::updates::install::prepare(&path)
+                });
+                on_window(&canceled, move |c| {
+                    c.update_prepared(result, version, notes, now);
                 });
             });
         if let Err(error) = spawned {
@@ -70,12 +80,40 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        let text = format!("Downloading OpenPresenter {version}… {percent}%");
         if now {
             ui.global::<ui::UpdateDialog>()
-                .set_text(text.clone().into());
+                .set_progress(percent as f32 / 100.0);
         }
-        ui.global::<ui::UpdateSettings>().set_status(text.into());
+        ui.global::<ui::UpdateSettings>()
+            .set_status(format!("Downloading OpenPresenter {version}… {percent}%").into());
+    }
+
+    /// Downloaded: from here on it can't be canceled.
+    fn update_installing(&mut self, now: bool) {
+        if now {
+            self.show_update_dialog(
+                DIALOG_INSTALLING,
+                "Updating OpenPresenter",
+                "Installing… OpenPresenter will reopen.",
+                "",
+            );
+        }
+    }
+
+    /// Cancel while downloading: the pop-up closes at once; the download
+    /// ends when it next hears from the network.
+    pub(crate) fn cancel_update(&mut self) {
+        self.update_state.canceled.store(true, Ordering::Relaxed);
+        self.update_state.busy = false;
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        ui.global::<ui::UpdateDialog>().set_open(false);
+        if let Some(found) = &self.update_state.found {
+            tracing::info!(version = %found.version, "the update was canceled");
+            ui.global::<ui::UpdateSettings>()
+                .set_status(format!("OpenPresenter {} is available.", found.version).into());
+        }
     }
 
     fn update_prepared(
@@ -111,10 +149,7 @@ impl Controller {
     /// Update Now with the update ready: quit (asking about unsaved work as
     /// any quit does), install, reopen.
     pub(crate) fn update_ready_now(&mut self) {
-        if let Some(ui) = self.ui.upgrade() {
-            ui.global::<ui::UpdateDialog>()
-                .set_text("Installing… OpenPresenter will reopen.".into());
-        }
+        self.update_installing(true);
         self.update_state.restart = true;
         if self.quit() {
             let _ = slint::quit_event_loop();
@@ -189,4 +224,15 @@ impl Controller {
             &notes,
         );
     }
+}
+
+/// Runs `action` on the window's thread, unless the download it belongs to
+/// was canceled by then.
+fn on_window(canceled: &Arc<AtomicBool>, action: impl FnOnce(&mut Controller) + Send + 'static) {
+    let canceled = canceled.clone();
+    let _ = slint::invoke_from_event_loop(move || {
+        if !canceled.load(Ordering::Relaxed) {
+            crate::controller::with_controller(action);
+        }
+    });
 }

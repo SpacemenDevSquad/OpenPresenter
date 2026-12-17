@@ -9,7 +9,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 ### Added
 
 - **Downloads for macOS, Windows and Linux:** a signed `.dmg` for Apple Silicon Macs and one for Intel Macs, a Windows setup program, and a Linux AppImage.
-- **Updates**, off until turned on in Settings → Updates. Each one is checked against the developer's signature. Install it when it is found, or automatically when OpenPresenter quits.
+- **Updates**, off until turned on in Settings → Updates. Each one is checked against the developer's signature. Install it when it is found, or automatically when OpenPresenter quits. A bar shows how far the download is, with a Cancel button.
 - **File icons and double-clicking:** playlists, bundles, libraries and decks open in OpenPresenter (on Linux, with a tool such as AppImageLauncher).
 - **Logs and crash files**, kept on your computer and never uploaded, with a notice after a crash. See Settings → Developer.
 - **Settings → Credits:** what OpenPresenter is built with.

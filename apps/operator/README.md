@@ -312,6 +312,7 @@ The buttons and fields used on every screen.
 | [`ui/controls/color_picker.slint`](ui/controls/color_picker.slint) | The color picker. |
 | [`ui/controls/drop_down.slint`](ui/controls/drop_down.slint) | The drop-down. |
 | [`ui/controls/fields.slint`](ui/controls/fields.slint) | Small fields for a label or a number. |
+| [`ui/controls/progress_bar.slint`](ui/controls/progress_bar.slint) | The progress bar. |
 | [`ui/controls/slider.slint`](ui/controls/slider.slint) | The slider. |
 | [`ui/controls/text_field.slint`](ui/controls/text_field.slint) | The text field, with its right-click menu. |
 
@@ -328,7 +329,7 @@ The questions that appear over the window.
 | [`ui/dialogs/label.slint`](ui/dialogs/label.slint) | Name and color a slide's label. |
 | [`ui/dialogs/name.slint`](ui/dialogs/name.slint) | Type a name. |
 | [`ui/dialogs/theme.slint`](ui/dialogs/theme.slint) | Choose a theme. |
-| [`ui/dialogs/update.slint`](ui/dialogs/update.slint) | An update was found. |
+| [`ui/dialogs/update.slint`](ui/dialogs/update.slint) | An update was found, and how far it is. |
 
 ## `ui/show/`
 

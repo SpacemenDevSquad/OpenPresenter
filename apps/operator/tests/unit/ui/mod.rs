@@ -11,4 +11,5 @@ mod lines;
 mod settings;
 mod show;
 mod support;
+mod update;
 mod window;

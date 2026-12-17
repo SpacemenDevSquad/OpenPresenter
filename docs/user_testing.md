@@ -209,6 +209,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 |---|---|---|---|
 | Check for updates off by default; Check Now works | | | |
 | Update Found: Update Now downloads, quits, installs, reopens as the new version | | | |
+| The bar fills while downloading, in the theme's colors; moves from side to side while installing | | | |
+| Cancel while downloading closes the window; Check Now and Update Now then work again | | | |
 | Release Notes opens the page | | | |
 | Ignore: no pop-up again this session; Check Now still shows it | | | |
 | Automatically install updates: installs at quit; "Updated" notice at next start | | | |

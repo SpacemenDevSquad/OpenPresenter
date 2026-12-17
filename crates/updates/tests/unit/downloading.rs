@@ -2,6 +2,7 @@ use crate::checking::Manifest;
 use crate::downloading::{download_with, verify_stream};
 use crate::error::UpdateError;
 use crate::test_support::{MANIFEST, key};
+use std::ops::ControlFlow;
 
 const DOWNLOAD: &[u8] = include_bytes!("../fixtures/download.bin");
 
@@ -29,7 +30,10 @@ fn downloads_are_saved_only_when_their_signature_matches() {
         &good,
         &folder,
         &key(),
-        |so_far, _| heard = so_far,
+        |so_far, _| {
+            heard = so_far;
+            ControlFlow::Continue(())
+        },
         |_| Ok(Box::new(DOWNLOAD)),
     )
     .expect("a signed download is kept");
@@ -46,7 +50,7 @@ fn downloads_are_saved_only_when_their_signature_matches() {
         &good,
         &folder,
         &key(),
-        |_, _| {},
+        |_, _| ControlFlow::Continue(()),
         |_| Ok(Box::new(std::io::Cursor::new(changed))),
     );
     assert!(matches!(refused, Err(UpdateError::BadSignature)));
@@ -54,7 +58,7 @@ fn downloads_are_saved_only_when_their_signature_matches() {
         &good,
         &folder,
         &key(),
-        |_, _| {},
+        |_, _| ControlFlow::Continue(()),
         |_| Ok(Box::new(&DOWNLOAD[..10])),
     );
     assert!(matches!(short, Err(UpdateError::Network(_))));
@@ -64,7 +68,7 @@ fn downloads_are_saved_only_when_their_signature_matches() {
         &sneaky,
         &folder,
         &key(),
-        |_, _| {},
+        |_, _| ControlFlow::Continue(()),
         |_| Ok(Box::new(DOWNLOAD)),
     )
     .expect("kept");
@@ -73,11 +77,22 @@ fn downloads_are_saved_only_when_their_signature_matches() {
         Some(folder.as_path()),
         "stays in the folder"
     );
+    let canceled = download_with(
+        &good,
+        &folder,
+        &key(),
+        |_, _| ControlFlow::Break(()),
+        |_| Ok(Box::new(DOWNLOAD)),
+    );
+    assert!(matches!(canceled, Err(UpdateError::Canceled)));
     let parts = std::fs::read_dir(&folder)
         .expect("reads")
         .flatten()
         .filter(|entry| entry.file_name().to_string_lossy().ends_with(".part"))
         .count();
-    assert_eq!(parts, 0, "refused downloads leave nothing behind");
+    assert_eq!(
+        parts, 0,
+        "refused and canceled downloads leave nothing behind"
+    );
     let _ = std::fs::remove_dir_all(&folder);
 }

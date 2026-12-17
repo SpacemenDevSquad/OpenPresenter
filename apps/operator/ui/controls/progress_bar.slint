@@ -1,0 +1,33 @@
+// How far along something is.
+
+import { Theme } from "../theme/theme.slint";
+
+export component ProgressBar inherits Rectangle {
+    // 0 to 1.
+    in property <float> progress;
+    // Nobody can say how far it is: a piece moves from side to side.
+    in property <bool> unknown;
+    property <float> shown: Math.clamp(root.progress, 0, 1);
+    height: 8px;
+    border-radius: self.height / 2;
+    background: Theme.control;
+    accessible-role: progress-indicator;
+    accessible-value: root.unknown ? "" : Math.round(root.shown * 100);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    if !root.unknown: fill := Rectangle {
+        x: 0;
+        // Never narrower than its round ends.
+        width: root.shown <= 0 ? 0px : Math.max(root.height, root.width * root.shown);
+        animate width { duration: 200ms; easing: ease-out; }
+        border-radius: root.border-radius;
+        background: Theme.main;
+    }
+    // It only animates while it shows.
+    if root.unknown: Rectangle {
+        width: root.width * 0.3;
+        x: (root.width - self.width) * (1 - Math.cos(Math.mod(animation-tick() / 1ms * 0.2, 360) * 1deg)) / 2;
+        border-radius: root.border-radius;
+        background: Theme.main;
+    }
+}

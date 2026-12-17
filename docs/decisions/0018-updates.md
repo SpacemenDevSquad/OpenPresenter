@@ -10,7 +10,7 @@
 
 **Two ways to install:**
 
-- **Update Found** offers **Update Now** (download, quit, install, reopen), **Release Notes** and **Ignore** (until the next start).
+- **Update Found** offers **Update Now** (download, quit, install, reopen), **Release Notes** and **Ignore** (until the next start). It can be canceled while it downloads, not once it installs.
 - **Automatically install updates** (off by default) downloads quietly and installs **when OpenPresenter quits**, never during a service. The next start says so.
 
 **Installing.** The new version is prepared while the app runs; a small helper swaps it in after it quits, putting the old one back if that fails.

@@ -20,6 +20,9 @@ pub enum UpdateError {
     /// developer build), so there is nothing to replace.
     #[error("only an installed OpenPresenter can update itself")]
     NotInstalled,
+    /// The download was stopped on purpose.
+    #[error("the download was canceled")]
+    Canceled,
     /// Unpacking or installing the update failed.
     #[error("{0}")]
     Install(String),
