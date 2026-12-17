@@ -132,7 +132,6 @@ The core of the app: content on screens, smoothly.
 | ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) |
 | ✅ | Autosaving: the open playlist is saved to its file every few seconds (Settings → Saving; on, every 15 s, by default), unless it has never been saved or its drive isn't connected (ADR-0004) |
 | ✅ | Move through a whole service with the keyboard alone; the Show grid follows the live slide |
-| ⬜ | Messages / announcements overlay |
 | ⬜ | Live pop-out windows that show what each screen is showing, to preview screens on the computer's own display |
 | ✅ | Countdown timers: made with macro blocks, shown on screens through classes (ADR-0014) |
 
