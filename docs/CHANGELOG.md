@@ -15,7 +15,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Settings → Credits:** what OpenPresenter is built with.
 - **A + on the Library tab** makes a new, empty deck.
 - **A slider for the size of the slides** in the lower right corner of Show: 2 to 5 in a row, filling it.
-- **Reflow:** a Delete Slide Break button, and a slider for the size of its text.
+- **Reflow:** a Delete Slide Break button, a slider for the size of its text, and a line above each slide with its number and a ⋯ menu.
 - Drop-downs look like the buttons.
 - **`SHA256SUMS.txt`** with each release, to check a download.
 

@@ -913,6 +913,10 @@ export component AppWindow inherits Window {
                     reflow-focused(row) => { root.reflow-focused(row); }
                     reflow-break(row, at) => { root.reflow-break(row, at); }
                     reflow-merge(row) => { root.reflow-merge(row); }
+                    reflow-slide-action(action, slide) => {
+                        root.slide-action(action, slide);
+                        keys.focus();
+                    }
                     reflow-undo => { root.undo(); }
                     reflow-redo => { root.redo(); }
                 }

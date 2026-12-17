@@ -132,6 +132,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Reorder slides by dragging (grid and editor list) | | | |
 | Slide labels and colors | | | |
 | Reflow tab edits text of every slide | | | |
+| Reflow: ⋯ beside Slide 1, Slide 2… has the same menu as a right-click on the slide, and acts on that slide | | | |
 | Drop-downs (Settings, Library, Edit) open, choose with a click or the arrow keys, and close | | | |
 | Reflow: Insert and Delete Slide Break, and the text size slider (kept at the next start) | | | |
 | Aspect ratio and fade per deck; black bars on other screen shapes | | | |

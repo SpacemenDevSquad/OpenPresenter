@@ -13,6 +13,7 @@
 
 import { Commands } from "commands.slint";
 import { DropDown, GradientSlider } from "controls.slint";
+import { SlideMenu } from "slides.slint";
 import { LineEdit, ListView } from "std-widgets.slint";
 import { Theme, Panel, IconButton, Segments, Sizes, ThemeButton } from "theme.slint";
 
@@ -41,6 +42,7 @@ export struct ReflowRow {
     first: bool,
     // Its deck has a slide before this one, to join it onto.
     joins: bool,
+    disabled: bool,
     number: string,
     label: string,
     // The section the slide is in: its color runs down the side.
@@ -68,6 +70,10 @@ component ReflowField inherits Rectangle {
     // ⌘Z, ⌘⇧Z and ⌘Y: the app's undo, not the field's own.
     callback undo();
     callback redo();
+    // The slide's ⋯ was clicked, and something in its menu chosen (see
+    // `SlideMenu`).
+    callback menu-opening();
+    callback slide-action(int, int);
     // The focus request was carried out.
     callback focus-done();
 
@@ -115,20 +121,48 @@ component ReflowField inherits Rectangle {
                 padding-right: 8px;
                 padding-bottom: 4px;
                 spacing: 2px;
+                // A line between slides, with the slide's name and menu.
                 if root.entry.first: HorizontalLayout {
-                    spacing: 6px;
-                    padding-top: 4px;
+                    height: 30px;
+                    spacing: 8px;
                     Text {
                         text: root.entry.number;
-                        color: Theme.muted-text;
+                        color: Theme.text;
                         font-size: 12px;
+                        font-weight: 600;
+                        vertical-alignment: center;
                     }
-                    Text {
+                    if root.entry.label != "": Text {
                         text: root.entry.label;
                         color: root.entry.has-section ? root.entry.section-color : Theme.muted-text;
                         font-size: 12px;
                         font-weight: 600;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Rectangle {
                         horizontal-stretch: 1;
+                        min-width: 12px;
+                        Rectangle {
+                            height: 1px;
+                            background: Theme.muted-text.with-alpha(0.5);
+                        }
+                    }
+                    Rectangle {
+                        width: 26px;
+                        slide-menu := SlideMenu {
+                            height: 26px;
+                            index: root.entry.slide;
+                            disabled: root.entry.disabled;
+                            action(action, slide) => { root.slide-action(action, slide); }
+                            IconButton {
+                                icon: "⋯";
+                                clicked => {
+                                    root.menu-opening();
+                                    slide-menu.show({ x: 0px, y: self.height });
+                                }
+                            }
+                        }
                     }
                 }
                 if root.entry.element < 0: Text {
@@ -297,6 +331,8 @@ export component LibrarySidebar inherits Panel {
     callback reflow-focused(int);
     callback reflow-break(int, int);
     callback reflow-merge(int);
+    // A slide's menu: what was chosen, and the slide.
+    callback reflow-slide-action(int, int);
     callback reflow-undo();
     callback reflow-redo();
     // The field typed in last, and where its cursor is.
@@ -656,6 +692,9 @@ export component LibrarySidebar inherits Panel {
                     }
                     split(at) => { root.reflow-break(index, at); }
                     merge => { root.reflow-merge(index); }
+                    // Only this slide is selected, so the menu is about it.
+                    menu-opening => { root.reflow-focused(index); }
+                    slide-action(action, slide) => { root.reflow-slide-action(action, slide); }
                     undo => { root.reflow-undo(); }
                     redo => { root.reflow-redo(); }
                     focus-done => { root.reflow-focus = -1; }

@@ -99,8 +99,9 @@ impl Controller {
                     element,
                     first,
                     joins: place > 0 && element >= 0,
+                    disabled: slide.disabled,
                     number: if first {
-                        format!("{}.", index + 1).into()
+                        format!("Slide {}", index + 1).into()
                     } else {
                         SharedString::new()
                     },
