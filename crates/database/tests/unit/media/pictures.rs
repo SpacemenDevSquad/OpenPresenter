@@ -101,3 +101,30 @@ fn saving_a_deck_updates_the_pictures_it_uses() {
     database.remove_unused_images(&[]).expect("cleans");
     assert_eq!(database.image_count().expect("counts"), 0);
 }
+
+#[test]
+fn stored_pictures_are_listed_newest_first_without_posters() {
+    let database = Database::open_in_memory().expect("opens");
+    let older = picture(b"older");
+    let newer = picture(b"newer");
+    database.put_image(&older).expect("stores");
+    database.put_image(&newer).expect("stores");
+    let video = model::StoredMedia {
+        id: model::MediaId::from_hex(&"cd".repeat(16)).expect("hex"),
+        width: 1920,
+        height: 1080,
+        duration_ms: 1000,
+        file: "video.mp4".into(),
+        state: model::MediaState::Converted,
+        name: "Video.mp4".into(),
+        kind: model::MediaKind::Video,
+    };
+    database.put_media(&video).expect("records");
+    database
+        .set_media_poster(&video.id, &picture(b"poster"))
+        .expect("stores");
+    assert_eq!(
+        database.pictures().expect("lists"),
+        [(newer.id, 10, 10), (older.id, 10, 10)]
+    );
+}

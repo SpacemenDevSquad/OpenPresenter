@@ -52,6 +52,14 @@ pub enum Purpose {
         /// The prop's place in the list.
         index: usize,
     },
+    /// A stored picture in Add Element's list of what is already in
+    /// OpenPresenter.
+    StoredPicture {
+        /// The list's version (images of older lists are ignored).
+        version: u64,
+        /// The picture's place in the list.
+        index: usize,
+    },
     /// The editor's element in crop mode drawn whole (ADR-0006), its
     /// only element: shown faintly around the cropped one.
     CropWhole {
@@ -242,6 +250,7 @@ impl Queues {
             Purpose::Thumbnail { .. }
             | Purpose::Design { .. }
             | Purpose::Prop { .. }
+            | Purpose::StoredPicture { .. }
             | Purpose::ImportPreview { .. } => self.thumbnails.push_back(job),
             Purpose::Sprite { .. } | Purpose::CropWhole { .. } => self.sprites.push_back(job),
         }

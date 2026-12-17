@@ -109,6 +109,8 @@ pub struct Controller {
     /// Where the live slide's only video or sound is, as the output engine
     /// reports it.
     live_playback: Option<protocol::Playback>,
+    /// Add Element's list of what is already in OpenPresenter.
+    stored_choices: editor::stored_media::StoredChoices,
     /// The props the quick menu lists.
     props: crate::controller::overlays::props::PropsState,
     /// The Macros tab's block canvas (ADR-0014).
@@ -215,6 +217,7 @@ impl Controller {
             reflow: crate::controller::playlist::reflow::ReflowState::default(),
             props_on_screen: Vec::new(),
             live_playback: None,
+            stored_choices: editor::stored_media::StoredChoices::default(),
             props: crate::controller::overlays::props::PropsState::default(),
             macros: macros::state::MacrosState::default(),
             command_choices: Vec::new(),

@@ -34,6 +34,7 @@ pub(crate) mod rotating;
 pub(crate) mod selection;
 mod snapping;
 pub(crate) mod state;
+pub(crate) mod stored_media;
 pub(crate) mod text_editing;
 pub(crate) mod text_effects;
 pub(crate) mod text_source;

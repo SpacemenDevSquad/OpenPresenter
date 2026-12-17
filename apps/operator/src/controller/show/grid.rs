@@ -34,6 +34,10 @@ impl Controller {
             self.prop_drawn(version, index, &drawn.image);
             return;
         }
+        if let Purpose::StoredPicture { version, index } = drawn.purpose {
+            self.stored_picture_drawn(version, index, &drawn.image);
+            return;
+        }
         if let Purpose::Design { version, index } = drawn.purpose {
             self.design_thumbnail_drawn(version, index, &drawn.image);
             return;
@@ -68,6 +72,7 @@ impl Controller {
             | Purpose::CropWhole { .. }
             | Purpose::Design { .. }
             | Purpose::Prop { .. }
+            | Purpose::StoredPicture { .. }
             | Purpose::ImportPreview { .. } => {}
         }
     }

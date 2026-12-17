@@ -147,6 +147,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Line: click to add a point, drag it to curve the line; drag the ends (Shift: 15° steps) and the whole line; arrowheads, dashes and dots keep their look while dragging; the same on a display | | | |
 | Line points: the selected one is violet (gray or orange in the other themes); ⌘/Ctrl-click selects several; drag, arrow keys, the delete keys and the toolbar's Delete button act on them; Esc unselects | | | |
 | + Add Element: the pop-out closes when an element is picked or on a click beside it | | | |
+| + Add Element → Image / Video / Audio: stored ones are listed (pictures as small pictures, no video posters); one goes on the slide; Import from Files… opens the file dialog; with none stored, the file dialog opens at once | | | |
 | Elements behind a slanted line can be clicked beside it | | | |
 | Gradient in the color pop-out of each shape and a text box: second color, angle, see-through colors; the same on a display | | | |
 | Copy, paste, duplicate elements and slides | | | |

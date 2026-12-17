@@ -65,3 +65,58 @@ fn choosing_an_element_or_clicking_beside_closes_the_popout() {
     assert_eq!(rows(&ui), 0, "closed by a click beside it");
     assert!(added.borrow().is_empty());
 }
+
+/// Clicks the middle of an element.
+fn click_element(ui: &AppWindow, element: &ElementHandle) {
+    let (corner, size) = (element.absolute_position(), element.size());
+    let position = LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0);
+    click_at(ui.window(), position, 20);
+}
+
+#[test]
+fn stored_media_is_chosen_from_a_list_or_imported() {
+    use crate::ui::{MediaDialog, StoredEntry};
+    use slint::{ModelRc, VecModel};
+    let ui = window(1400.0, 1100.0);
+    let dialog = ui.global::<MediaDialog>();
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let chosen = heard.clone();
+    dialog.on_chosen(move |index| chosen.borrow_mut().push(format!("chose {index}")));
+    let imported = heard.clone();
+    dialog.on_import(move || imported.borrow_mut().push("import".into()));
+    ui.show().expect("shows");
+
+    // Pictures: a grid.
+    dialog.set_pictures(true);
+    dialog.set_entries(ModelRc::new(VecModel::from(vec![
+        StoredEntry::default();
+        6
+    ])));
+    dialog.set_open(true);
+    wait(20);
+    let cells: Vec<_> = ElementHandle::find_by_accessible_label(&ui, "Picture").collect();
+    assert_eq!(cells.len(), 6);
+    // Four in a row: the fifth starts the second row.
+    assert!(cells[4].absolute_position().y > cells[0].absolute_position().y);
+    assert_eq!(
+        cells[4].absolute_position().x,
+        cells[0].absolute_position().x
+    );
+    click_element(&ui, &cells[5]);
+
+    // Videos and sounds: their names.
+    dialog.set_pictures(false);
+    let entry = |name: &str| StoredEntry {
+        name: name.into(),
+        detail: "0:30".into(),
+        ..StoredEntry::default()
+    };
+    dialog.set_entries(ModelRc::new(VecModel::from(vec![
+        entry("Welcome.mp4"),
+        entry("Bells.mp3"),
+    ])));
+    wait(20);
+    click_named(&ui, "Bells.mp3");
+    click_named(&ui, "Import from Files…");
+    assert_eq!(*heard.borrow(), ["chose 5", "chose 1", "import"]);
+}

@@ -52,6 +52,17 @@ impl Database {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// Every stored video, or every stored sound, by name (Add Element's
+    /// list of what is already in OpenPresenter).
+    pub fn all_media(&self, kind: model::MediaKind) -> Result<Vec<StoredMedia>, DbError> {
+        let mut statement = self.connection.prepare(
+            "SELECT width, height, duration_ms, file, state, name, kind, id FROM media
+             WHERE kind = ?1 ORDER BY name COLLATE NOCASE, id",
+        )?;
+        let rows = statement.query_map([kind.name()], media_row_with_id)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Every video without a poster yet (ADR-0011): added before posters
     /// were made, or whose poster couldn't be made. Sounds have none.
     pub fn media_without_poster(&self) -> Result<Vec<StoredMedia>, DbError> {

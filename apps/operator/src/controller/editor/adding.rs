@@ -10,16 +10,8 @@ impl Controller {
     /// Audio (5) ask for a file first. A new text box is ready to type into.
     pub fn editor_add_element(&mut self, kind: i32) {
         self.end_typing();
-        if kind == 2 {
-            self.editor_add_image();
-            return;
-        }
-        if kind == 4 {
-            self.editor_add_video();
-            return;
-        }
-        if kind == 5 {
-            self.editor_add_sound();
+        if matches!(kind, 2 | 4 | 5) {
+            self.choose_stored_media(kind);
             return;
         }
         if kind == 9 {

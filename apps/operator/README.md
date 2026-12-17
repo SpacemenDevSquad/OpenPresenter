@@ -119,6 +119,7 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/typing/presses.rs`](src/controller/editor/typing/presses.rs) | Tells clicks, double-clicks and drags on text apart. |
 | [`src/controller/editor/typing/words.rs`](src/controller/editor/typing/words.rs) | Finds the word or line at a place in the text. |
 | [`src/controller/editor/media.rs`](src/controller/editor/media.rs) | Adds and changes pictures, videos and sounds on a slide. |
+| [`src/controller/editor/stored_media.rs`](src/controller/editor/stored_media.rs) | Lists the pictures, videos or sounds already stored, for + Add Element. |
 | [`src/controller/editor/deck_settings.rs`](src/controller/editor/deck_settings.rs) | Changes the size, fade and song details of the whole presentation. |
 | [`src/controller/editor/live/mod.rs`](src/controller/editor/live/mod.rs) | The settings of a Live Input, with a preview of it. |
 | [`src/controller/editor/live/inputs.rs`](src/controller/editor/live/inputs.rs) | Lists the cameras, displays and sound inputs to choose from. |
@@ -341,6 +342,7 @@ The questions that appear over the window.
 | [`ui/dialogs/name.slint`](ui/dialogs/name.slint) | Type a name. |
 | [`ui/dialogs/progress.slint`](ui/dialogs/progress.slint) | The library is being copied. |
 | [`ui/dialogs/restore.slint`](ui/dialogs/restore.slint) | Choose a backup to restore. |
+| [`ui/dialogs/stored_media.slint`](ui/dialogs/stored_media.slint) | Choose a stored picture, video or sound, or import one from the computer's files. |
 | [`ui/dialogs/theme.slint`](ui/dialogs/theme.slint) | Choose a theme. |
 | [`ui/dialogs/update.slint`](ui/dialogs/update.slint) | An update was found, and how far it is. |
 

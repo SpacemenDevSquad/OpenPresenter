@@ -78,6 +78,31 @@ impl Database {
         Ok(row.and_then(|(kind, width, height)| Some((kind_of(&kind)?, width, height))))
     }
 
+    /// Every stored picture but videos' posters, with its size, newest
+    /// first (Add Element's list of what is already in OpenPresenter).
+    pub fn pictures(&self) -> Result<Vec<(ImageId, u32, u32)>, DbError> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, width, height FROM images
+             WHERE id NOT IN (SELECT poster FROM media WHERE poster IS NOT NULL)
+             ORDER BY rowid DESC",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, u32>(1)?,
+                row.get::<_, u32>(2)?,
+            ))
+        })?;
+        let mut pictures = Vec::new();
+        for row in rows {
+            let (id, width, height) = row?;
+            if let Some(id) = ImageId::from_hex(&id) {
+                pictures.push((id, width, height));
+            }
+        }
+        Ok(pictures)
+    }
+
     /// A stored picture, if it is there.
     pub fn image(&self, id: &ImageId) -> Result<Option<StoredImage>, DbError> {
         let row = self
