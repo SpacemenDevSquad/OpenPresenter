@@ -171,7 +171,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
-| Pictures: PNG, JPEG, GIF, WebP, SVG; *(macOS)* HEIC | | | |
+| Pictures: PNG, JPEG, GIF, WebP, SVG, HEIC (an iPhone photo, upright) | | | |
 | Animated GIF plays on the output | | | |
 | Drop a picture / video / sound onto a slide in the Show grid | | | |
 | Video converts in the background; plays smoothly live | | | |

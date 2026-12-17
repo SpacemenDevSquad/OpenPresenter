@@ -4,7 +4,7 @@
 
 ## Decision
 
-**Three stored kinds:** WebP, animated GIF and SVG. Anything else is converted to WebP when added (`crates/media`): lossy at quality 85, or lossless when that is smaller (flat graphics). Pictures are turned upright and shrunk to fit 4K. **All metadata is removed.** SVGs are rewritten by `usvg`, with their text as shapes, so they look the same everywhere. HEIC uses macOS's own decoder and is refused elsewhere.
+**Three stored kinds:** WebP, animated GIF and SVG. Anything else is converted to WebP when added (`crates/media`): lossy at quality 85, or lossless when that is smaller (flat graphics). Pictures are turned upright and shrunk to fit 4K. **All metadata is removed.** SVGs are rewritten by `usvg`, with their text as shapes, so they look the same everywhere. HEIC is read by OpenPresenter itself, and its HEVC tiles are decoded by the `avdec_h265` decoder already bundled for videos, so no picture codec (such as libheif) is added. It is about ten times faster than macOS's `sips`, which stays as the fallback on macOS.
 
 **Stored once, in the database**, named by a fingerprint of their bytes. Slides carry only the name; the output engine reads the picture from the database, so none crosses the protocol.
 
