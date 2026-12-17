@@ -58,7 +58,7 @@ export component BackupOptions inherits VerticalLayout {
             vertical-alignment: center;
         }
         NumberField {
-            horizontal-stretch: 0;
+            width: 180px;
             text <=> BackupSettings.keep;
             apply(text) => { BackupSettings.set-keep(text); }
             step(step) => { BackupSettings.step-keep(step); }

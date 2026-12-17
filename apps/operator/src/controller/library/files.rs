@@ -78,7 +78,7 @@ impl Controller {
         self.ask_category_and_add(decks);
     }
 
-    /// "Export library…".
+    /// "Export Library…".
     pub fn export_library(&mut self) {
         let Some(database) = self.database() else {
             return;
@@ -91,7 +91,7 @@ impl Controller {
             }
         };
         let Some(mut path) = rfd::FileDialog::new()
-            .set_title("Export library")
+            .set_title("Export Library")
             .add_filter(
                 "OpenPresenter library",
                 &[presentation_file::LIBRARY_EXTENSION],
@@ -135,14 +135,14 @@ impl Controller {
         }
     }
 
-    /// "Import library…": adds every deck of a `.oplib` file, asking about
+    /// "Import Library…": adds every deck of a `.oplib` file, asking about
     /// same titles.
     pub fn import_library(&mut self) {
         if self.database().is_none() {
             return;
         }
         let Some(path) = rfd::FileDialog::new()
-            .set_title("Import library")
+            .set_title("Import Library")
             .add_filter(
                 "OpenPresenter library",
                 &[presentation_file::LIBRARY_EXTENSION],
@@ -155,7 +155,7 @@ impl Controller {
     }
 
     /// Adds every deck of the `.oplib` file at `path`, asking about same
-    /// titles: from "Import library…", a drop, or a file opened from the
+    /// titles: from "Import Library…", a drop, or a file opened from the
     /// system (ADR-0019).
     pub fn import_library_file(&mut self, path: &Path) {
         if self.database().is_none() {
@@ -197,7 +197,7 @@ impl Controller {
         self.refresh_library();
     }
 
-    /// "Clear library…".
+    /// "Clear Library…".
     pub fn clear_library(&mut self) {
         let count = self
             .database()
@@ -210,7 +210,7 @@ impl Controller {
                  the library first if you might want it back. Categories and presentations \
                  are kept."
             ),
-            "Clear library",
+            "Clear Library",
             Pending::ClearLibrary,
         );
     }
