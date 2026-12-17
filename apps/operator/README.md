@@ -34,7 +34,7 @@ Connects the window to the controller: each file takes the clicks and typing of 
 | [`src/callbacks/commands.rs`](src/callbacks/commands.rs) | The commands' keys in Settings → Hotkeys. |
 | [`src/callbacks/settings.rs`](src/callbacks/settings.rs) | The rest of Settings → Configuration, and the sizes that are remembered. |
 | [`src/callbacks/credits.rs`](src/callbacks/credits.rs) | Fills Settings → Credits. |
-| [`src/callbacks/dialogs.rs`](src/callbacks/dialogs.rs) | The answers to every dialog. |
+| [`src/callbacks/dialogs.rs`](src/callbacks/dialogs.rs) | The answers to every dialog, and the New Label pop-out. |
 
 ## `src/commands/`
 
@@ -263,6 +263,7 @@ The Show tab: the slides, what is live, and changing slides there.
 | [`src/controller/show/grid.rs`](src/controller/show/grid.rs) | Fills the slide grid. |
 | [`src/controller/show/live.rs`](src/controller/show/live.rs) | Goes to slides, and tells the output engine about changes. |
 | [`src/controller/show/labels.rs`](src/controller/show/labels.rs) | The section labels on slides, such as Verse 1. |
+| [`src/controller/show/recent_labels.rs`](src/controller/show/recent_labels.rs) | Remembers the last labels, for Set Label. |
 | [`src/controller/show/drops.rs`](src/controller/show/drops.rs) | Puts files that are dropped on a slide into it. |
 | [`src/controller/show/slides/mod.rs`](src/controller/show/slides/mod.rs) | The start of changing slides: how they are numbered. |
 | [`src/controller/show/slides/selection.rs`](src/controller/show/slides/selection.rs) | Selects slides. |
@@ -310,6 +311,7 @@ The buttons and fields used on every screen.
 | [`ui/controls/choices.slint`](ui/controls/choices.slint) | Boxed switches, sidebar entries and section titles. |
 | [`ui/controls/color_field.slint`](ui/controls/color_field.slint) | A color, as a swatch and as a code. |
 | [`ui/controls/color_picker.slint`](ui/controls/color_picker.slint) | The color picker. |
+| [`ui/controls/color_square.slint`](ui/controls/color_square.slint) | The square and the bar of hues a color is picked with. |
 | [`ui/controls/drop_down.slint`](ui/controls/drop_down.slint) | The drop-down. |
 | [`ui/controls/fields.slint`](ui/controls/fields.slint) | Small fields for a label or a number. |
 | [`ui/controls/progress_bar.slint`](ui/controls/progress_bar.slint) | The progress bar. |
@@ -326,7 +328,6 @@ The questions that appear over the window.
 | [`ui/dialogs/category.slint`](ui/dialogs/category.slint) | Choose a category. |
 | [`ui/dialogs/confirm.slint`](ui/dialogs/confirm.slint) | Are you sure? |
 | [`ui/dialogs/conflict.slint`](ui/dialogs/conflict.slint) | The title is already in the library. |
-| [`ui/dialogs/label.slint`](ui/dialogs/label.slint) | Name and color a slide's label. |
 | [`ui/dialogs/name.slint`](ui/dialogs/name.slint) | Type a name. |
 | [`ui/dialogs/theme.slint`](ui/dialogs/theme.slint) | Choose a theme. |
 | [`ui/dialogs/update.slint`](ui/dialogs/update.slint) | An update was found, and how far it is. |
@@ -345,6 +346,7 @@ The Show tab.
 | [`ui/show/item_headings.slint`](ui/show/item_headings.slint) | The headings over each presentation, and the dividers. |
 | [`ui/show/deck_bar.slint`](ui/show/deck_bar.slint) | The bar over the slides while a library presentation is open. |
 | [`ui/show/output_panel.slint`](ui/show/output_panel.slint) | The panel on the right: the output and the quick menu. |
+| [`ui/show/new_label.slint`](ui/show/new_label.slint) | The New Label pop-out, and the labels used last. |
 | [`ui/show/output_preview.slint`](ui/show/output_preview.slint) | The picture of a display's output. |
 | [`ui/show/quick_menu.slint`](ui/show/quick_menu.slint) | The macros, props and timers under it. |
 | [`ui/show/live_keys.slint`](ui/show/live_keys.slint) | The keys that run the show. |

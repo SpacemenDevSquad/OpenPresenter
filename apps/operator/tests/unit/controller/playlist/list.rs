@@ -14,7 +14,7 @@ fn moving_an_entry_shifts_the_ones_between() {
 fn slide_actions_match_the_menu() {
     assert_eq!(SlideAction::from_index(0), Some(SlideAction::AddAfter));
     assert_eq!(SlideAction::from_index(4), Some(SlideAction::Delete));
-    assert_eq!(SlideAction::from_index(5), Some(SlideAction::SetLabel));
+    assert_eq!(SlideAction::from_index(5), Some(SlideAction::NewLabel));
     assert_eq!(SlideAction::from_index(6), Some(SlideAction::RemoveLabel));
     assert_eq!(
         SlideAction::from_index(7),
@@ -22,4 +22,9 @@ fn slide_actions_match_the_menu() {
     );
     assert_eq!(SlideAction::from_index(8), Some(SlideAction::ApplyTheme));
     assert_eq!(SlideAction::from_index(9), None);
+    assert_eq!(
+        SlideAction::from_index(12),
+        Some(SlideAction::RecentLabel(2))
+    );
+    assert_eq!(SlideAction::from_index(-1), None);
 }

@@ -151,9 +151,13 @@ pub struct Controller {
     /// What the selection belongs to: `None` for the playlist, or the
     /// opened library deck. A different one clears the selection.
     selection_source: Option<database::DeckId>,
-    /// The slides the Set Label dialog is for, and the color chosen so
+    /// The slides the New Label pop-out is for, and the color chosen so
     /// far.
     label_edit: Option<(Vec<usize>, model::Color)>,
+    /// The labels set last, newest first (see `show/recent_labels.rs`).
+    recent_labels: Vec<model::SlideLabel>,
+    /// Saves them a moment after a color changed.
+    recent_labels_timer: slint::Timer,
 }
 
 impl Controller {
@@ -220,11 +224,14 @@ impl Controller {
             selection_anchor: None,
             selection_source: None,
             label_edit: None,
+            recent_labels: Vec::new(),
+            recent_labels_timer: slint::Timer::default(),
         };
         controller.attach_editor();
         controller.attach_designs();
         controller.restart_autosave();
         controller.show_recent_files();
+        controller.load_recent_labels();
         // The Show tab shows the pinned macros (ADR-0014).
         controller.load_macros();
         // The command keys, before any key is pressed (ADR-0015).

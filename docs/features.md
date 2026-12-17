@@ -114,7 +114,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Rotate elements (all but sounds): a turn handle (Shift steps by 15°, snaps to right angles) and an Angle field; shown turned on screen, videos included (ADR-0005) |
 | ✅ | Deleting slides, elements and skips takes ⌘Delete (Delete on Windows and Linux): a stray Backspace deletes nothing |
 | ✅ | Reflow editor (sidebar tab): every shown slide's text in one place, one field per text box, with dividers, deck titles, slide numbers (from 1 in each deck) and section labels and colors; edits apply as you type without changing how text looks; Insert Slide Break (⌘Enter) splits a slide, Delete Slide Break (or Backspace at its start) joins it onto the one before (ADR-0006); a line above each slide has its number and a ⋯ menu, the same as a right-click on the slide; a slider sets the size of its text |
-| ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; kept in library decks; operator window only (ADR-0005) |
+| ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; Set Label lists the last 10 used, then New Label…; kept in library decks; operator window only (ADR-0005) |
 | ✅ | A useful, tidy OS menu bar: Import to Library submenu, Edit (with Cut) in every tab, a Window menu like Finder's (ADR-0015) |
 | ✅ | Tooltips on settings and buttons |
 | ✅ | A redesigned editor toolbar: Layer, Font, Layout, Background and Outline sections; a searchable font dropdown; weights a font lacks are grayed out |

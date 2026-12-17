@@ -7,6 +7,7 @@ mod canvas;
 mod controls;
 mod gradients;
 mod keys;
+mod labels;
 mod lines;
 mod settings;
 mod show;

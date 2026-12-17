@@ -63,7 +63,8 @@ impl Controller {
             SlideAction::Duplicate => self.duplicate_slides(&targets),
             SlideAction::Copy => self.copy_slides(&targets),
             SlideAction::Delete => self.delete_slides(&targets),
-            SlideAction::SetLabel => self.open_label_dialog(targets),
+            SlideAction::NewLabel => self.open_new_label(targets),
+            SlideAction::RecentLabel(place) => self.set_recent_label(&targets, place),
             SlideAction::RemoveLabel => self.set_slide_labels(&targets, None),
             SlideAction::ApplyTheme => self.open_apply_theme_dialog(targets),
             SlideAction::ToggleDisabled => {

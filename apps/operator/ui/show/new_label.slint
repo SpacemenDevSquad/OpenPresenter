@@ -1,0 +1,136 @@
+// New Label…: a pop-out for a slide's section label and its color (ADR-0005),
+// and the labels used last, for the slides' right-click menu. Nothing
+// changes until Add or Enter; a click outside or Escape closes it.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { ColorSquare } from "../controls/color_square.slint";
+import { DropDownCard } from "../controls/drop_down.slint";
+import { LabelField } from "../controls/fields.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Theme } from "../theme/theme.slint";
+
+// A label used lately, and a dot of its color.
+export struct RecentLabel {
+    name: string,
+    dot: image,
+}
+
+export global SlideLabels {
+    // The newest first.
+    in property <[RecentLabel]> recent;
+    // The new label, as it is being made.
+    in-out property <string> name;
+    in property <color> color;
+    in-out property <string> hex;
+    callback color-picked(color);
+    callback hex-typed(string);
+    callback add();
+    // Counts up to open the pop-out, at this place in the window.
+    in-out property <int> serial;
+    in-out property <length> place-x;
+    in-out property <length> place-y;
+}
+
+component NewLabelPopup inherits PopupWindow {
+    width: 232px;
+    height: 384px;
+    close-policy: close-on-click-outside;
+    forward-focus: name;
+
+    property <color> color: SlideLabels.color;
+    pure function chosen() -> color {
+        return Colors.hsv(square.hue, square.saturation, square.brightness);
+    }
+    function read() {
+        if (root.color != root.chosen()) {
+            square.read(root.color);
+        }
+    }
+    function add() {
+        if (add-button.enabled) {
+            SlideLabels.add();
+            root.close();
+        }
+    }
+    init => {
+        root.read();
+        name.select-all();
+    }
+    changed color => { root.read(); }
+
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close();
+            }
+            // The show's keys must not work while typing here.
+            return event.text == Key.Tab || event.text == Key.Backtab ? reject : accept;
+        }
+        DropDownCard { border-radius: Theme.panel-radius; }
+        name := LabelField {
+            x: 12px;
+            y: 12px;
+            width: 208px;
+            height: 32px;
+            text <=> SlideLabels.name;
+            accepted => { root.add(); }
+        }
+        square := ColorSquare {
+            x: 12px;
+            y: 56px;
+            picked => { SlideLabels.color-picked(root.chosen()); }
+        }
+        Text {
+            x: 12px;
+            y: 296px;
+            height: 32px;
+            text: "Hex";
+            color: Theme.muted-text;
+            vertical-alignment: center;
+        }
+        TextField {
+            x: 48px;
+            y: 296px;
+            width: 172px;
+            placeholder-text: "#RRGGBB";
+            text <=> SlideLabels.hex;
+            edited(text) => { SlideLabels.hex-typed(text); }
+            accepted => { root.add(); }
+        }
+        add-button := ThemeButton {
+            x: 12px;
+            y: 340px;
+            width: 208px;
+            text: "Add Label";
+            primary: true;
+            enabled: SlideLabels.name != "";
+            clicked => { root.add(); }
+        }
+    }
+}
+
+// Where the pop-out opens. It isn't part of a slide: those are made anew
+// when they change.
+export component NewLabel inherits Rectangle {
+    in property <length> window-width;
+    in property <length> window-height;
+    x: 0;
+    y: 0;
+    width: 0;
+    height: 0;
+    property <int> asked: SlideLabels.serial;
+    changed asked => { opening.start(); }
+    popup := NewLabelPopup {
+        x: Math.max(8px, Math.min(SlideLabels.place-x, root.window-width - self.width - 8px)) - root.absolute-position.x;
+        y: Math.max(8px, Math.min(SlideLabels.place-y, root.window-height - self.height - 8px)) - root.absolute-position.y;
+    }
+    // Once the menu it was chosen from has closed.
+    opening := Timer {
+        interval: 20ms;
+        running: false;
+        triggered => {
+            self.stop();
+            popup.show();
+        }
+    }
+}

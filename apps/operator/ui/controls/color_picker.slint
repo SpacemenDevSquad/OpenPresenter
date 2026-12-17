@@ -5,21 +5,9 @@
 
 import { Theme } from "../theme/theme.slint";
 import { CheckBox } from "check_box.slint";
+import { ColorSquare, Ring } from "color_square.slint";
 import { DropDownCard } from "drop_down.slint";
 import { TextField } from "text_field.slint";
-
-// What marks the place in the square and on the bar.
-component Ring inherits Rectangle {
-    in property <color> fill;
-    width: 16px;
-    height: 16px;
-    border-radius: 8px;
-    border-width: 4px;
-    border-color: white;
-    background: root.fill;
-    drop-shadow-blur: 3px;
-    drop-shadow-color: #00000080;
-}
 
 export component ColorPickerPopup inherits PopupWindow {
     in property <color> color;
@@ -54,7 +42,6 @@ export component ColorPickerPopup inherits PopupWindow {
         }
     }
 
-    // Kept here: black and gray have no hue of their own.
     property <float> hue;
     property <float> saturation;
     property <float> brightness;
@@ -70,13 +57,8 @@ export component ColorPickerPopup inherits PopupWindow {
             root.brightness = 1;
             root.alpha = 1;
         } else if (root.edited-color != root.chosen()) {
-            let wanted = root.edited-color.to-hsv();
-            if (wanted.saturation > 0) {
-                root.hue = wanted.hue;
-            }
-            root.saturation = wanted.saturation;
-            root.brightness = wanted.value;
-            root.alpha = root.see-through ? wanted.alpha : 1;
+            square.read(root.edited-color);
+            root.alpha = root.see-through ? root.edited-color.to-hsv().alpha : 1;
         }
     }
     init => { root.read(); }
@@ -88,73 +70,13 @@ export component ColorPickerPopup inherits PopupWindow {
     close-policy: close-on-click-outside;
 
     DropDownCard { border-radius: Theme.panel-radius; }
-    square := Rectangle {
+    square := ColorSquare {
         x: 12px;
         y: 12px;
-        width: 208px;
-        height: 200px;
-        border-radius: 6px;
-        background: Colors.hsv(root.hue, 1, 1);
-        Rectangle {
-            border-radius: parent.border-radius;
-            background: @linear-gradient(90deg, #FFFFFF 0%, #FFFFFF00 100%);
-        }
-        Rectangle {
-            border-radius: parent.border-radius;
-            background: @linear-gradient(0deg, #000000 0%, #00000000 100%);
-        }
-        Ring {
-            x: root.saturation * parent.width - self.width / 2;
-            y: (1 - root.brightness) * parent.height - self.height / 2;
-            fill: root.chosen().with-alpha(1);
-        }
-        square-touch := TouchArea {
-            function follow() {
-                root.saturation = Math.clamp(self.mouse-x / self.width, 0, 1);
-                root.brightness = 1 - Math.clamp(self.mouse-y / self.height, 0, 1);
-                root.pick();
-            }
-            pointer-event(event) => {
-                if (event.kind == PointerEventKind.down) {
-                    self.follow();
-                }
-            }
-            moved => {
-                if (self.pressed) {
-                    self.follow();
-                }
-            }
-        }
-    }
-    Rectangle {
-        x: 12px;
-        y: 224px;
-        width: 208px;
-        height: 16px;
-        border-radius: 8px;
-        background: @linear-gradient(90deg, #FF0000 4%, #FFFF00 19.3%, #00FF00 34.7%, #00FFFF 50%, #0000FF 65.3%, #FF00FF 80.7%, #FF0000 96%);
-        Ring {
-            x: root.hue / 360 * (parent.width - self.width);
-            y: 0;
-            fill: Colors.hsv(root.hue, 1, 1);
-        }
-        TouchArea {
-            function follow() {
-                // 360 is 0 again: the ring would jump to the other end.
-                root.hue = Math.clamp((self.mouse-x - 8px) / (self.width - 16px) * 360, 0, 359.9);
-                root.pick();
-            }
-            pointer-event(event) => {
-                if (event.kind == PointerEventKind.down) {
-                    self.follow();
-                }
-            }
-            moved => {
-                if (self.pressed) {
-                    self.follow();
-                }
-            }
-        }
+        hue <=> root.hue;
+        saturation <=> root.saturation;
+        brightness <=> root.brightness;
+        picked => { root.pick(); }
     }
     if root.see-through: Rectangle {
         x: 12px;
