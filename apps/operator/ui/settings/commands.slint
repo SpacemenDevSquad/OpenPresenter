@@ -1,15 +1,9 @@
-// The operator's commands and their keys (ADR-0015, `src/commands.rs`).
+// The operator's commands and their keys (ADR-0015, `src/commands/list.rs`).
 // Key handlers ask `Commands.pressed("undo")` rather than looking at the
 // typed text: the key is matched by the key physically pressed, and the
 // user can change it on Settings → Hotkeys → Commands. Menu items show
 // their command's key.
-// A command on Settings → Hotkeys → Commands.
 
-// The operator's commands and their keys (ADR-0015, `src/commands.rs`).
-// Key handlers ask `Commands.pressed("undo")` rather than looking at the
-// typed text: the key is matched by the key physically pressed, and the
-// user can change it on Settings → Hotkeys → Commands. Menu items show
-// their command's key.
 // A command on Settings → Hotkeys → Commands.
 export struct CommandRow {
     // Its heading, on the first command under it (empty otherwise).

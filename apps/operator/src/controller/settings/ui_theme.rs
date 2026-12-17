@@ -1,5 +1,5 @@
 //! Settings → UI Theme: the colors of the operator's windows (`Theme` in
-//! `ui/theme.slint`), kept between runs.
+//! `ui/theme/theme.slint`), kept between runs.
 
 use crate::controller::Controller;
 use crate::ui::Theme;

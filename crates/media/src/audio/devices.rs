@@ -74,7 +74,7 @@ fn sink_devices() -> Vec<gst::Device> {
 /// cameras, ADR-0013; Windows `device.id`, PipeWire
 /// and PulseAudio node and device names), else its name.
 ///
-/// Must match `device_id` in the output engine (`apps/output/src/audio.rs`),
+/// Must match `device_id` in the output engine (`apps/output/src/audio/output.rs`),
 /// which finds the Audio Output device by it.
 pub fn device_id(device: &gst::Device) -> String {
     const KEYS: [&str; 5] = [

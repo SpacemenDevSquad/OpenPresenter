@@ -19,7 +19,7 @@ const NEW_DIVIDER_TITLE: &str = "Divider";
 /// Color of a new divider: the logo violet.
 const NEW_DIVIDER_COLOR: Color = Color::rgb(0x8B, 0x5C, 0xF6);
 
-/// A slide right-click menu action (see `SlideMenu` in `ui/slides.slint`).
+/// A slide right-click menu action (see `SlideMenu` in `ui/show/slides.slint`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SlideAction {
     /// Add a blank slide after it.

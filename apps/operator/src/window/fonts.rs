@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-/// The font of the windows themselves (`Theme.font` in `theme.slint`), in
+/// The font of the windows themselves (`Theme.font` in `ui/theme/theme.slint`), in
 /// the shared fonts folder. `None` if the folder wasn't found.
 pub(crate) fn window_font_file() -> Option<PathBuf> {
     slide_render::bundled_fonts_dir().map(|folder| folder.join("inter/Inter.ttf"))

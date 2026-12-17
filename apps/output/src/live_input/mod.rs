@@ -2,7 +2,7 @@
 //! or capture card, a display of this computer, or a sound input.
 //!
 //! A picture goes to an app sink as RGBA at the size the element is shown,
-//! like a video's (`video.rs`): only the newest is kept, and the window
+//! like a video's (`crate::video`): only the newest is kept, and the window
 //! thread is woken to copy it to the GPU. A sound input plays through Audio
 //! Output in a pipeline of its own.
 //!

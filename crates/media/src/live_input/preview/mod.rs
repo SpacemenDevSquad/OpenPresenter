@@ -5,7 +5,7 @@
 //! It opens the source itself (the output engine has its own, ADR-0013),
 //! on a thread of its own, and closes it when dropped. A sound input is
 //! only measured, never played. Display capture uses each system's source,
-//! as the output engine does (`apps/output/src/live.rs`).
+//! as the output engine does (`apps/output/src/live_input/`).
 
 pub(crate) mod error;
 pub(crate) mod pipelines;
