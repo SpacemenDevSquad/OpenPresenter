@@ -20,6 +20,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
 cargo deny check                   # after changing dependencies
+python3 .github/scripts/check-layout.py  # file length, and no tests in src/
 ```
 
 ## One step at a time

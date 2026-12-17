@@ -42,6 +42,14 @@ jobs:
           components: rustfmt
       - run: cargo fmt --all --check
 
+  layout:
+    name: Code layout
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # No file over 400 lines, and no tests in src/ (ADR-0021).
+      - run: python3 .github/scripts/check-layout.py
+
   check:
     name: Clippy & tests (${{ matrix.name }})
     runs-on: ${{ matrix.os }}

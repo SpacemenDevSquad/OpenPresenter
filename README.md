@@ -67,6 +67,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo deny check
+python3 .github/scripts/check-layout.py
 ```
 
 `cargo deny` is installed with `cargo install cargo-deny`.

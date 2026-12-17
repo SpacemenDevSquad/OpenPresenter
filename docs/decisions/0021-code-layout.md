@@ -6,6 +6,8 @@
 
 **No file is longer than 400 lines.** Every line counts, comments and blank ones too. It holds for Rust, tests and `.slint` files.
 
+CI checks this rule and the one about tests with `.github/scripts/check-layout.py`.
+
 **Folders follow what the code does.** Sound is in `audio/`, the Macros tab in `macros/`. Folder and file names should be enough to find something; comments explain why, not where.
 
 **Tests are never in the same file as code.** Each crate and app keeps them in its own `tests/unit/`, in the same folders as `src/`. The source file has only the line that includes them:
