@@ -1434,7 +1434,7 @@ impl Controller {
         self.change_text_style(|style| style.vertical_alignment = alignment);
     }
 
-    /// A color picked on the color wheel.
+    /// A color picked in the color picker.
     pub fn editor_set_color(&mut self, target: ColorTarget, color: slint::Color) {
         let color = Color::rgba(color.red(), color.green(), color.blue(), color.alpha());
         self.apply_color(target, color);

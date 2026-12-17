@@ -1,6 +1,6 @@
-// The small color picker that opens beside a divider: a square (white to
-// the color across, black at the bottom), a bar of hues, and the hex code.
-// Every change applies at once; a click outside closes it.
+// The small color picker: a square (white to the color across, black at the
+// bottom), a bar of hues, one of opacity where a color can be see-through,
+// and the hex code. Every change applies at once; a click outside closes it.
 
 import { DropDownCard } from "controls.slint";
 import { Theme } from "theme.slint";
@@ -20,7 +20,9 @@ component Ring inherits Rectangle {
 
 export component ColorPickerPopup inherits PopupWindow {
     in property <color> color;
-    // Its code, without the #.
+    // The color can be see-through: the opacity bar is shown.
+    in property <bool> see-through;
+    // Its code, or "" for no color yet.
     in-out property <string> hex;
     callback picked(color);
     callback hex-typed(string);
@@ -29,8 +31,9 @@ export component ColorPickerPopup inherits PopupWindow {
     property <float> hue;
     property <float> saturation;
     property <float> brightness;
+    property <float> alpha: 1;
     pure function chosen() -> color {
-        return Colors.hsv(root.hue, root.saturation, root.brightness);
+        return Colors.hsv(root.hue, root.saturation, root.brightness, root.alpha);
     }
     function read() {
         if (root.color != root.chosen()) {
@@ -40,13 +43,15 @@ export component ColorPickerPopup inherits PopupWindow {
             }
             root.saturation = wanted.saturation;
             root.brightness = wanted.value;
+            // No color yet: the first one picked should be seen.
+            root.alpha = root.see-through && root.hex != "" ? wanted.alpha : 1;
         }
     }
     init => { root.read(); }
     changed color => { root.read(); }
 
     width: 232px;
-    height: 296px;
+    height: root.see-through ? 320px : 296px;
     close-policy: close-on-click-outside;
 
     DropDownCard { border-radius: Theme.panel-radius; }
@@ -68,7 +73,7 @@ export component ColorPickerPopup inherits PopupWindow {
         Ring {
             x: root.saturation * parent.width - self.width / 2;
             y: (1 - root.brightness) * parent.height - self.height / 2;
-            fill: root.chosen();
+            fill: root.chosen().with-alpha(1);
         }
         square-touch := TouchArea {
             function follow() {
@@ -118,9 +123,40 @@ export component ColorPickerPopup inherits PopupWindow {
             }
         }
     }
+    if root.see-through: Rectangle {
+        x: 12px;
+        y: 248px;
+        width: 208px;
+        height: 16px;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.line;
+        background: @linear-gradient(90deg, root.chosen().with-alpha(0) 4%, root.chosen().with-alpha(1) 96%);
+        Ring {
+            x: root.alpha * (parent.width - self.width);
+            y: 0;
+            fill: root.chosen();
+        }
+        TouchArea {
+            function follow() {
+                root.alpha = Math.clamp((self.mouse-x - 8px) / (self.width - 16px), 0, 1);
+                root.picked(root.chosen());
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.follow();
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    self.follow();
+                }
+            }
+        }
+    }
     Text {
         x: 12px;
-        y: 252px;
+        y: root.height - 44px;
         height: 32px;
         text: "Hex";
         color: Theme.muted-text;
@@ -128,7 +164,7 @@ export component ColorPickerPopup inherits PopupWindow {
     }
     Rectangle {
         x: 48px;
-        y: 252px;
+        y: root.height - 44px;
         width: 172px;
         height: 32px;
         border-radius: Theme.radius;

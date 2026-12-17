@@ -1,8 +1,8 @@
-// A color field: a swatch, a hex box (#RRGGBB or #RRGGBBAA, applied as
-// soon as it is a whole color) and a button that opens a color wheel
-// with brightness and opacity sliders.
+// A color field: a swatch that opens the color picker, and a hex box
+// (#RRGGBB or #RRGGBBAA, applied as soon as it is a whole color).
 
-import { LineEdit, Slider } from "std-widgets.slint";
+import { LineEdit } from "std-widgets.slint";
+import { ColorPickerPopup } from "color_picker.slint";
 import { Theme } from "theme.slint";
 
 // A small gray-and-white checkerboard, so see-through colors look
@@ -21,129 +21,7 @@ component Checkerboard inherits Rectangle {
     }
 }
 
-export component ColorWheelPopup inherits PopupWindow {
-    // The color when the popup opened; the wheel starts there.
-    in property <color> start;
-    callback picked(color);
-    property <length> wheel-size: 180px;
-    property <float> hue;
-    property <float> saturation;
-    property <float> brightness: 1;
-    property <float> see-through: 1;
-    width: root.wheel-size + 32px;
-    close-policy: close-on-click-outside;
-
-    // Hue from the wheel's top, clockwise, in degrees.
-    pure function hue-at(x: length, y: length) -> float {
-        return Math.mod(Math.atan2(x / 1px, -y / 1px) / 1deg + 360, 360);
-    }
-    // 0 in the middle, 1 at the edge.
-    pure function saturation-at(x: length, y: length) -> float {
-        return Math.min(1, Math.sqrt((x / 1px) * (x / 1px) + (y / 1px) * (y / 1px)) / (root.wheel-size / 2 / 1px));
-    }
-    // The popup's contents are made each time it opens: start the wheel at
-    // the field's color.
-    init => { root.reset(); }
-    function reset() {
-        root.hue = root.start.to-hsv().hue;
-        root.saturation = root.start.to-hsv().saturation;
-        root.brightness = root.start.to-hsv().value;
-        root.see-through = root.start.to-hsv().alpha;
-    }
-    function send() {
-        root.picked(Colors.hsv(root.hue, root.saturation, root.brightness, root.see-through));
-    }
-
-    Rectangle {
-        background: Theme.popup;
-        border-radius: 10px;
-        border-width: 1px;
-        border-color: Theme.line;
-        drop-shadow-blur: 12px;
-        drop-shadow-color: #00000080;
-    }
-    VerticalLayout {
-        padding: 16px;
-        spacing: 10px;
-        wheel := Rectangle {
-            width: root.wheel-size;
-            height: root.wheel-size;
-            border-radius: self.width / 2;
-            clip: true;
-            Rectangle {
-                background: @conic-gradient(#FF0000 0deg, #FFFF00 60deg, #00FF00 120deg, #00FFFF 180deg, #0000FF 240deg, #FF00FF 300deg, #FF0000 360deg);
-            }
-            // White towards the middle: less saturation.
-            Rectangle {
-                background: @radial-gradient(circle, #FFFFFF 0%, #FFFFFF00 100%);
-            }
-            // Darker as brightness goes down.
-            Rectangle {
-                background: #000000;
-                opacity: 1 - root.brightness;
-            }
-            // Where the current color is.
-            Rectangle {
-                x: wheel.width / 2 + Math.sin(root.hue * 1deg) * root.saturation * wheel.width / 2 - 7px;
-                y: wheel.height / 2 - Math.cos(root.hue * 1deg) * root.saturation * wheel.height / 2 - 7px;
-                width: 14px;
-                height: 14px;
-                border-radius: 7px;
-                border-width: 2px;
-                border-color: white;
-                drop-shadow-blur: 3px;
-                drop-shadow-color: #000000A0;
-            }
-            TouchArea {
-                function pick() {
-                    root.hue = root.hue-at(self.mouse-x - wheel.width / 2, self.mouse-y - wheel.height / 2);
-                    root.saturation = root.saturation-at(self.mouse-x - wheel.width / 2, self.mouse-y - wheel.height / 2);
-                    root.send();
-                }
-                pointer-event(event) => {
-                    if (event.kind == PointerEventKind.down) {
-                        self.pick();
-                    }
-                }
-                moved => {
-                    if (self.pressed) {
-                        self.pick();
-                    }
-                }
-            }
-        }
-        Text {
-            text: "Brightness";
-            color: Theme.muted-text;
-            font-size: 12px;
-        }
-        Slider {
-            minimum: 0;
-            maximum: 1;
-            value: root.brightness;
-            changed(value) => {
-                root.brightness = value;
-                root.send();
-            }
-        }
-        Text {
-            text: "Opacity " + Math.round(root.see-through * 100) + "%";
-            color: Theme.muted-text;
-            font-size: 12px;
-        }
-        Slider {
-            minimum: 0;
-            maximum: 1;
-            value: root.see-through;
-            changed(value) => {
-                root.see-through = value;
-                root.send();
-            }
-        }
-    }
-}
-
-// A color field: a swatch (click it for the color wheel) and the hex
+// A color field: a swatch (click it for the color picker) and the hex
 // code. The checkerboard behind the swatch shows see-through colors.
 export component ColorField inherits HorizontalLayout {
     // The color shown in the swatch.
@@ -152,7 +30,7 @@ export component ColorField inherits HorizontalLayout {
     in-out property <string> hex;
     // The selected elements' colors differ: the hex box says so.
     in property <bool> mixed;
-    // A color was picked on the wheel.
+    // A color was picked.
     callback picked(color);
     // The hex box changed (Rust applies it once it is a whole color).
     callback hex-typed(string);
@@ -173,11 +51,14 @@ export component ColorField inherits HorizontalLayout {
             clicked => { popup.show(); }
         }
         Tooltip { text: @markdown("Pick a Color"); }
-        popup := ColorWheelPopup {
+        popup := ColorPickerPopup {
             x: 0;
             y: parent.height + 4px;
-            start: root.color;
+            see-through: true;
+            color: root.color;
+            hex <=> root.hex;
             picked(color) => { root.picked(color); }
+            hex-typed(text) => { root.hex-typed(text); }
         }
     }
     LineEdit {

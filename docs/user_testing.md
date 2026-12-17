@@ -128,7 +128,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Move, resize, rotate; snapping and guide lines; ⌘/Ctrl turns snapping off | | | |
 | Select several; move and restyle together | | | |
 | Element list: select, reorder, hide (eye) | | | |
-| Fill, outline styles, corner radius, color wheel, hex codes | | | |
+| Fill, outline styles, corner radius, color picker (with opacity), hex codes | | | |
 | Copy, paste, duplicate elements and slides | | | |
 | Reorder slides by dragging (grid and editor list) | | | |
 | Slide labels and colors | | | |

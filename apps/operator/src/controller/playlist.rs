@@ -220,7 +220,7 @@ impl Controller {
         if let (Some(color), Some(ui)) = (self.divider_color(item_index), self.ui.upgrade()) {
             self.divider_edit = Some((item_index, color));
             ui.set_divider_color(super::editor::to_slint_color(color));
-            ui.set_divider_hex(color.to_hex().trim_start_matches('#').into());
+            ui.set_divider_hex(color.to_hex().into());
         }
     }
 
@@ -229,7 +229,7 @@ impl Controller {
         let color = Color::rgba(color.red(), color.green(), color.blue(), 0xFF);
         self.try_divider_color(color);
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_divider_hex(color.to_hex().trim_start_matches('#').into());
+            ui.set_divider_hex(color.to_hex().into());
         }
     }
 
