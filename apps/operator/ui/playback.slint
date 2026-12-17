@@ -78,7 +78,7 @@ component Timebar inherits Rectangle {
         width: root.usable;
         height: 6px;
         border-radius: 3px;
-        background: Theme.surface-raised;
+        background: Theme.hover;
     }
     // The part that plays.
     Rectangle {
@@ -280,7 +280,7 @@ component FinishButtons inherits HorizontalLayout {
 export component PlaybackWindow inherits Window {
     title: "Playback";
     icon: @image-url("../../../packaging/file-icons/app-256.png");
-    background: Theme.background;
+    background: Theme.backdrop;
     preferred-width: 720px;
     preferred-height: 560px;
     min-width: 480px;

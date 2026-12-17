@@ -12,7 +12,7 @@
 // draws them and reports what was done. The blocks don't run yet.
 
 import { Commands } from "commands.slint";
-import { Theme, IconButton, SectionTitle, ThemeButton, Dialog, DialogTitle } from "theme.slint";
+import { Theme, Panel, IconButton, SectionTitle, ThemeButton, Dialog, DialogTitle } from "theme.slint";
 import { LineEdit } from "std-widgets.slint";
 import { MacroIcon, Symbols } from "symbols.slint";
 
@@ -1080,7 +1080,7 @@ component ZoomButton inherits Rectangle {
     width: 36px;
     height: 36px;
     border-radius: 18px;
-    background: touch.has-hover ? Theme.surface-raised.with-alpha(0.95) : Theme.surface.with-alpha(0.85);
+    background: touch.has-hover ? Theme.popup : Theme.surface;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: Theme.line;
@@ -1122,8 +1122,8 @@ component MacroRow inherits Rectangle {
     callback renamed(string);
     callback rename-cancelled();
     height: 34px;
-    border-radius: 6px;
-    background: root.active ? Theme.selected : touch.has-hover ? Theme.surface-raised : transparent;
+    border-radius: Theme.radius;
+    background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     ContextMenuArea {
         Menu {
@@ -1221,7 +1221,7 @@ component SymbolChoice inherits Rectangle {
     width: 40px;
     height: 40px;
     border-radius: 8px;
-    background: root.chosen ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
+    background: root.chosen ? Theme.accent : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-width: root.chosen ? 0px : 1px;
     border-color: Theme.line;
@@ -1281,7 +1281,6 @@ export component MacrosView inherits Rectangle {
     property <length> middle-x: (root.list-width + root.width - root.palette-width) / 2;
     property <int> center-serial: Macros.center-serial;
     property <int> content-serial: Macros.content-serial;
-    background: Theme.background;
     clip: true;
     init => {
         Macros.shown();
@@ -1709,13 +1708,12 @@ export component MacrosView inherits Rectangle {
     }
 
     // ----- macro list (left, see-through) -----
-    Rectangle {
+    Panel {
         x: Theme.gap;
         y: Theme.gap;
         width: root.list-width - Theme.gap;
         height: root.height - 2 * Theme.gap;
-        border-radius: Theme.radius;
-        clip: true;
+        // Blocks pass under it: nearly solid.
         background: Theme.surface.with-alpha(0.92);
         // Swallows clicks, so they don't pan the canvas underneath.
         TouchArea {}
@@ -1783,13 +1781,12 @@ export component MacrosView inherits Rectangle {
     }
 
     // ----- block palette (right, see-through) -----
-    Rectangle {
+    Panel {
         x: root.width - root.palette-width;
         y: Theme.gap;
         width: root.palette-width - Theme.gap;
         height: root.height - 2 * Theme.gap;
-        border-radius: Theme.radius;
-        clip: true;
+        // Blocks pass under it: nearly solid.
         background: Theme.surface.with-alpha(0.92);
         TouchArea {}
         // Folded: a strip with the button that opens it.
@@ -1806,6 +1803,8 @@ export component MacrosView inherits Rectangle {
             }
         }
         if Macros.palette-open: HorizontalLayout {
+            // Inside the panel's edge.
+            padding: 1px;
             // Categories, to jump to their blocks, under the button that
             // folds the palette.
             VerticalLayout {
@@ -2023,7 +2022,7 @@ export component PinnedMacros inherits Rectangle {
             border-radius: Theme.radius;
             background: entry.running ? Theme.accent-violet
                 : tile-touch.pressed ? Theme.accent-soft
-                : tile-touch.has-hover ? Theme.surface-raised : Theme.control;
+                : tile-touch.has-hover ? Theme.hover : Theme.control;
             animate background { duration: Theme.fade; easing: ease-out; }
             border-width: 1px;
             border-color: entry.running ? Theme.accent-violet.brighter(0.4) : Theme.line;
@@ -2064,7 +2063,7 @@ export component PinnedMacros inherits Rectangle {
             border-radius: Theme.radius;
             background: entry.running ? Theme.accent-violet
                 : row-touch.pressed ? Theme.accent-soft
-                : row-touch.has-hover ? Theme.surface-raised : transparent;
+                : row-touch.has-hover ? Theme.hover : transparent;
             animate background { duration: Theme.fade; easing: ease-out; }
             MacroIcon {
                 x: 8px;

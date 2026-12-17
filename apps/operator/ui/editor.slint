@@ -17,7 +17,7 @@
 
 import { Commands } from "commands.slint";
 import { ScrollView, LineEdit, ComboBox, CheckBox, ListView, Slider } from "std-widgets.slint";
-import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, Segments, ResizeHandle, Sidebars } from "theme.slint";
+import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, Segments, ResizeHandle, Sidebars, Panel } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
@@ -556,7 +556,7 @@ component EyeButton inherits Rectangle {
     width: 22px;
     height: 22px;
     border-radius: 4px;
-    background: touch.has-hover ? Theme.surface-raised : transparent;
+    background: touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     Path {
         width: 16px;
@@ -589,7 +589,7 @@ component ElementRow inherits Rectangle {
     // The eye was clicked (ADR-0005).
     callback eye-clicked();
     height: 28px;
-    background: root.element.selected ? #8B5CF640 : touch.has-hover ? Theme.surface-raised : transparent;
+    background: root.element.selected ? #8B5CF640 : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-radius: 4px;
     HorizontalLayout {
@@ -664,7 +664,7 @@ component TurnHandle inherits Rectangle {
     background: white;
     border-width: 1.5px;
     border-color: Theme.accent-violet;
-    border-radius: 6px;
+    border-radius: Theme.radius;
     TouchArea {
         mouse-cursor: MouseCursor.grab;
         moved => {
@@ -693,9 +693,9 @@ component LockButton inherits Rectangle {
     in-out property <bool> locked;
     width: 20px;
     height: 20px;
-    background: touch.has-hover ? Theme.surface-raised : transparent;
+    background: touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
-    border-radius: 6px;
+    border-radius: Theme.radius;
     Path {
         width: 10px;
         height: 13px;
@@ -723,8 +723,8 @@ component VerticalAlignButton inherits Rectangle {
     callback clicked();
     width: 34px;
     height: 30px;
-    border-radius: 6px;
-    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    border-radius: Theme.radius;
+    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: root.active ? Theme.accent : Theme.line;
@@ -752,8 +752,8 @@ component AlignButton inherits Rectangle {
     callback clicked();
     width: 34px;
     height: 30px;
-    border-radius: 6px;
-    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    border-radius: Theme.radius;
+    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: root.active ? Theme.accent : Theme.line;
@@ -783,8 +783,8 @@ component LayerButton inherits Rectangle {
     callback clicked();
     width: 34px;
     height: 30px;
-    border-radius: 6px;
-    background: touch.has-hover ? Theme.surface-raised : transparent;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: Theme.line;
@@ -846,8 +846,8 @@ component Divider inherits Rectangle {
 component WeightPicker inherits Rectangle {
     property <[string]> names: ["Thin", "Extra Light", "Light", "Regular", "Medium", "Semibold", "Bold", "Extra Bold", "Black"];
     height: 32px;
-    border-radius: 6px;
-    background: touch.has-hover ? Theme.surface-raised : Theme.control;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : Theme.control;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: Theme.line;
@@ -885,7 +885,7 @@ component WeightPicker inherits Rectangle {
         width: root.width;
         close-policy: close-on-click-outside;
         Rectangle {
-            background: Theme.surface-raised;
+            background: Theme.popup;
             border-radius: 8px;
             border-width: 1px;
             border-color: Theme.line;
@@ -899,7 +899,7 @@ component WeightPicker inherits Rectangle {
                 border-radius: 4px;
                 property <bool> available: Editor.weights-available[index];
                 background: index == Editor.weight-index ? Theme.accent-soft
-                    : self.available && row-touch.has-hover ? Theme.surface.brighter(0.3) : transparent;
+                    : self.available && row-touch.has-hover ? Theme.hover : transparent;
                 animate background { duration: Theme.fade; easing: ease-out; }
                 Text {
                     x: 8px;
@@ -924,8 +924,8 @@ component WeightPicker inherits Rectangle {
 // list of every font, with a search box, each name shown in its own font.
 component FontPicker inherits Rectangle {
     height: 32px;
-    border-radius: 6px;
-    background: touch.has-hover ? Theme.surface-raised : Theme.control;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : Theme.control;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: Theme.line;
@@ -966,7 +966,7 @@ component FontPicker inherits Rectangle {
         height: 320px;
         close-policy: close-on-click-outside;
         Rectangle {
-            background: Theme.surface-raised;
+            background: Theme.popup;
             border-radius: 8px;
             border-width: 1px;
             border-color: Theme.line;
@@ -988,7 +988,7 @@ component FontPicker inherits Rectangle {
                     height: 30px;
                     border-radius: 4px;
                     background: family == Editor.font-family ? Theme.accent-soft
-                        : row-touch.has-hover ? Theme.surface.brighter(0.3) : transparent;
+                        : row-touch.has-hover ? Theme.hover : transparent;
                     animate background { duration: Theme.fade; easing: ease-out; }
                     Text {
                         x: 8px;
@@ -1079,13 +1079,10 @@ component DesignCard inherits VerticalLayout {
 }
 
 // The Overlays tab's left sidebar: Props, Themes and Screens.
-component OverlaysSidebar inherits Rectangle {
+component OverlaysSidebar inherits Panel {
     // What one design in the section is called.
     property <string> noun: ["Prop", "Theme", "Screen"][Editor.overlay-section];
     callback refocus();
-    background: Theme.surface;
-    border-radius: Theme.radius;
-    clip: true;
     VerticalLayout {
         VerticalLayout {
             padding: 12px;
@@ -1170,7 +1167,6 @@ export component SlideEditor inherits Rectangle {
     property <length> drag-y;
     property <int> drop-item: -1;
     property <int> drop-slot: -1;
-    background: Theme.background;
     init => { Editor.opened(root.overlays-mode); }
 
     HorizontalLayout {
@@ -1186,11 +1182,8 @@ export component SlideEditor inherits Rectangle {
             refocus => { keys.focus(); }
         }
         // ----- slide list (left, Edit tab) -----
-        if !root.overlays-mode: Rectangle {
+        if !root.overlays-mode: Panel {
             width: Sidebars.fit(Sidebars.edit-left, 180px, root.width);
-            background: Theme.surface;
-            border-radius: Theme.radius;
-            clip: true;
             VerticalLayout {
                 padding: 12px;
                 spacing: 8px;
@@ -1403,9 +1396,7 @@ export component SlideEditor inherits Rectangle {
                 return reject;
             }
 
-            canvas := Rectangle {
-                background: Theme.surface;
-                border-radius: Theme.radius;
+            canvas := Panel {
                 property <length> pad: 28px;
                 // Window pixels per slide pixel.
                 property <float> scale: Math.max(0.0001, Math.min(
@@ -1943,11 +1934,8 @@ export component SlideEditor inherits Rectangle {
         }
 
         // ----- toolbar (right) -----
-        Rectangle {
+        Panel {
             width: Sidebars.fit(Sidebars.edit-right, 280px, root.width);
-            background: Theme.surface;
-            border-radius: Theme.radius;
-            clip: true;
             VerticalLayout {
                 // Deck | Slide (props and themes have no deck).
                 if root.overlays-mode: Rectangle { height: 14px; }
@@ -2115,7 +2103,7 @@ export component SlideEditor inherits Rectangle {
                                     height: 170px;
                                     border-width: 1px;
                                     border-color: Theme.line;
-                                    border-radius: 6px;
+                                    border-radius: Theme.radius;
                                     VerticalLayout {
                                         // "Select All" stays at the top while the
                                         // kinds scroll under it.
@@ -2213,7 +2201,7 @@ export component SlideEditor inherits Rectangle {
                             height: 170px;
                             border-width: 1px;
                             border-color: Theme.line;
-                            border-radius: 6px;
+                            border-radius: Theme.radius;
                             if Editor.elements.length == 0: Text {
                                 text: "No elements yet.";
                                 color: Theme.muted-text;

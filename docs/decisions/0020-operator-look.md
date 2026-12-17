@@ -4,7 +4,9 @@
 
 ## Decision
 
-**Graphite panels, one accent.** The window is almost black, with separate dark panels 8 points apart and no lines between them. Blue is for the main button and for what is on; gray for the chosen row or choice. The open screen's icon fills with the logo's blue and violet. Colors take 0.35 s to change under the pointer; slide cards change at once. Violet marks selected slides and elements and a running macro. Red means live, or a warning. Only a dark theme. The colors, corners, gaps and font are in `Theme` (`ui/theme.slint`).
+**"Aurora": glass panels without live blur.** The window is a still, dark haze from blue to violet. Over it float see-through panels, the top bar among them, 8 points apart, with round corners and an edge that is brightest at the top, like glass. Dialogs and menus are solid. Blue is for the main button and for what is on; gray for the chosen row or choice. The open screen's icon fills with the logo's blue and violet. Colors take 0.35 s to change under the pointer; slide cards change at once. Violet marks selected slides and elements and a running macro. Red means live, or a warning. Only a dark theme. The colors, corners, gaps and font are in `Theme` (`ui/theme.slint`).
+
+**Light enough for old computers.** The glass is only see-through color: nothing behind it is blurred. Panels (`Panel`) don't clip their contents to the round corners, because Slint would then draw each panel twice. Drawing a whole window on the processor alone takes as long as with the plain panels before it (Show at 1440 × 900: 2.5 ms against 2.4 ms, on the owner's Mac).
 
 **No tabs.** The screens are buttons with an icon and a word in a slim top bar, with the playlist's name in the middle and the number of displays showing at the right. Problems with the output replace that number. Choices inside a panel are a boxed row (`Segments`).
 
@@ -14,12 +16,15 @@
 
 **Sidebars resize** by dragging the gap beside them on Show, Edit and Overlays, up to 36% of the window. Widths are kept as settings. Reflow is as wide as Playlist and Library, and its text grows with the sidebar.
 
+**The playlist has a heading:** the opened file's name, large, with its number of items and slides below.
+
 **Slides keep their own look.** `SlideCard` is what operators read at a glance during a service, so the redesign left it alone.
 
 The design was picked from mockups made with Figma's AI.
 
 ## Why not
 
+- **Real liquid glass** (blurring what is behind): Slint can't blur what lies behind a panel, and it would cost old graphics chips too much.
 - **Each system's own font:** widths and weights differ, so nothing could be lined up for all three.
 - **Source Sans 3:** already shipped, so nothing to add, but Inter looked clearly better.
 - **A vertical bar of icons:** takes width from the slides.

@@ -963,12 +963,12 @@ impl Controller {
         };
         let count = self.presentation.slide_count();
         let item_count = self.presentation.items.len();
-        ui.set_presentation_summary(
-            match (item_count, count) {
-                (0, _) => String::new(),
-                (1, _) => format!("{} · {count} slides", self.presentation.items[0].title),
-                _ => format!("{item_count} items · {count} slides"),
-            }
+        ui.set_playlist_summary(
+            format!(
+                "{item_count} {} · {count} {}",
+                if item_count == 1 { "item" } else { "items" },
+                if count == 1 { "slide" } else { "slides" },
+            )
             .into(),
         );
         self.show_title();
@@ -1096,7 +1096,7 @@ impl Controller {
         let name = self.file_display_name();
         let marker = if self.unsaved { " •" } else { "" };
         ui.set_window_title(format!("{name}{marker} — OpenPresenter").into());
-        // The top bar leaves out the file's extension.
+        // The top bar and the playlist's heading leave out the extension.
         let short_name = self
             .file
             .as_ref()

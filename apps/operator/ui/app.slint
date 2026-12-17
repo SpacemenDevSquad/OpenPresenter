@@ -16,7 +16,7 @@
 // All state lives in Rust; these files only lay it out and report clicks.
 
 import { ScrollView, Palette, LineEdit, CheckBox, ComboBox, Slider } from "std-widgets.slint";
-import { Theme, ThemeButton, IconButton, NavButton, Segments, ChevronButton, ResizeHandle, Sidebars, SidebarEntry, Dialog, DialogTitle, DialogText } from "theme.slint";
+import { Theme, ThemeButton, IconButton, NavButton, Segments, ChevronButton, ResizeHandle, Sidebars, SidebarEntry, Panel, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow, ReflowRow } from "library.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
@@ -69,8 +69,8 @@ component ChoiceRow inherits Rectangle {
     in property <bool> chosen;
     callback clicked();
     height: 34px;
-    border-radius: 6px;
-    background: root.chosen ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    border-radius: Theme.radius;
+    background: root.chosen ? Theme.accent-soft : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-width: root.chosen ? 1px : 0px;
     border-color: Theme.accent;
@@ -88,8 +88,8 @@ component SidebarLink inherits Rectangle {
     in property <string> text;
     callback clicked();
     height: 26px;
-    border-radius: 6px;
-    background: touch.has-hover ? Theme.surface-raised : transparent;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     Text {
         x: 22px;
@@ -110,7 +110,7 @@ export component AppWindow inherits Window {
     preferred-height: 760px;
     min-width: 820px;
     min-height: 520px;
-    background: Theme.background;
+    background: Theme.backdrop;
     default-font-family: Theme.font;
     default-font-size: Theme.font-size;
     forward-focus: keys;
@@ -125,7 +125,7 @@ export component AppWindow inherits Window {
     out property <bool> over-empty-bar: bar-space.has-hover;
     // The open playlist's name, for the top bar, and what is in it.
     in property <string> playlist-name;
-    in property <string> presentation-summary;
+    in property <string> playlist-summary;
     in property <[ItemData]> items;
     in property <int> live-slide: -1;
     in property <ConnectionState> connection;
@@ -746,116 +746,121 @@ export component AppWindow inherits Window {
             height: parent.height;
             // ----- top bar -----
             Rectangle {
-                height: 44px;
-                background: Theme.surface;
+                height: 44px + Theme.gap;
                 // Where the bar is empty it moves the window, as a title bar
                 // does (`src/title_bar.rs`).
                 bar-space := TouchArea { }
-                screens := HorizontalLayout {
-                    x: root.window-full-screen ? 8px : Math.max(8px, root.window-buttons-width);
-                    y: 6px;
-                    width: self.preferred-width;
-                    height: 32px;
-                    spacing: 2px;
-                    NavButton {
-                        text: "Show";
-                        icon: "M 3 4 L 21 4 L 21 16 L 3 16 Z M 8 20 L 16 20 M 12 16 L 12 20";
-                        highlight: "M 3 4 L 21 4 L 21 16 L 3 16 Z";
-                        active: root.current-tab == 0;
-                        clicked => { root.current-tab = 0; keys.focus(); }
-                    }
-                    NavButton {
-                        text: "Edit";
-                        icon: "M 4 20 L 5 15 L 16 4 L 20 8 L 9 19 Z M 13.5 6.5 L 17.5 10.5";
-                        highlight: "M 4 20 L 5 15 L 16 4 L 20 8 L 9 19 Z";
-                        active: root.current-tab == 1;
-                        clicked => { root.current-tab = 1; }
-                    }
-                    NavButton {
-                        text: "Overlays";
-                        icon: "M 12 3 L 21 8 L 12 13 L 3 8 Z M 3 12 L 12 17 L 21 12 M 3 16 L 12 21 L 21 16";
-                        highlight: "M 12 3 L 21 8 L 12 13 L 3 8 Z";
-                        active: root.current-tab == 2;
-                        clicked => { root.current-tab = 2; }
-                    }
-                    NavButton {
-                        text: "Macros";
-                        icon: "M 8 6 L 2 12 L 8 18 M 16 6 L 22 12 L 16 18 M 14 4 L 10 20";
-                        highlight: "M 13 3.7 L 15 4.2 L 11 20.3 L 9 19.8 Z";
-                        highlight-over: true;
-                        active: root.current-tab == 4;
-                        clicked => { root.current-tab = 4; }
-                    }
-                    NavButton {
-                        text: "Settings";
-                        icon: "M 18.7 10.1 L 21.9 10.3 L 21.9 13.7 L 18.7 13.9 L 18.1 15.4 L 20.2 17.8 L 17.8 20.2 L 15.4 18.1 L 13.9 18.7 L 13.7 21.9 L 10.3 21.9 L 10.1 18.7 L 8.6 18.1 L 6.2 20.2 L 3.8 17.8 L 5.9 15.4 L 5.3 13.9 L 2.1 13.7 L 2.1 10.3 L 5.3 10.1 L 5.9 8.6 L 3.8 6.2 L 6.2 3.8 L 8.6 5.9 L 10.1 5.3 L 10.3 2.1 L 13.7 2.1 L 13.9 5.3 L 15.4 5.9 L 17.8 3.8 L 20.2 6.2 L 18.1 8.6 Z M 9 12 A 3 3 0 1 1 15 12 A 3 3 0 1 1 9 12 Z";
-                        highlight: "M 18.7 10.1 L 21.9 10.3 L 21.9 13.7 L 18.7 13.9 L 18.1 15.4 L 20.2 17.8 L 17.8 20.2 L 15.4 18.1 L 13.9 18.7 L 13.7 21.9 L 10.3 21.9 L 10.1 18.7 L 8.6 18.1 L 6.2 20.2 L 3.8 17.8 L 5.9 15.4 L 5.3 13.9 L 2.1 13.7 L 2.1 10.3 L 5.3 10.1 L 5.9 8.6 L 3.8 6.2 L 6.2 3.8 L 8.6 5.9 L 10.1 5.3 L 10.3 2.1 L 13.7 2.1 L 13.9 5.3 L 15.4 5.9 L 17.8 3.8 L 20.2 6.2 L 18.1 8.6 Z M 9 12 A 3 3 0 1 1 15 12 A 3 3 0 1 1 9 12 Z";
-                        active: root.current-tab == 3;
-                        clicked => { root.current-tab = 3; }
-                    }
-                }
-                // The playlist's name: in the middle, or beside the buttons
-                // when the window is narrow.
-                Text {
-                    property <length> room-left: screens.x + screens.width + 16px;
-                    x: Math.max(self.room-left, (parent.width - self.width) / 2);
-                    width: Math.max(0px, Math.min(self.preferred-width, status.x - 16px - self.room-left));
-                    height: parent.height;
-                    text: root.playlist-name;
-                    font-weight: 600;
-                    color: Theme.text;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-                status := HorizontalLayout {
-                    x: parent.width - self.width - 16px;
-                    width: self.preferred-width;
-                    spacing: 6px;
-                    alignment: end;
-                    // Videos converting in the background: hover for details.
-                    if root.converting: Rectangle {
-                        y: (parent.height - self.height) / 2;
-                        width: 90px;
-                        height: 6px;
-                        border-radius: 3px;
-                        background: Theme.surface-raised;
-                        Rectangle {
-                            x: 0;
-                            width: parent.width * Math.clamp(root.converting-progress, 0, 1);
-                            border-radius: 3px;
-                            background: Theme.accent;
+                Panel {
+                    x: Theme.gap;
+                    y: Theme.gap;
+                    width: parent.width - 2 * Theme.gap;
+                    height: 44px;
+                    screens := HorizontalLayout {
+                        x: root.window-full-screen ? 8px : Math.max(8px, root.window-buttons-width);
+                        y: 6px;
+                        width: self.preferred-width;
+                        height: 32px;
+                        spacing: 2px;
+                        NavButton {
+                            text: "Show";
+                            icon: "M 3 4 L 21 4 L 21 16 L 3 16 Z M 8 20 L 16 20 M 12 16 L 12 20";
+                            highlight: "M 3 4 L 21 4 L 21 16 L 3 16 Z";
+                            active: root.current-tab == 0;
+                            clicked => { root.current-tab = 0; keys.focus(); }
                         }
-                        // A taller area than the thin bar, so it is easy to
-                        // point at.
-                        TouchArea {
-                            y: -8px;
-                            height: parent.height + 16px;
+                        NavButton {
+                            text: "Edit";
+                            icon: "M 4 20 L 5 15 L 16 4 L 20 8 L 9 19 Z M 13.5 6.5 L 17.5 10.5";
+                            highlight: "M 4 20 L 5 15 L 16 4 L 20 8 L 9 19 Z";
+                            active: root.current-tab == 1;
+                            clicked => { root.current-tab = 1; }
                         }
-                        Tooltip { text: @markdown("\{root.converting-details}"); }
+                        NavButton {
+                            text: "Overlays";
+                            icon: "M 12 3 L 21 8 L 12 13 L 3 8 Z M 3 12 L 12 17 L 21 12 M 3 16 L 12 21 L 21 16";
+                            highlight: "M 12 3 L 21 8 L 12 13 L 3 8 Z";
+                            active: root.current-tab == 2;
+                            clicked => { root.current-tab = 2; }
+                        }
+                        NavButton {
+                            text: "Macros";
+                            icon: "M 8 6 L 2 12 L 8 18 M 16 6 L 22 12 L 16 18 M 14 4 L 10 20";
+                            highlight: "M 13 3.7 L 15 4.2 L 11 20.3 L 9 19.8 Z";
+                            highlight-over: true;
+                            active: root.current-tab == 4;
+                            clicked => { root.current-tab = 4; }
+                        }
+                        NavButton {
+                            text: "Settings";
+                            icon: "M 18.7 10.1 L 21.9 10.3 L 21.9 13.7 L 18.7 13.9 L 18.1 15.4 L 20.2 17.8 L 17.8 20.2 L 15.4 18.1 L 13.9 18.7 L 13.7 21.9 L 10.3 21.9 L 10.1 18.7 L 8.6 18.1 L 6.2 20.2 L 3.8 17.8 L 5.9 15.4 L 5.3 13.9 L 2.1 13.7 L 2.1 10.3 L 5.3 10.1 L 5.9 8.6 L 3.8 6.2 L 6.2 3.8 L 8.6 5.9 L 10.1 5.3 L 10.3 2.1 L 13.7 2.1 L 13.9 5.3 L 15.4 5.9 L 17.8 3.8 L 20.2 6.2 L 18.1 8.6 Z M 9 12 A 3 3 0 1 1 15 12 A 3 3 0 1 1 9 12 Z";
+                            highlight: "M 18.7 10.1 L 21.9 10.3 L 21.9 13.7 L 18.7 13.9 L 18.1 15.4 L 20.2 17.8 L 17.8 20.2 L 15.4 18.1 L 13.9 18.7 L 13.7 21.9 L 10.3 21.9 L 10.1 18.7 L 8.6 18.1 L 6.2 20.2 L 3.8 17.8 L 5.9 15.4 L 5.3 13.9 L 2.1 13.7 L 2.1 10.3 L 5.3 10.1 L 5.9 8.6 L 3.8 6.2 L 6.2 3.8 L 8.6 5.9 L 10.1 5.3 L 10.3 2.1 L 13.7 2.1 L 13.9 5.3 L 15.4 5.9 L 17.8 3.8 L 20.2 6.2 L 18.1 8.6 Z M 9 12 A 3 3 0 1 1 15 12 A 3 3 0 1 1 9 12 Z";
+                            active: root.current-tab == 3;
+                            clicked => { root.current-tab = 3; }
+                        }
                     }
-                    if root.converting: Rectangle { width: 8px; }
-                    Rectangle {
-                        y: (parent.height - self.height) / 2;
-                        width: 9px;
-                        height: 9px;
-                        border-radius: 4.5px;
-                        // Green while showing on a display; red when
-                        // connected but showing nowhere.
-                        background: root.connection == ConnectionState.connected
-                            ? (root.displays-showing > 0 ? Theme.ok : Theme.live)
-                            : root.connection == ConnectionState.failed ? Theme.live : #E0A100;
-                    }
+                    // The playlist's name: in the middle, or beside the buttons
+                    // when the window is narrow.
                     Text {
-                        vertical-alignment: center;
-                        max-width: 320px;
-                        overflow: elide;
+                        property <length> room-left: screens.x + screens.width + 16px;
+                        x: Math.max(self.room-left, (parent.width - self.width) / 2);
+                        width: Math.max(0px, Math.min(self.preferred-width, status.x - 16px - self.room-left));
+                        height: parent.height;
+                        text: root.playlist-name;
+                        font-weight: 600;
                         color: Theme.text;
-                        text: root.connection == ConnectionState.connected
-                            ? (root.displays-showing == 0 ? "No displays"
-                                : root.displays-showing == 1 ? "1 display" : root.displays-showing + " displays")
-                            : root.connection == ConnectionState.connecting ? "Starting output…"
-                            : root.connection == ConnectionState.reconnecting ? "Reconnecting to output…"
-                            : "Output problem: " + root.connection-detail;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    status := HorizontalLayout {
+                        x: parent.width - self.width - 16px;
+                        width: self.preferred-width;
+                        spacing: 6px;
+                        alignment: end;
+                        // Videos converting in the background: hover for details.
+                        if root.converting: Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: 90px;
+                            height: 6px;
+                            border-radius: 3px;
+                            background: Theme.hover;
+                            Rectangle {
+                                x: 0;
+                                width: parent.width * Math.clamp(root.converting-progress, 0, 1);
+                                border-radius: 3px;
+                                background: Theme.accent;
+                            }
+                            // A taller area than the thin bar, so it is easy to
+                            // point at.
+                            TouchArea {
+                                y: -8px;
+                                height: parent.height + 16px;
+                            }
+                            Tooltip { text: @markdown("\{root.converting-details}"); }
+                        }
+                        if root.converting: Rectangle { width: 8px; }
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: 9px;
+                            height: 9px;
+                            border-radius: 4.5px;
+                            // Green while showing on a display; red when
+                            // connected but showing nowhere.
+                            background: root.connection == ConnectionState.connected
+                                ? (root.displays-showing > 0 ? Theme.ok : Theme.live)
+                                : root.connection == ConnectionState.failed ? Theme.live : #E0A100;
+                        }
+                        Text {
+                            vertical-alignment: center;
+                            max-width: 320px;
+                            overflow: elide;
+                            color: Theme.text;
+                            text: root.connection == ConnectionState.connected
+                                ? (root.displays-showing == 0 ? "No displays"
+                                    : root.displays-showing == 1 ? "1 display" : root.displays-showing + " displays")
+                                : root.connection == ConnectionState.connecting ? "Starting output…"
+                                : root.connection == ConnectionState.reconnecting ? "Reconnecting to output…"
+                                : "Output problem: " + root.connection-detail;
+                        }
                     }
                 }
             }
@@ -871,7 +876,8 @@ export component AppWindow inherits Window {
                     filter-index <=> root.library-filter-index;
                     search-text <=> root.library-search;
                     summary: root.library-summary;
-                    playlist-summary: root.presentation-summary;
+                    playlist-name: root.playlist-name;
+                    playlist-summary: root.playlist-summary;
                     toggle => { root.library-toggle(); }
                     search(text) => { root.library-searched(text); }
                     filter-changed(index) => { root.library-filter-changed(index); }
@@ -914,15 +920,16 @@ export component AppWindow inherits Window {
                     }
                     let-go => { Sidebars.changed(); }
                 }
-                Rectangle {
+                Panel {
                     horizontal-stretch: 1;
-                    background: Theme.surface;
-                    border-radius: Theme.radius;
-                    clip: true;
                     VerticalLayout {
+                        // Inside the panel's edge.
+                        padding: 1px;
                         // The bar of an opened library deck.
                         if root.viewing-deck != "": Rectangle {
                             height: 44px;
+                            border-top-left-radius: Theme.panel-radius - 1px;
+                            border-top-right-radius: Theme.panel-radius - 1px;
                             background: Theme.accent-soft;
                             HorizontalLayout {
                                 padding-left: 14px;
@@ -1178,11 +1185,8 @@ export component AppWindow inherits Window {
                 }
 
                 // right sidebar
-                Rectangle {
+                Panel {
                     width: Sidebars.fit(Sidebars.show-right, 260px, root.width);
-                    background: Theme.surface;
-                    border-radius: Theme.radius;
-                    clip: true;
                     VerticalLayout {
                         padding: 12px;
                         spacing: 12px;
@@ -1264,11 +1268,8 @@ export component AppWindow inherits Window {
                 padding: Theme.gap;
                 spacing: Theme.gap;
                 // category sidebar (left)
-                Rectangle {
+                Panel {
                     width: 220px;
-                    background: Theme.surface;
-                    border-radius: Theme.radius;
-                    clip: true;
                     VerticalLayout {
                         padding: 10px;
                         spacing: 4px;
@@ -1313,13 +1314,15 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                Rectangle {
+                Panel {
                     horizontal-stretch: 1;
-                    background: Theme.surface;
-                    border-radius: Theme.radius;
-                    clip: true;
                     // Credits (ADR-0016)
                     if root.settings-page == 3: ScrollView {
+                        // Inside the panel's edge.
+                        x: 1px;
+                        y: 1px;
+                        width: parent.width - 2px;
+                        height: parent.height - 2px;
                         VerticalLayout {
                             padding: 22px;
                             spacing: 6px;
@@ -1378,6 +1381,11 @@ export component AppWindow inherits Window {
 
                     // Hotkeys (ADR-0015)
                     if root.settings-page == 2: hotkeys-scroll := ScrollView {
+                        // Inside the panel's edge.
+                        x: 1px;
+                        y: 1px;
+                        width: parent.width - 2px;
+                        height: parent.height - 2px;
                         property <int> jump: root.settings-jump;
                         property <length> target: [commands-section.y, macro-keys-section.y][root.settings-section];
                         changed jump => {
@@ -1598,6 +1606,11 @@ export component AppWindow inherits Window {
                     // Configuration (one page to scroll through; the sidebar's
                     // section names jump to their part)
                     if root.settings-page == 1: config-scroll := ScrollView {
+                        // Inside the panel's edge.
+                        x: 1px;
+                        y: 1px;
+                        width: parent.width - 2px;
+                        height: parent.height - 2px;
                         // Jumps when a section name is clicked (also the same
                         // one again: the counter changes).
                         property <int> jump: root.settings-jump;
@@ -1679,7 +1692,7 @@ export component AppWindow inherits Window {
                                     height: 240px;
                                     border-width: 1px;
                                     border-color: Theme.line;
-                                    border-radius: 6px;
+                                    border-radius: Theme.radius;
                                     ScrollView {
                                         category-list := VerticalLayout {
                                             padding-left: 10px;
@@ -2210,9 +2223,9 @@ export component AppWindow inherits Window {
             }
             for display in root.available-displays: Rectangle {
                 height: 48px;
-                border-radius: 6px;
+                border-radius: Theme.radius;
                 background: root.add-dialog-choice == display.label ? Theme.accent-soft
-                    : row-touch.has-hover ? Theme.surface-raised : transparent;
+                    : row-touch.has-hover ? Theme.hover : transparent;
                 animate background { duration: Theme.fade; easing: ease-out; }
                 border-width: root.add-dialog-choice == display.label ? 1px : 0px;
                 border-color: Theme.accent;

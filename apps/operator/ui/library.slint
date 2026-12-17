@@ -13,7 +13,7 @@
 
 import { Commands } from "commands.slint";
 import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
-import { Theme, IconButton, Segments, ThemeButton } from "theme.slint";
+import { Theme, Panel, IconButton, Segments, ThemeButton } from "theme.slint";
 
 export struct LibraryRow {
     id: int,
@@ -195,7 +195,7 @@ component ReflowField inherits Rectangle {
     }
 }
 
-export component LibrarySidebar inherits Rectangle {
+export component LibrarySidebar inherits Panel {
     in property <bool> open;
     in property <[LibraryRow]> decks;
     // "All", then each category. Decks with no category show under All.
@@ -204,7 +204,8 @@ export component LibrarySidebar inherits Rectangle {
     in-out property <string> search-text;
     // For example "128 decks", or why the library isn't available.
     in property <string> summary;
-    // For example "5 items · 42 slides".
+    // The open playlist's name, and for example "5 items · 42 slides".
+    in property <string> playlist-name;
     in property <string> playlist-summary;
     callback toggle();
     callback search(string);
@@ -259,9 +260,6 @@ export component LibrarySidebar inherits Rectangle {
     // How wide it is while open.
     in property <length> open-width: 300px;
     width: root.open ? root.open-width : 36px;
-    background: Theme.surface;
-    border-radius: Theme.radius;
-    clip: true;
 
     if !root.open: VerticalLayout {
         padding-top: 10px;
@@ -364,7 +362,7 @@ export component LibrarySidebar inherits Rectangle {
                     y: 1px;
                     height: 42px;
                     border-radius: Theme.radius;
-                    background: touch.has-hover ? Theme.surface-raised : transparent;
+                    background: touch.has-hover ? Theme.hover : transparent;
                     animate background { duration: Theme.fade; easing: ease-out; }
                     HorizontalLayout {
                         padding-left: 8px;
@@ -394,13 +392,26 @@ export component LibrarySidebar inherits Rectangle {
         if root.tab == 1: VerticalLayout {
             spacing: 10px;
             HorizontalLayout {
-                Text {
+                // What is open, as a heading over the list.
+                VerticalLayout {
                     horizontal-stretch: 1;
-                    text: root.playlist-summary;
-                    color: Theme.muted-text;
-                    font-size: 12px;
-                    vertical-alignment: center;
-                    overflow: elide;
+                    padding-left: 8px;
+                    padding-top: 6px;
+                    padding-bottom: 2px;
+                    spacing: 2px;
+                    Text {
+                        text: root.playlist-name;
+                        color: Theme.text;
+                        font-size: 18px;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.playlist-summary;
+                        color: Theme.muted-text;
+                        font-size: 12px;
+                        overflow: elide;
+                    }
                 }
                 // New deck or divider, after the selected entry.
                 add-menu := ContextMenuArea {
@@ -428,13 +439,13 @@ export component LibrarySidebar inherits Rectangle {
                 font-size: 12px;
                 wrap: word-wrap;
             }
-            // Out to the panel's edges: dividers are bars across it.
+            // A little wider than what is above it, and down to the edge.
             Rectangle {
                 vertical-stretch: 1;
                 playlist-list := ListView {
-                    x: -12px;
-                    width: parent.width + 24px;
-                    height: parent.height + 12px;
+                    x: -4px;
+                    width: parent.width + 8px;
+                    height: parent.height + 8px;
                     // Every entry is this tall, so a drop slot can be worked
                     // out from the mouse position.
                     property <length> row-height: 34px;
@@ -469,13 +480,14 @@ export component LibrarySidebar inherits Rectangle {
                         if entry.divider: Rectangle {
                             y: 2px;
                             height: parent.height - 4px;
+                            border-radius: Theme.radius;
                             background: entry.color;
                             border-width: index == root.playlist-selected ? 2px : 0px;
                             border-color: white;
                             opacity: playlist-list.dragging == index ? 0.5 : 1;
                             if root.playlist-renaming != index: Text {
-                                x: 16px;
-                                width: parent.width - 32px;
+                                x: 12px;
+                                width: parent.width - 24px;
                                 text: entry.title;
                                 color: white;
                                 font-weight: 600;
@@ -484,18 +496,16 @@ export component LibrarySidebar inherits Rectangle {
                             }
                         }
                         if !entry.divider: Rectangle {
-                            x: 8px;
                             y: 1px;
-                            width: parent.width - 16px;
                             height: parent.height - 2px;
                             border-radius: Theme.radius;
                             background: index == root.playlist-selected ? Theme.selected
-                                : entry-touch.has-hover ? Theme.surface-raised : transparent;
+                                : entry-touch.has-hover ? Theme.hover : transparent;
                             animate background { duration: Theme.fade; easing: ease-out; }
                             opacity: playlist-list.dragging == index ? 0.5 : 1;
                             if root.playlist-renaming != index: HorizontalLayout {
-                                padding-left: 8px;
-                                padding-right: 8px;
+                                padding-left: 12px;
+                                padding-right: 12px;
                                 spacing: 8px;
                                 Text {
                                     horizontal-stretch: 1;

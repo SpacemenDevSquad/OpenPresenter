@@ -33,6 +33,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Reopens the last playlist at the next start | | | |
 | *(macOS)* The window's three buttons stay centered in the top bar after resizing, renaming the playlist and leaving full screen | | – | – |
 | *(macOS)* The top bar's empty parts move the window; a double-click zooms it; every button in the bar still clicks | | – | – |
+| The opened playlist's name is at the top of the playlist, and changes with Save As | | | |
+| Text on every screen is easy to read over the blue and violet background | | | |
 | Sidebars resize by dragging, and keep their width at the next start | | | |
 | Starting it again while it runs brings the window forward (no second window) | | | |
 

@@ -1,6 +1,6 @@
 //! macOS: the top bar is the window's title bar too (ADR-0020). The system's
 //! title bar is see-through and lies over ours, so only its three buttons
-//! show, moved to the middle of our taller bar.
+//! show, moved to the middle of our bar.
 //!
 //! macOS puts the buttons back whenever it lays its title bar out again (a
 //! new size or title, leaving full screen), so they are checked on those
@@ -20,13 +20,14 @@ use slint::winit_030::{EventResult, WinitWindowAccessor};
 use std::cell::Cell;
 use std::time::{Duration, Instant};
 
-/// The top bar's height in `app.slint`.
-const BAR_HEIGHT: f64 = 44.0;
+/// The height whose middle is the top bar's in `app.slint`: the bar (44)
+/// and the gap (8) above and below it.
+const BAR_HEIGHT: f64 = 60.0;
 /// The first button's left edge, and from one button to the next.
-const FIRST_BUTTON: f64 = 16.0;
+const FIRST_BUTTON: f64 = 22.0;
 const BUTTON_STEP: f64 = 20.0;
-/// Where the top bar's own buttons start.
-const BUTTONS_WIDTH: f32 = 84.0;
+/// Where the bar's own buttons start, from its left edge.
+const BUTTONS_WIDTH: f32 = 80.0;
 /// Two presses this close together are a double-click.
 const DOUBLE_CLICK: Duration = Duration::from_millis(500);
 

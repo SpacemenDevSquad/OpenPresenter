@@ -1,20 +1,27 @@
 // Colors and small shared controls for the operator window (ADR-0020).
 //
-// Dark graphite panels on an almost black window, with one blue for what is
-// chosen. Violet marks selected slides and elements. Red is kept for "live"
-// and for warnings.
+// "Aurora": a still, dark haze from blue to violet, with see-through panels
+// over it that look like tinted glass. Nothing is blurred, so it costs an
+// old computer no more than plain colors. Blue is for what is on; violet
+// marks selected slides and elements. Red is kept for "live" and for
+// warnings.
 
 export global Theme {
     // The window behind the panels.
-    out property <color> background: #090A11;
-    // Panels, the top bar and dialogs.
-    out property <color> surface: #131620;
+    out property <brush> backdrop: @linear-gradient(135deg, #0C2142 0%, #07142B 30%, #080C20 58%, #130F36 80%, #24135A 100%);
+    // Panels, and the light along their edges (brightest at the top).
+    out property <brush> glass: @linear-gradient(180deg, #1C2C4A85 0%, #141E3A70 100%);
+    out property <brush> glass-edge: @linear-gradient(180deg, #8FB0EC80 0%, #6F90CC38 14%, #6F90CC2A 100%);
+    // Solid, for what lies over other things: dialogs, and menus and
+    // buttons over a canvas.
+    out property <color> surface: #111A30;
+    out property <color> popup: #1B2540;
     // Buttons and boxes on a panel.
-    out property <color> control: #1A1F2B;
+    out property <color> control: #8FB0FF17;
     // Something the pointer is over.
-    out property <color> surface-raised: #242A38;
+    out property <color> hover: #8FB0FF2B;
     // The chosen row or choice.
-    out property <color> selected: #394153;
+    out property <color> selected: #A6BEE85E;
     out property <color> text: #F2F2F7;
     out property <color> muted-text: #A0A7B8;
     out property <color> line: #FFFFFF1A;
@@ -32,11 +39,22 @@ export global Theme {
     // The same font on every system; it comes with the app (ADR-0002).
     out property <string> font: "Inter";
     out property <length> font-size: 13px;
-    // Panels: their corners, and the gaps between them.
-    out property <length> radius: 4px;
+    // The corners of controls and of panels, and the gaps between panels.
+    out property <length> radius: 8px;
+    out property <length> panel-radius: 12px;
     out property <length> gap: 8px;
     // How long a color takes to change under the pointer.
     out property <duration> fade: 350ms;
+}
+
+// A part of the window: see-through glass. It never clips what is in it to
+// its round corners: that would draw the whole panel twice (Slint makes a
+// picture of it first), so keep things out of the corners instead.
+export component Panel inherits Rectangle {
+    background: Theme.glass;
+    border-radius: Theme.panel-radius;
+    border-width: 1px;
+    border-color: Theme.glass-edge;
 }
 
 // A button. `primary` fills it with blue; `danger` makes it
@@ -53,7 +71,7 @@ export component ThemeButton inherits Rectangle {
     background: !root.enabled ? Theme.control.with-alpha(0.5)
         : root.danger ? (touch.has-hover ? Theme.live.brighter(0.15) : Theme.live)
         : root.primary ? (touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent)
-        : (touch.has-hover ? Theme.surface-raised : Theme.control);
+        : (touch.has-hover ? Theme.hover : Theme.control);
     animate background { duration: Theme.fade; easing: ease-out; }
     border-width: root.primary || root.danger ? 0px : 1px;
     border-color: Theme.line;
@@ -91,7 +109,7 @@ export component IconButton inherits Rectangle {
     width: 26px;
     height: 26px;
     border-radius: Theme.radius;
-    background: touch.has-hover ? Theme.surface-raised : transparent;
+    background: touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     // These three are drawn: the font's own are tiny.
     property <string> drawn: root.icon == "+" ? "M 12 5 L 12 19 M 5 12 L 19 12"
@@ -132,7 +150,7 @@ export component ToggleButton inherits Rectangle {
     width: Math.max(34px, label.preferred-width + 20px);
     height: 30px;
     border-radius: Theme.radius;
-    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: root.active ? Theme.accent : Theme.line;
@@ -171,8 +189,8 @@ export component NavButton inherits Rectangle {
     height: 32px;
     width: label.preferred-width + 48px;
     border-radius: Theme.radius;
-    background: root.active ? Theme.surface-raised
-        : touch.has-hover ? Theme.control : transparent;
+    background: root.active ? Theme.selected
+        : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     LineIcon {
         x: 12px;
@@ -232,7 +250,7 @@ export component Segments inherits Rectangle {
             accessible-action-default => { root.chosen(index); }
             border-radius: Theme.radius;
             background: index == root.current ? Theme.selected
-                : touch.has-hover ? Theme.surface-raised : transparent;
+                : touch.has-hover ? Theme.hover : transparent;
             animate background { duration: Theme.fade; easing: ease-out; }
             // Between two choices that aren't filled.
             if index > 0 && index != root.current && index != root.current + 1: Rectangle {
@@ -269,7 +287,7 @@ export component Segments inherits Rectangle {
     Rectangle {
         border-radius: root.border-radius;
         border-width: 1px;
-        border-color: Theme.line;
+        border-color: Theme.glass-edge;
     }
 }
 
@@ -280,7 +298,7 @@ export component ChevronButton inherits Rectangle {
     width: 28px;
     height: 28px;
     border-radius: Theme.radius;
-    background: touch.has-hover ? Theme.surface-raised : transparent;
+    background: touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     LineIcon {
         x: (parent.width - self.width) / 2;
@@ -343,7 +361,7 @@ export component SidebarEntry inherits Rectangle {
     callback clicked();
     height: 32px;
     border-radius: Theme.radius;
-    background: root.active ? Theme.selected : touch.has-hover ? Theme.surface-raised : transparent;
+    background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     Text {
         x: 10px;
@@ -372,9 +390,9 @@ export component Dialog inherits Rectangle {
         width: root.card-width;
         height: content.preferred-height;
         background: Theme.surface;
-        border-radius: 6px;
+        border-radius: Theme.panel-radius;
         border-width: 1px;
-        border-color: Theme.line;
+        border-color: Theme.glass-edge;
         content := VerticalLayout {
             padding: 20px;
             spacing: 14px;
