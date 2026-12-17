@@ -78,7 +78,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Autosave writes the file (Settings → Saving) | | | |
 | Enter on a deck or divider: its row darkens and the name is typed over; Enter or a click elsewhere keeps it, Esc doesn't | | | |
 | Playlist tab: + New Deck, + New Divider, rename, delete, click to scroll | | | |
-| Divider color and text | | | |
+| Divider text | | | |
+| Divider color: Change Color… opens a small picker; the divider changes while dragging, typing or pasting a hex code; a click outside closes it; one undo takes it back | | | |
 | Undo / redo in the playlist and in an opened deck | | | |
 | Export Playlist → Bundle (`.opb`), open it on another computer with its media | | | |
 | `.opp`, `.opb`, `.oplib`, `.opd` files show their own icons | | | |

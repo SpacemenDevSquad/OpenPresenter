@@ -163,8 +163,7 @@ pub struct Controller {
     /// grid scrolls to it, so the operator doesn't have to follow along by
     /// hand. A click doesn't scroll (the slide is already in view).
     follow_live: bool,
-    /// The divider whose color is being changed, and the color chosen so
-    /// far.
+    /// The divider whose color is being changed, and the color it had.
     divider_edit: Option<(usize, model::Color)>,
     /// Slides selected in the Show grid (numbers across what it shows),
     /// in order.
@@ -405,6 +404,7 @@ impl Controller {
     fn replace_presentation(&mut self, presentation: Presentation) {
         self.slide_selection.clear();
         self.selection_anchor = None;
+        self.divider_edit = None;
         self.presentation_history.reset(presentation.clone());
         self.presentation = presentation;
         self.unsaved = false;
@@ -823,6 +823,7 @@ impl Controller {
     /// Quit (menu, Cmd+Q, window close). Returns false if the user chose
     /// to keep working.
     pub fn quit(&mut self) -> bool {
+        self.divider_color_done();
         if !self.confirm_discard() {
             return false;
         }

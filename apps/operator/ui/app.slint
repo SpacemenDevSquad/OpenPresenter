@@ -19,6 +19,7 @@ import { ScrollView, Palette, LineEdit, CheckBox, Slider } from "std-widgets.sli
 import { Theme, Backdrop, ThemeButton, IconButton, NavButton, LineIcon, Segments, ChevronButton, ResizeHandle, Sizes, SidebarEntry, Panel, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow, ReflowRow } from "library.slint";
 import { ColorField } from "color.slint";
+import { ColorPickerPopup } from "color_picker.slint";
 import { DropDown, GradientSlider } from "controls.slint";
 import { LabelField, NumberField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
@@ -317,8 +318,9 @@ export component AppWindow inherits Window {
     in-out property <string> label-dialog-name;
     in property <color> label-dialog-color;
     in-out property <string> label-dialog-hex;
-    // Changing a divider's color.
-    in property <bool> divider-dialog-open;
+    // Changing a divider's color, in a picker at this place in the window.
+    property <length> divider-picker-x;
+    property <length> divider-picker-y;
     in property <color> divider-color;
     in-out property <string> divider-hex;
     in property <[string]> library-filters: ["All"];
@@ -484,7 +486,15 @@ export component AppWindow inherits Window {
     callback change-divider-color(int);
     callback divider-color-picked(color);
     callback divider-hex-typed(string);
-    callback divider-dialog-answer(bool);
+    // The picker closed.
+    callback divider-color-done();
+    // Opens the picker for a divider.
+    public function pick-divider-color(index: int, x: length, y: length) {
+        root.divider-picker-x = x;
+        root.divider-picker-y = y;
+        root.change-divider-color(index);
+        open-divider-picker.start();
+    }
     callback label-dialog-color-picked(color);
     callback label-dialog-hex-typed(string);
     callback label-dialog-answer(bool);
@@ -680,12 +690,43 @@ export component AppWindow inherits Window {
 
     Backdrop {}
 
+    // Above the rows it belongs to: they are made anew when the color is kept.
+    picker-place := Rectangle {
+        x: 0;
+        y: 0;
+        width: 0;
+        height: 0;
+        property <bool> picking: divider-picker.is-open;
+        changed picking => {
+            if (!self.picking) {
+                root.divider-color-done();
+            }
+        }
+        divider-picker := ColorPickerPopup {
+            x: Math.max(8px, Math.min(root.divider-picker-x, root.width - self.width - 8px)) - picker-place.absolute-position.x;
+            y: Math.max(8px, Math.min(root.divider-picker-y, root.height - self.height - 8px)) - picker-place.absolute-position.y;
+            color: root.divider-color;
+            hex <=> root.divider-hex;
+            picked(color) => { root.divider-color-picked(color); }
+            hex-typed(text) => { root.divider-hex-typed(text); }
+        }
+        // Once the menu it was chosen from has closed.
+        open-divider-picker := Timer {
+            interval: 20ms;
+            running: false;
+            triggered => {
+                self.stop();
+                divider-picker.show();
+            }
+        }
+    }
+
     // Live-control keys, active while the Show tab is open and no dialog is.
     keys := FocusScope {
         key-pressed(event) => {
             if (root.current-tab != 0 || root.add-dialog-open || root.trial-display != ""
                 || root.category-dialog-open || root.conflict-dialog-open
-                || root.confirm-dialog-open || root.name-dialog-open || root.divider-dialog-open
+                || root.confirm-dialog-open || root.name-dialog-open
                 || root.update-dialog-open
                 || root.label-dialog-open || root.theme-dialog-open || root.importing-open) {
                     return reject;
@@ -901,7 +942,7 @@ export component AppWindow inherits Window {
                     playlist-rename(index, text) => { root.playlist-rename(index, text); keys.focus(); }
                     playlist-move(from, slot) => { root.playlist-move(from, slot); keys.focus(); }
                     playlist-delete(index) => { root.remove-item(index); }
-                    playlist-change-color(index) => { root.change-divider-color(index); }
+                    playlist-change-color(index, x, y) => { root.pick-divider-color(index, x, y); }
                     playlist-add-to-library(index) => { root.add-item-to-library(index); }
                     new-deck => { root.new-deck(); }
                     new-divider => { root.new-divider(); }
@@ -1062,7 +1103,11 @@ export component AppWindow inherits Window {
                                                     }
                                                     MenuItem {
                                                         title: "Change Color…";
-                                                        activated => { root.change-divider-color(item-index); }
+                                                        activated => {
+                                                            root.pick-divider-color(item-index,
+                                                                divider-menu.absolute-position.x + divider-menu.width - 232px,
+                                                                divider-menu.absolute-position.y + divider-menu.height + 8px);
+                                                        }
                                                     }
                                                     MenuSeparator {}
                                                     MenuItem {
@@ -2565,31 +2610,6 @@ export component AppWindow inherits Window {
                     text: root.confirm-button;
                     danger: true;
                     clicked => { root.confirm-answer(true); }
-                }
-            }
-        }
-
-        // ----- a divider's color -----
-        if root.divider-dialog-open: Dialog {
-            card-width: 360px;
-            DialogTitle { text: "Divider color"; }
-            ColorField {
-                color: root.divider-color;
-                hex <=> root.divider-hex;
-                picked(color) => { root.divider-color-picked(color); }
-                hex-typed(text) => { root.divider-hex-typed(text); }
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: end;
-                ThemeButton {
-                    text: "Cancel";
-                    clicked => { root.divider-dialog-answer(false); }
-                }
-                ThemeButton {
-                    text: "OK";
-                    primary: true;
-                    clicked => { root.divider-dialog-answer(true); }
                 }
             }
         }

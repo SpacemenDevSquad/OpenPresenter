@@ -385,6 +385,55 @@ fn renaming_types_over_the_name_in_its_place() {
 }
 
 #[test]
+fn the_divider_color_picker_applies_at_once_and_tells_when_it_closes() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().expect("the UI loads");
+    ui.window().set_size(LogicalSize::new(1400.0, 900.0));
+    ui.set_library_open(true);
+    let divider = ItemData {
+        title: "Worship".into(),
+        divider: true,
+        ..Default::default()
+    };
+    ui.set_items(Rc::new(VecModel::from(vec![divider])).into());
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let note = heard.clone();
+    ui.on_change_divider_color(move |index| note.borrow_mut().push(format!("open {index}")));
+    let note = heard.clone();
+    ui.on_divider_color_picked(move |color| {
+        note.borrow_mut().push(format!(
+            "{:02X}{:02X}{:02X}",
+            color.red(),
+            color.green(),
+            color.blue()
+        ));
+    });
+    let note = heard.clone();
+    ui.on_divider_color_done(move || note.borrow_mut().push("done".into()));
+    ui.show().expect("shows");
+    let click = |x: f32, y: f32| {
+        let (position, button) = (LogicalPosition::new(x, y), PointerEventButton::Left);
+        for event in [
+            WindowEvent::PointerMoved { position },
+            WindowEvent::PointerPressed { position, button },
+            WindowEvent::PointerReleased { position, button },
+        ] {
+            ui.window().dispatch_event(event);
+            i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(30));
+        }
+    };
+    ui.invoke_pick_divider_color(0, 400.0, 200.0);
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
+    // The square's top left corner is nearly white, its bottom nearly
+    // black.
+    click(413.0, 213.0);
+    click(500.0, 411.0);
+    // Beside the picker.
+    click(900.0, 700.0);
+    assert_eq!(*heard.borrow(), ["open 0", "FEFDFD", "010101", "done"]);
+}
+
+#[test]
 fn a_drop_down_opens_and_chooses() {
     i_slint_backend_testing::init_no_event_loop();
     let ui = AppWindow::new().expect("the UI loads");

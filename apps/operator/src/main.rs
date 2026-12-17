@@ -402,7 +402,7 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     });
     ui.on_divider_color_picked(|color| with_controller(|c| c.divider_color_picked(color)));
     ui.on_divider_hex_typed(|hex| with_controller(|c| c.divider_hex_typed(&hex)));
-    ui.on_divider_dialog_answer(|ok| with_controller(|c| c.divider_dialog_answer(ok)));
+    ui.on_divider_color_done(|| with_controller(|c| c.divider_color_done()));
     ui.on_label_dialog_color_picked(|color| {
         with_controller(|c| c.label_dialog_color_picked(color))
     });

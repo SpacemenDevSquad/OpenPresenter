@@ -316,7 +316,8 @@ export component LibrarySidebar inherits Panel {
     callback playlist-move(int, int);
     callback playlist-delete(int);
     callback playlist-duplicate(int);
-    callback playlist-change-color(int);
+    // The divider, and where in the window the picker goes.
+    callback playlist-change-color(int, length, length);
     callback playlist-add-to-library(int);
 
     // 0 Library, 1 Playlist, 2 Reflow.
@@ -534,7 +535,7 @@ export component LibrarySidebar inherits Panel {
                     // While dragging: the entry and the slot it would go to.
                     property <int> dragging: -1;
                     property <int> drop-slot: -1;
-                    for entry[index] in root.playlist: ContextMenuArea {
+                    for entry[index] in root.playlist: playlist-row := ContextMenuArea {
                         height: playlist-list.row-height;
                         Menu {
                             MenuItem {
@@ -543,7 +544,10 @@ export component LibrarySidebar inherits Panel {
                             }
                             if entry.divider: MenuItem {
                                 title: "Change Color…";
-                                activated => { root.playlist-change-color(index); }
+                                activated => {
+                                    root.playlist-change-color(index, playlist-row.absolute-position.x,
+                                        playlist-row.absolute-position.y + playlist-row.height + 4px);
+                                }
                             }
                             if !entry.divider: MenuItem {
                                 title: "Duplicate";

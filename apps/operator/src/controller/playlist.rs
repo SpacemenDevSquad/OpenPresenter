@@ -2,12 +2,12 @@
 //! in order. A click scrolls the grid to it without touching the live
 //! slide; + adds a new deck or divider after the selected entry.
 //!
-//! Also the divider color dialog, and the slide right-click menu actions.
+//! Also the divider color picker, and the slide right-click menu actions.
 
 use super::Controller;
 use crate::PlaylistRow;
 use model::{Color, Item, ItemKind, Slide};
-use slint::{ModelRc, VecModel};
+use slint::{Model, ModelRc, VecModel};
 
 /// Title of a new deck.
 const NEW_DECK_TITLE: &str = "Untitled";
@@ -214,65 +214,82 @@ impl Controller {
         self.presentation_changed();
     }
 
-    /// ⋯ → Change Color… on a divider.
+    /// Change Color… on a divider: the picker opens with its color.
     pub fn change_divider_color(&mut self, item_index: usize) {
-        let Some(ItemKind::Divider { color }) = self
-            .presentation
-            .items
-            .get(item_index)
-            .map(|item| item.kind)
-        else {
-            return;
-        };
-        self.divider_edit = Some((item_index, color));
-        self.show_divider_dialog(true);
-    }
-
-    /// A color was picked on the divider dialog's wheel.
-    pub fn divider_color_picked(&mut self, color: slint::Color) {
-        if let Some((_, chosen)) = &mut self.divider_edit {
-            *chosen = Color::rgba(color.red(), color.green(), color.blue(), color.alpha());
-            self.show_divider_dialog(true);
+        self.divider_color_done();
+        if let (Some(color), Some(ui)) = (self.divider_color(item_index), self.ui.upgrade()) {
+            self.divider_edit = Some((item_index, color));
+            ui.set_divider_color(super::editor::to_slint_color(color));
+            ui.set_divider_hex(color.to_hex().trim_start_matches('#').into());
         }
     }
 
-    /// The divider dialog's hex box changed: applied once it's a whole
-    /// color.
+    /// The picker was moved.
+    pub fn divider_color_picked(&mut self, color: slint::Color) {
+        let color = Color::rgba(color.red(), color.green(), color.blue(), 0xFF);
+        self.try_divider_color(color);
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_divider_hex(color.to_hex().trim_start_matches('#').into());
+        }
+    }
+
+    /// The hex box changed: applied once it's a whole color. A divider is
+    /// never see-through.
     pub fn divider_hex_typed(&mut self, hex: &str) {
-        if let (Some((_, chosen)), Some(color)) = (&mut self.divider_edit, Color::from_hex(hex)) {
-            *chosen = color;
-            if let Some(ui) = self.ui.upgrade() {
-                ui.set_divider_color(super::editor::to_slint_color(color));
+        if let Some(color) = Color::from_hex(hex) {
+            self.try_divider_color(Color {
+                alpha: 0xFF,
+                ..color
+            });
+        }
+    }
+
+    /// Shows the divider in a new color at once. Only its own rows change:
+    /// saving, undo and the output wait until the picker closes.
+    fn try_divider_color(&mut self, color: Color) {
+        let Some((item_index, _)) = self.divider_edit else {
+            return;
+        };
+        let (Some(_), Some(ui)) = (self.divider_color(item_index), self.ui.upgrade()) else {
+            return;
+        };
+        self.presentation.items[item_index].kind = ItemKind::Divider { color };
+        let color = super::editor::to_slint_color(color);
+        ui.set_divider_color(color);
+        let rows = ui.get_playlist();
+        if let Some(row) = rows.row_data(item_index) {
+            rows.set_row_data(item_index, PlaylistRow { color, ..row });
+        }
+        // An opened library deck is shown instead of the playlist.
+        if self.viewing.is_none() {
+            let items = ui.get_items();
+            if let Some(item) = items.row_data(item_index) {
+                items.set_row_data(item_index, crate::ui::ItemData { color, ..item });
             }
         }
     }
 
-    /// The divider dialog's OK (true) or Cancel (false).
-    pub fn divider_dialog_answer(&mut self, ok: bool) {
-        let edit = self.divider_edit.take();
-        self.show_divider_dialog(false);
-        let Some((item_index, color)) = edit.filter(|_| ok) else {
+    /// The picker closed: the new color is kept, as one undo step.
+    pub fn divider_color_done(&mut self) {
+        let Some((item_index, before)) = self.divider_edit.take() else {
             return;
         };
-        if let Some(item) = self.presentation.items.get_mut(item_index)
-            && item.is_divider()
+        if self
+            .divider_color(item_index)
+            .is_some_and(|color| color != before)
         {
-            item.kind = ItemKind::Divider { color };
             self.mark_presentation_edited();
             self.send_presentation(true);
             self.presentation_changed();
         }
     }
 
-    fn show_divider_dialog(&self, open: bool) {
-        let Some(ui) = self.ui.upgrade() else {
-            return;
-        };
-        if let Some((_, color)) = self.divider_edit {
-            ui.set_divider_color(super::editor::to_slint_color(color));
-            ui.set_divider_hex(color.to_hex().into());
+    /// The color of entry `item_index`, if it is a divider.
+    fn divider_color(&self, item_index: usize) -> Option<Color> {
+        match self.presentation.items.get(item_index)?.kind {
+            ItemKind::Divider { color } => Some(color),
+            ItemKind::Deck => None,
         }
-        ui.set_divider_dialog_open(open);
     }
 
     /// Fills the Playlist tab.

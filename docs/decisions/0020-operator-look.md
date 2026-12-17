@@ -20,6 +20,8 @@
 
 **Drop-downs and these sliders are our own** (`controls.slint`), because the colors and corners of Slint's can't be changed. The sliders have the logo's blue to violet.
 
+**A divider's color** is picked in a small pop-out beside it (`color_picker.slint`). The divider changes at once; undo, saving and the output wait until a click outside closes it, so one visit is one undo step. Dividers are never see-through.
+
 **The playlist has a heading:** the opened file's name, large, with its number of items and slides below.
 
 **Slides keep their own look.** `SlideCard` is what operators read at a glance during a service, so the redesign left it alone.

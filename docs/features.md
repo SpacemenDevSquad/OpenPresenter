@@ -100,7 +100,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | ⋯ menu on presentation items: Rename, Add to library, Remove |
 | ✅ | Sidebar tabs: Library, Playlist (decks and dividers in order; click to scroll there; + adds a deck or a divider; right-click to rename or delete; Enter renames in place; drag to reorder), Reflow (ADR-0006) |
 | ✅ | Select several slides in the Show grid (Shift-click, ⌘-click) and copy, paste, duplicate or delete them |
-| ✅ | Dividers: full-width bars with large text and a color, to split a playlist into sections |
+| ✅ | Dividers: full-width bars with large text and a color, to split a playlist into sections; the color is picked in a small pop-out and changes at once |
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0006) |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides |
 | ✅ | Import themes: the user designs how imported text slides look. Themes are made in the Overlays tab (ADR-0010), and `.txt` song imports can use one: its import box receives the lyrics. Existing slides can be given a theme with Apply Theme… PowerPoint imports don't use themes (ADR-0008) |
