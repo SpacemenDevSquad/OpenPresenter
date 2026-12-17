@@ -1,10 +1,12 @@
 //! The Settings tab.
 
-use super::support::{click_at, wait, window};
+use super::support::{click_at, click_named, wait, window};
 use crate::ui::{self};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::WindowEvent;
 use slint::{ComponentHandle, LogicalPosition, LogicalSize};
+use std::cell::Cell;
+use std::rc::Rc;
 
 #[test]
 fn the_settings_sidebar_scrolls_in_a_low_window() {
@@ -79,4 +81,28 @@ fn the_backup_fields_are_the_same_width() {
     let (schedule, arrows) = (schedule.expect("a drop-down"), arrows.expect("arrows"));
     let right_edge = |(corner, size): (LogicalPosition, LogicalSize)| corner.x + size.width;
     assert!((right_edge(schedule) - right_edge(arrows)).abs() < 0.5);
+}
+
+#[test]
+fn back_up_now_is_off_while_a_backup_is_made() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_current_tab(3);
+    ui.global::<ui::Navigation>().set_settings_page(1);
+    let backups = ui.global::<ui::BackupSettings>();
+    let asked = Rc::new(Cell::new(0));
+    let heard = asked.clone();
+    backups.on_back_up_now(move || heard.set(heard.get() + 1));
+    ui.show().expect("shows");
+    click_named(&ui, "Back Up Now");
+    assert_eq!(asked.get(), 1);
+    backups.set_running(true);
+    click_named(&ui, "Back Up Now");
+    assert_eq!(asked.get(), 1);
+
+    let buttons = boxes(&ui, "BackupButton");
+    assert_eq!(buttons.len(), 4);
+    for (corner, size) in &buttons {
+        assert_eq!(corner.y, buttons[0].0.y);
+        assert!((size.width - buttons[0].1.width).abs() < 0.5);
+    }
 }

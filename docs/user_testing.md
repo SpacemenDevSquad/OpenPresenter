@@ -111,6 +111,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | *(Linux)* The AppImage reopens on its own after the library moved | – | – | |
 | Settings → Library → Backups: off at first; Every 30 Minutes makes one at once, and "Last backup" shows it; nothing in the window stutters meanwhile | | | |
 | Back up When Quitting: a pop-up shows it, Skip quits at once, and OpenPresenter then closes | | | |
+| Back Up Now with backups off: "Backing up…", then "Last backup" shows the time. Again at once: "No changes since the last backup" | | | |
 | Restore Backup…: after reopening, decks, videos, macros and displays are as they were then; the library from before it is in the list | | | |
 | Drop an `.oplib` on the window: imported | | | |
 

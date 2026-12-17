@@ -37,7 +37,12 @@ impl Controller {
             return;
         };
         let settings = ui.global::<ui::BackupSettings>();
-        settings.set_failed(self.backups.problem.is_some());
+        settings.set_running(self.backups.running);
+        settings.set_failed(self.backups.problem.is_some() && !self.backups.running);
+        if self.backups.running {
+            settings.set_status("Backing up…".into());
+            return;
+        }
         if let Some(problem) = &self.backups.problem {
             settings.set_status(format!("Couldn't back up: {problem}").into());
             return;
@@ -45,14 +50,17 @@ impl Controller {
         let Ok((folder, _)) = self.backup_folder() else {
             return;
         };
+        let unchanged = self.backups.unchanged;
         let ui = ui.as_weak();
         list_backups(folder, move |backups| {
             if let Some(ui) = ui.upgrade() {
-                let status = match backups.first() {
-                    Some(newest) => format!("Last backup: {}", shown_date(newest.made)),
-                    None => "No backups yet".into(),
-                };
-                ui.global::<ui::BackupSettings>().set_status(status.into());
+                // Another may have started since.
+                if ui.global::<ui::BackupSettings>().get_running() {
+                    return;
+                }
+                let newest = backups.first().map(|newest| newest.made);
+                ui.global::<ui::BackupSettings>()
+                    .set_status(last_backup(newest, unchanged).into());
             }
         });
     }
@@ -135,6 +143,16 @@ pub(super) fn list_backups(folder: PathBuf, show: impl FnOnce(Vec<Backup>) + Sen
         });
     if let Err(error) = spawned {
         tracing::warn!(%error, "couldn't list the backups");
+    }
+}
+
+/// When the newest backup was made. `unchanged`: another was wanted, but
+/// there was nothing new to save.
+pub(super) fn last_backup(newest: Option<NaiveDateTime>, unchanged: bool) -> String {
+    match newest.map(shown_date) {
+        Some(date) if unchanged => format!("No changes since the last backup: {date}"),
+        Some(date) => format!("Last backup: {date}"),
+        None => "No backups yet".into(),
     }
 }
 

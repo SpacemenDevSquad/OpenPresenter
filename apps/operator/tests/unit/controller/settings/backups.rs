@@ -1,4 +1,4 @@
-use super::options::shown_date;
+use super::options::{last_backup, shown_date};
 use super::{MAX_KEEP, SCHEDULES, Schedule, clamp_keep, time_left};
 use chrono::{NaiveDate, NaiveDateTime};
 use std::time::Duration;
@@ -37,4 +37,16 @@ fn at_least_one_backup_is_kept() {
 #[test]
 fn dates_are_easy_to_read() {
     assert_eq!(shown_date(at(14, 5)), "December 17, 2026, 2:05 PM");
+}
+
+#[test]
+fn a_backup_with_nothing_new_to_save_says_so() {
+    let newest = Some(at(14, 5));
+    let date = "December 17, 2026, 2:05 PM";
+    assert_eq!(last_backup(newest, false), format!("Last backup: {date}"));
+    assert_eq!(
+        last_backup(newest, true),
+        format!("No changes since the last backup: {date}")
+    );
+    assert_eq!(last_backup(None, false), "No backups yet");
 }

@@ -45,6 +45,7 @@ pub(super) fn connect(ui: &AppWindow) {
     backups.on_set_schedule(|index| with_controller(|c| c.set_backup_schedule(place(index))));
     backups.on_set_keep(|text| with_controller(|c| c.set_backups_kept(&text)));
     backups.on_step_keep(|step| with_controller(|c| c.step_backups_kept(step)));
+    backups.on_back_up_now(|| with_controller(|c| c.back_up_now()));
     backups.on_choose_folder(|| with_controller(|c| c.choose_backup_folder()));
     backups.on_reset_folder(|| with_controller(|c| c.reset_backup_folder()));
     backups.on_restore(|| with_controller(|c| c.open_restore_dialog()));

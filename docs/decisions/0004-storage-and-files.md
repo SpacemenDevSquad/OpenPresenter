@@ -27,7 +27,7 @@ A move cut short at any point leaves a whole library in the old or the new folde
 
 ### Backups
 
-Off until turned on in Settings → Library. A backup folder holds one database file per backup, named with its date, and one `media` folder they share, with each video and sound in it once.
+Off until turned on in Settings → Library; **Back Up Now** makes one at any time, and it counts toward the number kept. A backup folder holds one database file per backup, named with its date, and one `media` folder they share, with each video and sound in it once.
 
 - They go in `Backups` in the settings folder, wherever the library is, or in a folder the user chose.
 - The database is copied with SQLite's `VACUUM INTO`, which is safe while it is in use. A library that didn't change isn't backed up again: first the files' dates are compared, then the copies.

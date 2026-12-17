@@ -1,5 +1,5 @@
 //! Settings → Library → Backups: when backups are made, where, and how many
-//! are kept (ADR-0004). Off until turned on.
+//! are kept (ADR-0004). Off until turned on; Back Up Now always works.
 //!
 //! A backup is made on a thread of its own, so nothing waits for it. Only
 //! the one made when quitting is waited for, behind the progress pop-up,
@@ -75,6 +75,8 @@ pub(crate) struct BackupState {
     /// Starts the next one.
     timer: slint::Timer,
     running: bool,
+    /// The last one wasn't made: nothing had changed since the one before.
+    unchanged: bool,
     /// Why the last one failed.
     problem: Option<String>,
     /// What the Restore pop-up lists.
@@ -124,6 +126,11 @@ impl Controller {
         }
     }
 
+    /// "Back Up Now", whatever the schedule.
+    pub fn back_up_now(&mut self) {
+        self.back_up(None);
+    }
+
     /// Backs the library up in the background; with `interval`, only if the
     /// newest backup is that old.
     fn back_up(&mut self, interval: Option<Duration>) {
@@ -138,6 +145,7 @@ impl Controller {
         };
         let keep = self.backups_kept();
         self.backups.running = true;
+        self.backups.unchanged = false;
         let spawned = std::thread::Builder::new()
             .name("backup".into())
             .spawn(move || {
@@ -161,12 +169,14 @@ impl Controller {
             self.backups.running = false;
             tracing::warn!(%error, "couldn't start a backup");
         }
+        self.show_backup_status();
     }
 
     /// A backup was made, wasn't needed yet (it is due in `left`), or
     /// failed: plans the next one.
     fn backup_ended(&mut self, result: Result<Option<PathBuf>, DbError>, left: Option<Duration>) {
         self.backups.running = false;
+        self.backups.unchanged = left.is_none() && matches!(result, Ok(None));
         self.note_backup(result);
         if let Schedule::Every(interval) = self.schedule() {
             self.backups.timer.start(
