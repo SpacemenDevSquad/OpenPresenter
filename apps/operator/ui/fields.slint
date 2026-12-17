@@ -48,6 +48,7 @@ export component StepArrows inherits VerticalLayout {
     for arrow in 2: Rectangle {
         border-radius: 4px;
         background: touch.has-hover && root.enabled ? Theme.surface-raised : transparent;
+        animate background { duration: Theme.fade; easing: ease-out; }
         Path {
             width: 10px;
             height: 6px;

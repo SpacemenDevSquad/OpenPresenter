@@ -324,6 +324,12 @@ pub const CREDITS: &[(&str, &[Credit])] = &[
                 "https://fonts.google.com/specimen/Source+Sans+3",
             ),
             credit(
+                "Inter",
+                "Rasmus Andersson",
+                OFL,
+                "https://fonts.google.com/specimen/Inter",
+            ),
+            credit(
                 "Bitter",
                 "Huerta Tipográfica",
                 OFL,

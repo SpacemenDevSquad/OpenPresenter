@@ -169,8 +169,9 @@ component ReflowField inherits Rectangle {
                             width: parent.width - 12px;
                             text: root.entry.text;
                             color: Theme.text;
-                            // Large, to read and fix lyrics at a glance (the owner's choice).
-                            font-size: 35px;
+                            // As large as the sidebar allows, to read and fix
+                            // lyrics at a glance: 35 in a wide one.
+                            font-size: Math.max(18px, Math.min(35px, root.width * 0.076));
                             wrap: word-wrap;
                             single-line: false;
                             horizontal-alignment: center;
@@ -255,8 +256,9 @@ export component LibrarySidebar inherits Rectangle {
     property <int> reflow-current: -1;
     property <int> reflow-cursor;
 
-    // Wider for Reflow: lines of lyrics fit.
-    width: !root.open ? 36px : root.tab == 2 ? 460px : 280px;
+    // How wide it is while open.
+    in property <length> open-width: 300px;
+    width: root.open ? root.open-width : 36px;
     background: Theme.surface;
     border-radius: Theme.radius;
     clip: true;
@@ -280,6 +282,10 @@ export component LibrarySidebar inherits Rectangle {
             spacing: 6px;
             Segments {
                 choices: ["Playlist", "Library", "Reflow"];
+                // A list, an open book, and two turning arrows.
+                icons: ["M 9 6 L 21 6 M 9 12 L 21 12 M 9 18 L 21 18 M 3 6 L 4.5 6 M 3 12 L 4.5 12 M 3 18 L 4.5 18",
+                    "M 12 6 C 9.5 4.5 6 4 3 4.5 L 3 18.5 C 6 18 9.5 18.5 12 20 C 14.5 18.5 18 18 21 18.5 L 21 4.5 C 18 4 14.5 4.5 12 6 Z M 12 6 L 12 20",
+                    "M 17 3 L 21 7 L 17 11 M 21 7 L 5 7 L 5 11 M 7 21 L 3 17 L 7 13 M 3 17 L 19 17 L 19 13"];
                 // Shown in another order than their numbers.
                 current: [1, 0, 2][root.tab];
                 chosen(index) => { root.tab = [1, 0, 2][index]; }
@@ -359,6 +365,7 @@ export component LibrarySidebar inherits Rectangle {
                     height: 42px;
                     border-radius: Theme.radius;
                     background: touch.has-hover ? Theme.surface-raised : transparent;
+                    animate background { duration: Theme.fade; easing: ease-out; }
                     HorizontalLayout {
                         padding-left: 8px;
                         padding-right: 8px;
@@ -484,6 +491,7 @@ export component LibrarySidebar inherits Rectangle {
                         border-radius: Theme.radius;
                         background: index == root.playlist-selected ? Theme.selected
                             : entry-touch.has-hover ? Theme.surface-raised : transparent;
+                        animate background { duration: Theme.fade; easing: ease-out; }
                         opacity: playlist-list.dragging == index ? 0.5 : 1;
                         if root.playlist-renaming != index: HorizontalLayout {
                             padding-left: 8px;

@@ -16,7 +16,7 @@
 // All state lives in Rust; these files only lay it out and report clicks.
 
 import { ScrollView, Palette, LineEdit, CheckBox, ComboBox, Slider } from "std-widgets.slint";
-import { Theme, ThemeButton, IconButton, NavButton, Segments, ChevronButton, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
+import { Theme, ThemeButton, IconButton, NavButton, Segments, ChevronButton, ResizeHandle, Sidebars, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow, ReflowRow } from "library.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
@@ -27,7 +27,7 @@ import { MacrosView, Macros, MacroBlock, MacroEntry, PinnedMacros, HotkeyRow } f
 import { MacroIcon } from "symbols.slint";
 import { Commands, CommandRow } from "commands.slint";
 
-export { Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
+export { Sidebars, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
 
 // A project on Settings → Credits (ADR-0016): its heading on the first
 // under it (empty otherwise), what it is for, its license and home page.
@@ -71,6 +71,7 @@ component ChoiceRow inherits Rectangle {
     height: 34px;
     border-radius: 6px;
     background: root.chosen ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-width: root.chosen ? 1px : 0px;
     border-color: Theme.accent;
     Text {
@@ -89,10 +90,12 @@ component SidebarLink inherits Rectangle {
     height: 26px;
     border-radius: 6px;
     background: touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     Text {
         x: 22px;
         text: root.text;
         color: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate color { duration: Theme.fade; easing: ease-out; }
         vertical-alignment: center;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
@@ -115,6 +118,11 @@ export component AppWindow inherits Window {
 
     // ----- state set from Rust -----
     in property <string> window-title: "OpenPresenter";
+    // On macOS the top bar is the title bar too (ADR-0020): the room its
+    // three buttons take at the left (0 on other systems), and whether the
+    // pointer is over an empty part of the bar.
+    in property <length> window-buttons-width;
+    out property <bool> over-empty-bar: bar-space.has-hover;
     // The open playlist's name, for the top bar, and what is in it.
     in property <string> playlist-name;
     in property <string> presentation-summary;
@@ -731,12 +739,20 @@ export component AppWindow inherits Window {
         }
 
         VerticalLayout {
+            // Placed by hand, as the sidebars' widths follow the window's.
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
             // ----- top bar -----
             Rectangle {
                 height: 44px;
                 background: Theme.surface;
+                // Where the bar is empty it moves the window, as a title bar
+                // does (`src/macos.rs`).
+                bar-space := TouchArea { }
                 screens := HorizontalLayout {
-                    x: 8px;
+                    x: root.window-full-screen ? 8px : Math.max(8px, root.window-buttons-width);
                     y: 6px;
                     width: self.preferred-width;
                     height: 32px;
@@ -744,30 +760,36 @@ export component AppWindow inherits Window {
                     NavButton {
                         text: "Show";
                         icon: "M 3 4 L 21 4 L 21 16 L 3 16 Z M 8 20 L 16 20 M 12 16 L 12 20";
+                        highlight: "M 3 4 L 21 4 L 21 16 L 3 16 Z";
                         active: root.current-tab == 0;
                         clicked => { root.current-tab = 0; keys.focus(); }
                     }
                     NavButton {
                         text: "Edit";
                         icon: "M 4 20 L 5 15 L 16 4 L 20 8 L 9 19 Z M 13.5 6.5 L 17.5 10.5";
+                        highlight: "M 4 20 L 5 15 L 16 4 L 20 8 L 9 19 Z";
                         active: root.current-tab == 1;
                         clicked => { root.current-tab = 1; }
                     }
                     NavButton {
                         text: "Overlays";
                         icon: "M 12 3 L 21 8 L 12 13 L 3 8 Z M 3 12 L 12 17 L 21 12 M 3 16 L 12 21 L 21 16";
+                        highlight: "M 12 3 L 21 8 L 12 13 L 3 8 Z";
                         active: root.current-tab == 2;
                         clicked => { root.current-tab = 2; }
                     }
                     NavButton {
                         text: "Macros";
                         icon: "M 8 6 L 2 12 L 8 18 M 16 6 L 22 12 L 16 18 M 14 4 L 10 20";
+                        highlight: "M 13 3.7 L 15 4.2 L 11 20.3 L 9 19.8 Z";
+                        highlight-over: true;
                         active: root.current-tab == 4;
                         clicked => { root.current-tab = 4; }
                     }
                     NavButton {
                         text: "Settings";
                         icon: "M 18.7 10.1 L 21.9 10.3 L 21.9 13.7 L 18.7 13.9 L 18.1 15.4 L 20.2 17.8 L 17.8 20.2 L 15.4 18.1 L 13.9 18.7 L 13.7 21.9 L 10.3 21.9 L 10.1 18.7 L 8.6 18.1 L 6.2 20.2 L 3.8 17.8 L 5.9 15.4 L 5.3 13.9 L 2.1 13.7 L 2.1 10.3 L 5.3 10.1 L 5.9 8.6 L 3.8 6.2 L 6.2 3.8 L 8.6 5.9 L 10.1 5.3 L 10.3 2.1 L 13.7 2.1 L 13.9 5.3 L 15.4 5.9 L 17.8 3.8 L 20.2 6.2 L 18.1 8.6 Z M 9 12 A 3 3 0 1 1 15 12 A 3 3 0 1 1 9 12 Z";
+                        highlight: "M 18.7 10.1 L 21.9 10.3 L 21.9 13.7 L 18.7 13.9 L 18.1 15.4 L 20.2 17.8 L 17.8 20.2 L 15.4 18.1 L 13.9 18.7 L 13.7 21.9 L 10.3 21.9 L 10.1 18.7 L 8.6 18.1 L 6.2 20.2 L 3.8 17.8 L 5.9 15.4 L 5.3 13.9 L 2.1 13.7 L 2.1 10.3 L 5.3 10.1 L 5.9 8.6 L 3.8 6.2 L 6.2 3.8 L 8.6 5.9 L 10.1 5.3 L 10.3 2.1 L 13.7 2.1 L 13.9 5.3 L 15.4 5.9 L 17.8 3.8 L 20.2 6.2 L 18.1 8.6 Z M 9 12 A 3 3 0 1 1 15 12 A 3 3 0 1 1 9 12 Z";
                         active: root.current-tab == 3;
                         clicked => { root.current-tab = 3; }
                     }
@@ -841,8 +863,8 @@ export component AppWindow inherits Window {
             // ----- Show -----
             if root.current-tab == 0: HorizontalLayout {
                 padding: Theme.gap;
-                spacing: Theme.gap;
                 LibrarySidebar {
+                    open-width: Sidebars.fit(Sidebars.show-left, 270px, root.width);
                     open: root.library-open;
                     decks: root.library-decks;
                     filters: root.library-filters;
@@ -884,6 +906,13 @@ export component AppWindow inherits Window {
                     reflow-merge(row) => { root.reflow-merge(row); }
                     reflow-undo => { root.undo(); }
                     reflow-redo => { root.redo(); }
+                }
+                ResizeHandle {
+                    enabled: root.library-open;
+                    dragged(by) => {
+                        Sidebars.show-left = Sidebars.fit(Sidebars.fit(Sidebars.show-left, 270px, root.width) + by, 270px, root.width);
+                    }
+                    let-go => { Sidebars.changed(); }
                 }
                 Rectangle {
                 horizontal-stretch: 1;
@@ -1141,9 +1170,16 @@ export component AppWindow inherits Window {
                 }
                 }
 
+                ResizeHandle {
+                    dragged(by) => {
+                        Sidebars.show-right = Sidebars.fit(Sidebars.fit(Sidebars.show-right, 260px, root.width) - by, 260px, root.width);
+                    }
+                    let-go => { Sidebars.changed(); }
+                }
+
                 // right sidebar
                 Rectangle {
-                    width: 320px;
+                    width: Sidebars.fit(Sidebars.show-right, 260px, root.width);
                     background: Theme.surface;
                     border-radius: Theme.radius;
                     clip: true;
@@ -1171,7 +1207,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         Rectangle {
-                            height: (320px - 24px) / root.preview-aspect;
+                            height: (Sidebars.fit(Sidebars.show-right, 260px, root.width) - 24px) / root.preview-aspect;
                             background: black;
                             border-radius: Theme.radius;
                             border-width: 1px;
@@ -1190,7 +1226,6 @@ export component AppWindow inherits Window {
                             }
                         }
                         Segments {
-                            blue: true;
                             choices: ["Macros", "Props", "Timers"];
                             current: root.side-tab;
                             chosen(index) => { root.side-tab = index; keys.focus(); }
@@ -1317,6 +1352,7 @@ export component AppWindow inherits Window {
                                 link := Text {
                                     text: credit.name;
                                     color: link-area.has-hover ? Theme.accent.brighter(0.3) : Theme.accent;
+                                    animate color { duration: Theme.fade; easing: ease-out; }
                                     font-weight: 600;
                                     vertical-alignment: center;
                                     link-area := TouchArea {
@@ -2177,6 +2213,7 @@ export component AppWindow inherits Window {
                 border-radius: 6px;
                 background: root.add-dialog-choice == display.label ? Theme.accent-soft
                     : row-touch.has-hover ? Theme.surface-raised : transparent;
+                animate background { duration: Theme.fade; easing: ease-out; }
                 border-width: root.add-dialog-choice == display.label ? 1px : 0px;
                 border-color: Theme.accent;
                 VerticalLayout {

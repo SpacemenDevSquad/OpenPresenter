@@ -2,7 +2,7 @@
 
 The fonts that come with OpenPresenter. Both programs read them from this one folder, which ships next to them (ADR-0002). Every family is under the SIL Open Font License 1.1; each folder has that family's `OFL.txt`, which must ship with the app (installers included).
 
-All files come from [google/fonts](https://github.com/google/fonts) (`ofl/<family>/`). They were downloaded on 2026-11-22 and renamed to drop the `[wght]`-style suffixes. Most are **variable fonts**: one file holds every weight.
+All files come from [google/fonts](https://github.com/google/fonts) (`ofl/<family>/`). They were downloaded on 2026-11-22 (Inter on 2026-12-16) and renamed to drop the `[wght]`-style suffixes. Most are **variable fonts**: one file holds every weight.
 
 | Folder | Family | Files | Changed? |
 |---|---|---|---|
@@ -13,6 +13,7 @@ All files come from [google/fonts](https://github.com/google/fonts) (`ofl/<famil
 | `open-sans` | Open Sans | upright, italic | No |
 | `playfair-display` | Playfair Display | upright, italic | No (Reserved Font Name) |
 | `source-sans-3` | Source Sans 3 | upright, italic | No (Reserved Font Name "Source") |
+| `inter` | Inter | upright (it has an italic; left out to save space) | No |
 | `bitter` | Bitter | upright, italic | No (Reserved Font Name "Bitter Pro") |
 | `bebas-neue` | Bebas Neue | regular | No (single weight) |
 | `raleway` | Raleway | upright, italic | No (Reserved Font Name) |

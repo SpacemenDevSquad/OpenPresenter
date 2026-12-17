@@ -164,6 +164,7 @@ export component ColorField inherits HorizontalLayout {
         border-radius: 6px;
         border-width: swatch-touch.has-hover ? 2px : 1px;
         border-color: swatch-touch.has-hover ? Theme.accent : Theme.line;
+        animate border-color { duration: Theme.fade; easing: ease-out; }
         clip: true;
         Checkerboard { }
         Rectangle { background: root.color; }

@@ -31,6 +31,9 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Quit closes the output windows too | | | |
 | Unsaved playlist asks before quitting | | | |
 | Reopens the last playlist at the next start | | | |
+| *(macOS)* The window's three buttons stay centered in the top bar after resizing, renaming the playlist and leaving full screen | | – | – |
+| *(macOS)* The top bar's empty parts move the window; a double-click zooms it; every button in the bar still clicks | | – | – |
+| Sidebars resize by dragging, and keep their width at the next start | | | |
 | Starting it again while it runs brings the window forward (no second window) | | | |
 
 ## Displays and output

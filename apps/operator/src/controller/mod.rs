@@ -34,6 +34,7 @@ mod recent;
 mod reflow;
 mod saving;
 mod show_drops;
+mod sidebars;
 mod slides;
 mod sounds;
 mod themes;

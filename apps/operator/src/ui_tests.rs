@@ -2,7 +2,7 @@
 //! window, and a clock the test moves. For bugs that are in how the UI
 //! passes events on, which the controller's own tests can't see.
 
-use crate::ui::{AppWindow, Editor, EditorElement};
+use crate::ui::{AppWindow, Editor, EditorElement, Sidebars};
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, LogicalSize, Model, VecModel};
 use std::cell::RefCell;
@@ -204,4 +204,50 @@ fn the_top_bar_and_boxed_switches_change_what_is_shown() {
     }
     click_named(&ui, "Show");
     assert_eq!(ui.get_current_tab(), 0);
+}
+
+#[test]
+fn dragging_beside_a_sidebar_resizes_it_within_limits() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().expect("the UI loads");
+    ui.window().set_size(LogicalSize::new(1400.0, 900.0));
+    ui.set_library_open(true);
+    ui.show().expect("shows");
+    let saved = Rc::new(RefCell::new(0));
+    let count = saved.clone();
+    let sidebars = ui.global::<Sidebars>();
+    sidebars.on_changed(move || *count.borrow_mut() += 1);
+    let drag = |from: f32, to: f32| {
+        let at = |x| LogicalPosition::new(x, 500.0);
+        let button = PointerEventButton::Left;
+        let step = (to - from) / 10.0;
+        let mut events = vec![
+            WindowEvent::PointerMoved { position: at(from) },
+            WindowEvent::PointerPressed {
+                position: at(from),
+                button,
+            },
+        ];
+        events.extend((1..=10).map(|n| WindowEvent::PointerMoved {
+            position: at(from + step * n as f32),
+        }));
+        events.push(WindowEvent::PointerReleased {
+            position: at(to),
+            button,
+        });
+        for event in events {
+            ui.window().dispatch_event(event);
+            i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(10));
+        }
+    };
+    // The gap after the left sidebar (8 + 300), and before the right one.
+    drag(312.0, 362.0);
+    assert_eq!(sidebars.get_show_left(), 350.0);
+    drag(1068.0, 1028.0);
+    assert_eq!(sidebars.get_show_right(), 360.0);
+    assert_eq!(*saved.borrow(), 2);
+    drag(362.0, 20.0);
+    assert_eq!(sidebars.get_show_left(), 270.0, "the narrowest");
+    drag(282.0, 1000.0);
+    assert_eq!(sidebars.get_show_left(), 504.0, "36% of the window");
 }

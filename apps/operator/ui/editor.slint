@@ -17,7 +17,7 @@
 
 import { Commands } from "commands.slint";
 import { ScrollView, LineEdit, ComboBox, CheckBox, ListView, Slider } from "std-widgets.slint";
-import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, Segments } from "theme.slint";
+import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, Segments, ResizeHandle, Sidebars } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
@@ -557,6 +557,7 @@ component EyeButton inherits Rectangle {
     height: 22px;
     border-radius: 4px;
     background: touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     Path {
         width: 16px;
         height: 16px;
@@ -589,6 +590,7 @@ component ElementRow inherits Rectangle {
     callback eye-clicked();
     height: 28px;
     background: root.element.selected ? #8B5CF640 : touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-radius: 4px;
     HorizontalLayout {
         padding-left: 8px;
@@ -692,6 +694,7 @@ component LockButton inherits Rectangle {
     width: 20px;
     height: 20px;
     background: touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-radius: 6px;
     Path {
         width: 10px;
@@ -722,6 +725,7 @@ component VerticalAlignButton inherits Rectangle {
     height: 30px;
     border-radius: 6px;
     background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: root.active ? Theme.accent : Theme.line;
     Path {
@@ -750,6 +754,7 @@ component AlignButton inherits Rectangle {
     height: 30px;
     border-radius: 6px;
     background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: root.active ? Theme.accent : Theme.line;
     property <color> ink: root.active ? Theme.text : Theme.muted-text;
@@ -780,6 +785,7 @@ component LayerButton inherits Rectangle {
     height: 30px;
     border-radius: 6px;
     background: touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: Theme.line;
     Path {
@@ -792,6 +798,7 @@ component LayerButton inherits Rectangle {
             : root.kind == 2 ? "M 8 3 L 8 13 M 4 9 L 8 13 L 12 9"
             : "M 3 14 L 13 14 M 8 2 L 8 11 M 4 7 L 8 11 L 12 7";
         stroke: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate stroke { duration: Theme.fade; easing: ease-out; }
         stroke-width: 1.8px;
         fill: transparent;
     }
@@ -841,6 +848,7 @@ component WeightPicker inherits Rectangle {
     height: 32px;
     border-radius: 6px;
     background: touch.has-hover ? Theme.surface-raised : Theme.control;
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: Theme.line;
     HorizontalLayout {
@@ -892,6 +900,7 @@ component WeightPicker inherits Rectangle {
                 property <bool> available: Editor.weights-available[index];
                 background: index == Editor.weight-index ? Theme.accent-soft
                     : self.available && row-touch.has-hover ? Theme.surface.brighter(0.3) : transparent;
+                animate background { duration: Theme.fade; easing: ease-out; }
                 Text {
                     x: 8px;
                     text: name;
@@ -917,6 +926,7 @@ component FontPicker inherits Rectangle {
     height: 32px;
     border-radius: 6px;
     background: touch.has-hover ? Theme.surface-raised : Theme.control;
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: Theme.line;
     HorizontalLayout {
@@ -979,6 +989,7 @@ component FontPicker inherits Rectangle {
                     border-radius: 4px;
                     background: family == Editor.font-family ? Theme.accent-soft
                         : row-touch.has-hover ? Theme.surface.brighter(0.3) : transparent;
+                    animate background { duration: Theme.fade; easing: ease-out; }
                     Text {
                         x: 8px;
                         width: parent.width - 16px;
@@ -1046,6 +1057,7 @@ component DesignCard inherits VerticalLayout {
             border-radius: 5px;
             border-width: root.selected ? 3px : touch.has-hover ? 2px : 1px;
             border-color: root.selected || touch.has-hover ? Theme.accent-violet : Theme.line;
+            animate border-color { duration: Theme.fade; easing: ease-out; }
             clip: true;
             if root.design.has-thumbnail: Image {
                 x: 2px;
@@ -1162,16 +1174,20 @@ export component SlideEditor inherits Rectangle {
     init => { Editor.opened(root.overlays-mode); }
 
     HorizontalLayout {
+        // Placed by hand, as the sidebars' widths follow the window's.
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
         padding: Theme.gap;
-        spacing: Theme.gap;
         // ----- props, themes and screens (left, Overlays tab) -----
         if root.overlays-mode: OverlaysSidebar {
-            width: 220px;
+            width: Sidebars.fit(Sidebars.edit-left, 180px, root.width);
             refocus => { keys.focus(); }
         }
         // ----- slide list (left, Edit tab) -----
         if !root.overlays-mode: Rectangle {
-            width: 220px;
+            width: Sidebars.fit(Sidebars.edit-left, 180px, root.width);
             background: Theme.surface;
             border-radius: Theme.radius;
             clip: true;
@@ -1304,6 +1320,13 @@ export component SlideEditor inherits Rectangle {
                 }
             }
         }
+        ResizeHandle {
+            dragged(by) => {
+                Sidebars.edit-left = Sidebars.fit(Sidebars.fit(Sidebars.edit-left, 180px, root.width) + by, 180px, root.width);
+            }
+            let-go => { Sidebars.changed(); }
+        }
+
         // ----- the slide (center) -----
         keys := FocusScope {
             horizontal-stretch: 1;
@@ -1516,6 +1539,7 @@ export component SlideEditor inherits Rectangle {
                         border-width: element.selected ? 2px : 1px;
                         border-color: element.selected ? Theme.accent-violet
                             : touch.has-hover ? #FFFFFF70 : #FFFFFF30;
+                        animate border-color { duration: Theme.fade; easing: ease-out; }
 
                         touch := TouchArea {
                             enabled: Editor.typing != index && !element.hidden;
@@ -1911,9 +1935,16 @@ export component SlideEditor inherits Rectangle {
                 }
             }
         }
+        ResizeHandle {
+            dragged(by) => {
+                Sidebars.edit-right = Sidebars.fit(Sidebars.fit(Sidebars.edit-right, 280px, root.width) - by, 280px, root.width);
+            }
+            let-go => { Sidebars.changed(); }
+        }
+
         // ----- toolbar (right) -----
         Rectangle {
-            width: 300px;
+            width: Sidebars.fit(Sidebars.edit-right, 280px, root.width);
             background: Theme.surface;
             border-radius: Theme.radius;
             clip: true;

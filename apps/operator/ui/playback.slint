@@ -169,6 +169,7 @@ component Timebar inherits Rectangle {
         height: root.height;
         border-radius: 3px;
         background: start-touch.pressed || start-touch.has-hover ? Theme.accent-hover : Theme.accent;
+        animate background { duration: Theme.fade; easing: ease-out; }
         start-touch := TouchArea {
             mouse-cursor: ew-resize;
             moved => {
@@ -184,6 +185,7 @@ component Timebar inherits Rectangle {
         height: root.height;
         border-radius: 3px;
         background: end-touch.pressed || end-touch.has-hover ? Theme.accent-hover : Theme.accent-violet;
+        animate background { duration: Theme.fade; easing: ease-out; }
         end-touch := TouchArea {
             mouse-cursor: ew-resize;
             moved => {

@@ -31,6 +31,8 @@ mod instance;
 mod macos;
 mod opened_files;
 mod previews;
+#[cfg(target_os = "macos")]
+mod title_bar;
 mod ui_fonts;
 #[cfg(test)]
 mod ui_tests;
@@ -177,8 +179,13 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     // Before AppKit starts: "Enter Full Screen" lives in our Window menu,
     // not in View, and there are no window-tab items.
     #[cfg(target_os = "macos")]
-    macos::tidy_automatic_menu_items();
+    {
+        macos::tidy_automatic_menu_items();
+        title_bar::prepare().context("could not start the window system")?;
+    }
     let ui = AppWindow::new().context("could not create the window")?;
+    #[cfg(target_os = "macos")]
+    title_bar::make_room(&ui);
     // Before anything is drawn (ADR-0002).
     ui_fonts::register_window_font();
     // Files opened from the system (ADR-0019): from Finder (macOS), from
@@ -423,6 +430,8 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
             let _ = slint::quit_event_loop();
         }
     });
+    ui.global::<ui::Sidebars>()
+        .on_changed(|| with_controller(|c| c.sidebars_changed()));
     drops::watch(&ui);
     ui.window().on_close_requested(|| {
         let mut quit = false;

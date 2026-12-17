@@ -1,6 +1,7 @@
 //! Files dragged onto the window from Finder, Explorer or a file manager
 //! (ADR-0006). The same winit hook passes key events to
-//! [`crate::hotkeys`] (ADR-0015).
+//! [`crate::hotkeys`] (ADR-0015), and on macOS the top bar's to
+//! `title_bar` (ADR-0020).
 //!
 //! Slint has no event for files dropped from outside the app, so this reads
 //! winit's `DroppedFile` through Slint's winit hook (its `unstable-winit-030`
@@ -57,6 +58,12 @@ pub fn watch(ui: &crate::AppWindow) {
     // hotkeys first (ADR-0015).
     ui.window().on_winit_window_event(|window, event| {
         if let EventResult::PreventDefault = crate::hotkeys::window_event(event) {
+            return EventResult::PreventDefault;
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(ui) = UI.with(|ui| ui.borrow().as_ref().and_then(slint::Weak::upgrade))
+            && let EventResult::PreventDefault = crate::title_bar::window_event(&ui, window, event)
+        {
             return EventResult::PreventDefault;
         }
         match event {

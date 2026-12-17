@@ -24,15 +24,19 @@ export global Theme {
     // A faint version, for something switched on.
     out property <color> accent-soft: #3B6BFF40;
     out property <color> accent-violet: #8B5CF6;
+    // The logo's colors, for the chosen screen's icon.
+    out property <brush> logo: @linear-gradient(135deg, #3B6BFF 0%, #8B5CF6 70%);
     // Something is fine and working (the output showing on a display).
     out property <color> ok: #22C55E;
     out property <color> live: #E5484D;
     // The same font on every system; it comes with the app (ADR-0002).
-    out property <string> font: "Source Sans 3";
-    out property <length> font-size: 14px;
+    out property <string> font: "Inter";
+    out property <length> font-size: 13px;
     // Panels: their corners, and the gaps between them.
     out property <length> radius: 4px;
     out property <length> gap: 8px;
+    // How long a color takes to change under the pointer.
+    out property <duration> fade: 350ms;
 }
 
 // A button. `primary` fills it with blue; `danger` makes it
@@ -50,6 +54,7 @@ export component ThemeButton inherits Rectangle {
         : root.danger ? (touch.has-hover ? Theme.live.brighter(0.15) : Theme.live)
         : root.primary ? (touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent)
         : (touch.has-hover ? Theme.surface-raised : Theme.control);
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-width: root.primary || root.danger ? 0px : 1px;
     border-color: Theme.line;
     label := Text {
@@ -87,6 +92,7 @@ export component IconButton inherits Rectangle {
     height: 26px;
     border-radius: Theme.radius;
     background: touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     // These three are drawn: the font's own are tiny.
     property <string> drawn: root.icon == "+" ? "M 12 5 L 12 19 M 5 12 L 19 12"
         : root.icon == "‹" ? "M 15 5 L 8 12 L 15 19"
@@ -99,10 +105,12 @@ export component IconButton inherits Rectangle {
         stroke-width: 1.8px;
         commands: root.drawn;
         tint: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate tint { duration: Theme.fade; easing: ease-out; }
     }
     if root.drawn == "": Text {
         text: root.icon;
         color: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate color { duration: Theme.fade; easing: ease-out; }
         font-size: 15px;
         font-weight: 600;
     }
@@ -125,6 +133,7 @@ export component ToggleButton inherits Rectangle {
     height: 30px;
     border-radius: Theme.radius;
     background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: root.active ? Theme.accent : Theme.line;
     label := Text {
@@ -150,6 +159,10 @@ export component NavButton inherits Rectangle {
     in property <string> text;
     // The icon's path, in a 24-unit square.
     in property <string> icon;
+    // The part of the icon that fills with the logo's colors while this is
+    // the open screen; drawn over the icon's lines with `highlight-over`.
+    in property <string> highlight;
+    in property <bool> highlight-over;
     in property <bool> active;
     callback clicked();
     accessible-role: button;
@@ -160,29 +173,46 @@ export component NavButton inherits Rectangle {
     border-radius: Theme.radius;
     background: root.active ? Theme.surface-raised
         : touch.has-hover ? Theme.control : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     LineIcon {
         x: 12px;
         y: (parent.height - self.height) / 2;
         commands: root.icon;
         tint: label.color;
     }
+    Path {
+        x: 12px;
+        y: (parent.height - self.height) / 2;
+        z: root.highlight-over ? 1 : -1;
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill-rule: evenodd;
+        commands: root.highlight;
+        fill: Theme.logo;
+        stroke-width: 0;
+        opacity: root.active ? 1 : 0;
+        animate opacity { duration: Theme.fade; easing: ease-out; }
+    }
     label := Text {
         x: 37px;
         height: parent.height;
         text: root.text;
         color: root.active || touch.has-hover ? Theme.text : Theme.muted-text.brighter(0.15);
+        animate color { duration: Theme.fade; easing: ease-out; }
         font-weight: 500;
         vertical-alignment: center;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
 }
 
-// A boxed row of choices sharing the width, one of them filled: gray, or
-// blue with `blue`.
+// A boxed row of choices sharing the width, one of them filled.
 export component Segments inherits Rectangle {
     in property <[string]> choices;
     in property <int> current;
-    in property <bool> blue;
+    // An icon's path for each choice, in a 24-unit square (or none).
+    in property <[string]> icons;
     callback chosen(int);
     height: 32px;
     horizontal-stretch: 1;
@@ -201,8 +231,9 @@ export component Segments inherits Rectangle {
             accessible-label: choice;
             accessible-action-default => { root.chosen(index); }
             border-radius: Theme.radius;
-            background: index == root.current ? (root.blue ? Theme.accent : Theme.selected)
+            background: index == root.current ? Theme.selected
                 : touch.has-hover ? Theme.surface-raised : transparent;
+            animate background { duration: Theme.fade; easing: ease-out; }
             // Between two choices that aren't filled.
             if index > 0 && index != root.current && index != root.current + 1: Rectangle {
                 x: 0;
@@ -210,10 +241,26 @@ export component Segments inherits Rectangle {
                 height: parent.height - 12px;
                 background: Theme.line;
             }
-            Text {
-                text: choice;
-                color: index == root.current || touch.has-hover ? Theme.text : Theme.muted-text;
-                font-weight: index == root.current ? 600 : 400;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 5px;
+                if root.icons.length > index: VerticalLayout {
+                    alignment: center;
+                    LineIcon {
+                        width: 14px;
+                        height: 14px;
+                        commands: root.icons[index];
+                        tint: name.color;
+                    }
+                }
+                name := Text {
+                    text: choice;
+                    font-size: root.icons.length > 0 ? 12px : Theme.font-size;
+                    color: index == root.current || touch.has-hover ? Theme.text : Theme.muted-text;
+                    animate color { duration: Theme.fade; easing: ease-out; }
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
             }
             touch := TouchArea { clicked => { root.chosen(index); } }
         }
@@ -234,14 +281,59 @@ export component ChevronButton inherits Rectangle {
     height: 28px;
     border-radius: Theme.radius;
     background: touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     LineIcon {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         commands: root.right ? "M 9 5 L 16 12 L 9 19" : "M 15 5 L 8 12 L 15 19";
         stroke-width: 2px;
         tint: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate tint { duration: Theme.fade; easing: ease-out; }
     }
     touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The gap beside a sidebar: drag it to make the sidebar wider or narrower.
+export component ResizeHandle inherits TouchArea {
+    // Moved this far (right is positive). The handle moves along with the
+    // sidebar, so the next move starts from its new place.
+    callback dragged(length);
+    callback let-go();
+    width: Theme.gap;
+    mouse-cursor: ew-resize;
+    moved => {
+        if (self.pressed) {
+            root.dragged(self.mouse-x - self.pressed-x);
+        }
+    }
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+            root.let-go();
+        }
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        width: 2px;
+        border-radius: 1px;
+        background: root.pressed || root.has-hover ? Theme.accent-violet : transparent;
+        animate background { duration: Theme.fade; easing: ease-out; }
+    }
+}
+
+// How wide the sidebars are (ADR-0020). The Edit and Overlays screens share
+// theirs. Read and saved from Rust.
+export global Sidebars {
+    in-out property <length> show-left: 300px;
+    in-out property <length> show-right: 320px;
+    in-out property <length> edit-left: 220px;
+    in-out property <length> edit-right: 300px;
+    // Let go after dragging one.
+    callback changed();
+    // A width kept usable: not below `least`, nor over about a third of the
+    // window.
+    public pure function fit(wanted: length, least: length, window: length) -> length {
+        return Math.max(least, Math.min(wanted, window * 0.36));
+    }
 }
 
 // An entry in a sidebar list of categories (Settings).
@@ -252,6 +344,7 @@ export component SidebarEntry inherits Rectangle {
     height: 32px;
     border-radius: Theme.radius;
     background: root.active ? Theme.selected : touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     Text {
         x: 10px;
         text: root.text;

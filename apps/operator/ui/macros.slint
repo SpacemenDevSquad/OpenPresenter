@@ -1081,6 +1081,7 @@ component ZoomButton inherits Rectangle {
     height: 36px;
     border-radius: 18px;
     background: touch.has-hover ? Theme.surface-raised.with-alpha(0.95) : Theme.surface.with-alpha(0.85);
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-width: 1px;
     border-color: Theme.line;
     Path {
@@ -1091,6 +1092,7 @@ component ZoomButton inherits Rectangle {
         viewbox-width: 18;
         viewbox-height: 18;
         stroke: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate stroke { duration: Theme.fade; easing: ease-out; }
         stroke-width: 1.8px;
         fill: transparent;
         // A magnifier with + or −; a target (a ring with a dot and ticks).
@@ -1122,6 +1124,7 @@ component MacroRow inherits Rectangle {
     height: 34px;
     border-radius: 6px;
     background: root.active ? Theme.selected : touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     ContextMenuArea {
         Menu {
             MenuItem {
@@ -1219,6 +1222,7 @@ component SymbolChoice inherits Rectangle {
     height: 40px;
     border-radius: 8px;
     background: root.chosen ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     border-width: root.chosen ? 0px : 1px;
     border-color: Theme.line;
     MacroIcon {
@@ -1238,6 +1242,7 @@ component CategoryButton inherits Rectangle {
     callback clicked();
     height: 52px;
     background: touch.has-hover ? #FFFFFF10 : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
     VerticalLayout {
         alignment: center;
         spacing: 4px;
@@ -2019,6 +2024,7 @@ export component PinnedMacros inherits Rectangle {
             background: entry.running ? Theme.accent-violet
                 : tile-touch.pressed ? Theme.accent-soft
                 : tile-touch.has-hover ? Theme.surface-raised : Theme.control;
+            animate background { duration: Theme.fade; easing: ease-out; }
             border-width: 1px;
             border-color: entry.running ? Theme.accent-violet.brighter(0.4) : Theme.line;
             MacroIcon {
@@ -2059,6 +2065,7 @@ export component PinnedMacros inherits Rectangle {
             background: entry.running ? Theme.accent-violet
                 : row-touch.pressed ? Theme.accent-soft
                 : row-touch.has-hover ? Theme.surface-raised : transparent;
+            animate background { duration: Theme.fade; easing: ease-out; }
             MacroIcon {
                 x: 8px;
                 y: (parent.height - self.height) / 2;
