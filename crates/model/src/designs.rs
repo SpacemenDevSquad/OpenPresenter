@@ -1,0 +1,228 @@
+//! Themes, props and screens.
+
+use crate::elements::element::Element;
+use crate::elements::live_input::LiveKind;
+use crate::frame::SlideSize;
+use crate::slides::slide::Slide;
+use crate::text::text_box::TextSource;
+use serde::{Deserialize, Serialize};
+
+/// A one-slide design made in the Overlays tab and kept in the library
+/// database: a [`Prop`] or a [`Theme`].
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Design {
+    /// The design's name, shown in its list.
+    pub name: String,
+    /// The size the design is made at.
+    pub slide_size: SlideSize,
+    /// The design itself.
+    pub slide: Slide,
+    /// On a screen (ADR-0010): the live slide isn't shown on displays
+    /// using it, only the screen's own elements (on black), such as the
+    /// lyrics alone for a band's confidence monitor. Only the kinds of the
+    /// slide's elements in [`hidden_kinds`](Self::hidden_kinds) are left
+    /// out (ADR-0010).
+    #[serde(default)]
+    pub hide_slide: bool,
+    /// On a screen with [`hide_slide`](Self::hide_slide): which kinds of
+    /// the live slide's elements are left out (all, unless changed).
+    #[serde(default)]
+    pub hidden_kinds: HiddenKinds,
+    /// On a screen (ADR-0010): displays using it fade this long (in
+    /// milliseconds) instead of the deck's fade time. `None`: the deck's.
+    /// On a prop (ADR-0014): how long it takes to fade on and off a
+    /// display. `None`: [`PROP_FADE_MS`].
+    #[serde(default)]
+    pub fade_ms: Option<u32>,
+}
+
+/// How long a prop takes to fade on and off a display unless it says
+/// otherwise (ADR-0014), in milliseconds.
+pub const PROP_FADE_MS: u32 = 500;
+
+/// Which kinds of the live slide's elements a screen with Hide slide
+/// content leaves out (ADR-0010). Sounds aren't drawn anyway.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct HiddenKinds {
+    /// Text boxes.
+    pub text: bool,
+    /// Rectangles, circles, triangles, stars and hearts.
+    pub shapes: bool,
+    /// Pictures.
+    pub images: bool,
+    /// Videos.
+    pub videos: bool,
+}
+
+impl Default for HiddenKinds {
+    /// Everything left out, as Hide slide content did before.
+    fn default() -> Self {
+        Self::ALL
+    }
+}
+
+impl HiddenKinds {
+    /// Every kind left out.
+    pub const ALL: Self = Self {
+        text: true,
+        shapes: true,
+        images: true,
+        videos: true,
+    };
+
+    /// Whether `element` is left out.
+    pub fn hides(&self, element: &Element) -> bool {
+        match element {
+            Element::Text(_) => self.text,
+            Element::Rectangle(_) | Element::Ellipse(_) | Element::Shape(_) => self.shapes,
+            Element::Image(_) => self.images,
+            Element::Video(_) => self.videos,
+            Element::LiveInput(live) => live.kind != LiveKind::Audio && self.videos,
+            Element::Audio(_) => false,
+        }
+    }
+
+    /// As a number for storing: one bit each for text, shapes, images and
+    /// videos.
+    pub fn bits(&self) -> u8 {
+        u8::from(self.text)
+            | u8::from(self.shapes) << 1
+            | u8::from(self.images) << 2
+            | u8::from(self.videos) << 3
+    }
+
+    /// From [`HiddenKinds::bits`].
+    pub fn from_bits(bits: u8) -> Self {
+        Self {
+            text: bits & 1 != 0,
+            shapes: bits & 2 != 0,
+            images: bits & 4 != 0,
+            videos: bits & 8 != 0,
+        }
+    }
+}
+
+impl Design {
+    /// The text box imported text goes into, and how many lines it holds
+    /// (ADR-0010). `None` if no box is set to receive it.
+    pub fn import_box(&self) -> Option<(usize, u32)> {
+        self.slide
+            .elements
+            .iter()
+            .enumerate()
+            .find_map(|(index, element)| match element {
+                Element::Text(text_box) => Some((index, text_box.import_lines?)),
+                _ => None,
+            })
+    }
+
+    /// A copy of the design's slide with `text` in its import box, styled
+    /// as that box is (ADR-0010). `None` if it has no import box.
+    pub fn slide_with_text(&self, text: &str) -> Option<Slide> {
+        let (index, _) = self.import_box()?;
+        let mut slide = self.slide.clone();
+        if let Some(Element::Text(text_box)) = slide.elements.get_mut(index) {
+            text_box.text = text.to_string();
+            // The box's own style applies to all of the new text.
+            text_box.spans.clear();
+            text_box.import_lines = None;
+        }
+        Some(slide)
+    }
+
+    /// `slide` in this theme's look, for a deck of `size` (ADR-0010): a copy of the theme, scaled to `size` if its shape
+    /// differs, with the slide's text in the import box. The slide's label
+    /// and whether it is disabled are kept; its other elements are not.
+    /// `None` if the theme has no import box.
+    pub fn applied_to(&self, slide: &Slide, size: SlideSize) -> Option<Slide> {
+        let mut themed = self.slide_with_text(&slide.text())?;
+        if self.slide_size != size {
+            themed = themed.scaled(self.slide_size, size);
+        }
+        themed.label = slide.label.clone();
+        themed.disabled = slide.disabled;
+        Some(themed)
+    }
+}
+
+/// A prop (ADR-0010): a ready-made overlay, such as a logo or a lower
+/// third, shown over whatever is on screen.
+pub type Prop = Design;
+
+/// A screen (ADR-0010): a look for what a display shows, chosen per
+/// display in Settings → Displays. For now a design like a prop; what it
+/// does to the output comes later.
+pub type Screen = Design;
+
+/// A theme (ADR-0010): how imported songs and PowerPoints will look. For
+/// now a design like a prop; what imports take from it comes later.
+pub type Theme = Design;
+
+impl Design {
+    /// A new, empty design named `name`, 16:9.
+    pub fn new(name: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            slide_size: SlideSize::default(),
+            slide: Slide::default(),
+            hide_slide: false,
+            hidden_kinds: HiddenKinds::default(),
+            fade_ms: None,
+        }
+    }
+
+    /// What a display using this screen shows while slide `index` of
+    /// `slides` is live, for slides of `size` (ADR-0010): the live slide
+    /// (with [`hide_slide`](Self::hide_slide), without the kinds of
+    /// elements it hides), with the screen's
+    /// elements on top, scaled to `size`. A text box with a
+    /// [`TextSource`] shows that slide's text in its own style (empty if
+    /// there is no such slide).
+    pub fn screen_view(&self, slides: &[Slide], index: usize, size: SlideSize) -> Slide {
+        let mut view = match slides.get(index) {
+            Some(live) if self.hide_slide => {
+                let mut kept = live.clone();
+                kept.elements
+                    .retain(|element| !self.hidden_kinds.hides(element));
+                kept
+            }
+            Some(live) => live.clone(),
+            None => Slide::default(),
+        };
+        let screen = if self.slide_size == size {
+            self.slide.clone()
+        } else {
+            self.slide.scaled(self.slide_size, size)
+        };
+        for mut element in screen.elements {
+            if let Element::Text(text_box) = &mut element
+                && let Some(source) = text_box.text_source
+            {
+                text_box.text = source_text(slides, index, source);
+                text_box.spans.clear();
+                text_box.text_source = None;
+            }
+            view.elements.push(element);
+        }
+        view
+    }
+}
+
+/// All the text of the slide `source` names, relative to slide `index`.
+/// Previous and next skip disabled slides, as the show does.
+fn source_text(slides: &[Slide], index: usize, source: TextSource) -> String {
+    let enabled = |position: &usize| slides.get(*position).is_some_and(|slide| !slide.disabled);
+    let found = match source {
+        TextSource::CurrentSlide => Some(index),
+        TextSource::PreviousSlide => (0..index).rev().find(enabled),
+        TextSource::NextSlide => (index + 1..slides.len()).find(enabled),
+    };
+    found
+        .and_then(|position| slides.get(position))
+        .map(Slide::text)
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/designs.rs"]
+mod tests;
