@@ -1,65 +1,73 @@
-// + Add Element, and its menu: content (used most) first, then shapes, each
-// under its name (an item that can't be chosen).
+// + Add Element, and its pop-out: content (used most) first, then shapes. A
+// click on one adds it; a click beside the pop-out closes it.
 
 import { ThemeButton } from "../../controls/buttons.slint";
+import { DropDownCard } from "../../controls/drop_down.slint";
+import { Theme } from "../../theme/theme.slint";
 import { Editor } from "../state.slint";
+import { ElementIcon } from "element_icon.slint";
 
-export component AddElementButton inherits ContextMenuArea {
-    enabled: Editor.current-slide >= 0;
-    Menu {
-        MenuItem {
-            title: "Content";
-            enabled: false;
-        }
-        MenuItem {
-            title: "Text Box";
-            activated => { Editor.add-element(0); }
-        }
-        MenuItem {
-            title: "Image";
-            activated => { Editor.add-element(2); }
-        }
-        MenuItem {
-            title: "Video";
-            activated => { Editor.add-element(4); }
-        }
-        MenuItem {
-            title: "Audio";
-            activated => { Editor.add-element(5); }
-        }
-        MenuItem {
-            title: "Live Input";
-            activated => { Editor.add-element(9); }
-        }
-        MenuSeparator { }
-        MenuItem {
-            title: "Shapes";
-            enabled: false;
-        }
-        MenuItem {
-            title: "Rectangle";
-            activated => { Editor.add-element(1); }
-        }
-        MenuItem {
-            title: "Circle";
-            activated => { Editor.add-element(3); }
-        }
-        MenuItem {
-            title: "Triangle";
-            activated => { Editor.add-element(6); }
-        }
-        MenuItem {
-            title: "Star";
-            activated => { Editor.add-element(7); }
-        }
-        MenuItem {
-            title: "Heart";
-            activated => { Editor.add-element(8); }
-        }
-        MenuItem {
-            title: "Line";
-            activated => { Editor.add-element(12); }
-        }
+// What can be added: its name, and its number for `add-element` and its
+// symbol.
+struct Addable {
+    name: string,
+    kind: int,
+}
+
+component Heading inherits Text {
+    height: 24px;
+    x: 10px;
+    color: Theme.muted-text;
+    font-size: 11px;
+    font-weight: 600;
+    vertical-alignment: center;
+}
+
+component AddRow inherits Rectangle {
+    in property <Addable> addable;
+    callback clicked();
+    height: 28px;
+    border-radius: 4px;
+    background: touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.addable.name;
+    accessible-action-default => { root.clicked(); }
+    ElementIcon {
+        x: 10px;
+        y: (parent.height - self.height) / 2;
+        kind: root.addable.kind;
+        tint: Theme.text;
+    }
+    Text {
+        x: 34px;
+        height: parent.height;
+        text: root.addable.name;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component AddElementButton inherits Rectangle {
+    property <[Addable]> content: [
+        { name: "Text Box", kind: 0 },
+        { name: "Image", kind: 2 },
+        { name: "Video", kind: 4 },
+        { name: "Audio", kind: 5 },
+        { name: "Live Input", kind: 9 },
+    ];
+    property <[Addable]> shapes: [
+        { name: "Rectangle", kind: 1 },
+        { name: "Circle", kind: 3 },
+        { name: "Triangle", kind: 6 },
+        { name: "Star", kind: 7 },
+        { name: "Heart", kind: 8 },
+        { name: "Line", kind: 12 },
+    ];
+    function add(kind: int) {
+        popup.close();
+        Editor.add-element(kind);
     }
     ThemeButton {
         width: parent.width;
@@ -67,6 +75,44 @@ export component AddElementButton inherits ContextMenuArea {
         text: "+ Add Element";
         primary: true;
         enabled: Editor.current-slide >= 0;
-        clicked => { root.show({ x: 0px, y: self.height + 2px }); }
+        clicked => { popup.show(); }
+    }
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 4px;
+        width: root.width;
+        height: list.preferred-height;
+        close-policy: close-on-click-outside;
+        forward-focus: keys;
+        keys := FocusScope {
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    popup.close();
+                    return accept;
+                }
+                return reject;
+            }
+            DropDownCard { }
+            list := VerticalLayout {
+                padding: 6px;
+                Heading { text: "CONTENT"; }
+                for addable in root.content: AddRow {
+                    addable: addable;
+                    clicked => { root.add(addable.kind); }
+                }
+                Rectangle {
+                    height: 13px;
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.line;
+                    }
+                }
+                Heading { text: "SHAPES"; }
+                for addable in root.shapes: AddRow {
+                    addable: addable;
+                    clicked => { root.add(addable.kind); }
+                }
+            }
+        }
     }
 }

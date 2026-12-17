@@ -2,6 +2,7 @@
 //! window, and a clock the test moves. For bugs that are in how the UI
 //! passes events on, which the controller's own tests can't see.
 
+mod add_element;
 mod canvas;
 mod controls;
 mod gradients;

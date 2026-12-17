@@ -418,7 +418,8 @@ The settings at the right of the editor.
 | [`ui/editor/toolbar/slide_tab.slint`](ui/editor/toolbar/slide_tab.slint) | The Slide tab: only the sections that fit what is selected. |
 | [`ui/editor/toolbar/sections.slint`](ui/editor/toolbar/sections.slint) | The frame and rows every section is made of. |
 | [`ui/editor/toolbar/buttons.slint`](ui/editor/toolbar/buttons.slint) | Small picture buttons for alignment, layers and locking. |
-| [`ui/editor/toolbar/add_element.slint`](ui/editor/toolbar/add_element.slint) | The Add Element button and its menu. |
+| [`ui/editor/toolbar/add_element.slint`](ui/editor/toolbar/add_element.slint) | The Add Element button and its pop-out. |
+| [`ui/editor/toolbar/element_icon.slint`](ui/editor/toolbar/element_icon.slint) | The symbols of the elements. |
 | [`ui/editor/toolbar/element_list.slint`](ui/editor/toolbar/element_list.slint) | The list of elements, front first. |
 | [`ui/editor/toolbar/slide_label.slint`](ui/editor/toolbar/slide_label.slint) | The slide's section label. |
 | [`ui/editor/toolbar/text.slint`](ui/editor/toolbar/text.slint) | The settings of a text box. |

@@ -108,7 +108,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | PowerPoint (`.pptx`, `.ppt`) import: each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice (chosen in Settings → Deck), and the file becomes a library deck (ADR-0008) |
 | ✅ | Lines: width, color, solid, dashed or dotted, and arrowheads; a click on the line adds a point to drag, which curves it (ADR-0005, ADR-0006) |
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together |
-| ✅ | Triangles, stars and hearts, with a fill and an outline like circles; the + Add Element menu names its groups, Content and Shapes (ADR-0005) |
+| ✅ | Triangles, stars and hearts, with a fill and an outline like circles; the + Add Element pop-out shows each element with its symbol, under Content and Shapes (ADR-0005) |
 | ✅ | The slide's element list in the editor: every element front first, click to select (⌘/Shift-click for several), drag to move in front or behind (ADR-0006) |
 | ✅ | Hide an element with the eye in the element list: drawn on no display or preview, never played, can't be selected or moved (ADR-0005) |
 | ✅ | Rotate elements (all but sounds): a turn handle (Shift steps by 15°, snaps to right angles) and an Angle field; shown turned on screen, videos included (ADR-0005) |
