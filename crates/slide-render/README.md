@@ -16,7 +16,7 @@ Draws a slide as an image. Each slide is drawn once, and the image is then shown
 | [`src/text/carets.rs`](src/text/carets.rs) | Where the caret and the selection are in a text box, for typing in the editor. |
 | [`src/text/families.rs`](src/text/families.rs) | Lists the fonts on the computer, and picks the nearest weight. |
 | [`src/text/label.rs`](src/text/label.rs) | Draws a line of text on its own, for labels. |
-| [`src/shapes/paths.rs`](src/shapes/paths.rs) | The outlines of rectangles, ellipses, triangles, stars and hearts. |
+| [`src/shapes/paths.rs`](src/shapes/paths.rs) | The paths of rectangles, ellipses, triangles, stars and hearts, and the colors and gradients that fill them. |
 | [`src/shapes/outline.rs`](src/shapes/outline.rs) | Draws solid, dashed and dotted outlines. |
 | [`src/placeholders/video.rs`](src/placeholders/video.rs) | What stands in for a video where it can't play. |
 | [`src/placeholders/live_input.rs`](src/placeholders/live_input.rs) | What stands in for a camera, display or sound input. |

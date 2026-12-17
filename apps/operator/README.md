@@ -27,6 +27,7 @@ Connects the window to the controller: each file takes the clicks and typing of 
 | [`src/callbacks/playlist.rs`](src/callbacks/playlist.rs) | The sidebar's Playlist and Reflow tabs. |
 | [`src/callbacks/library.rs`](src/callbacks/library.rs) | The sidebar's Library tab, and Settings → Library. |
 | [`src/callbacks/editor.rs`](src/callbacks/editor.rs) | The slide editor on the Edit and Overlays tabs. |
+| [`src/callbacks/looks.rs`](src/callbacks/looks.rs) | Gradients, in the editor's color pop-out. |
 | [`src/callbacks/overlays.rs`](src/callbacks/overlays.rs) | The props in the quick menu. |
 | [`src/callbacks/macros.rs`](src/callbacks/macros.rs) | The Macros tab, and the macros' hotkeys. |
 | [`src/callbacks/displays.rs`](src/callbacks/displays.rs) | Settings → Displays, and its dialogs. |
@@ -101,7 +102,8 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/crop.rs`](src/controller/editor/crop.rs) | Crops pictures, videos and live pictures. |
 | [`src/controller/editor/layers.rs`](src/controller/editor/layers.rs) | The list of elements, and which is in front. |
 | [`src/controller/editor/colors.rs`](src/controller/editor/colors.rs) | Changes the colors of elements. |
-| [`src/controller/editor/outline.rs`](src/controller/editor/outline.rs) | Changes outlines and rounded corners. |
+| [`src/controller/editor/gradients.rs`](src/controller/editor/gradients.rs) | Turns a color into a gradient, and sets its second color and angle. |
+| [`src/controller/editor/outline.rs`](src/controller/editor/outline.rs) | Changes outlines and rounded corners, and shows them in the toolbar. |
 | [`src/controller/editor/fonts.rs`](src/controller/editor/fonts.rs) | Lists and changes fonts and weights. |
 | [`src/controller/editor/font_size.rs`](src/controller/editor/font_size.rs) | Changes the size of text, and works out Autosize. |
 | [`src/controller/editor/text_style.rs`](src/controller/editor/text_style.rs) | Changes how text looks: bold, italic, alignment and so on. |
@@ -383,6 +385,7 @@ The slide editor, on the Edit and Overlays tabs.
 |---|---|
 | [`ui/editor/slide_editor.slint`](ui/editor/slide_editor.slint) | The whole editor: the list, the slide and the toolbar. |
 | [`ui/editor/state.slint`](ui/editor/state.slint) | What the editor shows, and what is done in it. |
+| [`ui/editor/looks.slint`](ui/editor/looks.slint) | What the toolbar shows about gradients, and what is done to them. |
 | [`ui/editor/types.slint`](ui/editor/types.slint) | What the editor is told about a slide and its elements. |
 | [`ui/editor/slide_list.slint`](ui/editor/slide_list.slint) | The slides at the left of the Edit tab. |
 | [`ui/editor/overlays_sidebar.slint`](ui/editor/overlays_sidebar.slint) | The props, themes and screens at the left of the Overlays tab. |

@@ -82,6 +82,10 @@ fn styled_slide(size: SlideSize) -> Slide {
             rotation: 0,
         },
         fill: Color::rgba(0x3B, 0x6B, 0xFF, 0x80),
+        gradient: Some(model::Gradient {
+            end: Color::rgba(0x8B, 0x5C, 0xF6, 0x40),
+            angle: 45,
+        }),
         stroke_width: 6,
         stroke_style: StrokeStyle::Dashed,
         stroke_color: Color::WHITE,
@@ -118,6 +122,7 @@ fn styled_slide(size: SlideSize) -> Slide {
             vertical_alignment: model::VerticalAlignment::Bottom,
         },
         fill: Color::rgba(0, 0, 0, 0x80),
+        gradient: None,
         stroke_width: 3,
         stroke_style: StrokeStyle::Dotted,
         stroke_color: Color::WHITE,

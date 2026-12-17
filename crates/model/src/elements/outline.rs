@@ -10,6 +10,7 @@ impl Element {
         match self {
             Self::Text(text_box) => Outline {
                 fill: text_box.fill,
+                gradient: text_box.gradient,
                 stroke_width: text_box.stroke_width,
                 stroke_style: text_box.stroke_style,
                 stroke_color: text_box.stroke_color,
@@ -17,6 +18,7 @@ impl Element {
             },
             Self::Rectangle(rectangle) => Outline {
                 fill: rectangle.fill,
+                gradient: rectangle.gradient,
                 stroke_width: rectangle.stroke_width,
                 stroke_style: rectangle.stroke_style,
                 stroke_color: rectangle.stroke_color,
@@ -24,6 +26,7 @@ impl Element {
             },
             Self::Image(image) => Outline {
                 fill: image.fill,
+                gradient: None,
                 stroke_width: image.stroke_width,
                 stroke_style: image.stroke_style,
                 stroke_color: image.stroke_color,
@@ -33,6 +36,7 @@ impl Element {
             // and only in the operator.
             Self::Audio(_) => Outline {
                 fill: Color::transparent(),
+                gradient: None,
                 stroke_width: 0,
                 stroke_style: StrokeStyle::Solid,
                 stroke_color: Color::WHITE,
@@ -40,6 +44,7 @@ impl Element {
             },
             Self::Video(video) => Outline {
                 fill: video.fill,
+                gradient: None,
                 stroke_width: video.stroke_width,
                 stroke_style: video.stroke_style,
                 stroke_color: video.stroke_color,
@@ -47,6 +52,7 @@ impl Element {
             },
             Self::LiveInput(live) => Outline {
                 fill: live.fill,
+                gradient: None,
                 stroke_width: live.stroke_width,
                 stroke_style: live.stroke_style,
                 stroke_color: live.stroke_color,
@@ -54,6 +60,7 @@ impl Element {
             },
             Self::Ellipse(ellipse) => Outline {
                 fill: ellipse.fill,
+                gradient: ellipse.gradient,
                 stroke_width: ellipse.stroke_width,
                 stroke_style: ellipse.stroke_style,
                 stroke_color: ellipse.stroke_color,
@@ -61,6 +68,7 @@ impl Element {
             },
             Self::Shape(shape) => Outline {
                 fill: shape.fill,
+                gradient: shape.gradient,
                 stroke_width: shape.stroke_width,
                 stroke_style: shape.stroke_style,
                 stroke_color: shape.stroke_color,
@@ -69,10 +77,21 @@ impl Element {
         }
     }
 
-    /// Changes the element's background and outline.
+    /// Whether its background can be a gradient (ADR-0005): shapes and
+    /// text boxes.
+    pub fn can_have_gradient(&self) -> bool {
+        matches!(
+            self,
+            Self::Text(_) | Self::Rectangle(_) | Self::Ellipse(_) | Self::Shape(_)
+        )
+    }
+
+    /// Changes the element's background and outline. A gradient is left
+    /// out where [`Self::can_have_gradient`] says no.
     pub fn set_outline(&mut self, outline: Outline) {
         let Outline {
             fill,
+            gradient,
             stroke_width,
             stroke_style,
             stroke_color,
@@ -81,6 +100,7 @@ impl Element {
         match self {
             Self::Text(text_box) => {
                 text_box.fill = fill;
+                text_box.gradient = gradient;
                 text_box.stroke_width = stroke_width;
                 text_box.stroke_style = stroke_style;
                 text_box.stroke_color = stroke_color;
@@ -88,6 +108,7 @@ impl Element {
             }
             Self::Rectangle(rectangle) => {
                 rectangle.fill = fill;
+                rectangle.gradient = gradient;
                 rectangle.stroke_width = stroke_width;
                 rectangle.stroke_style = stroke_style;
                 rectangle.stroke_color = stroke_color;
@@ -118,6 +139,7 @@ impl Element {
             // An ellipse has no corners.
             Self::Ellipse(ellipse) => {
                 ellipse.fill = fill;
+                ellipse.gradient = gradient;
                 ellipse.stroke_width = stroke_width;
                 ellipse.stroke_style = stroke_style;
                 ellipse.stroke_color = stroke_color;
@@ -125,6 +147,7 @@ impl Element {
             // Nor does a triangle, star or heart.
             Self::Shape(shape) => {
                 shape.fill = fill;
+                shape.gradient = gradient;
                 shape.stroke_width = stroke_width;
                 shape.stroke_style = stroke_style;
                 shape.stroke_color = stroke_color;

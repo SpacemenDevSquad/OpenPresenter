@@ -8,7 +8,7 @@ use crate::test_support::sample;
 fn header_matches_adr_0006() {
     let bytes = encode(&sample(), &[], &[]).expect("encodes");
     assert_eq!(&bytes[..8], b"OPENPRES");
-    assert_eq!(read_u16(&bytes, 8), 1, "format version");
+    assert_eq!(read_u16(&bytes, 8), FORMAT_VERSION, "format version");
     assert_eq!(read_u16(&bytes, 10), 1, "one section");
     assert_eq!(read_u16(&bytes, 12), KIND_DATA);
     assert_eq!(read_u16(&bytes, 14), ENCODING_BROTLI);
@@ -33,6 +33,16 @@ fn rejects_newer_versions() {
     assert!(matches!(
         decode(&bytes),
         Err(FileError::NewerVersion { found }) if found == newer
+    ));
+}
+
+#[test]
+fn refuses_files_from_before_this_format() {
+    let mut bytes = encode(&sample(), &[], &[]).expect("encodes");
+    bytes[8..10].copy_from_slice(&1u16.to_le_bytes());
+    assert!(matches!(
+        decode(&bytes),
+        Err(FileError::OlderVersion { found: 1 })
     ));
 }
 

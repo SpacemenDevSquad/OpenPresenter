@@ -1,8 +1,10 @@
 // The small color picker: a square (white to the color across, black at the
 // bottom), a bar of hues, one of opacity where a color can be see-through,
-// and the hex code. Every change applies at once; a click outside closes it.
+// and the hex code. Where a color can be a gradient, so can the pop-out's.
+// Every change applies at once; a click outside closes it.
 
 import { Theme } from "../theme/theme.slint";
+import { CheckBox } from "check_box.slint";
 import { DropDownCard } from "drop_down.slint";
 import { TextField } from "text_field.slint";
 
@@ -28,6 +30,30 @@ export component ColorPickerPopup inherits PopupWindow {
     callback picked(color);
     callback hex-typed(string);
 
+    // The color can be a gradient (ADR-0005): a box turns it on, two
+    // swatches choose which of its colors is being picked, and a field has
+    // its angle.
+    in property <bool> can-be-gradient;
+    in-out property <bool> gradient;
+    in property <color> end-color;
+    in-out property <string> end-hex;
+    in-out property <string> angle;
+    callback gradient-toggled(bool);
+    callback end-picked(color);
+    callback end-hex-typed(string);
+    callback angle-typed(string);
+    // The second color is the one being picked.
+    property <bool> at-end;
+    property <color> edited-color: root.at-end ? root.end-color : root.color;
+    property <string> edited-hex: root.at-end ? root.end-hex : root.hex;
+    function pick() {
+        if (root.at-end) {
+            root.end-picked(root.chosen());
+        } else {
+            root.picked(root.chosen());
+        }
+    }
+
     // Kept here: black and gray have no hue of their own.
     property <float> hue;
     property <float> saturation;
@@ -37,14 +63,14 @@ export component ColorPickerPopup inherits PopupWindow {
         return Colors.hsv(root.hue, root.saturation, root.brightness, root.alpha);
     }
     function read() {
-        if (root.hex == "") {
+        if (root.edited-hex == "") {
             // No color yet: start at a full one, so that the first pick
             // is seen.
             root.saturation = 1;
             root.brightness = 1;
             root.alpha = 1;
-        } else if (root.color != root.chosen()) {
-            let wanted = root.color.to-hsv();
+        } else if (root.edited-color != root.chosen()) {
+            let wanted = root.edited-color.to-hsv();
             if (wanted.saturation > 0) {
                 root.hue = wanted.hue;
             }
@@ -54,10 +80,11 @@ export component ColorPickerPopup inherits PopupWindow {
         }
     }
     init => { root.read(); }
-    changed color => { root.read(); }
+    changed edited-color => { root.read(); }
 
     width: 232px;
-    height: root.see-through ? 320px : 296px;
+    property <length> hex-y: root.see-through ? 276px : 252px;
+    height: root.hex-y + (root.can-be-gradient ? 120px : 44px);
     close-policy: close-on-click-outside;
 
     DropDownCard { border-radius: Theme.panel-radius; }
@@ -85,7 +112,7 @@ export component ColorPickerPopup inherits PopupWindow {
             function follow() {
                 root.saturation = Math.clamp(self.mouse-x / self.width, 0, 1);
                 root.brightness = 1 - Math.clamp(self.mouse-y / self.height, 0, 1);
-                root.picked(root.chosen());
+                root.pick();
             }
             pointer-event(event) => {
                 if (event.kind == PointerEventKind.down) {
@@ -115,7 +142,7 @@ export component ColorPickerPopup inherits PopupWindow {
             function follow() {
                 // 360 is 0 again: the ring would jump to the other end.
                 root.hue = Math.clamp((self.mouse-x - 8px) / (self.width - 16px) * 360, 0, 359.9);
-                root.picked(root.chosen());
+                root.pick();
             }
             pointer-event(event) => {
                 if (event.kind == PointerEventKind.down) {
@@ -146,7 +173,7 @@ export component ColorPickerPopup inherits PopupWindow {
         TouchArea {
             function follow() {
                 root.alpha = Math.clamp((self.mouse-x - 8px) / (self.width - 16px), 0, 1);
-                root.picked(root.chosen());
+                root.pick();
             }
             pointer-event(event) => {
                 if (event.kind == PointerEventKind.down) {
@@ -162,19 +189,80 @@ export component ColorPickerPopup inherits PopupWindow {
     }
     Text {
         x: 12px;
-        y: root.height - 44px;
+        y: root.hex-y;
         height: 32px;
         text: "Hex";
         color: Theme.muted-text;
         vertical-alignment: center;
     }
-    TextField {
+    if !root.at-end: TextField {
         x: 48px;
-        y: root.height - 44px;
+        y: root.hex-y;
         width: 172px;
         placeholder-text: "#RRGGBB";
         text <=> root.hex;
         edited(text) => { root.hex-typed(text); }
+        accepted => { root.close(); }
+    }
+    if root.at-end: TextField {
+        x: 48px;
+        y: root.hex-y;
+        width: 172px;
+        placeholder-text: "#RRGGBB";
+        text <=> root.end-hex;
+        edited(text) => { root.end-hex-typed(text); }
+        accepted => { root.close(); }
+    }
+    if root.can-be-gradient: CheckBox {
+        x: 12px;
+        y: root.hex-y + 40px;
+        width: 120px;
+        height: 32px;
+        text: "Gradient";
+        checked <=> root.gradient;
+        toggled => {
+            root.gradient-toggled(self.checked);
+            // Its second color is what is picked next.
+            root.at-end = self.checked;
+        }
+    }
+    if root.can-be-gradient && root.gradient: HorizontalLayout {
+        x: 148px;
+        y: root.hex-y + 40px;
+        width: 72px;
+        height: 32px;
+        spacing: 8px;
+        for end in 2: Rectangle {
+            property <bool> current: root.at-end == (end == 1);
+            width: 32px;
+            border-radius: 6px;
+            border-width: self.current ? 2px : 1px;
+            border-color: self.current ? Theme.accent : Theme.line;
+            background: end == 1 ? root.end-color : root.color;
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.at-end = end == 1; }
+            }
+            Tooltip { text: @markdown("\{end == 0 ? "First Color" : "Second Color"}"); }
+        }
+    }
+    if root.can-be-gradient: Text {
+        x: 12px;
+        y: root.hex-y + 76px;
+        height: 32px;
+        text: "Angle";
+        color: Theme.muted-text;
+        opacity: root.gradient ? 1 : 0.5;
+        vertical-alignment: center;
+    }
+    if root.can-be-gradient: TextField {
+        x: 148px;
+        y: root.hex-y + 76px;
+        width: 72px;
+        enabled: root.gradient;
+        text <=> root.angle;
+        // At once: the pop-out may close without the field being left.
+        edited(text) => { root.angle-typed(text); }
         accepted => { root.close(); }
     }
 }

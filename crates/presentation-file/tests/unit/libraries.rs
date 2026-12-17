@@ -24,8 +24,8 @@ fn presentations_and_libraries_are_not_confused() {
 }
 
 #[test]
-fn opens_the_version_1_library_fixture() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v1.oplib");
+fn opens_the_version_2_library_fixture() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v2.oplib");
     let bytes = std::fs::read(path).expect("fixture is committed");
     assert_eq!(
         decode_library(&bytes).expect("decodes"),
@@ -35,8 +35,8 @@ fn opens_the_version_1_library_fixture() {
 
 #[test]
 #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-fn write_version_1_library_fixture() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v1.oplib");
+fn write_version_2_library_fixture() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library-v2.oplib");
     assert!(!path.exists(), "fixtures must never be overwritten");
     std::fs::write(
         path,

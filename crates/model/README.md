@@ -8,6 +8,7 @@ The plain data that everything else is built on: slides and what is on them, pre
 | [`src/defaults.rs`](src/defaults.rs) | What a new slide starts with: the font, the fade and the margins. |
 | [`src/frame.rs`](src/frame.rs) | The size of a slide, and the place, size and rotation of things on it. |
 | [`src/color.rs`](src/color.rs) | Colors, and writing them as hex codes. |
+| [`src/gradient.rs`](src/gradient.rs) | What turns a color into a gradient: its second color and its angle. |
 | [`src/presentation.rs`](src/presentation.rs) | A playlist and what can be in it, and its slides counted in order. |
 | [`src/library.rs`](src/library.rs) | A presentation as the library keeps it, with its title, category and song details. |
 | [`src/designs.rs`](src/designs.rs) | Themes, props and screens, and putting one on a slide. |

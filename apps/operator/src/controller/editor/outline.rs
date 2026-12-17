@@ -1,9 +1,12 @@
 //! Outlines and rounded corners.
 
 use crate::controller::Controller;
+use crate::controller::editor::colors::show_color;
 use crate::controller::editor::deck_settings::parse_count;
+use crate::controller::editor::resizing::has_no_corners;
+use crate::controller::editor::text_style::common;
 use crate::ui::Editor;
-use model::{Outline, StrokeStyle};
+use model::{Element, Outline, StrokeStyle};
 use slint::ComponentHandle;
 
 impl Controller {
@@ -88,5 +91,72 @@ impl Controller {
             self.editor_slide_changed(true);
             self.show_editor_toolbar();
         }
+    }
+
+    /// Shows the background and outline settings of the `selected`
+    /// elements, and adds what differs between them to `mixed`.
+    pub(crate) fn show_appearance(
+        &self,
+        editor: &Editor<'_>,
+        selected: &[(usize, &Element)],
+        mixed: &mut Vec<&str>,
+    ) {
+        // Circles, triangles, stars and hearts have no corners.
+        editor.set_corners_shown(selected.iter().any(|(_, element)| !has_no_corners(element)));
+        let outlines: Vec<Outline> = selected
+            .iter()
+            .map(|(_, element)| element.outline())
+            .collect();
+        let fill = common(outlines.iter().map(|outline| outline.fill));
+        let gradients_differ = self.show_fill_gradient(selected);
+        if fill.is_none() || gradients_differ {
+            mixed.push("fill");
+        }
+        editor.set_fill_mixed(fill.is_none());
+        show_color(fill, |color, hex| {
+            editor.set_fill_color(color);
+            editor.set_fill_hex(hex);
+        });
+        // Empty shows the field's "Multiple" hint.
+        let text = |value: Option<u32>| -> slint::SharedString {
+            value
+                .map(|value| value.to_string())
+                .unwrap_or_default()
+                .into()
+        };
+        let width = common(outlines.iter().map(|outline| outline.stroke_width));
+        if width.is_none() {
+            mixed.push("outline width");
+        }
+        editor.set_stroke_width_text(text(width));
+        let style = common(outlines.iter().map(|outline| outline.stroke_style));
+        if style.is_none() {
+            mixed.push("outline style");
+        }
+        editor.set_stroke_style_index(style.map_or(-1, |style| match style {
+            StrokeStyle::Solid => 0,
+            StrokeStyle::Dashed => 1,
+            StrokeStyle::Dotted => 2,
+        }));
+        let stroke_color = common(outlines.iter().map(|outline| outline.stroke_color));
+        if stroke_color.is_none() {
+            mixed.push("outline color");
+        }
+        editor.set_stroke_color_mixed(stroke_color.is_none());
+        show_color(stroke_color, |color, hex| {
+            editor.set_stroke_color(color);
+            editor.set_stroke_hex(hex);
+        });
+        // Circles and other drawn shapes have no corners to compare.
+        let radius = common(
+            selected
+                .iter()
+                .filter(|(_, element)| !has_no_corners(element))
+                .map(|(_, element)| element.outline().corner_radius),
+        );
+        if radius.is_none() && editor.get_corners_shown() {
+            mixed.push("corner radius");
+        }
+        editor.set_corner_radius_text(text(radius));
     }
 }

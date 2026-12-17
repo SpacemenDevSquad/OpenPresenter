@@ -33,6 +33,7 @@ mod defaults;
 mod designs;
 mod elements;
 mod frame;
+mod gradient;
 mod library;
 mod macros;
 mod presentation;
@@ -52,6 +53,7 @@ pub use elements::media::{images_used, media_used, videos_used};
 pub use elements::shapes::{Ellipse, Outline, Rectangle, Shape, ShapeKind, StrokeStyle};
 pub use elements::video::{Playback, VideoBox, VideoSkip, play_parts};
 pub use frame::{Frame, SlideSize, normalized_rotation};
+pub use gradient::Gradient;
 pub use library::{DeckInfo, Library, LibraryDeck, duplicate_title, title_key};
 pub use macros::blocks::{
     Block, BlockStack, Condition, ScreenChoice, TextValue, TimerCondition, Variable,

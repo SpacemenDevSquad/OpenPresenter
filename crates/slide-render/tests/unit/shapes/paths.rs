@@ -1,5 +1,5 @@
 use crate::renderer::{RenderedSlide, SlideRenderer};
-use crate::test_support::{SIZE, pixel};
+use crate::test_support::{HEIGHT, SIZE, WIDTH, pixel, rectangle, render_slide};
 use model::Element;
 
 /// A triangle, star or heart filling a 100 x 100 image.
@@ -59,4 +59,74 @@ fn circles_fill_an_ellipse_inside_their_frame() {
     assert_eq!(pixel(&image, 50, 50)[3], 0, "empty inside");
     assert_eq!(pixel(&image, 3, 3)[3], 0, "empty outside");
     assert_eq!(pixel(&image, 50, 1)[3], 255, "the ring at the edge");
+}
+
+/// The gradient's color at places across a black-to-white rectangle.
+fn gradient_at(angle: i32, places: &[(u32, u32)]) -> Vec<u8> {
+    let image = render_slide(&rectangle(|rectangle| {
+        rectangle.frame = model::Frame {
+            x: 0,
+            y: 0,
+            width: SIZE.width,
+            height: SIZE.height,
+            rotation: 0,
+        };
+        rectangle.fill = model::Color::BLACK;
+        rectangle.gradient = Some(model::Gradient {
+            end: model::Color::WHITE,
+            angle,
+        });
+    }));
+    places
+        .iter()
+        .map(|&(x, y)| pixel(&image, x, y)[0])
+        .collect()
+}
+
+#[test]
+fn gradients_run_the_way_their_angle_says() {
+    let corners = [
+        (1, 1),
+        (WIDTH - 2, 1),
+        (1, HEIGHT - 2),
+        (WIDTH - 2, HEIGHT - 2),
+    ];
+    let near = |value: u8, wanted: u8| value.abs_diff(wanted) < 6;
+    // Left to right, top to bottom, and corner to corner.
+    for (angle, wanted) in [
+        (0, [0, 255, 0, 255]),
+        (90, [0, 0, 255, 255]),
+        (180, [255, 0, 255, 0]),
+        (270, [255, 255, 0, 0]),
+    ] {
+        let found = gradient_at(angle, &corners);
+        assert!(
+            found
+                .iter()
+                .zip(wanted)
+                .all(|(&value, wanted)| near(value, wanted)),
+            "{angle}: {found:?}"
+        );
+    }
+    let slanted = gradient_at(45, &corners);
+    assert!(near(slanted[0], 0) && near(slanted[3], 255), "{slanted:?}");
+    let middle = gradient_at(45, &[(WIDTH / 2, HEIGHT / 2)]);
+    assert!(near(middle[0], 128), "{middle:?}");
+}
+
+#[test]
+fn a_gradient_shows_when_only_its_second_color_does() {
+    let image = render_slide(&rectangle(|rectangle| {
+        rectangle.fill = model::Color::transparent();
+        rectangle.gradient = Some(model::Gradient {
+            end: model::Color::WHITE,
+            angle: 90,
+        });
+    }));
+    // Nothing at the top, white at the bottom, and white (not gray mixed
+    // with black) fading in between.
+    assert!(pixel(&image, WIDTH / 2, 96)[0] < 16);
+    assert!(pixel(&image, WIDTH / 2, 173)[0] > 240);
+    let middle = pixel(&image, WIDTH / 2, HEIGHT / 2)[0];
+    assert!((118..=138).contains(&middle), "{middle}");
 }

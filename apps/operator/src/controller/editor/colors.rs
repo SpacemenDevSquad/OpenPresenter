@@ -29,8 +29,7 @@ impl ColorTarget {
 impl Controller {
     /// A color picked in the color picker.
     pub fn editor_set_color(&mut self, target: ColorTarget, color: slint::Color) {
-        let color = Color::rgba(color.red(), color.green(), color.blue(), color.alpha());
-        self.apply_color(target, color);
+        self.apply_color(target, to_model_color(color));
     }
 
     /// The hex box of a color field changed. Applied once it is a whole
@@ -67,6 +66,11 @@ pub(crate) fn show_color(
         Some(color) => show(to_slint_color(color), color.to_hex().into()),
         None => show(slint::Color::from_argb_u8(0, 0, 0, 0), Default::default()),
     }
+}
+
+/// A Slint color as a model color.
+pub(crate) fn to_model_color(color: slint::Color) -> Color {
+    Color::rgba(color.red(), color.green(), color.blue(), color.alpha())
 }
 
 /// A model color as a Slint color.

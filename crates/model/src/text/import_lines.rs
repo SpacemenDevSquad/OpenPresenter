@@ -24,6 +24,7 @@ impl TextBox {
             text: text.into(),
             style: TextStyle::default_for(size),
             fill: Color::transparent(),
+            gradient: None,
             stroke_width: 0,
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,

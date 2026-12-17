@@ -21,6 +21,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **A new color picker** everywhere: a small pop-out where changes show at once; click outside when done.
 - Drop-downs, text fields, checkboxes and sliders look like the buttons. Main buttons have the logo's colors.
 - **`SHA256SUMS.txt`** with each release, to check a download.
+- **Gradients:** tick Gradient in the color pop-out of a shape or a text box to add a second color and an angle.
 
 ### Changed
 
@@ -31,6 +32,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Slide numbers** start over in each deck.
 - **Settings** are in a new order; Logging and Debug are now Developer, and Macros is Quick Menu.
 - **Version 1 of the library and files.** Those from the pre-releases aren't read: an old library is renamed and kept, and OpenPresenter starts with an empty one.
+- **Playlists, decks, libraries and bundles have a new format** (version 2). Files saved by earlier pre-releases don't open. The library on your computer stays.
 - Intel Macs now need only macOS 10.15 Catalina. Apple Silicon needs macOS 11.
 
 ### Fixed

@@ -1,7 +1,7 @@
 //! Outlines.
 
 use crate::placement::Placement;
-use crate::shapes::paths::{paint, shape};
+use crate::shapes::paths::{gradient_paint, paint, shape};
 use model::{Element, Outline, StrokeStyle};
 
 /// Length of one dash of a dashed outline, and the gap after it, in
@@ -11,8 +11,6 @@ const DASH: [f32; 2] = [3.0, 2.0];
 /// How far apart the dots of a dotted outline are, in outline widths.
 const DOT_SPACING: f32 = 2.0;
 
-/// Draws an element's background (fill), then its outline inside `frame`:
-/// a (rounded) box, or with `oval` an ellipse filling the frame.
 /// What an element's background and outline are drawn as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Form {
@@ -39,6 +37,8 @@ impl Form {
     }
 }
 
+/// Draws an element's background (fill), then its outline inside `frame`,
+/// as `form`.
 pub(crate) fn draw_outline(
     frame: model::Frame,
     outline: Outline,
@@ -54,12 +54,12 @@ pub(crate) fn draw_outline(
     let height = frame.height as f32 * scale;
     let radius = outline.corner_radius as f32 * scale;
 
-    if outline.fill.alpha > 0
+    if outline.has_fill()
         && let Some(path) = shape(left, top, width, height, radius, form)
     {
         pixmap.fill_path(
             &path,
-            &paint(outline.fill),
+            &gradient_paint(outline.fill, outline.gradient, (left, top, width, height)),
             tiny_skia::FillRule::Winding,
             tiny_skia::Transform::identity(),
             mask,

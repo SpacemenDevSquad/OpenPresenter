@@ -14,6 +14,8 @@
 
 **Text boxes.** A box has one style, plus `spans`: parts whose font, size, weight, color and so on differ. Broken spans are ignored, never a crash, and spans follow the text as it is typed. All caps keeps the text as typed and draws it in capitals. Autosize can have a smallest and a largest size; text that doesn't fit at the smallest overflows, so the user can see it.
 
+**Gradients.** The background of a shape or a text box can run from its color to a second one, at an angle in degrees clockwise (0 is left to right, 90 top to bottom). Each end is reached exactly at the edge of the box. Pictures, videos and outlines have one color.
+
 **Rotated elements** are drawn upright into an image, which is then turned. Videos and moving pictures are turned by the GPU.
 
 **Hidden elements** (the eye in the element list) are drawn nowhere, never play, and can't be selected.

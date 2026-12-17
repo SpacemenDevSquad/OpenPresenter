@@ -132,6 +132,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Select several; move and restyle together | | | |
 | Element list: select, reorder, hide (eye) | | | |
 | Fill, outline styles, corner radius, color picker (with opacity), hex codes | | | |
+| Gradient in the color pop-out of each shape and a text box: second color, angle, see-through colors; the same on a display | | | |
 | Copy, paste, duplicate elements and slides | | | |
 | Reorder slides by dragging (grid and editor list) | | | |
 | Slide labels and colors | | | |

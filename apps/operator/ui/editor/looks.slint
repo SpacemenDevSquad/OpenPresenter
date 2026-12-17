@@ -1,0 +1,19 @@
+// How the selected elements look, beyond one color: gradients (ADR-0005).
+
+export global Looks {
+    // ----- gradients -----
+    // Where a color goes: 1 the background. (The numbers are those of
+    // Editor's set-color.)
+    // The background of everything selected can be a gradient.
+    in property <bool> fill-gradient-allowed;
+    in-out property <bool> fill-gradient;
+    in property <color> fill-end;
+    in-out property <string> fill-end-hex;
+    // In degrees clockwise: 0 left to right, 90 top to bottom. "" when the
+    // selected elements differ.
+    in-out property <string> fill-angle;
+    callback set-gradient(int, bool);
+    callback set-gradient-color(int, color);
+    callback set-gradient-hex(int, string);
+    callback set-gradient-angle(int, string);
+}

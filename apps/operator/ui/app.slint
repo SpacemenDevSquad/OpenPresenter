@@ -16,6 +16,7 @@ import { UpdateDialog, UpdateNotice } from "dialogs/update.slint";
 import { AddDisplayDialog, KeepDisplayDialog } from "displays/dialogs.slint";
 import { DisplayData, Displays } from "displays/displays.slint";
 import { SlideEditor } from "editor/slide_editor.slint";
+import { Looks } from "editor/looks.slint";
 import { Editor } from "editor/state.slint";
 import { DesignData, EditorElement, GuideLine, KindRow, SelectionRect } from "editor/types.slint";
 import { Files } from "files/files.slint";
@@ -50,7 +51,7 @@ import { Navigation } from "window/navigation.slint";
 import { ConnectionState, Status } from "window/status.slint";
 import { TopBar } from "window/top_bar.slint";
 
-export { Navigation, AppActions, Status, Files, Show, OutputPreview, Playlist, Reflow, Library, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, LabelDialog, UpdateDialog, DeckSettings, VideoSettings, AudioSettings, SavingSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
+export { Navigation, AppActions, Status, Files, Show, OutputPreview, Playlist, Reflow, Library, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, LabelDialog, UpdateDialog, DeckSettings, VideoSettings, AudioSettings, SavingSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, Looks, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
 
 export component AppWindow inherits Window {
     title: root.window-title;

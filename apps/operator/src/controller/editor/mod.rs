@@ -20,6 +20,7 @@ pub(crate) mod drawing;
 pub(crate) mod edited_slide;
 pub(crate) mod font_size;
 pub(crate) mod fonts;
+pub(crate) mod gradients;
 pub(crate) mod layers;
 mod live;
 pub(crate) mod media;

@@ -3,6 +3,7 @@
 use crate::color::Color;
 use crate::elements::shapes::StrokeStyle;
 use crate::frame::Frame;
+use crate::gradient::Gradient;
 use crate::text::spans::{common_prefix, common_suffix};
 use crate::text::style::{TextSpan, TextStyle};
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,9 @@ pub struct TextBox {
     /// Background color (fully transparent for none).
     #[serde(default = "Color::transparent")]
     pub fill: Color,
+    /// Makes the background a gradient; `None` for one color.
+    #[serde(default)]
+    pub gradient: Option<Gradient>,
     /// Outline width in slide pixels; 0 for no outline. Drawn inside the
     /// frame.
     #[serde(default)]

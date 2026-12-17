@@ -12,6 +12,7 @@ fn every_element_has_an_outline() {
     assert_eq!(text.outline().fill, Color::transparent());
     let outline = Outline {
         fill: Color::rgb(1, 2, 3),
+        gradient: None,
         stroke_width: 4,
         stroke_style: StrokeStyle::Dotted,
         stroke_color: Color::BLACK,

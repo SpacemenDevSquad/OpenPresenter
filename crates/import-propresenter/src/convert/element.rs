@@ -171,6 +171,7 @@ pub(crate) fn convert_element(
         text: document.text,
         style,
         fill,
+        gradient: None,
         stroke_width,
         stroke_style,
         stroke_color,

@@ -3,6 +3,7 @@
 import { ColorField } from "../../controls/color_field.slint";
 import { DropDown } from "../../controls/drop_down.slint";
 import { NumberField } from "../../controls/fields.slint";
+import { Looks } from "../looks.slint";
 import { Editor } from "../state.slint";
 import { Divider, FieldRow, Section } from "sections.slint";
 
@@ -19,6 +20,15 @@ export component BackgroundSection inherits VerticalLayout {
                 hex <=> Editor.fill-hex;
                 picked(color) => { Editor.set-color(1, color); }
                 hex-typed(text) => { Editor.set-color-hex(1, text); }
+                can-be-gradient: Looks.fill-gradient-allowed;
+                gradient <=> Looks.fill-gradient;
+                end-color: Looks.fill-end;
+                end-hex <=> Looks.fill-end-hex;
+                angle <=> Looks.fill-angle;
+                gradient-toggled(on) => { Looks.set-gradient(1, on); }
+                end-picked(color) => { Looks.set-gradient-color(1, color); }
+                end-hex-typed(text) => { Looks.set-gradient-hex(1, text); }
+                angle-typed(text) => { Looks.set-gradient-angle(1, text); }
             }
         }
         if Editor.corners-shown: FieldRow {

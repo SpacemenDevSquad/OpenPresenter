@@ -74,6 +74,7 @@ impl SlideRenderer {
             Element::Rectangle(model::Rectangle {
                 frame: *element.frame(),
                 fill,
+                gradient: None,
                 stroke_width,
                 stroke_style: outline.stroke_style,
                 stroke_color: outline.stroke_color,
@@ -84,7 +85,9 @@ impl SlideRenderer {
         };
         let shows_nothing = |element: &Element| {
             matches!(element, Element::Rectangle(rectangle)
-                if rectangle.fill.alpha == 0 && rectangle.stroke_width == 0)
+                if rectangle.fill.alpha == 0
+                    && rectangle.gradient.is_none()
+                    && rectangle.stroke_width == 0)
         };
         let mut draws = Vec::new();
         let mut group: Vec<Element> = Vec::new();

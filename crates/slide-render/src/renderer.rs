@@ -289,9 +289,7 @@ impl SlideRenderer {
                 );
                 continue;
             }
-            if outline.fill.alpha > 0
-                || (outline.stroke_width > 0 && outline.stroke_color.alpha > 0)
-            {
+            if outline.has_fill() || (outline.stroke_width > 0 && outline.stroke_color.alpha > 0) {
                 let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
                 draw_outline(
                     *element.frame(),
