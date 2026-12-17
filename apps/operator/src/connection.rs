@@ -14,7 +14,7 @@
 //! killed along with the operator (for example by Ctrl+C in a terminal or a
 //! crash): the projector must keep showing.
 
-use protocol::{ClientMessage, Command, Event, OutputState, PROTOCOL_VERSION, ServerMessage};
+use protocol::{ClientMessage, Command, Event, OutputState, ServerMessage};
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::thread;
@@ -40,9 +40,9 @@ pub enum LinkEvent {
     Reconnecting,
     /// The output engine can't be started. The message is for the user.
     Failed(String),
-    /// The output engine is another version: the install is broken, so
-    /// the operator quits (the engine quits too).
-    WrongVersion,
+    /// The output engine is another app version (this one): the install
+    /// is broken, so the operator quits (the engine quits too).
+    WrongVersion(String),
 }
 
 /// Messages from the UI thread to the link thread.
@@ -167,7 +167,7 @@ fn run(
 
         // ----- handshake -----
         let hello = ClientMessage::Hello {
-            protocol_version: PROTOCOL_VERSION,
+            app_version: crate::cli::VERSION.into(),
             client: "operator".into(),
         };
         if writer.write(&hello).is_err() {
@@ -178,9 +178,13 @@ fn run(
                 tracing::info!("connected to the output engine");
                 report(LinkEvent::Welcome(state));
             }
-            Ok(Some(ServerMessage::Rejected { reason, .. })) => {
-                tracing::error!(%reason, "the output engine refused the connection");
-                report(LinkEvent::WrongVersion);
+            Ok(Some(ServerMessage::Rejected { app_version })) => {
+                tracing::error!(
+                    ours = crate::cli::VERSION,
+                    output_engine = %app_version,
+                    "the output engine is another version"
+                );
+                report(LinkEvent::WrongVersion(app_version));
                 // Retrying won't help until the user reinstalls; the
                 // operator quits.
                 wait_for_shutdown(incoming);

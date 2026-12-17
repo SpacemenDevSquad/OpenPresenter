@@ -1,5 +1,5 @@
-use crate::app::client_commands::{command_for_key, refusal};
-use protocol::{Command, PROTOCOL_VERSION};
+use crate::app::client_commands::{command_for_key, same_version};
+use protocol::Command;
 use winit::keyboard::{Key, NamedKey};
 
 #[test]
@@ -27,8 +27,8 @@ fn clear_and_black_have_no_keys() {
 }
 
 #[test]
-fn only_the_same_protocol_version_is_served() {
-    assert_eq!(refusal(PROTOCOL_VERSION), None);
-    assert!(refusal(PROTOCOL_VERSION + 1).is_some());
-    assert!(refusal(PROTOCOL_VERSION - 1).is_some());
+fn only_the_same_app_version_is_served() {
+    assert!(same_version(crate::VERSION));
+    assert!(!same_version("0.0.1"));
+    assert!(!same_version(""));
 }

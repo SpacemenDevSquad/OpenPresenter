@@ -13,7 +13,7 @@
 //!
 //! One JSON message per line ([`encode_line`], [`decode_line`]).
 //!
-//! 1. The client sends [`ClientMessage::Hello`] with its [`PROTOCOL_VERSION`].
+//! 1. The client sends [`ClientMessage::Hello`] with its app version.
 //! 2. The output answers [`ServerMessage::Welcome`] with the full current
 //!    state, or [`ServerMessage::Rejected`] if the versions differ. Both
 //!    programs come from one install, so a difference means a broken
@@ -30,13 +30,8 @@
 //!
 //! - Depends on `model` for slide data.
 //! - No I/O, no transport code. The socket lives in `crates/ipc`.
-//! - **Every change to a message bumps [`PROTOCOL_VERSION`]** once a
-//!   version has been released.
-//!
-//! ## Versions
-//!
-//! - 1: OpenPresenter 1.0 (ADR-0004). The pre-release versions (up to 34)
-//!   are gone; the two programs always come from the same build.
+//! - There is no protocol version: the two programs come from one install,
+//!   so they check that their app versions are the same instead.
 
 mod commands;
 mod displays;
@@ -47,7 +42,5 @@ mod props;
 pub use commands::{Command, DISPLAY_TRIAL_SECONDS, DisplayScreen};
 pub use displays::{CaptureSpot, DisplayInfo};
 pub use events::{Event, LiveState, OutputState, Playback};
-pub use messages::{
-    ClientMessage, PROTOCOL_VERSION, ProtocolError, ServerMessage, decode_line, encode_line,
-};
+pub use messages::{ClientMessage, ProtocolError, ServerMessage, decode_line, encode_line};
 pub use props::{PropPlace, PropShown};

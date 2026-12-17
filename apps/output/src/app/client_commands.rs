@@ -2,7 +2,7 @@
 
 use crate::app::running::Running;
 use crate::server::ClientEvent;
-use protocol::{Command, Event, OutputState, PROTOCOL_VERSION, ServerMessage};
+use protocol::{Command, Event, OutputState, ServerMessage};
 use std::time::Instant;
 use winit::event::{ElementState, KeyEvent};
 use winit::keyboard::{Key, NamedKey};
@@ -14,15 +14,10 @@ pub(crate) enum Outcome {
     Shutdown,
 }
 
-/// Why a client speaking `protocol_version` is refused, if it is: only the
-/// same version is served.
-pub(crate) fn refusal(protocol_version: u32) -> Option<String> {
-    (protocol_version != PROTOCOL_VERSION).then(|| {
-        format!(
-            "the output engine speaks protocol version {PROTOCOL_VERSION}, \
-             but the operator speaks version {protocol_version}"
-        )
-    })
+/// Whether a client of `app_version` is served: only one of this same
+/// version, as both programs come from one install.
+pub(crate) fn same_version(app_version: &str) -> bool {
+    app_version == crate::VERSION
 }
 
 /// What a key on an output window does, as a protocol command: next and
@@ -45,20 +40,19 @@ impl Running {
         match event {
             ClientEvent::Hello {
                 id,
-                protocol_version,
+                app_version,
                 client,
                 sender,
             } => {
-                if let Some(reason) = refusal(protocol_version) {
+                if !same_version(&app_version) {
                     tracing::error!(
                         client = %client,
-                        their_version = protocol_version,
-                        our_version = PROTOCOL_VERSION,
+                        their_version = %app_version,
+                        our_version = crate::VERSION,
                         "a client of another version connected; shutting down"
                     );
                     let _ = sender.send(ServerMessage::Rejected {
-                        reason,
-                        server_version: PROTOCOL_VERSION,
+                        app_version: crate::VERSION.into(),
                     });
                     // Both programs come from one install, so this is a
                     // broken install or an old engine still running: the
@@ -69,7 +63,6 @@ impl Running {
                 }
                 tracing::info!(client = %client, "client connected");
                 let welcome = ServerMessage::Welcome {
-                    protocol_version: PROTOCOL_VERSION,
                     state: Box::new(OutputState {
                         name: self.presentation_name.clone(),
                         presentation: self.presentation.clone(),

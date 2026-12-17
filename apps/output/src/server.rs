@@ -24,8 +24,8 @@ pub enum ClientEvent {
     Hello {
         /// The client.
         id: ClientId,
-        /// The client's protocol version.
-        protocol_version: u32,
+        /// The client's app version.
+        app_version: String,
         /// The client's name, for logs.
         client: String,
         /// Queue of messages to send to it.
@@ -107,12 +107,12 @@ fn serve_client(
             loop {
                 match reader.read::<ClientMessage>() {
                     Ok(Some(ClientMessage::Hello {
-                        protocol_version,
+                        app_version,
                         client,
                     })) => match sender.take() {
                         Some(sender) => deliver(ClientEvent::Hello {
                             id,
-                            protocol_version,
+                            app_version,
                             client,
                             sender,
                         }),

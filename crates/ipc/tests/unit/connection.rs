@@ -1,7 +1,7 @@
 use crate::connection::{Server, connect};
 use crate::error::IpcError;
 use crate::socket_name::SocketName;
-use protocol::{ClientMessage, Command, PROTOCOL_VERSION, ServerMessage};
+use protocol::{ClientMessage, Command, ServerMessage};
 
 /// What a second copy of the operator sends the running one (ADR-0019):
 /// the files to open, on its own socket.
@@ -41,8 +41,7 @@ fn messages_travel_both_ways() {
         let hello: ClientMessage = reader.read().expect("reads").expect("a message");
         writer
             .write(&ServerMessage::Rejected {
-                reason: format!("got {hello:?}"),
-                server_version: PROTOCOL_VERSION,
+                app_version: format!("got {hello:?}"),
             })
             .expect("writes");
         let next: Option<ClientMessage> = reader.read().expect("reads");
@@ -54,7 +53,7 @@ fn messages_travel_both_ways() {
     let (mut reader, mut writer) = connect(&name).expect("connects");
     writer
         .write(&ClientMessage::Hello {
-            protocol_version: PROTOCOL_VERSION,
+            app_version: "0.15.0".into(),
             client: "test".into(),
         })
         .expect("writes");
