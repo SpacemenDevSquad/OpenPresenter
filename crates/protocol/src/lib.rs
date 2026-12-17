@@ -15,7 +15,10 @@
 //!
 //! 1. The client sends [`ClientMessage::Hello`] with its [`PROTOCOL_VERSION`].
 //! 2. The output answers [`ServerMessage::Welcome`] with the full current
-//!    state, or [`ServerMessage::Rejected`] if the versions differ.
+//!    state, or [`ServerMessage::Rejected`] if the versions differ. Both
+//!    programs come from one install, so a difference means a broken
+//!    install: the output quits, and the operator asks the user to
+//!    reinstall and quits.
 //! 3. The client sends [`ClientMessage::Command`]s. Every client receives
 //!    every [`ServerMessage::Event`].
 //!

@@ -11,7 +11,7 @@
 **One protocol.** They talk only through `crates/protocol`, over a local socket (`crates/ipc`, one per user, `interprocess`).
 
 - Newline-separated JSON, one message per line: easy to debug, and ready for a web remote. No images cross it.
-- Handshake: `Hello` with the protocol version, answered by `Welcome` with the whole state, or `Rejected`. Versions must match exactly. Any change to a message bumps `PROTOCOL_VERSION`.
+- Handshake: `Hello` with the protocol version, answered by `Welcome` with the whole state, or `Rejected`. Versions must match exactly: both programs come from one install, so a difference means a broken install (or an old engine still running). Then the output quits, and the operator says to reinstall OpenPresenter and quits. Any change to a message bumps `PROTOCOL_VERSION`.
 - **Commands** say what to do, never "toggle", so a remote can safely resend one. **Events** go to every client.
 
 **Who owns what.**

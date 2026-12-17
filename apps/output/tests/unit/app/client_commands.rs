@@ -1,5 +1,5 @@
-use crate::app::client_commands::command_for_key;
-use protocol::Command;
+use crate::app::client_commands::{command_for_key, refusal};
+use protocol::{Command, PROTOCOL_VERSION};
 use winit::keyboard::{Key, NamedKey};
 
 #[test]
@@ -24,4 +24,11 @@ fn clear_and_black_have_no_keys() {
     for text in ["c", "C", "b", "B", "."] {
         assert_eq!(command_for_key(Key::Character(text)), None, "{text}");
     }
+}
+
+#[test]
+fn only_the_same_protocol_version_is_served() {
+    assert_eq!(refusal(PROTOCOL_VERSION), None);
+    assert!(refusal(PROTOCOL_VERSION + 1).is_some());
+    assert!(refusal(PROTOCOL_VERSION - 1).is_some());
 }

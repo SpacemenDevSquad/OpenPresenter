@@ -14,6 +14,7 @@ impl Controller {
             LinkEvent::Connecting => self.set_connection(ConnectionState::Connecting, ""),
             LinkEvent::Reconnecting => self.set_connection(ConnectionState::Reconnecting, ""),
             LinkEvent::Failed(message) => self.set_connection(ConnectionState::Failed, &message),
+            LinkEvent::WrongVersion => self.wrong_version(),
             LinkEvent::Welcome(state) => self.welcome(*state),
             LinkEvent::Event(Event::PresentationChanged { name, presentation }) => {
                 // Usually our own presentation coming back; another client
@@ -142,5 +143,17 @@ impl Controller {
             status.set_connection(state);
             status.set_connection_detail(detail.into());
         }
+    }
+
+    /// The output engine is another version: the install is broken. Says
+    /// so, then quits without asking (ADR-0001); nothing can be shown
+    /// until it is reinstalled.
+    fn wrong_version(&mut self) {
+        crate::controller::window::show_error(
+            "Please reinstall OpenPresenter",
+            "The output engine is a different version.",
+        );
+        self.finish_quitting();
+        let _ = slint::quit_event_loop();
     }
 }

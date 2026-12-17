@@ -14,6 +14,17 @@ pub(crate) enum Outcome {
     Shutdown,
 }
 
+/// Why a client speaking `protocol_version` is refused, if it is: only the
+/// same version is served.
+pub(crate) fn refusal(protocol_version: u32) -> Option<String> {
+    (protocol_version != PROTOCOL_VERSION).then(|| {
+        format!(
+            "the output engine speaks protocol version {PROTOCOL_VERSION}, \
+             but the operator speaks version {protocol_version}"
+        )
+    })
+}
+
 /// What a key on an output window does, as a protocol command: next and
 /// previous, including the Page Down / Page Up that presentation clickers
 /// send. Clear and black have no keys (the owner decided they belong in
@@ -38,22 +49,23 @@ impl Running {
                 client,
                 sender,
             } => {
-                if protocol_version != PROTOCOL_VERSION {
-                    tracing::warn!(
+                if let Some(reason) = refusal(protocol_version) {
+                    tracing::error!(
                         client = %client,
                         their_version = protocol_version,
                         our_version = PROTOCOL_VERSION,
-                        "refusing a client with a different protocol version"
+                        "a client of another version connected; shutting down"
                     );
                     let _ = sender.send(ServerMessage::Rejected {
-                        reason: format!(
-                            "the output engine speaks protocol version {PROTOCOL_VERSION}, \
-                             but this client speaks version {protocol_version}. \
-                             Use matching versions of OpenPresenter"
-                        ),
+                        reason,
                         server_version: PROTOCOL_VERSION,
                     });
-                    return Outcome::Continue;
+                    // Both programs come from one install, so this is a
+                    // broken install or an old engine still running: the
+                    // owner chose to stop both, and the operator says to
+                    // reinstall. Quitting also makes way for the right
+                    // engine next time.
+                    return Outcome::Shutdown;
                 }
                 tracing::info!(client = %client, "client connected");
                 let welcome = ServerMessage::Welcome {

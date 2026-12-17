@@ -33,6 +33,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Changed
 
+- **A broken install stops at once:** if the window and the output engine are different versions, OpenPresenter says to reinstall it and quits.
 - **Sidebars can be resized** on Show, Edit and Overlays: drag the gap beside them.
 - **A new look:** a slim top bar with icons, glass-like panels over a dark blue and violet window, one font (Inter) on every system, and boxed switches instead of tabs. On macOS the window's buttons sit in the top bar. The playlist shows the opened file's name at the top. Arrows above the output preview change which display it shows. Pinned macros start as a list (Settings → Quick Menu has the grid).
 - **Renaming** a deck or divider in the playlist types over the name in its place, with no box.

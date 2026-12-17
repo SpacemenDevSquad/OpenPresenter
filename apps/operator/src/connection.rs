@@ -38,9 +38,11 @@ pub enum LinkEvent {
     Event(Event),
     /// The link dropped; trying to restart and reconnect.
     Reconnecting,
-    /// The output engine can't be used (wrong version, or it can't be
-    /// started). The message is for the user.
+    /// The output engine can't be started. The message is for the user.
     Failed(String),
+    /// The output engine is another version: the install is broken, so
+    /// the operator quits (the engine quits too).
+    WrongVersion,
 }
 
 /// Messages from the UI thread to the link thread.
@@ -178,9 +180,9 @@ fn run(
             }
             Ok(Some(ServerMessage::Rejected { reason, .. })) => {
                 tracing::error!(%reason, "the output engine refused the connection");
-                report(LinkEvent::Failed(reason));
-                // Retrying won't help until the user installs matching
-                // versions; wait for shutdown.
+                report(LinkEvent::WrongVersion);
+                // Retrying won't help until the user reinstalls; the
+                // operator quits.
                 wait_for_shutdown(incoming);
                 return;
             }
