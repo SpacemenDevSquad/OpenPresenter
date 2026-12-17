@@ -29,22 +29,13 @@
 
 mod app;
 mod audio;
-mod classes;
 mod cli;
-mod commands;
 mod displays;
-mod frame_stats;
-mod gif;
 mod gpu;
 mod gstreamer_setup;
-mod live;
-#[cfg(target_os = "macos")]
-mod macos;
-mod prerender;
-mod props;
-mod ring;
+mod live_input;
 mod server;
-mod show;
+mod slides;
 mod video;
 
 use anyhow::Context;
@@ -96,7 +87,7 @@ fn main() -> ExitCode {
 /// `--list-displays`: needs an event loop to see the displays.
 fn list_displays() -> anyhow::Result<()> {
     let event_loop = EventLoop::new().context("could not connect to the window system")?;
-    let mut handler = commands::ListDisplays::new();
+    let mut handler = crate::displays::list::ListDisplays::new();
     event_loop.run_app(&mut handler)?;
     handler.result
 }
