@@ -65,6 +65,10 @@ export component ThemeButton inherits Rectangle {
     in property <bool> danger;
     in property <bool> enabled: true;
     callback clicked();
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { touch.clicked(); }
     height: 32px;
     min-width: label.preferred-width + 28px;
     border-radius: Theme.radius;

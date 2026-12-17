@@ -11,8 +11,9 @@
 //! undo step.
 //!
 //! **Insert Slide Break** (or ⌘Enter) splits a slide at the cursor into
-//! two that look the same; **Backspace** at the very start of any of a
-//! slide's fields joins it onto the slide before (in the same deck). ⌘Z in a
+//! two that look the same; **Delete Slide Break** (or Backspace at the very
+//! start of any of a slide's fields) joins it onto the slide before (in the
+//! same deck). ⌘Z in a
 //! field undoes the last change to the slides, as everywhere in the Show
 //! tab, not just the field's typing.
 
@@ -70,7 +71,7 @@ impl Controller {
             });
             // A section's color runs down its slides until the next label.
             let mut section: Option<slint::Color> = None;
-            for slide in &item.slides {
+            for (place, slide) in item.slides.iter().enumerate() {
                 if let Some(label) = &slide.label {
                     section = Some(super::editor::to_slint_color(label.color));
                 }
@@ -97,6 +98,7 @@ impl Controller {
                     slide: index as i32,
                     element,
                     first,
+                    joins: place > 0 && element >= 0,
                     number: if first {
                         format!("{}.", index + 1).into()
                     } else {
@@ -247,7 +249,8 @@ impl Controller {
         self.focus_reflow(slide + 1, Some(element), 0);
     }
 
-    /// Backspace at the start of field `row` (any of a slide's fields):
+    /// Delete Slide Break in field `row`, or Backspace at its start (any of a
+    /// slide's fields):
     /// the slide joins onto the one before, in the same deck (ADR-0006).
     pub fn reflow_merge(&mut self, row: i32) {
         let Some(found) = self

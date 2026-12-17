@@ -2,7 +2,7 @@
 //! window, and a clock the test moves. For bugs that are in how the UI
 //! passes events on, which the controller's own tests can't see.
 
-use crate::ui::{AppWindow, Editor, EditorElement, Sidebars};
+use crate::ui::{AppWindow, Editor, EditorElement, ReflowRow, Sidebars};
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, LogicalSize, Model, VecModel};
 use std::cell::RefCell;
@@ -250,4 +250,36 @@ fn dragging_beside_a_sidebar_resizes_it_within_limits() {
     assert_eq!(sidebars.get_show_left(), 270.0, "the narrowest");
     drag(282.0, 1000.0);
     assert_eq!(sidebars.get_show_left(), 504.0, "36% of the window");
+}
+
+#[test]
+fn delete_slide_break_joins_the_slide_being_typed_in() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().expect("the UI loads");
+    ui.window().set_size(LogicalSize::new(1400.0, 900.0));
+    ui.set_library_open(true);
+    ui.set_sidebar_tab(2);
+    let row = |slide, joins| ReflowRow {
+        slide,
+        joins,
+        first: true,
+        text: "Amazing grace".into(),
+        ..Default::default()
+    };
+    ui.set_reflow_rows(Rc::new(VecModel::from(vec![row(0, false), row(1, true)])).into());
+    let joined = Rc::new(RefCell::new(Vec::new()));
+    let heard = joined.clone();
+    ui.on_reflow_merge(move |row| heard.borrow_mut().push(row));
+    ui.show().expect("shows");
+    let type_in = |row| {
+        ui.set_reflow_focus(row);
+        ui.set_reflow_focus_serial(ui.get_reflow_focus_serial() + 1);
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
+    };
+    type_in(0);
+    click_named(&ui, "Delete Slide Break");
+    assert!(joined.borrow().is_empty(), "nothing before the first slide");
+    type_in(1);
+    click_named(&ui, "Delete Slide Break");
+    assert_eq!(*joined.borrow(), [1]);
 }

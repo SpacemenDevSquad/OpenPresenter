@@ -14,6 +14,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Logs and crash files**, kept on your computer and never uploaded, with a notice after a crash. See Settings → Logging.
 - **Settings → Credits:** what OpenPresenter is built with.
 - **A + on the Library tab** makes a new, empty deck.
+- **Reflow:** a Delete Slide Break button.
 - **`SHA256SUMS.txt`** with each release, to check a download.
 
 ### Changed

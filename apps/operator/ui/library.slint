@@ -38,6 +38,8 @@ export struct ReflowRow {
     element: int,
     // The slide's first row: shows its number and section label.
     first: bool,
+    // Its deck has a slide before this one, to join it onto.
+    joins: bool,
     number: string,
     label: string,
     // The section the slide is in: its color runs down the side.
@@ -630,13 +632,19 @@ export component LibrarySidebar inherits Panel {
                     focus-done => { root.reflow-focus = -1; }
                 }
             }
-            HorizontalLayout {
-                padding: 8px;
-                alignment: start;
+            VerticalLayout {
+                padding-top: 8px;
+                spacing: 8px;
                 ThemeButton {
                     text: "Insert Slide Break";
                     enabled: root.reflow-current >= 0;
                     clicked => { root.reflow-break(root.reflow-current, root.reflow-cursor); }
+                }
+                // The break before the slide being typed in.
+                ThemeButton {
+                    text: "Delete Slide Break";
+                    enabled: root.reflow-current >= 0 && root.reflow-rows[root.reflow-current].joins;
+                    clicked => { root.reflow-merge(root.reflow-current); }
                 }
             }
         }
