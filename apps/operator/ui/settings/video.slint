@@ -1,0 +1,15 @@
+// Settings → Video (ADR-0011).
+export global VideoSettings {
+    // Convert added videos to H.264 MP4; the video folder's size.
+    in-out property <bool> conversion: true;
+    in property <string> folder-size;
+    callback set-conversion(bool);
+    // Set max imported video resolution: on/off, and an index into the
+    // choices below.
+    in-out property <bool> max-on;
+    in-out property <int> max-index: 2;
+    callback set-max(bool, int);
+    callback shown();
+    callback open-folder();
+    callback purge();
+}

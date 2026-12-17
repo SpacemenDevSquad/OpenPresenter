@@ -1,0 +1,27 @@
+// The File menu: playlists, imports and exports.
+export global Files {
+    // File → Export → OpenPresenter Bundle (ADR-0004).
+    callback export-bundle();
+    callback import-bundle();
+    // File → Open Recent (ADR-0004): the recent files' names.
+    in property <[string]> recent;
+    callback open-recent(int);
+    // A slow import is running (PowerPoint, ADR-0008): a window with a
+    // spinner, what is being imported, and Cancel.
+    in property <bool> importing;
+    in property <string> importing-text;
+    callback cancel-import();
+    callback new();
+    callback open();
+    callback save();
+    callback save-as();
+    callback import-text();
+    // File → Import to Library → ProPresenter Library Folder… / Songs…, and
+    // File → Import Playlist → ProPresenter Playlist… (ADR-0007).
+    callback import-propresenter-folder();
+    callback import-propresenter-songs();
+    callback import-powerpoint();
+    callback import-propresenter-playlist();
+    // File → Import to Library → OpenPresenter Deck… (ADR-0004).
+    callback import-deck();
+}

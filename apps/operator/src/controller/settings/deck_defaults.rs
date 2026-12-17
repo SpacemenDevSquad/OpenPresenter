@@ -6,7 +6,9 @@
 //! later doesn't change existing decks.
 
 use crate::controller::Controller;
+use crate::ui;
 use model::{DEFAULT_FADE_MS, MAX_FADE_MS, SlideSize};
+use slint::ComponentHandle;
 
 /// Settings key: the default slide size, as "WIDTHxHEIGHT".
 const SIZE_SETTING: &str = "deck.default_slide_size";
@@ -104,6 +106,7 @@ impl Controller {
         let chosen = self.ui.upgrade().and_then(|ui| {
             use slint::Model;
             let name = ui
+                .global::<ui::DeckSettings>()
                 .get_powerpoint_engines()
                 .row_data(usize::try_from(index).ok()?)?;
             engine_named(&name)
@@ -139,9 +142,10 @@ impl Controller {
             return;
         };
         let defaults = self.deck_defaults();
-        ui.set_deck_default_size_index(preset_index(defaults.slide_size));
-        ui.set_deck_default_fade(format_seconds(defaults.fade_ms).into());
-        ui.set_deck_default_title_slide(defaults.title_slide);
+        let deck_settings = ui.global::<ui::DeckSettings>();
+        deck_settings.set_size_index(preset_index(defaults.slide_size));
+        deck_settings.set_fade(format_seconds(defaults.fade_ms).into());
+        deck_settings.set_title_slide(defaults.title_slide);
     }
 
     /// The Settings → Deck page opened: shows the PowerPoint apps in the
@@ -153,14 +157,15 @@ impl Controller {
         };
         let installed = installed_engines();
         let (choices, shown) = engine_choices(installed, self.deck_defaults().powerpoint_engine);
-        ui.set_powerpoint_engines(slint::ModelRc::new(slint::VecModel::from(
+        let deck_settings = ui.global::<ui::DeckSettings>();
+        deck_settings.set_powerpoint_engines(slint::ModelRc::new(slint::VecModel::from(
             choices
                 .iter()
                 .map(|choice| slint::SharedString::from(*choice))
                 .collect::<Vec<_>>(),
         )));
-        ui.set_powerpoint_engine(shown as i32);
-        ui.set_powerpoint_engine_note(
+        deck_settings.set_powerpoint_engine(shown as i32);
+        deck_settings.set_powerpoint_engine_note(
             match installed {
                 (true, true) => "Both are installed.",
                 (true, false) => "LibreOffice isn't installed.",

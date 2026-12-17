@@ -1,0 +1,19 @@
+// Choosing a theme (ADR-0010): for imported text, or for slides.
+export global ThemeDialog {
+    in property <bool> open;
+    // Its words: importing, or applying a theme to slides (ADR-0010).
+    in property <string> title;
+    in property <string> message;
+    // Shown in red when not empty.
+    in property <string> warning;
+    in property <string> ok-text;
+    // "No theme" first.
+    in property <[string]> names;
+    in-out property <int> choice: 0;
+    // A middle slide, as it would look.
+    in property <image> preview;
+    in property <bool> has-preview;
+    in property <string> preview-caption;
+    callback choice-changed(int);
+    callback answer(bool);
+}

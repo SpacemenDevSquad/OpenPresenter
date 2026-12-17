@@ -211,24 +211,38 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     CONTROLLER.with(|cell| *cell.borrow_mut() = Some(Controller::new(&ui, link, previews)));
     crate::opening::opened_files::deliver();
 
-    ui.on_slide_clicked(|index, shift, toggle| {
-        with_controller(|c| {
-            c.slide_clicked(usize::try_from(index).unwrap_or_default(), shift, toggle)
-        })
-    });
-    ui.on_show_cut(|| with_controller(|c| c.show_cut()));
-    ui.on_show_copy(|| with_controller(|c| c.show_copy()));
-    ui.on_show_paste(|| with_controller(|c| c.show_paste()));
-    ui.on_show_duplicate(|| with_controller(|c| c.show_duplicate()));
-    ui.on_show_delete(|| with_controller(|c| c.show_delete()));
-    ui.on_show_select_all(|| with_controller(|c| c.show_select_all()));
-    ui.on_next(|| with_controller(|c| c.next()));
-    ui.on_previous(|| with_controller(|c| c.previous()));
-    ui.on_preview_previous(|| with_controller(|c| c.cycle_preview(-1)));
-    ui.on_preview_next(|| with_controller(|c| c.cycle_preview(1)));
-    ui.on_highlight_display(|label| with_controller(|c| c.highlight_display(&label)));
-    ui.on_add_display(|label| with_controller(|c| c.add_display(&label)));
-    ui.on_remove_display(|label| with_controller(|c| c.remove_display(&label)));
+    ui.global::<ui::Show>()
+        .on_slide_clicked(|index, shift, toggle| {
+            with_controller(|c| {
+                c.slide_clicked(usize::try_from(index).unwrap_or_default(), shift, toggle)
+            })
+        });
+    ui.global::<ui::Show>()
+        .on_cut(|| with_controller(|c| c.show_cut()));
+    ui.global::<ui::Show>()
+        .on_copy(|| with_controller(|c| c.show_copy()));
+    ui.global::<ui::Show>()
+        .on_paste(|| with_controller(|c| c.show_paste()));
+    ui.global::<ui::Show>()
+        .on_duplicate(|| with_controller(|c| c.show_duplicate()));
+    ui.global::<ui::Show>()
+        .on_delete(|| with_controller(|c| c.show_delete()));
+    ui.global::<ui::Show>()
+        .on_select_all(|| with_controller(|c| c.show_select_all()));
+    ui.global::<ui::Show>()
+        .on_next(|| with_controller(|c| c.next()));
+    ui.global::<ui::Show>()
+        .on_previous(|| with_controller(|c| c.previous()));
+    ui.global::<ui::OutputPreview>()
+        .on_previous(|| with_controller(|c| c.cycle_preview(-1)));
+    ui.global::<ui::OutputPreview>()
+        .on_next(|| with_controller(|c| c.cycle_preview(1)));
+    ui.global::<ui::Displays>()
+        .on_highlight(|label| with_controller(|c| c.highlight_display(&label)));
+    ui.global::<ui::Displays>()
+        .on_add(|label| with_controller(|c| c.add_display(&label)));
+    ui.global::<ui::Displays>()
+        .on_remove(|label| with_controller(|c| c.remove_display(&label)));
     // Settings → Credits (ADR-0016): the same list every run.
     let credits: Vec<ui::CreditRow> = credits::CREDITS
         .iter()
@@ -245,134 +259,199 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
                 })
         })
         .collect();
-    ui.set_credits(slint::ModelRc::new(slint::VecModel::from(credits)));
-    ui.on_open_link(|url| with_controller(|c| c.open_web_link(&url)));
-    ui.on_rename_display(|label| with_controller(|c| c.rename_display(&label)));
-    ui.on_keep_trial_display(|| with_controller(|c| c.keep_trial_display()));
-    ui.on_revert_trial_display(|| with_controller(|c| c.revert_trial_display()));
-    ui.on_file_new(|| with_controller(|c| c.file_new()));
-    ui.on_file_open(|| with_controller(|c| c.file_open()));
-    ui.on_file_save(|| {
+    ui.global::<ui::Credits>()
+        .set_rows(slint::ModelRc::new(slint::VecModel::from(credits)));
+    ui.global::<ui::AppActions>()
+        .on_open_link(|url| with_controller(|c| c.open_web_link(&url)));
+    ui.global::<ui::Displays>()
+        .on_rename(|label| with_controller(|c| c.rename_display(&label)));
+    ui.global::<ui::Displays>()
+        .on_keep_trial(|| with_controller(|c| c.keep_trial_display()));
+    ui.global::<ui::Displays>()
+        .on_revert_trial(|| with_controller(|c| c.revert_trial_display()));
+    ui.global::<ui::Files>()
+        .on_new(|| with_controller(|c| c.file_new()));
+    ui.global::<ui::Files>()
+        .on_open(|| with_controller(|c| c.file_open()));
+    ui.global::<ui::Files>().on_save(|| {
         with_controller(|c| {
             c.file_save();
         })
     });
-    ui.on_file_save_as(|| {
+    ui.global::<ui::Files>().on_save_as(|| {
         with_controller(|c| {
             c.file_save_as();
         })
     });
-    ui.on_file_import_text(|| with_controller(|c| c.file_import_text()));
-    ui.on_file_import_propresenter_folder(|| {
-        with_controller(|c| c.file_import_propresenter_folder())
-    });
-    ui.on_displays_settings_shown(|| with_controller(|c| c.displays_settings_shown()));
-    ui.on_set_display_screen(|label, index| {
+    ui.global::<ui::Files>()
+        .on_import_text(|| with_controller(|c| c.file_import_text()));
+    ui.global::<ui::Files>()
+        .on_import_propresenter_folder(|| with_controller(|c| c.file_import_propresenter_folder()));
+    ui.global::<ui::Displays>()
+        .on_settings_shown(|| with_controller(|c| c.displays_settings_shown()));
+    ui.global::<ui::Displays>().on_set_screen(|label, index| {
         with_controller(|c| {
             c.set_display_screen(&label, usize::try_from(index).unwrap_or_default())
         })
     });
-    ui.on_open_video_folder(|| with_controller(|c| c.open_video_folder()));
-    ui.on_purge_videos(|| with_controller(|c| c.purge_videos()));
-    ui.on_set_debug_overlay(|on| with_controller(|c| c.set_debug_overlay(on)));
-    ui.on_set_video_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
-    ui.on_video_settings_shown(|| with_controller(|c| c.show_video_settings()));
-    ui.on_logging_settings_shown(|| with_controller(|c| c.show_logging_settings()));
-    ui.on_update_settings_shown(|| with_controller(|c| c.show_update_settings()));
-    ui.on_set_check_updates(|on| with_controller(|c| c.set_check_updates(on)));
-    ui.on_check_for_updates(|| with_controller(|c| c.check_for_updates(true)));
-    ui.on_set_auto_install_updates(|on| with_controller(|c| c.set_auto_install_updates(on)));
-    ui.on_update_dialog_answer(|answer| with_controller(|c| c.update_dialog_answer(answer)));
-    ui.on_set_detailed_logs(|on| with_controller(|c| c.set_detailed_logs(on)));
-    ui.on_open_logs_folder(|| with_controller(|c| c.open_logs_folder()));
-    ui.on_purge_logs(|| with_controller(|c| c.purge_logs()));
-    ui.on_set_video_max(|on, index| with_controller(|c| c.set_max_resolution(on, index)));
-    ui.on_file_export_bundle(|| with_controller(|c| c.file_export_bundle()));
-    ui.on_file_import_bundle(|| with_controller(|c| c.file_import_bundle()));
-    ui.on_reflow_edited(|row, text| with_controller(|c| c.reflow_edited(row, &text)));
-    ui.on_reflow_focused(|row| with_controller(|c| c.reflow_focused(row)));
-    ui.on_reflow_break(|row, at| with_controller(|c| c.reflow_break(row, at)));
-    ui.on_reflow_merge(|row| with_controller(|c| c.reflow_merge(row)));
-    ui.on_open_recent(|index| with_controller(|c| c.open_recent(index)));
-    ui.on_saving_settings_shown(|| with_controller(|c| c.show_saving_settings()));
-    ui.on_set_autosave(|on| with_controller(|c| c.set_autosave(on)));
-    ui.on_set_autosave_seconds(|text| with_controller(|c| c.set_autosave_seconds_text(&text)));
-    ui.on_step_autosave_seconds(|step| with_controller(|c| c.step_autosave_seconds(step)));
-    ui.on_audio_settings_shown(|| with_controller(|c| c.show_audio_settings()));
-    ui.on_set_audio_output(|index, name| with_controller(|c| c.set_audio_output(index, &name)));
-    ui.on_set_audio_output_level(|percent| with_controller(|c| c.set_audio_level(true, percent)));
-    ui.on_set_audio_monitor_level(|percent| with_controller(|c| c.set_audio_level(false, percent)));
-    ui.on_set_audio_monitor(|index, name| with_controller(|c| c.set_audio_monitor(index, &name)));
-    ui.on_deck_settings_shown(|| with_controller(|c| c.deck_settings_shown()));
-    ui.on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));
-    ui.on_importing_cancel(|| with_controller(|c| c.importing_cancel()));
-    ui.on_file_import_powerpoint(|| with_controller(|c| c.file_import_powerpoint()));
-    ui.on_file_import_propresenter_songs(|| {
-        with_controller(|c| c.file_import_propresenter_songs())
-    });
-    ui.on_file_import_propresenter_playlist(|| {
-        with_controller(|c| c.file_import_propresenter_playlist())
-    });
-    ui.on_library_toggle(|| with_controller(|c| c.toggle_library()));
-    ui.on_library_searched(|query| with_controller(|c| c.library_searched(&query)));
-    ui.on_library_filter_changed(|index| {
+    ui.global::<ui::VideoSettings>()
+        .on_open_folder(|| with_controller(|c| c.open_video_folder()));
+    ui.global::<ui::VideoSettings>()
+        .on_purge(|| with_controller(|c| c.purge_videos()));
+    ui.global::<ui::DeveloperSettings>()
+        .on_set_debug_overlay(|on| with_controller(|c| c.set_debug_overlay(on)));
+    ui.global::<ui::VideoSettings>()
+        .on_set_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
+    ui.global::<ui::VideoSettings>()
+        .on_shown(|| with_controller(|c| c.show_video_settings()));
+    ui.global::<ui::DeveloperSettings>()
+        .on_shown(|| with_controller(|c| c.show_logging_settings()));
+    ui.global::<ui::UpdateSettings>()
+        .on_shown(|| with_controller(|c| c.show_update_settings()));
+    ui.global::<ui::UpdateSettings>()
+        .on_set_automatic(|on| with_controller(|c| c.set_check_updates(on)));
+    ui.global::<ui::UpdateSettings>()
+        .on_check_now(|| with_controller(|c| c.check_for_updates(true)));
+    ui.global::<ui::UpdateSettings>()
+        .on_set_auto_install(|on| with_controller(|c| c.set_auto_install_updates(on)));
+    ui.global::<ui::UpdateDialog>()
+        .on_answer(|answer| with_controller(|c| c.update_dialog_answer(answer)));
+    ui.global::<ui::DeveloperSettings>()
+        .on_set_detailed_logs(|on| with_controller(|c| c.set_detailed_logs(on)));
+    ui.global::<ui::DeveloperSettings>()
+        .on_open_logs_folder(|| with_controller(|c| c.open_logs_folder()));
+    ui.global::<ui::DeveloperSettings>()
+        .on_purge_logs(|| with_controller(|c| c.purge_logs()));
+    ui.global::<ui::VideoSettings>()
+        .on_set_max(|on, index| with_controller(|c| c.set_max_resolution(on, index)));
+    ui.global::<ui::Files>()
+        .on_export_bundle(|| with_controller(|c| c.file_export_bundle()));
+    ui.global::<ui::Files>()
+        .on_import_bundle(|| with_controller(|c| c.file_import_bundle()));
+    ui.global::<ui::Reflow>()
+        .on_edited(|row, text| with_controller(|c| c.reflow_edited(row, &text)));
+    ui.global::<ui::Reflow>()
+        .on_focused(|row| with_controller(|c| c.reflow_focused(row)));
+    ui.global::<ui::Reflow>()
+        .on_insert_break(|row, at| with_controller(|c| c.reflow_break(row, at)));
+    ui.global::<ui::Reflow>()
+        .on_delete_break(|row| with_controller(|c| c.reflow_merge(row)));
+    ui.global::<ui::Files>()
+        .on_open_recent(|index| with_controller(|c| c.open_recent(index)));
+    ui.global::<ui::SavingSettings>()
+        .on_shown(|| with_controller(|c| c.show_saving_settings()));
+    ui.global::<ui::SavingSettings>()
+        .on_set_autosave(|on| with_controller(|c| c.set_autosave(on)));
+    ui.global::<ui::SavingSettings>()
+        .on_set_autosave_seconds(|text| with_controller(|c| c.set_autosave_seconds_text(&text)));
+    ui.global::<ui::SavingSettings>()
+        .on_step_autosave_seconds(|step| with_controller(|c| c.step_autosave_seconds(step)));
+    ui.global::<ui::AudioSettings>()
+        .on_shown(|| with_controller(|c| c.show_audio_settings()));
+    ui.global::<ui::AudioSettings>()
+        .on_set_output(|index, name| with_controller(|c| c.set_audio_output(index, &name)));
+    ui.global::<ui::AudioSettings>()
+        .on_set_output_level(|percent| with_controller(|c| c.set_audio_level(true, percent)));
+    ui.global::<ui::AudioSettings>()
+        .on_set_monitor_level(|percent| with_controller(|c| c.set_audio_level(false, percent)));
+    ui.global::<ui::AudioSettings>()
+        .on_set_monitor(|index, name| with_controller(|c| c.set_audio_monitor(index, &name)));
+    ui.global::<ui::DeckSettings>()
+        .on_shown(|| with_controller(|c| c.deck_settings_shown()));
+    ui.global::<ui::DeckSettings>()
+        .on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));
+    ui.global::<ui::Files>()
+        .on_cancel_import(|| with_controller(|c| c.importing_cancel()));
+    ui.global::<ui::Files>()
+        .on_import_powerpoint(|| with_controller(|c| c.file_import_powerpoint()));
+    ui.global::<ui::Files>()
+        .on_import_propresenter_songs(|| with_controller(|c| c.file_import_propresenter_songs()));
+    ui.global::<ui::Files>()
+        .on_import_propresenter_playlist(|| {
+            with_controller(|c| c.file_import_propresenter_playlist())
+        });
+    ui.global::<ui::Library>()
+        .on_toggle(|| with_controller(|c| c.toggle_library()));
+    ui.global::<ui::Library>()
+        .on_searched(|query| with_controller(|c| c.library_searched(&query)));
+    ui.global::<ui::Library>().on_filter_changed(|index| {
         with_controller(|c| c.library_filter_changed(usize::try_from(index).unwrap_or_default()))
     });
-    ui.on_library_add_deck(|id| with_controller(|c| c.add_library_deck(i64::from(id))));
-    ui.on_library_open_deck(|id| with_controller(|c| c.open_library_deck(i64::from(id))));
-    ui.on_library_new_deck(|| with_controller(|c| c.new_library_deck()));
-    ui.on_library_rename_deck(|id| with_controller(|c| c.rename_library_deck(i64::from(id))));
-    ui.on_library_duplicate_deck(|id| with_controller(|c| c.duplicate_library_deck(i64::from(id))));
-    ui.on_library_export_deck(|id| with_controller(|c| c.export_library_deck(i64::from(id))));
-    ui.on_file_import_deck(|| with_controller(|c| c.file_import_deck()));
-    ui.on_playlist_duplicate(|index| {
+    ui.global::<ui::Library>()
+        .on_add_deck(|id| with_controller(|c| c.add_library_deck(i64::from(id))));
+    ui.global::<ui::Library>()
+        .on_open_deck(|id| with_controller(|c| c.open_library_deck(i64::from(id))));
+    ui.global::<ui::Library>()
+        .on_new_deck(|| with_controller(|c| c.new_library_deck()));
+    ui.global::<ui::Library>()
+        .on_rename_deck(|id| with_controller(|c| c.rename_library_deck(i64::from(id))));
+    ui.global::<ui::Library>()
+        .on_duplicate_deck(|id| with_controller(|c| c.duplicate_library_deck(i64::from(id))));
+    ui.global::<ui::Library>()
+        .on_export_deck(|id| with_controller(|c| c.export_library_deck(i64::from(id))));
+    ui.global::<ui::Files>()
+        .on_import_deck(|| with_controller(|c| c.file_import_deck()));
+    ui.global::<ui::Playlist>().on_duplicate(|index| {
         with_controller(|c| c.duplicate_playlist_item(usize::try_from(index).unwrap_or_default()))
     });
-    ui.on_library_change_category(|id| with_controller(|c| c.change_deck_category(i64::from(id))));
-    ui.on_library_delete_deck(|id| with_controller(|c| c.delete_library_deck(i64::from(id))));
-    ui.on_close_deck_view(|| with_controller(|c| c.close_deck_view()));
-    ui.on_add_viewed_deck(|| with_controller(|c| c.add_viewed_deck()));
-    ui.on_add_item_to_library(|index| {
+    ui.global::<ui::Library>()
+        .on_change_category(|id| with_controller(|c| c.change_deck_category(i64::from(id))));
+    ui.global::<ui::Library>()
+        .on_delete_deck(|id| with_controller(|c| c.delete_library_deck(i64::from(id))));
+    ui.global::<ui::Show>()
+        .on_close_deck_view(|| with_controller(|c| c.close_deck_view()));
+    ui.global::<ui::Show>()
+        .on_add_viewed_deck(|| with_controller(|c| c.add_viewed_deck()));
+    ui.global::<ui::Playlist>().on_add_item_to_library(|index| {
         with_controller(|c| c.add_item_to_library(usize::try_from(index).unwrap_or_default()))
     });
-    ui.on_rename_item(|index| {
+    ui.global::<ui::Playlist>().on_rename_item(|index| {
         with_controller(|c| c.rename_item(usize::try_from(index).unwrap_or_default()))
     });
-    ui.on_remove_item(|index| {
+    ui.global::<ui::Playlist>().on_remove_item(|index| {
         with_controller(|c| c.remove_item(usize::try_from(index).unwrap_or_default()))
     });
     wire_editor(&ui);
-    ui.on_undo(|| with_controller(|c| c.undo()));
+    ui.global::<ui::AppActions>()
+        .on_undo(|| with_controller(|c| c.undo()));
     let ui_handle = ui.as_weak();
-    ui.on_edit_command(move |command| {
-        let tab = ui_handle.upgrade().map_or(-1, |ui| ui.get_current_tab());
-        with_controller(|c| c.edit_command(tab, command));
-    });
+    ui.global::<ui::AppActions>()
+        .on_edit_command(move |command| {
+            let tab = ui_handle
+                .upgrade()
+                .map_or(-1, |ui| ui.global::<ui::Navigation>().get_current_tab());
+            with_controller(|c| c.edit_command(tab, command));
+        });
     let ui_handle = ui.as_weak();
-    ui.on_window_command(move |command| {
-        if let Some(ui) = ui_handle.upgrade() {
-            window_command(&ui, command);
-        }
-    });
-    ui.on_redo(|| with_controller(|c| c.redo()));
-    ui.on_slide_action(|action, slide| {
+    ui.global::<ui::AppActions>()
+        .on_window_command(move |command| {
+            if let Some(ui) = ui_handle.upgrade() {
+                window_command(&ui, command);
+            }
+        });
+    ui.global::<ui::AppActions>()
+        .on_redo(|| with_controller(|c| c.redo()));
+    ui.global::<ui::Show>().on_slide_action(|action, slide| {
         if let Some(action) = controller::SlideAction::from_index(action) {
             with_controller(|c| c.slide_action(action, slide));
         }
     });
-    ui.on_playlist_clicked(|index| {
+    ui.global::<ui::Playlist>().on_clicked(|index| {
         with_controller(|c| c.playlist_clicked(usize::try_from(index).unwrap_or_default()))
     });
-    ui.on_new_deck(|| with_controller(|c| c.new_deck()));
-    ui.on_set_default_deck_size(|preset| {
+    ui.global::<ui::Playlist>()
+        .on_new_deck(|| with_controller(|c| c.new_deck()));
+    ui.global::<ui::DeckSettings>().on_set_size(|preset| {
         with_controller(|c| c.set_default_deck_size(usize::try_from(preset).unwrap_or_default()))
     });
-    ui.on_set_default_deck_fade(|text| with_controller(|c| c.set_default_deck_fade(&text)));
-    ui.on_set_default_title_slide(|on| with_controller(|c| c.set_default_title_slide(on)));
-    ui.on_playlist_rename(|index, title| {
+    ui.global::<ui::DeckSettings>()
+        .on_set_fade(|text| with_controller(|c| c.set_default_deck_fade(&text)));
+    ui.global::<ui::DeckSettings>()
+        .on_set_title_slide(|on| with_controller(|c| c.set_default_title_slide(on)));
+    ui.global::<ui::Playlist>().on_rename(|index, title| {
         with_controller(|c| c.rename_item_to(usize::try_from(index).unwrap_or_default(), &title))
     });
-    ui.on_playlist_move(|from, slot| {
+    ui.global::<ui::Playlist>().on_move(|from, slot| {
         with_controller(|c| {
             c.move_playlist_item(
                 usize::try_from(from).unwrap_or_default(),
@@ -380,44 +459,62 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
             )
         })
     });
-    ui.on_new_divider(|| with_controller(|c| c.new_divider()));
-    ui.on_move_slides(|dragged, item, slot| {
-        with_controller(|c| {
-            c.move_slides(
-                usize::try_from(dragged).unwrap_or_default(),
-                usize::try_from(item).unwrap_or_default(),
-                usize::try_from(slot).unwrap_or_default(),
-                true,
-            )
-        })
-    });
-    ui.on_change_divider_color(|index| {
-        with_controller(|c| c.change_divider_color(usize::try_from(index).unwrap_or_default()))
-    });
-    ui.on_divider_color_picked(|color| with_controller(|c| c.divider_color_picked(color)));
-    ui.on_divider_hex_typed(|hex| with_controller(|c| c.divider_hex_typed(&hex)));
-    ui.on_divider_color_done(|| with_controller(|c| c.divider_color_done()));
-    ui.on_label_dialog_color_picked(|color| {
-        with_controller(|c| c.label_dialog_color_picked(color))
-    });
-    ui.on_label_dialog_hex_typed(|hex| with_controller(|c| c.label_dialog_hex_typed(&hex)));
-    ui.on_label_dialog_answer(|ok| with_controller(|c| c.label_dialog_answer(ok)));
-    ui.on_library_import(|| with_controller(|c| c.import_library()));
-    ui.on_library_export(|| with_controller(|c| c.export_library()));
-    ui.on_library_clear(|| with_controller(|c| c.clear_library()));
-    ui.on_category_create(|name| with_controller(|c| c.create_category(&name)));
-    ui.on_category_rename(|id| with_controller(|c| c.rename_category(i64::from(id))));
-    ui.on_category_delete(|id| with_controller(|c| c.delete_category(i64::from(id))));
-    ui.on_category_dialog_answer(|ok| with_controller(|c| c.category_dialog_answer(ok)));
-    ui.on_theme_dialog_answer(|ok| with_controller(|c| c.theme_dialog_answer(ok)));
-    ui.on_theme_choice_changed(|choice| {
+    ui.global::<ui::Playlist>()
+        .on_new_divider(|| with_controller(|c| c.new_divider()));
+    ui.global::<ui::Show>()
+        .on_move_slides(|dragged, item, slot| {
+            with_controller(|c| {
+                c.move_slides(
+                    usize::try_from(dragged).unwrap_or_default(),
+                    usize::try_from(item).unwrap_or_default(),
+                    usize::try_from(slot).unwrap_or_default(),
+                    true,
+                )
+            })
+        });
+    ui.global::<ui::Playlist>()
+        .on_change_divider_color(|index| {
+            with_controller(|c| c.change_divider_color(usize::try_from(index).unwrap_or_default()))
+        });
+    ui.global::<ui::Playlist>()
+        .on_divider_color_picked(|color| with_controller(|c| c.divider_color_picked(color)));
+    ui.global::<ui::Playlist>()
+        .on_divider_hex_typed(|hex| with_controller(|c| c.divider_hex_typed(&hex)));
+    ui.global::<ui::Playlist>()
+        .on_divider_color_done(|| with_controller(|c| c.divider_color_done()));
+    ui.global::<ui::LabelDialog>()
+        .on_color_picked(|color| with_controller(|c| c.label_dialog_color_picked(color)));
+    ui.global::<ui::LabelDialog>()
+        .on_hex_typed(|hex| with_controller(|c| c.label_dialog_hex_typed(&hex)));
+    ui.global::<ui::LabelDialog>()
+        .on_answer(|ok| with_controller(|c| c.label_dialog_answer(ok)));
+    ui.global::<ui::Library>()
+        .on_import_all(|| with_controller(|c| c.import_library()));
+    ui.global::<ui::Library>()
+        .on_export_all(|| with_controller(|c| c.export_library()));
+    ui.global::<ui::Library>()
+        .on_clear(|| with_controller(|c| c.clear_library()));
+    ui.global::<ui::Library>()
+        .on_create_category(|name| with_controller(|c| c.create_category(&name)));
+    ui.global::<ui::Library>()
+        .on_rename_category(|id| with_controller(|c| c.rename_category(i64::from(id))));
+    ui.global::<ui::Library>()
+        .on_delete_category(|id| with_controller(|c| c.delete_category(i64::from(id))));
+    ui.global::<ui::CategoryDialog>()
+        .on_answer(|ok| with_controller(|c| c.category_dialog_answer(ok)));
+    ui.global::<ui::ThemeDialog>()
+        .on_answer(|ok| with_controller(|c| c.theme_dialog_answer(ok)));
+    ui.global::<ui::ThemeDialog>().on_choice_changed(|choice| {
         with_controller(|c| c.theme_choice_changed(usize::try_from(choice).unwrap_or_default()))
     });
-    ui.on_conflict_answer(|choice| with_controller(|c| c.conflict_answer(choice)));
-    ui.on_confirm_answer(|confirmed| with_controller(|c| c.confirm_answer(confirmed)));
-    ui.on_name_dialog_answer(|ok| with_controller(|c| c.name_dialog_answer(ok)));
+    ui.global::<ui::ConflictDialog>()
+        .on_answer(|choice| with_controller(|c| c.conflict_answer(choice)));
+    ui.global::<ui::ConfirmDialog>()
+        .on_answer(|confirmed| with_controller(|c| c.confirm_answer(confirmed)));
+    ui.global::<ui::NameDialog>()
+        .on_answer(|ok| with_controller(|c| c.name_dialog_answer(ok)));
     with_controller(|c| c.start_library());
-    ui.on_quit_requested(|| {
+    ui.global::<ui::AppActions>().on_quit_requested(|| {
         let mut quit = false;
         with_controller(|c| quit = c.quit());
         if quit {
@@ -732,7 +829,8 @@ fn window_command(ui: &AppWindow, command: i32) {
         2 => {
             let full_screen = !window.is_fullscreen();
             window.set_fullscreen(full_screen);
-            ui.set_window_full_screen(full_screen);
+            ui.global::<ui::AppActions>()
+                .set_window_full_screen(full_screen);
             // The item's title changed, so Slint may have rebuilt the menu.
             #[cfg(target_os = "macos")]
             register_window_menu_soon(0);

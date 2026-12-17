@@ -1,6 +1,8 @@
 //! Choosing slides on the Show tab.
 
 use crate::controller::Controller;
+use crate::ui;
+use slint::ComponentHandle;
 use slint::Model;
 
 impl Controller {
@@ -66,7 +68,7 @@ impl Controller {
         }
         if let Some(ui) = self.ui.upgrade() {
             // The right-click menu says "Slides" when several are selected.
-            ui.set_selected_slide_count(
+            ui.global::<ui::Show>().set_selected_slide_count(
                 i32::try_from(self.slide_selection.len()).unwrap_or(i32::MAX),
             );
         }

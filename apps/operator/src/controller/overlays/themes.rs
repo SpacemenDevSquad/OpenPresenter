@@ -6,8 +6,9 @@ use crate::controller::Controller;
 use crate::controller::library::dialogs::Pending;
 use crate::controller::window::show_error;
 use crate::previews::{Job, Purpose};
+use crate::ui;
 use model::{Slide, SlideSize, Theme};
-use slint::{ModelRc, VecModel};
+use slint::{ComponentHandle, ModelRc, VecModel};
 
 /// Settings key: the theme last chosen in the theme dialog (its name;
 /// empty for none), offered first next time.
@@ -145,12 +146,13 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        ui.set_theme_dialog_open(false);
+        let theme_dialog = ui.global::<ui::ThemeDialog>();
+        theme_dialog.set_open(false);
         let pending = self.dialog.take();
         if !ok {
             return;
         }
-        let choice = usize::try_from(ui.get_theme_choice()).unwrap_or_default();
+        let choice = usize::try_from(theme_dialog.get_choice()).unwrap_or_default();
         match pending {
             Some(Pending::ThemeForImport(paths, themes)) => {
                 let theme = choice
@@ -175,8 +177,9 @@ impl Controller {
             return;
         }
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_import_preview(crate::controller::show::grid::to_slint_image(image));
-            ui.set_has_import_preview(true);
+            let theme_dialog = ui.global::<ui::ThemeDialog>();
+            theme_dialog.set_preview(crate::controller::show::grid::to_slint_image(image));
+            theme_dialog.set_has_preview(true);
         }
     }
 
@@ -222,19 +225,20 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        ui.set_theme_dialog_title(title.into());
-        ui.set_theme_dialog_message(message.into());
-        ui.set_theme_dialog_warning(warning.into());
-        ui.set_theme_dialog_ok(ok.into());
-        ui.set_theme_names(ModelRc::new(VecModel::from(
+        let theme_dialog = ui.global::<ui::ThemeDialog>();
+        theme_dialog.set_title(title.into());
+        theme_dialog.set_message(message.into());
+        theme_dialog.set_warning(warning.into());
+        theme_dialog.set_ok_text(ok.into());
+        theme_dialog.set_names(ModelRc::new(VecModel::from(
             names
                 .into_iter()
                 .map(slint::SharedString::from)
                 .collect::<Vec<_>>(),
         )));
-        ui.set_theme_choice(choice as i32);
-        ui.set_has_import_preview(false);
-        ui.set_theme_dialog_open(true);
+        theme_dialog.set_choice(choice as i32);
+        theme_dialog.set_has_preview(false);
+        theme_dialog.set_open(true);
     }
 
     /// Draws the preview for dropdown choice `choice`: one of the middle
@@ -293,7 +297,8 @@ impl Controller {
         };
         match preview {
             Ok((slide, size, caption)) => {
-                ui.set_import_preview_caption(caption.into());
+                ui.global::<ui::ThemeDialog>()
+                    .set_preview_caption(caption.into());
                 self.previews.request(Job {
                     purpose: Purpose::ImportPreview {
                         serial: self.import_preview,
@@ -306,8 +311,9 @@ impl Controller {
                 });
             }
             Err(message) => {
-                ui.set_import_preview_caption(message.into());
-                ui.set_has_import_preview(false);
+                let theme_dialog = ui.global::<ui::ThemeDialog>();
+                theme_dialog.set_preview_caption(message.into());
+                theme_dialog.set_has_preview(false);
             }
         }
     }

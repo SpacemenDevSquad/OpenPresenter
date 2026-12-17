@@ -1,0 +1,14 @@
+// A project on Settings → Credits (ADR-0016): its heading on the first
+// under it (empty otherwise), what it is for, its license and home page.
+export struct CreditRow {
+    heading: string,
+    name: string,
+    what: string,
+    license: string,
+    link: string,
+}
+
+// Settings → Credits (ADR-0016).
+export global Credits {
+    in property <[CreditRow]> rows;
+}

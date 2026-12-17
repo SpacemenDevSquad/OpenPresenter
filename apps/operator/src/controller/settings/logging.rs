@@ -3,6 +3,8 @@
 //! notice after a crash. The log files themselves are the `logs` crate's.
 
 use crate::controller::Controller;
+use crate::ui;
+use slint::ComponentHandle;
 
 /// "true" when the programs should log in detail (like `--debug`), read at
 /// startup.
@@ -29,8 +31,9 @@ impl Controller {
                 .database()
                 .and_then(|database| database.setting(DETAILED_SETTING).ok().flatten())
                 .is_some_and(|value| value == "true");
-            ui.set_detailed_logs(detailed);
-            ui.set_logs_size(
+            let developer_settings = ui.global::<ui::DeveloperSettings>();
+            developer_settings.set_detailed_logs(detailed);
+            developer_settings.set_logs_size(
                 crate::controller::media::videos::settings::format_size(logs::size()).into(),
             );
         }

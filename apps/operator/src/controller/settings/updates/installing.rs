@@ -3,7 +3,9 @@
 use crate::controller::Controller;
 use crate::controller::settings::updates::LAST_VERSION_SETTING;
 use crate::controller::settings::updates::state::{DIALOG_FAILED, DIALOG_UPDATED};
+use crate::ui;
 use ::updates::install::Prepared;
+use slint::ComponentHandle;
 use updates::{Download, UpdateError};
 
 /// The version being installed, and its release notes page, for the
@@ -31,7 +33,8 @@ impl Controller {
         };
         self.update_state.busy = true;
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_update_status(format!("Downloading OpenPresenter {version}…").into());
+            ui.global::<ui::UpdateSettings>()
+                .set_status(format!("Downloading OpenPresenter {version}…").into());
         }
         let spawned = std::thread::Builder::new()
             .name("update-download".into())
@@ -65,9 +68,10 @@ impl Controller {
         };
         let text = format!("Downloading OpenPresenter {version}… {percent}%");
         if now {
-            ui.set_update_dialog_text(text.clone().into());
+            ui.global::<ui::UpdateDialog>()
+                .set_text(text.clone().into());
         }
-        ui.set_update_status(text.into());
+        ui.global::<ui::UpdateSettings>().set_status(text.into());
     }
 
     fn update_prepared(
@@ -91,7 +95,7 @@ impl Controller {
         self.save_setting(INSTALLING_NOTES_SETTING, &notes);
         self.update_state.ready = Some((version.clone(), prepared));
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_update_status(
+            ui.global::<ui::UpdateSettings>().set_status(
                 format!("OpenPresenter {version} will be installed when you quit.").into(),
             );
         }
@@ -104,7 +108,8 @@ impl Controller {
     /// any quit does), install, reopen.
     pub(crate) fn update_ready_now(&mut self) {
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_update_dialog_text("Installing… OpenPresenter will reopen.".into());
+            ui.global::<ui::UpdateDialog>()
+                .set_text("Installing… OpenPresenter will reopen.".into());
         }
         self.update_state.restart = true;
         if self.quit() {
@@ -113,14 +118,15 @@ impl Controller {
             // Kept working: it installs at quit instead.
             self.update_state.restart = false;
             if let Some(ui) = self.ui.upgrade() {
-                ui.set_update_dialog_open(false);
+                ui.global::<ui::UpdateDialog>().set_open(false);
             }
         }
     }
 
     fn update_failed(&mut self, error: String, now: bool) {
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_update_status(format!("Couldn't update: {error}.").into());
+            ui.global::<ui::UpdateSettings>()
+                .set_status(format!("Couldn't update: {error}.").into());
         }
         if now {
             self.show_update_dialog(

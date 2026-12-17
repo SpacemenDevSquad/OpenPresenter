@@ -1,0 +1,42 @@
+export struct LibraryRow {
+    id: int,
+    title: string,
+    category: string,
+}
+
+export struct CategoryRow {
+    id: int,
+    name: string,
+    // For example "12 decks".
+    details: string,
+}
+
+// The library's decks and categories (ADR-0004).
+export global Library {
+    // The sidebar shows; otherwise it is folded away.
+    in property <bool> open: true;
+    in property <[LibraryRow]> decks;
+    in property <[string]> filters: ["All"];
+    in-out property <int> filter-index: 0;
+    in-out property <string> search-text;
+    in property <string> summary;
+    in property <[CategoryRow]> categories;
+    in property <string> details;
+    callback toggle();
+    callback searched(string);
+    callback filter-changed(int);
+    callback add-deck(int);
+    callback open-deck(int);
+    callback new-deck();
+    callback rename-deck(int);
+    callback duplicate-deck(int);
+    callback export-deck(int);
+    callback change-category(int);
+    callback delete-deck(int);
+    callback import-all();
+    callback export-all();
+    callback clear();
+    callback create-category(string);
+    callback rename-category(int);
+    callback delete-category(int);
+}

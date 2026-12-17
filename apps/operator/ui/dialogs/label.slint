@@ -1,0 +1,10 @@
+// A slide's section label and its color (right-click → Set Label…).
+export global LabelDialog {
+    in property <bool> open;
+    in-out property <string> name;
+    in property <color> color;
+    in-out property <string> hex;
+    callback color-picked(color);
+    callback hex-typed(string);
+    callback answer(bool);
+}

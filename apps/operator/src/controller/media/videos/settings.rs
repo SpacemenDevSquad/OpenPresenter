@@ -1,7 +1,9 @@
 //! Settings → Video.
 
 use crate::controller::Controller;
+use crate::ui;
 use protocol::Command;
+use slint::ComponentHandle;
 
 /// Settings key: "false" turns video conversion off (ADR-0011).
 const CONVERT_SETTING: &str = "video.convert";
@@ -90,18 +92,19 @@ impl Controller {
     /// the video folder holds.
     pub fn show_video_settings(&self) {
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_video_conversion(self.video_conversion());
-            ui.set_video_max_on(self.max_resolution_on());
+            let video_settings = ui.global::<ui::VideoSettings>();
+            video_settings.set_conversion(self.video_conversion());
+            video_settings.set_max_on(self.max_resolution_on());
             let choice = self.max_resolution_choice();
             let index = media::MaxResolution::CHOICES
                 .iter()
                 .position(|known| *known == choice)
                 .unwrap_or(0);
-            ui.set_video_max_index(index as i32);
+            video_settings.set_max_index(index as i32);
             let bytes = database::media_folder()
                 .map(|folder| folder_size(&folder))
                 .unwrap_or(0);
-            ui.set_video_folder_size(format_size(bytes).into());
+            video_settings.set_folder_size(format_size(bytes).into());
         }
     }
 
@@ -205,7 +208,7 @@ impl Controller {
         let on = self.debug_overlay();
         self.link.send(Command::SetDebugOverlay { on });
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_debug_overlay(on);
+            ui.global::<ui::DeveloperSettings>().set_debug_overlay(on);
         }
     }
 }

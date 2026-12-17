@@ -2,6 +2,7 @@
 //! window, and a clock the test moves. For bugs that are in how the UI
 //! passes events on, which the controller's own tests can't see.
 
+use crate::ui;
 use crate::ui::{
     AppWindow, Editor, EditorElement, ItemData, PlaylistRow, ReflowRow, Sizes, SlideData,
 };
@@ -35,7 +36,7 @@ impl Canvas {
         let ui = AppWindow::new().expect("the UI loads");
         ui.window().set_size(LogicalSize::new(1400.0, 900.0));
         ui.show().expect("shows");
-        ui.set_current_tab(1);
+        ui.global::<ui::Navigation>().set_current_tab(1);
         let elements = Rc::new(VecModel::from(vec![EditorElement {
             width: 1920,
             height: 1080,
@@ -194,18 +195,26 @@ fn the_top_bar_and_boxed_switches_change_what_is_shown() {
     ui.show().expect("shows");
     for (name, side) in [("Props", 1), ("Timers", 2)] {
         click_named(&ui, name);
-        assert_eq!(ui.get_side_tab(), side, "{name}");
+        assert_eq!(ui.global::<ui::Navigation>().get_side_tab(), side, "{name}");
     }
     for (name, sidebar) in [("Playlist", 1), ("Reflow", 2), ("Library", 0)] {
         click_named(&ui, name);
-        assert_eq!(ui.get_sidebar_tab(), sidebar, "{name}");
+        assert_eq!(
+            ui.global::<ui::Navigation>().get_sidebar_tab(),
+            sidebar,
+            "{name}"
+        );
     }
     for (name, screen) in [("Edit", 1), ("Overlays", 2), ("Macros", 4), ("Settings", 3)] {
         click_named(&ui, name);
-        assert_eq!(ui.get_current_tab(), screen, "{name}");
+        assert_eq!(
+            ui.global::<ui::Navigation>().get_current_tab(),
+            screen,
+            "{name}"
+        );
     }
     click_named(&ui, "Show");
-    assert_eq!(ui.get_current_tab(), 0);
+    assert_eq!(ui.global::<ui::Navigation>().get_current_tab(), 0);
 }
 
 #[test]
@@ -213,7 +222,7 @@ fn dragging_beside_a_sidebar_resizes_it_within_limits() {
     i_slint_backend_testing::init_no_event_loop();
     let ui = AppWindow::new().expect("the UI loads");
     ui.window().set_size(LogicalSize::new(1400.0, 900.0));
-    ui.set_library_open(true);
+    ui.global::<ui::Library>().set_open(true);
     ui.show().expect("shows");
     let saved = Rc::new(RefCell::new(0));
     let count = saved.clone();
@@ -259,7 +268,7 @@ fn slides_fill_their_row_with_as_many_as_chosen() {
     i_slint_backend_testing::init_no_event_loop();
     let ui = AppWindow::new().expect("the UI loads");
     ui.window().set_size(LogicalSize::new(1400.0, 900.0));
-    ui.set_library_open(true);
+    ui.global::<ui::Library>().set_open(true);
     let slides: Vec<_> = (0..6)
         .map(|index| SlideData {
             index,
@@ -270,7 +279,8 @@ fn slides_fill_their_row_with_as_many_as_chosen() {
         slides: Rc::new(VecModel::from(slides)).into(),
         ..Default::default()
     };
-    ui.set_items(Rc::new(VecModel::from(vec![item])).into());
+    ui.global::<ui::Show>()
+        .set_items(Rc::new(VecModel::from(vec![item])).into());
     ui.show().expect("shows");
     let sizes = ui.global::<Sizes>();
     for left in [300.0, 430.0] {
@@ -299,8 +309,8 @@ fn delete_slide_break_joins_the_slide_being_typed_in() {
     i_slint_backend_testing::init_no_event_loop();
     let ui = AppWindow::new().expect("the UI loads");
     ui.window().set_size(LogicalSize::new(1400.0, 900.0));
-    ui.set_library_open(true);
-    ui.set_sidebar_tab(2);
+    ui.global::<ui::Library>().set_open(true);
+    ui.global::<ui::Navigation>().set_sidebar_tab(2);
     let row = |slide, joins| ReflowRow {
         slide,
         joins,
@@ -308,14 +318,15 @@ fn delete_slide_break_joins_the_slide_being_typed_in() {
         text: "Amazing grace".into(),
         ..Default::default()
     };
-    ui.set_reflow_rows(Rc::new(VecModel::from(vec![row(0, false), row(1, true)])).into());
+    let reflow = ui.global::<ui::Reflow>();
+    reflow.set_rows(Rc::new(VecModel::from(vec![row(0, false), row(1, true)])).into());
     let joined = Rc::new(RefCell::new(Vec::new()));
     let heard = joined.clone();
-    ui.on_reflow_merge(move |row| heard.borrow_mut().push(row));
+    reflow.on_delete_break(move |row| heard.borrow_mut().push(row));
     ui.show().expect("shows");
     let type_in = |row| {
-        ui.set_reflow_focus(row);
-        ui.set_reflow_focus_serial(ui.get_reflow_focus_serial() + 1);
+        reflow.set_focus_row(row);
+        reflow.set_focus_serial(reflow.get_focus_serial() + 1);
         i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
     };
     type_in(0);
@@ -347,21 +358,22 @@ fn renaming_types_over_the_name_in_its_place() {
     i_slint_backend_testing::init_no_event_loop();
     let ui = AppWindow::new().expect("the UI loads");
     ui.window().set_size(LogicalSize::new(1400.0, 900.0));
-    ui.set_library_open(true);
-    ui.set_sidebar_tab(1);
+    ui.global::<ui::Library>().set_open(true);
+    ui.global::<ui::Navigation>().set_sidebar_tab(1);
     let row = |title: &str, divider| PlaylistRow {
         title: title.into(),
         divider,
         ..Default::default()
     };
     let rows = vec![row("Worship", true), row("Amazing Grace", false)];
-    ui.set_playlist(Rc::new(VecModel::from(rows)).into());
+    let playlist = ui.global::<ui::Playlist>();
+    playlist.set_entries(Rc::new(VecModel::from(rows)).into());
     let renamed = Rc::new(RefCell::new(Vec::new()));
     let heard = renamed.clone();
-    ui.on_playlist_rename(move |row, name| heard.borrow_mut().push((row, name.to_string())));
+    playlist.on_rename(move |row, name| heard.borrow_mut().push((row, name.to_string())));
     ui.show().expect("shows");
     let rename = |row, keys: &[slint::SharedString]| {
-        ui.set_playlist_renaming(row);
+        playlist.set_renaming(row);
         i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
         for text in keys {
             for event in [
@@ -372,7 +384,7 @@ fn renaming_types_over_the_name_in_its_place() {
             }
         }
         i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
-        assert_eq!(ui.get_playlist_renaming(), -1);
+        assert_eq!(playlist.get_renaming(), -1);
     };
     // The whole name is marked: the first letter replaces it.
     rename(0, &["H".into(), "i".into(), Key::Return.into()]);
@@ -389,18 +401,20 @@ fn the_divider_color_picker_applies_at_once_and_tells_when_it_closes() {
     i_slint_backend_testing::init_no_event_loop();
     let ui = AppWindow::new().expect("the UI loads");
     ui.window().set_size(LogicalSize::new(1400.0, 900.0));
-    ui.set_library_open(true);
+    ui.global::<ui::Library>().set_open(true);
     let divider = ItemData {
         title: "Worship".into(),
         divider: true,
         ..Default::default()
     };
-    ui.set_items(Rc::new(VecModel::from(vec![divider])).into());
+    ui.global::<ui::Show>()
+        .set_items(Rc::new(VecModel::from(vec![divider])).into());
     let heard = Rc::new(RefCell::new(Vec::new()));
     let note = heard.clone();
-    ui.on_change_divider_color(move |index| note.borrow_mut().push(format!("open {index}")));
+    let playlist = ui.global::<ui::Playlist>();
+    playlist.on_change_divider_color(move |index| note.borrow_mut().push(format!("open {index}")));
     let note = heard.clone();
-    ui.on_divider_color_picked(move |color| {
+    playlist.on_divider_color_picked(move |color| {
         note.borrow_mut().push(format!(
             "{:02X}{:02X}{:02X}",
             color.red(),
@@ -409,7 +423,7 @@ fn the_divider_color_picker_applies_at_once_and_tells_when_it_closes() {
         ));
     });
     let note = heard.clone();
-    ui.on_divider_color_done(move || note.borrow_mut().push("done".into()));
+    playlist.on_divider_color_done(move || note.borrow_mut().push("done".into()));
     ui.show().expect("shows");
     let click = |x: f32, y: f32| {
         let (position, button) = (LogicalPosition::new(x, y), PointerEventButton::Left);
@@ -422,7 +436,7 @@ fn the_divider_color_picker_applies_at_once_and_tells_when_it_closes() {
             i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(30));
         }
     };
-    ui.invoke_pick_divider_color(0, 400.0, 200.0);
+    playlist.invoke_pick_divider_color(0, 400.0, 200.0);
     i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
     // The square's top left corner is nearly white, its bottom nearly
     // black.
@@ -438,9 +452,10 @@ fn a_drop_down_opens_and_chooses() {
     i_slint_backend_testing::init_no_event_loop();
     let ui = AppWindow::new().expect("the UI loads");
     ui.window().set_size(LogicalSize::new(1400.0, 900.0));
-    ui.set_library_open(true);
-    ui.set_sidebar_tab(0);
-    ui.set_library_filters(Rc::new(VecModel::from(vec!["All".into(), "Hymns".into()])).into());
+    let library = ui.global::<ui::Library>();
+    library.set_open(true);
+    ui.global::<ui::Navigation>().set_sidebar_tab(0);
+    library.set_filters(Rc::new(VecModel::from(vec!["All".into(), "Hymns".into()])).into());
     ui.show().expect("shows");
     let find = || {
         i_slint_backend_testing::ElementHandle::find_by_element_type_name(&ui, "DropDown")
@@ -463,7 +478,7 @@ fn a_drop_down_opens_and_chooses() {
     click(size.height / 2.0);
     // The second row of the list under it.
     click(size.height + 4.0 + 6.0 + 28.0 + 14.0);
-    assert_eq!(ui.get_library_filter_index(), 1);
+    assert_eq!(library.get_filter_index(), 1);
 }
 
 #[test]
@@ -471,11 +486,12 @@ fn a_text_field_takes_typing_and_a_checkbox_ticks() {
     i_slint_backend_testing::init_no_event_loop();
     let ui = AppWindow::new().expect("the UI loads");
     ui.window().set_size(LogicalSize::new(1400.0, 900.0));
-    ui.set_library_open(true);
-    ui.set_sidebar_tab(0);
+    let library = ui.global::<ui::Library>();
+    library.set_open(true);
+    ui.global::<ui::Navigation>().set_sidebar_tab(0);
     let searched = Rc::new(RefCell::new(String::new()));
     let heard = searched.clone();
-    ui.on_library_searched(move |text| *heard.borrow_mut() = text.into());
+    library.on_searched(move |text| *heard.borrow_mut() = text.into());
     ui.show().expect("shows");
     let click = |window: &slint::Window, element: i_slint_backend_testing::ElementHandle| {
         let (corner, size) = (element.absolute_position(), element.size());
@@ -551,7 +567,8 @@ fn the_settings_sidebar_scrolls_in_a_low_window() {
     i_slint_backend_testing::init_no_event_loop();
     let ui = AppWindow::new().expect("the UI loads");
     ui.window().set_size(LogicalSize::new(820.0, 520.0));
-    ui.set_current_tab(3);
+    let navigation = ui.global::<ui::Navigation>();
+    navigation.set_current_tab(3);
     ui.show().expect("shows");
     let last = || {
         let entry =
@@ -579,5 +596,5 @@ fn the_settings_sidebar_scrolls_in_a_low_window() {
         ui.window().dispatch_event(event);
         i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
     }
-    assert_eq!(ui.get_settings_page(), 3);
+    assert_eq!(navigation.get_settings_page(), 3);
 }

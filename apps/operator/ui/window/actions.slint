@@ -1,0 +1,14 @@
+// Commands that act on the whole app, mostly from the menus.
+export global AppActions {
+    // Opens a web page in the browser.
+    callback open-link(string);
+    callback quit-requested();
+    callback undo();
+    callback redo();
+    // The Edit menu: 0 undo, 1 redo, 2 cut, 3 copy, 4 paste, 5 duplicate,
+    // 6 delete, on the tab that is open.
+    callback edit-command(int);
+    // The Window menu: 0 minimize, 1 zoom, 2 full screen on/off.
+    callback window-command(int);
+    in property <bool> window-full-screen;
+}

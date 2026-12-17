@@ -1,0 +1,19 @@
+// Settings → Audio (ADR-0012).
+export global AudioSettings {
+    // The sound devices slides play through
+    // and the Playback window's preview plays through ("System Default"
+    // first).
+    in property <[string]> output-names: ["System Default"];
+    in-out property <int> output-index;
+    in property <[string]> monitor-names: ["System Default"];
+    in-out property <int> monitor-index;
+    callback shown();
+    callback set-output(int, string);
+    callback set-monitor(int, string);
+    // Their volumes, in percent: 100 (the default) as it is;
+    // they only make things quieter.
+    in-out property <float> output-level: 100;
+    in-out property <float> monitor-level: 100;
+    callback set-output-level(int);
+    callback set-monitor-level(int);
+}

@@ -6,8 +6,9 @@
 
 use crate::PlaylistRow;
 use crate::controller::Controller;
+use crate::ui;
 use model::{Color, Item, ItemKind, Slide};
-use slint::{Model, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 /// Title of a new deck.
 const NEW_DECK_TITLE: &str = "Untitled";
@@ -218,8 +219,9 @@ impl Controller {
         self.divider_color_done();
         if let (Some(color), Some(ui)) = (self.divider_color(item_index), self.ui.upgrade()) {
             self.divider_edit = Some((item_index, color));
-            ui.set_divider_color(crate::controller::editor::colors::to_slint_color(color));
-            ui.set_divider_hex(color.to_hex().into());
+            let playlist = ui.global::<ui::Playlist>();
+            playlist.set_divider_color(crate::controller::editor::colors::to_slint_color(color));
+            playlist.set_divider_hex(color.to_hex().into());
         }
     }
 
@@ -228,7 +230,8 @@ impl Controller {
         let color = Color::rgba(color.red(), color.green(), color.blue(), 0xFF);
         self.try_divider_color(color);
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_divider_hex(color.to_hex().into());
+            ui.global::<ui::Playlist>()
+                .set_divider_hex(color.to_hex().into());
         }
     }
 
@@ -254,14 +257,14 @@ impl Controller {
         };
         self.presentation.items[item_index].kind = ItemKind::Divider { color };
         let color = crate::controller::editor::colors::to_slint_color(color);
-        ui.set_divider_color(color);
-        let rows = ui.get_playlist();
+        ui.global::<ui::Playlist>().set_divider_color(color);
+        let rows = ui.global::<ui::Playlist>().get_entries();
         if let Some(row) = rows.row_data(item_index) {
             rows.set_row_data(item_index, PlaylistRow { color, ..row });
         }
         // An opened library deck is shown instead of the playlist.
         if self.viewing.is_none() {
-            let items = ui.get_items();
+            let items = ui.global::<ui::Show>().get_items();
             if let Some(item) = items.row_data(item_index) {
                 items.set_row_data(item_index, crate::ui::ItemData { color, ..item });
             }
@@ -323,8 +326,9 @@ impl Controller {
                 },
             })
             .collect();
-        ui.set_playlist(ModelRc::new(VecModel::from(rows)));
-        ui.set_playlist_selected(self.playlist_selected.map_or(-1, |index| index as i32));
+        let playlist = ui.global::<ui::Playlist>();
+        playlist.set_entries(ModelRc::new(VecModel::from(rows)));
+        playlist.set_selected(self.playlist_selected.map_or(-1, |index| index as i32));
     }
 
     /// Scrolls the grid so item `item_index` is at the top. With
@@ -336,9 +340,10 @@ impl Controller {
         let ui = self.ui.clone();
         slint::Timer::single_shot(std::time::Duration::from_millis(30), move || {
             if let Some(ui) = ui.upgrade() {
-                ui.set_scroll_item(item_index as i32);
-                ui.set_scroll_position(slide_position.map_or(-1, |position| position as i32));
-                ui.set_scroll_serial(ui.get_scroll_serial().wrapping_add(1));
+                let show = ui.global::<ui::Show>();
+                show.set_scroll_item(item_index as i32);
+                show.set_scroll_position(slide_position.map_or(-1, |position| position as i32));
+                show.set_scroll_serial(show.get_scroll_serial().wrapping_add(1));
             }
         });
     }

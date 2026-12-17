@@ -1,0 +1,13 @@
+// The picture of a display's output beside the grid.
+export global OutputPreview {
+    in property <image> image;
+    // False shows a black box with the message (empty when the output is
+    // simply black).
+    in property <bool> has-image: false;
+    in property <string> message;
+    // Which display it is, and its width over its height.
+    in property <string> label;
+    in property <float> aspect: 16 / 9;
+    callback previous();
+    callback next();
+}

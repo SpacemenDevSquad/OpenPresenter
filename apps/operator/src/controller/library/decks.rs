@@ -3,8 +3,10 @@
 use crate::controller::Controller;
 use crate::controller::library::dialogs::Pending;
 use crate::controller::window::show_error;
+use crate::ui;
 use database::{Added, CategoryFilter, DeckId, OnSameTitle};
 use model::LibraryDeck;
+use slint::ComponentHandle;
 
 impl Controller {
     /// Right-click → Add to Presentation: adds the deck to the end of the
@@ -106,9 +108,10 @@ impl Controller {
         };
         self.dialog = Some(Pending::RenameDeck(id));
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_name_dialog_title(format!("Rename “{}”", deck.title).into());
-            ui.set_name_dialog_value(deck.title.into());
-            ui.set_name_dialog_open(true);
+            let name_dialog = ui.global::<ui::NameDialog>();
+            name_dialog.set_title(format!("Rename “{}”", deck.title).into());
+            name_dialog.set_value(deck.title.into());
+            name_dialog.set_open(true);
         }
     }
 

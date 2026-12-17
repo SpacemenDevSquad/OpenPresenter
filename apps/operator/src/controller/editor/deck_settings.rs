@@ -3,6 +3,7 @@
 use crate::Editor;
 use crate::controller::Controller;
 use crate::controller::editor::opening::OVERLAYS_TAB;
+use crate::ui;
 use model::SlideSize;
 use slint::ComponentHandle;
 
@@ -14,7 +15,7 @@ impl Controller {
             && self
                 .ui
                 .upgrade()
-                .is_some_and(|ui| ui.get_current_tab() == OVERLAYS_TAB)
+                .is_some_and(|ui| ui.global::<ui::Navigation>().get_current_tab() == OVERLAYS_TAB)
     }
 
     /// The Deck tab's slide size ([`SlideSize::PRESETS`] index): the

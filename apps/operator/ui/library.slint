@@ -11,48 +11,14 @@
 //   Reflow    every slide's text, to fix words without changing how
 //             anything looks (ADR-0006).
 
+import { LibraryRow } from "library/library.slint";
+import { PlaylistRow } from "playlist/playlist.slint";
+import { ReflowRow } from "playlist/reflow.slint";
 import { Commands } from "commands.slint";
 import { DropDown, GradientSlider, TextField } from "controls.slint";
 import { DividerBar, SlideMenu } from "slides.slint";
 import { ListView } from "std-widgets.slint";
 import { Theme, Panel, IconButton, Segments, Sizes, ThemeButton } from "theme.slint";
-
-export struct LibraryRow {
-    id: int,
-    title: string,
-    category: string,
-}
-
-// One entry of the Playlist tab.
-export struct PlaylistRow {
-    title: string,
-    // For example "4 slides".
-    details: string,
-    divider: bool,
-    color: color,
-}
-
-// One row of the Reflow tab (ADR-0006): a deck's title or a divider
-// (`slide` -1), or one text box of a slide (`element` -1 for a slide
-// without text).
-export struct ReflowRow {
-    heading: string,
-    divider: bool,
-    divider-color: color,
-    slide: int,
-    element: int,
-    // The slide's first row: shows its number and section label.
-    first: bool,
-    // Its deck has a slide before this one, to join it onto.
-    joins: bool,
-    disabled: bool,
-    number: string,
-    label: string,
-    // The section the slide is in: its color runs down the side.
-    has-section: bool,
-    section-color: color,
-    text: string,
-}
 
 // A Reflow row: a deck's title, a divider, or a field for one text box.
 component ReflowField inherits Rectangle {

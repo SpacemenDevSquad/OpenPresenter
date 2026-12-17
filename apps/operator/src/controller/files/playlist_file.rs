@@ -2,7 +2,9 @@
 
 use crate::controller::Controller;
 use crate::controller::window::show_error;
+use crate::ui;
 use model::Presentation;
+use slint::ComponentHandle;
 use std::path::Path;
 
 /// Name sent for a presentation that hasn't been saved yet.
@@ -228,6 +230,7 @@ impl Controller {
             .and_then(|path| path.file_stem())
             .map(|stem| stem.to_string_lossy().into_owned())
             .unwrap_or(name);
-        ui.set_playlist_name(format!("{short_name}{marker}").into());
+        ui.global::<ui::Playlist>()
+            .set_name(format!("{short_name}{marker}").into());
     }
 }

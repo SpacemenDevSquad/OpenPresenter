@@ -1,0 +1,41 @@
+export struct DisplayData {
+    // What finds it (ADR-0003).
+    label: string,
+    // What the user calls it: their name for it, or its label.
+    name: string,
+    details: string,
+    // Shown after the details, e.g. "Confirming…".
+    status: string,
+    // False for an added display that isn't plugged in: shown in red with
+    // a [DISCONNECTED] tag.
+    connected: bool,
+    // Its screen (ADR-0010): an index into `screen-names` (0 Default).
+    screen: int,
+}
+
+// The displays the output shows on.
+export global Displays {
+    in property <[DisplayData]> added;
+    // "Default", then every screen from the Overlays
+    // tab (ADR-0010).
+    in property <[string]> screen-names: ["Default"];
+    // Plugged in, and not added yet.
+    in property <[DisplayData]> available;
+    // The display on trial (empty if none) and seconds left to confirm it.
+    in property <string> trial-display;
+    in property <int> trial-seconds-left;
+    in-out property <bool> add-dialog-open: false;
+    in-out property <string> add-dialog-choice;
+    // Empty string: no display highlighted.
+    callback highlight(string);
+    callback add(string);
+    callback remove(string);
+    // Asks for a display's name (what the operator shows for it).
+    callback rename(string);
+    // A display's screen was chosen (an index into `screen-names`).
+    callback set-screen(string, int);
+    // The Settings → Displays page opened.
+    callback settings-shown();
+    callback keep-trial();
+    callback revert-trial();
+}

@@ -4,7 +4,9 @@
 
 use crate::controller::Controller;
 use crate::controller::window::show_error;
+use crate::ui;
 use model::{Element, ImageBox, LibraryDeck, Slide, SlideSize, StoredImage};
+use slint::ComponentHandle;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,8 +53,9 @@ impl Controller {
         let cancel = Arc::new(AtomicBool::new(false));
         self.powerpoint_import = Some(cancel.clone());
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_importing_text(importing_text(&paths).into());
-            ui.set_importing_open(true);
+            ui.global::<ui::Files>()
+                .set_importing_text(importing_text(&paths).into());
+            ui.global::<ui::Files>().set_importing(true);
         }
         let ui = self.ui.clone();
         let spawned = std::thread::Builder::new()
@@ -87,7 +90,7 @@ impl Controller {
         if let Err(error) = spawned {
             self.powerpoint_import = None;
             if let Some(ui) = self.ui.upgrade() {
-                ui.set_importing_open(false);
+                ui.global::<ui::Files>().set_importing(false);
             }
             show_error("Couldn't import the PowerPoint files", &error.to_string());
         }
@@ -102,7 +105,7 @@ impl Controller {
             tracing::info!("PowerPoint import cancelled");
         }
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_importing_open(false);
+            ui.global::<ui::Files>().set_importing(false);
         }
     }
 
@@ -117,7 +120,7 @@ impl Controller {
     ) {
         self.powerpoint_import = None;
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_importing_open(false);
+            ui.global::<ui::Files>().set_importing(false);
         }
         if cancelled {
             return;

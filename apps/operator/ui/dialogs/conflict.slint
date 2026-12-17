@@ -1,0 +1,9 @@
+// A deck with the same title is already in the library.
+export global ConflictDialog {
+    in property <bool> open;
+    in property <string> title;
+    in property <int> remaining;
+    in-out property <bool> for-all;
+    // 0 Overwrite, 1 Keep both, 2 Skip.
+    callback answer(int);
+}

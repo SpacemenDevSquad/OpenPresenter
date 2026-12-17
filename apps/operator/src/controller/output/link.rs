@@ -3,7 +3,9 @@
 use crate::ConnectionState;
 use crate::connection::LinkEvent;
 use crate::controller::Controller;
+use crate::ui;
 use protocol::{Command, Event, OutputState};
+use slint::ComponentHandle;
 
 impl Controller {
     /// Handles a message from the link thread.
@@ -136,8 +138,9 @@ impl Controller {
 
     fn set_connection(&self, state: ConnectionState, detail: &str) {
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_connection(state);
-            ui.set_connection_detail(detail.into());
+            let status = ui.global::<ui::Status>();
+            status.set_connection(state);
+            status.set_connection_detail(detail.into());
         }
     }
 }

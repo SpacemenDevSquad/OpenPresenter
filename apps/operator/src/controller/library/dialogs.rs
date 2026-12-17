@@ -2,8 +2,10 @@
 
 use crate::controller::Controller;
 use crate::controller::window::show_error;
+use crate::ui;
 use database::{CategoryFilter, CategoryId, DeckId};
 use model::LibraryDeck;
+use slint::ComponentHandle;
 
 /// What an open library dialog is for.
 pub(crate) enum Pending {
@@ -49,17 +51,18 @@ impl Controller {
     ) {
         self.dialog = Some(pending);
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_confirm_title(title.into());
-            ui.set_confirm_message(message.into());
-            ui.set_confirm_button(button.into());
-            ui.set_confirm_dialog_open(true);
+            let confirm_dialog = ui.global::<ui::ConfirmDialog>();
+            confirm_dialog.set_title(title.into());
+            confirm_dialog.set_message(message.into());
+            confirm_dialog.set_button(button.into());
+            confirm_dialog.set_open(true);
         }
     }
 
     /// The "Are you sure?" dialog.
     pub fn confirm_answer(&mut self, confirmed: bool) {
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_confirm_dialog_open(false);
+            ui.global::<ui::ConfirmDialog>().set_open(false);
         }
         let pending = self.dialog.take();
         if !confirmed {
@@ -119,25 +122,26 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        ui.set_name_dialog_open(false);
+        let name_dialog = ui.global::<ui::NameDialog>();
+        name_dialog.set_open(false);
         let pending = self.dialog.take();
         if !ok {
             return;
         }
         if let Some(Pending::RenameItem(item_index)) = pending {
-            self.apply_item_rename(item_index, &ui.get_name_dialog_value());
+            self.apply_item_rename(item_index, &name_dialog.get_value());
             return;
         }
         if let Some(Pending::RenameDisplay(label)) = &pending {
-            self.apply_display_rename(label, &ui.get_name_dialog_value());
+            self.apply_display_rename(label, &name_dialog.get_value());
             return;
         }
         if let Some(Pending::RenameDeck(id)) = pending {
-            self.apply_deck_rename(id, &ui.get_name_dialog_value());
+            self.apply_deck_rename(id, &name_dialog.get_value());
             return;
         }
         if let (Some(Pending::RenameCategory(id)), Some(database)) = (pending, self.database()) {
-            let name = ui.get_name_dialog_value().to_string();
+            let name = name_dialog.get_value().to_string();
             if let Err(error) = database.rename_category(id, &name) {
                 show_error(
                     "Couldn't rename the category",

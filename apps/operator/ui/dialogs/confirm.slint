@@ -1,0 +1,8 @@
+// "Are you sure?"
+export global ConfirmDialog {
+    in property <bool> open;
+    in property <string> title;
+    in property <string> message;
+    in property <string> button;
+    callback answer(bool);
+}

@@ -1,0 +1,11 @@
+// Choosing a category: for adding decks, or moving one.
+export global CategoryDialog {
+    in property <bool> open;
+    in property <string> title;
+    in property <string> message;
+    in property <string> ok-text;
+    in property <[string]> names;
+    in-out property <string> choice;
+    in-out property <string> new-name;
+    callback answer(bool);
+}

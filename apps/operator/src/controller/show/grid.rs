@@ -2,9 +2,10 @@
 
 use crate::controller::{Controller, editor};
 use crate::previews::{self, Drawn, Purpose};
+use crate::ui;
 use crate::{ItemData, SlideData};
 use model::SlideSize;
-use slint::{Model, ModelRc, SharedPixelBuffer, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedPixelBuffer, VecModel};
 use std::rc::Rc;
 
 /// Size of the grid images (16:9).
@@ -57,8 +58,9 @@ impl Controller {
             }
             Purpose::OutputPreview { serial } => {
                 if serial == self.preview_serial {
-                    ui.set_preview_image(image);
-                    ui.set_has_preview(true);
+                    let output_preview = ui.global::<ui::OutputPreview>();
+                    output_preview.set_image(image);
+                    output_preview.set_has_image(true);
                 }
             }
             Purpose::Editor { .. }
@@ -81,7 +83,8 @@ impl Controller {
             Some((_, deck)) => vec![deck.to_item()],
             None => self.presentation.items.clone(),
         };
-        ui.set_viewing_deck(
+        let show = ui.global::<ui::Show>();
+        show.set_viewing_deck(
             self.viewing
                 .as_ref()
                 .map(|(_, deck)| deck.title.clone())
@@ -148,7 +151,7 @@ impl Controller {
                 color,
             });
         }
-        ui.set_items(ModelRc::new(VecModel::from(items)));
+        show.set_items(ModelRc::new(VecModel::from(items)));
         let source = self.viewing.as_ref().map(|(id, _)| *id);
         if source != self.selection_source {
             self.selection_source = source;

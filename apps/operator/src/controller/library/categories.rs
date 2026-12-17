@@ -5,9 +5,10 @@ use crate::controller::library::adding::AddQueue;
 use crate::controller::library::dialogs::Pending;
 use crate::controller::library::sidebar::LAST_CATEGORY_SETTING;
 use crate::controller::window::show_error;
+use crate::ui;
 use database::CategoryId;
 use model::LibraryDeck;
-use slint::{ModelRc, VecModel};
+use slint::{ComponentHandle, ModelRc, VecModel};
 
 impl Controller {
     /// "Add category".
@@ -32,9 +33,10 @@ impl Controller {
         let name = category.name.clone();
         self.dialog = Some(Pending::RenameCategory(id));
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_name_dialog_title(format!("Rename “{name}”").into());
-            ui.set_name_dialog_value(name.into());
-            ui.set_name_dialog_open(true);
+            let name_dialog = ui.global::<ui::NameDialog>();
+            name_dialog.set_title(format!("Rename “{name}”").into());
+            name_dialog.set_value(name.into());
+            name_dialog.set_open(true);
         }
     }
 
@@ -77,13 +79,14 @@ impl Controller {
         } else {
             ""
         };
-        ui.set_category_names(ModelRc::new(VecModel::from(names)));
-        ui.set_category_dialog_title(title.into());
-        ui.set_category_dialog_message(message.into());
-        ui.set_category_dialog_ok(ok.into());
-        ui.set_category_choice(preselected.into());
-        ui.set_new_category_name("".into());
-        ui.set_category_dialog_open(true);
+        let category_dialog = ui.global::<ui::CategoryDialog>();
+        category_dialog.set_names(ModelRc::new(VecModel::from(names)));
+        category_dialog.set_title(title.into());
+        category_dialog.set_message(message.into());
+        category_dialog.set_ok_text(ok.into());
+        category_dialog.set_choice(preselected.into());
+        category_dialog.set_new_name("".into());
+        category_dialog.set_open(true);
     }
 
     /// The category dialog's OK (true) or Cancel (false).
@@ -91,16 +94,17 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        ui.set_category_dialog_open(false);
+        let category_dialog = ui.global::<ui::CategoryDialog>();
+        category_dialog.set_open(false);
         let pending = self.dialog.take();
         if !ok {
             // Pictures stored for decks that weren't added go (ADR-0009).
             self.clean_up_images();
             return;
         }
-        let typed = ui.get_new_category_name().trim().to_string();
+        let typed = category_dialog.get_new_name().trim().to_string();
         let chosen = if typed.is_empty() {
-            ui.get_category_choice().to_string()
+            category_dialog.get_choice().to_string()
         } else {
             typed
         };

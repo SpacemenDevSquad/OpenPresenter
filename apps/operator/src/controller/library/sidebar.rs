@@ -2,9 +2,10 @@
 
 use crate::controller::Controller;
 use crate::controller::library::plural;
+use crate::ui;
 use crate::{CategoryRow, LibraryRow};
 use database::CategoryFilter;
-use slint::{ModelRc, VecModel};
+use slint::{ComponentHandle, ModelRc, VecModel};
 
 /// Setting: whether the library sidebar is open ("true"/"false").
 const SIDEBAR_OPEN_SETTING: &str = "library.sidebar_open";
@@ -25,7 +26,7 @@ impl Controller {
                 .is_none_or(|value| value == "true");
         }
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_library_open(self.library_open);
+            ui.global::<ui::Library>().set_open(self.library_open);
         }
         self.restore_sizes();
         self.restore_quick_menu();
@@ -37,7 +38,7 @@ impl Controller {
     pub fn toggle_library(&mut self) {
         self.library_open = !self.library_open;
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_library_open(self.library_open);
+            ui.global::<ui::Library>().set_open(self.library_open);
         }
         if let Some(database) = self.database()
             && let Err(error) =
@@ -76,8 +77,10 @@ impl Controller {
         let database = match &self.database {
             Ok(database) => database,
             Err(message) => {
-                ui.set_library_summary(format!("The library isn't available: {message}").into());
-                ui.set_library_details(format!("The library isn't available: {message}").into());
+                ui.global::<ui::Library>()
+                    .set_summary(format!("The library isn't available: {message}").into());
+                ui.global::<ui::Library>()
+                    .set_details(format!("The library isn't available: {message}").into());
                 return;
             }
         };
@@ -102,8 +105,10 @@ impl Controller {
         if filter_index == 0 {
             self.library_filter = CategoryFilter::All;
         }
-        ui.set_library_filters(ModelRc::new(VecModel::from(filters)));
-        ui.set_library_filter_index(filter_index as i32);
+        ui.global::<ui::Library>()
+            .set_filters(ModelRc::new(VecModel::from(filters)));
+        ui.global::<ui::Library>()
+            .set_filter_index(filter_index as i32);
 
         let rows: Vec<CategoryRow> = self
             .categories
@@ -114,13 +119,14 @@ impl Controller {
                 details: plural(category.deck_count, "deck").into(),
             })
             .collect();
-        ui.set_categories(ModelRc::new(VecModel::from(rows)));
+        ui.global::<ui::Library>()
+            .set_categories(ModelRc::new(VecModel::from(rows)));
 
         let total = database.deck_count().unwrap_or(0);
         let path = database::default_path()
             .map(|path| path.display().to_string())
             .unwrap_or_default();
-        ui.set_library_details(
+        ui.global::<ui::Library>().set_details(
             format!(
                 "{} in {}. Saved in {path}",
                 plural(total, "deck"),
@@ -165,7 +171,8 @@ impl Controller {
                 category: deck.category.unwrap_or_default().into(),
             })
             .collect();
-        ui.set_library_decks(ModelRc::new(VecModel::from(rows)));
-        ui.set_library_summary(summary.into());
+        ui.global::<ui::Library>()
+            .set_decks(ModelRc::new(VecModel::from(rows)));
+        ui.global::<ui::Library>().set_summary(summary.into());
     }
 }

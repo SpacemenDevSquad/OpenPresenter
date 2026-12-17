@@ -11,8 +11,10 @@
 // The AppKit calls are `unsafe` in objc2; each block says why it is sound.
 #![allow(unsafe_code)]
 
+use crate::ui;
 use objc2_app_kit::{NSApplication, NSWindow, NSWindowButton, NSWindowStyleMask};
 use objc2_foundation::{MainThreadMarker, NSPoint, NSString, NSUserDefaults, ns_string};
+use slint::ComponentHandle;
 use slint::winit_030::winit::event::{ElementState, MouseButton, WindowEvent};
 use slint::winit_030::winit::platform::macos::WindowAttributesExtMacOS;
 use slint::winit_030::winit::window::Window;
@@ -72,8 +74,9 @@ pub fn window_event(
             place_buttons();
             // The green button and Esc change this without our menu.
             let full_screen = window.is_fullscreen();
-            if ui.get_window_full_screen() != full_screen {
-                ui.set_window_full_screen(full_screen);
+            let app_actions = ui.global::<ui::AppActions>();
+            if app_actions.get_window_full_screen() != full_screen {
+                app_actions.set_window_full_screen(full_screen);
                 crate::register_window_menu_soon(0);
             }
         }

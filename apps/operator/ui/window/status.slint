@@ -1,0 +1,14 @@
+export enum ConnectionState { connecting, connected, reconnecting, failed }
+
+// What the right end of the top bar says.
+export global Status {
+    in property <ConnectionState> connection;
+    in property <string> connection-detail;
+    // How many displays the output shows on.
+    in property <int> displays-showing;
+    // Videos converting in the background (ADR-0011): progress of the one
+    // converting now (0 to 1), and the details shown on hover.
+    in property <bool> converting;
+    in property <float> converting-progress;
+    in property <string> converting-details;
+}

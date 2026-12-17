@@ -24,6 +24,8 @@
 //! the mouse is highlighted (only when it moves; it stops on drop or when
 //! the drag leaves).
 
+use crate::ui;
+use slint::ComponentHandle;
 use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use std::cell::RefCell;
@@ -105,7 +107,7 @@ fn start_hover() {
 fn stop_hover() {
     HOVER_TIMER.with(slint::Timer::stop);
     if let Some(ui) = UI.with(|stored| stored.borrow().as_ref().and_then(slint::Weak::upgrade)) {
-        ui.set_files_hovering(false);
+        ui.global::<ui::Show>().set_files_hovering(false);
     }
 }
 
@@ -129,8 +131,9 @@ fn follow_hover() {
     if !moved {
         return;
     }
-    ui.set_files_hovering(true);
-    ui.set_pointed_slide(-1);
+    let show = ui.global::<ui::Show>();
+    show.set_files_hovering(true);
+    show.set_pointed_slide(-1);
     ui.window()
         .dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
 }

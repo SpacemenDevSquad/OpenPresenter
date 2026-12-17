@@ -1,6 +1,8 @@
 //! Settings → Updates.
 
 use crate::controller::Controller;
+use crate::ui;
+use slint::ComponentHandle;
 
 /// "true" when OpenPresenter may check for updates on its own.
 pub(crate) const CHECK_SETTING: &str = "updates.check";
@@ -18,10 +20,12 @@ impl Controller {
     /// Shows the Updates section's switches and this version.
     pub fn show_update_settings(&self) {
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_check_updates(self.setting_on(CHECK_SETTING));
-            ui.set_auto_install_updates(self.setting_on(AUTO_INSTALL_SETTING));
-            if ui.get_update_status().is_empty() {
-                ui.set_update_status(format!("This is OpenPresenter {}.", crate::VERSION).into());
+            let update_settings = ui.global::<ui::UpdateSettings>();
+            update_settings.set_automatic(self.setting_on(CHECK_SETTING));
+            update_settings.set_auto_install(self.setting_on(AUTO_INSTALL_SETTING));
+            if update_settings.get_status().is_empty() {
+                update_settings
+                    .set_status(format!("This is OpenPresenter {}.", crate::VERSION).into());
             }
         }
     }

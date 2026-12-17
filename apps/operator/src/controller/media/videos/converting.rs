@@ -1,8 +1,10 @@
 //! Converting videos in the background.
 
 use crate::controller::Controller;
+use crate::ui;
 use model::StoredMedia;
 use protocol::Command;
+use slint::ComponentHandle;
 use std::collections::VecDeque;
 
 /// The videos being converted.
@@ -219,10 +221,11 @@ impl Controller {
             return;
         };
         let conversions = &self.conversions;
-        ui.set_converting(conversions.current.is_some());
+        let status = ui.global::<ui::Status>();
+        status.set_converting(conversions.current.is_some());
         if let Some((_, name, progress)) = &conversions.current {
-            ui.set_converting_progress(*progress);
-            ui.set_converting_details(
+            status.set_converting_progress(*progress);
+            status.set_converting_details(
                 conversion_details(name, *progress, conversions.done, conversions.total).into(),
             );
         }

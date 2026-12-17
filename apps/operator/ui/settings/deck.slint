@@ -1,0 +1,22 @@
+// Settings → Deck: what new decks start with.
+export global DeckSettings {
+    // 0 16:9, 1 16:10, 2 4:3.
+    in-out property <int> size-index: 0;
+    // The fade time, in seconds, as text.
+    in-out property <string> fade: "0.5";
+    // Text imports (ADR-0007): whether songs start with a Title slide.
+    in-out property <bool> title-slide: true;
+    // The app that draws PowerPoint slides (0 PowerPoint,
+    // 1 LibreOffice), and which are installed (ADR-0008).
+    in-out property <int> powerpoint-engine: 0;
+    // Its entries: the two apps, or "No target" first when neither is
+    // installed (ADR-0008).
+    in property <[string]> powerpoint-engines: ["PowerPoint", "LibreOffice"];
+    in property <string> powerpoint-engine-note;
+    callback set-size(int);
+    // The seconds typed.
+    callback set-fade(string);
+    callback set-title-slide(bool);
+    callback set-powerpoint-engine(int);
+    callback shown();
+}

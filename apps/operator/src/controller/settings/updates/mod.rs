@@ -22,6 +22,8 @@ use crate::controller::settings::updates::settings::{AUTO_INSTALL_SETTING, CHECK
 use crate::controller::settings::updates::state::{
     ANSWER_NOTES, ANSWER_UPDATE_NOW, DIALOG_FOUND, DIALOG_WORKING, Found,
 };
+use crate::ui;
+use slint::ComponentHandle;
 use updates::{Check, UpdateError};
 
 /// When the last check on its own ran (seconds since 1970), so it runs at
@@ -63,12 +65,13 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        if ui.get_update_checking() || self.update_state.busy {
+        let update_settings = ui.global::<ui::UpdateSettings>();
+        if update_settings.get_checking() || self.update_state.busy {
             return;
         }
-        ui.set_update_checking(true);
-        ui.set_update_status("Checking…".into());
-        ui.set_update_notes("".into());
+        update_settings.set_checking(true);
+        update_settings.set_status("Checking…".into());
+        update_settings.set_notes("".into());
         let spawned = std::thread::Builder::new()
             .name("update-check".into())
             .spawn(move || {
@@ -88,17 +91,17 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        ui.set_update_checking(false);
+        let update_settings = ui.global::<ui::UpdateSettings>();
+        update_settings.set_checking(false);
         let (version, notes, download) = match found {
             Ok(Check::UpToDate) => {
-                ui.set_update_status(
-                    format!("OpenPresenter {} is up to date.", crate::VERSION).into(),
-                );
+                update_settings
+                    .set_status(format!("OpenPresenter {} is up to date.", crate::VERSION).into());
                 return;
             }
             Err(error) => {
                 tracing::warn!(%error, "couldn't check for updates");
-                ui.set_update_status(format!("Couldn't check: {error}.").into());
+                update_settings.set_status(format!("Couldn't check: {error}.").into());
                 return;
             }
             Ok(Check::Available {
@@ -108,7 +111,7 @@ impl Controller {
             }) => (version, notes, download),
         };
         tracing::info!(%version, "a newer version is available");
-        ui.set_update_notes(notes.clone().into());
+        update_settings.set_notes(notes.clone().into());
         self.update_state.found = Some(Found {
             version: version.clone(),
             notes: notes.clone(),
@@ -120,12 +123,12 @@ impl Controller {
             .as_ref()
             .is_some_and(|(ready, _)| *ready == version)
         {
-            ui.set_update_status(
+            update_settings.set_status(
                 format!("OpenPresenter {version} will be installed when you quit.").into(),
             );
             return;
         }
-        ui.set_update_status(
+        update_settings.set_status(
             if download.is_some() {
                 format!("OpenPresenter {version} is available.")
             } else {
@@ -153,7 +156,8 @@ impl Controller {
                 )
             };
             self.show_update_dialog(DIALOG_FOUND, "Update Found", &text, &notes);
-            ui.set_update_dialog_can_install(download.is_some());
+            ui.global::<ui::UpdateDialog>()
+                .set_can_install(download.is_some());
         }
     }
 
@@ -162,11 +166,12 @@ impl Controller {
             return;
         };
         self.update_state.dialog_notes = notes.to_string();
-        ui.set_update_dialog_mode(mode);
-        ui.set_update_dialog_title(title.into());
-        ui.set_update_dialog_text(text.into());
-        ui.set_update_dialog_has_notes(!notes.is_empty());
-        ui.set_update_dialog_open(true);
+        let update_dialog = ui.global::<ui::UpdateDialog>();
+        update_dialog.set_mode(mode);
+        update_dialog.set_title(title.into());
+        update_dialog.set_text(text.into());
+        update_dialog.set_has_notes(!notes.is_empty());
+        update_dialog.set_open(true);
     }
 
     /// The update pop-up's buttons.
@@ -207,12 +212,13 @@ impl Controller {
                 }
             }
             _ => {
-                if ui.get_update_dialog_mode() == DIALOG_FOUND
+                let update_dialog = ui.global::<ui::UpdateDialog>();
+                if update_dialog.get_mode() == DIALOG_FOUND
                     && let Some(found) = &self.update_state.found
                 {
                     self.update_state.ignored = Some(found.version.clone());
                 }
-                ui.set_update_dialog_open(false);
+                update_dialog.set_open(false);
             }
         }
     }

@@ -1,0 +1,7 @@
+// Typing a name, for example a category's.
+export global NameDialog {
+    in property <bool> open;
+    in property <string> title;
+    in-out property <string> value;
+    callback answer(bool);
+}

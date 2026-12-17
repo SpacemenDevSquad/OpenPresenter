@@ -3,6 +3,8 @@
 
 use crate::controller::Controller;
 use crate::controller::library::dialogs::Pending;
+use crate::ui;
+use slint::ComponentHandle;
 
 impl Controller {
     /// ⋯ → Rename…: asks for the item's new title.
@@ -13,9 +15,10 @@ impl Controller {
         let title = item.title.clone();
         self.dialog = Some(Pending::RenameItem(item_index));
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_name_dialog_title(format!("Rename “{title}”").into());
-            ui.set_name_dialog_value(title.into());
-            ui.set_name_dialog_open(true);
+            let name_dialog = ui.global::<ui::NameDialog>();
+            name_dialog.set_title(format!("Rename “{title}”").into());
+            name_dialog.set_value(title.into());
+            name_dialog.set_open(true);
         }
     }
 

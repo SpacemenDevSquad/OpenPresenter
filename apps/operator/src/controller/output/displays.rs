@@ -3,8 +3,9 @@
 use crate::DisplayData;
 use crate::controller::Controller;
 use crate::controller::window::show_error;
+use crate::ui;
 use protocol::{Command, DisplayInfo};
-use slint::{ModelRc, VecModel};
+use slint::{ComponentHandle, ModelRc, VecModel};
 
 impl Controller {
     /// The "Add display" dialog points at a display (or at none, with an
@@ -63,11 +64,13 @@ impl Controller {
             Some((label, started)) => {
                 let left =
                     protocol::DISPLAY_TRIAL_SECONDS.saturating_sub(started.elapsed().as_secs());
-                ui.set_trial_display(self.display_name(label).into());
-                ui.set_trial_seconds_left(left as i32);
+                let displays = ui.global::<ui::Displays>();
+                displays.set_trial_display(self.display_name(label).into());
+                displays.set_trial_seconds_left(left as i32);
             }
             None => {
-                ui.set_trial_display(String::new().into());
+                ui.global::<ui::Displays>()
+                    .set_trial_display(String::new().into());
                 self.trial_timer.stop();
             }
         }
@@ -133,7 +136,8 @@ impl Controller {
                 .iter()
                 .map(|(_, name)| slint::SharedString::from(name.as_str())),
         );
-        ui.set_screen_names(ModelRc::new(VecModel::from(names)));
+        ui.global::<ui::Displays>()
+            .set_screen_names(ModelRc::new(VecModel::from(names)));
         let screen_of = |label: &str| {
             chosen
                 .get(label)
@@ -164,11 +168,14 @@ impl Controller {
             .filter(|display| !display.added && display.connected)
             .map(row)
             .collect();
-        ui.set_added_displays(ModelRc::new(VecModel::from(added)));
+        ui.global::<ui::Displays>()
+            .set_added(ModelRc::new(VecModel::from(added)));
         // The status at the right of the top bar.
         let showing = self.displays.iter().filter(|d| d.has_output).count();
-        ui.set_displays_showing(showing as i32);
-        ui.set_available_displays(ModelRc::new(VecModel::from(available)));
+        ui.global::<ui::Status>()
+            .set_displays_showing(showing as i32);
+        ui.global::<ui::Displays>()
+            .set_available(ModelRc::new(VecModel::from(available)));
         // The display blocks offer the added displays (ADR-0014).
         self.show_macro_displays();
 

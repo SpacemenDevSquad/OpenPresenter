@@ -7,8 +7,9 @@
 //! default output. A chosen device that isn't plugged in plays nothing.
 
 use crate::controller::Controller;
+use crate::ui;
 use protocol::Command;
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::rc::Rc;
 
 /// Settings keys: the Audio Output device's id and name.
@@ -109,9 +110,11 @@ impl Controller {
         // The slider shows it (a macro may have set it, ADR-0014).
         if let Some(ui) = self.ui.upgrade() {
             if output {
-                ui.set_audio_output_level(percent as f32);
+                ui.global::<ui::AudioSettings>()
+                    .set_output_level(percent as f32);
             } else {
-                ui.set_audio_monitor_level(percent as f32);
+                ui.global::<ui::AudioSettings>()
+                    .set_monitor_level(percent as f32);
             }
         }
         if output {
@@ -125,8 +128,9 @@ impl Controller {
     /// (it takes GStreamer a moment), then fills the dropdowns.
     pub fn show_audio_settings(&mut self) {
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_audio_output_level(self.audio_level(OUTPUT_LEVEL_SETTING) as f32);
-            ui.set_audio_monitor_level(self.audio_level(MONITOR_LEVEL_SETTING) as f32);
+            let audio_settings = ui.global::<ui::AudioSettings>();
+            audio_settings.set_output_level(self.audio_level(OUTPUT_LEVEL_SETTING) as f32);
+            audio_settings.set_monitor_level(self.audio_level(MONITOR_LEVEL_SETTING) as f32);
         }
         // The saved choices show at once; the other devices follow.
         self.fill_audio_lists(&[]);
@@ -157,10 +161,11 @@ impl Controller {
             output: output_ids,
             monitor: monitor_ids,
         };
-        ui.set_audio_output_names(ModelRc::from(Rc::new(VecModel::from(output_names))));
-        ui.set_audio_output_index(output_index as i32);
-        ui.set_audio_monitor_names(ModelRc::from(Rc::new(VecModel::from(monitor_names))));
-        ui.set_audio_monitor_index(monitor_index as i32);
+        let audio_settings = ui.global::<ui::AudioSettings>();
+        audio_settings.set_output_names(ModelRc::from(Rc::new(VecModel::from(output_names))));
+        audio_settings.set_output_index(output_index as i32);
+        audio_settings.set_monitor_names(ModelRc::from(Rc::new(VecModel::from(monitor_names))));
+        audio_settings.set_monitor_index(monitor_index as i32);
     }
 
     /// Audio Output was changed to entry `index`: saved, and the output

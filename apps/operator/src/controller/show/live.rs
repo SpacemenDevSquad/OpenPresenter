@@ -3,7 +3,9 @@
 use crate::SlideData;
 use crate::controller::Controller;
 use crate::controller::show::slides;
+use crate::ui;
 use protocol::Command;
+use slint::ComponentHandle;
 use slint::VecModel;
 use std::rc::Rc;
 
@@ -78,7 +80,7 @@ impl Controller {
         };
         let count = self.presentation.slide_count();
         let item_count = self.presentation.items.len();
-        ui.set_playlist_summary(
+        ui.global::<ui::Playlist>().set_summary(
             format!(
                 "{item_count} {} · {count} {}",
                 if item_count == 1 { "item" } else { "items" },
@@ -95,7 +97,8 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        ui.set_live_slide(self.live.slide.map_or(-1, |index| index as i32));
+        ui.global::<ui::Show>()
+            .set_live_slide(self.live.slide.map_or(-1, |index| index as i32));
         self.show_preview();
     }
 }

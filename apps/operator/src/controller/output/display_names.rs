@@ -8,6 +8,8 @@
 
 use crate::controller::Controller;
 use crate::controller::library::dialogs::Pending;
+use crate::ui;
+use slint::ComponentHandle;
 
 /// Settings key prefix of a display's name; an empty value is no name.
 const SETTING_PREFIX: &str = "display.name.";
@@ -39,9 +41,10 @@ impl Controller {
         let name = self.display_name(label);
         self.dialog = Some(Pending::RenameDisplay(label.to_string()));
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_name_dialog_title(format!("Rename “{name}”").into());
-            ui.set_name_dialog_value(name.into());
-            ui.set_name_dialog_open(true);
+            let name_dialog = ui.global::<ui::NameDialog>();
+            name_dialog.set_title(format!("Rename “{name}”").into());
+            name_dialog.set_value(name.into());
+            name_dialog.set_open(true);
         }
     }
 

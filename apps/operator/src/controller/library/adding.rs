@@ -4,8 +4,10 @@ use crate::controller::Controller;
 use crate::controller::library::dialogs::Pending;
 use crate::controller::library::sidebar::LAST_CATEGORY_SETTING;
 use crate::controller::window::show_error;
+use crate::ui;
 use database::{Added, OnSameTitle};
 use model::LibraryDeck;
+use slint::ComponentHandle;
 use std::collections::VecDeque;
 
 /// Decks being added to the library one by one, pausing to ask when a
@@ -102,10 +104,11 @@ impl Controller {
                     queue.current = Some(deck);
                     self.dialog = Some(Pending::SameTitle);
                     if let Some(ui) = self.ui.upgrade() {
-                        ui.set_conflict_title(title.into());
-                        ui.set_conflict_remaining(remaining as i32);
-                        ui.set_conflict_for_all(false);
-                        ui.set_conflict_dialog_open(true);
+                        let conflict_dialog = ui.global::<ui::ConflictDialog>();
+                        conflict_dialog.set_title(title.into());
+                        conflict_dialog.set_remaining(remaining as i32);
+                        conflict_dialog.set_for_all(false);
+                        conflict_dialog.set_open(true);
                     }
                     return;
                 }
@@ -134,14 +137,15 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        ui.set_conflict_dialog_open(false);
+        let conflict_dialog = ui.global::<ui::ConflictDialog>();
+        conflict_dialog.set_open(false);
         self.dialog = None;
         let choice = match choice {
             0 => OnSameTitle::Overwrite,
             1 => OnSameTitle::KeepBoth,
             _ => OnSameTitle::Skip,
         };
-        let for_all = ui.get_conflict_for_all();
+        let for_all = conflict_dialog.get_for_all();
         let Some(queue) = &mut self.adding else {
             return;
         };

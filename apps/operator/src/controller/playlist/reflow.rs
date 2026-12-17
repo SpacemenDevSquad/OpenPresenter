@@ -20,9 +20,10 @@
 
 use crate::controller::Controller;
 use crate::controller::show::slides::changes::locate_slide;
+use crate::ui;
 use crate::ui::ReflowRow;
 use model::{Element, Item, ItemKind, SlideSize};
-use slint::{Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -71,7 +72,8 @@ impl Controller {
         }
         if !self.reflow.attached {
             self.reflow.attached = true;
-            ui.set_reflow_rows(ModelRc::from(self.reflow.rows.clone()));
+            ui.global::<ui::Reflow>()
+                .set_rows(ModelRc::from(self.reflow.rows.clone()));
         }
     }
 
@@ -247,9 +249,10 @@ impl Controller {
             })
         });
         if let (Some(row), Some(ui)) = (wanted, self.ui.upgrade()) {
-            ui.set_reflow_focus_offset(at);
-            ui.set_reflow_focus(row as i32);
-            ui.set_reflow_focus_serial(ui.get_reflow_focus_serial().wrapping_add(1));
+            let reflow = ui.global::<ui::Reflow>();
+            reflow.set_focus_offset(at);
+            reflow.set_focus_row(row as i32);
+            reflow.set_focus_serial(reflow.get_focus_serial().wrapping_add(1));
         }
     }
 

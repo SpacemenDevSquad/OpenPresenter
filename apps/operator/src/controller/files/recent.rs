@@ -7,7 +7,8 @@
 
 use crate::controller::Controller;
 use crate::controller::window::show_error;
-use slint::{ModelRc, SharedString, VecModel};
+use crate::ui;
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -55,7 +56,8 @@ impl Controller {
                     .into()
             })
             .collect();
-        ui.set_recent_files(ModelRc::from(Rc::new(VecModel::from(names))));
+        ui.global::<ui::Files>()
+            .set_recent(ModelRc::from(Rc::new(VecModel::from(names))));
     }
 
     /// File → Open Recent → a file. One that can't be found (moved, or on

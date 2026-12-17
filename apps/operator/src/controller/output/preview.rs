@@ -2,8 +2,10 @@
 
 use crate::controller::Controller;
 use crate::previews::{self, Purpose};
+use crate::ui;
 use model::Slide;
 use protocol::DisplayInfo;
+use slint::ComponentHandle;
 
 /// Width of the sidebar's output preview image.
 const PREVIEW_WIDTH: u32 = 512;
@@ -48,15 +50,19 @@ impl Controller {
             .into_iter()
             .find(|display| Some(&display.label) == self.preview_display.as_ref())
         else {
-            ui.set_has_preview(false);
-            ui.set_preview_message("Not showing on any display".into());
-            ui.set_preview_label("No output".into());
+            let output_preview = ui.global::<ui::OutputPreview>();
+            output_preview.set_has_image(false);
+            output_preview.set_message("Not showing on any display".into());
+            output_preview.set_label("No output".into());
             return;
         };
-        ui.set_preview_label(self.display_name(&display.label).into());
-        ui.set_preview_message(String::new().into());
+        ui.global::<ui::OutputPreview>()
+            .set_label(self.display_name(&display.label).into());
+        ui.global::<ui::OutputPreview>()
+            .set_message(String::new().into());
         let (width, height) = (display.width.max(1), display.height.max(1));
-        ui.set_preview_aspect(width as f32 / height as f32);
+        ui.global::<ui::OutputPreview>()
+            .set_aspect(width as f32 / height as f32);
 
         self.preview_serial += 1;
         match self
@@ -91,7 +97,7 @@ impl Controller {
                 });
             }
             // Black, cleared or nothing live: the box is simply black.
-            None => ui.set_has_preview(false),
+            None => ui.global::<ui::OutputPreview>().set_has_image(false),
         }
     }
 }

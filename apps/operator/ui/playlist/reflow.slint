@@ -1,0 +1,37 @@
+// One row of the Reflow tab (ADR-0006): a deck's title or a divider
+// (`slide` -1), or one text box of a slide (`element` -1 for a slide
+// without text).
+export struct ReflowRow {
+    heading: string,
+    divider: bool,
+    divider-color: color,
+    slide: int,
+    element: int,
+    // The slide's first row: shows its number and section label.
+    first: bool,
+    // Its deck has a slide before this one, to join it onto.
+    joins: bool,
+    disabled: bool,
+    number: string,
+    label: string,
+    // The section the slide is in: its color runs down the side.
+    has-section: bool,
+    section-color: color,
+    text: string,
+}
+
+// The Reflow tab: every slide's text (ADR-0006).
+export global Reflow {
+    in property <[ReflowRow]> rows;
+    // Puts the typing into this row (-1: none), so far into its text,
+    // whenever the counter changes.
+    in-out property <int> focus-row: -1;
+    in property <int> focus-offset;
+    in property <int> focus-serial;
+    callback edited(int, string);
+    callback focused(int);
+    // A row, and the place in its text where the new slide starts.
+    callback insert-break(int, int);
+    // Joins a row's slide onto the one before it.
+    callback delete-break(int);
+}

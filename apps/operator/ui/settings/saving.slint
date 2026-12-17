@@ -1,0 +1,9 @@
+// Settings → Saving (ADR-0004).
+export global SavingSettings {
+    in-out property <bool> autosave-on: true;
+    in-out property <string> autosave-seconds: "15";
+    callback shown();
+    callback set-autosave(bool);
+    callback set-autosave-seconds(string);
+    callback step-autosave-seconds(int);
+}

@@ -1,0 +1,14 @@
+// Settings → Developer (ADR-0011, ADR-0016).
+export global DeveloperSettings {
+    // How much the logs take, the detailed switch (used from the next
+    // start), opening and purging the folder.
+    in property <string> logs-size;
+    in-out property <bool> detailed-logs;
+    callback shown();
+    callback set-detailed-logs(bool);
+    callback open-logs-folder();
+    callback purge-logs();
+    // The output's frame-time overlay.
+    in-out property <bool> debug-overlay;
+    callback set-debug-overlay(bool);
+}

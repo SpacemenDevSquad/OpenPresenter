@@ -1,0 +1,13 @@
+// An update was found, is being installed, or was installed (ADR-0018).
+export global UpdateDialog {
+    in property <bool> open;
+    // 0 found (Update Now, Release Notes, Ignore), 1 working, 2 updated
+    // (Release Notes, OK), 3 failed (OK).
+    in property <int> mode;
+    in property <string> title;
+    in property <string> text;
+    in property <bool> can-install;
+    in property <bool> has-notes;
+    // 0 Update Now, 1 Release Notes, 2 Ignore or OK.
+    callback answer(int);
+}

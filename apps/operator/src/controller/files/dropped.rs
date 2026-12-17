@@ -15,6 +15,7 @@
 
 use crate::controller::Controller;
 use crate::controller::window::show_error;
+use crate::ui;
 use slint::ComponentHandle;
 use std::path::{Path, PathBuf};
 
@@ -88,16 +89,17 @@ impl Controller {
     /// the selected slide.
     fn show_slide_dropped_on(&self, position: Option<slint::LogicalPosition>) -> Option<usize> {
         let ui = self.ui.upgrade()?;
-        if ui.get_current_tab() != SHOW_TAB {
+        if ui.global::<ui::Navigation>().get_current_tab() != SHOW_TAB {
             return None;
         }
         let Some(position) = position else {
             return self.slide_selection.first().copied();
         };
-        ui.set_pointed_slide(-1);
+        let show = ui.global::<ui::Show>();
+        show.set_pointed_slide(-1);
         ui.window()
             .dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
-        usize::try_from(ui.get_pointed_slide()).ok()
+        usize::try_from(show.get_pointed_slide()).ok()
     }
 
     /// Files and folders were dropped on the window; `position` is where
@@ -170,10 +172,12 @@ impl Controller {
             );
         }
         if !pictures.is_empty() {
-            let editing = self
-                .ui
-                .upgrade()
-                .is_some_and(|ui| matches!(ui.get_current_tab(), EDIT_TAB | OVERLAYS_TAB));
+            let editing = self.ui.upgrade().is_some_and(|ui| {
+                matches!(
+                    ui.global::<ui::Navigation>().get_current_tab(),
+                    EDIT_TAB | OVERLAYS_TAB
+                )
+            });
             if editing && self.editor_current_slide().is_some() {
                 self.editor_add_pictures(pictures);
             } else {
@@ -184,10 +188,12 @@ impl Controller {
             }
         }
         if !videos.is_empty() {
-            let editing = self
-                .ui
-                .upgrade()
-                .is_some_and(|ui| matches!(ui.get_current_tab(), EDIT_TAB | OVERLAYS_TAB));
+            let editing = self.ui.upgrade().is_some_and(|ui| {
+                matches!(
+                    ui.global::<ui::Navigation>().get_current_tab(),
+                    EDIT_TAB | OVERLAYS_TAB
+                )
+            });
             if editing && self.editor_current_slide().is_some() {
                 self.editor_add_videos(videos);
             } else {
@@ -198,10 +204,12 @@ impl Controller {
             }
         }
         if !sounds.is_empty() {
-            let editing = self
-                .ui
-                .upgrade()
-                .is_some_and(|ui| matches!(ui.get_current_tab(), EDIT_TAB | OVERLAYS_TAB));
+            let editing = self.ui.upgrade().is_some_and(|ui| {
+                matches!(
+                    ui.global::<ui::Navigation>().get_current_tab(),
+                    EDIT_TAB | OVERLAYS_TAB
+                )
+            });
             if editing && self.editor_current_slide().is_some() {
                 self.editor_add_sounds(sounds);
             } else {

@@ -12,6 +12,8 @@
 //! tick.
 
 use crate::controller::Controller;
+use crate::ui;
+use slint::ComponentHandle;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -65,8 +67,9 @@ impl Controller {
     /// Shows the Saving settings.
     pub fn show_saving_settings(&self) {
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_autosave_on(self.autosave_on());
-            ui.set_autosave_seconds(self.autosave_seconds().to_string().into());
+            let saving_settings = ui.global::<ui::SavingSettings>();
+            saving_settings.set_autosave_on(self.autosave_on());
+            saving_settings.set_autosave_seconds(self.autosave_seconds().to_string().into());
         }
     }
 

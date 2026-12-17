@@ -1,0 +1,15 @@
+// Settings → Updates (ADR-0018).
+export global UpdateSettings {
+    // Checks on their own (off until turned on), Check Now, and what the
+    // last check found (with its notes page).
+    in-out property <bool> automatic;
+    in property <bool> checking;
+    in property <string> status;
+    in property <string> notes;
+    callback shown();
+    callback set-automatic(bool);
+    callback check-now();
+    // Updates installed on their own when OpenPresenter quits.
+    in-out property <bool> auto-install;
+    callback set-auto-install(bool);
+}

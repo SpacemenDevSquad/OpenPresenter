@@ -11,6 +11,7 @@ use crate::Editor;
 use crate::controller::Controller;
 use crate::controller::editor::colors::to_slint_color;
 use crate::controller::show::slides::changes::locate_slide;
+use crate::ui;
 use model::{Color, Slide, SlideLabel};
 use slint::ComponentHandle;
 
@@ -32,10 +33,11 @@ impl Controller {
         };
         self.label_edit = Some((targets, color));
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_label_dialog_name(name.into());
-            ui.set_label_dialog_color(to_slint_color(color));
-            ui.set_label_dialog_hex(color.to_hex().into());
-            ui.set_label_dialog_open(true);
+            let label_dialog = ui.global::<ui::LabelDialog>();
+            label_dialog.set_name(name.into());
+            label_dialog.set_color(to_slint_color(color));
+            label_dialog.set_hex(color.to_hex().into());
+            label_dialog.set_open(true);
         }
     }
 
@@ -60,8 +62,9 @@ impl Controller {
         if let Some((_, chosen)) = &mut self.label_edit {
             *chosen = color;
             if let Some(ui) = self.ui.upgrade() {
-                ui.set_label_dialog_color(to_slint_color(color));
-                ui.set_label_dialog_hex(color.to_hex().into());
+                let label_dialog = ui.global::<ui::LabelDialog>();
+                label_dialog.set_color(to_slint_color(color));
+                label_dialog.set_hex(color.to_hex().into());
             }
         }
     }
@@ -73,11 +76,12 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        ui.set_label_dialog_open(false);
+        let label_dialog = ui.global::<ui::LabelDialog>();
+        label_dialog.set_open(false);
         let Some((targets, color)) = edit.filter(|_| ok) else {
             return;
         };
-        let name = ui.get_label_dialog_name().trim().to_string();
+        let name = label_dialog.get_name().trim().to_string();
         let label = (!name.is_empty()).then_some(SlideLabel { name, color });
         self.set_slide_labels(&targets, label);
     }
