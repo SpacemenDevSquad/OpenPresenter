@@ -14,7 +14,7 @@
 
 **One font everywhere:** Inter, at 13 points, shipped with the slide fonts (ADR-0002; it adds 0.9 MB). Headings are semibold, not bold.
 
-**The top bar is the title bar on macOS.** The system's title bar is see-through over ours, so the close, minimize and zoom buttons sit in our bar (`src/window/title_bar.rs`). Empty parts of the bar move the window. Windows and Linux keep their own title bar.
+**The top bar is the title bar on macOS.** The system's title bar is see-through over ours, so the close, minimize and zoom buttons sit in our bar (`src/window/title_bar.rs`). Empty parts of the bar move the window. The room for the buttons stays in full screen. Windows and Linux keep their own title bar.
 
 **Sidebars resize** by dragging the gap beside them on Show, Edit and Overlays, up to 36% of the window. Widths are kept as settings. Reflow is as wide as Playlist and Library; a slider sets the size of its text.
 
@@ -39,5 +39,8 @@ The design was picked from mockups made with Figma's AI.
 
 ## Watch out
 
+- **macOS moves the title bar's buttons back** whenever the title, size or "unsaved changes" dot changes. Put them right after its layout, never during it: it then lays the bar out again, and the green button ends up elsewhere.
+- **winit's last resize on leaving full screen comes too early:** winit still says full screen. Listen to macOS's own notification instead.
+- A window move may start only once the mouse has moved, or macOS logs "Window move completed without beginning".
 - **A window's own background must be a plain color** (`Theme.window`), with the haze drawn over it by `Backdrop`. With a gradient there, Slint's renderer (femtovg) doesn't clear the mask it draws lines with, and icons and outlines flash while the window is resized.
 - macOS moves the three buttons back after every resize or title change, so they are placed again before each drawing. That relies on how AppKit nests its title bar views; if that changes, they simply stay where macOS puts them.

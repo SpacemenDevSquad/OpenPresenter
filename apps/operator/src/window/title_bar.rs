@@ -4,23 +4,24 @@
 //!
 //! macOS puts the buttons back whenever it lays its title bar out again (a
 //! new size or title, leaving full screen), so they are checked on those
-//! window events and before every drawing. Pressing an empty part of the bar
-//! moves the window, and a double-click does what the user chose in System
-//! Settings.
+//! window events, before every drawing and when `title_bar_watcher` hears
+//! that they moved. Dragging an empty part of the bar moves the window, and
+//! a double-click does what the user chose in System Settings.
 
 // The AppKit calls are `unsafe` in objc2; each block says why it is sound.
 #![allow(unsafe_code)]
 
+use super::bar_press::BarPress;
 use crate::ui;
-use objc2_app_kit::{NSApplication, NSWindow, NSWindowButton, NSWindowStyleMask};
+use objc2_app_kit::{NSApplication, NSView, NSWindow, NSWindowButton, NSWindowStyleMask};
 use objc2_foundation::{MainThreadMarker, NSPoint, NSString, NSUserDefaults, ns_string};
 use slint::ComponentHandle;
 use slint::winit_030::winit::event::{ElementState, MouseButton, WindowEvent};
 use slint::winit_030::winit::platform::macos::WindowAttributesExtMacOS;
 use slint::winit_030::winit::window::Window;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
-use std::cell::Cell;
-use std::time::{Duration, Instant};
+use std::cell::{Cell, RefCell};
+use std::time::Instant;
 
 /// The height whose middle is the top bar's in `app.slint`: the bar (44)
 /// and the gap (8) above and below it.
@@ -30,12 +31,12 @@ const FIRST_BUTTON: f64 = 22.0;
 const BUTTON_STEP: f64 = 20.0;
 /// Where the bar's own buttons start, from its left edge.
 const BUTTONS_WIDTH: f32 = 80.0;
-/// Two presses this close together are a double-click.
-const DOUBLE_CLICK: Duration = Duration::from_millis(500);
 
 thread_local! {
-    /// When an empty part of the bar was last pressed.
-    static LAST_PRESS: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// The mouse button over the empty parts of the bar.
+    static PRESS: RefCell<BarPress> = RefCell::default();
+    /// The operator window.
+    static UI: RefCell<Option<slint::Weak<ui::AppWindow>>> = const { RefCell::new(None) };
 }
 
 /// Makes the first window (the operator window) one with a see-through
@@ -60,6 +61,7 @@ pub fn prepare() -> Result<(), slint::PlatformError> {
 
 /// Leaves room for the buttons in the top bar.
 pub fn make_room(ui: &crate::ui::AppWindow) {
+    UI.with(|stored| *stored.borrow_mut() = Some(ui.as_weak()));
     ui.set_window_buttons_width(BUTTONS_WIDTH);
 }
 
@@ -70,40 +72,63 @@ pub fn window_event(
     event: &WindowEvent,
 ) -> EventResult {
     match event {
-        WindowEvent::Resized(_) => {
+        WindowEvent::Resized(_) | WindowEvent::Focused(_) | WindowEvent::RedrawRequested => {
             place_buttons();
-            // The green button and Esc change this without our menu.
-            let full_screen = window.is_fullscreen();
-            let app_actions = ui.global::<ui::AppActions>();
-            if app_actions.get_window_full_screen() != full_screen {
-                app_actions.set_window_full_screen(full_screen);
-                super::menu::register_window_menu_soon(0);
-            }
         }
-        WindowEvent::Focused(_) | WindowEvent::RedrawRequested => place_buttons(),
-        WindowEvent::MouseInput {
-            state: ElementState::Pressed,
-            button: MouseButton::Left,
-            ..
-        } if ui.get_over_empty_bar() => {
-            let now = Instant::now();
-            let last = LAST_PRESS.replace(Some(now));
-            if last.is_some_and(|last| now.duration_since(last) < DOUBLE_CLICK) {
-                LAST_PRESS.set(None);
-                double_clicked(window);
-            } else {
-                // The system moves the window from here on, and keeps the
-                // release to itself: Slint must not see the press either.
+        WindowEvent::CursorMoved { position, .. } => {
+            let position = position.to_logical::<f64>(f64::from(window.scale_factor()));
+            if PRESS.with_borrow_mut(|press| press.pointer_moved(position.x, position.y)) {
                 let moved = window.with_winit_window(Window::drag_window);
                 if let Some(Err(error)) = moved {
                     tracing::debug!(%error, "couldn't move the window");
                 }
             }
+        }
+        // Slint sees neither the press nor the release: when the window
+        // moves, the system keeps the release to itself.
+        WindowEvent::MouseInput {
+            state: ElementState::Pressed,
+            button: MouseButton::Left,
+            ..
+        } if ui.get_over_empty_bar() => {
+            if PRESS.with_borrow_mut(|press| press.pressed(Instant::now())) {
+                double_clicked(window);
+            }
+            return EventResult::PreventDefault;
+        }
+        WindowEvent::MouseInput {
+            state: ElementState::Released,
+            button: MouseButton::Left,
+            ..
+        } if PRESS.with_borrow_mut(BarPress::released) => {
             return EventResult::PreventDefault;
         }
         _ => {}
     }
     EventResult::Propagate
+}
+
+/// Full screen has begun or ended, also by the green button or Esc, which
+/// our menu doesn't know of. Slint would go on believing the old state,
+/// as the last resize comes before winit has the new one.
+pub(super) fn full_screen_changed() {
+    let Some(ui) = UI.with_borrow(|ui| ui.as_ref().and_then(slint::Weak::upgrade)) else {
+        return;
+    };
+    let window = ui.window();
+    let full_screen = window.with_winit_window(|window| window.fullscreen().is_some());
+    let Some(full_screen) = full_screen else {
+        return;
+    };
+    if window.is_fullscreen() != full_screen {
+        window.set_fullscreen(full_screen);
+    }
+    let app_actions = ui.global::<ui::AppActions>();
+    if app_actions.get_window_full_screen() != full_screen {
+        app_actions.set_window_full_screen(full_screen);
+        super::menu::register_window_menu_soon(0);
+    }
+    place_buttons();
 }
 
 /// System Settings → Desktop & Dock → "Double-click a window's title bar to".
@@ -121,7 +146,7 @@ fn double_clicked(window: &slint::Window) {
 
 /// Puts the three buttons in the middle of the top bar's height, if they
 /// aren't there.
-fn place_buttons() {
+pub(super) fn place_buttons() {
     let Some(main_thread) = MainThreadMarker::new() else {
         return;
     };
@@ -144,7 +169,7 @@ fn place_buttons_of(window: &NSWindow) {
         NSWindowButton::NSWindowZoomButton,
     ]
     .map(|kind| window.standardWindowButton(kind));
-    let [Some(close), Some(_), Some(_)] = &buttons else {
+    let [Some(close), Some(miniaturize), Some(zoom)] = &buttons else {
         return;
     };
     // The buttons are in the title bar's view, which fills a container.
@@ -154,6 +179,8 @@ fn place_buttons_of(window: &NSWindow) {
     let Some(container) = container else {
         return;
     };
+    let views: [&NSView; 4] = [&container, close, miniaturize, zoom];
+    super::title_bar_watcher::watch(window, &views);
     let mut frame = container.frame();
     if frame.size.height != BAR_HEIGHT {
         frame.size.height = BAR_HEIGHT;

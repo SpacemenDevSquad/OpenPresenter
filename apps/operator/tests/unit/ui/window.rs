@@ -2,6 +2,7 @@
 
 use super::support::{click_named, wait, window};
 use crate::ui::{self, Sizes};
+use i_slint_backend_testing::ElementHandle;
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition};
 use std::cell::RefCell;
@@ -34,6 +35,23 @@ fn the_top_bar_and_boxed_switches_change_what_is_shown() {
     }
     click_named(&ui, "Show");
     assert_eq!(ui.global::<ui::Navigation>().get_current_tab(), 0);
+}
+
+#[test]
+fn the_window_buttons_keep_their_room_in_full_screen() {
+    let ui = window(1400.0, 900.0);
+    ui.set_window_buttons_width(80.0);
+    ui.show().expect("shows");
+    for full_screen in [false, true, false] {
+        ui.global::<ui::AppActions>()
+            .set_window_full_screen(full_screen);
+        wait(50);
+        let show = ElementHandle::find_by_element_type_name(&ui, "NavButton")
+            .next()
+            .expect("the Show button");
+        // 8 to the bar's edge, then the room.
+        assert_eq!(show.absolute_position().x, 88.0, "{full_screen}");
+    }
 }
 
 #[test]
