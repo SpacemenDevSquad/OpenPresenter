@@ -20,7 +20,7 @@ pub(crate) mod state;
 use crate::controller::Controller;
 use crate::controller::settings::updates::settings::{AUTO_INSTALL_SETTING, CHECK_SETTING};
 use crate::controller::settings::updates::state::{
-    ANSWER_NOTES, ANSWER_UPDATE_NOW, DIALOG_FOUND, DIALOG_WORKING, Found,
+    ANSWER_CANCEL, ANSWER_NOTES, ANSWER_UPDATE_NOW, DIALOG_DOWNLOADING, DIALOG_FOUND, Found,
 };
 use crate::ui;
 use slint::ComponentHandle;
@@ -171,6 +171,7 @@ impl Controller {
         self.update_state.dialog_notes = notes.to_string();
         let update_dialog = ui.global::<ui::UpdateDialog>();
         update_dialog.set_mode(mode);
+        update_dialog.set_progress(0.0);
         update_dialog.set_title(title.into());
         update_dialog.set_text(text.into());
         update_dialog.set_has_notes(!notes.is_empty());
@@ -201,13 +202,14 @@ impl Controller {
                     return;
                 }
                 self.show_update_dialog(
-                    DIALOG_WORKING,
+                    DIALOG_DOWNLOADING,
                     "Updating OpenPresenter",
                     &format!("Downloading OpenPresenter {}…", found.version),
                     "",
                 );
                 self.start_update(found.version, found.notes, download, true);
             }
+            ANSWER_CANCEL => self.cancel_update(),
             ANSWER_NOTES => {
                 let notes = self.update_state.dialog_notes.clone();
                 if !notes.is_empty() {

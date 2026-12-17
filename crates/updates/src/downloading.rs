@@ -4,7 +4,13 @@ use crate::checking::Download;
 use crate::error::UpdateError;
 use crate::source::{PUBLIC_KEY, agent, public_key};
 use std::io::{Read, Write};
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+
+/// Numbers the unfinished files: one that was canceled may still be waiting
+/// for the network when the next download starts.
+static NEXT_PARTIAL: AtomicU32 = AtomicU32::new(0);
 
 /// Reads `reader` (a downloaded file) to its end and checks it against the
 /// developer's `signature` from the manifest.
@@ -36,11 +42,12 @@ pub fn download_folder() -> Option<PathBuf> {
 
 /// Downloads `download` into `folder`, checking its signature as it
 /// arrives; a file that doesn't match is deleted. `progress` hears the
-/// bytes so far and the total. Blocking: as long as the download takes.
+/// bytes so far and the total, and can stop the download
+/// ([`UpdateError::Canceled`]). Blocking: as long as the download takes.
 pub fn download(
     download: &Download,
     folder: &Path,
-    progress: impl FnMut(u64, u64),
+    progress: impl FnMut(u64, u64) -> ControlFlow<()>,
 ) -> Result<PathBuf, UpdateError> {
     download_with(
         download,
@@ -63,7 +70,7 @@ fn download_with(
     download: &Download,
     folder: &Path,
     key: &minisign_verify::PublicKey,
-    mut progress: impl FnMut(u64, u64),
+    mut progress: impl FnMut(u64, u64) -> ControlFlow<()>,
     fetch: impl FnOnce(&str) -> Result<Box<dyn Read>, UpdateError>,
 ) -> Result<PathBuf, UpdateError> {
     let signature = minisign_verify::Signature::decode(&download.signature)
@@ -89,7 +96,10 @@ fn download_with(
     let failed = |error: std::io::Error| UpdateError::Install(error.to_string());
     std::fs::create_dir_all(folder).map_err(failed)?;
     let path = folder.join(&name);
-    let partial = folder.join(format!("{name}.part"));
+    let partial = folder.join(format!(
+        "{name}.{}.part",
+        NEXT_PARTIAL.fetch_add(1, Ordering::Relaxed)
+    ));
     let result = (|| {
         let mut reader = fetch(&download.url)?;
         let mut file = std::fs::File::create(&partial).map_err(failed)?;
@@ -110,7 +120,9 @@ fn download_with(
             }
             verifier.update(&buffer[..read]);
             file.write_all(&buffer[..read]).map_err(failed)?;
-            progress(received, download.size);
+            if progress(received, download.size).is_break() {
+                return Err(UpdateError::Canceled);
+            }
         }
         if received != download.size {
             return Err(UpdateError::Network(

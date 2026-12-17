@@ -1,4 +1,4 @@
-//! The answers to every dialog.
+//! The answers to every dialog, and the New Label pop-out.
 
 use super::place;
 use crate::controller::with_controller;
@@ -23,10 +23,10 @@ pub(super) fn connect(ui: &AppWindow) {
     ui.global::<ui::NameDialog>()
         .on_answer(|ok| with_controller(|c| c.name_dialog_answer(ok)));
 
-    let label_dialog = ui.global::<ui::LabelDialog>();
-    label_dialog.on_color_picked(|color| with_controller(|c| c.label_dialog_color_picked(color)));
-    label_dialog.on_hex_typed(|hex| with_controller(|c| c.label_dialog_hex_typed(&hex)));
-    label_dialog.on_answer(|ok| with_controller(|c| c.label_dialog_answer(ok)));
+    let labels = ui.global::<ui::SlideLabels>();
+    labels.on_color_picked(|color| with_controller(|c| c.new_label_color_picked(color)));
+    labels.on_hex_typed(|hex| with_controller(|c| c.new_label_hex_typed(&hex)));
+    labels.on_add(|| with_controller(|c| c.add_new_label()));
 
     ui.global::<ui::UpdateDialog>()
         .on_answer(|answer| with_controller(|c| c.update_dialog_answer(answer)));

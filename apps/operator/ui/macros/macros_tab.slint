@@ -10,6 +10,7 @@
 
 import { Theme } from "../theme/theme.slint";
 import { BlockShape } from "block.slint";
+import { Navigation } from "../window/navigation.slint";
 import { BlockMenus } from "block_menus.slint";
 import { CanvasKeys } from "canvas_keys.slint";
 import { MacroDialog } from "dialog.slint";
@@ -37,6 +38,8 @@ export component MacrosView inherits Rectangle {
         Macros.shown();
         root.center-view();
     }
+    property <int> return-keys: Navigation.return-keys;
+    changed return-keys => { canvas-keys.focus(); }
     changed center-serial => { root.center-view(); }
     changed content-serial => { root.clamp-pan(); }
 

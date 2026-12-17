@@ -17,6 +17,7 @@ pub(crate) fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     #[cfg(target_os = "macos")]
     {
         crate::window::macos::tidy_automatic_menu_items();
+        crate::window::menu_pictures::show_menu_pictures();
         crate::window::title_bar::prepare().context("could not start the window system")?;
     }
     let ui = AppWindow::new().context("could not create the window")?;

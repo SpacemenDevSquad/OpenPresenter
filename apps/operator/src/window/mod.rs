@@ -7,6 +7,8 @@ pub(crate) mod fonts;
 pub(crate) mod macos;
 pub(crate) mod menu;
 #[cfg(target_os = "macos")]
+pub(crate) mod menu_pictures;
+#[cfg(target_os = "macos")]
 pub(crate) mod title_bar;
 #[cfg(target_os = "macos")]
 mod title_bar_watcher;

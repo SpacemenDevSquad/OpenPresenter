@@ -142,6 +142,11 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Copy, paste, duplicate elements and slides | | | |
 | Reorder slides by dragging (grid and editor list) | | | |
 | Slide labels and colors | | | |
+| *(Linux)* Arrow keys change slides right after Set Label, Open Recent and an import, without a click first | – | – | |
+| Right-click → Set Label lists the last 10 labels with a square of their color; a click sets one on every selected slide (Show, Edit, Reflow) | | | |
+| Reflow: only slides with a label have a colored line at their left | | | |
+| New Label…: the pop-out opens by the slide; Enter or Add Label adds it; Escape or a click outside doesn't | | | |
+| The recent labels are there after a restart; importing a song doesn't change them | | | |
 | Reflow tab edits text of every slide | | | |
 | Reflow shows the playlist's dividers; slide numbers start over in each deck there, on Show and in Edit | | | |
 | Reflow: ⋯ beside Slide 1, Slide 2… has the same menu as a right-click on the slide, and acts on that slide | | | |
@@ -209,6 +214,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 |---|---|---|---|
 | Check for updates off by default; Check Now works | | | |
 | Update Found: Update Now downloads, quits, installs, reopens as the new version | | | |
+| The bar fills while downloading, in the theme's colors; moves from side to side while installing | | | |
+| Cancel while downloading closes the window; Check Now and Update Now then work again | | | |
 | Release Notes opens the page | | | |
 | Ignore: no pop-up again this session; Check Now still shows it | | | |
 | Automatically install updates: installs at quit; "Updated" notice at next start | | | |

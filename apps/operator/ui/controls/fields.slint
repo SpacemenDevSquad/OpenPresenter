@@ -11,10 +11,14 @@ export component LabelField inherits Rectangle {
     callback accepted(string);
     // The field was left (it lost focus).
     callback left(string);
+    public function select-all() {
+        field.select-all();
+    }
+    forward-focus: field;
     min-height: 32px;
     min-width: 60px;
     horizontal-stretch: 1;
-    TextField {
+    field := TextField {
         width: parent.width;
         height: parent.height;
         text <=> root.text;

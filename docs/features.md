@@ -114,7 +114,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Rotate elements (all but sounds): a turn handle (Shift steps by 15°, snaps to right angles) and an Angle field; shown turned on screen, videos included (ADR-0005) |
 | ✅ | Deleting slides, elements and skips takes ⌘Delete (Delete on Windows and Linux): a stray Backspace deletes nothing |
 | ✅ | Reflow editor (sidebar tab): every shown slide's text in one place, one field per text box, with dividers, deck titles, slide numbers (from 1 in each deck) and section labels and colors; edits apply as you type without changing how text looks; Insert Slide Break (⌘Enter) splits a slide, Delete Slide Break (or Backspace at its start) joins it onto the one before (ADR-0006); a line above each slide has its number and a ⋯ menu, the same as a right-click on the slide; a slider sets the size of its text |
-| ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; kept in library decks; operator window only (ADR-0005) |
+| ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; Set Label lists the last 10 used, then New Label…; kept in library decks; operator window only (ADR-0005) |
 | ✅ | A useful, tidy OS menu bar: Import to Library submenu, Edit (with Cut) in every tab, a Window menu like Finder's (ADR-0015) |
 | ✅ | Tooltips on settings and buttons |
 | ✅ | A redesigned editor toolbar: Layer, Font, Layout, Background and Outline sections; a searchable font dropdown; weights a font lacks are grayed out |
@@ -191,7 +191,7 @@ The protocol is ready for these, but none is built yet.
 | 🚧 | Signed and notarized macOS app; Windows installer; Linux package: built on GitHub from a version tag, or by hand with the scripts in `packaging/` (ADR-0017); the first GitHub release, 0.12.0-alpha.1, has all four installers; still to be tried on every system |
 | ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Developer shows their size, opens and purges the folder, and turns on detailed logs (ADR-0016) |
 | ✅ | OpenPresenter's files (`.opp`, `.opb`, `.oplib`, `.opd`) have their own icons and open in OpenPresenter when double-clicked, on macOS and Windows, and on Linux with an AppImage integration tool; a running OpenPresenter opens them itself (ADR-0019); Windows and Linux still to be tried |
-| ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0018); Update Found offers Update Now, Release Notes or Ignore, or updates install themselves when OpenPresenter quits; installing on Windows and Linux still to be tried |
+| ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0018); Update Found offers Update Now (with a progress bar, and Cancel while downloading), Release Notes or Ignore, or updates install themselves when OpenPresenter quits; installing on Windows and Linux still to be tried |
 | ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list; the user guide and first-launch setup guide live there too. Planned in the openpresenter.org repository's `features.md` |
 
 ## 11. Design and website

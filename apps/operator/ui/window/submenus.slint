@@ -1,0 +1,68 @@
+// What is chosen in the menus inside the File menu.
+//
+// Where Slint draws the menu bar itself (Linux), closing a menu inside a
+// menu gives the keys to the one that just closed, and they would be lost.
+// So there the open tab gets them back first, and then it is done: a dialog
+// it opens still takes them.
+
+import { Files } from "../files/files.slint";
+import { Navigation } from "navigation.slint";
+
+export enum FileChoice {
+    open-recent, import-text, import-deck, import-propresenter-folder, import-propresenter-songs,
+    import-powerpoint, import-bundle, import-propresenter-playlist, export-bundle
+}
+
+export component Submenus inherits Rectangle {
+    width: 0;
+    height: 0;
+    property <FileChoice> choice;
+    // Which recent file.
+    property <int> place;
+    property <bool> keys-returned;
+
+    public function choose(choice: FileChoice, place: int) {
+        root.choice = choice;
+        root.place = place;
+        if (Navigation.system-menus) {
+            root.act();
+        } else {
+            root.keys-returned = false;
+            after-menu.start();
+        }
+    }
+    function act() {
+        if (root.choice == FileChoice.open-recent) {
+            Files.open-recent(root.place);
+        } else if (root.choice == FileChoice.import-text) {
+            Files.import-text();
+        } else if (root.choice == FileChoice.import-deck) {
+            Files.import-deck();
+        } else if (root.choice == FileChoice.import-propresenter-folder) {
+            Files.import-propresenter-folder();
+        } else if (root.choice == FileChoice.import-propresenter-songs) {
+            Files.import-propresenter-songs();
+        } else if (root.choice == FileChoice.import-powerpoint) {
+            Files.import-powerpoint();
+        } else if (root.choice == FileChoice.import-bundle) {
+            Files.import-bundle();
+        } else if (root.choice == FileChoice.import-propresenter-playlist) {
+            Files.import-propresenter-playlist();
+        } else if (root.choice == FileChoice.export-bundle) {
+            Files.export-bundle();
+        }
+    }
+    after-menu := Timer {
+        interval: 20ms;
+        running: false;
+        triggered => {
+            if (!root.keys-returned) {
+                root.keys-returned = true;
+                Navigation.return-keys += 1;
+            } else {
+                self.stop();
+                root.act();
+            }
+        }
+    }
+}

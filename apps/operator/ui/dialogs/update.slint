@@ -1,17 +1,20 @@
 import { ThemeButton } from "../controls/buttons.slint";
+import { ProgressBar } from "../controls/progress_bar.slint";
 import { Dialog, DialogText, DialogTitle } from "dialog.slint";
 
 // An update was found, is being installed, or was installed (ADR-0018).
 export global UpdateDialog {
     in property <bool> open;
-    // 0 found (Update Now, Release Notes, Ignore), 1 working, 2 updated
-    // (Release Notes, OK), 3 failed (OK).
+    // 0 found (Update Now, Release Notes, Ignore), 1 downloading (Cancel),
+    // 2 updated (Release Notes, OK), 3 failed (OK), 4 installing.
     in property <int> mode;
     in property <string> title;
     in property <string> text;
+    // How much is downloaded, 0 to 1.
+    in property <float> progress;
     in property <bool> can-install;
     in property <bool> has-notes;
-    // 0 Update Now, 1 Release Notes, 2 Ignore or OK.
+    // 0 Update Now, 1 Release Notes, 2 Ignore or OK, 3 Cancel.
     callback answer(int);
 }
 
@@ -19,7 +22,11 @@ export global UpdateDialog {
 export component UpdateNotice inherits Dialog {
     DialogTitle { text: UpdateDialog.title; }
     DialogText { text: UpdateDialog.text; }
-    if UpdateDialog.mode != 1: HorizontalLayout {
+    if UpdateDialog.mode == 1 || UpdateDialog.mode == 4: ProgressBar {
+        progress: UpdateDialog.progress;
+        unknown: UpdateDialog.mode == 4;
+    }
+    if UpdateDialog.mode != 4: HorizontalLayout {
         spacing: 10px;
         alignment: end;
         if UpdateDialog.mode == 0 && UpdateDialog.can-install: ThemeButton {
@@ -35,7 +42,11 @@ export component UpdateNotice inherits Dialog {
             text: "Ignore";
             clicked => { UpdateDialog.answer(2); }
         }
-        if UpdateDialog.mode >= 2: ThemeButton {
+        if UpdateDialog.mode == 1: ThemeButton {
+            text: "Cancel";
+            clicked => { UpdateDialog.answer(3); }
+        }
+        if UpdateDialog.mode == 2 || UpdateDialog.mode == 3: ThemeButton {
             text: "OK";
             primary: true;
             clicked => { UpdateDialog.answer(2); }

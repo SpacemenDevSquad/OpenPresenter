@@ -9,7 +9,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 ### Added
 
 - **Downloads for macOS, Windows and Linux:** a signed `.dmg` for Apple Silicon Macs and one for Intel Macs, a Windows setup program, and a Linux AppImage.
-- **Updates**, off until turned on in Settings → Updates. Each one is checked against the developer's signature. Install it when it is found, or automatically when OpenPresenter quits.
+- **Updates**, off until turned on in Settings → Updates. Each one is checked against the developer's signature. Install it when it is found, or automatically when OpenPresenter quits. A bar shows how far the download is, with a Cancel button.
 - **File icons and double-clicking:** playlists, bundles, libraries and decks open in OpenPresenter (on Linux, with a tool such as AppImageLauncher).
 - **Logs and crash files**, kept on your computer and never uploaded, with a notice after a crash. See Settings → Developer.
 - **Settings → Credits:** what OpenPresenter is built with.
@@ -26,6 +26,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Gradients:** tick Gradient in the color pop-out of a shape or a text box to add a second color and an angle.
 - **Lines** (+ Add Element), with arrowheads if you like. Click a selected line to add a point, and drag the point to curve the line. ⌘-click (Ctrl-click) selects several points; Delete takes them out.
 - **+ Add Element** opens a pop-out with a symbol for every element.
+- **Set Label** in a slide's right-click menu lists the last 10 labels you used, with their colors. New Label… opens a small pop-out.
 
 ### Changed
 
@@ -44,6 +45,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Settings' sidebar** scrolls when the window is too low for it.
 - **Selecting text on a slide:** every second click, and most drags, were lost. A double-click now selects its word the first time, and a third click selects the line.
 - A slightly shaky double-click no longer nudges the text box.
+- **Linux:** the arrow keys and other shortcuts work again right after Open Recent, an import or an export.
 
 ## [0.11.0] — 2026-11-27 — Macros (pre-release)
 

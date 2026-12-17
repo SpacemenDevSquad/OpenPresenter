@@ -25,4 +25,9 @@ export global Navigation {
     in-out property <int> sidebar-tab: 0;
     // Under the output preview: 0 Macros, 1 Props, 2 Timers.
     in-out property <int> side-tab: 0;
+    // The system draws the menu bar; on Linux, Slint does.
+    in property <bool> system-menus: Platform.os != OperatingSystemType.linux;
+    // Counts up when the open tab should take the keys back (see
+    // `Submenus`).
+    in-out property <int> return-keys;
 }

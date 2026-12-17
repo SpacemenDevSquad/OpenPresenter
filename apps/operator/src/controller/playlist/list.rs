@@ -32,8 +32,10 @@ pub enum SlideAction {
     PasteAfter,
     /// Delete it.
     Delete,
-    /// Set Label…: open the label dialog for it.
-    SetLabel,
+    /// Set Label → New Label…: open the pop-out for it.
+    NewLabel,
+    /// Set Label → the recent label at this place.
+    RecentLabel(usize),
     /// Remove Label.
     RemoveLabel,
     /// Disable it (and the other selected slides), or enable them if it is
@@ -53,11 +55,14 @@ impl SlideAction {
             2 => Some(Self::Copy),
             3 => Some(Self::PasteAfter),
             4 => Some(Self::Delete),
-            5 => Some(Self::SetLabel),
+            5 => Some(Self::NewLabel),
             6 => Some(Self::RemoveLabel),
             7 => Some(Self::ToggleDisabled),
             8 => Some(Self::ApplyTheme),
-            _ => None,
+            _ => {
+                let place = usize::try_from(index.checked_sub(10)?).ok()?;
+                Some(Self::RecentLabel(place))
+            }
         }
     }
 }
@@ -83,7 +88,10 @@ impl Controller {
             (SlideAction::Duplicate, Some(index)) => self.duplicate_slides(&[index]),
             (SlideAction::Copy, Some(index)) => self.copy_slides(&[index]),
             (SlideAction::Delete, Some(index)) => self.delete_slides(&[index]),
-            (SlideAction::SetLabel, Some(index)) => self.open_label_dialog(vec![index]),
+            (SlideAction::NewLabel, Some(index)) => self.open_new_label(vec![index]),
+            (SlideAction::RecentLabel(place), Some(index)) => {
+                self.set_recent_label(&[index], place);
+            }
             (SlideAction::RemoveLabel, Some(index)) => self.set_slide_labels(&[index], None),
             (SlideAction::ApplyTheme, Some(index)) => self.open_apply_theme_dialog(vec![index]),
             (SlideAction::ToggleDisabled, Some(index)) => {

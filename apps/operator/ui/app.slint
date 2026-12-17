@@ -9,7 +9,6 @@ import { Palette } from "std-widgets.slint";
 import { CategoryDialog, ChooseCategory } from "dialogs/category.slint";
 import { AreYouSure, ConfirmDialog } from "dialogs/confirm.slint";
 import { ConflictDialog, SameTitle } from "dialogs/conflict.slint";
-import { LabelDialog, SlideLabel } from "dialogs/label.slint";
 import { NameDialog, TypeName } from "dialogs/name.slint";
 import { ChooseTheme, ThemeDialog } from "dialogs/theme.slint";
 import { UpdateDialog, UpdateNotice } from "dialogs/update.slint";
@@ -39,6 +38,7 @@ import { SettingsTab } from "settings/settings_tab.slint";
 import { UpdateSettings } from "settings/updates.slint";
 import { VideoSettings } from "settings/video.slint";
 import { LiveKeys } from "show/live_keys.slint";
+import { NewLabel, RecentLabel, SlideLabels } from "show/new_label.slint";
 import { OutputPreview } from "show/output_preview.slint";
 import { PropEntry, Props, QuickMenu } from "show/quick_menu.slint";
 import { Show } from "show/show.slint";
@@ -49,9 +49,10 @@ import { Backdrop, Theme } from "theme/theme.slint";
 import { AppActions } from "window/actions.slint";
 import { Navigation } from "window/navigation.slint";
 import { ConnectionState, Status } from "window/status.slint";
+import { FileChoice, Submenus } from "window/submenus.slint";
 import { TopBar } from "window/top_bar.slint";
 
-export { Navigation, AppActions, Status, Files, Show, OutputPreview, Playlist, Reflow, Library, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, LabelDialog, UpdateDialog, DeckSettings, VideoSettings, AudioSettings, SavingSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
+export { Navigation, AppActions, Status, Files, Show, OutputPreview, Playlist, Reflow, Library, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, VideoSettings, AudioSettings, SavingSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
 
 export component AppWindow inherits Window {
     title: root.window-title;
@@ -104,7 +105,7 @@ export component AppWindow inherits Window {
                 title: "Open Recent";
                 for name[index] in Files.recent: MenuItem {
                     title: name;
-                    activated => { Files.open-recent(index); }
+                    activated => { submenus.choose(FileChoice.open-recent, index); }
                 }
                 if Files.recent.length == 0: MenuItem {
                     title: "No Recent Files";
@@ -128,27 +129,27 @@ export component AppWindow inherits Window {
                 MenuItem {
                     title: "Text File…";
                     shortcut: Commands.import-text;
-                    activated => { Files.import-text(); }
+                    activated => { submenus.choose(FileChoice.import-text, 0); }
                 }
                 MenuItem {
                     title: "OpenPresenter Deck…";
                     shortcut: Commands.import-deck;
-                    activated => { Files.import-deck(); }
+                    activated => { submenus.choose(FileChoice.import-deck, 0); }
                 }
                 MenuItem {
                     title: "ProPresenter Library Folder…";
                     shortcut: Commands.import-propresenter-folder;
-                    activated => { Files.import-propresenter-folder(); }
+                    activated => { submenus.choose(FileChoice.import-propresenter-folder, 0); }
                 }
                 MenuItem {
                     title: "ProPresenter Songs…";
                     shortcut: Commands.import-propresenter-songs;
-                    activated => { Files.import-propresenter-songs(); }
+                    activated => { submenus.choose(FileChoice.import-propresenter-songs, 0); }
                 }
                 MenuItem {
                     title: "PowerPoint…";
                     shortcut: Commands.import-powerpoint;
-                    activated => { Files.import-powerpoint(); }
+                    activated => { submenus.choose(FileChoice.import-powerpoint, 0); }
                 }
             }
             Menu {
@@ -156,12 +157,12 @@ export component AppWindow inherits Window {
                 MenuItem {
                     title: "OpenPresenter Bundle (.opb)…";
                     shortcut: Commands.import-bundle;
-                    activated => { Files.import-bundle(); }
+                    activated => { submenus.choose(FileChoice.import-bundle, 0); }
                 }
                 MenuItem {
                     title: "ProPresenter Playlist…";
                     shortcut: Commands.import-propresenter-playlist;
-                    activated => { Files.import-propresenter-playlist(); }
+                    activated => { submenus.choose(FileChoice.import-propresenter-playlist, 0); }
                 }
             }
             Menu {
@@ -169,7 +170,7 @@ export component AppWindow inherits Window {
                 MenuItem {
                     title: "OpenPresenter Bundle (.opb)…";
                     shortcut: Commands.export-bundle;
-                    activated => { Files.export-bundle(); }
+                    activated => { submenus.choose(FileChoice.export-bundle, 0); }
                 }
             }
             MenuSeparator {}
@@ -283,6 +284,13 @@ export component AppWindow inherits Window {
         window-height: root.height;
     }
 
+    submenus := Submenus { }
+
+    NewLabel {
+        window-width: root.width;
+        window-height: root.height;
+    }
+
     // Live-control keys, active while the Show tab is open and no dialog is.
     keys := LiveKeys {
         VerticalLayout {
@@ -329,7 +337,6 @@ export component AppWindow inherits Window {
         if ConflictDialog.open: SameTitle {}
         if UpdateDialog.open: UpdateNotice {}
         if ConfirmDialog.open: AreYouSure {}
-        if LabelDialog.open: SlideLabel {}
         if NameDialog.open: TypeName {}
     }
 }

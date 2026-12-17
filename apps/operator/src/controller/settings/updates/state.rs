@@ -1,22 +1,28 @@
 //! What is known about an update.
 
 use ::updates::install::Prepared;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use updates::Download;
 
 /// What the update pop-up shows (`update-dialog-mode`).
 pub(crate) const DIALOG_FOUND: i32 = 0;
 
-pub(crate) const DIALOG_WORKING: i32 = 1;
+pub(crate) const DIALOG_DOWNLOADING: i32 = 1;
 
 pub(crate) const DIALOG_UPDATED: i32 = 2;
 
 pub(crate) const DIALOG_FAILED: i32 = 3;
+
+pub(crate) const DIALOG_INSTALLING: i32 = 4;
 
 /// The update pop-up's buttons (`update-dialog-answer`); anything else
 /// closes it (Ignore, OK).
 pub(crate) const ANSWER_UPDATE_NOW: i32 = 0;
 
 pub(crate) const ANSWER_NOTES: i32 = 1;
+
+pub(crate) const ANSWER_CANCEL: i32 = 3;
 
 /// An update a check found.
 #[derive(Debug, Clone)]
@@ -36,6 +42,9 @@ pub(crate) struct UpdateState {
     pub(crate) ignored: Option<String>,
     /// Downloading and unpacking (one at a time).
     pub(crate) busy: bool,
+    /// Set by Cancel: stops the running download, whose result is then
+    /// ignored. Each download has its own.
+    pub(crate) canceled: Arc<AtomicBool>,
     /// An update unpacked and ready, installed when OpenPresenter quits.
     pub(crate) ready: Option<(String, Prepared)>,
     /// Start the new version once it is installed (Update Now).

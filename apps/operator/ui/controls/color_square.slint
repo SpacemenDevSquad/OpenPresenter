@@ -1,0 +1,103 @@
+// The part every color is picked with: a square (white to the color across,
+// black at the bottom), and a bar of hues under it.
+
+// What marks the place in the square and on the bar.
+export component Ring inherits Rectangle {
+    in property <color> fill;
+    width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    border-width: 4px;
+    border-color: white;
+    background: root.fill;
+    drop-shadow-blur: 3px;
+    drop-shadow-color: #00000080;
+}
+
+export component ColorSquare inherits Rectangle {
+    // Kept apart from the color: black and gray have no hue of their own.
+    in-out property <float> hue;
+    in-out property <float> saturation;
+    in-out property <float> brightness;
+    // The user picked: the three are the new color.
+    callback picked();
+    // Shows this color.
+    public function read(color: color) {
+        let wanted = color.to-hsv();
+        if (wanted.saturation > 0) {
+            root.hue = wanted.hue;
+        }
+        root.saturation = wanted.saturation;
+        root.brightness = wanted.value;
+    }
+    width: 208px;
+    height: 228px;
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 208px;
+        height: 200px;
+        border-radius: 6px;
+        background: Colors.hsv(root.hue, 1, 1);
+        Rectangle {
+            border-radius: parent.border-radius;
+            background: @linear-gradient(90deg, #FFFFFF 0%, #FFFFFF00 100%);
+        }
+        Rectangle {
+            border-radius: parent.border-radius;
+            background: @linear-gradient(0deg, #000000 0%, #00000000 100%);
+        }
+        Ring {
+            x: root.saturation * parent.width - self.width / 2;
+            y: (1 - root.brightness) * parent.height - self.height / 2;
+            fill: Colors.hsv(root.hue, root.saturation, root.brightness);
+        }
+        TouchArea {
+            function follow() {
+                root.saturation = Math.clamp(self.mouse-x / self.width, 0, 1);
+                root.brightness = 1 - Math.clamp(self.mouse-y / self.height, 0, 1);
+                root.picked();
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.follow();
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    self.follow();
+                }
+            }
+        }
+    }
+    Rectangle {
+        x: 0;
+        y: 212px;
+        width: 208px;
+        height: 16px;
+        border-radius: 8px;
+        background: @linear-gradient(90deg, #FF0000 4%, #FFFF00 19.3%, #00FF00 34.7%, #00FFFF 50%, #0000FF 65.3%, #FF00FF 80.7%, #FF0000 96%);
+        Ring {
+            x: root.hue / 360 * (parent.width - self.width);
+            y: 0;
+            fill: Colors.hsv(root.hue, 1, 1);
+        }
+        TouchArea {
+            function follow() {
+                // 360 is 0 again: the ring would jump to the other end.
+                root.hue = Math.clamp((self.mouse-x - 8px) / (self.width - 16px) * 360, 0, 359.9);
+                root.picked();
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.follow();
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    self.follow();
+                }
+            }
+        }
+    }
+}

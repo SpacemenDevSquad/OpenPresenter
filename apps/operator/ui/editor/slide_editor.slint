@@ -8,6 +8,7 @@
 import { ItemData } from "../show/slides.slint";
 import { ResizeHandle, Sizes } from "../theme/sizes.slint";
 import { Theme } from "../theme/theme.slint";
+import { Navigation } from "../window/navigation.slint";
 import { EditorCanvas } from "canvas/canvas.slint";
 import { OverlaysSidebar } from "overlays_sidebar.slint";
 import { SlideList } from "slide_list.slint";
@@ -20,6 +21,8 @@ export component SlideEditor inherits Rectangle {
     // toolbar has no Deck tab or slide label (ADR-0010).
     in property <bool> overlays-mode;
     init => { Editor.opened(root.overlays-mode); }
+    property <int> return-keys: Navigation.return-keys;
+    changed return-keys => { canvas.focus(); }
 
     HorizontalLayout {
         // Placed by hand, as the sidebars' widths follow the window's.
