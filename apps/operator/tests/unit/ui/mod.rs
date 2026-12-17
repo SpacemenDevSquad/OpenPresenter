@@ -9,6 +9,7 @@ mod gradients;
 mod keys;
 mod labels;
 mod lines;
+mod macros;
 mod settings;
 mod show;
 mod support;
