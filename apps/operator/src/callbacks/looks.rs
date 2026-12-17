@@ -47,8 +47,9 @@ pub(super) fn connect(ui: &AppWindow) {
             c.editor_move_line_point(place(line), place(point), (x, y), steps, free)
         })
     });
-    looks.on_remove_line_point(|line, point| {
-        with_controller(|c| c.editor_remove_line_point(place(line), place(point)))
+    looks.on_select_line_point(|line, point, toggle| {
+        with_controller(|c| c.editor_select_line_point(place(line), place(point), toggle))
     });
+    looks.on_unselect_line_points(|| with_controller(|c| c.editor_unselect_line_points()));
     looks.on_set_shadow_on(|on| with_controller(|c| c.editor_set_text_shadow(on)));
 }

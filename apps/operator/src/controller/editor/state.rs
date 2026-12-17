@@ -43,6 +43,9 @@ pub(crate) struct EditorState {
     /// The line one of whose points is dragged (and until the slide is
     /// drawn again): the window draws it, without waiting for a sprite.
     pub(crate) bending: Option<usize>,
+    /// A line, and which of its points are selected. They count only while
+    /// that line is the one element selected (see `selected_line`).
+    pub(crate) line_points: (usize, Vec<usize>),
     /// What the window shows of each line, by element.
     pub(crate) lines: std::cell::RefCell<std::collections::HashMap<usize, LineRows>>,
     /// While the size field is being typed into: what it applies to, as
@@ -134,6 +137,7 @@ impl Default for EditorState {
             drag_counter: 0,
             sprites: std::collections::HashMap::new(),
             bending: None,
+            line_points: Default::default(),
             lines: Default::default(),
             size_target: None,
             shape_sizes: std::collections::HashMap::new(),

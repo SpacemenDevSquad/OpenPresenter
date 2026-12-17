@@ -10,6 +10,7 @@ impl Controller {
     /// It becomes the only selected element, unless it is already part of
     /// the selection (so dragging it moves them all).
     pub fn editor_select_element(&mut self, index: i32) {
+        self.editor.line_points.1.clear();
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
         // A hidden element can't be selected (ADR-0005).
         if usize::try_from(index).is_ok_and(|index| self.element_hidden(index)) {
@@ -27,6 +28,7 @@ impl Controller {
     /// ⌘-click or Shift-click on an element: adds it to the selection, or
     /// takes it out.
     pub fn editor_toggle_element(&mut self, index: usize) {
+        self.editor.line_points.1.clear();
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
         if index >= count || self.element_hidden(index) {
             return;
@@ -53,6 +55,7 @@ impl Controller {
     /// (slide pixels): every element it touches is selected (added to the
     /// selection with `add`).
     pub fn editor_select_in_rect(&mut self, x1: i32, y1: i32, x2: i32, y2: i32, add: bool) {
+        self.editor.line_points.1.clear();
         let Some(slide) = self.editor_slide() else {
             return;
         };
@@ -73,6 +76,7 @@ impl Controller {
     /// ⌘A in the editor (not while typing, where it selects the text):
     /// selects every element on the slide.
     pub fn editor_select_all(&mut self) {
+        self.editor.line_points.1.clear();
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
         self.editor.selected = (0..count)
             .filter(|index| !self.element_hidden(*index))

@@ -3,6 +3,7 @@
 
 import { Commands } from "../../settings/commands.slint";
 import { Panel, Theme } from "../../theme/theme.slint";
+import { Looks } from "../looks.slint";
 import { Editor } from "../state.slint";
 import { EditedSlide } from "slide.slint";
 
@@ -51,6 +52,10 @@ export component EditorCanvas inherits FocusScope {
         }
         if (event.text == Key.Escape && Editor.cropping >= 0) {
             Editor.stop-cropping();
+            return accept;
+        }
+        if (event.text == Key.Escape && Looks.points-selected) {
+            Looks.unselect-line-points();
             return accept;
         }
         if (event.text == Key.Escape && Editor.selected-count > 0) {

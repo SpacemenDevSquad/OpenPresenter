@@ -134,7 +134,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Element list: select, reorder, hide (eye) | | | |
 | Fill, outline styles, corner radius, color picker (with opacity), hex codes | | | |
 | Text shadow (color, gradient, blur, distance, angle), letter outline and line spacing: on the slide, while dragging and turning the box, and on a display | | | |
-| Line: click to add a point, drag it to curve the line, double-click to remove it; drag the ends (Shift: 15° steps) and the whole line; arrowheads, dashes and dots keep their look while dragging; the same on a display | | | |
+| Line: click to add a point, drag it to curve the line; drag the ends (Shift: 15° steps) and the whole line; arrowheads, dashes and dots keep their look while dragging; the same on a display | | | |
+| Line points: the selected one is violet (gray or orange in the other themes); ⌘/Ctrl-click selects several; drag, arrow keys, the delete keys and the toolbar's Delete button act on them; Esc unselects | | | |
 | + Add Element: the pop-out closes when an element is picked or on a click beside it | | | |
 | Elements behind a slanted line can be clicked beside it | | | |
 | Gradient in the color pop-out of each shape and a text box: second color, angle, see-through colors; the same on a display | | | |

@@ -22,6 +22,7 @@ pub(crate) mod font_size;
 pub(crate) mod fonts;
 pub(crate) mod gradients;
 pub(crate) mod layers;
+pub(crate) mod line_points;
 pub(crate) mod lines;
 mod live;
 pub(crate) mod media;

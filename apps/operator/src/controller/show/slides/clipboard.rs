@@ -114,6 +114,8 @@ impl Controller {
     /// deletes them.
     pub fn editor_cut(&mut self) {
         self.editor_copy();
+        // A line is cut whole, also with some of its points selected.
+        self.editor.line_points.1.clear();
         self.editor_delete();
     }
 
@@ -150,10 +152,15 @@ impl Controller {
         }
     }
 
-    /// Delete/Backspace in the editor: the selected element, or the slide.
+    /// Delete/Backspace in the editor: the selected points of a line, the
+    /// selected element, or the slide.
     pub fn editor_delete(&mut self) {
         match self.editor_target() {
-            EditorTarget::Elements(_) => self.editor_delete_element(),
+            EditorTarget::Elements(_) => {
+                if !self.delete_line_points() {
+                    self.editor_delete_element();
+                }
+            }
             EditorTarget::Slide(index) => self.delete_slides(&[index]),
             EditorTarget::Nothing => {}
         }

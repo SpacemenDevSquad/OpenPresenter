@@ -6,6 +6,7 @@ impl Controller {
     /// ⌘Z: undoes the last change to the playlist, or to the opened library
     /// deck while one is open.
     pub fn undo(&mut self) {
+        self.editor.line_points.1.clear();
         self.editor_end_typing();
         // What was just typed in Reflow is saved first, so it is undone too.
         self.reflow_apply();
@@ -29,6 +30,7 @@ impl Controller {
 
     /// ⌘⇧Z: redoes what was undone.
     pub fn redo(&mut self) {
+        self.editor.line_points.1.clear();
         self.editor_end_typing();
         self.reflow_apply();
         if self.editing_overlays() {

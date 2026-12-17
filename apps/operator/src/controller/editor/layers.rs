@@ -144,6 +144,8 @@ impl Controller {
 
     /// Updates the element outlines (in place when the count is unchanged).
     pub(crate) fn show_editor_elements(&self) {
+        self.show_line_points();
+        let selected_line = self.selected_line();
         let rows: Vec<EditorElement> = self
             .editor_slide()
             .map(|slide| {
@@ -156,7 +158,11 @@ impl Controller {
                             .editor_element_row(element, self.editor.fitted.get(index).copied());
                         if let Element::Line(line) = element {
                             let mut lines = self.editor.lines.borrow_mut();
-                            lines.entry(index).or_default().show(line, &mut row);
+                            let points = match &selected_line {
+                                Some((of, _, points)) if *of == index => &points[..],
+                                _ => &[],
+                            };
+                            lines.entry(index).or_default().show(line, points, &mut row);
                             row.color = to_slint_color(line.stroke_color);
                             if self.editor.bending == Some(index) {
                                 row.live_shape = slide_render::line_commands(line).into();

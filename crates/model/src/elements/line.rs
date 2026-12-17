@@ -100,30 +100,39 @@ impl Line {
             .collect();
     }
 
-    /// Adds a point where the line is closest to `near` (on the slide).
-    pub fn add_point(&mut self, near: LinePoint) {
+    /// Adds a point where the line is closest to `near` (on the slide), and
+    /// returns its number.
+    pub fn add_point(&mut self, near: LinePoint) -> usize {
         let near = (
             (near.x - self.frame.x) as f32,
             (near.y - self.frame.y) as f32,
         );
         let (segment, (x, y)) = curve::closest(&self.points, near);
+        let number = (segment + 1).min(self.points.len());
         self.points.insert(
-            (segment + 1).min(self.points.len()),
+            number,
             LinePoint {
                 x: x.round() as i32,
                 y: y.round() as i32,
             },
         );
         self.set_points(&self.points());
+        number
     }
 
-    /// Takes out point `index`. The two ends stay.
-    pub fn remove_point(&mut self, index: usize) {
-        if index == 0 || index + 1 >= self.points.len() {
-            return;
-        }
-        self.points.remove(index);
-        self.set_points(&self.points());
+    /// Takes out the points `numbers`, the ends too: the next point along
+    /// is then the end. False, changing nothing, if fewer than the two
+    /// points a line needs would be left.
+    pub fn remove_points(&mut self, numbers: &[usize]) -> bool {
+        let left: Vec<LinePoint> = self
+            .points()
+            .into_iter()
+            .enumerate()
+            .filter(|(number, _)| !numbers.contains(number))
+            .map(|(_, point)| point)
+            .collect();
+        self.set_points(&left);
+        left.len() >= 2
     }
 
     /// The line as short straight pieces, from the frame's corner: the ends

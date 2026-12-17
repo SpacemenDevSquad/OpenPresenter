@@ -24,7 +24,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Text shadows, outlines around letters and line spacing**, for a whole text box.
 - **ProPresenter imports** bring in text shadows, outlines around letters, line spacing and gradients.
 - **Gradients:** tick Gradient in the color pop-out of a shape or a text box to add a second color and an angle.
-- **Lines** (+ Add Element), with arrowheads if you like. Click a selected line to add a point, and drag the point to curve the line.
+- **Lines** (+ Add Element), with arrowheads if you like. Click a selected line to add a point, and drag the point to curve the line. ⌘-click (Ctrl-click) selects several points; Delete takes them out.
 - **+ Add Element** opens a pop-out with a symbol for every element.
 
 ### Changed

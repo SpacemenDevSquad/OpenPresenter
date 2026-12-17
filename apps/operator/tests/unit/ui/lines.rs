@@ -16,6 +16,8 @@ struct Canvas {
     line: Rc<RefCell<Line>>,
     elements: Rc<VecModel<EditorElement>>,
     heard: Rc<RefCell<Vec<String>>>,
+    /// The points pressed, and whether with ⌘.
+    pressed: Rc<RefCell<Vec<(i32, bool)>>>,
 }
 
 impl Canvas {
@@ -93,10 +95,10 @@ impl Canvas {
             bent.borrow_mut().set_points(&points);
             shown(true);
         });
-        let bent = line.clone();
-        looks.on_remove_line_point(move |_, point| {
-            bent.borrow_mut().remove_point(point as usize);
-            show(true);
+        let pressed = Rc::new(RefCell::new(Vec::new()));
+        let note = pressed.clone();
+        looks.on_select_line_point(move |_, point, toggle| {
+            note.borrow_mut().push((point, toggle));
         });
         wait(50);
         Self {
@@ -104,6 +106,7 @@ impl Canvas {
             line,
             elements,
             heard,
+            pressed,
         }
     }
 
@@ -153,6 +156,22 @@ impl Canvas {
     }
 }
 
+/// ⌘ only changes what is selected: the drag that follows moves nothing.
+#[test]
+fn a_press_with_command_held_adds_a_point_to_the_selection() {
+    let canvas = Canvas::new();
+    canvas.click(600, 400);
+    canvas.pause();
+    let window = canvas.ui.window();
+    let command = || slint::platform::Key::Control.into();
+    window.dispatch_event(WindowEvent::KeyPressed { text: command() });
+    canvas.click(200, 200);
+    canvas.drag((1000, 600), (1500, 300));
+    window.dispatch_event(WindowEvent::KeyReleased { text: command() });
+    assert_eq!(*canvas.pressed.borrow(), [(0, true), (1, true)]);
+    assert_eq!(canvas.points(), [(200, 200), (1000, 600)]);
+}
+
 fn piece(ends: &[(f32, f32)]) -> LinePiece {
     let along = (ends[1].0 - ends[0].0, ends[1].1 - ends[0].1);
     LinePiece {
@@ -167,6 +186,7 @@ fn shown_point(point: LinePoint) -> PointPlace {
     PointPlace {
         x: point.x,
         y: point.y,
+        selected: false,
     }
 }
 
@@ -213,13 +233,7 @@ fn a_click_makes_a_point_that_bends_the_line() {
     assert!(canvas.heard().contains(&"finish".to_string()));
     canvas.drag((1000, 600), (1500, 300));
     assert_near(canvas.points()[2], (1500, 300));
-    // A double-click takes the point out again, but never an end.
-    for (point, left) in [((500, 800), 2), ((200, 200), 2)] {
-        canvas.pause();
-        canvas.click(point.0, point.1);
-        canvas.click(point.0, point.1);
-        assert_eq!(canvas.points().len(), left);
-    }
+    assert_eq!(*canvas.pressed.borrow(), [(1, false), (2, false)]);
 }
 
 #[test]

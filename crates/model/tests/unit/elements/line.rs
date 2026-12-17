@@ -24,7 +24,7 @@ fn the_frame_is_the_box_around_the_points() {
 #[test]
 fn a_new_point_goes_on_the_line_where_it_was_clicked() {
     let mut line = line(&[(0, 100), (800, 100)]);
-    line.add_point(LinePoint { x: 300, y: 104 });
+    assert_eq!(line.add_point(LinePoint { x: 300, y: 104 }), 1);
     assert_eq!(line.points(), points(&[(0, 100), (300, 100), (800, 100)]));
     line.add_point(LinePoint { x: 600, y: 97 });
     assert_eq!(
@@ -34,15 +34,14 @@ fn a_new_point_goes_on_the_line_where_it_was_clicked() {
 }
 
 #[test]
-fn only_points_between_the_ends_can_be_removed() {
-    let mut line = line(&[(0, 0), (300, 500), (800, 0)]);
-    for end in [0, 2, 9] {
-        line.remove_point(end);
-        assert_eq!(line.points().len(), 3);
-    }
-    line.remove_point(1);
-    assert_eq!(line.points(), points(&[(0, 0), (800, 0)]));
-    assert_eq!(line.frame.height, 1);
+fn any_points_can_be_removed_while_two_are_left() {
+    let mut line = line(&[(0, 0), (300, 500), (500, 100), (800, 0)]);
+    // The next point along becomes the start.
+    assert!(line.remove_points(&[0, 2]));
+    assert_eq!(line.points(), points(&[(300, 500), (800, 0)]));
+    assert_eq!((line.frame.x, line.frame.width), (300, 500));
+    assert!(!line.remove_points(&[1]), "a line needs two");
+    assert_eq!(line.points().len(), 2);
 }
 
 #[test]

@@ -61,37 +61,40 @@ export component LineBody inherits Rectangle {
     }
 }
 
-// The points of the selected line, over every element. Dragging one bends
-// the line (or moves its end); a double-click takes out one between the ends.
+// The points of the selected line, over every element. A press selects one
+// (with ⌘ several), and dragging it moves all that are selected.
 export component LinePoints inherits Rectangle {
     in property <EditorElement> element;
     in property <int> index;
     // Window pixels per slide pixel.
     in property <float> scale;
+    // The editor's keys should work again.
+    callback focus-keys();
     for point[number] in root.element.points: Rectangle {
-        property <bool> end: number == 0 || number == root.element.points.length - 1;
         width: 12px;
         height: 12px;
         x: point.x * root.scale * 1px - self.width / 2;
         y: point.y * root.scale * 1px - self.height / 2;
-        background: white;
+        background: point.selected ? Theme.highlight : white;
         border-width: 1.5px;
-        border-color: Theme.outline;
-        // Ends are square, like the handles of other elements.
-        border-radius: self.end ? 2px : self.width / 2;
+        border-color: point.selected ? white : Theme.outline;
+        border-radius: self.width / 2;
         TouchArea {
             mouse-cursor: move;
             property <bool> dragged;
+            // A ⌘-click only changes the selection.
+            property <bool> toggled;
             property <bool> steps;
             property <bool> free;
-            // Presses on this point: the click that made it isn't one.
-            property <int> presses;
             pointer-event(event) => {
                 self.steps = event.modifiers.shift;
                 self.free = event.modifiers.control;
                 if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    Editor.slides-focused = false;
                     self.dragged = false;
-                    self.presses += 1;
+                    self.toggled = event.modifiers.control;
+                    Looks.select-line-point(root.index, number, self.toggled);
+                    root.focus-keys();
                 }
                 if (event.kind == PointerEventKind.up && self.dragged) {
                     self.dragged = false;
@@ -100,7 +103,8 @@ export component LinePoints inherits Rectangle {
             }
             moved => {
                 // Only after a few pixels, so a click moves nothing.
-                if (self.pressed && (Math.abs(self.mouse-x - self.pressed-x) > 2px || Math.abs(self.mouse-y - self.pressed-y) > 2px)) {
+                if (self.pressed && !self.toggled
+                        && (Math.abs(self.mouse-x - self.pressed-x) > 2px || Math.abs(self.mouse-y - self.pressed-y) > 2px)) {
                     self.dragged = true;
                 }
                 if (self.pressed && self.dragged) {
@@ -108,11 +112,6 @@ export component LinePoints inherits Rectangle {
                         point.x + Math.round((self.mouse-x - self.pressed-x) / 1px / root.scale),
                         point.y + Math.round((self.mouse-y - self.pressed-y) / 1px / root.scale),
                         self.steps, self.free);
-                }
-            }
-            double-clicked => {
-                if (self.presses > 1 && !parent.end) {
-                    Looks.remove-line-point(root.index, number);
                 }
             }
         }

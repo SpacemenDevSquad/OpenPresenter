@@ -100,7 +100,8 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/snapping.rs`](src/controller/editor/snapping.rs) | Finds the edges and centers that an element snaps to. |
 | [`src/controller/editor/dragging.rs`](src/controller/editor/dragging.rs) | Keeps moving and resizing smooth, by moving a picture of the element instead of drawing the whole slide. |
 | [`src/controller/editor/crop.rs`](src/controller/editor/crop.rs) | Crops pictures, videos and live pictures. |
-| [`src/controller/editor/lines.rs`](src/controller/editor/lines.rs) | Lines: adding, dragging and removing their points, and their arrowheads. |
+| [`src/controller/editor/lines.rs`](src/controller/editor/lines.rs) | Lines: their arrowheads, and what the window shows of them. |
+| [`src/controller/editor/line_points.rs`](src/controller/editor/line_points.rs) | The points of a line: choosing, moving, adding and deleting them. |
 | [`src/controller/editor/layers.rs`](src/controller/editor/layers.rs) | The list of elements, and which is in front. |
 | [`src/controller/editor/colors.rs`](src/controller/editor/colors.rs) | Changes the colors of elements. |
 | [`src/controller/editor/gradients.rs`](src/controller/editor/gradients.rs) | Turns a color into a gradient, and sets its second color and angle. |
