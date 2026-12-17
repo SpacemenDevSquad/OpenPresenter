@@ -110,6 +110,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | ProPresenter 7 `.pro` song: text, styling, labels, CCLI | | | |
+| ProPresenter song with a text shadow, letter outline, line spacing and a gradient looks as it did there | | | |
 | ProPresenter library folder | | | |
 | ProPresenter playlist (`.proplaylist`) | | | |
 | Lyrics text / SongSelect `.txt`, with an import theme | | | |

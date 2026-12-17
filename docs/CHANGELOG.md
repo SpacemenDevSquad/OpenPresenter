@@ -22,6 +22,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - Drop-downs, text fields, checkboxes and sliders look like the buttons. Main buttons have the logo's colors.
 - **`SHA256SUMS.txt`** with each release, to check a download.
 - **Text shadows, outlines around letters and line spacing**, for a whole text box.
+- **ProPresenter imports** bring in text shadows, outlines around letters, line spacing and gradients.
 - **Gradients:** tick Gradient in the color pop-out of a shape or a text box to add a second color and an angle.
 - **Lines** (+ Add Element), with arrowheads if you like. Click a selected line to add a point, and drag the point to curve the line.
 

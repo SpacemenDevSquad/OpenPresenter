@@ -1,13 +1,14 @@
 //! A ProPresenter slide as an OpenPresenter slide (ADR-0007): each text box
 //! where it is and styled as it is (font, size, weight, italic, underline,
-//! strikethrough, color, alignment, capitals, background and outline,
-//! including parts of the text styled differently), shapes as rectangles,
+//! strikethrough, color, alignment, capitals, line spacing, shadow, letter
+//! outline, background and outline, including parts of the text styled differently), shapes as rectangles,
 //! and the slide's background color.
 //!
 //! The slide is built at ProPresenter's size and then scaled to the deck's
 //! size (see [`deck_size`](crate::convert::size::deck_size)). What OpenPresenter can't show yet is counted in
 //! [`Unsupported`], so the import can say so.
 
+pub(crate) mod effects;
 pub(crate) mod element;
 pub(crate) mod size;
 pub(crate) mod text_style;
@@ -20,10 +21,9 @@ use model::{Element, Frame, Rectangle, Slide, SlideSize};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Unsupported {
     pub shadows: usize,
-    pub letter_outlines: usize,
-    pub line_spacing: usize,
     pub rotation: usize,
     pub gradients: usize,
+    pub pictures: usize,
     pub capitalization: usize,
 }
 
@@ -31,11 +31,13 @@ impl Unsupported {
     /// The kinds found, in plain words.
     pub(crate) fn kinds(&self) -> Vec<&'static str> {
         [
-            (self.shadows, "shadows"),
-            (self.letter_outlines, "outlines around letters"),
-            (self.line_spacing, "line spacing"),
+            (self.shadows, "shadows of boxes"),
             (self.rotation, "rotated boxes (imported straight)"),
-            (self.gradients, "gradient and picture backgrounds"),
+            (
+                self.gradients,
+                "round gradients and those of more than two colors (simplified)",
+            ),
+            (self.pictures, "picture backgrounds"),
             (self.capitalization, "small caps and title case"),
         ]
         .into_iter()

@@ -4,8 +4,9 @@
 //! files) into OpenPresenter decks and playlists (ADR-0007).
 //!
 //! What comes over:
-//! - each slide's **text** (every text box on it, one after another; fonts,
-//!   colors and positions aren't imported);
+//! - each slide's **text** (every text box on it, where and as it was, with
+//!   its shadow, letter outline and line spacing), and its shapes as
+//!   rectangles;
 //! - **groups** (Verse 1, Chorus) as slide labels, with their colors;
 //! - the slide order of the song's **arrangement** (the one chosen in
 //!   ProPresenter or in the playlist, else the first), so repeated choruses
@@ -14,7 +15,7 @@
 //! - in playlists: songs in order, and **headers** as dividers.
 //!
 //! What doesn't is reported, never dropped silently: pictures, video and
-//! audio on slides, and playlist entries that aren't songs.
+//! audio on slides, some styling, and playlist entries that aren't songs.
 //!
 //! ## Boundaries
 //!
