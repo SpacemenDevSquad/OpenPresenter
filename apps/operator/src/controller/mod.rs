@@ -89,6 +89,8 @@ pub struct Controller {
     dialog: Option<library::dialogs::Pending>,
     /// Decks waiting to be added to the library.
     adding: Option<library::adding::AddQueue>,
+    /// Moving the library, restoring it or backing it up (ADR-0004).
+    library_work: library::changing::LibraryWork,
     /// The slide editor (Edit tab).
     editor: editor::state::EditorState,
     /// Videos being converted in the background (ADR-0011).
@@ -184,7 +186,7 @@ impl Controller {
             trial_timer: slint::Timer::default(),
             update_state: crate::controller::settings::updates::state::UpdateState::default(),
             shown_items: Vec::new(),
-            database: database::default_path()
+            database: database::library_path()
                 .and_then(|path| database::Database::open(&path))
                 .map_err(|error| {
                     tracing::error!(%error, "could not open the library database");
@@ -197,6 +199,7 @@ impl Controller {
             viewing: None,
             dialog: None,
             adding: None,
+            library_work: library::changing::LibraryWork::default(),
             editor: editor::state::EditorState::default(),
             display_screens: Vec::new(),
             conversions: crate::controller::media::videos::converting::Conversions::default(),

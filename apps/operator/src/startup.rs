@@ -3,6 +3,7 @@
 //! Only what the window needs to open happens here: checks and notices wait
 //! until it is up.
 
+use crate::controller::window::show_error;
 use crate::controller::{self, Controller, with_controller};
 use crate::ui::AppWindow;
 use crate::{connection, hotkeys, previews};
@@ -10,8 +11,8 @@ use anyhow::Context;
 use slint::ComponentHandle;
 use std::path::PathBuf;
 
-/// Opens the window, with the files to open, and returns once it closes.
-pub(crate) fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
+/// Sets up the window system, before any dialog or window opens.
+pub(crate) fn prepare() -> anyhow::Result<()> {
     // Before AppKit starts: "Enter Full Screen" lives in our Window menu,
     // not in View, and there are no window-tab items.
     #[cfg(target_os = "macos")]
@@ -20,6 +21,17 @@ pub(crate) fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
         crate::window::menu_pictures::show_menu_pictures();
         crate::window::title_bar::prepare().context("could not start the window system")?;
     }
+    Ok(())
+}
+
+/// Opens the window, with the files to open, and returns once it closes:
+/// whether OpenPresenter should then start again. `library_problem` is
+/// shown once the window is up.
+pub(crate) fn run(
+    debug: bool,
+    files: Vec<PathBuf>,
+    library_problem: Option<String>,
+) -> anyhow::Result<bool> {
     let ui = AppWindow::new().context("could not create the window")?;
     #[cfg(target_os = "macos")]
     crate::window::title_bar::make_room(&ui);
@@ -80,7 +92,10 @@ pub(crate) fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     #[cfg(target_os = "macos")]
     crate::window::menu::register_window_menu_soon(0);
     // Once the window is up: a notice if a program crashed (ADR-0016).
-    slint::Timer::single_shot(std::time::Duration::from_millis(500), || {
+    slint::Timer::single_shot(std::time::Duration::from_millis(500), move || {
+        if let Some(problem) = &library_problem {
+            show_error("Couldn't change the library", problem);
+        }
         with_controller(|c| c.notice_crashes());
         // And if it was updated since it last ran (ADR-0018).
         with_controller(|c| c.notice_update_installed());
@@ -92,7 +107,8 @@ pub(crate) fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     });
     ui.run().context("the window closed unexpectedly")?;
     // A ready update is installed once OpenPresenter has ended (ADR-0018).
-    with_controller(|c| c.install_waiting_update());
+    let mut restart = false;
+    with_controller(|c| restart = c.end());
     controller::stop();
-    Ok(())
+    Ok(restart)
 }

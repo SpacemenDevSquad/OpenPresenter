@@ -15,6 +15,10 @@
 //!   decks), but callers in the output engine must never run them on a path
 //!   that draws frames.
 //!
+//! The library is in the settings folder, or in a folder the user chose
+//! ([`Place`]). It is moved, replaced or restored only while neither app
+//! has it open ([`LibraryChange`]); [`make_backup`] copies it at any time.
+//!
 //! ## Schema
 //!
 //! Version 1, OpenPresenter 1.0's (ADR-0004), stored in `PRAGMA
@@ -51,6 +55,7 @@ mod library;
 mod macros;
 mod media;
 mod paths;
+mod place;
 mod prerelease;
 mod schema;
 mod settings;
@@ -61,7 +66,10 @@ pub use error::DbError;
 pub use library::categories::{Category, CategoryFilter, CategoryId};
 pub use library::decks::{Added, DeckId, DeckSummary, OnSameTitle};
 pub use macros::MacroId;
-pub use paths::{FILE_NAME, default_path, media_folder};
+pub use paths::{FILE_NAME, library_path, media_folder};
+pub use place::backups::{Backup, backups_in, make_backup};
+pub use place::change::LibraryChange;
+pub use place::location::Place;
 pub use prerelease::set_aside_prerelease;
 use rusqlite::Connection;
 pub use schema::{APPLICATION_ID, SCHEMA_VERSION};

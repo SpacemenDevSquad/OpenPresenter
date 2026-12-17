@@ -55,6 +55,8 @@ Files that are opened from outside the window.
 | [`src/opening/drops.rs`](src/opening/drops.rs) | Takes in files dragged onto the window. |
 | [`src/opening/opened_files.rs`](src/opening/opened_files.rs) | Takes in files opened from the system, such as by a double-click. |
 | [`src/opening/instance.rs`](src/opening/instance.rs) | Keeps one operator per user: a second copy hands its files to the first. |
+| [`src/opening/library.rs`](src/opening/library.rs) | Before the library is opened: finishes moving or restoring it, and asks what to do if its folder is missing. |
+| [`src/opening/restart.rs`](src/opening/restart.rs) | Closes OpenPresenter and opens it again. |
 
 ## `src/window/`
 
@@ -146,6 +148,7 @@ The library of presentations.
 | [`src/controller/library/decks.rs`](src/controller/library/decks.rs) | Opens, adds, makes, renames and deletes presentations. |
 | [`src/controller/library/adding.rs`](src/controller/library/adding.rs) | Adds several presentations at once, asking when a title is taken. |
 | [`src/controller/library/categories.rs`](src/controller/library/categories.rs) | Manages categories, and puts presentations in them. |
+| [`src/controller/library/changing.rs`](src/controller/library/changing.rs) | Moves the library to another folder, and shows how far it is. |
 | [`src/controller/library/dialogs.rs`](src/controller/library/dialogs.rs) | Asks the library's questions and acts on the answers. |
 | [`src/controller/library/files.rs`](src/controller/library/files.rs) | Imports and exports presentations and whole libraries. |
 | [`src/controller/library/text_import.rs`](src/controller/library/text_import.rs) | Imports lyrics from text files. |
@@ -331,6 +334,7 @@ The questions that appear over the window.
 | [`ui/dialogs/confirm.slint`](ui/dialogs/confirm.slint) | Are you sure? |
 | [`ui/dialogs/conflict.slint`](ui/dialogs/conflict.slint) | The title is already in the library. |
 | [`ui/dialogs/name.slint`](ui/dialogs/name.slint) | Type a name. |
+| [`ui/dialogs/progress.slint`](ui/dialogs/progress.slint) | The library is being copied. |
 | [`ui/dialogs/theme.slint`](ui/dialogs/theme.slint) | Choose a theme. |
 | [`ui/dialogs/update.slint`](ui/dialogs/update.slint) | An update was found, and how far it is. |
 

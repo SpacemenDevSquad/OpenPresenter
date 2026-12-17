@@ -8,6 +8,7 @@ mod controls;
 mod gradients;
 mod keys;
 mod labels;
+mod library;
 mod lines;
 mod macros;
 mod menu_bar;

@@ -18,6 +18,20 @@ pub enum DbError {
         /// What went wrong.
         source: std::io::Error,
     },
+    /// A file couldn't be read, copied, moved or deleted.
+    #[error("{}: {source}", path.display())]
+    File {
+        /// The file or folder.
+        path: PathBuf,
+        /// What went wrong.
+        source: std::io::Error,
+    },
+    /// There is no OpenPresenter library in this file.
+    #[error("{} isn't an OpenPresenter library", .0.display())]
+    NotALibrary(PathBuf),
+    /// The user canceled it.
+    #[error("canceled")]
+    Canceled,
     /// SQLite reported an error.
     #[error("database error: {0}")]
     Sqlite(#[from] rusqlite::Error),

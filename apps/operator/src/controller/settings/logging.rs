@@ -15,7 +15,7 @@ const CRASH_SEEN_SETTING: &str = "logging.crash_seen";
 /// Whether "Detailed logs" is on, read before the window opens (and before
 /// logging starts, so it can't log a problem).
 pub(crate) fn detailed_chosen() -> bool {
-    database::default_path()
+    database::library_path()
         .and_then(|path| database::Database::open(&path))
         .ok()
         .and_then(|database| database.setting(DETAILED_SETTING).ok().flatten())

@@ -7,6 +7,7 @@
 
 pub(crate) mod adding;
 pub(crate) mod categories;
+pub(crate) mod changing;
 pub(crate) mod decks;
 pub(crate) mod dialogs;
 pub(crate) mod files;

@@ -25,6 +25,19 @@ export component LibraryOptions inherits VerticalLayout {
         spacing: 10px;
         alignment: start;
         ThemeButton {
+            text: "Choose Folder…";
+            clicked => { Library.choose-folder(); }
+        }
+        ThemeButton {
+            text: "Reset to Default";
+            enabled: !Library.in-default-folder;
+            clicked => { Library.reset-folder(); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        ThemeButton {
             text: "Import library…";
             clicked => { Library.import-all(); }
         }

@@ -151,7 +151,7 @@ impl Controller {
     pub(crate) fn update_ready_now(&mut self) {
         self.update_installing(true);
         self.update_state.restart = true;
-        if self.quit() {
+        if self.quit_now() {
             let _ = slint::quit_event_loop();
         } else {
             // Kept working: it installs at quit instead.
@@ -178,15 +178,21 @@ impl Controller {
     }
 
     /// As OpenPresenter quits: hands a ready update to the installer, which
-    /// waits for it to end.
-    pub fn install_waiting_update(&mut self) {
+    /// waits for it to end. True if it will install it.
+    pub(crate) fn install_waiting_update(&mut self) -> bool {
         let Some((version, prepared)) = self.update_state.ready.take() else {
-            return;
+            return false;
         };
         let restart = self.update_state.restart;
         match ::updates::install::install_after_exit(&prepared, restart) {
-            Ok(()) => tracing::info!(%version, restart, "installing the update after quitting"),
-            Err(error) => tracing::error!(%error, %version, "couldn't start installing the update"),
+            Ok(()) => {
+                tracing::info!(%version, restart, "installing the update after quitting");
+                true
+            }
+            Err(error) => {
+                tracing::error!(%error, %version, "couldn't start installing the update");
+                false
+            }
         }
     }
 

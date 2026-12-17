@@ -42,7 +42,7 @@ impl ListDisplays {
 impl ApplicationHandler for ListDisplays {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         let connected = connected::connected(event_loop);
-        self.result = database::default_path()
+        self.result = database::library_path()
             .map_err(Into::into)
             .and_then(|path| list_displays(&connected, &path));
         event_loop.exit();

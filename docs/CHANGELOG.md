@@ -27,6 +27,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Lines** (+ Add Element), with arrowheads if you like. Click a selected line to add a point, and drag the point to curve the line. ⌘-click (Ctrl-click) selects several points; Delete takes them out.
 - **+ Add Element** opens a pop-out with a symbol for every element.
 - **Set Label** in a slide's right-click menu lists the last 10 labels you used, with their colors. New Label… opens a small pop-out.
+- **Choose where the library is stored** in Settings → Library. It moves there with its videos, and Reset to Default moves it back.
 
 ### Changed
 

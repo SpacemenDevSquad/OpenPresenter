@@ -157,6 +157,12 @@ impl Controller {
     /// Quit (menu, Cmd+Q, window close). Returns false if the user chose
     /// to keep working.
     pub fn quit(&mut self) -> bool {
+        // Its pop-up is open: that comes first.
+        self.library_work.running.is_none() && self.quit_now()
+    }
+
+    /// Quits to open again (an update, or a change to the library).
+    pub(crate) fn quit_now(&mut self) -> bool {
         self.divider_color_done();
         if !self.confirm_discard() {
             return false;

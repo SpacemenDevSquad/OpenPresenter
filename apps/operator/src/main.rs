@@ -56,8 +56,12 @@ use cli::{Action, USAGE, VERSION};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    let (debug, files) = match cli::parse(std::env::args_os().skip(1)) {
-        Action::Run { debug, files } => (debug, files),
+    let (debug, restarted, files) = match cli::parse(std::env::args_os().skip(1)) {
+        Action::Run {
+            debug,
+            restarted,
+            files,
+        } => (debug, restarted, files),
         Action::Help => {
             print!("{USAGE}");
             return ExitCode::SUCCESS;
@@ -71,11 +75,20 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if restarted {
+        crate::opening::restart::wait_for_previous();
+    }
     // Already running for this user: it opens the files (or comes to the
     // front), and this copy is done (ADR-0019).
     if crate::opening::instance::hand_over(&files) {
         return ExitCode::SUCCESS;
     }
+    let prepared = startup::prepare();
+    // Before anything opens the library: it may have to move, or be
+    // restored, first, and its drive may not be connected (ADR-0004).
+    let Some(library) = crate::opening::library::get_ready() else {
+        return ExitCode::SUCCESS;
+    };
     // A pre-release library database is renamed aside before anything
     // opens it, so 1.0 starts with an empty library (ADR-0004). Logged once
     // logging has started.
@@ -94,10 +107,17 @@ fn main() -> ExitCode {
         Ok(None) => {}
         Err(error) => tracing::error!(%error, "couldn't set the pre-release database aside"),
     }
-    let result = startup::run(debug, files);
+    let problem = library.log();
+    let result = prepared.and_then(|()| startup::run(debug, files, problem));
     drop(logging);
     match result {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(restart) => {
+            if restart && let Err(error) = crate::opening::restart::start_again(debug) {
+                eprintln!("error: couldn't start again: {error}");
+                return ExitCode::FAILURE;
+            }
+            ExitCode::SUCCESS
+        }
         Err(error) => {
             tracing::error!("{error:#}");
             eprintln!("error: {error:#}");

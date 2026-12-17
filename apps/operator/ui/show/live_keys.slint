@@ -5,6 +5,7 @@ import { CategoryDialog } from "../dialogs/category.slint";
 import { ConfirmDialog } from "../dialogs/confirm.slint";
 import { ConflictDialog } from "../dialogs/conflict.slint";
 import { NameDialog } from "../dialogs/name.slint";
+import { ProgressDialog } from "../dialogs/progress.slint";
 import { ThemeDialog } from "../dialogs/theme.slint";
 import { UpdateDialog } from "../dialogs/update.slint";
 import { Displays } from "../displays/displays.slint";
@@ -20,7 +21,7 @@ export component LiveKeys inherits FocusScope {
     property <bool> dialog-open: Displays.add-dialog-open || Displays.trial-display != ""
         || CategoryDialog.open || ConflictDialog.open
         || ConfirmDialog.open || NameDialog.open
-        || UpdateDialog.open
+        || UpdateDialog.open || ProgressDialog.open
         || ThemeDialog.open || Files.importing;
     property <int> tab: Navigation.current-tab;
     // The field that had the keys went with its tab or dialog: without

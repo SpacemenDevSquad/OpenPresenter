@@ -6,7 +6,7 @@ use std::path::PathBuf;
 /// thread opens its own connection; a picture that can't be read is left
 /// off the slide (and logged by the renderer).
 pub(crate) fn database_images() -> Box<dyn slide_render::ImageSource> {
-    let database = database::default_path()
+    let database = database::library_path()
         .and_then(|path| database::Database::open(&path))
         .inspect(|database| {
             // The operator may be writing at that moment: wait a little.
@@ -40,7 +40,7 @@ pub enum FoundPiece {
 /// thread opens its own connection.
 pub(crate) fn database_image_info()
 -> impl Fn(&model::ImageId) -> Option<(model::ImageKind, u32, u32)> {
-    let database = database::default_path()
+    let database = database::library_path()
         .and_then(|path| database::Database::open(&path))
         .ok();
     move |id: &model::ImageId| database.as_ref()?.image_info(id).ok().flatten()
@@ -61,7 +61,7 @@ pub struct FoundVideo {
 /// with its size and state (ADR-0011), if it is recorded and the file is there. The thread opens its own
 /// connection.
 pub(crate) fn database_media() -> impl Fn(&model::MediaId) -> Option<FoundVideo> {
-    let database = database::default_path()
+    let database = database::library_path()
         .and_then(|path| database::Database::open(&path))
         .map_err(|error| tracing::warn!(%error, "videos can't be found in the database"))
         .ok();

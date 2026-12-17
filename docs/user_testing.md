@@ -103,6 +103,10 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Add a playlist deck to the library; same title asks Overwrite / Keep both / Skip | | | |
 | Export / import a deck (`.opd`) | | | |
 | Export / import / clear the library (`.oplib`) | | | |
+| Settings → Library → Choose Folder: after asking, the library and its videos move there and OpenPresenter reopens on its own; Reset to Default moves it back | | | |
+| Choose Folder with a library already in it: Use That Library, Replace It (the old one is kept beside it) and Cancel each do that | | | |
+| With the library on a USB drive, starting without the drive asks what to do; Try Again works once it is plugged in | | | |
+| *(Linux)* The AppImage reopens on its own after the library moved | – | – | |
 | Drop an `.oplib` on the window: imported | | | |
 
 ## Imports
