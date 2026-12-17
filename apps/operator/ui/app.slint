@@ -19,7 +19,7 @@ import { ScrollView, Palette, LineEdit, CheckBox, Slider } from "std-widgets.sli
 import { Theme, Backdrop, ThemeButton, IconButton, NavButton, LineIcon, Segments, ChevronButton, ResizeHandle, Sizes, SidebarEntry, Panel, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow, ReflowRow } from "library.slint";
 import { ColorField } from "color.slint";
-import { DropDown } from "controls.slint";
+import { DropDown, GradientSlider } from "controls.slint";
 import { LabelField, NumberField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData, GuideLine, KindRow } from "editor.slint";
@@ -983,11 +983,11 @@ export component AppWindow inherits Window {
                             grid-scroll := ScrollView {
                                 visible: root.items.length > 0;
                                 grid := VerticalLayout {
-                                    // Cards are the size the slider says,
-                                    // and as many go in a row as fit.
+                                    // As many in a row as the slider says;
+                                    // together they fill it.
                                     property <length> gap: 12px;
-                                    property <length> card-width: Math.min(Sizes.slide-width, self.width - 28px);
-                                    property <int> columns: Math.max(1, Math.floor((self.width - 28px + self.gap) / (self.card-width + self.gap)));
+                                    property <int> columns: Math.clamp(Sizes.slides-in-row, 2, 5);
+                                    property <length> card-width: Math.floor((self.width - 28px + self.gap) / self.columns / 1px) * 1px - self.gap;
                                     property <length> card-height: self.card-width * 9 / 16;
                                     padding: 14px;
                                     spacing: 16px;
@@ -1195,26 +1195,22 @@ export component AppWindow inherits Window {
                                     commands: "M 2 5 L 22 5 L 22 19 L 2 19 Z";
                                     tint: Theme.muted-text;
                                 }
-                                Slider {
+                                // Fewer in a row to the right: larger.
+                                GradientSlider {
                                     width: 130px;
-                                    minimum: 110;
-                                    maximum: 320;
-                                    step: 10;
-                                    accessible-label: "Slide size";
-                                    value: Sizes.slide-width / 1px;
+                                    minimum: 2;
+                                    maximum: 5;
+                                    name: "Slide size";
+                                    value: 7 - Sizes.slides-in-row;
                                     // The same slides stay in view.
                                     changed(value) => {
                                         let place = grid-scroll.content-y / grid-scroll.content-height;
-                                        Sizes.slide-width = Math.round(value) * 1px;
+                                        Sizes.slides-in-row = Math.round(7 - value);
                                         grid-scroll.content-y = Math.min(0px, Math.max(
                                             place * grid-scroll.content-height,
                                             grid-scroll.visible-height - grid-scroll.content-height));
                                     }
-                                    // The arrow keys go back to the slides.
-                                    released => {
-                                        Sizes.changed();
-                                        keys.focus();
-                                    }
+                                    released => { Sizes.changed(); }
                                 }
                                 LineIcon {
                                     y: (parent.height - self.height) / 2;

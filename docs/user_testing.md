@@ -35,7 +35,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | *(macOS)* The top bar's empty parts move the window; a double-click zooms it; every button in the bar still clicks | | – | – |
 | The opened playlist's name is at the top of the playlist, and changes with Save As | | | |
 | Text on every screen is easy to read over the blue and violet background | | | |
-| The slider on Show changes the slides' size; resizing a sidebar doesn't; kept at the next start | | | |
+| The slider on Show stops at 2, 3, 4 and 5 slides in a row, and they fill it; kept at the next start | | | |
 | After using that slider, the arrow keys move through slides again | | | |
 | Icons and slide outlines stay steady while the window is resized (no flashing), also in Playback | | | |
 | Sidebars resize by dragging, and keep their width at the next start | | | |

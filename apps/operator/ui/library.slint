@@ -12,8 +12,8 @@
 //             anything looks (ADR-0006).
 
 import { Commands } from "commands.slint";
-import { DropDown } from "controls.slint";
-import { LineEdit, ListView, Slider } from "std-widgets.slint";
+import { DropDown, GradientSlider } from "controls.slint";
+import { LineEdit, ListView } from "std-widgets.slint";
 import { Theme, Panel, IconButton, Segments, Sizes, ThemeButton } from "theme.slint";
 
 export struct LibraryRow {
@@ -675,11 +675,10 @@ export component LibrarySidebar inherits Panel {
                         font-size: 12px;
                         vertical-alignment: center;
                     }
-                    Slider {
+                    GradientSlider {
                         minimum: 12;
                         maximum: 48;
-                        step: 1;
-                        accessible-label: "Text size";
+                        name: "Text size";
                         value: Sizes.reflow-text / 1px;
                         changed(value) => { Sizes.reflow-text = Math.round(value) * 1px; }
                         released => { Sizes.changed(); }

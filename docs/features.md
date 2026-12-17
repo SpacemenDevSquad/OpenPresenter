@@ -200,7 +200,7 @@ The protocol is ready for these, but none is built yet.
 | Status | Feature |
 |---|---|
 | 🚧 | Redesign the operator window: more professional, still sleek and modern (ADR-0020). Built: the top bar, glass-like panels, the playlist's heading, boxed switches, font and colors on every screen. Left: polishing from the owner's notes |
-| ✅ | A slider for the size of the slides on Show; resizing the sidebars doesn't change it (ADR-0020) |
+| ✅ | A slider for how many slides go in a row on Show, 2 to 5; they fill the row (ADR-0020) |
 | ⬜ | Props and Timers beside Macros in the Show sidebar (they say "Coming soon"). Settings → Quick Menu already has the grid or list choice for each |
 | ⬜ | Redesign openpresenter.org to describe the features and help sell the app |
 

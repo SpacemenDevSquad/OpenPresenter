@@ -16,9 +16,9 @@
 
 **Sidebars resize** by dragging the gap beside them on Show, Edit and Overlays, up to 36% of the window. Widths are kept as settings. Reflow is as wide as Playlist and Library; a slider sets the size of its text.
 
-**Slides in the Show grid are the size a slider says** (110 to 320 points wide, in the grid's lower right corner), whatever the sidebars' widths; only how many fit in a row changes. They stop at 320 because the grid's pictures are 320 pixels wide, and larger ones would take much more memory.
+**Slides in the Show grid fill their row.** A slider in the grid's lower right corner says how many go in one, from 2 to 5; right is fewer and larger. Their pictures are 320 pixels wide whatever the size, because larger ones would take much more memory.
 
-**Drop-downs are our own** (`controls.slint`), because the colors and corners of Slint's can't be changed.
+**Drop-downs and these sliders are our own** (`controls.slint`), because the colors and corners of Slint's can't be changed. The sliders have the logo's blue to violet.
 
 **The playlist has a heading:** the opened file's name, large, with its number of items and slides below.
 

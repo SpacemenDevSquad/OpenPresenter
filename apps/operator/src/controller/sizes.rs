@@ -1,5 +1,5 @@
 //! Sizes people set by dragging, kept between runs: the sidebars' widths
-//! (ADR-0020), and the slides in the Show grid and Reflow's text.
+//! (ADR-0020), how many slides go in a row on Show, and Reflow's text.
 
 use super::Controller;
 use crate::ui::Sizes;
@@ -8,7 +8,7 @@ use slint::ComponentHandle;
 /// A size: its setting, and how to read and set it in the window.
 type Size = (&'static str, fn(&Sizes) -> f32, fn(&Sizes, f32));
 
-/// Every size, in points.
+/// Every size, in points (or slides).
 const SIZES: [Size; 6] = [
     (
         "sidebars.show_left",
@@ -31,9 +31,9 @@ const SIZES: [Size; 6] = [
         |sizes, width| sizes.set_edit_right(width),
     ),
     (
-        "show.slide_width",
-        |sizes| sizes.get_slide_width(),
-        |sizes, width| sizes.set_slide_width(width),
+        "show.slides_in_row",
+        |sizes| sizes.get_slides_in_row() as f32,
+        |sizes, slides| sizes.set_slides_in_row(slides.round() as i32),
     ),
     (
         "reflow.text_size",

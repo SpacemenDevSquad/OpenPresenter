@@ -255,7 +255,7 @@ fn dragging_beside_a_sidebar_resizes_it_within_limits() {
 }
 
 #[test]
-fn slides_keep_their_size_when_a_sidebar_is_resized() {
+fn slides_fill_their_row_with_as_many_as_chosen() {
     i_slint_backend_testing::init_no_event_loop();
     let ui = AppWindow::new().expect("the UI loads");
     ui.window().set_size(LogicalSize::new(1400.0, 900.0));
@@ -272,17 +272,26 @@ fn slides_keep_their_size_when_a_sidebar_is_resized() {
     };
     ui.set_items(Rc::new(VecModel::from(vec![item])).into());
     ui.show().expect("shows");
-    let widths = || -> Vec<f32> {
-        i_slint_backend_testing::ElementHandle::find_by_element_type_name(&ui, "SlideCard")
-            .map(|card| card.size().width)
-            .collect()
-    };
     let sizes = ui.global::<Sizes>();
-    assert_eq!(widths(), vec![180.0; 6]);
-    sizes.set_show_left(430.0);
-    assert_eq!(widths(), vec![180.0; 6], "a wider sidebar");
-    sizes.set_slide_width(260.0);
-    assert_eq!(widths(), vec![260.0; 6], "larger slides");
+    for left in [300.0, 430.0] {
+        sizes.set_show_left(left);
+        // The center, without its edge and padding.
+        let row = 1400.0 - left - 320.0 - 4.0 * 8.0 - 2.0 - 28.0;
+        for count in 2..=5 {
+            sizes.set_slides_in_row(count);
+            let width =
+                i_slint_backend_testing::ElementHandle::find_by_element_type_name(&ui, "SlideCard")
+                    .next()
+                    .expect("a slide")
+                    .size()
+                    .width;
+            let filled = width * count as f32 + 12.0 * (count - 1) as f32;
+            assert!(
+                filled <= row && filled > row - count as f32,
+                "{count} in a row fill {filled} of {row}"
+            );
+        }
+    }
 }
 
 #[test]
