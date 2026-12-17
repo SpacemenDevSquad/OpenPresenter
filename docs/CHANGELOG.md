@@ -9,11 +9,11 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 ### Added
 
 - **Downloads for macOS, Windows and Linux:** a signed `.dmg` for Apple Silicon Macs and one for Intel Macs, a Windows setup program, and a Linux AppImage.
-- **Updates**, off until turned on in Settings → Updates. Each one is checked against the developer's signature. Install it when it is found, or automatically when OpenPresenter quits. A bar shows how far the download is, with a Cancel button.
+- **Updates**, off until turned on in Settings → Updates. Each one is checked against the developer's signature. Install it when it is found, or automatically when OpenPresenter quits. A bar shows how far the download is, with a Cancel button. Pre-releases are offered only with Include pre-releases on.
 - **File icons and double-clicking:** playlists, bundles, libraries and decks open in OpenPresenter (on Linux, with a tool such as AppImageLauncher).
 - **Logs and crash files**, kept on your computer and never uploaded, with a notice after a crash. See Settings → Developer.
 - **Settings → Credits:** what OpenPresenter is built with.
-- **A + on the Library tab** makes a new, empty deck.
+- **A + on the Library tab** makes a new deck: import one, paste its lyrics, or start with a blank one.
 - **A slider for the size of the slides** in the lower right corner of Show: 2 to 5 in a row, filling it.
 - **Reflow:** a Delete Slide Break button, a slider for the size of its text, and a line above each slide with its number and a ⋯ menu. It shows the playlist's dividers.
 - **UI themes** (Settings → UI Theme): Violet, Dark (grays) and Orange.
@@ -27,6 +27,8 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Lines** (+ Add Element), with arrowheads if you like. Click a selected line to add a point, and drag the point to curve the line. ⌘-click (Ctrl-click) selects several points; Delete takes them out.
 - **+ Add Element** opens a pop-out with a symbol for every element.
 - **Set Label** in a slide's right-click menu lists the last 10 labels you used, with their colors. New Label… opens a small pop-out.
+- **Choose where the library is stored** in Settings → Library. It moves there with its videos, and Reset to Default moves it back.
+- **Automatic library backups** in Settings → Library, off until turned on: at launch, every 30 minutes, every hour, every day or when quitting. The last 10 are kept, or as many as you choose. Back Up Now makes one at any time, and Restore Backup… brings one back.
 
 ### Changed
 

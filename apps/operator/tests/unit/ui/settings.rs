@@ -1,9 +1,12 @@
 //! The Settings tab.
 
-use super::support::{click_at, wait, window};
+use super::support::{click_at, click_named, wait, window};
 use crate::ui::{self};
+use i_slint_backend_testing::ElementHandle;
 use slint::platform::WindowEvent;
-use slint::{ComponentHandle, LogicalPosition};
+use slint::{ComponentHandle, LogicalPosition, LogicalSize};
+use std::cell::Cell;
+use std::rc::Rc;
 
 #[test]
 fn the_settings_sidebar_scrolls_in_a_low_window() {
@@ -12,10 +15,9 @@ fn the_settings_sidebar_scrolls_in_a_low_window() {
     navigation.set_current_tab(3);
     ui.show().expect("shows");
     let last = || {
-        let entry =
-            i_slint_backend_testing::ElementHandle::find_by_element_type_name(&ui, "SidebarEntry")
-                .last()
-                .expect("an entry");
+        let entry = ElementHandle::find_by_element_type_name(&ui, "SidebarEntry")
+            .last()
+            .expect("an entry");
         (entry.absolute_position(), entry.size())
     };
     let position = LogicalPosition::new(100.0, 400.0);
@@ -30,4 +32,77 @@ fn the_settings_sidebar_scrolls_in_a_low_window() {
     let position = LogicalPosition::new(corner.x + 20.0, corner.y + size.height / 2.0);
     click_at(ui.window(), position, 200);
     assert_eq!(navigation.get_settings_page(), 3);
+}
+
+/// The corner and size of every element of this type.
+fn boxes(ui: &ui::AppWindow, element_type: &str) -> Vec<(LogicalPosition, LogicalSize)> {
+    ElementHandle::find_by_element_type_name(ui, element_type)
+        .map(|element| (element.absolute_position(), element.size()))
+        .collect()
+}
+
+#[test]
+fn the_library_buttons_share_one_row_and_one_width() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_current_tab(3);
+    ui.global::<ui::Navigation>().set_settings_page(1);
+    ui.show().expect("shows");
+    for (window_width, narrowest) in [(1400.0, 149.0), (820.0, 90.0)] {
+        ui.window().set_size(LogicalSize::new(window_width, 900.0));
+        let buttons = boxes(&ui, "LibraryButton");
+        assert_eq!(buttons.len(), 5);
+        let (first_corner, first_size) = buttons[0];
+        assert!(first_size.width >= narrowest, "{}", first_size.width);
+        for (corner, size) in &buttons {
+            assert_eq!(corner.y, first_corner.y);
+            assert!((size.width - first_size.width).abs() < 0.5);
+            assert!(corner.x + size.width < window_width - 20.0, "in the window");
+        }
+    }
+}
+
+#[test]
+fn the_backup_fields_are_the_same_width() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_current_tab(3);
+    ui.global::<ui::Navigation>().set_settings_page(1);
+    ui.show().expect("shows");
+    let row = |label: &str| {
+        let text = ElementHandle::find_by_accessible_label(&ui, label)
+            .next()
+            .expect("the label");
+        let y = text.absolute_position().y;
+        move |found: &(LogicalPosition, LogicalSize)| (found.0.y - y).abs() < 20.0
+    };
+    let schedule = boxes(&ui, "DropDown").into_iter().find(row("Back up"));
+    let arrows = boxes(&ui, "StepArrows")
+        .into_iter()
+        .find(row("Keep the last"));
+    let (schedule, arrows) = (schedule.expect("a drop-down"), arrows.expect("arrows"));
+    let right_edge = |(corner, size): (LogicalPosition, LogicalSize)| corner.x + size.width;
+    assert!((right_edge(schedule) - right_edge(arrows)).abs() < 0.5);
+}
+
+#[test]
+fn back_up_now_is_off_while_a_backup_is_made() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_current_tab(3);
+    ui.global::<ui::Navigation>().set_settings_page(1);
+    let backups = ui.global::<ui::BackupSettings>();
+    let asked = Rc::new(Cell::new(0));
+    let heard = asked.clone();
+    backups.on_back_up_now(move || heard.set(heard.get() + 1));
+    ui.show().expect("shows");
+    click_named(&ui, "Back Up Now");
+    assert_eq!(asked.get(), 1);
+    backups.set_running(true);
+    click_named(&ui, "Back Up Now");
+    assert_eq!(asked.get(), 1);
+
+    let buttons = boxes(&ui, "BackupButton");
+    assert_eq!(buttons.len(), 4);
+    for (corner, size) in &buttons {
+        assert_eq!(corner.y, buttons[0].0.y);
+        assert!((size.width - buttons[0].1.width).abs() < 0.5);
+    }
 }

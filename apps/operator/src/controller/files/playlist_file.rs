@@ -157,10 +157,33 @@ impl Controller {
     /// Quit (menu, Cmd+Q, window close). Returns false if the user chose
     /// to keep working.
     pub fn quit(&mut self) -> bool {
-        self.divider_color_done();
-        if !self.confirm_discard() {
-            return false;
+        if self.library_work.running.is_some() {
+            return false; // Its pop-up is open: that comes first.
         }
+        if !self.ready_to_quit() || self.back_up_then_quit() {
+            return false; // It quits by itself after the backup.
+        }
+        self.finish_quitting();
+        true
+    }
+
+    /// Quits to open again (an update, or a change to the library), with
+    /// no backup.
+    pub(crate) fn quit_now(&mut self) -> bool {
+        let ready = self.ready_to_quit();
+        if ready {
+            self.finish_quitting();
+        }
+        ready
+    }
+
+    /// Asks about unsaved work. False: the user keeps working.
+    fn ready_to_quit(&mut self) -> bool {
+        self.divider_color_done();
+        self.confirm_discard()
+    }
+
+    pub(crate) fn finish_quitting(&mut self) {
         // A normal quit closes the output engine too (ADR-0001), and the
         // open playlist's pictures leave the database (ADR-0009).
         self.link.shutdown();
@@ -171,7 +194,6 @@ impl Controller {
         self.viewing = None;
         self.clipboard = None;
         self.clean_up_images();
-        true
     }
 
     /// Asks what to do with unsaved changes. Returns true if it's fine to

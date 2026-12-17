@@ -163,7 +163,7 @@ impl Running {
     /// treated as "nothing added", so nothing is shown by mistake.
     pub(crate) fn load_assignments(&mut self) {
         if self.database.is_none() {
-            match database::default_path().and_then(|path| Database::open(&path)) {
+            match database::library_path().and_then(|path| Database::open(&path)) {
                 Ok(database) => {
                     // A write must never stall frames for long (reads never
                     // wait in WAL mode).

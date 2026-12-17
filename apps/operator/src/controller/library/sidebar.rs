@@ -123,9 +123,14 @@ impl Controller {
             .set_categories(ModelRc::new(VecModel::from(rows)));
 
         let total = database.deck_count().unwrap_or(0);
-        let path = database::default_path()
-            .map(|path| path.display().to_string())
+        let place = database::Place::here().ok();
+        let path = place
+            .as_ref()
+            .map(|place| place.folder().display().to_string())
             .unwrap_or_default();
+        ui.global::<ui::Library>().set_in_default_folder(
+            place.is_none_or(|place| place.folder() == place.default_folder()),
+        );
         ui.global::<ui::Library>().set_details(
             format!(
                 "{} in {}. Saved in {path}",

@@ -1,7 +1,9 @@
 //! Looking for a newer version.
 
 use crate::error::UpdateError;
-use crate::source::{MANIFEST_URL, PUBLIC_KEY, SIGNATURE_URL, TIMEOUT, agent, fetch, public_key};
+use crate::source::{
+    MANIFEST_URL, PRE_RELEASE_MANIFEST_URL, PUBLIC_KEY, TIMEOUT, agent, fetch, public_key,
+};
 use crate::version::Version;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -52,35 +54,50 @@ pub fn platform() -> String {
 }
 
 /// Asks openpresenter.org whether a version newer than `current` (this
-/// build's version) is out. Blocking: up to 20 seconds.
-pub fn check(current: &str) -> Result<Check, UpdateError> {
+/// build's version) is out; a pre-release counts only with `pre_releases`.
+/// Blocking: up to 20 seconds.
+pub fn check(current: &str, pre_releases: bool) -> Result<Check, UpdateError> {
     let key = public_key(PUBLIC_KEY)?;
     let agent = agent(Some(TIMEOUT));
-    let manifest = fetch(&agent, MANIFEST_URL)?;
-    let signature = fetch(&agent, SIGNATURE_URL)?;
+    let address = if pre_releases {
+        PRE_RELEASE_MANIFEST_URL
+    } else {
+        MANIFEST_URL
+    };
+    let Some(manifest) = fetch(&agent, address)? else {
+        // Nothing is published yet, such as before the first full version.
+        return Ok(Check::UpToDate);
+    };
+    let signature = fetch(&agent, &format!("{address}.minisig"))?
+        .ok_or_else(|| UpdateError::Damaged("the signature is missing".into()))?;
     let signature = String::from_utf8(signature)
         .map_err(|_| UpdateError::Damaged("the signature isn't text".into()))?;
-    check_signed(current, &manifest, &signature, &key)
+    let manifest = read_signed(&manifest, &signature, &key)?;
+    compare(current, manifest, pre_releases)
 }
 
-/// Checks the manifest's signature, then reads it and compares versions.
-fn check_signed(
-    current: &str,
+/// Checks the manifest's signature, then reads it.
+fn read_signed(
     manifest: &[u8],
     signature: &str,
     key: &minisign_verify::PublicKey,
-) -> Result<Check, UpdateError> {
+) -> Result<Manifest, UpdateError> {
     let signature =
         minisign_verify::Signature::decode(signature).map_err(|_| UpdateError::BadSignature)?;
     key.verify(manifest, &signature, false)
         .map_err(|_| UpdateError::BadSignature)?;
-    let manifest: Manifest = serde_json::from_slice(manifest)
-        .map_err(|error| UpdateError::Damaged(error.to_string()))?;
+    serde_json::from_slice(manifest).map_err(|error| UpdateError::Damaged(error.to_string()))
+}
+
+/// Whether the manifest's version is one to offer to `current`.
+fn compare(current: &str, manifest: Manifest, pre_releases: bool) -> Result<Check, UpdateError> {
     let newest = Version::parse(&manifest.version)
         .ok_or_else(|| UpdateError::Damaged(format!("version {}", manifest.version)))?;
     let current = Version::parse(current)
         .ok_or_else(|| UpdateError::Damaged(format!("this build's version {current}")))?;
-    if newest <= current {
+    // Decided here too, not only by which address was asked: whatever the
+    // website answers, a pre-release is never offered unasked.
+    if newest <= current || (newest.is_pre_release() && !pre_releases) {
         return Ok(Check::UpToDate);
     }
     let download = manifest.downloads.get(&platform()).cloned();

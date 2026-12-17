@@ -3,12 +3,13 @@
 use crate::error::UpdateError;
 use std::time::Duration;
 
-/// Where the newest version is described.
-pub const MANIFEST_URL: &str = "https://openpresenter.org/updates/latest.json";
+/// Where the newest full version is described. The manifest's signature is
+/// at its address plus `.minisig`.
+pub(crate) const MANIFEST_URL: &str = "https://openpresenter.org/updates/latest.json";
 
-/// Where the manifest's signature is: the manifest's address plus
-/// `.minisig`.
-pub const SIGNATURE_URL: &str = "https://openpresenter.org/updates/latest.json.minisig";
+/// The same for the newest version of any kind, pre-releases included.
+pub(crate) const PRE_RELEASE_MANIFEST_URL: &str =
+    "https://openpresenter.org/updates/pre-release/latest.json";
 
 /// The developer's minisign public key (key ID C0AD8E6244EA03E1; the
 /// secret half stays with the developer, `packaging/README.md`). A build
@@ -49,16 +50,20 @@ pub(crate) fn agent(whole: Option<Duration>) -> ureq::Agent {
         .into()
 }
 
-pub(crate) fn fetch(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, UpdateError> {
+/// The small file at `url`, or `None` if the website has none.
+pub(crate) fn fetch(agent: &ureq::Agent, url: &str) -> Result<Option<Vec<u8>>, UpdateError> {
     let network = |error: ureq::Error| UpdateError::Network(error.to_string());
-    agent
-        .get(url)
-        .call()
-        .map_err(network)?
+    let mut response = match agent.get(url).call() {
+        Ok(response) => response,
+        Err(ureq::Error::StatusCode(404)) => return Ok(None),
+        Err(error) => return Err(network(error)),
+    };
+    response
         .body_mut()
         .with_config()
         .limit(MAX_MANIFEST_BYTES)
         .read_to_vec()
+        .map(Some)
         .map_err(network)
 }
 

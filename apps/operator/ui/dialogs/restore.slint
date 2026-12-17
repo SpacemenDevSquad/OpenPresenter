@@ -1,0 +1,47 @@
+import { ScrollView } from "std-widgets.slint";
+import { ThemeButton } from "../controls/buttons.slint";
+import { ChoiceRow, Dialog, DialogText, DialogTitle } from "dialog.slint";
+
+// Choosing a backup of the library to restore (ADR-0004).
+export global RestoreDialog {
+    in property <bool> open;
+    // Their dates, newest first.
+    in property <[string]> names;
+    in-out property <int> choice;
+    // The chosen one's place, or -1 for Cancel.
+    callback answer(int);
+}
+
+export component ChooseBackup inherits Dialog {
+    property <bool> any: RestoreDialog.names.length > 0;
+    DialogTitle { text: "Restore a backup"; }
+    DialogText {
+        text: root.any ? "It replaces the library, which is backed up first. OpenPresenter closes and reopens, and the displays go dark meanwhile."
+            : "No backups yet.";
+    }
+    if root.any: ScrollView {
+        height: Math.min(266px, RestoreDialog.names.length * 38px);
+        VerticalLayout {
+            alignment: start;
+            spacing: 4px;
+            for name[index] in RestoreDialog.names: ChoiceRow {
+                text: name;
+                chosen: RestoreDialog.choice == index;
+                clicked => { RestoreDialog.choice = index; }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        ThemeButton {
+            text: "Cancel";
+            clicked => { RestoreDialog.answer(-1); }
+        }
+        if root.any: ThemeButton {
+            text: "Restore and Reopen";
+            primary: true;
+            clicked => { RestoreDialog.answer(RestoreDialog.choice); }
+        }
+    }
+}

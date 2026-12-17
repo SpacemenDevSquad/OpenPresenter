@@ -1,5 +1,5 @@
 use crate::sections::even_chunks;
-use crate::{Options, read_text, read_text_file, title_from_file_name};
+use crate::{Options, read_pasted_text, read_text, read_text_file, title_from_file_name};
 use model::{DeckInfo, Item, SlideLabel, SlideSize};
 use std::path::{Path, PathBuf};
 
@@ -197,4 +197,27 @@ fn plain_text_files_are_titled_after_the_file_at_the_deck_size() {
     assert_eq!(item.slides[1].text(), "Then sings my soul");
     assert_eq!(item.slides[1].elements[0].frame().width, 1296);
     let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn pasted_lyrics_take_the_typed_title_else_their_own() {
+    let plain = "\r\nLight of the morning\r\nShine on the hill\r\n\r\nSecond slide\r\n";
+    let item = read_pasted_text(plain, "  ", &options(2, true));
+    assert_eq!(item.title, "Light of the morning");
+    assert_eq!(item.slides.len(), 2);
+    assert_eq!(
+        read_pasted_text(plain, " My Song ", &options(2, true)).title,
+        "My Song"
+    );
+
+    let song = "Morning Light\n\nVerse 1\nOne\nTwo\nThree\nFour\n\nChorus\nFive";
+    let item = read_pasted_text(song, "", &options(2, false));
+    assert_eq!(item.title, "Morning Light");
+    assert_eq!(labels(&item), ["Verse 1", "Verse 1", "Chorus"]);
+    let item = read_pasted_text(song, "My Song", &options(2, false));
+    assert_eq!(item.title, "My Song");
+    assert_eq!(labels(&item).len(), 3, "the text's title is no slide");
+
+    let untitled = read_pasted_text("Verse 1\nOne\nTwo", "", &options(2, false));
+    assert_eq!(untitled.title, "One");
 }

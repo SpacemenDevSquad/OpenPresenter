@@ -1,5 +1,5 @@
 use crate::test_support::version;
-use crate::version::{Version, is_newer};
+use crate::version::{Version, is_newer, is_pre_release};
 
 #[test]
 fn versions_are_ordered_like_semantic_versions() {
@@ -35,4 +35,14 @@ fn newer_compares_versions() {
     assert!(is_newer("0.12.0-beta.2", "0.12.0-beta.1"));
     assert!(!is_newer("0.12.0-beta.1", "0.12.0-beta.1"));
     assert!(!is_newer("not a version", "1.0.0"));
+}
+
+#[test]
+fn a_dash_makes_a_pre_release() {
+    for pre_release in ["1.3.0-beta.1", "0.13.0-alpha"] {
+        assert!(is_pre_release(pre_release), "{pre_release}");
+    }
+    for other in ["1.3.0", "0.13.0", "not-a-version"] {
+        assert!(!is_pre_release(other), "{other}");
+    }
 }

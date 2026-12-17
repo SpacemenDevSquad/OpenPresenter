@@ -33,6 +33,8 @@ pub(crate) enum Action {
     Run {
         /// Log more detail.
         debug: bool,
+        /// OpenPresenter started this copy to take over from itself.
+        restarted: bool,
         files: Vec<PathBuf>,
     },
     Help,
@@ -44,15 +46,22 @@ pub(crate) enum Action {
 /// Reads the arguments, without the program's name.
 pub(crate) fn parse(arguments: impl Iterator<Item = OsString>) -> Action {
     let mut debug = false;
+    let mut restarted = false;
     let mut files = Vec::new();
     for argument in arguments {
         match argument.to_str() {
             Some("-h" | "--help") => return Action::Help,
             Some("-V" | "--version") => return Action::Version,
             Some("--debug") => debug = true,
+            // Not in the help: only OpenPresenter itself uses it.
+            Some(crate::opening::restart::RESTARTED) => restarted = true,
             Some(text) if text.starts_with('-') => return Action::Unknown(text.to_string()),
             _ => files.push(PathBuf::from(argument)),
         }
     }
-    Action::Run { debug, files }
+    Action::Run {
+        debug,
+        restarted,
+        files,
+    }
 }

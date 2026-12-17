@@ -3,11 +3,13 @@
 //! passes events on, which the controller's own tests can't see.
 
 mod add_element;
+mod add_song;
 mod canvas;
 mod controls;
 mod gradients;
 mod keys;
 mod labels;
+mod library;
 mod lines;
 mod macros;
 mod menu_bar;

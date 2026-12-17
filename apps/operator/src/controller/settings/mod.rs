@@ -1,5 +1,6 @@
 //! The Settings tab.
 
+pub(crate) mod backups;
 pub(crate) mod commands;
 pub(crate) mod deck_defaults;
 pub(crate) mod logging;

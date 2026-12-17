@@ -1,7 +1,7 @@
 //! Setting aside a library from before version 1.
 
 use crate::error::DbError;
-use crate::paths::default_path;
+use crate::paths::library_path;
 use crate::schema::APPLICATION_ID;
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -19,7 +19,7 @@ pub(crate) fn versions(connection: &Connection) -> Result<(u32, i32), DbError> {
 /// an empty library (ADR-0004). Nothing is deleted. Returns the new name,
 /// if it was renamed.
 pub fn set_aside_prerelease() -> Result<Option<PathBuf>, DbError> {
-    match default_path() {
+    match library_path() {
         Ok(path) => set_aside_prerelease_at(&path),
         Err(_) => Ok(None),
     }
@@ -37,28 +37,35 @@ fn set_aside_prerelease_at(path: &Path) -> Result<Option<PathBuf>, DbError> {
     if version == 0 || application == APPLICATION_ID {
         return Ok(None);
     }
+    set_aside(path).map(Some)
+}
+
+/// Renames the database at `path`, with its write-ahead log, to
+/// `openpresenter-damaged-<date and time>.db` beside it.
+pub(crate) fn set_aside(path: &Path) -> Result<PathBuf, DbError> {
     let folder = path.parent().unwrap_or(Path::new("."));
     let stamp = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S");
     let aside = folder.join(format!("openpresenter-damaged-{stamp}.db"));
-    let rename = |from: &Path, to: &Path| {
-        std::fs::rename(from, to).map_err(|source| DbError::Folder {
-            path: from.to_path_buf(),
-            source,
-        })
-    };
-    rename(path, &aside)?;
-    // Its write-ahead log holds its latest changes: they go with it.
-    for ending in ["-wal", "-shm"] {
-        let mut from = path.as_os_str().to_owned();
-        from.push(ending);
-        let from = PathBuf::from(from);
-        if from.exists() {
-            let mut to = aside.as_os_str().to_owned();
-            to.push(ending);
-            rename(&from, Path::new(&to))?;
+    rename_database(path, &aside)?;
+    Ok(aside)
+}
+
+/// Renames a database. Its write-ahead log holds its latest changes: it
+/// goes with it.
+pub(crate) fn rename_database(from: &Path, to: &Path) -> Result<(), DbError> {
+    for ending in ["", "-wal", "-shm"] {
+        let with_ending = |path: &Path| {
+            let mut name = path.as_os_str().to_owned();
+            name.push(ending);
+            PathBuf::from(name)
+        };
+        let from = with_ending(from);
+        if ending.is_empty() || from.exists() {
+            std::fs::rename(&from, with_ending(to))
+                .map_err(|source| DbError::File { path: from, source })?;
         }
     }
-    Ok(Some(aside))
+    Ok(())
 }
 
 #[cfg(test)]

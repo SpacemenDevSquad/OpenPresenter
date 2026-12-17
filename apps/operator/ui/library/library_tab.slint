@@ -6,6 +6,7 @@ import { IconButton } from "../controls/buttons.slint";
 import { DropDown } from "../controls/drop_down.slint";
 import { TextField } from "../controls/text_field.slint";
 import { Theme } from "../theme/theme.slint";
+import { AddSong } from "adding.slint";
 import { Library } from "library.slint";
 
 export component LibraryTab inherits VerticalLayout {
@@ -18,13 +19,31 @@ export component LibraryTab inherits VerticalLayout {
             text <=> Library.search-text;
             edited(text) => { Library.searched(text); }
         }
-        // A new, empty deck in the root.
+        // A new deck.
         VerticalLayout {
             alignment: center;
-            IconButton {
-                icon: "+";
-                tooltip: "New Deck";
-                clicked => { Library.new-deck(); }
+            add-menu := ContextMenuArea {
+                width: 26px;
+                height: 26px;
+                Menu {
+                    MenuItem {
+                        title: "Import…";
+                        activated => { AddSong.import-open = true; }
+                    }
+                    MenuItem {
+                        title: "Paste Lyrics…";
+                        activated => { AddSong.paste-open = true; }
+                    }
+                    MenuItem {
+                        title: "Blank";
+                        activated => { Library.new-deck(); }
+                    }
+                }
+                IconButton {
+                    icon: "+";
+                    tooltip: "New Deck";
+                    clicked => { add-menu.show({ x: 0px, y: self.height + 2px }); }
+                }
             }
         }
     }

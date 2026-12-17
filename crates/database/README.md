@@ -9,6 +9,10 @@ The one local SQLite file, `openpresenter.db`, that keeps the library of present
 | [`src/schema.rs`](src/schema.rs) | Creates the tables, and checks which version they are. A library from a newer OpenPresenter is refused. |
 | [`src/prerelease.rs`](src/prerelease.rs) | Moves a library from before version 1 aside, so a new one can start. |
 | [`src/paths.rs`](src/paths.rs) | Where the library and the media folder are on each system. |
+| [`src/place/location.rs`](src/place/location.rs) | Says which folder the library is in: the settings folder, or one the user chose. |
+| [`src/place/copying.rs`](src/place/copying.rs) | Copies a library and its media, even while it is open. |
+| [`src/place/change.rs`](src/place/change.rs) | Moves the library, switches to another one, or restores a backup, in steps that can be cut short. |
+| [`src/place/backups.rs`](src/place/backups.rs) | Makes backups, lists them, and deletes the oldest. |
 | [`src/settings.rs`](src/settings.rs) | Reads and saves settings by name. |
 | [`src/displays.rs`](src/displays.rs) | Remembers how each display is set up, and which screen it uses. |
 | [`src/designs.rs`](src/designs.rs) | Keeps the themes, props and screens, in order. |

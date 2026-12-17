@@ -95,7 +95,9 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
-| Library tab + makes "Untitled" in the viewed category and opens it | | | |
+| Library tab + → Blank makes "Untitled" in the viewed category and opens it | | | |
+| Library tab + → Import…: each of the five opens its file chooser | | | |
+| Library tab + → Paste Lyrics…: paste with the keys and with a right-click; long lyrics scroll; a click beside the window keeps it open; Add makes a deck with slides and labels | | | |
 | Search titles and lyrics as you type | | | |
 | Category filter; add, rename, delete categories in Settings | | | |
 | Open a deck, edit it, edits saved to the library | | | |
@@ -103,6 +105,14 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Add a playlist deck to the library; same title asks Overwrite / Keep both / Skip | | | |
 | Export / import a deck (`.opd`) | | | |
 | Export / import / clear the library (`.oplib`) | | | |
+| Settings → Library → Choose Folder: after asking, the library and its videos move there and OpenPresenter reopens on its own; Reset to Default moves it back | | | |
+| Choose Folder with a library already in it: Use That Library, Replace It (the old one is kept beside it) and Cancel each do that | | | |
+| With the library on a USB drive, starting without the drive asks what to do; Try Again works once it is plugged in | | | |
+| *(Linux)* The AppImage reopens on its own after the library moved | – | – | |
+| Settings → Library → Backups: off at first; Every 30 Minutes makes one at once, and "Last backup" shows it; nothing in the window stutters meanwhile | | | |
+| Back up When Quitting: a pop-up shows it, Skip quits at once, and OpenPresenter then closes | | | |
+| Back Up Now with backups off: "Backing up…", then "Last backup" shows the time. Again at once: "No changes since the last backup" | | | |
+| Restore Backup…: after reopening, decks, videos, macros and displays are as they were then; the library from before it is in the list | | | |
 | Drop an `.oplib` on the window: imported | | | |
 
 ## Imports
@@ -219,6 +229,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Release Notes opens the page | | | |
 | Ignore: no pop-up again this session; Check Now still shows it | | | |
 | Automatically install updates: installs at quit; "Updated" notice at next start | | | |
+| Include pre-releases off (the default): Check Now never offers one. On: it does | | | |
 | Settings → Updates shows the new version afterwards | | | |
 
 ## Reference hardware

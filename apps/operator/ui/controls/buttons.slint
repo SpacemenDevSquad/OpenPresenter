@@ -25,7 +25,9 @@ export component ThemeButton inherits Rectangle {
     border-width: root.primary || root.danger ? 0px : 1px;
     border-color: Theme.line;
     label := Text {
+        width: root.width - 8px;
         text: root.text;
+        overflow: elide;
         color: root.enabled ? Theme.text : Theme.muted-text.with-alpha(0.5);
         font-weight: root.primary || root.danger ? 600 : 400;
         vertical-alignment: center;

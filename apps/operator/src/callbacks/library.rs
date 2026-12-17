@@ -21,6 +21,10 @@ pub(super) fn connect(ui: &AppWindow) {
     library.on_import_all(|| with_controller(|c| c.import_library()));
     library.on_export_all(|| with_controller(|c| c.export_library()));
     library.on_clear(|| with_controller(|c| c.clear_library()));
+    library.on_choose_folder(|| with_controller(|c| c.choose_library_folder()));
+    library.on_reset_folder(|| with_controller(|c| c.reset_library_folder()));
+    ui.global::<ui::AddSong>()
+        .on_paste(|| with_controller(|c| c.add_pasted_lyrics()));
     library.on_create_category(|name| with_controller(|c| c.create_category(&name)));
     library.on_rename_category(|id| with_controller(|c| c.rename_category(i64::from(id))));
     library.on_delete_category(|id| with_controller(|c| c.delete_category(i64::from(id))));

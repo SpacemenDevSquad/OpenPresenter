@@ -52,3 +52,26 @@ pub(crate) struct UpdateState {
     /// The release notes page the pop-up's Release Notes opens.
     pub(crate) dialog_notes: String,
 }
+
+impl UpdateState {
+    /// Whether the update found, or waiting to be installed, is a
+    /// pre-release.
+    pub(crate) fn holds_pre_release(&self) -> bool {
+        let found = self.found.as_ref().map(|found| &found.version);
+        let ready = self.ready.as_ref().map(|(version, _)| version);
+        found
+            .into_iter()
+            .chain(ready)
+            .any(|version| updates::is_pre_release(version))
+    }
+
+    /// Forgets the update found: it is neither offered nor installed.
+    pub(crate) fn forget_found(&mut self) {
+        self.found = None;
+        self.ready = None;
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../../tests/unit/controller/settings/updates.rs"]
+mod tests;

@@ -23,6 +23,12 @@ pub(super) fn connect(ui: &AppWindow) {
     ui.global::<ui::NameDialog>()
         .on_answer(|ok| with_controller(|c| c.name_dialog_answer(ok)));
 
+    ui.global::<ui::ProgressDialog>()
+        .on_stopped(|| with_controller(|c| c.stop_library_work()));
+
+    ui.global::<ui::RestoreDialog>()
+        .on_answer(|choice| with_controller(|c| c.restore_answer(choice)));
+
     let labels = ui.global::<ui::SlideLabels>();
     labels.on_color_picked(|color| with_controller(|c| c.new_label_color_picked(color)));
     labels.on_hex_typed(|hex| with_controller(|c| c.new_label_hex_typed(&hex)));

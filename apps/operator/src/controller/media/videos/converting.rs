@@ -233,7 +233,7 @@ impl Controller {
 }
 
 pub(crate) fn own_database() -> Option<database::Database> {
-    database::default_path()
+    database::library_path()
         .and_then(|path| database::Database::open(&path))
         .ok()
 }

@@ -277,7 +277,7 @@ impl Running {
         let frames = self.proxy.clone();
         let pending = self.frames_pending.clone();
         let load = move || {
-            database::default_path()
+            database::library_path()
                 .and_then(|path| database::Database::open(&path))
                 .ok()?
                 .image(&image)

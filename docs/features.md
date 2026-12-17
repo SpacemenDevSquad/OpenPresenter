@@ -74,14 +74,13 @@ The core of the app: content on screens, smoothly.
 | ✅ | Categories (one per deck), filtered in the sidebar and managed in Settings |
 | ✅ | Library sidebar on the Show tab that expands and collapses; click to open a deck; right-click to add it to the presentation |
 | ✅ | Open a library deck to view and edit it; rename it; change its category; delete it |
-| ✅ | New empty deck in the library: the Library tab's + makes "Untitled" (one blank slide, the Settings → Deck defaults, in the category being viewed) and opens it (asked for by the owner) |
+| ✅ | New deck in the library: the Library tab's + asks for Import… (the same five as File → Import to Library), Paste Lyrics… or Blank. Blank makes "Untitled" (one blank slide, the Settings → Deck defaults, in the category being viewed) and opens it |
 | ✅ | Add decks from a presentation to the library (⋯ → Add to Library on each item) |
 | ✅ | Same title asks: Overwrite / Keep both / Skip |
 | ✅ | Clear the library; export and import whole libraries (`.oplib`) |
 | ✅ | Song details: title, author, copyright, CCLI number (Deck tab) |
-| ⬜ | Arrangements: the order sections are sung in |
-| ⬜ | Choose where the library database is stored (so it can sit in a folder that's backed up) |
-| ⬜ | Automatic library backups |
+| ✅ | Choose the folder the library is stored in (Settings → Library): it moves there and OpenPresenter reopens; Reset to Default moves it back. A missing folder is asked about at startup |
+| ✅ | Automatic library backups (Settings → Library), off until turned on: at launch, every 30 minutes, every hour, every day or when quitting; in the settings folder or a chosen one; the last 10 or another number are kept; Back Up Now; Restore Backup… |
 | ⬜ | Show CCLI license info on the first or last slide |
 | ⬜ | Song usage log for CCLI reporting (local only, exportable) |
 
@@ -90,7 +89,7 @@ The core of the app: content on screens, smoothly.
 | Status | Feature |
 |---|---|
 | ✅ | Snapping while moving and resizing: to the slide's edges and center lines and to other elements' edges and centers, with guide lines; hold ⌘ to turn it off; arrow keys move the selection 2 pixels (ADR-0006) |
-| ⬜ | Create a deck by pasting lyrics; blank lines split them into slides |
+| ✅ | Create a deck by pasting lyrics (Library tab + → Paste Lyrics…); blank lines split them into slides, and section names become labels |
 | ✅ | Slide editor (Edit tab): add elements (text boxes, rectangles), type on the slide, move, resize, restyle, reorder layers and delete them |
 | ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline color, corner radius |
 | ✅ | Circles (stretch into ovals): fill, outline width, solid/dashed/dotted outline, outline color |
@@ -191,7 +190,7 @@ The protocol is ready for these, but none is built yet.
 | 🚧 | Signed and notarized macOS app; Windows installer; Linux package: built on GitHub from a version tag, or by hand with the scripts in `packaging/` (ADR-0017); the first GitHub release, 0.12.0-alpha.1, has all four installers; still to be tried on every system |
 | ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Developer shows their size, opens and purges the folder, and turns on detailed logs (ADR-0016) |
 | ✅ | OpenPresenter's files (`.opp`, `.opb`, `.oplib`, `.opd`) have their own icons and open in OpenPresenter when double-clicked, on macOS and Windows, and on Linux with an AppImage integration tool; a running OpenPresenter opens them itself (ADR-0019); Windows and Linux still to be tried |
-| ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0018); Update Found offers Update Now (with a progress bar, and Cancel while downloading), Release Notes or Ignore, or updates install themselves when OpenPresenter quits; installing on Windows and Linux still to be tried |
+| ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0018); Update Found offers Update Now (with a progress bar, and Cancel while downloading), Release Notes or Ignore, or updates install themselves when OpenPresenter quits; pre-releases only with Include pre-releases on; installing on Windows and Linux still to be tried |
 | ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list; the user guide and first-launch setup guide live there too. Planned in the openpresenter.org repository's `features.md` |
 
 ## 11. Design and website

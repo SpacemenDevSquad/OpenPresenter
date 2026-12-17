@@ -11,6 +11,9 @@
 //!   reopen), Release Notes, and Ignore (no more pop-ups for it this
 //!   session, unless the user clicks Check Now).
 //!
+//! Pre-releases are looked for only with **Include pre-releases** on (off
+//! by default).
+//!
 //! Nothing is fetched unless checking is on or Check Now is clicked.
 
 pub(crate) mod installing;
@@ -18,7 +21,9 @@ pub(crate) mod settings;
 pub(crate) mod state;
 
 use crate::controller::Controller;
-use crate::controller::settings::updates::settings::{AUTO_INSTALL_SETTING, CHECK_SETTING};
+use crate::controller::settings::updates::settings::{
+    AUTO_INSTALL_SETTING, CHECK_SETTING, PRE_RELEASES_SETTING,
+};
 use crate::controller::settings::updates::state::{
     ANSWER_CANCEL, ANSWER_NOTES, ANSWER_UPDATE_NOW, DIALOG_DOWNLOADING, DIALOG_FOUND, Found,
 };
@@ -72,10 +77,11 @@ impl Controller {
         update_settings.set_checking(true);
         update_settings.set_status("Checking…".into());
         update_settings.set_notes("".into());
+        let pre_releases = self.setting_on(PRE_RELEASES_SETTING);
         let spawned = std::thread::Builder::new()
             .name("update-check".into())
             .spawn(move || {
-                let found = ::updates::check(crate::cli::VERSION);
+                let found = ::updates::check(crate::cli::VERSION, pre_releases);
                 let _ = slint::invoke_from_event_loop(move || {
                     crate::controller::with_controller(|controller| {
                         controller.update_checked(found, asked)
@@ -95,6 +101,14 @@ impl Controller {
         };
         let update_settings = ui.global::<ui::UpdateSettings>();
         update_settings.set_checking(false);
+        // The switch may have been turned off while the check ran.
+        let unwanted = |version: &str| {
+            ::updates::is_pre_release(version) && !self.setting_on(PRE_RELEASES_SETTING)
+        };
+        let found = match found {
+            Ok(Check::Available { version, .. }) if unwanted(&version) => Ok(Check::UpToDate),
+            found => found,
+        };
         let (version, notes, download) = match found {
             Ok(Check::UpToDate) => {
                 update_settings.set_status(

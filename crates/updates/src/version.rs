@@ -9,6 +9,11 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
     }
 }
 
+/// Whether `version` is a pre-release, like `1.3.0-beta.1`.
+pub fn is_pre_release(version: &str) -> bool {
+    Version::parse(version).is_some_and(|version| version.is_pre_release())
+}
+
 /// A version like `1.2.3` or `1.3.0-beta.1`, ordered as semantic versioning
 /// orders them: a pre-release comes before its release.
 #[derive(Debug, PartialEq, Eq)]
@@ -55,6 +60,10 @@ impl Version {
             None => Vec::new(),
         };
         Some(Self { numbers, pre })
+    }
+
+    pub(crate) fn is_pre_release(&self) -> bool {
+        !self.pre.is_empty()
     }
 }
 

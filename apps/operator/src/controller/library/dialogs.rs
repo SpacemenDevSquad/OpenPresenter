@@ -1,6 +1,7 @@
 //! The library's questions, and their answers.
 
 use crate::controller::Controller;
+use crate::controller::library::text_import::Lyrics;
 use crate::controller::window::show_error;
 use crate::ui;
 use database::{CategoryFilter, CategoryId, DeckId};
@@ -11,9 +12,9 @@ use slint::ComponentHandle;
 pub(crate) enum Pending {
     /// Choosing a category for decks about to be added.
     CategoryForAdd(Vec<LibraryDeck>),
-    /// Choosing a theme for text files about to be imported (ADR-0010):
-    /// the files, and the themes offered (those with an import box).
-    ThemeForImport(Vec<std::path::PathBuf>, Vec<model::Theme>),
+    /// Choosing a theme for lyrics about to be imported (ADR-0010): the
+    /// songs, and the themes offered (those with an import box).
+    ThemeForImport(Vec<Lyrics>, Vec<model::Theme>),
     /// Choosing a theme to apply to slides of what the grid shows
     /// (ADR-0010), and the themes offered.
     ThemeForSlides(Vec<usize>, Vec<model::Theme>),

@@ -1,0 +1,90 @@
+// The two pop-ups of the Library tab's +: choosing what to import, and
+// pasting lyrics.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { TextBox } from "../controls/text_box.slint";
+import { TextField } from "../controls/text_field.slint";
+import { ChoiceRow, Dialog, DialogTitle } from "../dialogs/dialog.slint";
+import { Files } from "../files/files.slint";
+
+export global AddSong {
+    in-out property <bool> import-open;
+    in-out property <bool> paste-open;
+    in-out property <string> title;
+    in-out property <string> lyrics;
+    // Add was clicked: makes a deck of the title and lyrics.
+    callback paste();
+}
+
+// The same as File → Import to Library.
+export component ChooseImport inherits Dialog {
+    card-width: 340px;
+    DialogTitle { text: "Import"; }
+    VerticalLayout {
+        spacing: 4px;
+        for name[index] in ["Text File…", "OpenPresenter Deck…", "ProPresenter Library Folder…", "ProPresenter Songs…", "PowerPoint…"]: ChoiceRow {
+            text: name;
+            clicked => {
+                // Before the file chooser opens over it.
+                AddSong.import-open = false;
+                if (index == 0) {
+                    Files.import-text();
+                } else if (index == 1) {
+                    Files.import-deck();
+                } else if (index == 2) {
+                    Files.import-propresenter-folder();
+                } else if (index == 3) {
+                    Files.import-propresenter-songs();
+                } else {
+                    Files.import-powerpoint();
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        ThemeButton {
+            text: "Cancel";
+            clicked => { AddSong.import-open = false; }
+        }
+    }
+}
+
+// A title, and a big box for the lyrics. A click beside it doesn't close it.
+export component PasteLyrics inherits Dialog {
+    card-width: 620px;
+    DialogTitle { text: "Paste Lyrics"; }
+    TextField {
+        placeholder-text: "Title (optional)";
+        text <=> AddSong.title;
+        accepted => { box.focus(); }
+    }
+    box := TextBox {
+        height: 300px;
+        placeholder-text: "A blank line starts a new slide. Lines such as “Verse 1” or “Chorus” become labels.";
+        text <=> AddSong.lyrics;
+        init => { self.focus(); }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        ThemeButton {
+            text: "Cancel";
+            clicked => {
+                AddSong.paste-open = false;
+                AddSong.title = "";
+                AddSong.lyrics = "";
+            }
+        }
+        ThemeButton {
+            text: "Add";
+            primary: true;
+            enabled: AddSong.lyrics != "";
+            clicked => {
+                // What is typed stays until the deck is in the library.
+                AddSong.paste-open = false;
+                AddSong.paste();
+            }
+        }
+    }
+}

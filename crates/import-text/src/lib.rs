@@ -86,6 +86,23 @@ pub fn read_text_file(path: &Path, options: &Options) -> Result<Item, ImportErro
 /// Reads lyrics text as a deck titled `fallback_title` unless the text
 /// gives a title.
 pub fn read_text(text: &str, fallback_title: &str, options: &Options) -> Item {
+    read(text, None, fallback_title, options)
+}
+
+/// Reads lyrics someone pasted, with the title they typed. If that is
+/// empty, the title is the one the text gives, or its first line.
+pub fn read_pasted_text(text: &str, typed_title: &str, options: &Options) -> Item {
+    let first_line = text
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !is_header(line))
+        .unwrap_or("Untitled");
+    let typed_title = Some(typed_title.trim()).filter(|title| !title.is_empty());
+    read(text, typed_title, first_line, options)
+}
+
+/// `chosen_title` is used instead of the text's own title.
+fn read(text: &str, chosen_title: Option<&str>, fallback_title: &str, options: &Options) -> Item {
     let text = text.trim_start_matches('\u{feff}');
     let mut paragraphs = paragraphs(text);
     let footer = take_footer(&mut paragraphs);
@@ -95,7 +112,7 @@ pub fn read_text(text: &str, fallback_title: &str, options: &Options) -> Item {
             .iter()
             .map(|paragraph| Slide::from_text(paragraph.join("\n"), options.size))
             .collect();
-        return Item::deck(fallback_title, options.size, slides);
+        return Item::deck(chosen_title.unwrap_or(fallback_title), options.size, slides);
     }
 
     // A first paragraph of one line that isn't a section header is the title.
@@ -107,6 +124,7 @@ pub fn read_text(text: &str, fallback_title: &str, options: &Options) -> Item {
         }
         _ => fallback_title.to_string(),
     };
+    let title = chosen_title.map_or(title, str::to_string);
     let details = footer.as_deref().map(read_footer).unwrap_or_default();
 
     let mut slides = Vec::new();

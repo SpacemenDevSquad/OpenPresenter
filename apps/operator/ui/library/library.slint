@@ -24,6 +24,10 @@ export global Library {
     in property <string> summary;
     in property <[CategoryRow]> categories;
     in property <string> details;
+    // The library is in the settings folder, not in one the user chose.
+    in property <bool> in-default-folder: true;
+    callback choose-folder();
+    callback reset-folder();
     callback toggle();
     callback searched(string);
     callback filter-changed(int);
