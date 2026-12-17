@@ -1,0 +1,353 @@
+// What the Macros tab shows, and what is done on it (ADR-0014).
+
+// A macro in the list (and in the Show tab when pinned, ADR-0014).
+export struct MacroEntry {
+    name: string,
+    // Its place in `model::MacroSymbol::ALL`.
+    symbol: int,
+    pinned: bool,
+    // Running now: lit violet, and can't be started again until done.
+    running: bool,
+}
+
+// A block on the canvas, by id. Positions are canvas units (before zoom).
+export struct MacroBlock {
+    kind: int,
+    x: float,
+    y: float,
+    // False once deleted.
+    shown: bool,
+    // Being dragged: drawn over everything else.
+    dragged: bool,
+    // Part of the selection: outlined in white.
+    selected: bool,
+    // Its values as shown: "3", "0.5", a display's label, a macro's or
+    // prop's name ("" for none, or nothing chosen yet).
+    value: string,
+    value2: string,
+    // A "repeat" block's room for the blocks inside (canvas units).
+    body-height: float,
+    // An "if … else" block's room for its second stack.
+    else-height: float,
+    // The kinds of variable in its two places (sides of "is"; -1: none).
+    value-kind: int,
+    value2-kind: int,
+    // An "if"'s condition (ADR-0014).
+    has-condition: bool,
+    condition-left: string,
+    condition-left-kind: int,
+    condition-right: string,
+    condition-right-kind: int,
+    condition-negated: bool,
+    // A timer check in place of "is" (ADR-0014): -1 none, 0 "is done",
+    // 1 "is running" (its timer is `condition-left`).
+    condition-timer: int,
+}
+
+// A macro on Settings → Hotkeys (ADR-0015).
+export struct HotkeyRow {
+    name: string,
+    symbol: int,
+    // Its hotkey as shown (⌃⌥1), or empty for none.
+    keys: string,
+    // The next key pressed becomes its hotkey.
+    recording: bool,
+    // A short warning under it, or empty.
+    note: string,
+}
+
+export global Macros {
+    // Settings → Hotkeys: every macro, with its hotkey. Clicking a key
+    // field records the next key pressed (Esc cancels).
+    in property <[HotkeyRow]> hotkeys;
+    callback record-hotkey(int);
+    callback clear-hotkey(int);
+    callback stop-recording();
+    // The macro list, and which one is open (-1: none).
+    in property <[MacroEntry]> entries;
+    // The pinned macros, for the Show tab.
+    in property <[MacroEntry]> pinned;
+    // The name-and-symbol dialog (a new macro, or Change Symbol…).
+    in-out property <bool> dialog-open;
+    in property <string> dialog-title;
+    in-out property <string> dialog-name;
+    in-out property <int> dialog-symbol;
+    in property <string> dialog-button;
+    callback dialog-done(string, int);
+    callback dialog-cancel();
+    callback change-symbol(int);
+    callback toggle-pin(int);
+    in property <int> selected: -1;
+    in property <bool> has-macro;
+    // Blocks on the canvas are selected.
+    in property <bool> any-selected;
+    // The row being renamed in place (-1: none).
+    in-out property <int> renaming: -1;
+    callback shown();
+    callback add();
+    callback select(int);
+    callback rename(int, string);
+    callback duplicate(int);
+    callback delete(int);
+
+    in property <[MacroBlock]> blocks;
+    // The area the blocks cover, in canvas units (the view pans only over
+    // it), and a counter that changes with it.
+    in property <bool> has-content;
+    in property <float> content-left;
+    in property <float> content-top;
+    in property <float> content-right;
+    in property <float> content-bottom;
+    in property <int> content-serial;
+    // Changes when a macro is opened: the view centers on its blocks.
+    in-out property <int> center-serial;
+    // Where the dragged blocks would snap on: the first one drawn there.
+    in property <bool> ghost-shown;
+    in property <int> ghost-kind;
+    in property <float> ghost-x;
+    in property <float> ghost-y;
+    // The view: kept here so it stays the same when the tab is reopened.
+    in-out property <float> zoom: 1;
+    in-out property <length> pan-x: 260px;
+    in-out property <length> pan-y: 40px;
+    // A block of `kind` dragged out of the palette, its top-left corner at
+    // (x, y) on the canvas.
+    callback start-new(int, float, float);
+    // Block `id` started being dragged (with the blocks under it).
+    callback drag-start(int);
+    // The dragged blocks' top-left corner moved to (x, y) on the canvas.
+    callback drag-to(float, float);
+    // The drag ended: on the palette (delete) or not.
+    callback drop(bool);
+    // Block `id` was pressed (with ⌘ or Shift: add to the selection, or
+    // take it out).
+    callback press(int, bool);
+    // A box was dragged on empty canvas between two corners (canvas
+    // units): the blocks it touches are selected (added to the selection
+    // with ⌘ or Shift). A click is a box with no size: it clears it.
+    callback select-in(float, float, float, float, bool);
+    // ⌘Z and ⌘⇧Z (⌘Y): the open macro's blocks back or forward a step
+    // (ADR-0014).
+    callback undo();
+    callback redo();
+    // ⌘Delete, ⌘C, ⌘X, ⌘V and ⌘D on the selected blocks.
+    callback delete-blocks();
+    callback copy-blocks();
+    callback cut-blocks();
+    callback paste-blocks();
+    callback duplicate-blocks();
+    // How wide a block of `kind` is drawn (the palette measures them).
+    callback block-width(int, float);
+
+    // The displays, props and screens ("Default" first) the blocks offer
+    // (the macros are `entries`).
+    in property <[string]> display-names;
+    in property <[string]> prop-names;
+    in property <[string]> screen-names;
+    // A value typed into block `id` in place `slot`.
+    callback set-value(int, int, string);
+    // Entry `index` was chosen from block `id`'s menu in place `slot`.
+    callback choose(int, int, int);
+    // A pinned macro was clicked (its place among the pinned ones).
+    callback run-pinned(int);
+
+    // How each block reads (ADR-0014): three runs of words
+    // with up to two values between them, and what each value is (0 none,
+    // 1 a number, 2 a display, 3 a macro, 4 a prop, 5 text, 6 a screen, 7
+    // a side of "is" (a variable goes in), 8 an "if"'s condition (an "is"
+    // block goes in)). 0 When this macro runs, 1 forward, 2 back, 3 black
+    // screen on display, 4 black screen, 5 clear screen on display, 6
+    // clear screen, 7 wait, 8 repeat, 9 end macro, 10 start macro, 11
+    // start macro and wait, 12 overlay prop on display, 13 overlay prop, 14
+    // remove prop from display, 15 remove prop, 16 remove all props, 17
+    // forward decks, 18 back decks, 19 set display to screen, 20 set class
+    // text, 21 hide class, 22 show class, 23 display (variable), 24 prop,
+    // 25 screen, 26 is, 27 is not, 28 if, 29 if else, 30 set audio output
+    // volume, 31 set monitoring volume, 32 set this slide's volume
+    // (ADR-0014), 33 create timer, 34 a timer, 35 count down for, 36 …
+    // and keep going, 37 count down until, 38 … and keep going, 39 stop
+    // timer, 40 pause timer, 41 resume timer, 42 add time, 43 When timer
+    // ends, 44 timer is done, 45 timer is running, 46 join (ADR-0014).
+    // Places 9 to 12 (ADR-0014): 9 a timer (one goes in), 10 text that also
+    // takes a timer or "join", 11 "create timer"'s timer (copies are
+    // dragged out of it), 12 a timer's own name.
+    public pure function words(kind: int, part: int) -> string {
+        return [
+            ["When this macro runs", "", ""],
+            ["forward", "slides", ""],
+            ["back", "slides", ""],
+            ["black screen on display", "", ""],
+            ["black screen", "", ""],
+            ["clear screen on display", "", ""],
+            ["clear screen", "", ""],
+            ["wait", "seconds", ""],
+            ["repeat", "times", ""],
+            ["end macro", "", ""],
+            ["start macro", "", ""],
+            ["start macro", "and wait for finish", ""],
+            ["overlay prop", "on display", ""],
+            ["overlay prop", "", ""],
+            ["remove prop", "from display", ""],
+            ["remove prop", "", ""],
+            ["remove all props", "", ""],
+            ["forward", "decks", ""],
+            ["back", "decks", ""],
+            ["set display", "to screen", ""],
+            ["set class", "text boxes to", ""],
+            ["hide class", "elements", ""],
+            ["show class", "elements", ""],
+            ["display", "", ""],
+            ["prop", "", ""],
+            ["screen", "", ""],
+            ["", "is", ""],
+            ["", "is not", ""],
+            ["if", "then", ""],
+            ["if", "then", ""],
+            ["set audio output volume to", "%", ""],
+            ["set monitoring volume to", "%", ""],
+            ["set this slide's volume to", "%", ""],
+            ["create timer", "", ""],
+            ["", "", ""],
+            ["", "count down for", ""],
+            ["", "count down for", "and keep going"],
+            ["", "count down until", ""],
+            ["", "count down until", "and keep going"],
+            ["stop timer", "", ""],
+            ["pause timer", "", ""],
+            ["resume timer", "", ""],
+            ["add", "to timer", ""],
+            ["When timer", "ends", ""],
+            ["timer", "is done", ""],
+            ["timer", "is running", ""],
+            ["join", "", ""],
+        ][kind][part];
+    }
+    public pure function input(kind: int, slot: int) -> int {
+        return [[0, 0], [1, 0], [1, 0], [2, 0], [0, 0], [2, 0], [0, 0], [1, 0], [1, 0],
+            [0, 0], [3, 0], [3, 0], [4, 2], [4, 0], [4, 2], [4, 0], [0, 0],
+            [1, 0], [1, 0], [2, 6], [5, 5], [5, 0], [5, 0],
+            [2, 0], [4, 0], [6, 0], [7, 7], [7, 7], [8, 0], [8, 0],
+            [1, 0], [1, 0], [1, 0],
+            [5, 11], [12, 0], [9, 5], [9, 5], [9, 5], [9, 5], [9, 0], [9, 0], [9, 0], [5, 9],
+            [9, 0], [9, 0], [9, 0], [10, 10]][kind][slot];
+    }
+    // What the block does, for its tooltip.
+    public pure function tooltip(kind: int) -> string {
+        return ["Starts the macro: the blocks under it run in order when the macro runs.",
+            "Moves the live slide forward this many slides.",
+            "Moves the live slide back this many slides.",
+            "Blacks out the chosen display. The other displays keep showing.",
+            "Blacks out every display.",
+            "Brings the chosen display back from black.",
+            "Brings every display back from black.",
+            "Pauses for this many seconds before the next block.",
+            "Runs the blocks inside it this many times, then carries on.",
+            "Stops this macro at once, everything it is doing.",
+            "Starts another macro, which runs on its own while this one carries on.",
+            "Starts another macro and waits until it is done before carrying on.",
+            "Lays the chosen prop over the chosen display.",
+            "Lays the chosen prop over every display.",
+            "Takes the chosen prop off the chosen display.",
+            "Takes the chosen prop off every display.",
+            "Takes every prop off every display.",
+            "Goes to the first slide of the deck this many decks ahead in the playlist.",
+            "Goes to the first slide of the deck this many decks back in the playlist.",
+            "Gives the chosen display the chosen screen, as Settings → Displays does.",
+            "Screens' text boxes with this class name show this text, until OpenPresenter restarts.",
+            "Hides screens' elements with this class name, until shown again or OpenPresenter restarts.",
+            "Shows screens' elements with this class name again.",
+            "A display. Drop it into an \"is\" block, or into a block's display menu.",
+            "A prop. Drop it into an \"is\" block, or into a block's prop menu.",
+            "A screen. Drop it into an \"is\" block, or into a block's screen menu.",
+            "Compares two variables: what it checks depends on what they are. Drop it into an \"if\".",
+            "The opposite of \"is\". Drop it into an \"if\".",
+            "Runs the blocks inside it only when its condition holds.",
+            "Runs the first blocks inside it when its condition holds, and the others when it doesn't.",
+            "Sets Audio Output's volume (Settings → Audio), from 0 to 100%. It is kept.",
+            "Sets Audio Monitoring's volume (Settings → Audio), from 0 to 100%. It is kept.",
+            "Sets the live slide's volume, from 0 to 100%, until another slide goes live.",
+            "Names a timer of this macro. Drag its timer out to use it in other blocks.",
+            "A timer of this macro. Drop it into a timer block, or into text to show its time.",
+            "Counts the timer down for this long: hours:minutes:seconds, minutes:seconds, or minutes. It stops at 0:00.",
+            "Counts the timer down for this long, then on past zero (-0:01, -0:02…).",
+            "Counts the timer down to this time of day, such as 11:00 AM. It stops at 0:00.",
+            "Counts the timer down to this time of day, then on past zero.",
+            "Stops the timer and sets it back to where it started.",
+            "Pauses the timer.",
+            "Carries on counting a paused timer.",
+            "Adds this much time to the timer (a minus takes time off), such as 5:00 or -1:00.",
+            "Starts the blocks under it when the timer reaches zero.",
+            "Holds when the timer has reached zero. Drop it into an \"if\".",
+            "Holds while the timer is counting. Drop it into an \"if\".",
+            "Text and timers one after the other, such as \"Starts in \" and a timer. Drop it into text."][kind];
+    }
+    // Its category's color: Events the app's violet, Slides dark blue,
+    // Props dark green, Screens dark purple, Audio dark yellow, Timers dark
+    // teal, Logic dark red.
+    public pure function color(kind: int) -> color {
+        return kind >= 30 && kind <= 32 ? #8A6A0A
+            : kind >= 33 && kind <= 46 ? #0E6E7A
+            : kind == 0 || (kind >= 9 && kind <= 11) ? #8B5CF6
+            : kind <= 2 || kind == 17 || kind == 18 || kind == 23 ? #1F4E9E
+            : kind == 7 || kind == 8 || kind >= 26 ? #A8322D
+            : kind == 24 ? #1E7B45
+            : kind >= 19 ? #5B2A86
+            : #1E7B45;
+    }
+    // What "is" says, from the kinds of variable on its sides (ADR-0014):
+    // a prop and a display or screen, "is currently overlaying"; a
+    // display and a screen, "is set to" (reversed, "overlaid by", "set
+    // on"); otherwise (two of a kind, or a side empty) "is".
+    public pure function relation(left: int, right: int, negated: bool) -> string {
+        return (left == 24 && (right == 23 || right == 25)) ? (negated ? "is not currently overlaying" : "is currently overlaying")
+            : ((left == 23 || left == 25) && right == 24) ? (negated ? "is not currently overlaid by" : "is currently overlaid by")
+            : (left == 23 && right == 25) ? (negated ? "is not set to" : "is set to")
+            : (left == 25 && right == 23) ? (negated ? "is not set on" : "is set on")
+            : (negated ? "is not" : "is");
+    }
+    // Hat blocks start a macro: a dome on top, nothing above them.
+    public pure function is-hat(kind: int) -> bool {
+        return kind == 0 || kind == 33 || kind == 43;
+    }
+    // "repeat", "if" and "if … else" are shaped like a C, with blocks
+    // inside ("if … else" has two).
+    public pure function is-repeat(kind: int) -> bool {
+        return kind == 8 || kind == 28 || kind == 29;
+    }
+    // Variables (round) and "is" blocks (pointed) go into other blocks.
+    public pure function is-variable(kind: int) -> bool {
+        return kind >= 23 && kind <= 25;
+    }
+    // Round blocks: variables, timers and "join" (ADR-0014).
+    public pure function is-round(kind: int) -> bool {
+        return (kind >= 23 && kind <= 25) || kind == 34 || kind == 46;
+    }
+    // Pointed blocks: "is" and the timer checks.
+    public pure function is-pointed(kind: int) -> bool {
+        return kind == 26 || kind == 27 || kind == 44 || kind == 45;
+    }
+    public pure function is-compare(kind: int) -> bool {
+        return kind == 26 || kind == 27;
+    }
+    // The number a new block starts with, as the palette shows it.
+    public pure function default-value(kind: int) -> string {
+        return kind == 8 ? "3" : kind == 1 || kind == 2 || kind == 7 || kind == 17 || kind == 18 ? "1"
+            : kind >= 30 && kind <= 32 ? "100"
+            : kind == 33 ? "timer" : kind == 35 || kind == 36 ? "5:00"
+            : kind == 37 || kind == 38 ? "11:00 AM" : kind == 42 ? "1:00" : "";
+    }
+    // The palette is open (wide) or folded to a strip.
+    in-out property <bool> palette-open: true;
+    // A variable or "is" block being dragged (-1: none): its kind and
+    // top-left corner on the canvas, so places it fits light up (ADR-0014).
+    in property <int> drag-kind: -1;
+    in property <float> drag-x;
+    in property <float> drag-y;
+    // The dragged block is over place `place` of block `id` (or no
+    // longer is): 0 and 1 its places, 10 and 11 the sides of an "if"'s
+    // condition.
+    callback hover(int, int, bool);
+    // The variable or "is" block in place `place` of block `id` is pulled
+    // out, its top-left corner at (x, y) on the canvas.
+    callback detach(int, int, float, float);
+}

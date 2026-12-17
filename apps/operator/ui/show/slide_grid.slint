@@ -1,0 +1,234 @@
+// The middle of the Show tab: every slide of the playlist, deck by deck.
+// Click one to show it; drag them to another place.
+
+import { ScrollView } from "std-widgets.slint";
+import { LineIcon } from "../controls/buttons.slint";
+import { GradientSlider } from "../controls/slider.slint";
+import { Sizes } from "../theme/sizes.slint";
+import { Panel, Theme } from "../theme/theme.slint";
+import { DeckBar } from "deck_bar.slint";
+import { DeckHeading, GridDivider } from "item_headings.slint";
+import { Show } from "show.slint";
+import { SlideCard, SlideMenu } from "slides.slint";
+
+export component SlideGrid inherits Panel {
+    // The live keys (arrows, space…) should work again.
+    callback focus-keys();
+    // While a slide is dragged in the grid: its number (else -1), whether
+    // it is selected (then all selected slides move), the pointer (window
+    // coordinates) and where it would land.
+    property <int> dragging: -1;
+    property <bool> drag-selected;
+    property <length> drag-x;
+    property <length> drag-y;
+    property <int> drop-item: -1;
+    property <int> drop-slot: -1;
+    VerticalLayout {
+        // Inside the panel's edge.
+        padding: 1px;
+        // The bar of an opened library deck.
+        if Show.viewing-deck != "": DeckBar {
+            focus-keys => { root.focus-keys(); }
+        }
+        Rectangle {
+            if Show.items.length == 0: Text {
+                text: "No slides yet.\nClick a deck in the library to add it,\nor use File → Open… to open a presentation (.opp).";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                color: Theme.muted-text;
+            }
+            // While dragging a slide near the grid's top or
+            // bottom edge, the grid scrolls.
+            Timer {
+                interval: 16ms;
+                running: root.dragging >= 0;
+                triggered => {
+                    if (root.drag-y < grid-scroll.absolute-position.y + 40px) {
+                        grid-scroll.content-y = Math.min(0px, grid-scroll.content-y + 12px);
+                    } else if (root.drag-y > grid-scroll.absolute-position.y + grid-scroll.visible-height - 40px) {
+                        grid-scroll.content-y = Math.max(
+                            Math.min(0px, grid-scroll.visible-height - grid-scroll.content-height),
+                            grid-scroll.content-y - 12px);
+                    }
+                }
+            }
+            grid-scroll := ScrollView {
+                visible: Show.items.length > 0;
+                grid := VerticalLayout {
+                    // As many in a row as the slider says;
+                    // together they fill it.
+                    property <length> gap: 12px;
+                    property <int> columns: Math.clamp(Sizes.slides-in-row, 2, 5);
+                    property <length> card-width: Math.floor((self.width - 28px + self.gap) / self.columns / 1px) * 1px - self.gap;
+                    property <length> card-height: self.card-width * 9 / 16;
+                    padding: 14px;
+                    spacing: 16px;
+                    alignment: start;
+                    for item[item-index] in Show.items: VerticalLayout {
+                        spacing: 8px;
+                        // The Playlist tab, or a slide going live
+                        // from the keyboard, asks to scroll here.
+                        property <int> scroll-serial: Show.scroll-serial;
+                        // Where the view's top goes: the deck's
+                        // title just under it, unless the
+                        // asked-for slide's row would then be
+                        // below the view; then that row sits at
+                        // the view's bottom.
+                        property <length> row-step: grid.card-height + grid.gap;
+                        // Dropping a dragged slide: the row and
+                        // column under the pointer give the slot
+                        // (left half of a card = before it).
+                        property <int> slide-rows: Math.ceil(item.slides.length / grid.columns);
+                        property <length> slides-top: self.height - self.slide-rows * self.row-step;
+                        property <bool> drag-over: root.dragging >= 0 && !item.divider
+                            && root.drag-y >= self.absolute-position.y - grid.spacing / 2
+                            && root.drag-y < self.absolute-position.y + self.height + grid.spacing / 2;
+                        property <int> drag-row: Math.max(0, Math.min(self.slide-rows - 1,
+                            Math.floor((root.drag-y - self.absolute-position.y - self.slides-top) / self.row-step)));
+                        property <int> drag-column: Math.max(0, Math.min(grid.columns,
+                            Math.round((root.drag-x - self.absolute-position.x) / (grid.card-width + grid.gap))));
+                        property <int> drop-here: self.drag-over
+                            ? Math.min(item.slides.length, self.drag-row * grid.columns + self.drag-column) : -1;
+                        changed drop-here => {
+                            if (self.drop-here >= 0) {
+                                root.drop-item = item-index;
+                                root.drop-slot = self.drop-here;
+                            } else if (root.drop-item == item-index) {
+                                root.drop-item = -1;
+                                root.drop-slot = -1;
+                            }
+                        }
+                        property <int> rows-after: Math.ceil(item.slides.length / grid.columns) - Math.floor(Show.scroll-position / grid.columns) - 1;
+                        property <length> row-bottom: self.y + self.height - self.rows-after * self.row-step - grid.gap + 10px;
+                        property <length> view-top: Show.scroll-position < 0
+                            ? self.y - 6px
+                            : Math.max(self.y - 6px, self.row-bottom - grid-scroll.visible-height);
+                        changed scroll-serial => {
+                            if (Show.scroll-item == item-index) {
+                                grid-scroll.content-y = Math.max(
+                                    -self.view-top,
+                                    Math.min(0px, grid-scroll.visible-height - grid-scroll.content-height));
+                            }
+                        }
+                        if item.divider: GridDivider {
+                            item: item;
+                            index: item-index;
+                        }
+                        if !item.divider: DeckHeading {
+                            item: item;
+                            index: item-index;
+                        }
+                        if !item.divider: Rectangle {
+                            height: Math.ceil(item.slides.length / grid.columns) * (grid.card-height + grid.gap);
+                            // Left click goes live; right-click
+                            // adds, copies, pastes or deletes.
+                            for slide[position] in item.slides: SlideMenu {
+                                disabled: slide.disabled;
+                                several: slide.selected && Show.selected-slide-count > 1;
+                                x: Math.mod(position, grid.columns) * (grid.card-width + grid.gap);
+                                y: Math.floor(position / grid.columns) * (grid.card-height + grid.gap);
+                                width: grid.card-width;
+                                height: grid.card-height;
+                                index: slide.index;
+                                action(action, index) => {
+                                    Show.slide-action(action, index);
+                                    root.focus-keys();
+                                }
+                                SlideCard {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    slide: slide;
+                                    live: Show.viewing-deck == "" && slide.index == Show.live-slide;
+                                    selected: slide.selected;
+                                    dragged: root.dragging >= 0 && (slide.index == root.dragging
+                                        || (root.drag-selected && slide.selected));
+                                    clicked(shift, toggle) => {
+                                        Show.slide-clicked(slide.index, shift, toggle);
+                                        root.focus-keys();
+                                    }
+                                    drag-started => {
+                                        root.dragging = slide.index;
+                                        root.drag-selected = slide.selected;
+                                    }
+                                    pointed => { Show.pointed-slide = slide.index; }
+                                    drop-target: Show.files-hovering && Show.pointed-slide == slide.index;
+                                    drag-moved(x, y) => {
+                                        root.drag-x = x;
+                                        root.drag-y = y;
+                                    }
+                                    drag-ended(drop) => {
+                                        if (drop && root.drop-item >= 0) {
+                                            Show.move-slides(slide.index, root.drop-item, root.drop-slot);
+                                        }
+                                        root.dragging = -1;
+                                        root.drop-item = -1;
+                                        root.drop-slot = -1;
+                                        root.focus-keys();
+                                    }
+                                }
+                            }
+                            // Where the dragged slides would land:
+                            // a bar before the slot's card (or
+                            // after the last card of the row).
+                            if root.dragging >= 0 && root.drop-item == item-index: Rectangle {
+                                property <int> slot-row: root.drop-slot > 0 && root.drop-slot == item.slides.length
+                                    && Math.mod(root.drop-slot, grid.columns) == 0
+                                    ? root.drop-slot / grid.columns - 1 : Math.floor(root.drop-slot / grid.columns);
+                                property <int> slot-column: root.drop-slot - self.slot-row * grid.columns;
+                                x: self.slot-column * (grid.card-width + grid.gap) - grid.gap / 2 - 1.5px;
+                                y: self.slot-row * (grid.card-height + grid.gap);
+                                width: 3px;
+                                height: grid.card-height;
+                                border-radius: 1.5px;
+                                background: Theme.outline;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // How large the slides are.
+        if Show.items.length > 0: Rectangle {
+            height: 32px;
+            Rectangle {
+                y: 0;
+                height: 1px;
+                background: Theme.line;
+            }
+            HorizontalLayout {
+                alignment: end;
+                padding-right: 14px;
+                spacing: 6px;
+                LineIcon {
+                    y: (parent.height - self.height) / 2;
+                    width: 12px;
+                    height: 12px;
+                    commands: "M 2 5 L 22 5 L 22 19 L 2 19 Z";
+                    tint: Theme.muted-text;
+                }
+                // Fewer in a row to the right: larger.
+                GradientSlider {
+                    width: 130px;
+                    minimum: 2;
+                    maximum: 5;
+                    name: "Slide size";
+                    value: 7 - Sizes.slides-in-row;
+                    // The same slides stay in view.
+                    changed(value) => {
+                        let place = grid-scroll.content-y / grid-scroll.content-height;
+                        Sizes.slides-in-row = Math.round(7 - value);
+                        grid-scroll.content-y = Math.min(0px, Math.max(
+                            place * grid-scroll.content-height,
+                            grid-scroll.visible-height - grid-scroll.content-height));
+                    }
+                    released => { Sizes.changed(); }
+                }
+                LineIcon {
+                    y: (parent.height - self.height) / 2;
+                    commands: "M 2 5 L 22 5 L 22 19 L 2 19 Z";
+                    tint: Theme.muted-text;
+                }
+            }
+        }
+    }
+}

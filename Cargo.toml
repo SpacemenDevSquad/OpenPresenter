@@ -50,7 +50,7 @@ keepawake = "0.6"
 # already uses, so nothing new is compiled.
 objc2 = { version = "0.5", default-features = false, features = ["std"] }
 objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSControl", "NSButton", "NSView", "NSWindow", "NSScreen", "NSApplication", "NSMenu", "NSMenuItem", "NSEvent"] }
-objc2-foundation = { version = "0.2", default-features = false, features = ["std", "NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSThread", "NSArray", "NSGeometry", "NSURL"] }
+objc2-foundation = { version = "0.2", default-features = false, features = ["std", "NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSThread", "NSArray", "NSGeometry", "NSURL", "NSNotification"] }
 # Where the mouse is when a file is dropped on the operator window
 # (ADR-0006): GetCursorPos. Already in the build through other libraries.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }

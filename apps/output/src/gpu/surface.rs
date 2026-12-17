@@ -1,0 +1,245 @@
+//! Drawing on one display.
+
+use crate::gpu::badge::{Badge, Corner};
+use crate::gpu::composer::to_clip;
+use crate::gpu::device::Gpu;
+use crate::gpu::pipelines::PARAMS_SIZE;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use winit::window::Window;
+
+/// What happened when a frame was requested.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameOutcome {
+    /// The frame was drawn and handed to the display.
+    Presented {
+        /// Time spent waiting for the display to hand over a frame buffer.
+        /// With vsync this is mostly waiting for the next refresh, not
+        /// work, so frame-time measurements leave it out.
+        waited: Duration,
+    },
+    /// The surface had to be rebuilt; draw again right away.
+    Retry,
+    /// No frame could be drawn now (window hidden, or the GPU timed out).
+    /// The window system asks for a redraw when it is visible again.
+    Skipped,
+}
+
+/// One output window's surface and what it is blending.
+pub struct OutputSurface {
+    pub(crate) window: Arc<Window>,
+    pub(crate) surface: wgpu::Surface<'static>,
+    pub(crate) config: wgpu::SurfaceConfiguration,
+    pub(crate) crossfade_params: wgpu::Buffer,
+    pub(crate) bind_group: wgpu::BindGroup,
+    /// The two images currently being blended.
+    pub(crate) from_view: wgpu::TextureView,
+    pub(crate) to_view: wgpu::TextureView,
+    /// True while `from_view` may differ from `to_view`.
+    pub(crate) blending: bool,
+    /// Indexed by [`Corner`].
+    pub(crate) badges: [Badge; 2],
+    /// Props over the picture (ADR-0014), bottom to top: which (prop and
+    /// version), drawn with what.
+    pub(crate) props: Vec<PropLayer>,
+}
+
+/// A prop over an output's picture (ADR-0014).
+pub(crate) struct PropLayer {
+    pub(crate) key: (i64, u64),
+    pub(crate) params: wgpu::Buffer,
+    bind_group: wgpu::BindGroup,
+}
+
+impl OutputSurface {
+    /// The window this surface draws into.
+    pub fn window(&self) -> &Arc<Window> {
+        &self.window
+    }
+
+    /// Current drawing size in pixels.
+    pub fn size(&self) -> (u32, u32) {
+        (self.config.width, self.config.height)
+    }
+
+    /// Matches the surface to a new window size. Returns false if nothing
+    /// changed. Zero sizes (minimized) are ignored.
+    pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) -> bool {
+        if width == 0 || height == 0 || (width, height) == self.size() {
+            return false;
+        }
+        self.config.width = width;
+        self.config.height = height;
+        self.surface.configure(&gpu.device, &self.config);
+        true
+    }
+
+    /// Chooses the two images to blend between.
+    pub fn set_images(&mut self, gpu: &Gpu, from: wgpu::TextureView, to: wgpu::TextureView) {
+        self.bind_group = gpu.crossfade_bind_group(&self.crossfade_params, &from, &to);
+        self.from_view = from;
+        self.to_view = to;
+        self.blending = true;
+    }
+
+    /// After a fade: blend the new image with itself, so the old one can be
+    /// freed. Does nothing if already settled.
+    pub fn settle(&mut self, gpu: &Gpu) {
+        if self.blending {
+            let image = self.to_view.clone();
+            self.set_images(gpu, image.clone(), image);
+            self.blending = false;
+        }
+    }
+
+    /// The props to draw over the picture (ADR-0014), bottom to top: each
+    /// with its key (prop and version), image and opacity. The layers are
+    /// rebuilt only when the props or their images change; the opacities
+    /// every frame.
+    pub fn set_props(&mut self, gpu: &Gpu, props: &[((i64, u64), &wgpu::TextureView, f32)]) {
+        let keys_match = self.props.len() == props.len()
+            && self
+                .props
+                .iter()
+                .zip(props)
+                .all(|(layer, (key, _, _))| layer.key == *key);
+        if !keys_match {
+            self.props = props
+                .iter()
+                .map(|(key, view, _)| {
+                    let params = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("prop"),
+                        size: PARAMS_SIZE,
+                        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    });
+                    let bind_group = gpu.overlay_bind_group(view, &params);
+                    PropLayer {
+                        key: *key,
+                        params,
+                        bind_group,
+                    }
+                })
+                .collect();
+        }
+        let size = self.size();
+        let [left, top, right, bottom] = to_clip([0.0, 0.0, size.0 as f32, size.1 as f32], size);
+        for (layer, (_, _, opacity)) in self.props.iter().zip(props) {
+            gpu.queue.write_buffer(
+                &layer.params,
+                0,
+                bytemuck::bytes_of(&[left, top, right, bottom, 1.0, 0.0, 1.0, *opacity]),
+            );
+        }
+    }
+
+    /// Draws one frame: the crossfade at `amount` (0 = from, 1 = to), plus
+    /// the overlay if set, then presents it.
+    pub fn draw(&mut self, gpu: &Gpu, amount: f32) -> FrameOutcome {
+        let acquire_started = Instant::now();
+        let acquired = self.surface.get_current_texture();
+        let waited = acquire_started.elapsed();
+        let frame = match acquired {
+            wgpu::CurrentSurfaceTexture::Success(frame) => frame,
+            wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                // Still usable; reconfigure afterwards for the next frame.
+                self.surface.configure(&gpu.device, &self.config);
+                frame
+            }
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                self.surface.configure(&gpu.device, &self.config);
+                return FrameOutcome::Retry;
+            }
+            other => {
+                tracing::debug!(?other, "skipping frame");
+                return FrameOutcome::Skipped;
+            }
+        };
+        let target = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+
+        self.write_crossfade_amount(gpu, amount);
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("frame"),
+            });
+        self.encode(gpu, &mut encoder, &target, true);
+        gpu.queue.submit([encoder.finish()]);
+        gpu.queue.present(frame);
+        FrameOutcome::Presented { waited }
+    }
+
+    pub(crate) fn write_crossfade_amount(&self, gpu: &Gpu, amount: f32) {
+        gpu.queue.write_buffer(
+            &self.crossfade_params,
+            0,
+            bytemuck::bytes_of(&[amount.clamp(0.0, 1.0), 0.0, 0.0, 0.0]),
+        );
+    }
+
+    /// Records the crossfade (and optionally the badges) into `target`.
+    pub(crate) fn encode(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        with_badges: bool,
+    ) {
+        if with_badges {
+            for corner in [Corner::TopLeft, Corner::TopRight] {
+                if let Some(rect) = self.badge_rect(corner) {
+                    gpu.queue.write_buffer(
+                        &self.badges[corner as usize].params,
+                        0,
+                        bytemuck::bytes_of(&to_clip(rect, self.size())),
+                    );
+                }
+            }
+        }
+        let pipelines = gpu.pipelines(self.config.format);
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("crossfade"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: target,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    // The crossfade covers every pixel anyway. Clearing
+                    // instead of loading saves reading the old frame back,
+                    // which matters on tiled (mobile-style) GPUs.
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_pipeline(&pipelines.crossfade);
+        pass.set_bind_group(0, &self.bind_group, &[]);
+        pass.draw(0..3, 0..1);
+
+        // Props over the picture (ADR-0014). Not in a frozen frame (for the
+        // start of a crossfade): they are drawn over it every frame anyway.
+        if with_badges {
+            for prop in &self.props {
+                pass.set_pipeline(&pipelines.layer);
+                pass.set_bind_group(0, &prop.bind_group, &[]);
+                pass.draw(0..6, 0..1);
+            }
+        }
+
+        if with_badges {
+            for badge in &self.badges {
+                if let Some((bind_group, _, _)) = &badge.shown {
+                    pass.set_pipeline(&pipelines.overlay);
+                    pass.set_bind_group(0, bind_group, &[]);
+                    pass.draw(0..6, 0..1);
+                }
+            }
+        }
+    }
+}

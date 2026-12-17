@@ -1,0 +1,30 @@
+import { ThemeButton } from "../controls/buttons.slint";
+import { Dialog, DialogText, DialogTitle } from "dialog.slint";
+
+// "Are you sure?"
+export global ConfirmDialog {
+    in property <bool> open;
+    in property <string> title;
+    in property <string> message;
+    in property <string> button;
+    callback answer(bool);
+}
+
+// The question, Cancel and the button that does it.
+export component AreYouSure inherits Dialog {
+    DialogTitle { text: ConfirmDialog.title; }
+    DialogText { text: ConfirmDialog.message; }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        ThemeButton {
+            text: "Cancel";
+            clicked => { ConfirmDialog.answer(false); }
+        }
+        ThemeButton {
+            text: ConfirmDialog.button;
+            danger: true;
+            clicked => { ConfirmDialog.answer(true); }
+        }
+    }
+}

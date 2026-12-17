@@ -1,0 +1,42 @@
+import { ThemeButton } from "../controls/buttons.slint";
+import { CheckBox } from "../controls/check_box.slint";
+import { Dialog, DialogText, DialogTitle } from "dialog.slint";
+
+// A deck with the same title is already in the library.
+export global ConflictDialog {
+    in property <bool> open;
+    in property <string> title;
+    in property <int> remaining;
+    in-out property <bool> for-all;
+    // 0 Overwrite, 1 Keep both, 2 Skip.
+    callback answer(int);
+}
+
+// Overwrite, Keep both or Skip.
+export component SameTitle inherits Dialog {
+    DialogTitle { text: "“" + ConflictDialog.title + "” is already in the library"; }
+    DialogText {
+        text: "Overwrite replaces the deck in the library. Keep both adds this one with a number after its title. Skip leaves the library as it is.";
+    }
+    if ConflictDialog.remaining > 0: CheckBox {
+        text: "Do this for the other " + ConflictDialog.remaining + " decks with the same title as one in the library";
+        checked <=> ConflictDialog.for-all;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        ThemeButton {
+            text: "Skip";
+            clicked => { ConflictDialog.answer(2); }
+        }
+        ThemeButton {
+            text: "Keep both";
+            clicked => { ConflictDialog.answer(1); }
+        }
+        ThemeButton {
+            text: "Overwrite";
+            primary: true;
+            clicked => { ConflictDialog.answer(0); }
+        }
+    }
+}

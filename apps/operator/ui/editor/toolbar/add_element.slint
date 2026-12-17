@@ -1,0 +1,68 @@
+// + Add Element, and its menu: content (used most) first, then shapes, each
+// under its name (an item that can't be chosen).
+
+import { ThemeButton } from "../../controls/buttons.slint";
+import { Editor } from "../state.slint";
+
+export component AddElementButton inherits ContextMenuArea {
+    enabled: Editor.current-slide >= 0;
+    Menu {
+        MenuItem {
+            title: "Content";
+            enabled: false;
+        }
+        MenuItem {
+            title: "Text Box";
+            activated => { Editor.add-element(0); }
+        }
+        MenuItem {
+            title: "Image";
+            activated => { Editor.add-element(2); }
+        }
+        MenuItem {
+            title: "Video";
+            activated => { Editor.add-element(4); }
+        }
+        MenuItem {
+            title: "Audio";
+            activated => { Editor.add-element(5); }
+        }
+        MenuItem {
+            title: "Live Input";
+            activated => { Editor.add-element(9); }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: "Shapes";
+            enabled: false;
+        }
+        MenuItem {
+            title: "Rectangle";
+            activated => { Editor.add-element(1); }
+        }
+        MenuItem {
+            title: "Circle";
+            activated => { Editor.add-element(3); }
+        }
+        MenuItem {
+            title: "Triangle";
+            activated => { Editor.add-element(6); }
+        }
+        MenuItem {
+            title: "Star";
+            activated => { Editor.add-element(7); }
+        }
+        MenuItem {
+            title: "Heart";
+            activated => { Editor.add-element(8); }
+        }
+    }
+    ThemeButton {
+        width: parent.width;
+        height: parent.height;
+        text: "+ Add Element";
+        primary: true;
+        enabled: Editor.current-slide >= 0;
+        clicked => { root.show({ x: 0px, y: self.height + 2px }); }
+    }
+}

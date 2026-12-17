@@ -1,0 +1,271 @@
+// The palette at the right of the canvas: every kind of block, to drag out.
+
+import { IconButton } from "../controls/buttons.slint";
+import { SectionTitle } from "../controls/choices.slint";
+import { Panel, Theme } from "../theme/theme.slint";
+import { BlockShape } from "block.slint";
+import { Macros } from "state.slint";
+
+// A block in the palette. Dragging it out makes a new block on the canvas.
+// Reports window positions: where the new block's top-left corner goes,
+// and where the pointer is when it is let go.
+component PaletteBlock inherits Rectangle {
+    in property <int> kind;
+    callback dragged-out(length, length);
+    callback dragged-to(length, length);
+    callback released(length, length);
+    // Shown at 80% (the grid draws blocks full size).
+    property <float> scale: 0.8;
+    width: shape.width * root.scale;
+    height: (shape.height + 6px) * root.scale;
+    // The canvas draws blocks the same size: it needs their widths. (In
+    // the palette a display's box isn't shown, so those blocks are
+    // measured a little narrow; close enough for selecting and panning.)
+    init => { Macros.block-width(root.kind, shape.width / 1px); }
+    // Placed at the corner: unplaced, it would be centered at full size
+    // in the 80% space, shifting each block left by a tenth of its width.
+    shape := BlockShape {
+        x: 0;
+        y: 0;
+        kind: root.kind;
+        in-palette: true;
+        value: Macros.default-value(root.kind);
+        transform-scale: root.scale;
+        transform-origin: { x: 0px, y: 0px };
+    }
+    TouchArea {
+        mouse-cursor: grab;
+        // Moved far enough to be a drag, not a click's wobble.
+        property <bool> far;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                self.far = false;
+            }
+            if (event.kind == PointerEventKind.up && self.far) {
+                self.far = false;
+                root.released(root.absolute-position.x + self.mouse-x, root.absolute-position.y + self.mouse-y);
+            }
+        }
+        moved => {
+            if (self.pressed && !self.far
+                    && (Math.abs(self.mouse-x - self.pressed-x) > 3px || Math.abs(self.mouse-y - self.pressed-y) > 3px)) {
+                self.far = true;
+                root.dragged-out(root.absolute-position.x + self.mouse-x - self.pressed-x,
+                    root.absolute-position.y + self.mouse-y - self.pressed-y);
+            } else if (self.pressed && self.far) {
+                root.dragged-to(root.absolute-position.x + self.mouse-x - self.pressed-x,
+                    root.absolute-position.y + self.mouse-y - self.pressed-y);
+            }
+        }
+    }
+    // The tooltip on top: the palette's own touch area would hide the
+    // block's.
+    Tooltip { text: @markdown("\{Macros.tooltip(root.kind)}"); }
+}
+
+// A palette category: its color and name, to jump to its blocks.
+component CategoryButton inherits Rectangle {
+    in property <string> text;
+    in property <color> dot;
+    callback clicked();
+    height: 52px;
+    background: touch.has-hover ? #FFFFFF10 : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    VerticalLayout {
+        alignment: center;
+        spacing: 4px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 9px;
+                background: root.dot;
+                border-width: 1px;
+                border-color: root.dot.darker(0.25);
+            }
+        }
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: 10px;
+            horizontal-alignment: center;
+        }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The blocks by category, folded to a strip when it isn't needed.
+export component BlockPalette inherits Panel {
+    // A block dragged out of it, where it goes, and where it is let go
+    // (window coordinates).
+    callback dragged-out(int, length, length);
+    callback dragged-to(length, length);
+    callback released(length);
+    // Blocks pass under it: nearly solid.
+    background: Theme.surface.with-alpha(0.92);
+    TouchArea {}
+    // Folded: a strip with the button that opens it.
+    if !Macros.palette-open: VerticalLayout {
+        padding-top: 8px;
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            IconButton {
+                icon: "‹";
+                tooltip: "Show Blocks";
+                clicked => { Macros.palette-open = true; }
+            }
+        }
+    }
+    if Macros.palette-open: HorizontalLayout {
+        // Inside the panel's edge.
+        padding: 1px;
+        // Categories, to jump to their blocks, under the button that
+        // folds the palette.
+        VerticalLayout {
+            width: 64px;
+            alignment: start;
+            padding-top: 8px;
+            HorizontalLayout {
+                alignment: center;
+                IconButton {
+                    icon: "›";
+                    tooltip: "Hide Blocks";
+                    clicked => { Macros.palette-open = false; }
+                }
+            }
+            CategoryButton {
+                text: "Events";
+                dot: Macros.color(0);
+                clicked => { blocks.content-y = -events.y; }
+            }
+            CategoryButton {
+                text: "Slides";
+                dot: Macros.color(1);
+                clicked => { blocks.content-y = -slides.y; }
+            }
+            CategoryButton {
+                text: "Props";
+                dot: Macros.color(3);
+                clicked => { blocks.content-y = -props.y; }
+            }
+            CategoryButton {
+                text: "Screens";
+                dot: Macros.color(19);
+                clicked => { blocks.content-y = -screens.y; }
+            }
+            CategoryButton {
+                text: "Audio";
+                dot: Macros.color(30);
+                clicked => { blocks.content-y = -audio.y; }
+            }
+            CategoryButton {
+                text: "Timers";
+                dot: Macros.color(33);
+                clicked => { blocks.content-y = -timers.y; }
+            }
+            CategoryButton {
+                text: "Logic";
+                dot: Macros.color(7);
+                clicked => { blocks.content-y = -logic.y; }
+            }
+        }
+        Rectangle { width: 1px; background: Theme.line; }
+        // The blocks. Scrolled with the wheel only: a drag takes a block.
+        blocks := Flickable {
+            interactive: false;
+            content-height: list.preferred-height;
+            // Every block starts at the same place, as in Scratch.
+            list := VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+                alignment: start;
+                events := SectionTitle { text: "EVENTS"; }
+                for kind in [0, 9, 10, 11]: HorizontalLayout {
+                    // Lined up on the left, a little in, so their notches line up.
+                    alignment: start;
+                    padding-left: 10px;
+                    PaletteBlock {
+                        kind: kind;
+                        dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
+                        dragged-to(x, y) => { root.dragged-to(x, y); }
+                        released(x, y) => { root.released(x); }
+                    }
+                }
+                slides := SectionTitle { text: "SLIDES"; }
+                for kind in [23, 1, 2, 17, 18]: HorizontalLayout {
+                    // Lined up on the left, a little in, so their notches line up.
+                    alignment: start;
+                    padding-left: 10px;
+                    PaletteBlock {
+                        kind: kind;
+                        dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
+                        dragged-to(x, y) => { root.dragged-to(x, y); }
+                        released(x, y) => { root.released(x); }
+                    }
+                }
+                props := SectionTitle { text: "PROPS"; }
+                for kind in [24, 3, 4, 5, 6, 12, 13, 14, 15, 16]: HorizontalLayout {
+                    // Lined up on the left, a little in, so their notches line up.
+                    alignment: start;
+                    padding-left: 10px;
+                    PaletteBlock {
+                        kind: kind;
+                        dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
+                        dragged-to(x, y) => { root.dragged-to(x, y); }
+                        released(x, y) => { root.released(x); }
+                    }
+                }
+                screens := SectionTitle { text: "SCREENS"; }
+                for kind in [25, 19, 20, 21, 22]: HorizontalLayout {
+                    // Lined up on the left, a little in, so their notches line up.
+                    alignment: start;
+                    padding-left: 10px;
+                    PaletteBlock {
+                        kind: kind;
+                        dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
+                        dragged-to(x, y) => { root.dragged-to(x, y); }
+                        released(x, y) => { root.released(x); }
+                    }
+                }
+                audio := SectionTitle { text: "AUDIO"; }
+                for kind in [30, 31, 32]: HorizontalLayout {
+                    // Lined up on the left, a little in, so their notches line up.
+                    alignment: start;
+                    padding-left: 10px;
+                    PaletteBlock {
+                        kind: kind;
+                        dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
+                        dragged-to(x, y) => { root.dragged-to(x, y); }
+                        released(x, y) => { root.released(x); }
+                    }
+                }
+                timers := SectionTitle { text: "TIMERS"; }
+                for kind in [33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46]: HorizontalLayout {
+                    // Lined up on the left, a little in, so their notches line up.
+                    alignment: start;
+                    padding-left: 10px;
+                    PaletteBlock {
+                        kind: kind;
+                        dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
+                        dragged-to(x, y) => { root.dragged-to(x, y); }
+                        released(x, y) => { root.released(x); }
+                    }
+                }
+                logic := SectionTitle { text: "LOGIC"; }
+                for kind in [7, 8, 28, 29, 26, 27]: HorizontalLayout {
+                    // Lined up on the left, a little in, so their notches line up.
+                    alignment: start;
+                    padding-left: 10px;
+                    PaletteBlock {
+                        kind: kind;
+                        dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
+                        dragged-to(x, y) => { root.dragged-to(x, y); }
+                        released(x, y) => { root.released(x); }
+                    }
+                }
+            }
+        }
+    }
+}

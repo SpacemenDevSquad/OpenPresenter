@@ -1,0 +1,7 @@
+---
+source: crates/slide-render/tests/unit/renderer.rs
+assertion_line: 2010
+expression: "encode_png(&render_slide(&title_and_author(|_| {})))"
+extension: png
+snapshot_kind: binary
+---

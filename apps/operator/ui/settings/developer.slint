@@ -1,0 +1,70 @@
+import { ThemeButton } from "../controls/buttons.slint";
+import { CheckBox } from "../controls/check_box.slint";
+import { Theme } from "../theme/theme.slint";
+
+// Settings → Developer (ADR-0011, ADR-0016).
+export global DeveloperSettings {
+    // How much the logs take, the detailed switch (used from the next
+    // start), opening and purging the folder.
+    in property <string> logs-size;
+    in-out property <bool> detailed-logs;
+    callback shown();
+    callback set-detailed-logs(bool);
+    callback open-logs-folder();
+    callback purge-logs();
+    // The output's frame-time overlay.
+    in-out property <bool> debug-overlay;
+    callback set-debug-overlay(bool);
+}
+
+// The section.
+export component DeveloperOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    init => { DeveloperSettings.shown(); }
+    Text {
+        text: "Developer";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        text: "Logs take " + DeveloperSettings.logs-size + ". The last 10 sessions are kept, and a crash log is saved if OpenPresenter crashes. They stay on this computer.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    CheckBox {
+        text: "Detailed logs";
+        checked <=> DeveloperSettings.detailed-logs;
+        toggled => { DeveloperSettings.set-detailed-logs(self.checked); }
+    }
+    Text {
+        text: "More detail, for tracking down a problem. Takes effect after restarting OpenPresenter.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        ThemeButton {
+            text: "Open Logs Folder";
+            clicked => { DeveloperSettings.open-logs-folder(); }
+        }
+        ThemeButton {
+            text: "Purge Logs…";
+            danger: true;
+            clicked => { DeveloperSettings.purge-logs(); }
+        }
+    }
+    CheckBox {
+        text: "Show frame times on the displays";
+        checked <=> DeveloperSettings.debug-overlay;
+        toggled => { DeveloperSettings.set-debug-overlay(self.checked); }
+    }
+    Text {
+        text: "Each display shows, in its top-left corner, how long its frames take to draw and how many it shows per second (updated every second while it changes, for example while a video plays).";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+}

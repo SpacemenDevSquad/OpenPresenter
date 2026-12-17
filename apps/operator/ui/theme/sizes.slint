@@ -1,0 +1,51 @@
+// How wide the side panels are, and the handle that resizes them.
+
+import { Theme } from "theme.slint";
+
+// How wide the sidebars are (ADR-0020). The Edit and Overlays screens share
+// theirs. Read and saved from Rust.
+// Sizes set by dragging, kept between runs.
+export global Sizes {
+    in-out property <length> show-left: 300px;
+    in-out property <length> show-right: 320px;
+    in-out property <length> edit-left: 220px;
+    in-out property <length> edit-right: 300px;
+    // Slides in a row of the Show grid: 2 to 5.
+    in-out property <int> slides-in-row: 4;
+    // The words in Reflow.
+    in-out property <length> reflow-text: 22px;
+    // Let go after dragging one.
+    callback changed();
+    // A width kept usable: not below `least`, nor over about a third of the
+    // window.
+    public pure function fit(wanted: length, least: length, window: length) -> length {
+        return Math.max(least, Math.min(wanted, window * 0.36));
+    }
+}
+
+// The gap beside a sidebar: drag it to make the sidebar wider or narrower.
+export component ResizeHandle inherits TouchArea {
+    // Moved this far (right is positive). The handle moves along with the
+    // sidebar, so the next move starts from its new place.
+    callback dragged(length);
+    callback let-go();
+    width: Theme.gap;
+    mouse-cursor: ew-resize;
+    moved => {
+        if (self.pressed) {
+            root.dragged(self.mouse-x - self.pressed-x);
+        }
+    }
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+            root.let-go();
+        }
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        width: 2px;
+        border-radius: 1px;
+        background: root.pressed || root.has-hover ? Theme.outline : transparent;
+        animate background { duration: Theme.fade; easing: ease-out; }
+    }
+}

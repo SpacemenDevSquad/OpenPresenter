@@ -1,0 +1,76 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme/theme.slint";
+import { AppActions } from "../window/actions.slint";
+
+// A project on Settings → Credits (ADR-0016): its heading on the first
+// under it (empty otherwise), what it is for, its license and home page.
+export struct CreditRow {
+    heading: string,
+    name: string,
+    what: string,
+    license: string,
+    link: string,
+}
+
+// Settings → Credits (ADR-0016).
+export global Credits {
+    in property <[CreditRow]> rows;
+}
+
+// The page: each project, with its license and a link to it.
+export component CreditsPage inherits ScrollView {
+    VerticalLayout {
+        padding: 22px;
+        spacing: 6px;
+        alignment: start;
+        Text {
+            text: "Credits";
+            font-size: 18px;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        Text {
+            text: "OpenPresenter is built with these projects. Thank you!";
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+        for credit in Credits.rows: VerticalLayout {
+            spacing: 2px;
+            if credit.heading != "": VerticalLayout {
+                padding-top: 14px;
+                padding-bottom: 4px;
+                Text {
+                    text: credit.heading;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                link := Text {
+                    text: credit.name;
+                    color: link-area.has-hover ? Theme.accent.brighter(0.3) : Theme.accent;
+                    animate color { duration: Theme.fade; easing: ease-out; }
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    link-area := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { AppActions.open-link(credit.link); }
+                    }
+                }
+                Text {
+                    text: credit.what;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: credit.license;
+                    color: Theme.muted-text;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

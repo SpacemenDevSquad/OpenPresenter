@@ -1,0 +1,86 @@
+// What stands over each deck in the slide grid, and the dividers between
+// them.
+
+import { IconButton } from "../controls/buttons.slint";
+import { Playlist } from "../playlist/playlist.slint";
+import { Theme } from "../theme/theme.slint";
+import { Show } from "show.slint";
+import { DividerBar, ItemData } from "slides.slint";
+
+// A divider: a full-width bar with large text, and its menu.
+export component GridDivider inherits DividerBar {
+    in property <ItemData> item;
+    in property <int> index;
+    height: 38px;
+    text: root.item.title;
+    background: root.item.color;
+    border-width: Playlist.selected == root.index ? 2px : 0px;
+    border-color: white;
+    divider-menu := ContextMenuArea {
+        x: parent.width - self.width - 12px;
+        y: (parent.height - self.height) / 2;
+        width: 26px;
+        height: 26px;
+        Menu {
+            MenuItem {
+                title: "Rename…";
+                activated => { Playlist.rename-item(root.index); }
+            }
+            MenuItem {
+                title: "Change Color…";
+                activated => {
+                    Playlist.pick-divider-color(root.index,
+                        divider-menu.absolute-position.x + divider-menu.width - 232px,
+                        divider-menu.absolute-position.y + divider-menu.height + 8px);
+                }
+            }
+            MenuSeparator {}
+            MenuItem {
+                title: "Remove from Playlist";
+                activated => { Playlist.remove-item(root.index); }
+            }
+        }
+        IconButton {
+            icon: "⋯";
+            clicked => { divider-menu.show({ x: 0px, y: self.height }); }
+        }
+    }
+}
+
+// A deck's title, and its menu: click ⋯ (or right-click it).
+export component DeckHeading inherits HorizontalLayout {
+    in property <ItemData> item;
+    in property <int> index;
+    spacing: 6px;
+    alignment: start;
+    Text {
+        text: root.item.title;
+        font-size: 14px;
+        font-weight: 600;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    if Show.viewing-deck == "": item-menu := ContextMenuArea {
+        width: 26px;
+        height: 26px;
+        Menu {
+            MenuItem {
+                title: "Rename…";
+                activated => { Playlist.rename-item(root.index); }
+            }
+            MenuItem {
+                title: "Add to Library…";
+                activated => { Playlist.add-item-to-library(root.index); }
+            }
+            MenuSeparator {}
+            MenuItem {
+                title: "Remove from Presentation…";
+                activated => { Playlist.remove-item(root.index); }
+            }
+        }
+        IconButton {
+            icon: "⋯";
+            clicked => { item-menu.show({ x: 0px, y: self.height }); }
+        }
+    }
+}

@@ -1,0 +1,11 @@
+//! Clicks through the real UI files, with Slint's testing backend: no
+//! window, and a clock the test moves. For bugs that are in how the UI
+//! passes events on, which the controller's own tests can't see.
+
+mod canvas;
+mod controls;
+mod keys;
+mod settings;
+mod show;
+mod support;
+mod window;

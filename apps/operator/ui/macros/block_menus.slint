@@ -1,0 +1,79 @@
+// The menus of the blocks' values.
+
+import { Macros } from "state.slint";
+
+export component BlockMenus inherits Rectangle {
+    // The blocks' menus: which block and place chose, and the displays
+    // (added in Settings), macros or props to choose from.
+    property <int> menu-block: -1;
+    property <int> menu-slot: 0;
+    public function open(id: int, slot: int, kind: int, at: Point) {
+        root.menu-block = id;
+        root.menu-slot = slot;
+        if (Macros.input(kind, slot) == 2) {
+            display-menu.show(at);
+        } else if (Macros.input(kind, slot) == 3) {
+            macro-menu.show(at);
+        } else if (Macros.input(kind, slot) == 6) {
+            screen-menu.show(at);
+        } else {
+            prop-menu.show(at);
+        }
+    }
+    display-menu := ContextMenuArea {
+        x: 0;
+        y: 0;
+        width: 0px;
+        height: 0px;
+        Menu {
+            for name[index] in Macros.display-names: MenuItem {
+                title: name;
+                activated => { Macros.choose(root.menu-block, root.menu-slot, index); }
+            }
+            if Macros.display-names.length == 0: MenuItem {
+                title: "No displays added";
+                enabled: false;
+            }
+        }
+    }
+    macro-menu := ContextMenuArea {
+        x: 0;
+        y: 0;
+        width: 0px;
+        height: 0px;
+        Menu {
+            for entry[index] in Macros.entries: MenuItem {
+                title: entry.name;
+                activated => { Macros.choose(root.menu-block, root.menu-slot, index); }
+            }
+        }
+    }
+    screen-menu := ContextMenuArea {
+        x: 0;
+        y: 0;
+        width: 0px;
+        height: 0px;
+        Menu {
+            for name[index] in Macros.screen-names: MenuItem {
+                title: name;
+                activated => { Macros.choose(root.menu-block, root.menu-slot, index); }
+            }
+        }
+    }
+    prop-menu := ContextMenuArea {
+        x: 0;
+        y: 0;
+        width: 0px;
+        height: 0px;
+        Menu {
+            for name[index] in Macros.prop-names: MenuItem {
+                title: name;
+                activated => { Macros.choose(root.menu-block, root.menu-slot, index); }
+            }
+            if Macros.prop-names.length == 0: MenuItem {
+                title: "No props yet";
+                enabled: false;
+            }
+        }
+    }
+}

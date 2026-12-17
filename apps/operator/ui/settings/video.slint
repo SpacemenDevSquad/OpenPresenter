@@ -1,0 +1,85 @@
+import { ThemeButton } from "../controls/buttons.slint";
+import { CheckBox } from "../controls/check_box.slint";
+import { DropDown } from "../controls/drop_down.slint";
+import { Theme } from "../theme/theme.slint";
+
+// Settings → Video (ADR-0011).
+export global VideoSettings {
+    // Convert added videos to H.264 MP4; the video folder's size.
+    in-out property <bool> conversion: true;
+    in property <string> folder-size;
+    callback set-conversion(bool);
+    // Set max imported video resolution: on/off, and an index into the
+    // choices below.
+    in-out property <bool> max-on;
+    in-out property <int> max-index: 2;
+    callback set-max(bool, int);
+    callback shown();
+    callback open-folder();
+    callback purge();
+}
+
+// The section.
+export component VideoOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    init => { VideoSettings.shown(); }
+    Text {
+        text: "Video";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    CheckBox {
+        text: "Convert videos to H.264 MP4 (recommended)";
+        checked <=> VideoSettings.conversion;
+        toggled => { VideoSettings.set-conversion(self.checked); }
+    }
+    Text {
+        text: "Added videos are converted in the background with this computer's own encoder, without their metadata, so they play smoothly on any computer. A video plays from its original copy until it is converted. Turned off, videos are kept as they are; ones this computer can't play then show a message instead.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    CheckBox {
+        text: "Set max imported video resolution";
+        enabled: VideoSettings.conversion;
+        checked <=> VideoSettings.max-on;
+        toggled => { VideoSettings.set-max(self.checked, VideoSettings.max-index); }
+    }
+    if VideoSettings.max-on: HorizontalLayout {
+        alignment: start;
+        DropDown {
+            min-width: 160px;
+            enabled: VideoSettings.conversion;
+            // In the order of media::MaxResolution::CHOICES.
+            model: ["4K (2160p)", "1440p", "1080p", "720p", "480p"];
+            current-index <=> VideoSettings.max-index;
+            selected => { VideoSettings.set-max(true, self.current-index); }
+        }
+    }
+    Rectangle { height: 10px; }
+    Text {
+        text: "Video folder";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        text: "Videos take " + VideoSettings.folder-size + ". They are never deleted on their own, since a saved playlist may still use one; purge them here when they are no longer needed.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        ThemeButton {
+            text: "Open Video Folder";
+            clicked => { VideoSettings.open-folder(); }
+        }
+        ThemeButton {
+            text: "Purge Videos…";
+            danger: true;
+            clicked => { VideoSettings.purge(); }
+        }
+    }
+}

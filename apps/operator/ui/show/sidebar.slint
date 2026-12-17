@@ -1,0 +1,70 @@
+// The sidebar on the left of the Show tab, with its Playlist, Library and
+// Reflow tabs. It folds away.
+
+import { IconButton } from "../controls/buttons.slint";
+import { Segments } from "../controls/choices.slint";
+import { Library } from "../library/library.slint";
+import { LibraryTab } from "../library/library_tab.slint";
+import { PlaylistTab } from "../playlist/playlist_tab.slint";
+import { ReflowTab } from "../playlist/reflow_tab.slint";
+import { Panel } from "../theme/theme.slint";
+import { Navigation } from "../window/navigation.slint";
+
+export component Sidebar inherits Panel {
+    // How wide it is while open.
+    in property <length> open-width: 300px;
+    // The live keys (arrows, space…) should work again.
+    callback focus-keys();
+    // The Reflow field typed in last, and where its cursor is: kept while
+    // another tab is open.
+    property <int> reflow-current: -1;
+    property <int> reflow-cursor;
+    width: Library.open ? root.open-width : 36px;
+
+    if !Library.open: VerticalLayout {
+        padding-top: 10px;
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            IconButton {
+                icon: "›";
+                clicked => { Library.toggle(); }
+            }
+        }
+    }
+
+    if Library.open: VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 6px;
+            Segments {
+                choices: ["Playlist", "Library", "Reflow"];
+                // A list, an open book, and two turning arrows.
+                icons: ["M 9 6 L 21 6 M 9 12 L 21 12 M 9 18 L 21 18 M 3 6 L 4.5 6 M 3 12 L 4.5 12 M 3 18 L 4.5 18",
+                    "M 12 6 C 9.5 4.5 6 4 3 4.5 L 3 18.5 C 6 18 9.5 18.5 12 20 C 14.5 18.5 18 18 21 18.5 L 21 4.5 C 18 4 14.5 4.5 12 6 Z M 12 6 L 12 20",
+                    "M 17 3 L 21 7 L 17 11 M 21 7 L 5 7 L 5 11 M 7 21 L 3 17 L 7 13 M 3 17 L 19 17 L 19 13"];
+                // Shown in another order than their numbers.
+                current: [1, 0, 2][Navigation.sidebar-tab];
+                chosen(index) => { Navigation.sidebar-tab = [1, 0, 2][index]; }
+            }
+            IconButton {
+                y: 3px;
+                icon: "‹";
+                clicked => { Library.toggle(); }
+            }
+        }
+
+        if Navigation.sidebar-tab == 0: library := LibraryTab {}
+
+        if Navigation.sidebar-tab == 1: PlaylistTab {
+            focus-keys => { root.focus-keys(); }
+        }
+
+        if Navigation.sidebar-tab == 2: ReflowTab {
+            current <=> root.reflow-current;
+            cursor <=> root.reflow-cursor;
+            focus-keys => { root.focus-keys(); }
+        }
+    }
+}

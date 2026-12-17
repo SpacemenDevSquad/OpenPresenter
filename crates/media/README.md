@@ -1,0 +1,31 @@
+# Media
+
+Turns the pictures, videos and sounds people add into what OpenPresenter stores: pictures become small WebP files, and videos become H.264 MP4. It also lists cameras and sound devices, and runs the operator's previews. Besides the output engine, it is the only part that uses GStreamer.
+
+| File | What it does |
+|---|---|
+| [`src/lib.rs`](src/lib.rs) | The start of the crate: what is stored and how, and what other crates can use. |
+| [`src/gstreamer_setup.rs`](src/gstreamer_setup.rs) | Starts GStreamer with the plugins that come with the installed app. |
+| [`src/error.rs`](src/error.rs) | What can go wrong, in words the user can read. |
+| [`src/pictures/import.rs`](src/pictures/import.rs) | Adds a picture: turns it the right way up, shrinks it to fit 4K, and stores it as WebP. |
+| [`src/pictures/gif.rs`](src/pictures/gif.rs) | Keeps animated GIFs moving, without their extra data. |
+| [`src/pictures/svg.rs`](src/pictures/svg.rs) | Rewrites SVG drawings so they look the same on every computer. |
+| [`src/pictures/heic.rs`](src/pictures/heic.rs) | Reads iPhone photos (HEIC) with the computer's own decoder. This works on macOS only for now. |
+| [`src/video/mod.rs`](src/video/mod.rs) | How videos are stored, and the list of the files below. |
+| [`src/video/add.rs`](src/video/add.rs) | Adds a video or sound: names it by its contents and copies it into the media folder. |
+| [`src/video/probe.rs`](src/video/probe.rs) | Finds out what is in a video or sound file: its size, length and formats. |
+| [`src/video/convert.rs`](src/video/convert.rs) | Converts a video or sound that can't be stored as it is. |
+| [`src/video/pipelines.rs`](src/video/pipelines.rs) | The GStreamer steps that rewrite or convert a file, and their progress. |
+| [`src/video/encoders.rs`](src/video/encoders.rs) | The video and sound encoders to try on each system, best first. |
+| [`src/video/max_resolution.rs`](src/video/max_resolution.rs) | The largest a stored video can be, and the size it shrinks to. |
+| [`src/video/media_folder.rs`](src/video/media_folder.rs) | Deletes files in the media folder that nothing needs any more. |
+| [`src/video/preview/mod.rs`](src/video/preview/mod.rs) | Plays a video in the operator's Playback window. |
+| [`src/video/preview/poster.rs`](src/video/preview/poster.rs) | Takes one picture from a video, to show where it isn't playing. |
+| [`src/audio/devices.rs`](src/audio/devices.rs) | Lists the sound outputs, and opens the one chosen. |
+| [`src/live_input/devices.rs`](src/live_input/devices.rs) | Lists the cameras and sound inputs. |
+| [`src/live_input/preview/mod.rs`](src/live_input/preview/mod.rs) | The editor's small preview of a camera, display or sound input. |
+| [`src/live_input/preview/pipelines.rs`](src/live_input/preview/pipelines.rs) | The GStreamer steps of that preview, kept small to save power. |
+| [`src/live_input/preview/screen_source.rs`](src/live_input/preview/screen_source.rs) | Captures a display, in each system's own way. |
+| [`src/live_input/preview/error.rs`](src/live_input/preview/error.rs) | Why a preview can't start. |
+| `mod.rs` in other folders | Only lists the files in its folder. |
+| [`tests/unit/`](tests/unit/) | The tests, laid out in the same folders as `src/`. `support.rs` holds what several of them share. |

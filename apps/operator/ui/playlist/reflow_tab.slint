@@ -1,0 +1,95 @@
+// The sidebar's Reflow tab: every slide's text, to fix words without
+// changing how anything looks (ADR-0006).
+
+import { ListView } from "std-widgets.slint";
+import { ThemeButton } from "../controls/buttons.slint";
+import { GradientSlider } from "../controls/slider.slint";
+import { Show } from "../show/show.slint";
+import { Sizes } from "../theme/sizes.slint";
+import { Theme } from "../theme/theme.slint";
+import { AppActions } from "../window/actions.slint";
+import { Reflow } from "reflow.slint";
+import { ReflowField } from "reflow_field.slint";
+
+export component ReflowTab inherits VerticalLayout {
+    // The field typed in last, and where its cursor is.
+    in-out property <int> current: -1;
+    in-out property <int> cursor;
+    // The live keys (arrows, space…) should work again.
+    callback focus-keys();
+    if Reflow.rows.length == 0: Text {
+        vertical-stretch: 1;
+        text: "No slides yet.";
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        color: Theme.muted-text;
+    }
+    if Reflow.rows.length > 0: ListView {
+        vertical-stretch: 1;
+        for row[index] in Reflow.rows: ReflowField {
+            entry: row;
+            index: index;
+            focus-row: Reflow.focus-row;
+            focus-offset: Reflow.focus-offset;
+            focus-serial: Reflow.focus-serial;
+            edited(text) => { Reflow.edited(index, text); }
+            focused => {
+                root.current = index;
+                Reflow.focused(index);
+            }
+            cursor-moved(at) => {
+                root.current = index;
+                root.cursor = at;
+            }
+            split(at) => { Reflow.insert-break(index, at); }
+            merge => { Reflow.delete-break(index); }
+            // Only this slide is selected, so the menu is about it.
+            menu-opening => { Reflow.focused(index); }
+            slide-action(action, slide) => { Show.slide-action(action, slide); root.focus-keys(); }
+            undo => { AppActions.undo(); }
+            redo => { AppActions.redo(); }
+            focus-done => { Reflow.focus-row = -1; }
+        }
+    }
+    VerticalLayout {
+        padding-top: 8px;
+        spacing: 8px;
+        // How large the words are, here only.
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            spacing: 8px;
+            Text {
+                text: "A";
+                color: Theme.muted-text;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+            GradientSlider {
+                minimum: 12;
+                maximum: 48;
+                name: "Text size";
+                value: Sizes.reflow-text / 1px;
+                changed(value) => { Sizes.reflow-text = Math.round(value) * 1px; }
+                released => { Sizes.changed(); }
+            }
+            Text {
+                text: "A";
+                color: Theme.muted-text;
+                font-size: 20px;
+                vertical-alignment: center;
+            }
+        }
+        ThemeButton {
+            text: "Insert Slide Break";
+            enabled: root.current >= 0;
+            clicked => { Reflow.insert-break(root.current, root.cursor); }
+        }
+        // The break before the slide being typed in.
+        ThemeButton {
+            text: "Delete Slide Break";
+            enabled: root.current >= 0 && Reflow.rows[root.current].joins;
+            clicked => { Reflow.delete-break(root.current); }
+        }
+    }
+}

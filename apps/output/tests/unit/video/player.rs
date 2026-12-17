@@ -1,0 +1,150 @@
+use crate::video::player::trim::Trim;
+use crate::video::player::{PlaySettings, Player};
+use gstreamer as gst;
+use std::sync::mpsc;
+
+/// Real videos are big and often private: set
+/// `OPENPRESENTER_VIDEO_SAMPLES` to a folder of them to play each until
+/// its first pictures arrive. Skipped when the variable isn't set (as
+/// in CI). The sound starts for a moment.
+#[test]
+fn real_videos_play_when_available() {
+    let Some(folder) = std::env::var_os("OPENPRESENTER_VIDEO_SAMPLES") else {
+        return;
+    };
+    let mut played = 0;
+    for entry in std::fs::read_dir(folder)
+        .expect("the folder exists")
+        .flatten()
+    {
+        let path = std::fs::canonicalize(entry.path()).expect("a real file");
+        // The whole video, a trimmed part (ADR-0011), and a skip from
+        // 0.5 s to 1.5 s (ADR-0011).
+        for trim in [
+            Trim::default(),
+            Trim {
+                parts: vec![(1000, Some(2000))],
+            },
+            Trim {
+                parts: vec![(0, Some(500)), (1500, Some(2500))],
+            },
+        ] {
+            let (wake, woken) = mpsc::channel();
+            let started = std::time::Instant::now();
+            let player = Player::start(
+                &path,
+                PlaySettings {
+                    looping: false,
+                    trim: trim.clone(),
+                    volume: 1.0,
+                    from_ms: None,
+                    audio_sink: None,
+                    size: None,
+                    sound_only: false,
+                },
+                move || {
+                    let _ = wake.send(());
+                },
+                || {},
+                || {},
+            )
+            .expect("starts");
+            let mut sizes = Vec::new();
+            let mut times = Vec::new();
+            // The first pictures; with a skip, until after it.
+            let wanted_ms = if trim.parts.len() > 1 { 1700 } else { 0 };
+            while sizes.len() < 2 || times.last().is_some_and(|&ms| ms < wanted_ms) {
+                woken
+                    .recv_timeout(std::time::Duration::from_secs(10))
+                    .expect("a picture arrives");
+                if let Some(frame) = player.take_frame() {
+                    if let Some(time) = frame.sample.buffer().and_then(|buffer| buffer.pts()) {
+                        times.push(time.mseconds());
+                    }
+                    frame.with_pixels(|width, height, stride, pixels| {
+                        assert!(stride >= width * 4);
+                        assert!(pixels.len() >= (stride * (height - 1) + width * 4) as usize);
+                        sizes.push((width, height));
+                    });
+                }
+            }
+            for &ms in &times {
+                let inside = trim.parts.iter().any(|&(start, end)| {
+                    ms + 100 >= start && end.is_none_or(|end| ms <= end + 100)
+                });
+                assert!(
+                    inside,
+                    "{}: a picture at {ms} ms, outside {trim:?}",
+                    path.display()
+                );
+            }
+            eprintln!(
+                "{} ({trim:?}): {}x{}, first pictures after {:.2} s",
+                path.display(),
+                sizes[0].0,
+                sizes[0].1,
+                started.elapsed().as_secs_f32()
+            );
+            drop(player);
+        }
+        // Carrying on from 1.5 s into a silent sink, as when the sound
+        // device is unplugged (ADR-0012).
+        let (wake, woken) = mpsc::channel();
+        let silent = gst::ElementFactory::make("fakesink")
+            .property("sync", true)
+            .build()
+            .expect("fakesink");
+        let player = Player::start(
+            &path,
+            PlaySettings {
+                looping: false,
+                trim: Trim::default(),
+                volume: 1.0,
+                from_ms: Some(1500),
+                audio_sink: Some(silent),
+                // Shown small: made small (ADR-0011).
+                size: Some((320, 180)),
+                sound_only: false,
+            },
+            move || {
+                let _ = wake.send(());
+            },
+            || {},
+            || {},
+        )
+        .expect("starts");
+        let first = loop {
+            woken
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("a picture arrives");
+            if let Some(time) = player
+                .take_frame()
+                .and_then(|frame| frame.sample.buffer().and_then(|buffer| buffer.pts()))
+            {
+                break time.mseconds();
+            }
+        };
+        assert!(
+            first + 100 >= 1500,
+            "{}: started at {first} ms",
+            path.display()
+        );
+        let mut small = None;
+        while small.is_none() {
+            woken
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("a picture arrives");
+            if let Some(frame) = player.take_frame() {
+                frame.with_pixels(|width, height, _, _| small = Some((width, height)));
+            }
+        }
+        assert_eq!(
+            small,
+            Some((320, 180)),
+            "pictures are made at the size asked"
+        );
+        drop(player);
+        played += 1;
+    }
+    assert!(played > 0, "no videos in the folder");
+}

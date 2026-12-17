@@ -24,6 +24,7 @@ Short notes on why OpenPresenter is the way it is: what we chose, what we passed
 | [0018](0018-updates.md) | Updates, signed by the developer |
 | [0019](0019-file-types-and-opening.md) | File icons, and opening files from the system |
 | [0020](0020-operator-look.md) | The operator window's look |
+| [0021](0021-code-layout.md) | How the code is laid out, and a README for each part |
 
 ## Writing one
 

@@ -1,0 +1,42 @@
+import { ItemData } from "slides.slint";
+
+// The Show tab's slides: which are live or selected, and what is done to
+// them.
+export global Show {
+    in property <[ItemData]> items;
+    in property <int> live-slide: -1;
+    // The slide the pointer last passed over (ADR-0006): where
+    // a dropped file lands. -1 until one is.
+    in-out property <int> pointed-slide: -1;
+    // Files from another app hover over the window: the pointed slide is
+    // highlighted as where they would go.
+    in property <bool> files-hovering;
+    // Scrolls the grid to item `scroll-item` whenever `scroll-serial`
+    // changes; with `scroll-position` (a slide of that item, or -1), far
+    // enough that the slide's row is in view as well.
+    in property <int> scroll-item: -1;
+    in property <int> scroll-position: -1;
+    in property <int> scroll-serial;
+    // A library deck opened for viewing (empty: the presentation is shown).
+    in property <string> viewing-deck;
+    // How many slides are selected in the grid.
+    in property <int> selected-slide-count;
+    // A slide in the grid was clicked: its number, Shift, ⌘ (Ctrl).
+    callback slide-clicked(int, bool, bool);
+    // ⌘X, ⌘C, ⌘V, ⌘D and Delete, on the selected slides.
+    callback cut();
+    callback copy();
+    callback paste();
+    callback duplicate();
+    callback delete();
+    callback select-all();
+    callback next();
+    callback previous();
+    callback close-deck-view();
+    callback add-viewed-deck();
+    // A slide's right-click menu in the grid (see SlideMenu).
+    callback slide-action(int, int);
+    // A slide was dragged in the grid: its number, and the deck and the
+    // slot in it (0 = before its first slide) it was dropped into.
+    callback move-slides(int, int, int);
+}

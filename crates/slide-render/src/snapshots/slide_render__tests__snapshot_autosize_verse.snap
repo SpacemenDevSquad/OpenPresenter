@@ -1,7 +1,0 @@
----
-source: crates/slide-render/src/lib.rs
-assertion_line: 2286
-expression: "encode_png(&render(\"Amazing grace, how sweet the sound\\nThat saved a wretch like me\\n\\\n                 I once was lost, but now am found\\nWas blind, but now I see\"))"
-extension: png
-snapshot_kind: binary
----

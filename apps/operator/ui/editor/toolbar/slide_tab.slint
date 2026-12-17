@@ -1,0 +1,126 @@
+// The toolbar's Slide tab: adding elements, and changing the selected ones.
+// Only the sections that fit what is selected show.
+
+import { ScrollView } from "std-widgets.slint";
+import { ThemeButton } from "../../controls/buttons.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { AddElementButton } from "add_element.slint";
+import { BackgroundSection, OutlineSection } from "appearance.slint";
+import { CropSection, LayerSection, RotationSection, SizeSection } from "arrange.slint";
+import { DesignSection } from "design.slint";
+import { ElementList } from "element_list.slint";
+import { LiveAudioSection, LiveInputSection, LiveScreenSection, LiveVideoSection } from "live_input.slint";
+import { MediaSection } from "media.slint";
+import { ImportConfigSection, ScreenConfigSection } from "overlay_config.slint";
+import { Divider } from "sections.slint";
+import { SlideLabelSection } from "slide_label.slint";
+import { FontSection, LayoutSection } from "text.slint";
+
+export component SlideTab inherits ScrollView {
+    // On the Overlays tab: no Deck tab or slide label (ADR-0010).
+    in property <bool> overlays-mode;
+    // The editor's keys should work again.
+    callback focus-keys();
+    // Never wider than the toolbar: no sideways scrolling.
+    content-width: self.visible-width;
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        alignment: start;
+
+        // ----- the prop's or theme's name and shape (Overlays tab) -----
+        if root.overlays-mode && Editor.current-design >= 0: DesignSection {}
+        // ----- this slide's section label -----
+        if Editor.current-slide >= 0 && !root.overlays-mode: SlideLabelSection {}
+        if Editor.current-slide < 0: Rectangle { height: 16px; }
+
+        if Editor.current-slide >= 0: ElementList {
+            focus-keys => { root.focus-keys(); }
+        }
+        if Editor.current-slide >= 0: Rectangle { height: 8px; }
+
+        add-menu := AddElementButton {
+            height: 34px;
+        }
+
+        if Editor.selected-kind < 0: VerticalLayout {
+            padding-top: 16px;
+            Text {
+                text: "Click an element to select it and change it here. ⌘-click (Ctrl-click) or drag a box around elements to select several. Drag to move, drag the handles to resize, double-click a text box to type in it.";
+                color: Theme.muted-text;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+
+        if Editor.selected-count > 1 || Editor.mixed-note != "": VerticalLayout {
+            padding-top: 14px;
+            spacing: 6px;
+            if Editor.selected-count > 1: Text {
+                text: Editor.selected-count + " elements selected. Changes apply to all of them.";
+                color: Theme.text;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            if Editor.mixed-note != "": Text {
+                text: Editor.mixed-note;
+                color: Theme.muted-text;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+
+        // ----- layer -----
+        if Editor.selected-kind >= 0: LayerSection {}
+
+        // ----- rotation (ADR-0005) -----
+        if Editor.rotation-shown: RotationSection {}
+
+        // ----- a screen's element (ADR-0010) -----
+        if Editor.screen-config-shown: ScreenConfigSection {}
+        // ----- a theme's import box (ADR-0010) -----
+        if Editor.import-config-shown: ImportConfigSection {}
+        // ----- font (text boxes) -----
+        if Editor.selected-kind == 0: FontSection {}
+
+        // ----- layout (text boxes) -----
+        if Editor.selected-kind == 0: LayoutSection {}
+
+        // ----- video (ADR-0011) -----
+        if Editor.video-shown: MediaSection {}
+
+        // ----- live input (ADR-0013) -----
+        // On a screen, Input is in the screen's CONFIG.
+        if Editor.live-shown && !Editor.screen-config-shown: LiveInputSection {}
+        if Editor.live-shown && Editor.live-kind == 1: LiveVideoSection {}
+        if Editor.live-shown && Editor.live-kind == 2: LiveAudioSection {}
+        if Editor.live-shown && Editor.live-kind == 3: LiveScreenSection {}
+
+        // ----- size (pictures and shapes) -----
+        if Editor.size-shown: SizeSection {}
+
+        // ----- crop (pictures, videos, live pictures; ADR-0006) -----
+        if Editor.crop-shown: CropSection {}
+
+        // ----- background (every element) -----
+        if Editor.selected-kind >= 0: BackgroundSection {}
+
+        // ----- outline (every element) -----
+        if Editor.selected-kind >= 0: OutlineSection {}
+
+        if Editor.selected-kind >= 0: VerticalLayout {
+            Divider { }
+            VerticalLayout {
+                padding-top: 16px;
+                padding-bottom: 16px;
+                ThemeButton {
+                    text: Editor.selected-count > 1 ? "Delete " + Editor.selected-count + " elements"
+                        : "Delete " + Editor.selected-name;
+                    danger: true;
+                    clicked => { Editor.delete-selection(); }
+                }
+            }
+        }
+    }
+}

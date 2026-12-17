@@ -1,0 +1,100 @@
+// Colors, the font and the panels of the operator window (ADR-0020).
+//
+// "Aurora": a still, dark haze from blue to violet, with see-through panels
+// over it that look like tinted glass. Nothing is blurred, so it costs an
+// old computer no more than plain colors. Blue is for what is on; violet
+// marks selected slides and elements. Red is kept for "live" and for
+// warnings.
+
+export global Theme {
+    // Settings → UI Theme: 0 Violet, 1 Dark (grays, no haze), 2 Orange.
+    in-out property <int> choice;
+    // It was chosen: to be kept.
+    callback changed();
+    // The window's own color, under the backdrop.
+    out property <color> window: root.choice == 1 ? #131315 : root.choice == 2 ? #0D0704 : #0A0A1E;
+    // The window behind the panels (see `Backdrop`).
+    out property <brush> backdrop: root.choice == 1 ? #131315
+        : root.choice == 2 ? @linear-gradient(135deg, #1C0D04 0%, #0C0705 28%, #100805 50%, #351604 76%, #702E06 100%)
+        : @linear-gradient(135deg, #0A1230 0%, #080A1C 28%, #0B0820 50%, #1A0B40 76%, #34127A 100%);
+    // Panels, and the light along their edges (brightest at the top).
+    out property <brush> glass: root.choice == 1 ? #FFFFFF0B
+        : root.choice == 2 ? @linear-gradient(180deg, #3A20107A 0%, #24120866 100%)
+        : @linear-gradient(180deg, #1E22467A 0%, #16163666 100%);
+    out property <brush> glass-edge: root.choice == 1 ? @linear-gradient(180deg, #FFFFFF4D 0%, #FFFFFF26 14%, #FFFFFF1C 100%)
+        : root.choice == 2 ? @linear-gradient(180deg, #FFB98080 0%, #E0935838 14%, #E093582A 100%)
+        : @linear-gradient(180deg, #8FB0EC80 0%, #6F90CC38 14%, #6F90CC2A 100%);
+    // Solid, for what lies over other things: dialogs, and menus and
+    // buttons over a canvas.
+    out property <color> surface: root.choice == 1 ? #1D1D20 : root.choice == 2 ? #1E110A : #12132B;
+    out property <color> popup: root.choice == 1 ? #2A2A2E : root.choice == 2 ? #2E1B10 : #1E1F40;
+    // Buttons and boxes on a panel.
+    out property <color> control: root.choice == 1 ? #FFFFFF14 : root.choice == 2 ? #FFB98017 : #8FB0FF17;
+    // Something the pointer is over.
+    out property <color> hover: root.choice == 1 ? #FFFFFF26 : root.choice == 2 ? #FFB9802B : #8FB0FF2B;
+    // The chosen row or choice.
+    out property <color> selected: root.choice == 1 ? #FFFFFF40 : root.choice == 2 ? #F0BE965E : #A6BEE85E;
+    out property <color> text: #F2F2F7;
+    out property <color> muted-text: root.choice == 1 ? #A3A3A9 : root.choice == 2 ? #BBA99C : #A0A7B8;
+    out property <color> line: #FFFFFF1A;
+    out property <color> accent: root.choice == 1 ? #7C7C86 : root.choice == 2 ? #E0700F : #3B6BFF;
+    out property <color> accent-hover: root.choice == 1 ? #94949E : root.choice == 2 ? #F2862A : #5480FF;
+    // A faint version, for something switched on.
+    out property <color> accent-soft: root.choice == 1 ? #FFFFFF30
+        : root.choice == 2 ? #E0700F4D
+        : #3B6BFF40;
+    // The outline of selected slides and elements, and where something is
+    // dropped.
+    out property <color> outline: root.choice == 1 ? #D6D6DC : root.choice == 2 ? #FF9436 : #8B5CF6;
+    // The fill of what is on, under white words: a running macro, a prop.
+    out property <color> highlight: root.choice == 1 ? #6C6C76 : root.choice == 2 ? #D4620A : #8B5CF6;
+    // The theme's two main colors (the logo's, in the first), for the
+    // chosen screen's icon.
+    out property <brush> logo: root.choice == 1 ? @linear-gradient(135deg, #9A9AA4 0%, #E4E4EA 70%)
+        : root.choice == 2 ? @linear-gradient(135deg, #FFB347 0%, #F05A0A 70%)
+        : @linear-gradient(135deg, #3B6BFF 0%, #8B5CF6 70%);
+    // The same across a main button, a slider or a ticked box.
+    out property <brush> main: root.choice == 1 ? @linear-gradient(90deg, #5C5C66 0%, #82828C 100%)
+        : root.choice == 2 ? @linear-gradient(90deg, #E0790F 0%, #C4400A 100%)
+        : @linear-gradient(90deg, #3B6BFF 0%, #8B5CF6 100%);
+    out property <brush> main-hover: root.choice == 1 ? @linear-gradient(90deg, #6E6E78 0%, #94949E 100%)
+        : root.choice == 2 ? @linear-gradient(90deg, #F08C24 0%, #DA5216 100%)
+        : @linear-gradient(90deg, #5480FF 0%, #9D74F8 100%);
+    out property <brush> main-pressed: root.choice == 1 ? @linear-gradient(90deg, #4E4E58 0%, #70707A 100%)
+        : root.choice == 2 ? @linear-gradient(90deg, #C4670A 0%, #A83406 100%)
+        : @linear-gradient(90deg, #2F59DB 0%, #7448D8 100%);
+    // Something is fine and working (the output showing on a display).
+    out property <color> ok: #22C55E;
+    out property <color> live: #E5484D;
+    // The same font on every system; it comes with the app (ADR-0002).
+    out property <string> font: "Inter";
+    out property <length> font-size: 13px;
+    // The corners of controls and of panels, and the gaps between panels.
+    out property <length> radius: 8px;
+    out property <length> panel-radius: 12px;
+    out property <length> gap: 8px;
+    // How long a color takes to change under the pointer.
+    out property <duration> fade: 350ms;
+}
+
+// The haze behind everything in a window. Not the window's own background,
+// which must stay a plain color: only then does Slint also clear the mask
+// that lines are drawn with (femtovg's stencil). Without that, icons and
+// outlines flash while the window is resized.
+export component Backdrop inherits Rectangle {
+    x: 0;
+    y: 0;
+    width: 100%;
+    height: 100%;
+    background: Theme.backdrop;
+}
+
+// A part of the window: see-through glass. It never clips what is in it to
+// its round corners: that would draw the whole panel twice (Slint makes a
+// picture of it first), so keep things out of the corners instead.
+export component Panel inherits Rectangle {
+    background: Theme.glass;
+    border-radius: Theme.panel-radius;
+    border-width: 1px;
+    border-color: Theme.glass-edge;
+}

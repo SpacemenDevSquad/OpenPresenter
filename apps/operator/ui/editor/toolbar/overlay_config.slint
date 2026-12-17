@@ -1,0 +1,82 @@
+// CONFIG, on the Overlays tab: what only screens and themes have (ADR-0010).
+
+import { CheckBox } from "../../controls/check_box.slint";
+import { DropDown } from "../../controls/drop_down.slint";
+import { LabelField, NumberField } from "../../controls/fields.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+
+// A screen's element: its class, and which slide's text it shows.
+export component ScreenConfigSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "CONFIG";
+        if Editor.live-shown: FieldRow {
+            label: "Input";
+            DropDown {
+                model: ["None", "Video", "Audio", "Display Capture"];
+                current-index <=> Editor.live-kind;
+                selected => { Editor.set-live-kind(self.current-index); }
+            }
+        }
+        if Editor.text-source-shown: FieldRow {
+            label: "Content";
+            DropDown {
+                model: ["Standard text", "Current slide", "Previous slide", "Next slide"];
+                current-index <=> Editor.text-source;
+                selected => { Editor.set-text-source(self.current-index); }
+            }
+        }
+        if Editor.text-source-shown && Editor.text-source > 0: Text {
+            text: "Shows all the text of that slide (from every text box), in this box's style. It can't be typed into.";
+            color: Theme.muted-text;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+        FieldRow {
+            label: "Class";
+            LabelField {
+                text <=> Editor.element-class;
+                // Applied on Enter or when the field is left.
+                accepted(text) => { Editor.set-element-class(text); }
+                left(text) => { Editor.set-element-class(text); }
+            }
+        }
+        Text {
+            text: "A name for macros to find this element by.";
+            color: Theme.muted-text;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// A theme's text box: whether imported text goes in, and how much.
+export component ImportConfigSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "CONFIG";
+        CheckBox {
+            text: "Receive text input from import";
+            checked <=> Editor.import-box;
+            toggled => { Editor.set-import-box(self.checked); }
+        }
+        if Editor.import-box: FieldRow {
+            label: "Lines";
+            NumberField {
+                text <=> Editor.import-lines-text;
+                apply(text) => { Editor.set-import-lines-text(text); }
+                step(step) => { Editor.step-import-lines(step); }
+            }
+        }
+        Text {
+            text: Editor.import-box
+                ? "Imported songs fill this box, this many lines per slide, in its style. Only one box of a theme can receive the text."
+                : "Imported songs can fill one text box of this theme, in its style.";
+            color: Theme.muted-text;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+    }
+}

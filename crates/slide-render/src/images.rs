@@ -6,7 +6,8 @@
 //! database, or a file's own pictures). Decoded pictures are kept, so a
 //! picture used on many slides is decoded once.
 
-use crate::{Placement, rounded_rectangle};
+use crate::Placement;
+use crate::shapes::paths::rounded_rectangle;
 use model::{Crop, Frame, ImageBox, ImageId, ImageKind, MediaId, StoredImage};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -304,3 +305,7 @@ fn drawn_svg(
     )
     .map(std::borrow::Cow::Owned)
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/images.rs"]
+mod tests;

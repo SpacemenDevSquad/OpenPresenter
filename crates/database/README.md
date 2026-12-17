@@ -1,0 +1,23 @@
+# Database
+
+The one local SQLite file, `openpresenter.db`, that keeps the library of presentations, its pictures, videos and sounds, the themes, props and screens, the macros, the displays and the settings. Both programs open it, but each table has only one program that writes it. It never draws anything, and it is storage only: the two programs talk to each other through `protocol`, not through here.
+
+| File | What it does |
+|---|---|
+| [`src/lib.rs`](src/lib.rs) | The start of the crate: what the database is for, its tables, the `Database` type and what other crates can use. |
+| [`src/connection.rs`](src/connection.rs) | Opens the library, or makes a new one. Also makes several changes as one step, so a failure half way saves nothing. |
+| [`src/schema.rs`](src/schema.rs) | Creates the tables, and checks which version they are. A library from a newer OpenPresenter is refused. |
+| [`src/prerelease.rs`](src/prerelease.rs) | Moves a library from before version 1 aside, so a new one can start. |
+| [`src/paths.rs`](src/paths.rs) | Where the library and the media folder are on each system. |
+| [`src/settings.rs`](src/settings.rs) | Reads and saves settings by name. |
+| [`src/displays.rs`](src/displays.rs) | Remembers how each display is set up, and which screen it uses. |
+| [`src/designs.rs`](src/designs.rs) | Keeps the themes, props and screens, in order. |
+| [`src/macros.rs`](src/macros.rs) | Keeps the macros, in order, with their symbols, hotkeys and blocks. |
+| [`src/library/categories.rs`](src/library/categories.rs) | Lists, adds, renames and deletes categories. Deleting one keeps its presentations. |
+| [`src/library/decks.rs`](src/library/decks.rs) | Adds, reads, saves, renames, copies and deletes presentations, and decides what happens when a title is already taken. |
+| [`src/library/search.rs`](src/library/search.rs) | Searches titles and lyrics, and collects the whole library to export it. |
+| [`src/media/pictures.rs`](src/media/pictures.rs) | Stores each picture once, tracks which ones are used, and removes the rest. |
+| [`src/media/files.rs`](src/media/files.rs) | Keeps a record of each video and sound, and of its poster picture. The files themselves are in the media folder. |
+| [`src/error.rs`](src/error.rs) | What can go wrong, in words the user can read. |
+| `mod.rs` in other folders | Only lists the files in its folder. |
+| [`tests/unit/`](tests/unit/) | The tests, laid out in the same folders as `src/`. `support.rs` holds what several of them share. |

@@ -1,0 +1,211 @@
+// The sidebar's Playlist tab: every deck and divider, in order. A click
+// scrolls the grid to it (the live slide doesn't change); + adds a deck or a
+// divider after the selected one.
+
+import { ListView } from "std-widgets.slint";
+import { IconButton } from "../controls/buttons.slint";
+import { Theme } from "../theme/theme.slint";
+import { Playlist } from "playlist.slint";
+import { RenameField } from "rename_field.slint";
+
+export component PlaylistTab inherits VerticalLayout {
+    // The live keys (arrows, space…) should work again.
+    callback focus-keys();
+    spacing: 10px;
+    HorizontalLayout {
+        // What is open, as a heading over the list.
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding-left: 8px;
+            padding-top: 6px;
+            padding-bottom: 2px;
+            spacing: 2px;
+            Text {
+                text: Playlist.name;
+                color: Theme.text;
+                font-size: 18px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: Playlist.summary;
+                color: Theme.muted-text;
+                font-size: 12px;
+                overflow: elide;
+            }
+        }
+        // New deck or divider, after the selected entry.
+        add-menu := ContextMenuArea {
+            width: 26px;
+            height: 26px;
+            Menu {
+                MenuItem {
+                    title: "New Deck";
+                    activated => { Playlist.new-deck(); }
+                }
+                MenuItem {
+                    title: "New Divider";
+                    activated => { Playlist.new-divider(); }
+                }
+            }
+            IconButton {
+                icon: "+";
+                clicked => { add-menu.show({ x: 0px, y: self.height + 2px }); }
+            }
+        }
+    }
+    if Playlist.entries.length == 0: Text {
+        text: "The playlist is empty. Use + to add a deck or a divider, or add decks from the Library.";
+        color: Theme.muted-text;
+        font-size: 12px;
+        wrap: word-wrap;
+    }
+    // A little wider than what is above it, and down to the edge.
+    Rectangle {
+        vertical-stretch: 1;
+        playlist-list := ListView {
+            x: -4px;
+            width: parent.width + 8px;
+            height: parent.height + 8px;
+            // Every entry is this tall, so a drop slot can be worked
+            // out from the mouse position.
+            property <length> row-height: 34px;
+            // While dragging: the entry and the slot it would go to.
+            property <int> dragging: -1;
+            property <int> drop-slot: -1;
+            for entry[index] in Playlist.entries: playlist-row := ContextMenuArea {
+                height: playlist-list.row-height;
+                Menu {
+                    MenuItem {
+                        title: "Rename";
+                        activated => { Playlist.renaming = index; }
+                    }
+                    if entry.divider: MenuItem {
+                        title: "Change Color…";
+                        activated => {
+                            Playlist.pick-divider-color(index, playlist-row.absolute-position.x,
+                                playlist-row.absolute-position.y + playlist-row.height + 4px);
+                        }
+                    }
+                    if !entry.divider: MenuItem {
+                        title: "Duplicate";
+                        activated => { Playlist.duplicate(index); root.focus-keys(); }
+                    }
+                    if !entry.divider: MenuItem {
+                        title: "Add to Library…";
+                        activated => { Playlist.add-item-to-library(index); }
+                    }
+                    MenuSeparator {}
+                    MenuItem {
+                        title: "Delete";
+                        activated => { Playlist.remove-item(index); }
+                    }
+                }
+                if entry.divider: Rectangle {
+                    y: 2px;
+                    height: parent.height - 4px;
+                    border-radius: Theme.radius;
+                    background: Playlist.renaming == index ? entry.color.darker(1.2) : entry.color;
+                    border-width: index == Playlist.selected ? 2px : 0px;
+                    border-color: white;
+                    opacity: playlist-list.dragging == index ? 0.5 : 1;
+                    if Playlist.renaming != index: Text {
+                        x: 12px;
+                        width: parent.width - 24px;
+                        text: entry.title;
+                        color: white;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+                if !entry.divider: Rectangle {
+                    y: 1px;
+                    height: parent.height - 2px;
+                    border-radius: Theme.radius;
+                    background: Playlist.renaming == index ? #00000080
+                        : index == Playlist.selected ? Theme.selected
+                        : entry-touch.has-hover ? Theme.hover : transparent;
+                    animate background { duration: Theme.fade; easing: ease-out; }
+                    opacity: playlist-list.dragging == index ? 0.5 : 1;
+                    if Playlist.renaming != index: HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: entry.title;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: entry.details;
+                            color: Theme.muted-text;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                // Where a dragged entry would land.
+                if playlist-list.dragging >= 0 && (playlist-list.drop-slot == index
+                        || (playlist-list.drop-slot == Playlist.entries.length && index == Playlist.entries.length - 1)): Rectangle {
+                    y: playlist-list.drop-slot == index ? -1px : parent.height - 1px;
+                    height: 2px;
+                    background: Theme.outline;
+                }
+                entry-touch := TouchArea {
+                    enabled: Playlist.renaming != index;
+                    pointer-event(event) => {
+                        if (event.button != PointerEventButton.left) {
+                            return;
+                        }
+                        if (event.kind == PointerEventKind.up) {
+                            if (playlist-list.dragging >= 0) {
+                                if (playlist-list.drop-slot >= 0) {
+                                    Playlist.move(playlist-list.dragging, playlist-list.drop-slot);
+                                    root.focus-keys();
+                                }
+                                playlist-list.dragging = -1;
+                                playlist-list.drop-slot = -1;
+                            } else if (self.has-hover) {
+                                Playlist.clicked(index);
+                                root.focus-keys();
+                            }
+                        }
+                    }
+                    // A drag starts once the mouse has moved a little.
+                    moved => {
+                        if (!self.pressed) {
+                            return;
+                        }
+                        if (playlist-list.dragging < 0 && Math.abs(self.mouse-y - self.pressed-y) > 6px) {
+                            playlist-list.dragging = index;
+                        }
+                        if (playlist-list.dragging >= 0) {
+                            playlist-list.drop-slot = Math.max(0, Math.min(Playlist.entries.length,
+                                Math.round((index * playlist-list.row-height + self.mouse-y) / playlist-list.row-height)));
+                        }
+                    }
+                }
+                // Renaming in place: Enter saves, Esc cancels, clicking
+                // elsewhere saves.
+                if Playlist.renaming == index: RenameField {
+                    x: 12px;
+                    width: parent.width - 24px;
+                    name: entry.title;
+                    weight: entry.divider ? 600 : 400;
+                    canceled => { Playlist.renaming = -1; }
+                    done(text) => {
+                        // Also told when the field goes away.
+                        if (Playlist.renaming == index) {
+                            Playlist.renaming = -1;
+                            Playlist.rename(index, text);
+                            root.focus-keys();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,497 @@
+# Operator app
+
+The window people work in: it builds presentations and playlists, edits slides and runs the show.
+
+## Files in `src/`
+
+| File | What it does |
+|---|---|
+| [`src/main.rs`](src/main.rs) | Starts the program: reads the options, starts the logs and opens the window. |
+| [`src/startup.rs`](src/startup.rs) | Starts everything in order, shows the window until it closes, and ends. |
+| [`src/cli.rs`](src/cli.rs) | Reads the command-line options and the files to open. |
+| [`src/connection.rs`](src/connection.rs) | Keeps the link to the output engine up, on a thread of its own, and starts the engine if it isn't running. |
+| [`src/previews.rs`](src/previews.rs) | Draws the small pictures of slides on a background thread. |
+| [`src/hotkeys.rs`](src/hotkeys.rs) | Registers the keys that run macros, even while another app is in front. |
+| [`src/credits.rs`](src/credits.rs) | Lists the projects and fonts shown in Settings → Credits, with their licenses. |
+
+## `src/callbacks/`
+
+Connects the window to the controller: each file takes the clicks and typing of one part of the window and calls the controller function that does the work.
+
+| File | What it does |
+|---|---|
+| [`src/callbacks/mod.rs`](src/callbacks/mod.rs) | Connects all the groups below, and holds what they share. |
+| [`src/callbacks/window.rs`](src/callbacks/window.rs) | Undo, the Edit and Window menus, links and quitting. |
+| [`src/callbacks/files.rs`](src/callbacks/files.rs) | The File menu. |
+| [`src/callbacks/show.rs`](src/callbacks/show.rs) | The slide grid and the picture of the output beside it. |
+| [`src/callbacks/playlist.rs`](src/callbacks/playlist.rs) | The sidebar's Playlist and Reflow tabs. |
+| [`src/callbacks/library.rs`](src/callbacks/library.rs) | The sidebar's Library tab, and Settings → Library. |
+| [`src/callbacks/editor.rs`](src/callbacks/editor.rs) | The slide editor on the Edit and Overlays tabs. |
+| [`src/callbacks/overlays.rs`](src/callbacks/overlays.rs) | The props in the quick menu. |
+| [`src/callbacks/macros.rs`](src/callbacks/macros.rs) | The Macros tab, and the macros' hotkeys. |
+| [`src/callbacks/displays.rs`](src/callbacks/displays.rs) | Settings → Displays, and its dialogs. |
+| [`src/callbacks/commands.rs`](src/callbacks/commands.rs) | The commands' keys in Settings → Hotkeys. |
+| [`src/callbacks/settings.rs`](src/callbacks/settings.rs) | The rest of Settings → Configuration, and the sizes that are remembered. |
+| [`src/callbacks/credits.rs`](src/callbacks/credits.rs) | Fills Settings → Credits. |
+| [`src/callbacks/dialogs.rs`](src/callbacks/dialogs.rs) | The answers to every dialog. |
+
+## `src/commands/`
+
+The operator's commands, such as Undo and Next Slide, and the keys for them.
+
+| File | What it does |
+|---|---|
+| [`src/commands/mod.rs`](src/commands/mod.rs) | Tells which command a pressed key belongs to. |
+| [`src/commands/list.rs`](src/commands/list.rs) | Lists every command with its usual keys on each system. |
+| [`src/commands/keys.rs`](src/commands/keys.rs) | Translates keys between how the system, Slint and the settings write them. |
+
+## `src/opening/`
+
+Files that are opened from outside the window.
+
+| File | What it does |
+|---|---|
+| [`src/opening/drops.rs`](src/opening/drops.rs) | Takes in files dragged onto the window. |
+| [`src/opening/opened_files.rs`](src/opening/opened_files.rs) | Takes in files opened from the system, such as by a double-click. |
+| [`src/opening/instance.rs`](src/opening/instance.rs) | Keeps one operator per user: a second copy hands its files to the first. |
+
+## `src/window/`
+
+The window itself, and what each system needs for it.
+
+| File | What it does |
+|---|---|
+| [`src/window/fonts.rs`](src/window/fonts.rs) | Gives Slint the fonts the window is drawn with. |
+| [`src/window/menu.rs`](src/window/menu.rs) | The commands of the Window menu. |
+| [`src/window/macos.rs`](src/window/macos.rs) | Makes the Window menu a real macOS one, and receives files opened from Finder. |
+| [`src/window/bar_press.rs`](src/window/bar_press.rs) | Tells a click, a drag and a double-click on the top bar apart. |
+| [`src/window/title_bar_watcher.rs`](src/window/title_bar_watcher.rs) | Hears from macOS when the window's buttons have moved, and when full screen begins or ends. |
+| [`src/window/title_bar.rs`](src/window/title_bar.rs) | Makes the top bar the window's title bar on macOS. |
+
+## `src/controller/`
+
+The operator's state and behavior: what is open, what is live, and what every button and menu item does. The files here are shared by the whole controller. Each folder in it has a section below.
+
+| File | What it does |
+|---|---|
+| [`src/controller/mod.rs`](src/controller/mod.rs) | The controller itself: everything it keeps, and how it is made. |
+| [`src/controller/shared.rs`](src/controller/shared.rs) | Holds the app's one controller, and lets callbacks and other threads reach it. |
+| [`src/controller/history.rs`](src/controller/history.rs) | Keeps the steps for Undo and Redo. |
+| [`src/controller/window.rs`](src/controller/window.rs) | Brings the window to the front, opens links and shows error messages. |
+
+## `src/controller/editor/`
+
+The slide editor: choosing, moving, drawing and typing in what is on a slide, and filling the toolbar.
+
+| File | What it does |
+|---|---|
+| [`src/controller/editor/mod.rs`](src/controller/editor/mod.rs) | The start of the editor: how it works and which parts it has. |
+| [`src/controller/editor/state.rs`](src/controller/editor/state.rs) | What the editor remembers while it is open. |
+| [`src/controller/editor/opening.rs`](src/controller/editor/opening.rs) | Opens the editor on a presentation, a slide, or a prop, theme or screen. |
+| [`src/controller/editor/edited_slide.rs`](src/controller/editor/edited_slide.rs) | Finds the slide being edited, and saves its changes. |
+| [`src/controller/editor/drawing.rs`](src/controller/editor/drawing.rs) | Has the edited slide drawn again when it changes. |
+| [`src/controller/editor/toolbar.rs`](src/controller/editor/toolbar.rs) | Fills the toolbar with the settings of what is selected. |
+| [`src/controller/editor/adding.rs`](src/controller/editor/adding.rs) | Adds elements to a slide. |
+| [`src/controller/editor/selection.rs`](src/controller/editor/selection.rs) | Selects elements, one or several. |
+| [`src/controller/editor/moving.rs`](src/controller/editor/moving.rs) | Moves elements, by dragging or with the keys. |
+| [`src/controller/editor/resizing.rs`](src/controller/editor/resizing.rs) | Resizes elements, by their handles or by typing a size. |
+| [`src/controller/editor/rotating.rs`](src/controller/editor/rotating.rs) | Turns elements. |
+| [`src/controller/editor/snapping.rs`](src/controller/editor/snapping.rs) | Finds the edges and centers that an element snaps to. |
+| [`src/controller/editor/dragging.rs`](src/controller/editor/dragging.rs) | Keeps moving and resizing smooth, by moving a picture of the element instead of drawing the whole slide. |
+| [`src/controller/editor/crop.rs`](src/controller/editor/crop.rs) | Crops pictures, videos and live pictures. |
+| [`src/controller/editor/layers.rs`](src/controller/editor/layers.rs) | The list of elements, and which is in front. |
+| [`src/controller/editor/colors.rs`](src/controller/editor/colors.rs) | Changes the colors of elements. |
+| [`src/controller/editor/outline.rs`](src/controller/editor/outline.rs) | Changes outlines and rounded corners. |
+| [`src/controller/editor/fonts.rs`](src/controller/editor/fonts.rs) | Lists and changes fonts and weights. |
+| [`src/controller/editor/font_size.rs`](src/controller/editor/font_size.rs) | Changes the size of text, and works out Autosize. |
+| [`src/controller/editor/text_style.rs`](src/controller/editor/text_style.rs) | Changes how text looks: bold, italic, alignment and so on. |
+| [`src/controller/editor/text_source.rs`](src/controller/editor/text_source.rs) | Sets where a text box gets its text, and the class name that macros use. |
+| [`src/controller/editor/text_editing.rs`](src/controller/editor/text_editing.rs) | Starts and ends typing on a slide. |
+| [`src/controller/editor/typing/mod.rs`](src/controller/editor/typing/mod.rs) | Typing on the slide: the caret, the selection and the changed text. |
+| [`src/controller/editor/typing/presses.rs`](src/controller/editor/typing/presses.rs) | Tells clicks, double-clicks and drags on text apart. |
+| [`src/controller/editor/typing/words.rs`](src/controller/editor/typing/words.rs) | Finds the word or line at a place in the text. |
+| [`src/controller/editor/media.rs`](src/controller/editor/media.rs) | Adds and changes pictures, videos and sounds on a slide. |
+| [`src/controller/editor/deck_settings.rs`](src/controller/editor/deck_settings.rs) | Changes the size, fade and song details of the whole presentation. |
+| [`src/controller/editor/live/mod.rs`](src/controller/editor/live/mod.rs) | The settings of a Live Input, with a preview of it. |
+| [`src/controller/editor/live/inputs.rs`](src/controller/editor/live/inputs.rs) | Lists the cameras, displays and sound inputs to choose from. |
+| [`src/controller/editor/live/wave.rs`](src/controller/editor/live/wave.rs) | Draws the line that shows how loud a sound input is. |
+
+## `src/controller/files/`
+
+Opening, saving, importing and exporting files.
+
+| File | What it does |
+|---|---|
+| [`src/controller/files/playlist_file.rs`](src/controller/files/playlist_file.rs) | New, Open, Save and Save As, and the window's title. |
+| [`src/controller/files/recent.rs`](src/controller/files/recent.rs) | Remembers the last playlists, for File → Open Recent and the next start. |
+| [`src/controller/files/bundle.rs`](src/controller/files/bundle.rs) | Opens and exports OpenPresenter Bundles. |
+| [`src/controller/files/dropped.rs`](src/controller/files/dropped.rs) | Decides what to do with each file dropped on the window. |
+| [`src/controller/files/powerpoint.rs`](src/controller/files/powerpoint.rs) | Imports PowerPoint files as pictures of their slides. |
+| [`src/controller/files/propresenter.rs`](src/controller/files/propresenter.rs) | Imports ProPresenter songs, folders and playlists. |
+
+## `src/controller/library/`
+
+The library of presentations.
+
+| File | What it does |
+|---|---|
+| [`src/controller/library/mod.rs`](src/controller/library/mod.rs) | The start of the library: how it and its dialogs work. |
+| [`src/controller/library/sidebar.rs`](src/controller/library/sidebar.rs) | Fills the sidebar's Library tab, and searches it. |
+| [`src/controller/library/decks.rs`](src/controller/library/decks.rs) | Opens, adds, makes, renames and deletes presentations. |
+| [`src/controller/library/adding.rs`](src/controller/library/adding.rs) | Adds several presentations at once, asking when a title is taken. |
+| [`src/controller/library/categories.rs`](src/controller/library/categories.rs) | Manages categories, and puts presentations in them. |
+| [`src/controller/library/dialogs.rs`](src/controller/library/dialogs.rs) | Asks the library's questions and acts on the answers. |
+| [`src/controller/library/files.rs`](src/controller/library/files.rs) | Imports and exports presentations and whole libraries. |
+| [`src/controller/library/text_import.rs`](src/controller/library/text_import.rs) | Imports lyrics from text files. |
+
+## `src/controller/macros/`
+
+Making macros out of blocks, and running them. `canvas/` works with the blocks and `runner/` steps through a macro. Neither knows about the window.
+
+| File | What it does |
+|---|---|
+| [`src/controller/macros/mod.rs`](src/controller/macros/mod.rs) | The start of the macros: how their parts fit together. |
+| [`src/controller/macros/state.rs`](src/controller/macros/state.rs) | What the Macros tab remembers. |
+| [`src/controller/macros/list.rs`](src/controller/macros/list.rs) | The list of macros: adding, renaming, sorting, pinning and deleting. |
+| [`src/controller/macros/blocks.rs`](src/controller/macros/blocks.rs) | Does what is done with the blocks of the open macro, and saves it. |
+| [`src/controller/macros/show_blocks.rs`](src/controller/macros/show_blocks.rs) | Shows the blocks, and fills the menus in them. |
+| [`src/controller/macros/hotkeys.rs`](src/controller/macros/hotkeys.rs) | Sets a hotkey for each macro. |
+| [`src/controller/macros/running.rs`](src/controller/macros/running.rs) | Runs macros, and carries out what they ask for. |
+| [`src/controller/macros/canvas/mod.rs`](src/controller/macros/canvas/mod.rs) | The blocks on the canvas, as plain data. |
+| [`src/controller/macros/canvas/kinds.rs`](src/controller/macros/canvas/kinds.rs) | Lists the kinds of blocks and what each can do. |
+| [`src/controller/macros/canvas/lists.rs`](src/controller/macros/canvas/lists.rs) | Keeps the stacks of blocks, and the ones inside others. |
+| [`src/controller/macros/canvas/values.rs`](src/controller/macros/canvas/values.rs) | Reads and changes the values in a block. |
+| [`src/controller/macros/canvas/embedding.rs`](src/controller/macros/canvas/embedding.rs) | Puts blocks inside the fields of other blocks. |
+| [`src/controller/macros/canvas/dragging.rs`](src/controller/macros/canvas/dragging.rs) | Drags blocks and snaps them together. |
+| [`src/controller/macros/canvas/selection.rs`](src/controller/macros/canvas/selection.rs) | Selects, copies and deletes blocks. |
+| [`src/controller/macros/canvas/places.rs`](src/controller/macros/canvas/places.rs) | Works out where every block is. |
+| [`src/controller/macros/canvas/sizes.rs`](src/controller/macros/canvas/sizes.rs) | Works out how large every block is. |
+| [`src/controller/macros/canvas/from_macro.rs`](src/controller/macros/canvas/from_macro.rs) | Lays a saved macro out as blocks. |
+| [`src/controller/macros/canvas/to_macro.rs`](src/controller/macros/canvas/to_macro.rs) | Turns the blocks back into a macro. |
+| [`src/controller/macros/runner/mod.rs`](src/controller/macros/runner/mod.rs) | Steps through a macro, one action at a time. |
+| [`src/controller/macros/runner/actions.rs`](src/controller/macros/runner/actions.rs) | Lists what a running macro can ask for. |
+| [`src/controller/macros/runner/conditions.rs`](src/controller/macros/runner/conditions.rs) | Tells whether a condition is true right now. |
+| [`src/controller/macros/timers/mod.rs`](src/controller/macros/timers/mod.rs) | Runs the timers in macros, and updates the text that shows them. |
+| [`src/controller/macros/timers/times.rs`](src/controller/macros/timers/times.rs) | Reads and writes lengths and times of day. |
+
+## `src/controller/media/`
+
+Pictures, videos and sounds: storing them, converting videos, and the Playback window.
+
+| File | What it does |
+|---|---|
+| [`src/controller/media/images.rs`](src/controller/media/images.rs) | Stores pictures in the library, and removes those no longer used. |
+| [`src/controller/media/sounds.rs`](src/controller/media/sounds.rs) | Stores sounds, and removes those no longer used. |
+| [`src/controller/media/audio.rs`](src/controller/media/audio.rs) | Settings → Audio: the devices for output and for monitoring. |
+| [`src/controller/media/videos/mod.rs`](src/controller/media/videos/mod.rs) | The start of the videos: what happens to one that is added. |
+| [`src/controller/media/videos/adding.rs`](src/controller/media/videos/adding.rs) | Adds videos, and makes the picture that stands for each. |
+| [`src/controller/media/videos/converting.rs`](src/controller/media/videos/converting.rs) | Converts videos in the background. |
+| [`src/controller/media/videos/stored.rs`](src/controller/media/videos/stored.rs) | Finds the videos in the library, and deletes old copies. |
+| [`src/controller/media/videos/settings.rs`](src/controller/media/videos/settings.rs) | Settings → Video. |
+| [`src/controller/media/playback/mod.rs`](src/controller/media/playback/mod.rs) | The start of the Playback window, where a video's start, end and skips are chosen. |
+| [`src/controller/media/playback/window.rs`](src/controller/media/playback/window.rs) | Opens and closes the Playback window. |
+| [`src/controller/media/playback/session.rs`](src/controller/media/playback/session.rs) | Keeps the video that is open in it. |
+| [`src/controller/media/playback/controls.rs`](src/controller/media/playback/controls.rs) | Plays, seeks and changes the volume. |
+| [`src/controller/media/playback/trimming.rs`](src/controller/media/playback/trimming.rs) | Sets where the video starts and stops, and the parts it skips. |
+| [`src/controller/media/playback/times.rs`](src/controller/media/playback/times.rs) | Reads and writes times. |
+
+## `src/controller/output/`
+
+The output engine and its displays, as the operator sees them.
+
+| File | What it does |
+|---|---|
+| [`src/controller/output/link.rs`](src/controller/output/link.rs) | Takes in what the output engine reports, and tells it everything when it connects. |
+| [`src/controller/output/displays.rs`](src/controller/output/displays.rs) | Chooses which displays are used, and tries a new one before keeping it. |
+| [`src/controller/output/display_names.rs`](src/controller/output/display_names.rs) | Keeps the names people give displays. |
+| [`src/controller/output/preview.rs`](src/controller/output/preview.rs) | Shows the picture of what a display is showing. |
+
+## `src/controller/overlays/`
+
+Props, themes and screens: the slides made on the Overlays tab, and using them.
+
+| File | What it does |
+|---|---|
+| [`src/controller/overlays/props.rs`](src/controller/overlays/props.rs) | The props in the quick menu: shows one on the displays, or takes it off. |
+| [`src/controller/overlays/themes.rs`](src/controller/overlays/themes.rs) | The theme dialog, for importing lyrics and for changing slides on the Show tab. |
+| [`src/controller/overlays/designs/mod.rs`](src/controller/overlays/designs/mod.rs) | The start of the Overlays tab: what props, themes and screens have in common. |
+| [`src/controller/overlays/designs/state.rs`](src/controller/overlays/designs/state.rs) | What the Overlays tab remembers. |
+| [`src/controller/overlays/designs/list.rs`](src/controller/overlays/designs/list.rs) | Adds, copies, renames and deletes them. |
+| [`src/controller/overlays/designs/options.rs`](src/controller/overlays/designs/options.rs) | Changes their size and fade, and what a screen hides. |
+| [`src/controller/overlays/designs/drawing.rs`](src/controller/overlays/designs/drawing.rs) | Draws their small pictures. |
+| [`src/controller/overlays/designs/saving.rs`](src/controller/overlays/designs/saving.rs) | Saves them, with Undo and Redo. |
+
+## `src/controller/playlist/`
+
+The sidebar's Playlist and Reflow tabs.
+
+| File | What it does |
+|---|---|
+| [`src/controller/playlist/list.rs`](src/controller/playlist/list.rs) | The Playlist tab: adding, moving and selecting presentations and dividers. |
+| [`src/controller/playlist/items.rs`](src/controller/playlist/items.rs) | The ⋯ menu of a presentation: rename, add to the library or remove. |
+| [`src/controller/playlist/reflow.rs`](src/controller/playlist/reflow.rs) | The Reflow tab: fixing the words of every slide as plain text. |
+
+## `src/controller/settings/`
+
+The Settings tab. Audio, video, library and macro settings are with their features instead.
+
+| File | What it does |
+|---|---|
+| [`src/controller/settings/commands.rs`](src/controller/settings/commands.rs) | The key of each command, in Settings → Hotkeys. |
+| [`src/controller/settings/deck_defaults.rs`](src/controller/settings/deck_defaults.rs) | The size, fade and other choices that new presentations start with. |
+| [`src/controller/settings/logging.rs`](src/controller/settings/logging.rs) | The logs folder, detailed logs, and the notice after a crash. |
+| [`src/controller/settings/quick_menu.rs`](src/controller/settings/quick_menu.rs) | Whether macros, props and timers show as a grid or a list. |
+| [`src/controller/settings/saving.rs`](src/controller/settings/saving.rs) | Autosaving. |
+| [`src/controller/settings/sizes.rs`](src/controller/settings/sizes.rs) | Remembers the sizes people set by dragging. |
+| [`src/controller/settings/ui_theme.rs`](src/controller/settings/ui_theme.rs) | The colors of the window. |
+| [`src/controller/settings/updates/mod.rs`](src/controller/settings/updates/mod.rs) | Checks for updates, and shows what was found. |
+| [`src/controller/settings/updates/installing.rs`](src/controller/settings/updates/installing.rs) | Downloads and installs an update. |
+| [`src/controller/settings/updates/settings.rs`](src/controller/settings/updates/settings.rs) | The update switches. |
+| [`src/controller/settings/updates/state.rs`](src/controller/settings/updates/state.rs) | What is known about an update. |
+
+## `src/controller/show/`
+
+The Show tab: the slides, what is live, and changing slides there.
+
+| File | What it does |
+|---|---|
+| [`src/controller/show/grid.rs`](src/controller/show/grid.rs) | Fills the slide grid. |
+| [`src/controller/show/live.rs`](src/controller/show/live.rs) | Goes to slides, and tells the output engine about changes. |
+| [`src/controller/show/labels.rs`](src/controller/show/labels.rs) | The section labels on slides, such as Verse 1. |
+| [`src/controller/show/drops.rs`](src/controller/show/drops.rs) | Puts files that are dropped on a slide into it. |
+| [`src/controller/show/slides/mod.rs`](src/controller/show/slides/mod.rs) | The start of changing slides: how they are numbered. |
+| [`src/controller/show/slides/selection.rs`](src/controller/show/slides/selection.rs) | Selects slides. |
+| [`src/controller/show/slides/changes.rs`](src/controller/show/slides/changes.rs) | Adds, disables, moves and deletes slides. |
+| [`src/controller/show/slides/clipboard.rs`](src/controller/show/slides/clipboard.rs) | Cut, Copy, Paste and Duplicate, for slides and elements. |
+| [`src/controller/show/slides/undo.rs`](src/controller/show/slides/undo.rs) | Undo and Redo, and saving a presentation from the library. |
+
+## `ui/`
+
+How the window looks, written in Slint. These files only lay things out and report clicks. What they show comes from the controller.
+
+| File | What it does |
+|---|---|
+| [`ui/app.slint`](ui/app.slint) | The window: its menus, the screen that is open, and the dialogs over it. |
+| [`ui/images/`](ui/images/) | The two small patterns used as backgrounds. |
+
+## `ui/window/`
+
+What belongs to the whole window.
+
+| File | What it does |
+|---|---|
+| [`ui/window/top_bar.slint`](ui/window/top_bar.slint) | The bar at the top: the tabs, the playlist's name and the displays. |
+| [`ui/window/navigation.slint`](ui/window/navigation.slint) | Which screen is open, and which tab in it. |
+| [`ui/window/actions.slint`](ui/window/actions.slint) | Actions for the whole app, mostly from the menus. |
+| [`ui/window/status.slint`](ui/window/status.slint) | The link to the output engine, the number of displays, and videos being converted. |
+
+## `ui/theme/`
+
+The look that everything shares.
+
+| File | What it does |
+|---|---|
+| [`ui/theme/theme.slint`](ui/theme/theme.slint) | The colors, the font, the background and the panels. |
+| [`ui/theme/sizes.slint`](ui/theme/sizes.slint) | How wide the side panels are, and the handle that resizes them. |
+
+## `ui/controls/`
+
+The buttons and fields used on every screen.
+
+| File | What it does |
+|---|---|
+| [`ui/controls/buttons.slint`](ui/controls/buttons.slint) | Buttons, with words or with icons. |
+| [`ui/controls/check_box.slint`](ui/controls/check_box.slint) | The checkbox. |
+| [`ui/controls/choices.slint`](ui/controls/choices.slint) | Boxed switches, sidebar entries and section titles. |
+| [`ui/controls/color_field.slint`](ui/controls/color_field.slint) | A color, as a swatch and as a code. |
+| [`ui/controls/color_picker.slint`](ui/controls/color_picker.slint) | The color picker. |
+| [`ui/controls/drop_down.slint`](ui/controls/drop_down.slint) | The drop-down. |
+| [`ui/controls/fields.slint`](ui/controls/fields.slint) | Small fields for a label or a number. |
+| [`ui/controls/slider.slint`](ui/controls/slider.slint) | The slider. |
+| [`ui/controls/text_field.slint`](ui/controls/text_field.slint) | The text field, with its right-click menu. |
+
+## `ui/dialogs/`
+
+The questions that appear over the window.
+
+| File | What it does |
+|---|---|
+| [`ui/dialogs/dialog.slint`](ui/dialogs/dialog.slint) | The frame every dialog is in. |
+| [`ui/dialogs/category.slint`](ui/dialogs/category.slint) | Choose a category. |
+| [`ui/dialogs/confirm.slint`](ui/dialogs/confirm.slint) | Are you sure? |
+| [`ui/dialogs/conflict.slint`](ui/dialogs/conflict.slint) | The title is already in the library. |
+| [`ui/dialogs/label.slint`](ui/dialogs/label.slint) | Name and color a slide's label. |
+| [`ui/dialogs/name.slint`](ui/dialogs/name.slint) | Type a name. |
+| [`ui/dialogs/theme.slint`](ui/dialogs/theme.slint) | Choose a theme. |
+| [`ui/dialogs/update.slint`](ui/dialogs/update.slint) | An update was found. |
+
+## `ui/show/`
+
+The Show tab.
+
+| File | What it does |
+|---|---|
+| [`ui/show/show_tab.slint`](ui/show/show_tab.slint) | The whole tab: the sidebar, the slides and the output side by side. |
+| [`ui/show/show.slint`](ui/show/show.slint) | What the tab shows, and what is done on it. |
+| [`ui/show/sidebar.slint`](ui/show/sidebar.slint) | The sidebar on the left, with its three tabs. |
+| [`ui/show/slide_grid.slint`](ui/show/slide_grid.slint) | The slides of every presentation in the playlist. |
+| [`ui/show/slides.slint`](ui/show/slides.slint) | One slide's picture and menu, also used by the editor. |
+| [`ui/show/item_headings.slint`](ui/show/item_headings.slint) | The headings over each presentation, and the dividers. |
+| [`ui/show/deck_bar.slint`](ui/show/deck_bar.slint) | The bar over the slides while a library presentation is open. |
+| [`ui/show/output_panel.slint`](ui/show/output_panel.slint) | The panel on the right: the output and the quick menu. |
+| [`ui/show/output_preview.slint`](ui/show/output_preview.slint) | The picture of a display's output. |
+| [`ui/show/quick_menu.slint`](ui/show/quick_menu.slint) | The macros, props and timers under it. |
+| [`ui/show/live_keys.slint`](ui/show/live_keys.slint) | The keys that run the show. |
+
+## `ui/playlist/`
+
+The sidebar's Playlist and Reflow tabs.
+
+| File | What it does |
+|---|---|
+| [`ui/playlist/playlist.slint`](ui/playlist/playlist.slint) | What the Playlist tab shows, and what is done on it. |
+| [`ui/playlist/playlist_tab.slint`](ui/playlist/playlist_tab.slint) | The Playlist tab. |
+| [`ui/playlist/rename_field.slint`](ui/playlist/rename_field.slint) | Renames an entry in its place. |
+| [`ui/playlist/divider_picker.slint`](ui/playlist/divider_picker.slint) | Picks a divider's color. |
+| [`ui/playlist/reflow.slint`](ui/playlist/reflow.slint) | What the Reflow tab shows, and what is done on it. |
+| [`ui/playlist/reflow_tab.slint`](ui/playlist/reflow_tab.slint) | The Reflow tab. |
+| [`ui/playlist/reflow_field.slint`](ui/playlist/reflow_field.slint) | One row of it, which is typed in right there. |
+
+## `ui/library/`
+
+The sidebar's Library tab.
+
+| File | What it does |
+|---|---|
+| [`ui/library/library.slint`](ui/library/library.slint) | What the library shows, and what is done in it. |
+| [`ui/library/library_tab.slint`](ui/library/library_tab.slint) | The tab: search, categories and the presentations. |
+
+## `ui/files/`
+
+The File menu's work.
+
+| File | What it does |
+|---|---|
+| [`ui/files/files.slint`](ui/files/files.slint) | The actions of the File menu. |
+| [`ui/files/importing.slint`](ui/files/importing.slint) | The notice while files are imported. |
+
+## `ui/editor/`
+
+The slide editor, on the Edit and Overlays tabs.
+
+| File | What it does |
+|---|---|
+| [`ui/editor/slide_editor.slint`](ui/editor/slide_editor.slint) | The whole editor: the list, the slide and the toolbar. |
+| [`ui/editor/state.slint`](ui/editor/state.slint) | What the editor shows, and what is done in it. |
+| [`ui/editor/types.slint`](ui/editor/types.slint) | What the editor is told about a slide and its elements. |
+| [`ui/editor/slide_list.slint`](ui/editor/slide_list.slint) | The slides at the left of the Edit tab. |
+| [`ui/editor/overlays_sidebar.slint`](ui/editor/overlays_sidebar.slint) | The props, themes and screens at the left of the Overlays tab. |
+
+## `ui/editor/canvas/`
+
+The slide in the middle of the editor.
+
+| File | What it does |
+|---|---|
+| [`ui/editor/canvas/canvas.slint`](ui/editor/canvas/canvas.slint) | The space around the slide, the editor's keys and the selection box. |
+| [`ui/editor/canvas/slide.slint`](ui/editor/canvas/slide.slint) | The slide with its elements and guides. |
+| [`ui/editor/canvas/element_box.slint`](ui/editor/canvas/element_box.slint) | One element: clicking, dragging and double-clicking it. |
+| [`ui/editor/canvas/element_handles.slint`](ui/editor/canvas/element_handles.slint) | All the handles of the selected element. |
+| [`ui/editor/canvas/handles.slint`](ui/editor/canvas/handles.slint) | One handle: for size, for cropping or for turning. |
+| [`ui/editor/canvas/typing.slint`](ui/editor/canvas/typing.slint) | Typing on the slide: the caret, the selection and the keys. |
+
+## `ui/editor/toolbar/`
+
+The settings at the right of the editor.
+
+| File | What it does |
+|---|---|
+| [`ui/editor/toolbar/toolbar.slint`](ui/editor/toolbar/toolbar.slint) | The toolbar, with its Deck and Slide tabs. |
+| [`ui/editor/toolbar/deck_tab.slint`](ui/editor/toolbar/deck_tab.slint) | The Deck tab: settings for the whole presentation. |
+| [`ui/editor/toolbar/slide_tab.slint`](ui/editor/toolbar/slide_tab.slint) | The Slide tab: only the sections that fit what is selected. |
+| [`ui/editor/toolbar/sections.slint`](ui/editor/toolbar/sections.slint) | The frame and rows every section is made of. |
+| [`ui/editor/toolbar/buttons.slint`](ui/editor/toolbar/buttons.slint) | Small picture buttons for alignment, layers and locking. |
+| [`ui/editor/toolbar/add_element.slint`](ui/editor/toolbar/add_element.slint) | The Add Element button and its menu. |
+| [`ui/editor/toolbar/element_list.slint`](ui/editor/toolbar/element_list.slint) | The list of elements, front first. |
+| [`ui/editor/toolbar/slide_label.slint`](ui/editor/toolbar/slide_label.slint) | The slide's section label. |
+| [`ui/editor/toolbar/text.slint`](ui/editor/toolbar/text.slint) | The settings of a text box. |
+| [`ui/editor/toolbar/font_pickers.slint`](ui/editor/toolbar/font_pickers.slint) | Chooses a font and its weight. |
+| [`ui/editor/toolbar/appearance.slint`](ui/editor/toolbar/appearance.slint) | Background and outline. |
+| [`ui/editor/toolbar/arrange.slint`](ui/editor/toolbar/arrange.slint) | Layer, angle, size and crop. |
+| [`ui/editor/toolbar/media.slint`](ui/editor/toolbar/media.slint) | The settings of a video or sound. |
+| [`ui/editor/toolbar/live_input.slint`](ui/editor/toolbar/live_input.slint) | The settings of a Live Input. |
+| [`ui/editor/toolbar/design.slint`](ui/editor/toolbar/design.slint) | The name, size and fade of a prop, theme or screen. |
+| [`ui/editor/toolbar/overlay_config.slint`](ui/editor/toolbar/overlay_config.slint) | The settings that only screens and themes have. |
+
+## `ui/macros/`
+
+The Macros tab, and the pinned macros on the Show tab.
+
+| File | What it does |
+|---|---|
+| [`ui/macros/macros_tab.slint`](ui/macros/macros_tab.slint) | The whole tab, and the canvas that pans and zooms. |
+| [`ui/macros/state.slint`](ui/macros/state.slint) | What the tab shows, and what is done on it. |
+| [`ui/macros/list.slint`](ui/macros/list.slint) | The list of macros. |
+| [`ui/macros/palette.slint`](ui/macros/palette.slint) | The blocks to drag out. |
+| [`ui/macros/block.slint`](ui/macros/block.slint) | One block. |
+| [`ui/macros/slots.slint`](ui/macros/slots.slint) | The places in a block that take a value or another block. |
+| [`ui/macros/block_menus.slint`](ui/macros/block_menus.slint) | The menus of those values. |
+| [`ui/macros/canvas_keys.slint`](ui/macros/canvas_keys.slint) | The keys that work on selected blocks. |
+| [`ui/macros/zoom_buttons.slint`](ui/macros/zoom_buttons.slint) | Zoom in, zoom out and center. |
+| [`ui/macros/dialog.slint`](ui/macros/dialog.slint) | Names a macro and chooses its symbol. |
+| [`ui/macros/symbols.slint`](ui/macros/symbols.slint) | The symbols. |
+| [`ui/macros/pinned.slint`](ui/macros/pinned.slint) | The pinned macros, beside the slides. |
+
+## `ui/playback/`
+
+The Playback window, where a video's start, end and skips are chosen.
+
+| File | What it does |
+|---|---|
+| [`ui/playback/playback.slint`](ui/playback/playback.slint) | The window, with the video and everything under it. |
+| [`ui/playback/timebar.slint`](ui/playback/timebar.slint) | The timebar with its handles and skips. |
+| [`ui/playback/controls.slint`](ui/playback/controls.slint) | The time fields and buttons. |
+
+## `ui/displays/`
+
+The displays, as data and as questions.
+
+| File | What it does |
+|---|---|
+| [`ui/displays/displays.slint`](ui/displays/displays.slint) | The displays that are used, and what is done with them. |
+| [`ui/displays/dialogs.slint`](ui/displays/dialogs.slint) | Adding a display, and keeping it after trying it. |
+
+## `ui/settings/`
+
+The Settings tab, one file for each page or section.
+
+| File | What it does |
+|---|---|
+| [`ui/settings/settings_tab.slint`](ui/settings/settings_tab.slint) | The sidebar, and the page that is open. |
+| [`ui/settings/configuration.slint`](ui/settings/configuration.slint) | The Configuration page, which holds most sections below. |
+| [`ui/settings/displays.slint`](ui/settings/displays.slint) | The Displays page. |
+| [`ui/settings/hotkeys.slint`](ui/settings/hotkeys.slint) | The Hotkeys page. |
+| [`ui/settings/credits.slint`](ui/settings/credits.slint) | The Credits page. |
+| [`ui/settings/commands.slint`](ui/settings/commands.slint) | The commands and their keys, for every screen. |
+| [`ui/settings/audio.slint`](ui/settings/audio.slint) | Sound devices. |
+| [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos. |
+| [`ui/settings/deck.slint`](ui/settings/deck.slint) | What new presentations start with. |
+| [`ui/settings/library.slint`](ui/settings/library.slint) | Categories, and moving a library. |
+| [`ui/settings/saving.slint`](ui/settings/saving.slint) | Autosaving. |
+| [`ui/settings/quick_menu.slint`](ui/settings/quick_menu.slint) | Grid or list for the quick menu. |
+| [`ui/settings/ui_theme.slint`](ui/settings/ui_theme.slint) | The window's colors. |
+| [`ui/settings/updates.slint`](ui/settings/updates.slint) | Looking for updates. |
+| [`ui/settings/developer.slint`](ui/settings/developer.slint) | Logs. |
+
+Each `mod.rs` that isn't listed only names the files in its folder.
+
+## `tests/`
+
+The tests, kept apart from the code. `tests/unit/` has the same folders as `src/`, with one file of tests for each file that has any. `tests/unit/ui/` clicks and types in the real window files without opening a window.
+
+## Beside the folders
+
+| File | What it does |
+|---|---|
+| [`build.rs`](build.rs) | Turns the Slint files into Rust while building, and gives the Windows program its icon. |
+| [`Cargo.toml`](Cargo.toml) | The app's name and the crates it uses. |

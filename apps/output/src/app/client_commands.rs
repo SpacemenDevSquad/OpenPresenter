@@ -1,0 +1,163 @@
+//! Doing what the operator, or a key on a display, asks.
+
+use crate::app::running::Running;
+use crate::server::ClientEvent;
+use protocol::{Command, Event, OutputState, PROTOCOL_VERSION, ServerMessage};
+use std::time::Instant;
+use winit::event::{ElementState, KeyEvent};
+use winit::keyboard::{Key, NamedKey};
+
+/// Whether the app should keep running after a client event.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Outcome {
+    Continue,
+    Shutdown,
+}
+
+/// What a key on an output window does, as a protocol command: next and
+/// previous, including the Page Down / Page Up that presentation clickers
+/// send. Clear and black have no keys (the owner decided they belong in
+/// macros, later). `Esc` does nothing: closing the output is the
+/// operator's job.
+fn command_for_key(key: Key<&str>) -> Option<Command> {
+    match key {
+        Key::Named(NamedKey::ArrowRight | NamedKey::Space | NamedKey::PageDown) => {
+            Some(Command::Next)
+        }
+        Key::Named(NamedKey::ArrowLeft | NamedKey::PageUp) => Some(Command::Previous),
+        _ => None,
+    }
+}
+
+impl Running {
+    pub(crate) fn client_event(&mut self, event: ClientEvent) -> Outcome {
+        match event {
+            ClientEvent::Hello {
+                id,
+                protocol_version,
+                client,
+                sender,
+            } => {
+                if protocol_version != PROTOCOL_VERSION {
+                    tracing::warn!(
+                        client = %client,
+                        their_version = protocol_version,
+                        our_version = PROTOCOL_VERSION,
+                        "refusing a client with a different protocol version"
+                    );
+                    let _ = sender.send(ServerMessage::Rejected {
+                        reason: format!(
+                            "the output engine speaks protocol version {PROTOCOL_VERSION}, \
+                             but this client speaks version {protocol_version}. \
+                             Use matching versions of OpenPresenter"
+                        ),
+                        server_version: PROTOCOL_VERSION,
+                    });
+                    return Outcome::Continue;
+                }
+                tracing::info!(client = %client, "client connected");
+                let welcome = ServerMessage::Welcome {
+                    protocol_version: PROTOCOL_VERSION,
+                    state: Box::new(OutputState {
+                        name: self.presentation_name.clone(),
+                        presentation: self.presentation.clone(),
+                        live: self.show.live(),
+                        displays: self.displays.clone(),
+                        props: self.props.report(),
+                    }),
+                };
+                if sender.send(welcome).is_ok() {
+                    self.clients.insert(id, sender);
+                }
+                Outcome::Continue
+            }
+            ClientEvent::Command { id, command } => {
+                tracing::debug!(client = id, ?command, "command");
+                self.apply_command(command)
+            }
+            ClientEvent::Gone { id } => {
+                if self.clients.remove(&id).is_some() {
+                    // The output keeps showing: a crashed operator must not
+                    // take the projector down (ADR-0001).
+                    tracing::info!("client disconnected; output keeps running");
+                }
+                Outcome::Continue
+            }
+        }
+    }
+
+    /// Carries out a command from a client or an output-window key.
+    fn apply_command(&mut self, command: Command) -> Outcome {
+        match command {
+            Command::Shutdown => return Outcome::Shutdown,
+            Command::LoadPresentation { name, presentation } => {
+                self.set_presentation(name, presentation, false);
+            }
+            Command::UpdatePresentation { name, presentation } => {
+                self.set_presentation(name, presentation, true);
+            }
+            Command::AddDisplay { display } => self.add_display_on_trial(display),
+            Command::ConfirmDisplay { display } => self.confirm_display(&display),
+            Command::RemoveDisplay { display } => self.remove_display(&display),
+            Command::SetScreens { screens } => self.set_screens(screens),
+            Command::MediaChanged { media } => self.media_changed(&media),
+            Command::SetDebugOverlay { on } => self.set_debug_overlay(on),
+            Command::SetAudioOutput { device } => self.set_audio_output(device),
+            Command::SetOutputLevel { percent } => self.set_output_level(percent),
+            Command::SetSlideLevel { percent } => self.set_slide_level(percent),
+            Command::HighlightDisplay { display } => {
+                self.highlight = display;
+                // The ring is drawn by the next check, which has the event
+                // loop needed to open its windows.
+                self.next_check = Instant::now();
+            }
+            Command::SetClassText { class, text } => {
+                if self.class_changes.set_text(&class, &text) {
+                    self.build_looks();
+                }
+            }
+            Command::SetClassHidden { class, hidden } => {
+                if self.class_changes.set_hidden(&class, hidden) {
+                    self.build_looks();
+                }
+            }
+            Command::ShowProp { .. } | Command::HideProp { .. } | Command::HideAllProps => {
+                if self.props.apply(&command) {
+                    self.broadcast(Event::PropsChanged {
+                        props: self.props.report(),
+                    });
+                    self.update(Instant::now());
+                }
+            }
+            live_command => {
+                if self.show.apply(&live_command) {
+                    self.broadcast(Event::LiveChanged(self.show.live()));
+                    self.update(Instant::now());
+                }
+            }
+        }
+        Outcome::Continue
+    }
+
+    /// Sends an event to every client. Clients whose connection broke are
+    /// forgotten.
+    pub(crate) fn broadcast(&mut self, event: Event) {
+        let message = ServerMessage::Event(event);
+        self.clients
+            .retain(|_, sender| sender.send(message.clone()).is_ok());
+    }
+
+    pub(crate) fn key_pressed(&mut self, event: &KeyEvent) {
+        // Ignore auto-repeat so holding a key can't race through a deck.
+        if event.state != ElementState::Pressed || event.repeat {
+            return;
+        }
+        if let Some(command) = command_for_key(event.logical_key.as_ref()) {
+            self.apply_command(command);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/app/client_commands.rs"]
+mod tests;

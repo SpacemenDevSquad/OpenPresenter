@@ -1,0 +1,146 @@
+// The Overlays tab's sidebar: props, themes and screens (ADR-0010).
+
+import { ScrollView } from "std-widgets.slint";
+import { IconButton } from "../controls/buttons.slint";
+import { SectionTitle, Segments } from "../controls/choices.slint";
+import { Panel, Theme } from "../theme/theme.slint";
+import { Editor } from "state.slint";
+import { DesignData } from "types.slint";
+
+// A prop or theme in the Overlays tab's list: its picture and name.
+// Right-click to delete it.
+component DesignCard inherits VerticalLayout {
+    in property <DesignData> design;
+    in property <string> noun;
+    in property <bool> selected;
+    callback clicked();
+    callback copy();
+    callback paste();
+    callback duplicate();
+    callback delete();
+    spacing: 4px;
+    ContextMenuArea {
+        height: self.width * 9 / 16;
+        Menu {
+            MenuItem {
+                title: "Copy";
+                activated => { root.copy(); }
+            }
+            MenuItem {
+                title: "Paste";
+                enabled: Editor.can-paste-design;
+                activated => { root.paste(); }
+            }
+            MenuItem {
+                title: "Duplicate";
+                activated => { root.duplicate(); }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Delete " + root.noun;
+                activated => { root.delete(); }
+            }
+        }
+        Rectangle {
+            background: black;
+            border-radius: 5px;
+            border-width: root.selected ? 3px : touch.has-hover ? 2px : 1px;
+            border-color: root.selected || touch.has-hover ? Theme.outline : Theme.line;
+            animate border-color { duration: Theme.fade; easing: ease-out; }
+            clip: true;
+            if root.design.has-thumbnail: Image {
+                x: 2px;
+                y: 2px;
+                width: parent.width - 4px;
+                height: parent.height - 4px;
+                source: root.design.thumbnail;
+                image-fit: contain;
+            }
+            touch := TouchArea { clicked => { root.clicked(); } }
+        }
+    }
+    Text {
+        text: root.design.name;
+        color: root.selected ? Theme.text : Theme.muted-text;
+        font-weight: root.selected ? 600 : 400;
+        overflow: elide;
+    }
+}
+
+// The Overlays tab's left sidebar: Props, Themes and Screens.
+export component OverlaysSidebar inherits Panel {
+    // What one design in the section is called.
+    property <string> noun: ["Prop", "Theme", "Screen"][Editor.overlay-section];
+    callback refocus();
+    VerticalLayout {
+        VerticalLayout {
+            padding: 12px;
+            padding-bottom: 0;
+            Segments {
+                choices: ["Props", "Themes", "Screens"];
+                current: Editor.overlay-section;
+                chosen(index) => { Editor.set-overlay-section(index); }
+            }
+        }
+        VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            HorizontalLayout {
+                SectionTitle {
+                    text: ["PROPS", "THEMES", "SCREENS"][Editor.overlay-section];
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                IconButton {
+                    icon: "+";
+                    tooltip: "Add " + root.noun;
+                    clicked => {
+                        Editor.add-design();
+                        root.refocus();
+                    }
+                }
+            }
+            if Editor.designs.length == 0: Text {
+                text: [
+                    "Props are overlays, such as a logo or a lower third, shown over whatever is on screen. Add one with +.",
+                    "Themes set how imported songs look: give one a text box that receives imported text (Config). Add one with +.",
+                    "Screens give a display its own look. Choose a display's screen in Settings → Displays. Add one with +."
+                ][Editor.overlay-section];
+                color: Theme.muted-text;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            // Right-click the list's empty space to paste (a card has its
+            // own menu).
+            ContextMenuArea {
+                vertical-stretch: 1;
+                Menu {
+                    MenuItem {
+                        title: "Paste";
+                        enabled: Editor.can-paste-design;
+                        activated => { Editor.paste-design(); }
+                    }
+                }
+                ScrollView {
+                    VerticalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        for design[index] in Editor.designs: DesignCard {
+                            design: design;
+                            noun: root.noun;
+                            selected: index == Editor.current-design;
+                            clicked => {
+                                Editor.select-design(index);
+                                root.refocus();
+                            }
+                            copy => { Editor.copy-design(index); }
+                            paste => { Editor.paste-design(); }
+                            duplicate => { Editor.duplicate-design(index); }
+                            delete => { Editor.delete-design(index); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

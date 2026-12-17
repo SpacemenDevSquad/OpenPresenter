@@ -1,0 +1,141 @@
+// Settings → Hotkeys (ADR-0015): keys for commands and for macros.
+
+import { ScrollView } from "std-widgets.slint";
+import { ThemeButton } from "../controls/buttons.slint";
+import { Macros } from "../macros/state.slint";
+import { MacroIcon } from "../macros/symbols.slint";
+import { Theme } from "../theme/theme.slint";
+import { Navigation } from "../window/navigation.slint";
+import { Commands } from "commands.slint";
+
+// Every command and its key.
+component CommandKeys inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    Text {
+        text: "Commands";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        text: "Keys for OpenPresenter's commands. Click a key field, then press the keys (Esc cancels).";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    for row[index] in Commands.rows: VerticalLayout {
+        spacing: 4px;
+        if row.group != "": Text {
+            text: row.group;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            Text {
+                width: 230px;
+                text: row.name;
+                color: Theme.text;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            ThemeButton {
+                width: 140px;
+                primary: row.recording;
+                text: row.recording ? "Press keys…" : row.keys == "" ? "None" : row.keys;
+                clicked => { Commands.record(index); }
+            }
+            if row.keys != "" && !row.recording: ThemeButton {
+                text: "Clear";
+                clicked => { Commands.clear(index); }
+            }
+            if row.changed && !row.recording: ThemeButton {
+                text: "Default";
+                clicked => { Commands.reset(index); }
+            }
+        }
+        if row.note != "": Text {
+            text: row.note;
+            color: Theme.muted-text;
+            font-size: 12px;
+        }
+    }
+}
+
+// Hotkeys that run macros.
+component MacroKeys inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    Text {
+        text: "Macros";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        text: "Run a macro with a key, even while another app is in front. Click a key field, then press the keys (Esc cancels).";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    if Macros.hotkeys.length == 0: Text {
+        text: "No macros yet.";
+        color: Theme.muted-text;
+    }
+    for row[index] in Macros.hotkeys: VerticalLayout {
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            MacroIcon {
+                symbol: row.symbol;
+                tint: Theme.text;
+                y: (parent.height - self.height) / 2;
+            }
+            Text {
+                width: 200px;
+                text: row.name;
+                color: Theme.text;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            ThemeButton {
+                width: 140px;
+                primary: row.recording;
+                text: row.recording ? "Press keys…" : row.keys == "" ? "None" : row.keys;
+                clicked => { Macros.record-hotkey(index); }
+            }
+            if row.keys != "" && !row.recording: ThemeButton {
+                text: "Clear";
+                clicked => { Macros.clear-hotkey(index); }
+            }
+        }
+        if row.note != "": Text {
+            text: row.note;
+            color: Theme.muted-text;
+            font-size: 12px;
+        }
+    }
+}
+
+// Both on one page.
+export component HotkeysPage inherits ScrollView {
+    property <int> jump: Navigation.settings-jump;
+    property <length> target: [commands-section.y, macro-keys-section.y][Navigation.settings-section];
+    changed jump => {
+        self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
+    }
+    init => {
+        self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
+    }
+    VerticalLayout {
+        alignment: start;
+        // Every command and its key (ADR-0015).
+        commands-section := CommandKeys {}
+        Rectangle { height: 1px; background: Theme.line; }
+        // Hotkeys that run macros (ADR-0015).
+        macro-keys-section := MacroKeys {}
+    }
+}

@@ -1,0 +1,28 @@
+// Which screen is open, and which tab or page in it.
+export global Navigation {
+    // 0 Show, 1 Edit, 2 Overlays, 3 Settings, 4 Macros.
+    in-out property <int> current-tab: 0;
+    // 1 Configuration (one page of sections), 0 Connections (displays),
+    // 2 Hotkeys (commands, then macros), 3 Credits.
+    in-out property <int> settings-page: 1;
+    // The Configuration section last jumped to, by its place on the page,
+    // and a counter that changes with every jump.
+    in-out property <int> settings-section: 0;
+    in-out property <int> settings-jump: 0;
+    // Shows Configuration, scrolled to section `index`.
+    public function jump-to-settings(index: int) {
+        self.settings-page = 1;
+        self.settings-section = index;
+        self.settings-jump += 1;
+    }
+    // Shows Hotkeys, scrolled to section `index` (0 Commands, 1 Macros).
+    public function jump-to-hotkeys(index: int) {
+        self.settings-page = 2;
+        self.settings-section = index;
+        self.settings-jump += 1;
+    }
+    // The sidebar's tab: 0 Library, 1 Playlist, 2 Reflow.
+    in-out property <int> sidebar-tab: 0;
+    // Under the output preview: 0 Macros, 1 Props, 2 Timers.
+    in-out property <int> side-tab: 0;
+}

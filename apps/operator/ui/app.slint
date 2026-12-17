@@ -1,108 +1,56 @@
-// OpenPresenter operator window (ADR-0001, ADR-0003, ADR-0004).
+// The operator window (ADR-0001, ADR-0003, ADR-0004): its menus, the top bar,
+// the tab that is open, and the dialogs over it.
 //
-// The top bar picks the screen:
-//   Show      the library sidebar (left, collapsible), slide previews (click
-//             or keys to go live), and a right sidebar with an output
-//             preview and a Macros | Props | Timers area.
-//   Edit      the slide editor (editor.slint, ADR-0006).
-//   Overlays  props and themes, edited with the same slide editor
-//             (ADR-0010; screens are coming soon).
-//   Settings  two categories in a left sidebar (ADR-0016): Configuration,
-//             one page to scroll through (Library, Deck, Video, Audio,
-//             Debug; their names in the sidebar jump there), and
-//             Connections: Displays (added displays, with "Add display…",
-//             a red ring on hover and a 15 s confirmation).
-//
-// All state lives in Rust; these files only lay it out and report clicks.
+// All state lives in Rust; these files only lay it out and report clicks. A
+// global per feature (`Show`, `Library`, `Files`…) holds what Rust sets and
+// hears, in that feature's folder.
 
-import { ScrollView, Palette } from "std-widgets.slint";
-import { Theme, Backdrop, ThemeButton, IconButton, NavButton, LineIcon, Segments, ChevronButton, ResizeHandle, Sizes, SidebarEntry, Panel, Dialog, DialogTitle, DialogText } from "theme.slint";
-import { LibrarySidebar, LibraryRow, PlaylistRow, ReflowRow } from "library.slint";
-import { ColorField } from "color.slint";
-import { ColorPickerPopup } from "color_picker.slint";
-import { DropDown, GradientSlider, TextField, CheckBox } from "controls.slint";
-import { LabelField, NumberField } from "fields.slint";
-import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
-import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData, GuideLine, KindRow } from "editor.slint";
-import { PlaybackWindow, SkipData } from "playback.slint";
-import { MacrosView, Macros, MacroBlock, MacroEntry, PinnedMacros, HotkeyRow } from "macros.slint";
-import { QuickMenu, Props, PropEntry, PropsMenu } from "quick_menu.slint";
-import { MacroIcon } from "symbols.slint";
-import { Commands, CommandRow } from "commands.slint";
+import { Palette } from "std-widgets.slint";
+import { CategoryDialog, ChooseCategory } from "dialogs/category.slint";
+import { AreYouSure, ConfirmDialog } from "dialogs/confirm.slint";
+import { ConflictDialog, SameTitle } from "dialogs/conflict.slint";
+import { LabelDialog, SlideLabel } from "dialogs/label.slint";
+import { NameDialog, TypeName } from "dialogs/name.slint";
+import { ChooseTheme, ThemeDialog } from "dialogs/theme.slint";
+import { UpdateDialog, UpdateNotice } from "dialogs/update.slint";
+import { AddDisplayDialog, KeepDisplayDialog } from "displays/dialogs.slint";
+import { DisplayData, Displays } from "displays/displays.slint";
+import { SlideEditor } from "editor/slide_editor.slint";
+import { Editor } from "editor/state.slint";
+import { DesignData, EditorElement, GuideLine, KindRow, SelectionRect } from "editor/types.slint";
+import { Files } from "files/files.slint";
+import { ImportingNotice } from "files/importing.slint";
+import { CategoryRow, Library, LibraryRow } from "library/library.slint";
+import { MacrosView } from "macros/macros_tab.slint";
+import { HotkeyRow, MacroBlock, MacroEntry, Macros } from "macros/state.slint";
+import { PlaybackWindow } from "playback/playback.slint";
+import { SkipData } from "playback/timebar.slint";
+import { DividerPicker } from "playlist/divider_picker.slint";
+import { Playlist, PlaylistRow } from "playlist/playlist.slint";
+import { Reflow, ReflowRow } from "playlist/reflow.slint";
+import { AudioSettings } from "settings/audio.slint";
+import { CommandRow, Commands } from "settings/commands.slint";
+import { CreditRow, Credits } from "settings/credits.slint";
+import { DeckSettings } from "settings/deck.slint";
+import { DeveloperSettings } from "settings/developer.slint";
+import { SavingSettings } from "settings/saving.slint";
+import { SettingsTab } from "settings/settings_tab.slint";
+import { UpdateSettings } from "settings/updates.slint";
+import { VideoSettings } from "settings/video.slint";
+import { LiveKeys } from "show/live_keys.slint";
+import { OutputPreview } from "show/output_preview.slint";
+import { PropEntry, Props, QuickMenu } from "show/quick_menu.slint";
+import { Show } from "show/show.slint";
+import { ShowTab } from "show/show_tab.slint";
+import { ItemData, SlideData } from "show/slides.slint";
+import { Sizes } from "theme/sizes.slint";
+import { Backdrop, Theme } from "theme/theme.slint";
+import { AppActions } from "window/actions.slint";
+import { Navigation } from "window/navigation.slint";
+import { ConnectionState, Status } from "window/status.slint";
+import { TopBar } from "window/top_bar.slint";
 
-export { Theme, QuickMenu, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
-
-// A project on Settings → Credits (ADR-0016): its heading on the first
-// under it (empty otherwise), what it is for, its license and home page.
-export struct CreditRow {
-    heading: string,
-    name: string,
-    what: string,
-    license: string,
-    link: string,
-}
-
-export struct DisplayData {
-    // What finds it (ADR-0003).
-    label: string,
-    // What the user calls it: their name for it, or its label.
-    name: string,
-    details: string,
-    // Shown after the details, e.g. "Confirming…".
-    status: string,
-    // False for an added display that isn't plugged in: shown in red with
-    // a [DISCONNECTED] tag.
-    connected: bool,
-    // Its screen (ADR-0010): an index into `screen-names` (0 Default).
-    screen: int,
-}
-
-export struct CategoryRow {
-    id: int,
-    name: string,
-    // For example "12 decks".
-    details: string,
-}
-
-export enum ConnectionState { connecting, connected, reconnecting, failed }
-
-// A selectable row in a dialog list.
-component ChoiceRow inherits Rectangle {
-    in property <string> text;
-    in property <bool> chosen;
-    callback clicked();
-    height: 34px;
-    border-radius: Theme.radius;
-    background: root.chosen ? Theme.accent-soft : touch.has-hover ? Theme.hover : transparent;
-    animate background { duration: Theme.fade; easing: ease-out; }
-    border-width: root.chosen ? 1px : 0px;
-    border-color: Theme.accent;
-    Text {
-        x: 12px;
-        text: root.text;
-        color: Theme.text;
-        vertical-alignment: center;
-    }
-    touch := TouchArea { clicked => { root.clicked(); } }
-}
-
-// A section name under a Settings category: jumps to that section.
-component SidebarLink inherits Rectangle {
-    in property <string> text;
-    callback clicked();
-    height: 26px;
-    border-radius: Theme.radius;
-    background: touch.has-hover ? Theme.hover : transparent;
-    animate background { duration: Theme.fade; easing: ease-out; }
-    Text {
-        x: 22px;
-        text: root.text;
-        color: touch.has-hover ? Theme.text : Theme.muted-text;
-        animate color { duration: Theme.fade; easing: ease-out; }
-        vertical-alignment: center;
-    }
-    touch := TouchArea { clicked => { root.clicked(); } }
-}
+export { Navigation, AppActions, Status, Files, Show, OutputPreview, Playlist, Reflow, Library, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, LabelDialog, UpdateDialog, DeckSettings, VideoSettings, AudioSettings, SavingSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
 
 export component AppWindow inherits Window {
     title: root.window-title;
@@ -119,385 +67,23 @@ export component AppWindow inherits Window {
     forward-focus: keys;
     init => { Palette.color-scheme = ColorScheme.dark; }
 
-    // ----- state set from Rust -----
     in property <string> window-title: "OpenPresenter";
     // On macOS the top bar is the title bar too (ADR-0020): the room its
     // three buttons take at the left (0 on other systems), and whether the
     // pointer is over an empty part of the bar.
     in property <length> window-buttons-width;
-    out property <bool> over-empty-bar: bar-space.has-hover;
-    // The open playlist's name, for the top bar, and what is in it.
-    in property <string> playlist-name;
-    in property <string> playlist-summary;
-    in property <[ItemData]> items;
-    in property <int> live-slide: -1;
-    in property <ConnectionState> connection;
-    in property <string> connection-detail;
-    in property <image> preview-image;
-    // True when preview-image shows a slide; false shows a black box with
-    // preview-message (empty when the output is simply black).
-    in property <bool> has-preview: false;
-    in property <string> preview-message;
-    in property <string> preview-label;
-    in property <float> preview-aspect: 16 / 9;
-    in property <[DisplayData]> added-displays;
-    // How many displays the output shows on.
-    in property <int> displays-showing;
-    // Videos converting in the background (ADR-0011): progress of the one
-    // converting now (0 to 1), and the details shown on hover.
-    in property <bool> converting;
-    in property <float> converting-progress;
-    in property <string> converting-details;
-    // Settings → Video: convert added videos to H.264 MP4 (ADR-0011); the
-    // video folder's size, opening it and purging it (ADR-0011).
-    in-out property <bool> video-conversion: true;
-    in property <string> video-folder-size;
-    callback set-video-conversion(bool);
-    // Settings → Video → Set max imported video resolution (ADR-0011):
-    // on/off, and an index into the choices below.
-    in-out property <bool> video-max-on;
-    in-out property <int> video-max-index: 2;
-    callback set-video-max(bool, int);
-    callback video-settings-shown();
-    callback open-video-folder();
-    callback purge-videos();
-    // Settings → Developer (ADR-0016): how much the logs take, the detailed
-    // switch (used from the next start), opening and purging the folder.
-    in property <string> logs-size;
-    in-out property <bool> detailed-logs;
-    callback logging-settings-shown();
-    callback set-detailed-logs(bool);
-    callback open-logs-folder();
-    callback purge-logs();
-    // Settings → Updates (ADR-0018): checks on their own (off until turned
-    // on), Check Now, and what the last check found (with its notes page).
-    in-out property <bool> check-updates;
-    in property <bool> update-checking;
-    in property <string> update-status;
-    in property <string> update-notes;
-    callback update-settings-shown();
-    callback set-check-updates(bool);
-    callback check-for-updates();
-    // Updates installed on their own when OpenPresenter quits (ADR-0018),
-    // and the update pop-up: mode 0 found (Update Now, Release Notes,
-    // Ignore), 1 working, 2 updated (Release Notes, OK), 3 failed (OK).
-    // Answers: 0 Update Now, 1 Release Notes, 2 Ignore or OK.
-    in-out property <bool> auto-install-updates;
-    callback set-auto-install-updates(bool);
-    in property <bool> update-dialog-open;
-    in property <int> update-dialog-mode;
-    in property <string> update-dialog-title;
-    in property <string> update-dialog-text;
-    in property <bool> update-dialog-can-install;
-    in property <bool> update-dialog-has-notes;
-    callback update-dialog-answer(int);
-    // File → Export → OpenPresenter Bundle (ADR-0004).
-    callback file-export-bundle();
-    callback file-import-bundle();
-    // File → Open Recent (ADR-0004): the recent files' names.
-    in property <[string]> recent-files;
-    callback open-recent(int);
-    // Settings → Saving (ADR-0004): autosave on/off and its seconds.
-    in-out property <bool> autosave-on: true;
-    in-out property <string> autosave-seconds: "15";
-    callback saving-settings-shown();
-    callback set-autosave(bool);
-    callback set-autosave-seconds(string);
-    callback step-autosave-seconds(int);
-    // Settings → Audio (ADR-0012): the sound devices slides play through
-    // and the Playback window's preview plays through ("System Default"
-    // first).
-    in property <[string]> audio-output-names: ["System Default"];
-    in-out property <int> audio-output-index;
-    in property <[string]> audio-monitor-names: ["System Default"];
-    in-out property <int> audio-monitor-index;
-    callback audio-settings-shown();
-    callback set-audio-output(int, string);
-    callback set-audio-monitor(int, string);
-    // Their volumes (ADR-0012), in percent: 100 (the default) as it is;
-    // they only make things quieter.
-    in-out property <float> audio-output-level: 100;
-    in-out property <float> audio-monitor-level: 100;
-    callback set-audio-output-level(int);
-    callback set-audio-monitor-level(int);
-    // Settings → Developer: the output's frame-time overlay (ADR-0011).
-    in-out property <bool> debug-overlay;
-    callback set-debug-overlay(bool);
-    // Settings → Displays: "Default", then every screen from the Overlays
-    // tab (ADR-0010).
-    in property <[string]> screen-names: ["Default"];
-    in property <[DisplayData]> available-displays;
-    // The display on trial (empty if none) and seconds left to confirm it.
-    in property <string> trial-display;
-    in property <int> trial-seconds-left;
-    in-out property <int> current-tab: 0;
+    out property <bool> over-empty-bar: top-bar.over-empty-space;
     // Leaving Settings, or its Hotkeys page, stops recording a key
     // (ADR-0015).
+    property <int> current-tab: Navigation.current-tab;
     changed current-tab => {
         Macros.stop-recording();
         // Live Input previews run only on the Edit and Overlays tabs
         // (ADR-0013).
         Editor.shown-changed(root.current-tab == 1 || root.current-tab == 2);
     }
+    property <int> settings-page: Navigation.settings-page;
     changed settings-page => { Macros.stop-recording(); }
-    // The Show grid's slide the pointer last passed over (ADR-0006): where
-    // a dropped file lands. -1 until one is.
-    in-out property <int> pointed-slide: -1;
-    // The sidebar's Reflow tab (ADR-0006).
-    in property <[ReflowRow]> reflow-rows;
-    in-out property <int> reflow-focus: -1;
-    in property <int> reflow-focus-offset;
-    in property <int> reflow-focus-serial;
-    callback reflow-edited(int, string);
-    callback reflow-focused(int);
-    callback reflow-break(int, int);
-    callback reflow-merge(int);
-    // Files from another app hover over the window: the pointed slide is
-    // highlighted as where they would go.
-    in property <bool> files-hovering;
-    // Settings: 1 Configuration (one page of sections), 0 Connections
-    // (displays), 2 Hotkeys (commands, then macros), 3 Credits.
-    in property <[CreditRow]> credits;
-    // A credit's link was clicked: opens it in the browser.
-    callback open-link(string);
-    in-out property <int> settings-page: 1;
-    // The Configuration section last jumped to, by its place on the page,
-    // and a counter that changes with every jump.
-    in-out property <int> settings-section: 0;
-    in-out property <int> settings-jump: 0;
-    // Shows Configuration, scrolled to section `index`.
-    function jump-to-settings(index: int) {
-        root.settings-page = 1;
-        root.settings-section = index;
-        root.settings-jump += 1;
-    }
-    // Shows Hotkeys, scrolled to section `index` (0 Commands, 1 Macros).
-    function jump-to-hotkeys(index: int) {
-        root.settings-page = 2;
-        root.settings-section = index;
-        root.settings-jump += 1;
-    }
-    in-out property <bool> add-dialog-open: false;
-    in-out property <string> add-dialog-choice;
-
-    // Library (ADR-0004).
-    in property <bool> library-open: true;
-    in property <[LibraryRow]> library-decks;
-    // The Playlist tab: the playlist's decks and dividers, and the selected
-    // one (-1 for none).
-    in property <[PlaylistRow]> playlist;
-    in property <int> playlist-selected: -1;
-    // Settings → Deck: what new decks start with.
-    in-out property <int> deck-default-size-index: 0;
-    // In seconds, as text.
-    in-out property <string> deck-default-fade: "0.5";
-    // Text imports (ADR-0007): the most lines per slide of a song section,
-    // and whether songs start with a Title slide.
-    in-out property <bool> deck-default-title-slide: true;
-    // Settings → Deck: the app that draws PowerPoint slides (0 PowerPoint,
-    // 1 LibreOffice), and which are installed (ADR-0008).
-    in-out property <int> powerpoint-engine: 0;
-    // Its entries: the two apps, or "No target" first when neither is
-    // installed (ADR-0008).
-    in property <[string]> powerpoint-engines: ["PowerPoint", "LibreOffice"];
-    in property <string> powerpoint-engine-note;
-    // The sidebar's tab: 0 Library, 1 Playlist, 2 Reflow.
-    in-out property <int> sidebar-tab: 0;
-    // Under the output preview: 0 Macros, 1 Props, 2 Timers.
-    in-out property <int> side-tab: 0;
-    // The Playlist entry being renamed in place, or -1.
-    in-out property <int> playlist-renaming: -1;
-    // Scrolls the grid to item `scroll-item` whenever `scroll-serial`
-    // changes; with `scroll-position` (a slide of that item, or -1), far
-    // enough that the slide's row is in view as well.
-    in property <int> scroll-item: -1;
-    in property <int> scroll-position: -1;
-    in property <int> scroll-serial;
-    // The Set Label dialog (right-click → Set Label…).
-    in property <bool> label-dialog-open;
-    in-out property <string> label-dialog-name;
-    in property <color> label-dialog-color;
-    in-out property <string> label-dialog-hex;
-    // Changing a divider's color, in a picker at this place in the window.
-    property <length> divider-picker-x;
-    property <length> divider-picker-y;
-    in property <color> divider-color;
-    in-out property <string> divider-hex;
-    in property <[string]> library-filters: ["All"];
-    in-out property <int> library-filter-index: 0;
-    in-out property <string> library-search;
-    in property <string> library-summary;
-    in property <[CategoryRow]> categories;
-    in property <string> library-details;
-    // A library deck opened for viewing (empty: the presentation is shown).
-    in property <string> viewing-deck;
-
-    // Dialogs, opened from Rust. Only one is open at a time.
-    // Choose a category: for adding decks, or moving one.
-    in property <bool> category-dialog-open;
-    in property <string> category-dialog-title;
-    in property <string> category-dialog-message;
-    in property <string> category-dialog-ok;
-    in property <[string]> category-names;
-    in-out property <string> category-choice;
-    in-out property <string> new-category-name;
-    // Choose a theme for text files being imported (ADR-0010):
-    // a dropdown ("No theme" first) and a preview of a middle slide.
-    // A slow import is running (PowerPoint, ADR-0008): a window with a
-    // spinner, what is being imported, and Cancel.
-    in property <bool> importing-open;
-    in property <string> importing-text;
-    callback importing-cancel();
-    in property <bool> theme-dialog-open;
-    // Its words: importing, or applying a theme to slides (ADR-0010).
-    in property <string> theme-dialog-title;
-    in property <string> theme-dialog-message;
-    // Shown in red when not empty.
-    in property <string> theme-dialog-warning;
-    in property <string> theme-dialog-ok;
-    in property <[string]> theme-names;
-    in-out property <int> theme-choice: 0;
-    in property <image> import-preview;
-    in property <bool> has-import-preview;
-    in property <string> import-preview-caption;
-    callback theme-choice-changed(int);
-    callback theme-dialog-answer(bool);
-    // A deck with the same title exists.
-    in property <bool> conflict-dialog-open;
-    in property <string> conflict-title;
-    in property <int> conflict-remaining;
-    in-out property <bool> conflict-for-all;
-    // "Are you sure?"
-    in property <bool> confirm-dialog-open;
-    in property <string> confirm-title;
-    in property <string> confirm-message;
-    in property <string> confirm-button;
-    // Type a name (renaming a category).
-    in property <bool> name-dialog-open;
-    in property <string> name-dialog-title;
-    in-out property <string> name-dialog-value;
-
-    // ----- actions reported to Rust -----
-    callback file-new();
-    callback file-open();
-    callback file-save();
-    callback file-save-as();
-    callback file-import-text();
-    // File → Import to Library → ProPresenter Library Folder… / Songs…, and
-    // File → Import Playlist → ProPresenter Playlist… (ADR-0007).
-    callback file-import-propresenter-folder();
-    callback file-import-propresenter-songs();
-    callback file-import-powerpoint();
-    callback file-import-propresenter-playlist();
-    // File → Import to Library → OpenPresenter Deck… (ADR-0004).
-    callback file-import-deck();
-    callback quit-requested();
-    // How many slides are selected in the grid.
-    in property <int> selected-slide-count;
-    // A slide in the grid was clicked: its number, Shift, ⌘ (Ctrl).
-    callback slide-clicked(int, bool, bool);
-    // ⌘C, ⌘V, ⌘D and Delete in the Show tab, on the selected slides.
-    callback show-copy();
-    callback show-paste();
-    callback show-duplicate();
-    callback show-delete();
-    callback show-select-all();
-    callback next();
-    callback previous();
-    callback preview-previous();
-    callback preview-next();
-    // Empty string: no display highlighted.
-    callback highlight-display(string);
-    callback add-display(string);
-    callback remove-display(string);
-    // Asks for a display's name (what the operator shows for it).
-    callback rename-display(string);
-    // A display's screen was chosen (an index into `screen-names`).
-    callback set-display-screen(string, int);
-    // The Settings → Displays page opened.
-    callback displays-settings-shown();
-    callback keep-trial-display();
-    callback revert-trial-display();
-
-    callback library-toggle();
-    callback library-searched(string);
-    callback library-filter-changed(int);
-    callback library-add-deck(int);
-    callback library-open-deck(int);
-    callback library-new-deck();
-    callback library-rename-deck(int);
-    callback library-duplicate-deck(int);
-    callback library-export-deck(int);
-    callback playlist-duplicate(int);
-    callback library-change-category(int);
-    callback library-delete-deck(int);
-    callback close-deck-view();
-    callback add-viewed-deck();
-    callback add-item-to-library(int);
-    callback rename-item(int);
-    callback remove-item(int);
-    callback library-import();
-    callback library-export();
-    callback library-clear();
-    callback category-create(string);
-    callback category-rename(int);
-    callback category-delete(int);
-    callback category-dialog-answer(bool);
-    // 0 Overwrite, 1 Keep both, 2 Skip.
-    callback conflict-answer(int);
-    callback confirm-answer(bool);
-    callback name-dialog-answer(bool);
-    callback undo();
-    callback redo();
-    // The Edit menu: 0 undo, 1 redo, 2 cut, 3 copy, 4 paste, 5 duplicate,
-    // 6 delete, on the tab that is open.
-    callback edit-command(int);
-    // The Window menu: 0 minimize, 1 zoom, 2 full screen on/off.
-    callback window-command(int);
-    in property <bool> window-full-screen;
-    // ⌘X in the Show tab, on the selected slides.
-    callback show-cut();
-    // A slide's right-click menu in the grid (see SlideMenu).
-    callback slide-action(int, int);
-    // A slide was dragged in the grid: its number, and the deck and the
-    // slot in it (0 = before its first slide) it was dropped into.
-    callback move-slides(int, int, int);
-    // While a slide is dragged in the grid: its number (else -1), whether
-    // it is selected (then all selected slides move), the pointer (window
-    // coordinates) and where it would land.
-    property <int> grid-dragging: -1;
-    property <bool> grid-drag-selected;
-    property <length> drag-x;
-    property <length> drag-y;
-    property <int> drop-item: -1;
-    property <int> drop-slot: -1;
-    callback playlist-clicked(int);
-    callback set-default-deck-size(int);
-    // Seconds typed into the default fade time.
-    callback set-default-deck-fade(string);
-    callback set-default-title-slide(bool);
-    callback set-powerpoint-engine(int);
-    // The Settings → Deck page opened.
-    callback deck-settings-shown();
-    callback playlist-rename(int, string);
-    callback playlist-move(int, int);
-    callback new-deck();
-    callback new-divider();
-    callback change-divider-color(int);
-    callback divider-color-picked(color);
-    callback divider-hex-typed(string);
-    // The picker closed.
-    callback divider-color-done();
-    // Opens the picker for a divider.
-    public function pick-divider-color(index: int, x: length, y: length) {
-        root.divider-picker-x = x;
-        root.divider-picker-y = y;
-        root.change-divider-color(index);
-        open-divider-picker.start();
-    }
-    callback label-dialog-color-picked(color);
-    callback label-dialog-hex-typed(string);
-    callback label-dialog-answer(bool);
 
     MenuBar {
         Menu {
@@ -505,21 +91,21 @@ export component AppWindow inherits Window {
             MenuItem {
                 title: "New";
                 shortcut: Commands.new;
-                activated => { root.file-new(); }
+                activated => { Files.new(); }
             }
             MenuItem {
                 title: "Open…";
                 shortcut: Commands.open;
-                activated => { root.file-open(); }
+                activated => { Files.open(); }
             }
             // The last playlists opened or saved, newest first (ADR-0004).
             Menu {
                 title: "Open Recent";
-                for name[index] in root.recent-files: MenuItem {
+                for name[index] in Files.recent: MenuItem {
                     title: name;
-                    activated => { root.open-recent(index); }
+                    activated => { Files.open-recent(index); }
                 }
-                if root.recent-files.length == 0: MenuItem {
+                if Files.recent.length == 0: MenuItem {
                     title: "No Recent Files";
                     enabled: false;
                 }
@@ -528,12 +114,12 @@ export component AppWindow inherits Window {
             MenuItem {
                 title: "Save";
                 shortcut: Commands.save;
-                activated => { root.file-save(); }
+                activated => { Files.save(); }
             }
             MenuItem {
                 title: "Save As…";
                 shortcut: Commands.save-as;
-                activated => { root.file-save-as(); }
+                activated => { Files.save-as(); }
             }
             MenuSeparator {}
             Menu {
@@ -541,27 +127,27 @@ export component AppWindow inherits Window {
                 MenuItem {
                     title: "Text File…";
                     shortcut: Commands.import-text;
-                    activated => { root.file-import-text(); }
+                    activated => { Files.import-text(); }
                 }
                 MenuItem {
                     title: "OpenPresenter Deck…";
                     shortcut: Commands.import-deck;
-                    activated => { root.file-import-deck(); }
+                    activated => { Files.import-deck(); }
                 }
                 MenuItem {
                     title: "ProPresenter Library Folder…";
                     shortcut: Commands.import-propresenter-folder;
-                    activated => { root.file-import-propresenter-folder(); }
+                    activated => { Files.import-propresenter-folder(); }
                 }
                 MenuItem {
                     title: "ProPresenter Songs…";
                     shortcut: Commands.import-propresenter-songs;
-                    activated => { root.file-import-propresenter-songs(); }
+                    activated => { Files.import-propresenter-songs(); }
                 }
                 MenuItem {
                     title: "PowerPoint…";
                     shortcut: Commands.import-powerpoint;
-                    activated => { root.file-import-powerpoint(); }
+                    activated => { Files.import-powerpoint(); }
                 }
             }
             Menu {
@@ -569,12 +155,12 @@ export component AppWindow inherits Window {
                 MenuItem {
                     title: "OpenPresenter Bundle (.opb)…";
                     shortcut: Commands.import-bundle;
-                    activated => { root.file-import-bundle(); }
+                    activated => { Files.import-bundle(); }
                 }
                 MenuItem {
                     title: "ProPresenter Playlist…";
                     shortcut: Commands.import-propresenter-playlist;
-                    activated => { root.file-import-propresenter-playlist(); }
+                    activated => { Files.import-propresenter-playlist(); }
                 }
             }
             Menu {
@@ -582,14 +168,14 @@ export component AppWindow inherits Window {
                 MenuItem {
                     title: "OpenPresenter Bundle (.opb)…";
                     shortcut: Commands.export-bundle;
-                    activated => { root.file-export-bundle(); }
+                    activated => { Files.export-bundle(); }
                 }
             }
             MenuSeparator {}
             MenuItem {
                 title: "Quit OpenPresenter";
                 role: quit;
-                activated => { root.quit-requested(); }
+                activated => { AppActions.quit-requested(); }
             }
         }
         // No keyboard shortcuts on these: a menu shortcut would also catch
@@ -600,32 +186,32 @@ export component AppWindow inherits Window {
             title: "Edit";
             MenuItem {
                 title: "Undo";
-                activated => { root.edit-command(0); }
+                activated => { AppActions.edit-command(0); }
             }
             MenuItem {
                 title: "Redo";
-                activated => { root.edit-command(1); }
+                activated => { AppActions.edit-command(1); }
             }
             MenuSeparator {}
             MenuItem {
                 title: "Cut";
-                activated => { root.edit-command(2); }
+                activated => { AppActions.edit-command(2); }
             }
             MenuItem {
                 title: "Copy";
-                activated => { root.edit-command(3); }
+                activated => { AppActions.edit-command(3); }
             }
             MenuItem {
                 title: "Paste";
-                activated => { root.edit-command(4); }
+                activated => { AppActions.edit-command(4); }
             }
             MenuItem {
                 title: "Duplicate";
-                activated => { root.edit-command(5); }
+                activated => { AppActions.edit-command(5); }
             }
             MenuItem {
                 title: "Delete";
-                activated => { root.edit-command(6); }
+                activated => { AppActions.edit-command(6); }
             }
         }
         Menu {
@@ -633,35 +219,35 @@ export component AppWindow inherits Window {
             MenuItem {
                 title: "Show";
                 shortcut: Commands.tab-show;
-                activated => { root.current-tab = 0; keys.focus(); }
+                activated => { Navigation.current-tab = 0; keys.focus(); }
             }
             MenuItem {
                 title: "Edit";
                 shortcut: Commands.tab-edit;
-                activated => { root.current-tab = 1; }
+                activated => { Navigation.current-tab = 1; }
             }
             MenuItem {
                 title: "Overlays";
                 shortcut: Commands.tab-overlays;
-                activated => { root.current-tab = 2; }
+                activated => { Navigation.current-tab = 2; }
             }
             // Macros comes before Settings, as the tabs do (Settings
             // keeps its tab number 3; Macros is 4).
             MenuItem {
                 title: "Macros";
                 shortcut: Commands.tab-macros;
-                activated => { root.current-tab = 4; }
+                activated => { Navigation.current-tab = 4; }
             }
             MenuItem {
                 title: "Settings";
                 shortcut: Commands.tab-settings;
-                activated => { root.current-tab = 3; }
+                activated => { Navigation.current-tab = 3; }
             }
             MenuSeparator {}
             MenuItem {
                 title: "Show or Hide Library";
                 shortcut: Commands.library;
-                activated => { root.library-toggle(); }
+                activated => { Library.toggle(); }
             }
         }
         // On macOS this becomes the system's Window menu, which adds Fill,
@@ -672,18 +258,18 @@ export component AppWindow inherits Window {
             MenuItem {
                 title: "Minimize";
                 shortcut: Commands.minimize;
-                activated => { root.window-command(0); }
+                activated => { AppActions.window-command(0); }
             }
             MenuItem {
                 title: "Zoom";
                 shortcut: Commands.zoom;
-                activated => { root.window-command(1); }
+                activated => { AppActions.window-command(1); }
             }
             MenuSeparator {}
             MenuItem {
-                title: root.window-full-screen ? "Exit Full Screen" : "Enter Full Screen";
+                title: AppActions.window-full-screen ? "Exit Full Screen" : "Enter Full Screen";
                 shortcut: Commands.full-screen;
-                activated => { root.window-command(2); }
+                activated => { AppActions.window-command(2); }
             }
         }
     }
@@ -691,97 +277,13 @@ export component AppWindow inherits Window {
     Backdrop {}
 
     // Above the rows it belongs to: they are made anew when the color is kept.
-    picker-place := Rectangle {
-        x: 0;
-        y: 0;
-        width: 0;
-        height: 0;
-        property <bool> picking: divider-picker.is-open;
-        changed picking => {
-            if (!self.picking) {
-                root.divider-color-done();
-            }
-        }
-        divider-picker := ColorPickerPopup {
-            x: Math.max(8px, Math.min(root.divider-picker-x, root.width - self.width - 8px)) - picker-place.absolute-position.x;
-            y: Math.max(8px, Math.min(root.divider-picker-y, root.height - self.height - 8px)) - picker-place.absolute-position.y;
-            color: root.divider-color;
-            hex <=> root.divider-hex;
-            picked(color) => { root.divider-color-picked(color); }
-            hex-typed(text) => { root.divider-hex-typed(text); }
-        }
-        // Once the menu it was chosen from has closed.
-        open-divider-picker := Timer {
-            interval: 20ms;
-            running: false;
-            triggered => {
-                self.stop();
-                divider-picker.show();
-            }
-        }
+    picker-place := DividerPicker {
+        window-width: root.width;
+        window-height: root.height;
     }
 
     // Live-control keys, active while the Show tab is open and no dialog is.
-    keys := FocusScope {
-        key-pressed(event) => {
-            if (root.current-tab != 0 || root.add-dialog-open || root.trial-display != ""
-                || root.category-dialog-open || root.conflict-dialog-open
-                || root.confirm-dialog-open || root.name-dialog-open
-                || root.update-dialog-open
-                || root.label-dialog-open || root.theme-dialog-open || root.importing-open) {
-                    return reject;
-            }
-            // The command keys (Settings → Hotkeys, ADR-0015).
-            if (Commands.pressed("undo")) {
-                root.undo();
-                return accept;
-            }
-            if (Commands.pressed("redo")) {
-                root.redo();
-                return accept;
-            }
-            // Enter renames the selected Playlist entry in place.
-            if (event.text == Key.Return && root.sidebar-tab == 1 && root.library-open
-                    && root.playlist-selected >= 0 && root.playlist-renaming < 0) {
-                root.playlist-renaming = root.playlist-selected;
-                return accept;
-            }
-            if (Commands.pressed("cut")) {
-                root.show-cut();
-                return accept;
-            }
-            if (Commands.pressed("copy")) {
-                root.show-copy();
-                return accept;
-            }
-            if (Commands.pressed("paste")) {
-                root.show-paste();
-                return accept;
-            }
-            if (Commands.pressed("duplicate")) {
-                root.show-duplicate();
-                return accept;
-            }
-            if (Commands.pressed("select-all")) {
-                root.show-select-all();
-                return accept;
-            }
-            if (Commands.pressed("delete")) {
-                root.show-delete();
-                return accept;
-            }
-            if (Commands.pressed("next-slide") || Commands.pressed("next-slide-clicker")
-                    || Commands.pressed("next-slide-space")) {
-                root.next();
-                return accept;
-            }
-            if (Commands.pressed("previous-slide") || Commands.pressed("previous-slide-clicker")) {
-                root.previous();
-                return accept;
-            }
-            return reject;
-        }
-
+    keys := LiveKeys {
         VerticalLayout {
             // Placed by hand, as the sidebars' widths follow the window's.
             x: 0;
@@ -789,1942 +291,44 @@ export component AppWindow inherits Window {
             width: parent.width;
             height: parent.height;
             // ----- top bar -----
-            Rectangle {
-                height: 44px + Theme.gap;
-                // Where the bar is empty it moves the window, as a title bar
-                // does (`src/title_bar.rs`).
-                bar-space := TouchArea { }
-                Panel {
-                    x: Theme.gap;
-                    y: Theme.gap;
-                    width: parent.width - 2 * Theme.gap;
-                    height: 44px;
-                    screens := HorizontalLayout {
-                        x: root.window-full-screen ? 8px : Math.max(8px, root.window-buttons-width);
-                        y: 6px;
-                        width: self.preferred-width;
-                        height: 32px;
-                        spacing: 2px;
-                        NavButton {
-                            text: "Show";
-                            icon: "M 3 4 L 21 4 L 21 16 L 3 16 Z M 8 20 L 16 20 M 12 16 L 12 20";
-                            highlight: "M 3 4 L 21 4 L 21 16 L 3 16 Z";
-                            active: root.current-tab == 0;
-                            clicked => { root.current-tab = 0; keys.focus(); }
-                        }
-                        NavButton {
-                            text: "Edit";
-                            icon: "M 4 20 L 5 15 L 16 4 L 20 8 L 9 19 Z M 13.5 6.5 L 17.5 10.5";
-                            highlight: "M 4 20 L 5 15 L 16 4 L 20 8 L 9 19 Z";
-                            active: root.current-tab == 1;
-                            clicked => { root.current-tab = 1; }
-                        }
-                        NavButton {
-                            text: "Overlays";
-                            icon: "M 12 3 L 21 8 L 12 13 L 3 8 Z M 3 12 L 12 17 L 21 12 M 3 16 L 12 21 L 21 16";
-                            highlight: "M 12 3 L 21 8 L 12 13 L 3 8 Z";
-                            active: root.current-tab == 2;
-                            clicked => { root.current-tab = 2; }
-                        }
-                        NavButton {
-                            text: "Macros";
-                            icon: "M 8 6 L 2 12 L 8 18 M 16 6 L 22 12 L 16 18 M 14 4 L 10 20";
-                            highlight: "M 13 3.7 L 15 4.2 L 11 20.3 L 9 19.8 Z";
-                            highlight-over: true;
-                            active: root.current-tab == 4;
-                            clicked => { root.current-tab = 4; }
-                        }
-                        NavButton {
-                            text: "Settings";
-                            icon: "M 18.7 10.1 L 21.9 10.3 L 21.9 13.7 L 18.7 13.9 L 18.1 15.4 L 20.2 17.8 L 17.8 20.2 L 15.4 18.1 L 13.9 18.7 L 13.7 21.9 L 10.3 21.9 L 10.1 18.7 L 8.6 18.1 L 6.2 20.2 L 3.8 17.8 L 5.9 15.4 L 5.3 13.9 L 2.1 13.7 L 2.1 10.3 L 5.3 10.1 L 5.9 8.6 L 3.8 6.2 L 6.2 3.8 L 8.6 5.9 L 10.1 5.3 L 10.3 2.1 L 13.7 2.1 L 13.9 5.3 L 15.4 5.9 L 17.8 3.8 L 20.2 6.2 L 18.1 8.6 Z M 9 12 A 3 3 0 1 1 15 12 A 3 3 0 1 1 9 12 Z";
-                            highlight: "M 18.7 10.1 L 21.9 10.3 L 21.9 13.7 L 18.7 13.9 L 18.1 15.4 L 20.2 17.8 L 17.8 20.2 L 15.4 18.1 L 13.9 18.7 L 13.7 21.9 L 10.3 21.9 L 10.1 18.7 L 8.6 18.1 L 6.2 20.2 L 3.8 17.8 L 5.9 15.4 L 5.3 13.9 L 2.1 13.7 L 2.1 10.3 L 5.3 10.1 L 5.9 8.6 L 3.8 6.2 L 6.2 3.8 L 8.6 5.9 L 10.1 5.3 L 10.3 2.1 L 13.7 2.1 L 13.9 5.3 L 15.4 5.9 L 17.8 3.8 L 20.2 6.2 L 18.1 8.6 Z M 9 12 A 3 3 0 1 1 15 12 A 3 3 0 1 1 9 12 Z";
-                            active: root.current-tab == 3;
-                            clicked => { root.current-tab = 3; }
-                        }
-                    }
-                    // The playlist's name: in the middle, or beside the buttons
-                    // when the window is narrow.
-                    Text {
-                        property <length> room-left: screens.x + screens.width + 16px;
-                        x: Math.max(self.room-left, (parent.width - self.width) / 2);
-                        width: Math.max(0px, Math.min(self.preferred-width, status.x - 16px - self.room-left));
-                        height: parent.height;
-                        text: root.playlist-name;
-                        font-weight: 600;
-                        color: Theme.text;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    status := HorizontalLayout {
-                        x: parent.width - self.width - 16px;
-                        width: self.preferred-width;
-                        spacing: 6px;
-                        alignment: end;
-                        // Videos converting in the background: hover for details.
-                        if root.converting: Rectangle {
-                            y: (parent.height - self.height) / 2;
-                            width: 90px;
-                            height: 6px;
-                            border-radius: 3px;
-                            background: Theme.hover;
-                            Rectangle {
-                                x: 0;
-                                width: parent.width * Math.clamp(root.converting-progress, 0, 1);
-                                border-radius: 3px;
-                                background: Theme.main;
-                            }
-                            // A taller area than the thin bar, so it is easy to
-                            // point at.
-                            TouchArea {
-                                y: -8px;
-                                height: parent.height + 16px;
-                            }
-                            Tooltip { text: @markdown("\{root.converting-details}"); }
-                        }
-                        if root.converting: Rectangle { width: 8px; }
-                        Rectangle {
-                            y: (parent.height - self.height) / 2;
-                            width: 9px;
-                            height: 9px;
-                            border-radius: 4.5px;
-                            // Green while showing on a display; red when
-                            // connected but showing nowhere.
-                            background: root.connection == ConnectionState.connected
-                                ? (root.displays-showing > 0 ? Theme.ok : Theme.live)
-                                : root.connection == ConnectionState.failed ? Theme.live : #E0A100;
-                        }
-                        Text {
-                            vertical-alignment: center;
-                            max-width: 320px;
-                            overflow: elide;
-                            color: Theme.text;
-                            text: root.connection == ConnectionState.connected
-                                ? (root.displays-showing == 0 ? "No displays"
-                                    : root.displays-showing == 1 ? "1 display" : root.displays-showing + " displays")
-                                : root.connection == ConnectionState.connecting ? "Starting output…"
-                                : root.connection == ConnectionState.reconnecting ? "Reconnecting to output…"
-                                : "Output problem: " + root.connection-detail;
-                        }
-                    }
-                }
+            top-bar := TopBar {
+                window-buttons-width: root.window-buttons-width;
+                focus-keys => { keys.focus(); }
             }
 
             // ----- Show -----
-            if root.current-tab == 0: HorizontalLayout {
-                padding: Theme.gap;
-                LibrarySidebar {
-                    open-width: Sizes.fit(Sizes.show-left, 270px, root.width);
-                    open: root.library-open;
-                    decks: root.library-decks;
-                    filters: root.library-filters;
-                    filter-index <=> root.library-filter-index;
-                    search-text <=> root.library-search;
-                    summary: root.library-summary;
-                    playlist-name: root.playlist-name;
-                    playlist-summary: root.playlist-summary;
-                    toggle => { root.library-toggle(); }
-                    search(text) => { root.library-searched(text); }
-                    filter-changed(index) => { root.library-filter-changed(index); }
-                    add(id) => { root.library-add-deck(id); }
-                    open-deck(id) => { root.library-open-deck(id); }
-                    library-new-deck => { root.library-new-deck(); }
-                    rename-deck(id) => { root.library-rename-deck(id); }
-                    duplicate-deck(id) => { root.library-duplicate-deck(id); }
-                    export-deck(id) => { root.library-export-deck(id); }
-                    playlist-duplicate(index) => { root.playlist-duplicate(index); keys.focus(); }
-                    change-category(id) => { root.library-change-category(id); }
-                    delete-deck(id) => { root.library-delete-deck(id); }
-                    playlist: root.playlist;
-                    playlist-selected: root.playlist-selected;
-                    playlist-clicked(index) => { root.playlist-clicked(index); keys.focus(); }
-                    tab <=> root.sidebar-tab;
-                    playlist-renaming <=> root.playlist-renaming;
-                    playlist-rename(index, text) => { root.playlist-rename(index, text); keys.focus(); }
-                    playlist-move(from, slot) => { root.playlist-move(from, slot); keys.focus(); }
-                    playlist-delete(index) => { root.remove-item(index); }
-                    playlist-change-color(index, x, y) => { root.pick-divider-color(index, x, y); }
-                    playlist-add-to-library(index) => { root.add-item-to-library(index); }
-                    new-deck => { root.new-deck(); }
-                    new-divider => { root.new-divider(); }
-                    reflow-rows: root.reflow-rows;
-                    reflow-focus <=> root.reflow-focus;
-                    reflow-focus-offset: root.reflow-focus-offset;
-                    reflow-focus-serial: root.reflow-focus-serial;
-                    reflow-edited(row, text) => { root.reflow-edited(row, text); }
-                    reflow-focused(row) => { root.reflow-focused(row); }
-                    reflow-break(row, at) => { root.reflow-break(row, at); }
-                    reflow-merge(row) => { root.reflow-merge(row); }
-                    reflow-slide-action(action, slide) => {
-                        root.slide-action(action, slide);
-                        keys.focus();
-                    }
-                    reflow-undo => { root.undo(); }
-                    reflow-redo => { root.redo(); }
-                }
-                ResizeHandle {
-                    enabled: root.library-open;
-                    dragged(by) => {
-                        Sizes.show-left = Sizes.fit(Sizes.fit(Sizes.show-left, 270px, root.width) + by, 270px, root.width);
-                    }
-                    let-go => { Sizes.changed(); }
-                }
-                Panel {
-                    horizontal-stretch: 1;
-                    VerticalLayout {
-                        // Inside the panel's edge.
-                        padding: 1px;
-                        // The bar of an opened library deck.
-                        if root.viewing-deck != "": Rectangle {
-                            height: 44px;
-                            border-top-left-radius: Theme.panel-radius - 1px;
-                            border-top-right-radius: Theme.panel-radius - 1px;
-                            background: Theme.accent-soft;
-                            HorizontalLayout {
-                                padding-left: 14px;
-                                padding-right: 10px;
-                                spacing: 8px;
-                                Text {
-                                    text: "Library deck: " + root.viewing-deck + " (not live)";
-                                    color: Theme.text;
-                                    vertical-alignment: center;
-                                    overflow: elide;
-                                    horizontal-stretch: 1;
-                                }
-                                ThemeButton {
-                                    y: 6px;
-                                    text: "+ Add to presentation";
-                                    primary: true;
-                                    clicked => { root.add-viewed-deck(); }
-                                }
-                                ThemeButton {
-                                    y: 6px;
-                                    text: "Back to presentation";
-                                    clicked => { root.close-deck-view(); keys.focus(); }
-                                }
-                            }
-                        }
-                        Rectangle {
-                            if root.items.length == 0: Text {
-                                text: "No slides yet.\nClick a deck in the library to add it,\nor use File → Open… to open a presentation (.opp).";
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                color: Theme.muted-text;
-                            }
-                            // While dragging a slide near the grid's top or
-                            // bottom edge, the grid scrolls.
-                            Timer {
-                                interval: 16ms;
-                                running: root.grid-dragging >= 0;
-                                triggered => {
-                                    if (root.drag-y < grid-scroll.absolute-position.y + 40px) {
-                                        grid-scroll.content-y = Math.min(0px, grid-scroll.content-y + 12px);
-                                    } else if (root.drag-y > grid-scroll.absolute-position.y + grid-scroll.visible-height - 40px) {
-                                        grid-scroll.content-y = Math.max(
-                                            Math.min(0px, grid-scroll.visible-height - grid-scroll.content-height),
-                                            grid-scroll.content-y - 12px);
-                                    }
-                                }
-                            }
-                            grid-scroll := ScrollView {
-                                visible: root.items.length > 0;
-                                grid := VerticalLayout {
-                                    // As many in a row as the slider says;
-                                    // together they fill it.
-                                    property <length> gap: 12px;
-                                    property <int> columns: Math.clamp(Sizes.slides-in-row, 2, 5);
-                                    property <length> card-width: Math.floor((self.width - 28px + self.gap) / self.columns / 1px) * 1px - self.gap;
-                                    property <length> card-height: self.card-width * 9 / 16;
-                                    padding: 14px;
-                                    spacing: 16px;
-                                    alignment: start;
-                                    for item[item-index] in root.items: VerticalLayout {
-                                        spacing: 8px;
-                                        // The Playlist tab, or a slide going live
-                                        // from the keyboard, asks to scroll here.
-                                        property <int> scroll-serial: root.scroll-serial;
-                                        // Where the view's top goes: the deck's
-                                        // title just under it, unless the
-                                        // asked-for slide's row would then be
-                                        // below the view; then that row sits at
-                                        // the view's bottom.
-                                        property <length> row-step: grid.card-height + grid.gap;
-                                        // Dropping a dragged slide: the row and
-                                        // column under the pointer give the slot
-                                        // (left half of a card = before it).
-                                        property <int> slide-rows: Math.ceil(item.slides.length / grid.columns);
-                                        property <length> slides-top: self.height - self.slide-rows * self.row-step;
-                                        property <bool> drag-over: root.grid-dragging >= 0 && !item.divider
-                                            && root.drag-y >= self.absolute-position.y - grid.spacing / 2
-                                            && root.drag-y < self.absolute-position.y + self.height + grid.spacing / 2;
-                                        property <int> drag-row: Math.max(0, Math.min(self.slide-rows - 1,
-                                            Math.floor((root.drag-y - self.absolute-position.y - self.slides-top) / self.row-step)));
-                                        property <int> drag-column: Math.max(0, Math.min(grid.columns,
-                                            Math.round((root.drag-x - self.absolute-position.x) / (grid.card-width + grid.gap))));
-                                        property <int> drop-here: self.drag-over
-                                            ? Math.min(item.slides.length, self.drag-row * grid.columns + self.drag-column) : -1;
-                                        changed drop-here => {
-                                            if (self.drop-here >= 0) {
-                                                root.drop-item = item-index;
-                                                root.drop-slot = self.drop-here;
-                                            } else if (root.drop-item == item-index) {
-                                                root.drop-item = -1;
-                                                root.drop-slot = -1;
-                                            }
-                                        }
-                                        property <int> rows-after: Math.ceil(item.slides.length / grid.columns) - Math.floor(root.scroll-position / grid.columns) - 1;
-                                        property <length> row-bottom: self.y + self.height - self.rows-after * self.row-step - grid.gap + 10px;
-                                        property <length> view-top: root.scroll-position < 0
-                                            ? self.y - 6px
-                                            : Math.max(self.y - 6px, self.row-bottom - grid-scroll.visible-height);
-                                        changed scroll-serial => {
-                                            if (root.scroll-item == item-index) {
-                                                grid-scroll.content-y = Math.max(
-                                                    -self.view-top,
-                                                    Math.min(0px, grid-scroll.visible-height - grid-scroll.content-height));
-                                            }
-                                        }
-                                        // A divider: a full-width bar with large
-                                        // text, and its menu.
-                                        if item.divider: DividerBar {
-                                            height: 38px;
-                                            text: item.title;
-                                            background: item.color;
-                                            border-width: root.playlist-selected == item-index ? 2px : 0px;
-                                            border-color: white;
-                                            divider-menu := ContextMenuArea {
-                                                x: parent.width - self.width - 12px;
-                                                y: (parent.height - self.height) / 2;
-                                                width: 26px;
-                                                height: 26px;
-                                                Menu {
-                                                    MenuItem {
-                                                        title: "Rename…";
-                                                        activated => { root.rename-item(item-index); }
-                                                    }
-                                                    MenuItem {
-                                                        title: "Change Color…";
-                                                        activated => {
-                                                            root.pick-divider-color(item-index,
-                                                                divider-menu.absolute-position.x + divider-menu.width - 232px,
-                                                                divider-menu.absolute-position.y + divider-menu.height + 8px);
-                                                        }
-                                                    }
-                                                    MenuSeparator {}
-                                                    MenuItem {
-                                                        title: "Remove from Playlist";
-                                                        activated => { root.remove-item(item-index); }
-                                                    }
-                                                }
-                                                IconButton {
-                                                    icon: "⋯";
-                                                    clicked => { divider-menu.show({ x: 0px, y: self.height }); }
-                                                }
-                                            }
-                                        }
-                                        if !item.divider: HorizontalLayout {
-                                            spacing: 6px;
-                                            alignment: start;
-                                            Text {
-                                                text: item.title;
-                                                font-size: 14px;
-                                                font-weight: 600;
-                                                color: Theme.text;
-                                                vertical-alignment: center;
-                                            }
-                                            // The item's menu: click ⋯ (or right-click it).
-                                            if root.viewing-deck == "": item-menu := ContextMenuArea {
-                                                width: 26px;
-                                                height: 26px;
-                                                Menu {
-                                                    MenuItem {
-                                                        title: "Rename…";
-                                                        activated => { root.rename-item(item-index); }
-                                                    }
-                                                    MenuItem {
-                                                        title: "Add to Library…";
-                                                        activated => { root.add-item-to-library(item-index); }
-                                                    }
-                                                    MenuSeparator {}
-                                                    MenuItem {
-                                                        title: "Remove from Presentation…";
-                                                        activated => { root.remove-item(item-index); }
-                                                    }
-                                                }
-                                                IconButton {
-                                                    icon: "⋯";
-                                                    clicked => { item-menu.show({ x: 0px, y: self.height }); }
-                                                }
-                                            }
-                                        }
-                                        if !item.divider: Rectangle {
-                                            height: Math.ceil(item.slides.length / grid.columns) * (grid.card-height + grid.gap);
-                                            // Left click goes live; right-click
-                                            // adds, copies, pastes or deletes.
-                                            for slide[position] in item.slides: SlideMenu {
-                                                disabled: slide.disabled;
-                                                several: slide.selected && root.selected-slide-count > 1;
-                                                x: Math.mod(position, grid.columns) * (grid.card-width + grid.gap);
-                                                y: Math.floor(position / grid.columns) * (grid.card-height + grid.gap);
-                                                width: grid.card-width;
-                                                height: grid.card-height;
-                                                index: slide.index;
-                                                action(action, index) => {
-                                                    root.slide-action(action, index);
-                                                    keys.focus();
-                                                }
-                                                SlideCard {
-                                                    width: parent.width;
-                                                    height: parent.height;
-                                                    slide: slide;
-                                                    live: root.viewing-deck == "" && slide.index == root.live-slide;
-                                                    selected: slide.selected;
-                                                    dragged: root.grid-dragging >= 0 && (slide.index == root.grid-dragging
-                                                        || (root.grid-drag-selected && slide.selected));
-                                                    clicked(shift, toggle) => {
-                                                        root.slide-clicked(slide.index, shift, toggle);
-                                                        keys.focus();
-                                                    }
-                                                    drag-started => {
-                                                        root.grid-dragging = slide.index;
-                                                        root.grid-drag-selected = slide.selected;
-                                                    }
-                                                    pointed => { root.pointed-slide = slide.index; }
-                                                    drop-target: root.files-hovering && root.pointed-slide == slide.index;
-                                                    drag-moved(x, y) => {
-                                                        root.drag-x = x;
-                                                        root.drag-y = y;
-                                                    }
-                                                    drag-ended(drop) => {
-                                                        if (drop && root.drop-item >= 0) {
-                                                            root.move-slides(slide.index, root.drop-item, root.drop-slot);
-                                                        }
-                                                        root.grid-dragging = -1;
-                                                        root.drop-item = -1;
-                                                        root.drop-slot = -1;
-                                                        keys.focus();
-                                                    }
-                                                }
-                                            }
-                                            // Where the dragged slides would land:
-                                            // a bar before the slot's card (or
-                                            // after the last card of the row).
-                                            if root.grid-dragging >= 0 && root.drop-item == item-index: Rectangle {
-                                                property <int> slot-row: root.drop-slot > 0 && root.drop-slot == item.slides.length
-                                                    && Math.mod(root.drop-slot, grid.columns) == 0
-                                                    ? root.drop-slot / grid.columns - 1 : Math.floor(root.drop-slot / grid.columns);
-                                                property <int> slot-column: root.drop-slot - self.slot-row * grid.columns;
-                                                x: self.slot-column * (grid.card-width + grid.gap) - grid.gap / 2 - 1.5px;
-                                                y: self.slot-row * (grid.card-height + grid.gap);
-                                                width: 3px;
-                                                height: grid.card-height;
-                                                border-radius: 1.5px;
-                                                background: Theme.outline;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        // How large the slides are.
-                        if root.items.length > 0: Rectangle {
-                            height: 32px;
-                            Rectangle {
-                                y: 0;
-                                height: 1px;
-                                background: Theme.line;
-                            }
-                            HorizontalLayout {
-                                alignment: end;
-                                padding-right: 14px;
-                                spacing: 6px;
-                                LineIcon {
-                                    y: (parent.height - self.height) / 2;
-                                    width: 12px;
-                                    height: 12px;
-                                    commands: "M 2 5 L 22 5 L 22 19 L 2 19 Z";
-                                    tint: Theme.muted-text;
-                                }
-                                // Fewer in a row to the right: larger.
-                                GradientSlider {
-                                    width: 130px;
-                                    minimum: 2;
-                                    maximum: 5;
-                                    name: "Slide size";
-                                    value: 7 - Sizes.slides-in-row;
-                                    // The same slides stay in view.
-                                    changed(value) => {
-                                        let place = grid-scroll.content-y / grid-scroll.content-height;
-                                        Sizes.slides-in-row = Math.round(7 - value);
-                                        grid-scroll.content-y = Math.min(0px, Math.max(
-                                            place * grid-scroll.content-height,
-                                            grid-scroll.visible-height - grid-scroll.content-height));
-                                    }
-                                    released => { Sizes.changed(); }
-                                }
-                                LineIcon {
-                                    y: (parent.height - self.height) / 2;
-                                    commands: "M 2 5 L 22 5 L 22 19 L 2 19 Z";
-                                    tint: Theme.muted-text;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                ResizeHandle {
-                    dragged(by) => {
-                        Sizes.show-right = Sizes.fit(Sizes.fit(Sizes.show-right, 260px, root.width) - by, 260px, root.width);
-                    }
-                    let-go => { Sizes.changed(); }
-                }
-
-                // right sidebar
-                Panel {
-                    width: Sizes.fit(Sizes.show-right, 260px, root.width);
-                    VerticalLayout {
-                        padding: 12px;
-                        spacing: 12px;
-                        // Which display's picture is below.
-                        HorizontalLayout {
-                            spacing: 8px;
-                            ChevronButton {
-                                clicked => { root.preview-previous(); keys.focus(); }
-                            }
-                            Text {
-                                horizontal-stretch: 1;
-                                text: root.preview-label;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                font-weight: 500;
-                                color: Theme.text;
-                                overflow: elide;
-                            }
-                            ChevronButton {
-                                right: true;
-                                clicked => { root.preview-next(); keys.focus(); }
-                            }
-                        }
-                        Rectangle {
-                            height: (Sizes.fit(Sizes.show-right, 260px, root.width) - 24px) / root.preview-aspect;
-                            background: black;
-                            border-radius: Theme.radius;
-                            border-width: 1px;
-                            border-color: Theme.line;
-                            clip: true;
-                            if root.has-preview: Image {
-                                width: parent.width;
-                                height: parent.height;
-                                source: root.preview-image;
-                                image-fit: contain;
-                            }
-                            if !root.has-preview: Text {
-                                text: root.preview-message;
-                                color: Theme.muted-text;
-                                font-size: 12px;
-                            }
-                        }
-                        Segments {
-                            choices: ["Macros", "Props", "Timers"];
-                            current: root.side-tab;
-                            chosen(index) => { root.side-tab = index; keys.focus(); }
-                        }
-                        // The pinned macros (ADR-0014).
-                        if root.side-tab == 0: PinnedMacros {
-                            vertical-stretch: 1;
-                            add-clicked => { root.current-tab = 4; }
-                        }
-                        if root.side-tab == 1: PropsMenu {
-                            vertical-stretch: 1;
-                            add-clicked => {
-                                Editor.set-overlay-section(0);
-                                root.current-tab = 2;
-                            }
-                            // The arrow keys go back to the slides.
-                            used => { keys.focus(); }
-                        }
-                        if root.side-tab == 2: Text {
-                            vertical-stretch: 1;
-                            text: "Coming soon";
-                            color: Theme.muted-text;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
+            if Navigation.current-tab == 0: ShowTab {
+                window-width: root.width;
+                focus-keys => { keys.focus(); }
             }
 
             // ----- Edit -----
-            if root.current-tab == 1: SlideEditor {
-                items: root.items;
+            if Navigation.current-tab == 1: SlideEditor {
+                items: Show.items;
             }
 
             // ----- Overlays (ADR-0010) -----
-            if root.current-tab == 2: SlideEditor {
+            if Navigation.current-tab == 2: SlideEditor {
                 overlays-mode: true;
             }
 
             // ----- Macros (ADR-0014) -----
-            if root.current-tab == 4: MacrosView { }
+            if Navigation.current-tab == 4: MacrosView { }
 
             // ----- Settings -----
-            if root.current-tab == 3: HorizontalLayout {
-                padding: Theme.gap;
-                spacing: Theme.gap;
-                // category sidebar (left)
-                Panel {
-                    width: 220px;
-                    // Scrolls when the window is too low for it all.
-                    ScrollView {
-                        // Inside the panel's edge.
-                        x: 1px;
-                        y: 6px;
-                        width: parent.width - 2px;
-                        height: parent.height - 12px;
-                        VerticalLayout {
-                            padding: 9px;
-                            padding-top: 4px;
-                            padding-bottom: 4px;
-                            spacing: 4px;
-                            alignment: start;
-                            SidebarEntry {
-                                text: "Configuration";
-                                active: root.settings-page == 1;
-                                clicked => { root.jump-to-settings(0); }
-                            }
-                            for section[index] in ["Library", "Deck", "Quick Menu", "UI Theme", "Video", "Audio", "Saving", "Updates", "Developer"]: SidebarLink {
-                                text: section;
-                                clicked => { root.jump-to-settings(index); }
-                            }
-                            Rectangle { height: 10px; }
-                            SidebarEntry {
-                                text: "Connections";
-                                active: root.settings-page == 0;
-                                clicked => { root.settings-page = 0; }
-                            }
-                            SidebarLink {
-                                text: "Displays";
-                                clicked => { root.settings-page = 0; }
-                            }
-                            Rectangle { height: 10px; }
-                            // Command keys and macro hotkeys (ADR-0015).
-                            SidebarEntry {
-                                text: "Hotkeys";
-                                active: root.settings-page == 2;
-                                clicked => { root.jump-to-hotkeys(0); }
-                            }
-                            for section[index] in ["Commands", "Macros"]: SidebarLink {
-                                text: section;
-                                clicked => { root.jump-to-hotkeys(index); }
-                            }
-                            Rectangle { height: 10px; }
-                            // What OpenPresenter is built with (ADR-0016).
-                            SidebarEntry {
-                                text: "Credits";
-                                active: root.settings-page == 3;
-                                clicked => { root.settings-page = 3; }
-                            }
-                        }
-                    }
-                }
-
-                Panel {
-                    horizontal-stretch: 1;
-                    // Credits (ADR-0016)
-                    if root.settings-page == 3: ScrollView {
-                        // Inside the panel's edge.
-                        x: 1px;
-                        y: 1px;
-                        width: parent.width - 2px;
-                        height: parent.height - 2px;
-                        VerticalLayout {
-                            padding: 22px;
-                            spacing: 6px;
-                            alignment: start;
-                            Text {
-                                text: "Credits";
-                                font-size: 18px;
-                                font-weight: 600;
-                                color: Theme.text;
-                            }
-                            Text {
-                                text: "OpenPresenter is built with these projects. Thank you!";
-                                color: Theme.muted-text;
-                                wrap: word-wrap;
-                            }
-                            for credit in root.credits: VerticalLayout {
-                                spacing: 2px;
-                                if credit.heading != "": VerticalLayout {
-                                    padding-top: 14px;
-                                    padding-bottom: 4px;
-                                    Text {
-                                        text: credit.heading;
-                                        font-weight: 600;
-                                        color: Theme.text;
-                                    }
-                                }
-                                HorizontalLayout {
-                                    spacing: 10px;
-                                    alignment: start;
-                                    link := Text {
-                                        text: credit.name;
-                                        color: link-area.has-hover ? Theme.accent.brighter(0.3) : Theme.accent;
-                                        animate color { duration: Theme.fade; easing: ease-out; }
-                                        font-weight: 600;
-                                        vertical-alignment: center;
-                                        link-area := TouchArea {
-                                            mouse-cursor: pointer;
-                                            clicked => { root.open-link(credit.link); }
-                                        }
-                                    }
-                                    Text {
-                                        text: credit.what;
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                    }
-                                    Text {
-                                        text: credit.license;
-                                        color: Theme.muted-text;
-                                        font-size: 12px;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Hotkeys (ADR-0015)
-                    if root.settings-page == 2: hotkeys-scroll := ScrollView {
-                        // Inside the panel's edge.
-                        x: 1px;
-                        y: 1px;
-                        width: parent.width - 2px;
-                        height: parent.height - 2px;
-                        property <int> jump: root.settings-jump;
-                        property <length> target: [commands-section.y, macro-keys-section.y][root.settings-section];
-                        changed jump => {
-                            self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
-                        }
-                        init => {
-                            self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
-                        }
-                        VerticalLayout {
-                            alignment: start;
-                            // Every command and its key (ADR-0015).
-                            commands-section := VerticalLayout {
-                                padding: 22px;
-                                spacing: 10px;
-                                alignment: start;
-                                Text {
-                                    text: "Commands";
-                                    font-size: 18px;
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                Text {
-                                    text: "Keys for OpenPresenter's commands. Click a key field, then press the keys (Esc cancels).";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                for row[index] in Commands.rows: VerticalLayout {
-                                    spacing: 4px;
-                                    if row.group != "": Text {
-                                        text: row.group;
-                                        font-weight: 600;
-                                        color: Theme.text;
-                                    }
-                                    HorizontalLayout {
-                                        spacing: 10px;
-                                        alignment: start;
-                                        Text {
-                                            width: 230px;
-                                            text: row.name;
-                                            color: Theme.text;
-                                            overflow: elide;
-                                            vertical-alignment: center;
-                                        }
-                                        ThemeButton {
-                                            width: 140px;
-                                            primary: row.recording;
-                                            text: row.recording ? "Press keys…" : row.keys == "" ? "None" : row.keys;
-                                            clicked => { Commands.record(index); }
-                                        }
-                                        if row.keys != "" && !row.recording: ThemeButton {
-                                            text: "Clear";
-                                            clicked => { Commands.clear(index); }
-                                        }
-                                        if row.changed && !row.recording: ThemeButton {
-                                            text: "Default";
-                                            clicked => { Commands.reset(index); }
-                                        }
-                                    }
-                                    if row.note != "": Text {
-                                        text: row.note;
-                                        color: Theme.muted-text;
-                                        font-size: 12px;
-                                    }
-                                }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
-                            // Hotkeys that run macros (ADR-0015).
-                            macro-keys-section := VerticalLayout {
-                                padding: 22px;
-                                spacing: 10px;
-                                alignment: start;
-                                Text {
-                                    text: "Macros";
-                                    font-size: 18px;
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                Text {
-                                    text: "Run a macro with a key, even while another app is in front. Click a key field, then press the keys (Esc cancels).";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                if Macros.hotkeys.length == 0: Text {
-                                    text: "No macros yet.";
-                                    color: Theme.muted-text;
-                                }
-                                for row[index] in Macros.hotkeys: VerticalLayout {
-                                    spacing: 4px;
-                                    HorizontalLayout {
-                                        spacing: 10px;
-                                        alignment: start;
-                                        MacroIcon {
-                                            symbol: row.symbol;
-                                            tint: Theme.text;
-                                            y: (parent.height - self.height) / 2;
-                                        }
-                                        Text {
-                                            width: 200px;
-                                            text: row.name;
-                                            color: Theme.text;
-                                            overflow: elide;
-                                            vertical-alignment: center;
-                                        }
-                                        ThemeButton {
-                                            width: 140px;
-                                            primary: row.recording;
-                                            text: row.recording ? "Press keys…" : row.keys == "" ? "None" : row.keys;
-                                            clicked => { Macros.record-hotkey(index); }
-                                        }
-                                        if row.keys != "" && !row.recording: ThemeButton {
-                                            text: "Clear";
-                                            clicked => { Macros.clear-hotkey(index); }
-                                        }
-                                    }
-                                    if row.note != "": Text {
-                                        text: row.note;
-                                        color: Theme.muted-text;
-                                        font-size: 12px;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Displays
-                    if root.settings-page == 0: VerticalLayout {
-                        padding: 22px;
-                        spacing: 8px;
-                        alignment: start;
-                        init => { root.displays-settings-shown(); }
-                        HorizontalLayout {
-                            Text {
-                                text: "Displays";
-                                font-size: 18px;
-                                font-weight: 600;
-                                color: Theme.text;
-                                vertical-alignment: center;
-                            }
-                            Rectangle { horizontal-stretch: 1; }
-                            ThemeButton {
-                                text: "Add display…";
-                                primary: true;
-                                enabled: root.connection == ConnectionState.connected;
-                                clicked => {
-                                    root.add-dialog-choice = "";
-                                    root.add-dialog-open = true;
-                                }
-                            }
-                        }
-                        Text {
-                            text: "The output shows on every added display.";
-                            wrap: word-wrap;
-                            color: Theme.muted-text;
-                        }
-                        Rectangle { height: 6px; }
-                        if root.added-displays.length == 0: Text {
-                            text: root.connection == ConnectionState.connected
-                                ? "No displays added yet. Nothing is shown until you add one."
-                                : "Waiting for the output engine…";
-                            color: Theme.muted-text;
-                        }
-                        for display in root.added-displays: VerticalLayout {
-                            HorizontalLayout {
-                                spacing: 12px;
-                                padding-top: 8px;
-                                padding-bottom: 8px;
-                                VerticalLayout {
-                                    alignment: center;
-                                    HorizontalLayout {
-                                        spacing: 8px;
-                                        alignment: start;
-                                        Text {
-                                            text: display.name;
-                                            color: display.connected ? Theme.text : Theme.live;
-                                            font-weight: 600;
-                                        }
-                                        if !display.connected: Text {
-                                            text: "[DISCONNECTED]";
-                                            color: Theme.live;
-                                            font-weight: 600;
-                                            font-size: 12px;
-                                            vertical-alignment: center;
-                                        }
-                                    }
-                                    Text {
-                                        text: display.status == "" ? display.details : display.details + " · " + display.status;
-                                        color: Theme.muted-text;
-                                        font-size: 12px;
-                                    }
-                                }
-                                Rectangle { horizontal-stretch: 1; }
-                                // Its look: the default, or a screen (ADR-0010).
-                                VerticalLayout {
-                                    alignment: center;
-                                    HorizontalLayout {
-                                        spacing: 8px;
-                                        DropDown {
-                                            width: 170px;
-                                            model: root.screen-names;
-                                            current-index: display.screen;
-                                            selected => { root.set-display-screen(display.label, self.current-index); }
-                                        }
-                                    }
-                                }
-                                ThemeButton {
-                                    text: "Rename";
-                                    clicked => { root.rename-display(display.label); }
-                                }
-                                ThemeButton {
-                                    text: "Remove";
-                                    clicked => { root.remove-display(display.label); }
-                                }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
-                        }
-                    }
-
-                    // Configuration (one page to scroll through; the sidebar's
-                    // section names jump to their part)
-                    if root.settings-page == 1: config-scroll := ScrollView {
-                        // Inside the panel's edge.
-                        x: 1px;
-                        y: 1px;
-                        width: parent.width - 2px;
-                        height: parent.height - 2px;
-                        // Jumps when a section name is clicked (also the same
-                        // one again: the counter changes).
-                        property <int> jump: root.settings-jump;
-                        property <length> target: [library-section.y, deck-section.y, quick-menu-section.y, theme-section.y, video-section.y, audio-section.y, saving-section.y, updates-section.y, developer-section.y][root.settings-section];
-                        changed jump => {
-                            self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
-                        }
-                        init => {
-                            self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
-                        }
-                        VerticalLayout {
-                            alignment: start;
-                            library-section := VerticalLayout {
-                                padding: 22px;
-                                spacing: 8px;
-                                alignment: start;
-                                Text {
-                                    text: "Library";
-                                    font-size: 18px;
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                Text {
-                                    text: root.library-details;
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                HorizontalLayout {
-                                    spacing: 10px;
-                                    alignment: start;
-                                    ThemeButton {
-                                        text: "Import library…";
-                                        clicked => { root.library-import(); }
-                                    }
-                                    ThemeButton {
-                                        text: "Export library…";
-                                        clicked => { root.library-export(); }
-                                    }
-                                    ThemeButton {
-                                        text: "Clear library…";
-                                        danger: true;
-                                        clicked => { root.library-clear(); }
-                                    }
-                                }
-                                Rectangle { height: 14px; }
-                                Text {
-                                    text: "Categories";
-                                    font-size: 15px;
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                Text {
-                                    text: "Each deck can be in one category. Deleting a category keeps its decks, with no category.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                HorizontalLayout {
-                                    spacing: 10px;
-                                    new-name := TextField {
-                                        placeholder-text: "New category name";
-                                        accepted(text) => {
-                                            root.category-create(text);
-                                            self.text = "";
-                                        }
-                                    }
-                                    ThemeButton {
-                                        text: "Add category";
-                                        primary: true;
-                                        enabled: new-name.text != "";
-                                        clicked => {
-                                            root.category-create(new-name.text);
-                                            new-name.text = "";
-                                        }
-                                    }
-                                }
-                                // A box of a fixed height that scrolls on its own:
-                                // adding categories never stretches the page.
-                                Rectangle {
-                                    height: 240px;
-                                    border-width: 1px;
-                                    border-color: Theme.line;
-                                    border-radius: Theme.radius;
-                                    ScrollView {
-                                        category-list := VerticalLayout {
-                                            padding-left: 10px;
-                                            padding-right: 10px;
-                                            if root.categories.length == 0: Text {
-                                                text: "No categories yet.";
-                                                color: Theme.muted-text;
-                                            }
-                                            for category in root.categories: VerticalLayout {
-                                                HorizontalLayout {
-                                                    spacing: 10px;
-                                                    padding-top: 6px;
-                                                    padding-bottom: 6px;
-                                                    VerticalLayout {
-                                                        alignment: center;
-                                                        Text {
-                                                            text: category.name;
-                                                            color: Theme.text;
-                                                            font-weight: 600;
-                                                        }
-                                                        Text {
-                                                            text: category.details;
-                                                            color: Theme.muted-text;
-                                                            font-size: 12px;
-                                                        }
-                                                    }
-                                                    Rectangle { horizontal-stretch: 1; }
-                                                    ThemeButton {
-                                                        text: "Rename…";
-                                                        clicked => { root.category-rename(category.id); }
-                                                    }
-                                                    ThemeButton {
-                                                        text: "Delete…";
-                                                        clicked => { root.category-delete(category.id); }
-                                                    }
-                                                }
-                                                Rectangle { height: 1px; background: Theme.line; }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
-                            deck-section := VerticalLayout {
-                                padding: 22px;
-                                spacing: 10px;
-                                alignment: start;
-                                init => { root.deck-settings-shown(); }
-                                Text {
-                                    text: "Deck";
-                                    font-size: 18px;
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                Text {
-                                    text: "New decks (and imports) start with these. Each deck can change them under Edit → Deck; changing them here doesn't change existing decks.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                Rectangle { height: 6px; }
-                                HorizontalLayout {
-                                    spacing: 12px;
-                                    alignment: start;
-                                    Text {
-                                        text: "Aspect ratio";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                        width: 120px;
-                                    }
-                                    DropDown {
-                                        width: 160px;
-                                        model: ["16:9", "16:10", "4:3"];
-                                        current-index <=> root.deck-default-size-index;
-                                        selected => { root.set-default-deck-size(self.current-index); }
-                                    }
-                                }
-                                HorizontalLayout {
-                                    spacing: 12px;
-                                    alignment: start;
-                                    Text {
-                                        text: "Fade time";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                        width: 120px;
-                                    }
-                                    TextField {
-                                        width: 100px;
-                                        input-type: decimal;
-                                        text <=> root.deck-default-fade;
-                                        // Applied on Enter or when the field is left.
-                                        accepted(text) => { root.set-default-deck-fade(text); }
-                                        changed has-focus => {
-                                            if (!self.has-focus) {
-                                                root.set-default-deck-fade(self.text);
-                                            }
-                                        }
-                                    }
-                                    Text {
-                                        text: "seconds (0 is a cut, up to 10)";
-                                        color: Theme.muted-text;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                                Rectangle { height: 10px; }
-                                Text {
-                                    text: "Text imports";
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                Text {
-                                    text: "Song lyrics with section headers (Verse 1, Chorus…), such as a CCLI SongSelect lyrics download, become labeled sections split into slides, with the song's details filled in.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                Text {
-                                    text: "How many lines go on each slide is set by the theme you pick when importing (a theme's text box that receives imported text). Without a theme, slides get 2 lines.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                HorizontalLayout {
-                                    spacing: 12px;
-                                    alignment: start;
-                                    CheckBox {
-                                        text: "Start songs with a Title slide (title, authors, CCLI numbers)";
-                                        checked <=> root.deck-default-title-slide;
-                                        toggled => { root.set-default-title-slide(self.checked); }
-                                    }
-                                }
-                                Rectangle { height: 10px; }
-                                Text {
-                                    text: "PowerPoint imports";
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                Text {
-                                    text: "Each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice. Only an installed app can be chosen.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                HorizontalLayout {
-                                    spacing: 12px;
-                                    alignment: start;
-                                    Text {
-                                        text: "Drawn by";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                        width: 120px;
-                                    }
-                                    DropDown {
-                                        width: 180px;
-                                        model: root.powerpoint-engines;
-                                        current-index <=> root.powerpoint-engine;
-                                        selected => { root.set-powerpoint-engine(self.current-index); }
-                                    }
-                                    Text {
-                                        text: root.powerpoint-engine-note;
-                                        color: Theme.muted-text;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
-                            quick-menu-section := VerticalLayout {
-                                padding: 22px;
-                                spacing: 10px;
-                                alignment: start;
-                                Text {
-                                    text: "Quick Menu";
-                                    font-size: 18px;
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    alignment: start;
-                                    Text {
-                                        width: 120px;
-                                        text: "Show macros as";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                    }
-                                    DropDown {
-                                        width: 120px;
-                                        model: ["Grid", "List"];
-                                        current-index: QuickMenu.macros-grid ? 0 : 1;
-                                        selected(choice) => {
-                                            QuickMenu.macros-grid = choice == "Grid";
-                                            QuickMenu.changed();
-                                        }
-                                    }
-                                }
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    alignment: start;
-                                    Text {
-                                        width: 120px;
-                                        text: "Show props as";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                    }
-                                    DropDown {
-                                        width: 120px;
-                                        model: ["Grid", "List"];
-                                        current-index: QuickMenu.props-grid ? 0 : 1;
-                                        selected(choice) => {
-                                            QuickMenu.props-grid = choice == "Grid";
-                                            QuickMenu.changed();
-                                        }
-                                    }
-                                }
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    alignment: start;
-                                    Text {
-                                        width: 120px;
-                                        text: "Show timers as";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                    }
-                                    DropDown {
-                                        width: 120px;
-                                        model: ["Grid", "List"];
-                                        current-index: QuickMenu.timers-grid ? 0 : 1;
-                                        selected(choice) => {
-                                            QuickMenu.timers-grid = choice == "Grid";
-                                            QuickMenu.changed();
-                                        }
-                                    }
-                                }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
-                            theme-section := VerticalLayout {
-                                padding: 22px;
-                                spacing: 10px;
-                                alignment: start;
-                                Text {
-                                    text: "UI Theme";
-                                    font-size: 18px;
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                HorizontalLayout {
-                                    alignment: start;
-                                    DropDown {
-                                        width: 160px;
-                                        model: ["Violet", "Dark", "Orange"];
-                                        current-index <=> Theme.choice;
-                                        selected => { Theme.changed(); }
-                                    }
-                                }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
-                            video-section := VerticalLayout {
-                                padding: 22px;
-                                spacing: 10px;
-                                alignment: start;
-                                init => { root.video-settings-shown(); }
-                                Text {
-                                    text: "Video";
-                                    font-size: 18px;
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                CheckBox {
-                                    text: "Convert videos to H.264 MP4 (recommended)";
-                                    checked <=> root.video-conversion;
-                                    toggled => { root.set-video-conversion(self.checked); }
-                                }
-                                Text {
-                                    text: "Added videos are converted in the background with this computer's own encoder, without their metadata, so they play smoothly on any computer. A video plays from its original copy until it is converted. Turned off, videos are kept as they are; ones this computer can't play then show a message instead.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                CheckBox {
-                                    text: "Set max imported video resolution";
-                                    enabled: root.video-conversion;
-                                    checked <=> root.video-max-on;
-                                    toggled => { root.set-video-max(self.checked, root.video-max-index); }
-                                }
-                                if root.video-max-on: HorizontalLayout {
-                                    alignment: start;
-                                    DropDown {
-                                        min-width: 160px;
-                                        enabled: root.video-conversion;
-                                        // In the order of media::MaxResolution::CHOICES.
-                                        model: ["4K (2160p)", "1440p", "1080p", "720p", "480p"];
-                                        current-index <=> root.video-max-index;
-                                        selected => { root.set-video-max(true, self.current-index); }
-                                    }
-                                }
-                                Rectangle { height: 10px; }
-                                Text {
-                                    text: "Video folder";
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                Text {
-                                    text: "Videos take " + root.video-folder-size + ". They are never deleted on their own, since a saved playlist may still use one; purge them here when they are no longer needed.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                HorizontalLayout {
-                                    spacing: 10px;
-                                    alignment: start;
-                                    ThemeButton {
-                                        text: "Open Video Folder";
-                                        clicked => { root.open-video-folder(); }
-                                    }
-                                    ThemeButton {
-                                        text: "Purge Videos…";
-                                        danger: true;
-                                        clicked => { root.purge-videos(); }
-                                    }
-                                }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
-                            audio-section := VerticalLayout {
-                                padding: 22px;
-                                spacing: 10px;
-                                alignment: start;
-                                init => { root.audio-settings-shown(); }
-                                Text {
-                                    text: "Audio";
-                                    font-size: 18px;
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                Text {
-                                    text: "Audio Output";
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                HorizontalLayout {
-                                    alignment: start;
-                                    DropDown {
-                                        min-width: 280px;
-                                        model: root.audio-output-names;
-                                        current-index <=> root.audio-output-index;
-                                        selected(name) => { root.set-audio-output(self.current-index, name); }
-                                    }
-                                }
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    alignment: start;
-                                    Text {
-                                        text: "Volume";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                    }
-                                    GradientSlider {
-                                        width: 220px;
-                                        minimum: 0;
-                                        maximum: 100;
-                                        step: 1;
-                                        value <=> root.audio-output-level;
-                                        // Applied when let go, not on every step.
-                                        released(value) => { root.set-audio-output-level(Math.round(value)); }
-                                    }
-                                    Text {
-                                        min-width: 38px;
-                                        text: Math.round(root.audio-output-level) + "%";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                        horizontal-alignment: right;
-                                    }
-                                }
-                                Text {
-                                    text: "Where the audience hears slide audio.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                Rectangle { height: 10px; }
-                                Text {
-                                    text: "Audio Monitoring";
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                HorizontalLayout {
-                                    alignment: start;
-                                    DropDown {
-                                        min-width: 280px;
-                                        model: root.audio-monitor-names;
-                                        current-index <=> root.audio-monitor-index;
-                                        selected(name) => { root.set-audio-monitor(self.current-index, name); }
-                                    }
-                                }
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    alignment: start;
-                                    Text {
-                                        text: "Volume";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                    }
-                                    GradientSlider {
-                                        width: 220px;
-                                        minimum: 0;
-                                        maximum: 100;
-                                        step: 1;
-                                        value <=> root.audio-monitor-level;
-                                        // Applied when let go, not on every step.
-                                        released(value) => { root.set-audio-monitor-level(Math.round(value)); }
-                                    }
-                                    Text {
-                                        min-width: 38px;
-                                        text: Math.round(root.audio-monitor-level) + "%";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                        horizontal-alignment: right;
-                                    }
-                                }
-                                Text {
-                                    text: "Where you hear the Playback window's preview.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
-                            saving-section := VerticalLayout {
-                                padding: 22px;
-                                spacing: 10px;
-                                alignment: start;
-                                init => { root.saving-settings-shown(); }
-                                Text {
-                                    text: "Saving";
-                                    font-size: 18px;
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                CheckBox {
-                                    text: "Autosave";
-                                    checked <=> root.autosave-on;
-                                    toggled => { root.set-autosave(self.checked); }
-                                }
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    alignment: start;
-                                    Text {
-                                        text: "Every";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                    }
-                                    // No width of its own: the row gives the field the
-                                    // width it needs (a fixed one smaller than that
-                                    // made it spill over "seconds").
-                                    NumberField {
-                                        horizontal-stretch: 0;
-                                        enabled: root.autosave-on;
-                                        text <=> root.autosave-seconds;
-                                        apply(text) => { root.set-autosave-seconds(text); }
-                                        step(step) => { root.step-autosave-seconds(step); }
-                                    }
-                                    Text {
-                                        text: "seconds";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                                Text {
-                                    text: "Saves the open playlist to its file. Playlists never saved, or on a drive that isn't connected, aren't autosaved.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
-                            updates-section := VerticalLayout {
-                                padding: 22px;
-                                spacing: 10px;
-                                alignment: start;
-                                init => { root.update-settings-shown(); }
-                                Text {
-                                    text: "Updates";
-                                    font-size: 18px;
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                CheckBox {
-                                    text: "Check for updates";
-                                    checked <=> root.check-updates;
-                                    toggled => { root.set-check-updates(self.checked); }
-                                }
-                                Text {
-                                    text: "Once a day, OpenPresenter asks openpresenter.org for the newest version. Nothing about you or this computer is sent.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                CheckBox {
-                                    text: "Automatically install updates";
-                                    checked <=> root.auto-install-updates;
-                                    toggled => { root.set-auto-install-updates(self.checked); }
-                                }
-                                Text {
-                                    text: "Updates download in the background and install when you quit OpenPresenter, never during a service.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                Text {
-                                    text: root.update-status;
-                                    color: Theme.text;
-                                    wrap: word-wrap;
-                                }
-                                HorizontalLayout {
-                                    spacing: 10px;
-                                    alignment: start;
-                                    ThemeButton {
-                                        text: "Check Now";
-                                        enabled: !root.update-checking;
-                                        clicked => { root.check-for-updates(); }
-                                    }
-                                    if root.update-notes != "": ThemeButton {
-                                        text: "Release Notes";
-                                        clicked => { root.open-link(root.update-notes); }
-                                    }
-                                }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
-                            developer-section := VerticalLayout {
-                                padding: 22px;
-                                spacing: 10px;
-                                alignment: start;
-                                init => { root.logging-settings-shown(); }
-                                Text {
-                                    text: "Developer";
-                                    font-size: 18px;
-                                    font-weight: 600;
-                                    color: Theme.text;
-                                }
-                                Text {
-                                    text: "Logs take " + root.logs-size + ". The last 10 sessions are kept, and a crash log is saved if OpenPresenter crashes. They stay on this computer.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                CheckBox {
-                                    text: "Detailed logs";
-                                    checked <=> root.detailed-logs;
-                                    toggled => { root.set-detailed-logs(self.checked); }
-                                }
-                                Text {
-                                    text: "More detail, for tracking down a problem. Takes effect after restarting OpenPresenter.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                                HorizontalLayout {
-                                    spacing: 10px;
-                                    alignment: start;
-                                    ThemeButton {
-                                        text: "Open Logs Folder";
-                                        clicked => { root.open-logs-folder(); }
-                                    }
-                                    ThemeButton {
-                                        text: "Purge Logs…";
-                                        danger: true;
-                                        clicked => { root.purge-logs(); }
-                                    }
-                                }
-                                CheckBox {
-                                    text: "Show frame times on the displays";
-                                    checked <=> root.debug-overlay;
-                                    toggled => { root.set-debug-overlay(self.checked); }
-                                }
-                                Text {
-                                    text: "Each display shows, in its top-left corner, how long its frames take to draw and how many it shows per second (updated every second while it changes, for example while a video plays).";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            if Navigation.current-tab == 3: SettingsTab {}
         }
 
-        // ----- "Add display" dialog -----
-        if root.add-dialog-open: Dialog {
-            DialogTitle { text: "Add a display"; }
-            DialogText { text: "Point at a display to see it ringed in red. Choose one, then OK."; }
-            if root.available-displays.length == 0: DialogText {
-                text: "Every connected display is already added.";
-            }
-            for display in root.available-displays: Rectangle {
-                height: 48px;
-                border-radius: Theme.radius;
-                background: root.add-dialog-choice == display.label ? Theme.accent-soft
-                    : row-touch.has-hover ? Theme.hover : transparent;
-                animate background { duration: Theme.fade; easing: ease-out; }
-                border-width: root.add-dialog-choice == display.label ? 1px : 0px;
-                border-color: Theme.accent;
-                VerticalLayout {
-                    padding-left: 12px;
-                    alignment: center;
-                    Text { text: display.name; color: Theme.text; font-weight: 600; }
-                    Text { text: display.details; color: Theme.muted-text; font-size: 12px; }
-                }
-                row-touch := TouchArea {
-                    clicked => { root.add-dialog-choice = display.label; }
-                    changed has-hover => {
-                        root.highlight-display(self.has-hover ? display.label : root.add-dialog-choice);
-                    }
-                }
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: end;
-                ThemeButton {
-                    text: "Cancel";
-                    clicked => {
-                        root.add-dialog-open = false;
-                        root.highlight-display("");
-                    }
-                }
-                ThemeButton {
-                    text: "OK";
-                    primary: true;
-                    enabled: root.add-dialog-choice != "";
-                    clicked => {
-                        root.add-dialog-open = false;
-                        root.highlight-display("");
-                        root.add-display(root.add-dialog-choice);
-                    }
-                }
-            }
-        }
-
-        // ----- 15-second display confirmation -----
-        if root.trial-display != "": Dialog {
-            DialogTitle { text: "Keep showing on " + root.trial-display + "?"; }
-            DialogText {
-                text: "If you can't see this screen properly, do nothing: the display is removed again in " + root.trial-seconds-left + " seconds.";
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: end;
-                ThemeButton {
-                    text: "Revert";
-                    clicked => { root.revert-trial-display(); }
-                }
-                ThemeButton {
-                    text: "Keep";
-                    primary: true;
-                    clicked => { root.keep-trial-display(); }
-                }
-            }
-        }
-
-        // ----- choose a category -----
-        if root.category-dialog-open: Dialog {
-            DialogTitle { text: root.category-dialog-title; }
-            DialogText { text: root.category-dialog-message; }
-            // Nothing chosen means no category; clicking the chosen one
-            // again un-chooses it.
-            if root.category-names.length > 0: ScrollView {
-                height: Math.min(240px, root.category-names.length * 38px);
-                VerticalLayout {
-                    spacing: 4px;
-                    for name in root.category-names: ChoiceRow {
-                        text: name;
-                        chosen: root.category-choice == name && root.new-category-name == "";
-                        clicked => {
-                            root.category-choice = self.chosen ? "" : name;
-                            root.new-category-name = "";
-                        }
-                    }
-                }
-            }
-            TextField {
-                placeholder-text: "Or type a new category";
-                text <=> root.new-category-name;
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: end;
-                ThemeButton {
-                    text: "Cancel";
-                    clicked => { root.category-dialog-answer(false); }
-                }
-                ThemeButton {
-                    text: root.category-dialog-ok;
-                    primary: true;
-                    clicked => { root.category-dialog-answer(true); }
-                }
-            }
-        }
-
-        // ----- a slow import is running (ADR-0008) -----
-        if root.importing-open: Dialog {
-            card-width: 360px;
-            HorizontalLayout {
-                spacing: 14px;
-                alignment: start;
-                // A spinning arc: it only animates while this is open.
-                Path {
-                    width: 28px;
-                    height: 28px;
-                    viewbox-width: 28;
-                    viewbox-height: 28;
-                    commands: "M 14 3 A 11 11 0 1 1 3 14";
-                    stroke: Theme.accent;
-                    stroke-width: 3px;
-                    fill: transparent;
-                    transform-origin: { x: self.width / 2, y: self.height / 2 };
-                    transform-rotation: Math.mod(animation-tick() / 1ms * 0.36, 360) * 1deg;
-                }
-                VerticalLayout {
-                    alignment: center;
-                    DialogTitle { text: "Importing…"; }
-                }
-            }
-            DialogText { text: root.importing-text; }
-            HorizontalLayout {
-                alignment: end;
-                ThemeButton {
-                    text: "Cancel";
-                    clicked => { root.importing-cancel(); }
-                }
-            }
-        }
-
-        // ----- theme for a text import (ADR-0010) -----
-        if root.theme-dialog-open: Dialog {
-            card-width: 520px;
-            DialogTitle { text: root.theme-dialog-title; }
-            DialogText { text: root.theme-dialog-message; }
-            if root.theme-dialog-warning != "": Text {
-                text: root.theme-dialog-warning;
-                color: Theme.live;
-                font-weight: 600;
-                wrap: word-wrap;
-            }
-            DropDown {
-                model: root.theme-names;
-                current-index <=> root.theme-choice;
-                selected => { root.theme-choice-changed(self.current-index); }
-            }
-            // A middle slide of the (first) song, as it will look.
-            Rectangle {
-                height: self.width * 9 / 16;
-                background: black;
-                border-radius: 5px;
-                border-width: 1px;
-                border-color: Theme.line;
-                clip: true;
-                if root.has-import-preview: Image {
-                    x: 1px;
-                    y: 1px;
-                    width: parent.width - 2px;
-                    height: parent.height - 2px;
-                    source: root.import-preview;
-                    image-fit: contain;
-                }
-            }
-            Text {
-                text: root.import-preview-caption;
-                color: Theme.muted-text;
-                font-size: 12px;
-                horizontal-alignment: center;
-                overflow: elide;
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: end;
-                ThemeButton {
-                    text: "Cancel";
-                    clicked => { root.theme-dialog-answer(false); }
-                }
-                ThemeButton {
-                    text: root.theme-dialog-ok;
-                    primary: true;
-                    clicked => { root.theme-dialog-answer(true); }
-                }
-            }
-        }
-
-        // ----- same title -----
-        if root.conflict-dialog-open: Dialog {
-            DialogTitle { text: "“" + root.conflict-title + "” is already in the library"; }
-            DialogText {
-                text: "Overwrite replaces the deck in the library. Keep both adds this one with a number after its title. Skip leaves the library as it is.";
-            }
-            if root.conflict-remaining > 0: CheckBox {
-                text: "Do this for the other " + root.conflict-remaining + " decks with the same title as one in the library";
-                checked <=> root.conflict-for-all;
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: end;
-                ThemeButton {
-                    text: "Skip";
-                    clicked => { root.conflict-answer(2); }
-                }
-                ThemeButton {
-                    text: "Keep both";
-                    clicked => { root.conflict-answer(1); }
-                }
-                ThemeButton {
-                    text: "Overwrite";
-                    primary: true;
-                    clicked => { root.conflict-answer(0); }
-                }
-            }
-        }
-
-        // ----- an update (ADR-0018) -----
-        if root.update-dialog-open: Dialog {
-            DialogTitle { text: root.update-dialog-title; }
-            DialogText { text: root.update-dialog-text; }
-            if root.update-dialog-mode != 1: HorizontalLayout {
-                spacing: 10px;
-                alignment: end;
-                if root.update-dialog-mode == 0 && root.update-dialog-can-install: ThemeButton {
-                    text: "Update Now";
-                    primary: true;
-                    clicked => { root.update-dialog-answer(0); }
-                }
-                if root.update-dialog-has-notes: ThemeButton {
-                    text: "Release Notes";
-                    clicked => { root.update-dialog-answer(1); }
-                }
-                if root.update-dialog-mode == 0: ThemeButton {
-                    text: "Ignore";
-                    clicked => { root.update-dialog-answer(2); }
-                }
-                if root.update-dialog-mode >= 2: ThemeButton {
-                    text: "OK";
-                    primary: true;
-                    clicked => { root.update-dialog-answer(2); }
-                }
-            }
-        }
-
-        // ----- are you sure? -----
-        if root.confirm-dialog-open: Dialog {
-            DialogTitle { text: root.confirm-title; }
-            DialogText { text: root.confirm-message; }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: end;
-                ThemeButton {
-                    text: "Cancel";
-                    clicked => { root.confirm-answer(false); }
-                }
-                ThemeButton {
-                    text: root.confirm-button;
-                    danger: true;
-                    clicked => { root.confirm-answer(true); }
-                }
-            }
-        }
-
-        // ----- a section label -----
-        if root.label-dialog-open: Dialog {
-            card-width: 380px;
-            DialogTitle { text: "Slide label"; }
-            DialogText {
-                text: "Slides next to each other with the same label form a section: the first shows the label, all show the color. Labels appear only here, never on screen.";
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                Text {
-                    text: "Label";
-                    color: Theme.muted-text;
-                    vertical-alignment: center;
-                    width: 54px;
-                }
-                LabelField {
-                    text <=> root.label-dialog-name;
-                    accepted => { root.label-dialog-answer(true); }
-                }
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                Text {
-                    text: "Color";
-                    color: Theme.muted-text;
-                    vertical-alignment: center;
-                    width: 54px;
-                }
-                ColorField {
-                    color: root.label-dialog-color;
-                    hex <=> root.label-dialog-hex;
-                    picked(color) => { root.label-dialog-color-picked(color); }
-                    hex-typed(text) => { root.label-dialog-hex-typed(text); }
-                }
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: end;
-                ThemeButton {
-                    text: "Cancel";
-                    clicked => { root.label-dialog-answer(false); }
-                }
-                ThemeButton {
-                    text: "OK";
-                    primary: true;
-                    clicked => { root.label-dialog-answer(true); }
-                }
-            }
-        }
-
-        // ----- type a name -----
-        if root.name-dialog-open: Dialog {
-            DialogTitle { text: root.name-dialog-title; }
-            TextField {
-                text <=> root.name-dialog-value;
-                accepted => { root.name-dialog-answer(true); }
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: end;
-                ThemeButton {
-                    text: "Cancel";
-                    clicked => { root.name-dialog-answer(false); }
-                }
-                ThemeButton {
-                    text: "Save";
-                    primary: true;
-                    enabled: root.name-dialog-value != "";
-                    clicked => { root.name-dialog-answer(true); }
-                }
-            }
-        }
+        // Only one of these is open at a time.
+        if Displays.add-dialog-open: AddDisplayDialog {}
+        if Displays.trial-display != "": KeepDisplayDialog {}
+        if CategoryDialog.open: ChooseCategory {}
+        if Files.importing: ImportingNotice {}
+        if ThemeDialog.open: ChooseTheme {}
+        if ConflictDialog.open: SameTitle {}
+        if UpdateDialog.open: UpdateNotice {}
+        if ConfirmDialog.open: AreYouSure {}
+        if LabelDialog.open: SlideLabel {}
+        if NameDialog.open: TypeName {}
     }
 }

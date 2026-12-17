@@ -1,0 +1,90 @@
+// The slide being edited, with its elements, their handles and the guides
+// they snap to.
+
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { ElementBox } from "element_box.slint";
+import { CropHandles, SizeHandles } from "element_handles.slint";
+import { TypedText } from "typing.slint";
+
+export component EditedSlide inherits Rectangle {
+    // Window pixels per slide pixel.
+    in property <float> scale;
+    // The editor's keys should work again.
+    callback focus-keys();
+    background: black;
+    // Dark squares where the slide has nothing: it is
+    // see-through there (black on a display).
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: @image-url("../../images/empty-squares.svg");
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
+    }
+
+    if Editor.has-image: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Editor.image;
+    }
+
+    if Editor.typing >= 0: typing-layer := TypedText {
+        scale: root.scale;
+        transform-rotation: Editor.elements[Editor.typing].rotation * 1deg;
+    }
+
+    for element[index] in Editor.elements: ElementBox {
+        element: element;
+        index: index;
+        scale: root.scale;
+        // Turned about its center (ADR-0005); the mouse is then measured along
+        // its own sides.
+        transform-rotation: element.rotation * 1deg;
+        focus-keys => { root.focus-keys(); }
+    }
+
+    // Crop mode (ADR-0006): the whole picture, faintly, so the
+    // part cut off shows around what is left.
+    if Editor.cropping >= 0 && Editor.has-crop-whole: Image {
+        x: Editor.crop-whole-x * root.scale * 1px;
+        y: Editor.crop-whole-y * root.scale * 1px;
+        width: Editor.crop-whole-width * root.scale * 1px;
+        height: Editor.crop-whole-height * root.scale * 1px;
+        source: Editor.crop-whole;
+        image-fit: fill;
+        opacity: 0.35;
+        transform-rotation: Editor.crop-whole-rotation * 1deg;
+    }
+
+    // The resize handles, over every element: one in front of
+    // the selected element doesn't hide them or take their
+    // clicks.
+    for element[index] in Editor.elements: Rectangle {
+        x: element.x * root.scale * 1px;
+        y: element.y * root.scale * 1px;
+        width: element.width * root.scale * 1px;
+        height: element.height * root.scale * 1px;
+        // Turned with the element (ADR-0005): each handle
+        // then works along the element's own sides.
+        transform-rotation: element.rotation * 1deg;
+        if element.selected && Editor.cropping == index: CropHandles {
+            index: index;
+            scale: root.scale;
+        }
+        if element.selected && Editor.selected-count == 1 && Editor.typing != index && Editor.cropping != index && element.kind != 5 && element.kind != 10: SizeHandles {
+            element: element;
+            index: index;
+            scale: root.scale;
+        }
+    }
+
+    // Snapping guides (ADR-0006), over the elements.
+    for guide in Editor.guides: Rectangle {
+        x: guide.vertical ? guide.at * root.scale * 1px - 0.5px : guide.from * root.scale * 1px;
+        y: guide.vertical ? guide.from * root.scale * 1px : guide.at * root.scale * 1px - 0.5px;
+        width: guide.vertical ? 1px : (guide.to - guide.from) * root.scale * 1px;
+        height: guide.vertical ? (guide.to - guide.from) * root.scale * 1px : 1px;
+        background: Theme.outline;
+    }
+}

@@ -1,0 +1,120 @@
+import { ScrollView } from "std-widgets.slint";
+import { ThemeButton } from "../controls/buttons.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Library } from "../library/library.slint";
+import { Theme } from "../theme/theme.slint";
+
+// Settings → Library: importing, exporting and clearing it, and the
+// categories (ADR-0004).
+export component LibraryOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 8px;
+    alignment: start;
+    Text {
+        text: "Library";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        text: Library.details;
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        ThemeButton {
+            text: "Import library…";
+            clicked => { Library.import-all(); }
+        }
+        ThemeButton {
+            text: "Export library…";
+            clicked => { Library.export-all(); }
+        }
+        ThemeButton {
+            text: "Clear library…";
+            danger: true;
+            clicked => { Library.clear(); }
+        }
+    }
+    Rectangle { height: 14px; }
+    Text {
+        text: "Categories";
+        font-size: 15px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        text: "Each deck can be in one category. Deleting a category keeps its decks, with no category.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        new-name := TextField {
+            placeholder-text: "New category name";
+            accepted(text) => {
+                Library.create-category(text);
+                self.text = "";
+            }
+        }
+        ThemeButton {
+            text: "Add category";
+            primary: true;
+            enabled: new-name.text != "";
+            clicked => {
+                Library.create-category(new-name.text);
+                new-name.text = "";
+            }
+        }
+    }
+    // A box of a fixed height that scrolls on its own:
+    // adding categories never stretches the page.
+    Rectangle {
+        height: 240px;
+        border-width: 1px;
+        border-color: Theme.line;
+        border-radius: Theme.radius;
+        ScrollView {
+            category-list := VerticalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                if Library.categories.length == 0: Text {
+                    text: "No categories yet.";
+                    color: Theme.muted-text;
+                }
+                for category in Library.categories: VerticalLayout {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        padding-top: 6px;
+                        padding-bottom: 6px;
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: category.name;
+                                color: Theme.text;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: category.details;
+                                color: Theme.muted-text;
+                                font-size: 12px;
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        ThemeButton {
+                            text: "Rename…";
+                            clicked => { Library.rename-category(category.id); }
+                        }
+                        ThemeButton {
+                            text: "Delete…";
+                            clicked => { Library.delete-category(category.id); }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.line; }
+                }
+            }
+        }
+    }
+}

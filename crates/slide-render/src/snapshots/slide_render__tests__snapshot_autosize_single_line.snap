@@ -1,7 +1,0 @@
----
-source: crates/slide-render/src/lib.rs
-assertion_line: 1944
-expression: "encode_png(&render(\"Amazing Grace\"))"
-extension: png
-snapshot_kind: binary
----

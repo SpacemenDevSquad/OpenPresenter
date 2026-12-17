@@ -1,0 +1,111 @@
+// The Playback window's time fields and button groups.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { CheckBox } from "../controls/check_box.slint";
+import { GradientSlider } from "../controls/slider.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Theme } from "../theme/theme.slint";
+
+// A time field: applies on Enter or when left.
+export component TimeField inherits HorizontalLayout {
+    in property <TextHorizontalAlignment> text-alignment;
+    in-out property <string> text;
+    callback apply(string);
+    property <bool> typed;
+    TextField {
+        width: 110px;
+        horizontal-alignment: root.text-alignment;
+        text <=> root.text;
+        edited => { root.typed = true; }
+        accepted(text) => {
+            root.typed = false;
+            root.apply(text);
+        }
+        changed has-focus => {
+            if (!self.has-focus && root.typed) {
+                root.typed = false;
+                root.apply(self.text);
+            }
+        }
+    }
+}
+
+// Play, Add Skip and Remove Skip.
+export component PlayControls inherits HorizontalLayout {
+    in property <bool> playing;
+    in property <bool> can-remove;
+    callback play-pause();
+    callback add-skip();
+    callback remove-skip();
+    spacing: 10px;
+    horizontal-stretch: 0;
+    ThemeButton {
+        width: 80px;
+        text: root.playing ? "Pause" : "Play";
+        clicked => { root.play-pause(); }
+    }
+    ThemeButton {
+        text: "Add Skip";
+        clicked => { root.add-skip(); }
+    }
+    ThemeButton {
+        text: "Remove Skip";
+        enabled: root.can-remove;
+        clicked => { root.remove-skip(); }
+    }
+}
+
+// Loop and the volume slider (ADR-0011).
+export component SoundControls inherits HorizontalLayout {
+    in property <bool> looping;
+    in-out property <float> volume: 50;
+    callback set-looping(bool);
+    callback set-volume(int);
+    spacing: 10px;
+    horizontal-stretch: 0;
+    CheckBox {
+        horizontal-stretch: 0;
+        text: "Loop";
+        checked: root.looping;
+        toggled => { root.set-looping(self.checked); }
+    }
+    Text {
+        horizontal-stretch: 0;
+        text: "Volume";
+        color: Theme.muted-text;
+        vertical-alignment: center;
+    }
+    GradientSlider {
+        width: 120px;
+        minimum: 0;
+        maximum: 100;
+        step: 1;
+        value <=> root.volume;
+        // Heard while dragging.
+        changed(value) => { root.set-volume(Math.round(value)); }
+    }
+    Text {
+        horizontal-stretch: 0;
+        width: 38px;
+        text: Math.round(root.volume) + "%";
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+}
+
+// Cancel and Done.
+export component FinishButtons inherits HorizontalLayout {
+    callback cancel();
+    callback done();
+    spacing: 10px;
+    horizontal-stretch: 0;
+    ThemeButton {
+        text: "Cancel";
+        clicked => { root.cancel(); }
+    }
+    ThemeButton {
+        text: "Done";
+        primary: true;
+        clicked => { root.done(); }
+    }
+}

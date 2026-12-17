@@ -1,0 +1,218 @@
+//! Where every block is.
+
+use crate::controller::macros::canvas::Canvas;
+use crate::controller::macros::canvas::kinds::{IF_ELSE, JOIN, TIMER, holds_blocks, variable_kind};
+use crate::controller::macros::canvas::sizes::{BLOCK_HEIGHT, ELSE_BAR, INDENT};
+use crate::controller::macros::canvas::values::{Choice, Value, variable_text};
+
+/// Where a block is drawn, and what it shows.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Place {
+    pub kind: i32,
+    pub x: f32,
+    pub y: f32,
+    pub shown: bool,
+    pub dragged: bool,
+    pub selected: bool,
+    /// Its values as the block shows them ("" for none, or nothing
+    /// chosen yet).
+    pub value: String,
+    pub value2: String,
+    /// A block shaped like a C: the height of the stack inside it (0 for
+    /// others), and of an "if … else" block's second stack.
+    pub body_height: f32,
+    pub else_height: f32,
+    /// What kind of variable fills each place (a variable block's kind;
+    /// -1 for none): sides of "is", or a variable dropped in.
+    pub value_kind: i32,
+    pub value2_kind: i32,
+    /// An "if"'s condition: whether one is dropped in, its sides (shown,
+    /// and their kinds), and whether it is "is not".
+    pub condition: Option<ShownCondition>,
+}
+
+/// An "if"'s condition as it shows.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ShownCondition {
+    pub left: String,
+    pub left_kind: i32,
+    pub right: String,
+    pub right_kind: i32,
+    pub negated: bool,
+    /// A timer check (ADR-0014): -1 none, 0 "is done", 1 "is running";
+    /// its timer shows as the left side.
+    pub timer_check: i32,
+}
+
+impl Canvas {
+    /// Where every block (on the canvas and being dragged) is drawn: its
+    /// top-left corner, by id.
+    pub(crate) fn corners(&self) -> Vec<Option<(f32, f32, bool)>> {
+        let mut corners = vec![None; self.kinds.len()];
+        let stacks = self
+            .stacks
+            .iter()
+            .map(|stack| (stack, false))
+            .chain(self.dragging.iter().map(|stack| (stack, true)));
+        for (stack, dragged) in stacks {
+            self.place_column(&stack.blocks, stack.x, stack.y, dragged, &mut corners);
+        }
+        corners
+    }
+
+    fn place_column(
+        &self,
+        blocks: &[usize],
+        x: f32,
+        mut y: f32,
+        dragged: bool,
+        corners: &mut Vec<Option<(f32, f32, bool)>>,
+    ) {
+        for &id in blocks {
+            corners[id] = Some((x, y, dragged));
+            if holds_blocks(self.kinds[id]) {
+                self.place_column(
+                    &self.bodies[id],
+                    x + INDENT,
+                    y + BLOCK_HEIGHT,
+                    dragged,
+                    corners,
+                );
+            }
+            if self.kinds[id] == IF_ELSE {
+                self.place_column(
+                    &self.else_bodies[id],
+                    x + INDENT,
+                    y + BLOCK_HEIGHT + self.body_height(id) + ELSE_BAR,
+                    dragged,
+                    corners,
+                );
+            }
+            y += self.height(id);
+        }
+    }
+
+    /// Where every block is drawn, by id.
+    #[cfg(test)]
+    pub(crate) fn places(&self) -> Vec<Place> {
+        self.places_named(&|_, id| id.to_string(), &str::to_string)
+    }
+
+    /// Where every block is drawn, by id, with chosen macros and props
+    /// shown by name (`name_of`).
+    pub(crate) fn places_named(
+        &self,
+        name_of: &dyn Fn(Choice, i64) -> String,
+        display_name: &dyn Fn(&str) -> String,
+    ) -> Vec<Place> {
+        self.corners()
+            .into_iter()
+            .enumerate()
+            .map(|(id, corner)| {
+                let (x, y, dragged) = corner.unwrap_or_default();
+                Place {
+                    kind: self.kinds[id],
+                    x,
+                    y,
+                    shown: corner.is_some() && !self.deleted[id],
+                    dragged,
+                    selected: self.selected.contains(&id),
+                    value: self.value_text(id, 0, name_of, display_name),
+                    value2: self.value_text(id, 1, name_of, display_name),
+                    body_height: if holds_blocks(self.kinds[id]) {
+                        self.body_height(id)
+                    } else {
+                        0.0
+                    },
+                    else_height: if self.kinds[id] == IF_ELSE {
+                        self.else_height(id)
+                    } else {
+                        0.0
+                    },
+                    value_kind: self.side_kind(id, 0),
+                    value2_kind: self.side_kind(id, 1),
+                    condition: match &self.values[id][0] {
+                        Value::Condition(Some(model::Condition {
+                            timer: Some(check), ..
+                        })) => Some(ShownCondition {
+                            left: check.timer.clone().unwrap_or_default(),
+                            left_kind: if check.timer.is_some() { TIMER } else { -1 },
+                            right: String::new(),
+                            right_kind: -1,
+                            negated: false,
+                            timer_check: i32::from(check.running),
+                        }),
+                        Value::Condition(Some(condition)) => Some(ShownCondition {
+                            left: condition
+                                .left
+                                .as_ref()
+                                .map(|side| variable_text(side, name_of, display_name))
+                                .unwrap_or_default(),
+                            left_kind: condition.left.as_ref().map_or(-1, variable_kind),
+                            right: condition
+                                .right
+                                .as_ref()
+                                .map(|side| variable_text(side, name_of, display_name))
+                                .unwrap_or_default(),
+                            right_kind: condition.right.as_ref().map_or(-1, variable_kind),
+                            negated: condition.negated,
+                            timer_check: -1,
+                        }),
+                        _ => None,
+                    },
+                }
+            })
+            .collect()
+    }
+
+    /// The kind of variable in block `id`'s place `slot` (-1 for none).
+    fn side_kind(&self, id: usize, slot: usize) -> i32 {
+        match &self.values[id][slot] {
+            Value::Side(Some(side)) => variable_kind(side),
+            // What a timer or text place holds (ADR-0014).
+            Value::Timer(Some(_))
+            | Value::TimerSource
+            | Value::Rich(model::TextValue::Timer { .. }) => TIMER,
+            Value::Rich(model::TextValue::Join { .. }) => JOIN,
+            _ => -1,
+        }
+    }
+
+    /// The width of `blocks` drawn as a column (the widest, "repeat"
+    /// bodies included).
+    fn column_width(&self, blocks: &[usize]) -> f32 {
+        blocks
+            .iter()
+            .map(|id| {
+                let own = self.width(self.kinds[*id]);
+                if holds_blocks(self.kinds[*id]) {
+                    own.max(INDENT + self.column_width(&self.bodies[*id]))
+                        .max(INDENT + self.column_width(&self.else_bodies[*id]))
+                } else {
+                    own
+                }
+            })
+            .fold(0.0, f32::max)
+    }
+
+    /// The area the blocks cover (left, top, right, bottom), not counting
+    /// the ones being dragged; `None` with no blocks.
+    pub(crate) fn bounds(&self) -> Option<(f32, f32, f32, f32)> {
+        self.stacks
+            .iter()
+            .filter(|stack| !stack.blocks.is_empty())
+            .map(|stack| {
+                (
+                    stack.x,
+                    stack.y,
+                    stack.x + self.column_width(&stack.blocks),
+                    stack.y + self.stack_height(&stack.blocks),
+                )
+            })
+            .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../../tests/unit/controller/macros/canvas/places.rs"]
+mod tests;

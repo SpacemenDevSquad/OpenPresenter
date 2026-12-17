@@ -1,0 +1,48 @@
+// The field that renames a playlist entry in its place.
+
+import { Theme } from "../theme/theme.slint";
+
+// A playlist entry's name while it is typed over, where the name stands: no
+// box, just the marked text. Longer than the row, it follows the cursor.
+export component RenameField inherits Rectangle {
+    in property <string> name;
+    in property <int> weight: 400;
+    callback done(string);
+    callback canceled();
+    property <length> shift;
+    clip: true;
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.canceled();
+                return accept;
+            }
+            return reject;
+        }
+        input := TextInput {
+            x: root.shift;
+            width: Math.max(parent.width, self.preferred-width + 4px);
+            height: parent.height;
+            text: root.name;
+            color: white;
+            selection-foreground-color: white;
+            selection-background-color: Theme.accent;
+            font-weight: root.weight;
+            vertical-alignment: center;
+            single-line: true;
+            init => {
+                self.focus();
+                self.select-all();
+            }
+            cursor-position-changed(at) => {
+                root.shift = Math.min(0px, Math.max(-at.x, Math.min(root.shift, root.width - at.x - 2px)));
+            }
+            accepted => { root.done(self.text); }
+            changed has-focus => {
+                if (!self.has-focus) {
+                    root.done(self.text);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,182 @@
+// The middle of the editor: the slide as large as fits, the keys, and the box
+// that selects what it touches.
+
+import { Commands } from "../../settings/commands.slint";
+import { Panel, Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { EditedSlide } from "slide.slint";
+
+export component EditorCanvas inherits FocusScope {
+    key-pressed(event) => {
+        if (Editor.typing >= 0) {
+            if (event.text == Key.Escape) {
+                Editor.stop-typing();
+                root.focus();
+                return accept;
+            }
+            return reject;
+        }
+        // The command keys (Settings → Hotkeys, ADR-0015).
+        if (Commands.pressed("delete")) {
+            Editor.delete-selection();
+            return accept;
+        }
+        if (Commands.pressed("undo")) {
+            Editor.undo();
+            return accept;
+        }
+        if (Commands.pressed("redo")) {
+            Editor.redo();
+            return accept;
+        }
+        if (Commands.pressed("cut")) {
+            Editor.cut();
+            return accept;
+        }
+        if (Commands.pressed("copy")) {
+            Editor.copy();
+            return accept;
+        }
+        if (Commands.pressed("paste")) {
+            Editor.paste();
+            return accept;
+        }
+        if (Commands.pressed("duplicate")) {
+            Editor.duplicate();
+            return accept;
+        }
+        if (Commands.pressed("select-all")) {
+            Editor.select-all();
+            return accept;
+        }
+        if (event.text == Key.Escape && Editor.cropping >= 0) {
+            Editor.stop-cropping();
+            return accept;
+        }
+        if (event.text == Key.Escape && Editor.selected-count > 0) {
+            Editor.select-element(-1);
+            return accept;
+        }
+        // Move keys fine-tune where the selected elements are
+        // (ADR-0006): 2 slide pixels a press.
+        if (Editor.selected-count > 0) {
+            if (Commands.pressed("nudge-left")) {
+                Editor.nudge(-2, 0);
+                return accept;
+            }
+            if (Commands.pressed("nudge-right")) {
+                Editor.nudge(2, 0);
+                return accept;
+            }
+            if (Commands.pressed("nudge-up")) {
+                Editor.nudge(0, -2);
+                return accept;
+            }
+            if (Commands.pressed("nudge-down")) {
+                Editor.nudge(0, 2);
+                return accept;
+            }
+        }
+        return reject;
+    }
+
+    canvas := Panel {
+        property <length> pad: 28px;
+        // Window pixels per slide pixel.
+        property <float> scale: Math.max(0.0001, Math.min(
+            (self.width - 2 * self.pad) / 1px / Editor.slide-width,
+            (self.height - 2 * self.pad) / 1px / Editor.slide-height));
+        property <length> slide-width: Editor.slide-width * self.scale * 1px;
+        property <length> slide-height: Editor.slide-height * self.scale * 1px;
+        init => { Editor.canvas-resized(self.slide-width, self.slide-height); }
+        // While the window is resized the picture is stretched; it is
+        // drawn again once the size has settled.
+        changed slide-width => { self.resized(); }
+        changed slide-height => { self.resized(); }
+        function resized() {
+            if (Editor.has-image) {
+                settle.restart();
+            } else {
+                Editor.canvas-resized(self.slide-width, self.slide-height);
+            }
+        }
+        settle := Timer {
+            interval: 100ms;
+            running: false;
+            triggered => {
+                self.stop();
+                Editor.canvas-resized(canvas.slide-width, canvas.slide-height);
+            }
+        }
+
+        // Where the slide is in the canvas.
+        property <length> slide-left: (self.width - self.slide-width) / 2;
+        property <length> slide-top: (self.height - self.slide-height) / 2;
+        // A click beside the slide (or on no element) ends typing
+        // and selection. Dragging draws a box: what it touches is
+        // selected (⌘/Shift adds to the selection).
+        marquee := TouchArea {
+            property <bool> boxing;
+            property <bool> add;
+            pointer-event(event) => {
+                if (event.button != PointerEventButton.left) {
+                    return;
+                }
+                if (event.kind == PointerEventKind.down) {
+                    self.boxing = false;
+                    self.add = event.modifiers.control || event.modifiers.shift;
+                    if (Editor.typing >= 0) {
+                        Editor.stop-typing();
+                    }
+                    Editor.slides-focused = false;
+                    root.focus();
+                }
+                if (event.kind == PointerEventKind.up) {
+                    if (self.boxing) {
+                        Editor.select-in-rect(
+                            Math.round((self.pressed-x - canvas.slide-left) / 1px / canvas.scale),
+                            Math.round((self.pressed-y - canvas.slide-top) / 1px / canvas.scale),
+                            Math.round((self.mouse-x - canvas.slide-left) / 1px / canvas.scale),
+                            Math.round((self.mouse-y - canvas.slide-top) / 1px / canvas.scale),
+                            self.add);
+                    } else if (!self.add) {
+                        Editor.select-element(-1);
+                    }
+                    self.boxing = false;
+                }
+            }
+            moved => {
+                if (self.pressed && (Math.abs(self.mouse-x - self.pressed-x) > 4px || Math.abs(self.mouse-y - self.pressed-y) > 4px)) {
+                    self.boxing = true;
+                }
+            }
+        }
+
+        if Editor.current-slide < 0: Text {
+            text: "Nothing to edit yet.\nOpen a presentation, add a deck from the library,\nor click a library deck to open it.";
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            color: Theme.muted-text;
+        }
+
+        if Editor.current-slide >= 0: EditedSlide {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: canvas.slide-width;
+            height: canvas.slide-height;
+            scale: canvas.scale;
+            focus-keys => { root.focus(); }
+        }
+
+        // The box being dragged to select elements.
+        if marquee.boxing: Rectangle {
+            x: Math.min(marquee.pressed-x, marquee.mouse-x);
+            y: Math.min(marquee.pressed-y, marquee.mouse-y);
+            width: Math.abs(marquee.mouse-x - marquee.pressed-x);
+            height: Math.abs(marquee.mouse-y - marquee.pressed-y);
+            background: Theme.outline.with-alpha(0.13);
+            border-width: 1px;
+            border-color: Theme.outline;
+        }
+    }
+}

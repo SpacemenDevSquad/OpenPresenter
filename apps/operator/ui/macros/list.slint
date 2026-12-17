@@ -1,0 +1,184 @@
+// The Macros tab's list: click one to open it, Enter renames it.
+
+import { IconButton } from "../controls/buttons.slint";
+import { SectionTitle } from "../controls/choices.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Panel, Theme } from "../theme/theme.slint";
+import { Macros } from "state.slint";
+import { MacroIcon } from "symbols.slint";
+
+// A row of the macro list: its symbol and name (and a pin when pinned).
+// Click to open; right-click to pin, change its symbol, rename, duplicate
+// or delete it; renamed in place.
+component MacroRow inherits Rectangle {
+    in property <string> name;
+    in property <int> symbol;
+    in property <bool> pinned;
+    in property <bool> active;
+    in property <bool> renaming;
+    callback clicked();
+    callback pin-toggled();
+    callback change-symbol();
+    callback rename-asked();
+    callback duplicate();
+    callback delete();
+    callback renamed(string);
+    callback rename-cancelled();
+    height: 34px;
+    border-radius: Theme.radius;
+    background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    ContextMenuArea {
+        Menu {
+            MenuItem {
+                title: root.pinned ? "Unpin This Macro" : "Pin This Macro";
+                activated => { root.pin-toggled(); }
+            }
+            MenuItem {
+                title: "Change Symbol…";
+                activated => { root.change-symbol(); }
+            }
+            MenuSeparator {}
+            MenuItem {
+                title: "Rename";
+                activated => { root.rename-asked(); }
+            }
+            MenuItem {
+                title: "Duplicate";
+                activated => { root.duplicate(); }
+            }
+            MenuSeparator {}
+            MenuItem {
+                title: "Delete…";
+                activated => { root.delete(); }
+            }
+        }
+        MacroIcon {
+            x: 8px;
+            y: (parent.height - self.height) / 2;
+            width: 18px;
+            height: 18px;
+            symbol: root.symbol;
+            tint: Theme.text;
+        }
+        if !root.renaming: Text {
+            x: 34px;
+            width: parent.width - 34px - (root.pinned ? 24px : 8px);
+            text: root.name;
+            color: Theme.text;
+            font-weight: root.active ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        // Pinned: shown in the Show tab.
+        if root.pinned && !root.renaming: Path {
+            x: parent.width - 20px;
+            y: (parent.height - self.height) / 2;
+            width: 12px;
+            height: 12px;
+            viewbox-width: 12;
+            viewbox-height: 12;
+            stroke: Theme.muted-text;
+            stroke-width: 1.3px;
+            fill: transparent;
+            commands: "M 4 1 L 8 1 L 7.5 5 L 9.5 7 L 2.5 7 L 4.5 5 Z M 6 7 L 6 11.5";
+        }
+        touch := TouchArea {
+            enabled: !root.renaming;
+            clicked => { root.clicked(); }
+        }
+        // Renaming in place: Enter saves, Esc cancels, clicking elsewhere
+        // saves.
+        if root.renaming: FocusScope {
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    root.rename-cancelled();
+                    return accept;
+                }
+                return reject;
+            }
+            TextField {
+                y: (parent.height - self.height) / 2;
+                width: parent.width;
+                text: root.name;
+                init => {
+                    self.focus();
+                    self.select-all();
+                }
+                accepted(text) => { root.renamed(text); }
+                changed has-focus => {
+                    if (!self.has-focus && root.renaming) {
+                        root.renamed(self.text);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component MacroList inherits Panel {
+    // Blocks pass under it: nearly solid.
+    background: Theme.surface.with-alpha(0.92);
+    // Swallows clicks, so they don't pan the canvas underneath.
+    TouchArea {}
+    // Enter renames the selected macro once the list has been clicked.
+    list-keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return && Macros.selected >= 0 && Macros.renaming < 0) {
+                Macros.renaming = Macros.selected;
+                return accept;
+            }
+            return reject;
+        }
+        VerticalLayout {
+            padding: 12px;
+            spacing: 6px;
+            alignment: start;
+            HorizontalLayout {
+                SectionTitle {
+                    text: "MACROS";
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                IconButton {
+                    icon: "+";
+                    tooltip: "New Macro";
+                    clicked => {
+                        Macros.add();
+                        list-keys.focus();
+                    }
+                }
+            }
+            if Macros.entries.length == 0: Text {
+                text: "No macros yet.";
+                color: Theme.muted-text;
+                font-size: 12px;
+            }
+            for entry[index] in Macros.entries: MacroRow {
+                name: entry.name;
+                symbol: entry.symbol;
+                pinned: entry.pinned;
+                pin-toggled => { Macros.toggle-pin(index); }
+                change-symbol => { Macros.change-symbol(index); }
+                active: index == Macros.selected;
+                renaming: index == Macros.renaming;
+                clicked => {
+                    Macros.select(index);
+                    list-keys.focus();
+                }
+                rename-asked => { Macros.renaming = index; }
+                duplicate => { Macros.duplicate(index); }
+                delete => { Macros.delete(index); }
+                renamed(text) => {
+                    Macros.renaming = -1;
+                    Macros.rename(index, text);
+                    list-keys.focus();
+                }
+                rename-cancelled => {
+                    Macros.renaming = -1;
+                    list-keys.focus();
+                }
+            }
+        }
+    }
+}

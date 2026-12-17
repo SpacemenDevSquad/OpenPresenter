@@ -1,0 +1,50 @@
+// One entry of the Playlist tab.
+export struct PlaylistRow {
+    title: string,
+    // For example "4 slides".
+    details: string,
+    divider: bool,
+    color: color,
+}
+
+// The open playlist: its decks and dividers.
+export global Playlist {
+    // Its name, and what is in it, for example "5 items · 42 slides".
+    in property <string> name;
+    in property <string> summary;
+    // Its decks and dividers, and the selected one (-1 for none).
+    in property <[PlaylistRow]> entries;
+    in property <int> selected: -1;
+    // The entry being renamed in place, or -1.
+    in-out property <int> renaming: -1;
+    // Changing a divider's color, in a picker at this place in the window.
+    // It opens whenever the counter changes.
+    out property <length> divider-picker-x;
+    out property <length> divider-picker-y;
+    out property <int> divider-picker-serial;
+    in property <color> divider-color;
+    in-out property <string> divider-hex;
+    callback duplicate(int);
+    callback add-item-to-library(int);
+    callback rename-item(int);
+    callback remove-item(int);
+    callback clicked(int);
+    callback rename(int, string);
+    // Dragged entry, and the slot it was dropped in (0 = before the first,
+    // the entry count = after the last).
+    callback move(int, int);
+    callback new-deck();
+    callback new-divider();
+    callback change-divider-color(int);
+    callback divider-color-picked(color);
+    callback divider-hex-typed(string);
+    // The picker closed.
+    callback divider-color-done();
+    // Opens the picker for a divider.
+    public function pick-divider-color(index: int, x: length, y: length) {
+        self.divider-picker-x = x;
+        self.divider-picker-y = y;
+        self.change-divider-color(index);
+        self.divider-picker-serial += 1;
+    }
+}

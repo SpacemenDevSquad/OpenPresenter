@@ -1,0 +1,55 @@
+import { ScrollView } from "std-widgets.slint";
+import { ThemeButton } from "../controls/buttons.slint";
+import { TextField } from "../controls/text_field.slint";
+import { ChoiceRow, Dialog, DialogText, DialogTitle } from "dialog.slint";
+
+// Choosing a category: for adding decks, or moving one.
+export global CategoryDialog {
+    in property <bool> open;
+    in property <string> title;
+    in property <string> message;
+    in property <string> ok-text;
+    in property <[string]> names;
+    in-out property <string> choice;
+    in-out property <string> new-name;
+    callback answer(bool);
+}
+
+// Choosing one, or typing a new one.
+export component ChooseCategory inherits Dialog {
+    DialogTitle { text: CategoryDialog.title; }
+    DialogText { text: CategoryDialog.message; }
+    // Nothing chosen means no category; clicking the chosen one
+    // again un-chooses it.
+    if CategoryDialog.names.length > 0: ScrollView {
+        height: Math.min(240px, CategoryDialog.names.length * 38px);
+        VerticalLayout {
+            spacing: 4px;
+            for name in CategoryDialog.names: ChoiceRow {
+                text: name;
+                chosen: CategoryDialog.choice == name && CategoryDialog.new-name == "";
+                clicked => {
+                    CategoryDialog.choice = self.chosen ? "" : name;
+                    CategoryDialog.new-name = "";
+                }
+            }
+        }
+    }
+    TextField {
+        placeholder-text: "Or type a new category";
+        text <=> CategoryDialog.new-name;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        ThemeButton {
+            text: "Cancel";
+            clicked => { CategoryDialog.answer(false); }
+        }
+        ThemeButton {
+            text: CategoryDialog.ok-text;
+            primary: true;
+            clicked => { CategoryDialog.answer(true); }
+        }
+    }
+}

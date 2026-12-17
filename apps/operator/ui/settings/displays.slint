@@ -1,0 +1,99 @@
+// Settings → Displays: the added displays and what each shows.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { DropDown } from "../controls/drop_down.slint";
+import { Displays } from "../displays/displays.slint";
+import { Theme } from "../theme/theme.slint";
+import { ConnectionState, Status } from "../window/status.slint";
+
+export component DisplaysPage inherits VerticalLayout {
+    padding: 22px;
+    spacing: 8px;
+    alignment: start;
+    init => { Displays.settings-shown(); }
+    HorizontalLayout {
+        Text {
+            text: "Displays";
+            font-size: 18px;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        Rectangle { horizontal-stretch: 1; }
+        ThemeButton {
+            text: "Add display…";
+            primary: true;
+            enabled: Status.connection == ConnectionState.connected;
+            clicked => {
+                Displays.add-dialog-choice = "";
+                Displays.add-dialog-open = true;
+            }
+        }
+    }
+    Text {
+        text: "The output shows on every added display.";
+        wrap: word-wrap;
+        color: Theme.muted-text;
+    }
+    Rectangle { height: 6px; }
+    if Displays.added.length == 0: Text {
+        text: Status.connection == ConnectionState.connected
+            ? "No displays added yet. Nothing is shown until you add one."
+            : "Waiting for the output engine…";
+        color: Theme.muted-text;
+    }
+    for display in Displays.added: VerticalLayout {
+        HorizontalLayout {
+            spacing: 12px;
+            padding-top: 8px;
+            padding-bottom: 8px;
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Text {
+                        text: display.name;
+                        color: display.connected ? Theme.text : Theme.live;
+                        font-weight: 600;
+                    }
+                    if !display.connected: Text {
+                        text: "[DISCONNECTED]";
+                        color: Theme.live;
+                        font-weight: 600;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    text: display.status == "" ? display.details : display.details + " · " + display.status;
+                    color: Theme.muted-text;
+                    font-size: 12px;
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            // Its look: the default, or a screen (ADR-0010).
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 8px;
+                    DropDown {
+                        width: 170px;
+                        model: Displays.screen-names;
+                        current-index: display.screen;
+                        selected => { Displays.set-screen(display.label, self.current-index); }
+                    }
+                }
+            }
+            ThemeButton {
+                text: "Rename";
+                clicked => { Displays.rename(display.label); }
+            }
+            ThemeButton {
+                text: "Remove";
+                clicked => { Displays.remove(display.label); }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+    }
+}

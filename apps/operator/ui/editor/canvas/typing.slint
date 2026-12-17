@@ -1,0 +1,173 @@
+// Typing on the slide (ADR-0006): the image shows the styled text, and this
+// adds the caret, the selection and the keys.
+
+import { Commands } from "../../settings/commands.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { EditorElement } from "../types.slint";
+
+// The keys and the mouse while typing in a text box: an invisible field
+// takes the keys, and the editor says where the caret is.
+export component TypingField inherits Rectangle {
+    in property <EditorElement> element;
+    in property <int> index;
+    // Window pixels per slide pixel.
+    in property <float> scale;
+    // The editor's keys should work again.
+    callback focus-keys();
+    TouchArea {
+        mouse-cursor: text;
+        property <float> slide-x: root.element.x + self.mouse-x / 1px / root.scale;
+        property <float> slide-y: root.element.y + self.mouse-y / 1px / root.scale;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                self.dragging = false;
+                Editor.caret-press(self.slide-x, self.slide-y, event.modifiers.shift);
+                typing-field.focus();
+            }
+        }
+        // A drag starts once the mouse has moved a few pixels, so a
+        // click's little wobble doesn't change what it selected.
+        property <bool> dragging;
+        moved => {
+            if (self.pressed && !self.dragging
+                    && (Math.abs(self.mouse-x - self.pressed-x) > 3px || Math.abs(self.mouse-y - self.pressed-y) > 3px)) {
+                self.dragging = true;
+            }
+            if (self.pressed && self.dragging) {
+                Editor.caret-drag(self.slide-x, self.slide-y);
+            }
+        }
+    }
+    FocusScope {
+        // It covers the text. Left on, it would take each press
+        // made while the typing field has the keys, to get them
+        // itself: every second click, and most drags, were lost.
+        focus-on-click: false;
+        // Keys whose meaning depends on the drawn lines.
+        // ⌘ is Ctrl on Windows and Linux.
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                Editor.stop-typing();
+                root.focus-keys();
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                Editor.caret-key(0, event.modifiers.shift);
+                return accept;
+            }
+            if (event.text == Key.DownArrow) {
+                Editor.caret-key(1, event.modifiers.shift);
+                return accept;
+            }
+            if (event.text == Key.Home || (event.modifiers.control && event.text == Key.LeftArrow)) {
+                Editor.caret-key(2, event.modifiers.shift);
+                return accept;
+            }
+            if (event.text == Key.End || (event.modifiers.control && event.text == Key.RightArrow)) {
+                Editor.caret-key(3, event.modifiers.shift);
+                return accept;
+            }
+            // The editor selects all itself, so its caret and
+            // drawn selection follow.
+            if (Commands.pressed("select-all")) {
+                Editor.caret-key(4, false);
+                return accept;
+            }
+            if (Commands.pressed("bold")) {
+                Editor.style-shortcut(0);
+                return accept;
+            }
+            if (Commands.pressed("italic")) {
+                Editor.style-shortcut(1);
+                return accept;
+            }
+            if (Commands.pressed("underline")) {
+                Editor.style-shortcut(2);
+                return accept;
+            }
+            return reject;
+        }
+        typing-field := TextInput {
+            // See-through and tiny, at the caret, so an
+            // input method's window opens next to it.
+            x: (Editor.caret-x - root.element.x) * root.scale * 1px;
+            y: (Editor.caret-y - root.element.y) * root.scale * 1px;
+            width: 1px;
+            height: 1px;
+            text: root.element.text;
+            color: transparent;
+            selection-background-color: transparent;
+            selection-foreground-color: transparent;
+            text-cursor-width: 0px;
+            single-line: false;
+            wrap: no-wrap;
+            init => {
+                self.focus();
+                self.set-selection-offsets(Editor.caret-request-anchor, Editor.caret-request-cursor);
+            }
+            edited => {
+                Editor.text-edited(root.index, self.text);
+                Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+            }
+            // Only while it has the keys: losing them (to the size field,
+            // say) clears its own selection, which the editor must keep.
+            changed cursor-position-byte-offset => {
+                if (self.has-focus) {
+                    Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+                }
+            }
+            changed anchor-position-byte-offset => {
+                if (self.has-focus) {
+                    Editor.caret-changed(self.cursor-position-byte-offset, self.anchor-position-byte-offset);
+                }
+            }
+            // Getting the keys back: the editor's caret and selection again.
+            changed has-focus => {
+                if (self.has-focus) {
+                    self.set-selection-offsets(Editor.caret-request-anchor, Editor.caret-request-cursor);
+                }
+            }
+            property <int> request: Editor.caret-request;
+            changed request => {
+                self.set-selection-offsets(Editor.caret-request-anchor, Editor.caret-request-cursor);
+            }
+        }
+    }
+}
+
+// The selection and a blinking caret. On the typed box, turned with it
+// (ADR-0005): both are measured on the box before turning.
+export component TypedText inherits Rectangle {
+    // Window pixels per slide pixel.
+    in property <float> scale;
+    property <EditorElement> typed: Editor.elements[Editor.typing];
+    x: root.typed.x * root.scale * 1px;
+    y: root.typed.y * root.scale * 1px;
+    width: root.typed.width * root.scale * 1px;
+    height: root.typed.height * root.scale * 1px;
+    for rect in Editor.selection-rects: Rectangle {
+        x: (rect.x - root.typed.x) * root.scale * 1px;
+        y: (rect.y - root.typed.y) * root.scale * 1px;
+        width: rect.width * root.scale * 1px;
+        height: rect.height * root.scale * 1px;
+        background: Theme.outline.with-alpha(0.44);
+    }
+    caret := Rectangle {
+        property <bool> blink-on: true;
+        x: (Editor.caret-x - root.typed.x) * root.scale * 1px - 1px;
+        y: (Editor.caret-y - root.typed.y) * root.scale * 1px;
+        width: 2px;
+        height: Math.max(8px, Editor.caret-height * root.scale * 1px);
+        background: Theme.outline;
+        visible: Editor.caret-shown && self.blink-on && Editor.selection-rects.length == 0;
+        // Shown at once whenever it moves.
+        changed x => { self.blink-on = true; }
+        changed y => { self.blink-on = true; }
+    }
+    Timer {
+        interval: 530ms;
+        running: Editor.caret-shown;
+        triggered => { caret.blink-on = !caret.blink-on; }
+    }
+}

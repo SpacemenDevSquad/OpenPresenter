@@ -1,0 +1,64 @@
+//! The sections of Settings → Configuration, and the remembered sizes.
+
+use super::place;
+use crate::controller::with_controller;
+use crate::ui::{self, AppWindow};
+use slint::ComponentHandle;
+
+pub(super) fn connect(ui: &AppWindow) {
+    let deck_settings = ui.global::<ui::DeckSettings>();
+    deck_settings.on_shown(|| with_controller(|c| c.deck_settings_shown()));
+    deck_settings
+        .on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));
+    deck_settings.on_set_size(|preset| with_controller(|c| c.set_default_deck_size(place(preset))));
+    deck_settings.on_set_fade(|text| with_controller(|c| c.set_default_deck_fade(&text)));
+    deck_settings.on_set_title_slide(|on| with_controller(|c| c.set_default_title_slide(on)));
+
+    let video_settings = ui.global::<ui::VideoSettings>();
+    video_settings.on_open_folder(|| with_controller(|c| c.open_video_folder()));
+    video_settings.on_purge(|| with_controller(|c| c.purge_videos()));
+    video_settings.on_set_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
+    video_settings.on_shown(|| with_controller(|c| c.show_video_settings()));
+    video_settings.on_set_max(|on, index| with_controller(|c| c.set_max_resolution(on, index)));
+
+    let audio_settings = ui.global::<ui::AudioSettings>();
+    audio_settings.on_shown(|| with_controller(|c| c.show_audio_settings()));
+    audio_settings
+        .on_set_output(|index, name| with_controller(|c| c.set_audio_output(index, &name)));
+    audio_settings
+        .on_set_output_level(|percent| with_controller(|c| c.set_audio_level(true, percent)));
+    audio_settings
+        .on_set_monitor_level(|percent| with_controller(|c| c.set_audio_level(false, percent)));
+    audio_settings
+        .on_set_monitor(|index, name| with_controller(|c| c.set_audio_monitor(index, &name)));
+
+    let saving_settings = ui.global::<ui::SavingSettings>();
+    saving_settings.on_shown(|| with_controller(|c| c.show_saving_settings()));
+    saving_settings.on_set_autosave(|on| with_controller(|c| c.set_autosave(on)));
+    saving_settings
+        .on_set_autosave_seconds(|text| with_controller(|c| c.set_autosave_seconds_text(&text)));
+    saving_settings
+        .on_step_autosave_seconds(|step| with_controller(|c| c.step_autosave_seconds(step)));
+
+    let update_settings = ui.global::<ui::UpdateSettings>();
+    update_settings.on_shown(|| with_controller(|c| c.show_update_settings()));
+    update_settings.on_set_automatic(|on| with_controller(|c| c.set_check_updates(on)));
+    update_settings.on_check_now(|| with_controller(|c| c.check_for_updates(true)));
+    update_settings.on_set_auto_install(|on| with_controller(|c| c.set_auto_install_updates(on)));
+
+    let developer_settings = ui.global::<ui::DeveloperSettings>();
+    developer_settings.on_set_debug_overlay(|on| with_controller(|c| c.set_debug_overlay(on)));
+    developer_settings.on_shown(|| with_controller(|c| c.show_logging_settings()));
+    developer_settings.on_set_detailed_logs(|on| with_controller(|c| c.set_detailed_logs(on)));
+    developer_settings.on_open_logs_folder(|| with_controller(|c| c.open_logs_folder()));
+    developer_settings.on_purge_logs(|| with_controller(|c| c.purge_logs()));
+
+    ui.global::<ui::QuickMenu>()
+        .on_changed(|| with_controller(|c| c.quick_menu_changed()));
+
+    ui.global::<ui::Theme>()
+        .on_changed(|| with_controller(|c| c.ui_theme_changed()));
+
+    ui.global::<ui::Sizes>()
+        .on_changed(|| with_controller(|c| c.sizes_changed()));
+}

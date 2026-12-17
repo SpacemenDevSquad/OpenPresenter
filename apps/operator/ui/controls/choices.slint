@@ -1,0 +1,95 @@
+// Boxed switches, sidebar entries and section titles.
+
+import { Theme } from "../theme/theme.slint";
+import { LineIcon } from "buttons.slint";
+
+// A boxed row of choices sharing the width, one of them filled.
+export component Segments inherits Rectangle {
+    in property <[string]> choices;
+    in property <int> current;
+    // An icon's path for each choice, in a 24-unit square (or none).
+    in property <[string]> icons;
+    callback chosen(int);
+    height: 32px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius;
+    background: Theme.control;
+    min-width: root.choices.length * 50px;
+    HorizontalLayout {
+        // Placed by hand: the choices take their width from the box, not
+        // the other way around.
+        x: 0;
+        width: root.width;
+        for choice[index] in root.choices: Rectangle {
+            // Equal shares, whatever the words' lengths.
+            width: root.width / root.choices.length;
+            accessible-role: button;
+            accessible-label: choice;
+            accessible-action-default => { root.chosen(index); }
+            border-radius: Theme.radius;
+            background: index == root.current ? Theme.selected
+                : touch.has-hover ? Theme.hover : transparent;
+            animate background { duration: Theme.fade; easing: ease-out; }
+            // Between two choices that aren't filled.
+            if index > 0 && index != root.current && index != root.current + 1: Rectangle {
+                x: 0;
+                width: 1px;
+                height: parent.height - 12px;
+                background: Theme.line;
+            }
+            HorizontalLayout {
+                alignment: center;
+                spacing: 5px;
+                if root.icons.length > index: VerticalLayout {
+                    alignment: center;
+                    LineIcon {
+                        width: 14px;
+                        height: 14px;
+                        commands: root.icons[index];
+                        tint: name.color;
+                    }
+                }
+                name := Text {
+                    text: choice;
+                    font-size: root.icons.length > 0 ? 12px : Theme.font-size;
+                    color: index == root.current || touch.has-hover ? Theme.text : Theme.muted-text;
+                    animate color { duration: Theme.fade; easing: ease-out; }
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+            }
+            touch := TouchArea { clicked => { root.chosen(index); } }
+        }
+    }
+    // The outline, over the filled choice's edge.
+    Rectangle {
+        border-radius: root.border-radius;
+        border-width: 1px;
+        border-color: Theme.glass-edge;
+    }
+}
+
+// An entry in a sidebar list of categories (Settings).
+export component SidebarEntry inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked();
+    height: 32px;
+    border-radius: Theme.radius;
+    background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    Text {
+        x: 10px;
+        text: root.text;
+        color: Theme.text;
+        font-weight: root.active ? 600 : 400;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component SectionTitle inherits Text {
+    font-size: 12px;
+    font-weight: 600;
+    color: Theme.muted-text;
+}

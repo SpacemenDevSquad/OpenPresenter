@@ -1,0 +1,103 @@
+// The sidebar's Library tab: search, category filter and the deck list. A
+// click on a deck opens it, in the Show grid and for editing.
+
+import { ListView } from "std-widgets.slint";
+import { IconButton } from "../controls/buttons.slint";
+import { DropDown } from "../controls/drop_down.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Theme } from "../theme/theme.slint";
+import { Library } from "library.slint";
+
+export component LibraryTab inherits VerticalLayout {
+            spacing: 10px;
+    HorizontalLayout {
+        spacing: 6px;
+        TextField {
+            horizontal-stretch: 1;
+            placeholder-text: "Search titles and lyrics";
+            text <=> Library.search-text;
+            edited(text) => { Library.searched(text); }
+        }
+        // A new, empty deck in the root.
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: "+";
+                tooltip: "New Deck";
+                clicked => { Library.new-deck(); }
+            }
+        }
+    }
+    DropDown {
+        model: Library.filters;
+        current-index <=> Library.filter-index;
+        selected => { Library.filter-changed(self.current-index); }
+    }
+    Text {
+        text: Library.summary;
+        color: Theme.muted-text;
+        font-size: 12px;
+    }
+    ListView {
+        vertical-stretch: 1;
+        for deck in Library.decks: ContextMenuArea {
+            // The menu area has no size of its own; the list needs one.
+            height: 44px;
+            Menu {
+                MenuItem {
+                    title: "Add to Presentation";
+                    activated => { Library.add-deck(deck.id); }
+                }
+                MenuSeparator {}
+                MenuItem {
+                    title: "Rename…";
+                    activated => { Library.rename-deck(deck.id); }
+                }
+                MenuItem {
+                    title: "Duplicate";
+                    activated => { Library.duplicate-deck(deck.id); }
+                }
+                MenuItem {
+                    title: "Change Category…";
+                    activated => { Library.change-category(deck.id); }
+                }
+                MenuItem {
+                    title: "Export…";
+                    activated => { Library.export-deck(deck.id); }
+                }
+                MenuSeparator {}
+                MenuItem {
+                    title: "Delete…";
+                    activated => { Library.delete-deck(deck.id); }
+                }
+            }
+            row := Rectangle {
+                y: 1px;
+                height: 42px;
+                border-radius: Theme.radius;
+                background: touch.has-hover ? Theme.hover : transparent;
+                animate background { duration: Theme.fade; easing: ease-out; }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 6px;
+                    VerticalLayout {
+                        alignment: center;
+                        Text {
+                            text: deck.title;
+                            color: Theme.text;
+                            overflow: elide;
+                        }
+                        if deck.category != "": Text {
+                            text: deck.category;
+                            color: Theme.muted-text;
+                            font-size: 12px;
+                            overflow: elide;
+                        }
+                    }
+                }
+                touch := TouchArea { clicked => { Library.open-deck(deck.id); } }
+            }
+        }
+    }
+}

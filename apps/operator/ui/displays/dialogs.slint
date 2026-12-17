@@ -1,0 +1,76 @@
+import { ThemeButton } from "../controls/buttons.slint";
+import { Dialog, DialogText, DialogTitle } from "../dialogs/dialog.slint";
+import { Theme } from "../theme/theme.slint";
+import { Displays } from "displays.slint";
+
+// Settings → Displays → Add display…
+export component AddDisplayDialog inherits Dialog {
+    DialogTitle { text: "Add a display"; }
+    DialogText { text: "Point at a display to see it ringed in red. Choose one, then OK."; }
+    if Displays.available.length == 0: DialogText {
+        text: "Every connected display is already added.";
+    }
+    for display in Displays.available: Rectangle {
+        height: 48px;
+        border-radius: Theme.radius;
+        background: Displays.add-dialog-choice == display.label ? Theme.accent-soft
+            : row-touch.has-hover ? Theme.hover : transparent;
+        animate background { duration: Theme.fade; easing: ease-out; }
+        border-width: Displays.add-dialog-choice == display.label ? 1px : 0px;
+        border-color: Theme.accent;
+        VerticalLayout {
+            padding-left: 12px;
+            alignment: center;
+            Text { text: display.name; color: Theme.text; font-weight: 600; }
+            Text { text: display.details; color: Theme.muted-text; font-size: 12px; }
+        }
+        row-touch := TouchArea {
+            clicked => { Displays.add-dialog-choice = display.label; }
+            changed has-hover => {
+                Displays.highlight(self.has-hover ? display.label : Displays.add-dialog-choice);
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        ThemeButton {
+            text: "Cancel";
+            clicked => {
+                Displays.add-dialog-open = false;
+                Displays.highlight("");
+            }
+        }
+        ThemeButton {
+            text: "OK";
+            primary: true;
+            enabled: Displays.add-dialog-choice != "";
+            clicked => {
+                Displays.add-dialog-open = false;
+                Displays.highlight("");
+                Displays.add(Displays.add-dialog-choice);
+            }
+        }
+    }
+}
+
+// After adding a display: keep it, within 15 seconds.
+export component KeepDisplayDialog inherits Dialog {
+    DialogTitle { text: "Keep showing on " + Displays.trial-display + "?"; }
+    DialogText {
+        text: "If you can't see this screen properly, do nothing: the display is removed again in " + Displays.trial-seconds-left + " seconds.";
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        ThemeButton {
+            text: "Revert";
+            clicked => { Displays.revert-trial(); }
+        }
+        ThemeButton {
+            text: "Keep";
+            primary: true;
+            clicked => { Displays.keep-trial(); }
+        }
+    }
+}

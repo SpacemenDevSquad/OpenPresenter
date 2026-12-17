@@ -27,10 +27,9 @@
 
 mod convert;
 
+pub use convert::{Converter, Engine};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-
-pub use convert::{Converter, Engine};
 
 /// Width of the slide pictures, in pixels (Full HD across; the height
 /// follows the slide's shape).
@@ -173,4 +172,5 @@ pub fn draw_pdf(pdf: Vec<u8>, cancel: &AtomicBool) -> Result<Vec<SlidePicture>, 
 }
 
 #[cfg(test)]
+#[path = "../tests/unit/lib.rs"]
 mod tests;

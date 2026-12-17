@@ -1,0 +1,79 @@
+import { ThemeButton } from "../controls/buttons.slint";
+import { DropDown } from "../controls/drop_down.slint";
+import { Theme } from "../theme/theme.slint";
+import { Dialog, DialogText, DialogTitle } from "dialog.slint";
+
+// Choosing a theme (ADR-0010): for imported text, or for slides.
+export global ThemeDialog {
+    in property <bool> open;
+    // Its words: importing, or applying a theme to slides (ADR-0010).
+    in property <string> title;
+    in property <string> message;
+    // Shown in red when not empty.
+    in property <string> warning;
+    in property <string> ok-text;
+    // "No theme" first.
+    in property <[string]> names;
+    in-out property <int> choice: 0;
+    // A middle slide, as it would look.
+    in property <image> preview;
+    in property <bool> has-preview;
+    in property <string> preview-caption;
+    callback choice-changed(int);
+    callback answer(bool);
+}
+
+// A drop-down of themes, and a slide as it would look.
+export component ChooseTheme inherits Dialog {
+    card-width: 520px;
+    DialogTitle { text: ThemeDialog.title; }
+    DialogText { text: ThemeDialog.message; }
+    if ThemeDialog.warning != "": Text {
+        text: ThemeDialog.warning;
+        color: Theme.live;
+        font-weight: 600;
+        wrap: word-wrap;
+    }
+    DropDown {
+        model: ThemeDialog.names;
+        current-index <=> ThemeDialog.choice;
+        selected => { ThemeDialog.choice-changed(self.current-index); }
+    }
+    // A middle slide of the (first) song, as it will look.
+    Rectangle {
+        height: self.width * 9 / 16;
+        background: black;
+        border-radius: 5px;
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        if ThemeDialog.has-preview: Image {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            source: ThemeDialog.preview;
+            image-fit: contain;
+        }
+    }
+    Text {
+        text: ThemeDialog.preview-caption;
+        color: Theme.muted-text;
+        font-size: 12px;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        ThemeButton {
+            text: "Cancel";
+            clicked => { ThemeDialog.answer(false); }
+        }
+        ThemeButton {
+            text: ThemeDialog.ok-text;
+            primary: true;
+            clicked => { ThemeDialog.answer(true); }
+        }
+    }
+}

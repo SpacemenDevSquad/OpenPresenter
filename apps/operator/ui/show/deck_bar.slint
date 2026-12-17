@@ -1,0 +1,36 @@
+// The bar over the grid while a library deck is open for viewing.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { Theme } from "../theme/theme.slint";
+import { Show } from "show.slint";
+
+export component DeckBar inherits Rectangle {
+    callback focus-keys();
+    height: 44px;
+    border-top-left-radius: Theme.panel-radius - 1px;
+    border-top-right-radius: Theme.panel-radius - 1px;
+    background: Theme.accent-soft;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 8px;
+        Text {
+            text: "Library deck: " + Show.viewing-deck + " (not live)";
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        ThemeButton {
+            y: 6px;
+            text: "+ Add to presentation";
+            primary: true;
+            clicked => { Show.add-viewed-deck(); }
+        }
+        ThemeButton {
+            y: 6px;
+            text: "Back to presentation";
+            clicked => { Show.close-deck-view(); root.focus-keys(); }
+        }
+    }
+}

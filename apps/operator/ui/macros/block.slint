@@ -1,0 +1,370 @@
+// A macro block as it is drawn, on the canvas and in the palette.
+
+import { ConditionSlot, SidePill, ValueSlot } from "slots.slint";
+import { Macros } from "state.slint";
+
+// Where a block can be grabbed: reports a press (⌘ or Shift held: add to
+// the selection), a drag (how far, in the block's units), and where it was
+// let go (across the block).
+component Grip inherits TouchArea {
+    callback grabbed(bool);
+    callback drag-started();
+    callback dragged(length, length);
+    callback let-go(length);
+    // Moved far enough to be a drag, not a click's wobble.
+    property <bool> far;
+    mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+            self.far = false;
+            root.grabbed(event.modifiers.control || event.modifiers.shift);
+        }
+        if (event.kind == PointerEventKind.up && self.far) {
+            self.far = false;
+            root.let-go(self.x + self.mouse-x);
+        }
+    }
+    moved => {
+        if (self.pressed && !self.far
+                && (Math.abs(self.mouse-x - self.pressed-x) > 3px || Math.abs(self.mouse-y - self.pressed-y) > 3px)) {
+            self.far = true;
+            root.drag-started();
+        }
+        if (self.pressed && self.far) {
+            root.dragged(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+        }
+    }
+}
+
+// A block's shape, words and values, as in Scratch: a notch on top, a tab
+// under it (to fit the next block's notch), a dome on hat blocks, a C
+// around the blocks inside "repeat" and "if" (two for "if … else"), a
+// round shape for variables and pointed ends for "is" (they go into other
+// blocks, ADR-0014). `ghost` draws it gray, without words: where dragged
+// blocks would go. With `interactive`, it can be grabbed and its values
+// changed (on the canvas; not in the palette).
+export component BlockShape inherits Rectangle {
+    in property <int> kind;
+    in property <bool> ghost;
+    in property <bool> selected;
+    in property <bool> interactive;
+    // In the palette: menus aren't shown (they are chosen once the block
+    // is on the grid), and nothing can be dropped in.
+    in property <bool> in-palette;
+    in property <string> value;
+    in property <string> value2;
+    // The kinds of variable in its two places (-1: none; sides of "is").
+    in property <int> value-kind: -1;
+    in property <int> value2-kind: -1;
+    // An "if"'s condition.
+    in property <bool> has-condition;
+    in property <string> condition-left;
+    in property <int> condition-left-kind: -1;
+    in property <string> condition-right;
+    in property <int> condition-right-kind: -1;
+    in property <bool> condition-negated;
+    in property <int> condition-timer: -1;
+    // Where it is on the canvas (to see which place a dragged variable or
+    // "is" block is near).
+    in property <length> origin-x;
+    in property <length> origin-y;
+    // The room for the blocks inside a C (and the second, "else").
+    in property <length> body-height: 24px;
+    in property <length> else-height: 24px;
+    callback grabbed(bool);
+    callback drag-started();
+    callback dragged(length, length);
+    callback let-go(length);
+    callback value-typed(int, string);
+    // A menu's box (in place 0 or 1) was clicked, at this point (the
+    // block's units).
+    callback menu-clicked(int, length, length);
+    // A dragged variable or "is" block is over one of its places (or no
+    // longer is); one in a place is pulled out (from this canvas corner),
+    // dragged, and let go.
+    callback hovered(int, bool);
+    callback pull-started(int, length, length);
+    callback pulled(length, length);
+    callback pull-let-go(length);
+    property <bool> hat: Macros.is-hat(root.kind);
+    property <bool> holds: Macros.is-repeat(root.kind);
+    property <bool> two: root.kind == 29;
+    property <bool> round: Macros.is-round(root.kind);
+    property <bool> pointed: Macros.is-pointed(root.kind);
+    // The top bar's height: variables and "is" blocks are lower.
+    property <length> bar: root.round || root.pointed ? 40px : 48px;
+    // Where the top bar starts (under a hat block's dome).
+    property <length> body-top: root.hat ? 16px : 0px;
+    // "create timer" (ADR-0014): a hat with no tab under it, as nothing
+    // goes under it.
+    property <bool> alone: root.kind == 33;
+    property <float> w: root.width / 1px;
+    property <float> h: root.height / 1px;
+    property <float> b: root.body-height / 1px;
+    property <float> y1: 48 + root.b;
+    property <float> y2: root.y1 + 40;
+    property <float> y3: root.y2 + root.else-height / 1px;
+    width: Math.max(root.hat ? 160px : root.holds ? 140px : root.round || root.pointed ? 48px : 96px, words.preferred-width + 28px);
+    height: root.hat ? 64px
+        : root.two ? 48px + root.body-height + 40px + root.else-height + 24px
+        : root.holds ? 48px + root.body-height + 24px
+        : root.bar;
+    Path {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height + (root.round || root.pointed ? 0px : 6px);
+        viewbox-width: root.w;
+        viewbox-height: root.h + (root.round || root.pointed ? 0 : 6);
+        // Stretched to fit, not kept in shape: Slint fits a path into its
+        // box less its stroke, and keeping the shape made a selected
+        // block's thicker outline shrink the whole block and shift it in.
+        fit: fill;
+        fill: root.ghost ? #FFFFFF30 : Macros.color(root.kind);
+        stroke: root.ghost ? #FFFFFF50 : root.selected ? white : Macros.color(root.kind).brighter(0.3);
+        stroke-width: root.selected ? 2.5px : 1px;
+        commands: root.round
+            ? "M 20 0 L " + (root.w - 20) + " 0 A 20 20 0 0 1 " + (root.w - 20) + " 40 L 20 40 A 20 20 0 0 1 20 0 Z"
+            : root.pointed
+            ? "M 0 20 L 18 0 L " + (root.w - 18) + " 0 L " + root.w + " 20 L " + (root.w - 18) + " 40 L 18 40 Z"
+            : root.two
+            ? "M 0 4 Q 0 0 4 0 L 12 0 L 18 6 L 34 6 L 40 0 L " + (root.w - 4) + " 0 Q " + root.w + " 0 " + root.w + " 4"
+                + " L " + root.w + " 44 Q " + root.w + " 48 " + (root.w - 4) + " 48"
+                + " L 56 48 L 50 54 L 34 54 L 28 48 L 20 48 Q 16 48 16 52"
+                + " L 16 " + (root.y1 - 4) + " Q 16 " + root.y1 + " 20 " + root.y1
+                + " L 28 " + root.y1 + " L 34 " + (root.y1 + 6) + " L 50 " + (root.y1 + 6) + " L 56 " + root.y1
+                + " L " + (root.w - 4) + " " + root.y1 + " Q " + root.w + " " + root.y1 + " " + root.w + " " + (root.y1 + 4)
+                + " L " + root.w + " " + (root.y2 - 4) + " Q " + root.w + " " + root.y2 + " " + (root.w - 4) + " " + root.y2
+                + " L 56 " + root.y2 + " L 50 " + (root.y2 + 6) + " L 34 " + (root.y2 + 6) + " L 28 " + root.y2
+                + " L 20 " + root.y2 + " Q 16 " + root.y2 + " 16 " + (root.y2 + 4)
+                + " L 16 " + (root.y3 - 4) + " Q 16 " + root.y3 + " 20 " + root.y3
+                + " L 28 " + root.y3 + " L 34 " + (root.y3 + 6) + " L 50 " + (root.y3 + 6) + " L 56 " + root.y3
+                + " L " + (root.w - 4) + " " + root.y3 + " Q " + root.w + " " + root.y3 + " " + root.w + " " + (root.y3 + 4)
+                + " L " + root.w + " " + (root.h - 4) + " Q " + root.w + " " + root.h + " " + (root.w - 4) + " " + root.h
+                + " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h
+                + " L 4 " + root.h + " Q 0 " + root.h + " 0 " + (root.h - 4) + " Z"
+            : root.holds
+            ? "M 0 4 Q 0 0 4 0 L 12 0 L 18 6 L 34 6 L 40 0 L " + (root.w - 4) + " 0 Q " + root.w + " 0 " + root.w + " 4"
+                + " L " + root.w + " 44 Q " + root.w + " 48 " + (root.w - 4) + " 48"
+                + " L 56 48 L 50 54 L 34 54 L 28 48 L 20 48 Q 16 48 16 52"
+                + " L 16 " + (48 + root.b - 4) + " Q 16 " + (48 + root.b) + " 20 " + (48 + root.b)
+                + " L 28 " + (48 + root.b) + " L 34 " + (54 + root.b) + " L 50 " + (54 + root.b) + " L 56 " + (48 + root.b)
+                + " L " + (root.w - 4) + " " + (48 + root.b) + " Q " + root.w + " " + (48 + root.b) + " " + root.w + " " + (52 + root.b)
+                + " L " + root.w + " " + (root.h - 4) + " Q " + root.w + " " + root.h + " " + (root.w - 4) + " " + root.h
+                + " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h
+                + " L 4 " + root.h + " Q 0 " + root.h + " 0 " + (root.h - 4) + " Z"
+            : (root.hat
+                ? "M 0 20 C 24 -4 72 -4 96 16 L " + (root.w - 4) + " 16 Q " + root.w + " 16 " + root.w + " 20 "
+                : "M 0 4 Q 0 0 4 0 L 12 0 L 18 6 L 34 6 L 40 0 L " + (root.w - 4) + " 0 Q " + root.w + " 0 " + root.w + " 4 ")
+                + "L " + root.w + " " + (root.h - 4) + " Q " + root.w + " " + root.h + " " + (root.w - 4) + " " + root.h
+                // No tab under "create timer": nothing goes under it.
+                + (root.alone ? "" : " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h)
+                + " L 4 " + root.h + " Q 0 " + root.h + " 0 " + (root.h - 4) + " Z";
+    }
+    // Grabbed by its bars (a C: the top, the bottom and "else", not the
+    // blocks inside), under its values so they can be clicked.
+    if root.interactive: Grip {
+        y: 0;
+        height: root.holds ? 48px : root.height;
+        grabbed(add) => { root.grabbed(add); }
+        drag-started => { root.drag-started(); }
+        dragged(dx, dy) => { root.dragged(dx, dy); }
+        let-go(at) => { root.let-go(at); }
+    }
+    if root.interactive && root.holds: Grip {
+        y: root.height - 24px;
+        height: 24px;
+        grabbed(add) => { root.grabbed(add); }
+        drag-started => { root.drag-started(); }
+        dragged(dx, dy) => { root.dragged(dx, dy); }
+        let-go(at) => { root.let-go(at); }
+    }
+    if root.interactive && root.two: Grip {
+        y: root.y1 * 1px;
+        height: 40px;
+        grabbed(add) => { root.grabbed(add); }
+        drag-started => { root.drag-started(); }
+        dragged(dx, dy) => { root.dragged(dx, dy); }
+        let-go(at) => { root.let-go(at); }
+    }
+    // "else", on its middle bar.
+    if root.two && !root.ghost: Text {
+        x: 14px;
+        y: root.y1 * 1px + (40px - self.height) / 2;
+        text: "else";
+        color: white;
+        font-size: 15px;
+        font-weight: 600;
+    }
+    // Its own width, not the block's: the words keep even gaps, with the
+    // same room left and right.
+    words := HorizontalLayout {
+        x: 14px;
+        y: root.body-top + (root.bar - self.preferred-height) / 2;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: 8px;
+        visible: !root.ghost;
+        if Macros.words(root.kind, 0) != "": Text {
+            text: Macros.words(root.kind, 0);
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        // In the palette, menus aren't shown: they are chosen on the grid.
+        if Macros.input(root.kind, 0) >= 1 && Macros.input(root.kind, 0) <= 6
+                && !(root.in-palette && Macros.input(root.kind, 0) != 1 && Macros.input(root.kind, 0) != 5): ValueSlot {
+            input: Macros.input(root.kind, 0);
+            value: root.value;
+            interactive: root.interactive;
+            tint: Macros.color(root.kind);
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
+            typed(text) => { root.value-typed(0, text); }
+            opened(at) => { root.menu-clicked(0, words.x + self.x + at, root.body-top + 37px); }
+            hovered(over) => { root.hovered(0, over); }
+        }
+        if Macros.input(root.kind, 0) == 7: SidePill {
+            variable-kind: root.value-kind;
+            value: root.value;
+            interactive: root.interactive;
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
+            hovered(over) => { root.hovered(0, over); }
+            pull-started => { root.pull-started(0, self.canvas-x, self.canvas-y); }
+            pulled(dx, dy) => { root.pulled(dx, dy); }
+            let-go(at) => { root.pull-let-go(at); }
+        }
+        // Timers (ADR-0014): a timer's place, text that takes one, the
+        // timer "create timer" names, and a timer's own name.
+        if Macros.input(root.kind, 0) == 9 || (Macros.input(root.kind, 0) == 10 && root.value-kind >= 0)
+                || (Macros.input(root.kind, 0) == 11 && !root.in-palette): SidePill {
+            accepts: Macros.input(root.kind, 0) == 11 ? -1 : Macros.input(root.kind, 0);
+            variable-kind: root.value-kind;
+            value: root.value;
+            interactive: root.interactive;
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive && Macros.input(root.kind, 0) != 11;
+            hovered(over) => { root.hovered(0, over); }
+            pull-started => { root.pull-started(0, self.canvas-x, self.canvas-y); }
+            pulled(dx, dy) => { root.pulled(dx, dy); }
+            let-go(at) => { root.pull-let-go(at); }
+        }
+        if Macros.input(root.kind, 0) == 10 && root.value-kind < 0: ValueSlot {
+            input: 10;
+            value: root.value;
+            interactive: root.interactive;
+            tint: Macros.color(root.kind);
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
+            typed(text) => { root.value-typed(0, text); }
+            hovered(over) => { root.hovered(0, over); }
+        }
+        if Macros.input(root.kind, 0) == 12: Text {
+            text: root.value != "" ? root.value : "timer";
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        if Macros.input(root.kind, 0) == 8: ConditionSlot {
+            filled: root.has-condition;
+            negated: root.condition-negated;
+            timer-check: root.condition-timer;
+            left: root.condition-left;
+            left-kind: root.condition-left-kind;
+            right: root.condition-right;
+            right-kind: root.condition-right-kind;
+            interactive: root.interactive;
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
+            hovered(place, over) => { root.hovered(place, over); }
+            pull-started(place, x, y) => { root.pull-started(place, x, y); }
+            pulled(dx, dy) => { root.pulled(dx, dy); }
+            let-go(at) => { root.pull-let-go(at); }
+        }
+        // "is": what it says depends on its sides' variables.
+        if Macros.is-compare(root.kind) || Macros.words(root.kind, 1) != "": Text {
+            text: Macros.is-compare(root.kind)
+                ? Macros.relation(root.value-kind, root.value2-kind, root.kind == 27)
+                : Macros.words(root.kind, 1);
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        if Macros.input(root.kind, 1) >= 1 && Macros.input(root.kind, 1) <= 6
+                && !(root.in-palette && Macros.input(root.kind, 1) != 5): ValueSlot {
+            input: Macros.input(root.kind, 1);
+            value: root.value2;
+            interactive: root.interactive;
+            tint: Macros.color(root.kind);
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
+            typed(text) => { root.value-typed(1, text); }
+            opened(at) => { root.menu-clicked(1, words.x + self.x + at, root.body-top + 37px); }
+            hovered(over) => { root.hovered(1, over); }
+        }
+        if Macros.input(root.kind, 1) == 7: SidePill {
+            variable-kind: root.value2-kind;
+            value: root.value2;
+            interactive: root.interactive;
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
+            hovered(over) => { root.hovered(1, over); }
+            pull-started => { root.pull-started(1, self.canvas-x, self.canvas-y); }
+            pulled(dx, dy) => { root.pulled(dx, dy); }
+            let-go(at) => { root.pull-let-go(at); }
+        }
+        // Timers (ADR-0014): a timer's place, text that takes one, the
+        // timer "create timer" names, and a timer's own name.
+        if Macros.input(root.kind, 1) == 9 || (Macros.input(root.kind, 1) == 10 && root.value2-kind >= 0)
+                || (Macros.input(root.kind, 1) == 11 && !root.in-palette): SidePill {
+            accepts: Macros.input(root.kind, 1) == 11 ? -1 : Macros.input(root.kind, 1);
+            variable-kind: root.value2-kind;
+            value: root.value2;
+            interactive: root.interactive;
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive && Macros.input(root.kind, 1) != 11;
+            hovered(over) => { root.hovered(1, over); }
+            pull-started => { root.pull-started(1, self.canvas-x, self.canvas-y); }
+            pulled(dx, dy) => { root.pulled(dx, dy); }
+            let-go(at) => { root.pull-let-go(at); }
+        }
+        if Macros.input(root.kind, 1) == 10 && root.value2-kind < 0: ValueSlot {
+            input: 10;
+            value: root.value2;
+            interactive: root.interactive;
+            tint: Macros.color(root.kind);
+            canvas-x: root.origin-x + words.x + self.x;
+            canvas-y: root.origin-y + words.y + self.y;
+            takes-drops: !root.in-palette && root.interactive;
+            typed(text) => { root.value-typed(1, text); }
+            hovered(over) => { root.hovered(1, over); }
+        }
+        if Macros.input(root.kind, 1) == 12: Text {
+            text: root.value2 != "" ? root.value2 : "timer";
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        if Macros.words(root.kind, 2) != "": Text {
+            text: Macros.words(root.kind, 2);
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    if !root.ghost: Tooltip { text: @markdown("\{Macros.tooltip(root.kind)}"); }
+}

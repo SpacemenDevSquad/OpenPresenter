@@ -1,0 +1,198 @@
+// A row of the Reflow tab, which is typed in right there.
+
+import { IconButton } from "../controls/buttons.slint";
+import { Commands } from "../settings/commands.slint";
+import { DividerBar, SlideMenu } from "../show/slides.slint";
+import { Sizes } from "../theme/sizes.slint";
+import { Theme } from "../theme/theme.slint";
+import { ReflowRow } from "reflow.slint";
+
+// A Reflow row: a deck's title, a divider, or a field for one text box.
+export component ReflowField inherits Rectangle {
+    in property <ReflowRow> entry;
+    in property <int> index;
+    // A request to put the cursor in a field: which row, where, and a
+    // counter that changes with every request.
+    in property <int> focus-row;
+    in property <int> focus-offset;
+    in property <int> focus-serial;
+    callback edited(string);
+    callback focused();
+    callback cursor-moved(int);
+    // ⌘Enter: split at the cursor. Backspace at the start of any of a
+    // slide's fields: join.
+    callback split(int);
+    callback merge();
+    // ⌘Z, ⌘⇧Z and ⌘Y: the app's undo, not the field's own.
+    callback undo();
+    callback redo();
+    // The slide's ⋯ was clicked, and something in its menu chosen (see
+    // `SlideMenu`).
+    callback menu-opening();
+    callback slide-action(int, int);
+    // The focus request was carried out.
+    callback focus-done();
+
+    function take-focus() {
+        if (root.focus-row == root.index && root.entry.element >= 0) {
+            input.focus();
+            input.set-selection-offsets(root.focus-offset, root.focus-offset);
+            root.focus-done();
+        }
+    }
+    init => { root.take-focus(); }
+    changed focus-serial => { root.take-focus(); }
+    // Typing in a field ends its binding to the row's text, and a field
+    // can be reused for another row: it follows the row by hand.
+    changed entry => {
+        if (input.text != root.entry.text) {
+            input.text = root.entry.text;
+        }
+    }
+
+    VerticalLayout {
+        if root.entry.divider: VerticalLayout {
+            padding-top: 4px;
+            padding-right: 8px;
+            padding-bottom: 4px;
+            DividerBar {
+                height: 30px;
+                text: root.entry.heading;
+                text-size: Theme.font-size;
+                background: root.entry.divider-color;
+            }
+        }
+        if root.entry.slide < 0 && !root.entry.divider: Rectangle {
+            height: 32px;
+            Text {
+                x: 8px;
+                width: parent.width - 16px;
+                text: root.entry.heading;
+                color: Theme.text;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        // Always there (hidden for a heading), so `input` can be reached.
+        HorizontalLayout {
+            visible: root.entry.slide >= 0;
+            height: root.entry.slide >= 0 ? self.preferred-height : 0px;
+            // The section's color.
+            Rectangle {
+                width: 4px;
+                background: root.entry.has-section ? root.entry.section-color : transparent;
+            }
+            VerticalLayout {
+                padding-left: 6px;
+                padding-right: 8px;
+                padding-bottom: 4px;
+                spacing: 2px;
+                // A line between slides, with the slide's name and menu.
+                if root.entry.first: HorizontalLayout {
+                    height: 30px;
+                    spacing: 8px;
+                    Text {
+                        text: root.entry.number;
+                        color: Theme.text;
+                        font-size: 12px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                    if root.entry.label != "": Text {
+                        text: root.entry.label;
+                        color: root.entry.has-section ? root.entry.section-color : Theme.muted-text;
+                        font-size: 12px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        min-width: 12px;
+                        Rectangle {
+                            height: 1px;
+                            background: Theme.muted-text.with-alpha(0.5);
+                        }
+                    }
+                    Rectangle {
+                        width: 26px;
+                        slide-menu := SlideMenu {
+                            height: 26px;
+                            index: root.entry.slide;
+                            disabled: root.entry.disabled;
+                            action(action, slide) => { root.slide-action(action, slide); }
+                            IconButton {
+                                icon: "⋯";
+                                clicked => {
+                                    root.menu-opening();
+                                    slide-menu.show({ x: 0px, y: self.height });
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.entry.element < 0: Text {
+                    text: "No text";
+                    color: Theme.muted-text;
+                    font-italic: true;
+                }
+                Rectangle {
+                    visible: root.entry.element >= 0;
+                    height: root.entry.element >= 0 ? input.preferred-height + 10px : 0px;
+                    background: Theme.control;
+                    border-radius: 4px;
+                    border-width: input.has-focus ? 1px : 0px;
+                    border-color: Theme.accent;
+                    FocusScope {
+                        capture-key-pressed(event) => {
+                            // The command keys (Settings → Hotkeys, ADR-0015).
+                            if (Commands.pressed("undo")) {
+                                root.undo();
+                                return accept;
+                            }
+                            if (Commands.pressed("redo")) {
+                                root.redo();
+                                return accept;
+                            }
+                            if (Commands.pressed("slide-break")) {
+                                root.split(input.cursor-position-byte-offset);
+                                return accept;
+                            }
+                            if (event.text == Key.Backspace
+                                && input.cursor-position-byte-offset == 0
+                                && input.anchor-position-byte-offset == 0) {
+                                    root.merge();
+                                    return accept;
+                            }
+                            return reject;
+                        }
+                        input := TextInput {
+                            x: 6px;
+                            y: 5px;
+                            width: parent.width - 12px;
+                            text: root.entry.text;
+                            color: Theme.text;
+                            font-size: Sizes.reflow-text;
+                            wrap: word-wrap;
+                            single-line: false;
+                            horizontal-alignment: center;
+                            edited => { root.edited(self.text); }
+                            changed has-focus => {
+                                if (self.has-focus) {
+                                    root.focused();
+                                    root.cursor-moved(self.cursor-position-byte-offset);
+                                }
+                            }
+                            changed cursor-position-byte-offset => {
+                                if (self.has-focus) {
+                                    root.cursor-moved(self.cursor-position-byte-offset);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

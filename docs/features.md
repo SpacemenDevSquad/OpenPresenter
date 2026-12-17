@@ -199,7 +199,7 @@ The protocol is ready for these, but none is built yet.
 
 | Status | Feature |
 |---|---|
-| 🚧 | Redesign the operator window: more professional, still sleek and modern (ADR-0020). Built: the top bar, glass-like panels, the playlist's heading, boxed switches, font and colors on every screen. Left: polishing from the owner's notes |
+| ✅ | Redesign the operator window: more professional, still sleek and modern (ADR-0020). Built: the top bar, glass-like panels, the playlist's heading, boxed switches, font and colors on every screen. Left: polishing from the owner's notes |
 | ✅ | A slider for how many slides go in a row on Show, 2 to 5; they fill the row (ADR-0020) |
 | ✅ | UI themes for the operator window: Violet, Dark (grays, no haze) and Orange (ADR-0020) |
 | ✅ | Props beside Macros in the Show sidebar, as a grid with pictures or a list (Settings → Quick Menu) |

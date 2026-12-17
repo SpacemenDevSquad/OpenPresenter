@@ -1,0 +1,74 @@
+// What the slide editor is told about a slide.
+
+// A prop or theme in the Overlays tab's list.
+export struct DesignData {
+    name: string,
+    thumbnail: image,
+    has-thumbnail: bool,
+}
+
+// Part of the selection while typing, in slide pixels.
+export struct SelectionRect {
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+}
+
+// A snapping guide (ADR-0006), in slide pixels: a vertical line at x =
+// `at` (or a horizontal one at y = `at`), from `from` to `to` along the
+// other axis.
+export struct GuideLine {
+    vertical: bool,
+    at: int,
+    from: int,
+    to: int,
+}
+
+// One element of the slide being edited.
+export struct EditorElement {
+    // 0 text box, 1 rectangle, 2 picture, 3 circle, 4 video, 5 sound (an
+    // icon: moved, never resized, ADR-0012), 6 triangle, 7 star, 8 heart
+    // (ADR-0005).
+    kind: int,
+    // Position and size, in slide pixels (the box before turning).
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    // How far it is turned clockwise about its center, in degrees
+    // (ADR-0005).
+    rotation: float,
+    // Text boxes only, for typing in place:
+    text: string,
+    // The family the box is drawn in (Noto Sans when its own is missing).
+    font-family: string,
+    // The size the text is drawn at (Autosize included), slide pixels.
+    font-size: int,
+    weight: int,
+    italic: bool,
+    color: color,
+    // 0 left, 1 center, 2 right, 3 justify.
+    alignment: int,
+    // 0 top, 1 middle, 2 bottom.
+    vertical-alignment: int,
+    // Part of the selection.
+    selected: bool,
+    // While it is dragged: the element drawn alone, which the window moves
+    // (the slide image is drawn without it until the drag ends).
+    sprite: image,
+    has-sprite: bool,
+    // What the element list calls it (ADR-0006): a text box's first words,
+    // a video's or sound's name, otherwise what it is.
+    label: string,
+    // Hidden with the element list's eye (ADR-0005): not drawn, and can't
+    // be selected or moved.
+    hidden: bool,
+}
+
+// A row of a screen's list of kinds of slide elements to hide
+// (ADR-0010); the first is "Select All".
+export struct KindRow {
+    name: string,
+    checked: bool,
+}
