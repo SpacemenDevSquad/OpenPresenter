@@ -52,7 +52,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Sounds on slides: an Audio element (an icon only the operator sees), converted to AAC, played through Audio Output while its slide is live, with trim, skips, Loop and volume (ADR-0012); kept like pictures, inside playlist files |
 | ✅ | Drop pictures, videos and sounds into a slide of the Show grid: they fill it (keeping their shape) or, for sounds, sit at its top-right corner (ADR-0006; the selected slide on Linux) |
 | ⬜ | HEIC pictures on Windows and Linux |
-| ⬜ | Gradient backgrounds |
+| ✅ | Gradient backgrounds: the color pop-out turns a shape's or a text box's background into a gradient, with a second color and an angle (ADR-0005) |
 | ✅ | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output, any number per slide (ADR-0011) |
 | ✅ | Playlist bundles: File → Export Playlist → OpenPresenter Bundle (.opb) takes a playlist with its pictures and videos to another computer; it opens as a new playlist (ADR-0004) |
 | 🚧 | Hardware video decoding (VideoToolbox / D3D11 / VA-API): GStreamer uses the computer's own decoder where it has one; choosing explicitly and converting frames on the GPU come later |
@@ -106,9 +106,9 @@ The core of the app: content on screens, smoothly.
 | ✅ | Import themes: the user designs how imported text slides look. Themes are made in the Overlays tab (ADR-0010), and `.txt` song imports can use one: its import box receives the lyrics. Existing slides can be given a theme with Apply Theme… PowerPoint imports don't use themes (ADR-0008) |
 | ✅ | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Overlays tab (ADR-0010), with their own fade time; put on every display with a click in the quick menu on Show, or by macros on one display or all (ADR-0014) |
 | ✅ | PowerPoint (`.pptx`, `.ppt`) import: each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice (chosen in Settings → Deck), and the file becomes a library deck (ADR-0008) |
-| ⬜ | Lines |
+| ✅ | Lines: width, color, solid, dashed or dotted, and arrowheads; a click on the line adds a point to drag, which curves it; points are selected (several with ⌘/Ctrl), moved and deleted (ADR-0005, ADR-0006) |
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together |
-| ✅ | Triangles, stars and hearts, with a fill and an outline like circles; the + Add Element menu names its groups, Content and Shapes (ADR-0005) |
+| ✅ | Triangles, stars and hearts, with a fill and an outline like circles; the + Add Element pop-out shows each element with its symbol, under Content and Shapes (ADR-0005) |
 | ✅ | The slide's element list in the editor: every element front first, click to select (⌘/Shift-click for several), drag to move in front or behind (ADR-0006) |
 | ✅ | Hide an element with the eye in the element list: drawn on no display or preview, never played, can't be selected or moved (ADR-0005) |
 | ✅ | Rotate elements (all but sounds): a turn handle (Shift steps by 15°, snaps to right angles) and an Angle field; shown turned on screen, videos included (ADR-0005) |
@@ -132,7 +132,6 @@ The core of the app: content on screens, smoothly.
 | ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) |
 | ✅ | Autosaving: the open playlist is saved to its file every few seconds (Settings → Saving; on, every 15 s, by default), unless it has never been saved or its drive isn't connected (ADR-0004) |
 | ✅ | Move through a whole service with the keyboard alone; the Show grid follows the live slide |
-| ⬜ | Messages / announcements overlay |
 | ⬜ | Live pop-out windows that show what each screen is showing, to preview screens on the computer's own display |
 | ✅ | Countdown timers: made with macro blocks, shown on screens through classes (ADR-0014) |
 
@@ -146,7 +145,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Styled parts of a text box (mixed sizes, fonts, colors) and vertical alignment (ADR-0005) |
 | ✅ | Disable slides: never live, skipped by Next/Previous, dimmed; kept from ProPresenter (ADR-0005) |
 | ✅ | Export and import single decks (`.opd`): library right-click → Export…, File → Import to Library, drag & drop (ADR-0004) |
-| ⬜ | Text shadows, outlines around letters and line spacing (ProPresenter imports list them as missing) |
+| ✅ | Text shadows (color or gradient, blur, distance, angle), outlines around letters and line spacing, per text box (ADR-0005); ProPresenter imports bring them in (ADR-0007) |
 | ✅ | Type on the styled text and style selected characters: font, size, weight, italic, underline, strikethrough, color; ⌘B/⌘I/⌘U (ADR-0006) |
 | ✅ | Import ProPresenter playlists (`.proplaylist`; headers become dividers) |
 | ✅ | Import song lyrics text, such as SongSelect lyric downloads: title, labeled sections split into slides (lines per slide from the import theme, ADR-0010), CCLI details, optional Title slide (ADR-0007) |

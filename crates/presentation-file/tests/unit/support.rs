@@ -37,6 +37,12 @@ fn styled_slide(size: SlideSize) -> Slide {
     let mut star = model::Shape::new_on(size, model::ShapeKind::Star);
     star.hidden = true;
     slide.elements.push(Element::Shape(star));
+    // A curved line with an arrowhead (ADR-0005).
+    let mut line = model::Line::new_on(size);
+    line.add_point(model::LinePoint { x: 700, y: 500 });
+    line.end_arrow = true;
+    line.class = "pointer".into();
+    slide.elements.push(Element::Line(line));
     // A camera and a sound input (ADR-0013).
     let mut live = model::LiveInputBox::new_on(size);
     live.kind = model::LiveKind::Video;
@@ -82,6 +88,10 @@ fn styled_slide(size: SlideSize) -> Slide {
             rotation: 0,
         },
         fill: Color::rgba(0x3B, 0x6B, 0xFF, 0x80),
+        gradient: Some(model::Gradient {
+            end: Color::rgba(0x8B, 0x5C, 0xF6, 0x40),
+            angle: 45,
+        }),
         stroke_width: 6,
         stroke_style: StrokeStyle::Dashed,
         stroke_color: Color::WHITE,
@@ -116,8 +126,22 @@ fn styled_slide(size: SlideSize) -> Slide {
             alignment: TextAlignment::Justify,
             all_caps: true,
             vertical_alignment: model::VerticalAlignment::Bottom,
+            line_spacing: 130,
+            letter_outline: model::LetterOutline {
+                width: 2,
+                color: Color::BLACK,
+            },
+            shadow: model::TextShadow {
+                on: true,
+                gradient: Some(model::Gradient {
+                    end: Color::WHITE,
+                    angle: 0,
+                }),
+                ..Default::default()
+            },
         },
         fill: Color::rgba(0, 0, 0, 0x80),
+        gradient: None,
         stroke_width: 3,
         stroke_style: StrokeStyle::Dotted,
         stroke_color: Color::WHITE,

@@ -31,7 +31,7 @@ All four share one container (`crates/presentation-file`): 8 bytes naming the ty
 
 ### Versions
 
-The database, the files and the protocol are all at **version 1** for 1.0. Nothing from the pre-releases is converted: a pre-release database is renamed aside at startup and the library starts empty. **From 1.0 on, everything a released version saved must keep opening**: a new format or schema comes with code that reads or upgrades the older ones, and its fixtures are added beside the old ones, never in place of them.
+For 1.0 the database is at **version 1**, and the files and the protocol at **version 2**. Nothing from the pre-releases is converted. A pre-release database is renamed aside at startup and the library starts empty, and files at version 1 are refused with a message. (Gradients, lines and text effects came after version 1. The files needed a new version for them; the database didn't, because JSON lets new fields default.) **From 1.0 on, everything a released version saved must keep opening**: a new format or schema comes with code that reads or upgrades the older ones, and its fixtures are added beside the old ones, never in place of them.
 
 ### Autosave and recent files
 

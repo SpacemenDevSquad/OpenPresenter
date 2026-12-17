@@ -2,12 +2,11 @@
 
 use crate::controller::Controller;
 use crate::controller::editor::colors::show_color;
-use crate::controller::editor::resizing::has_no_corners;
 use crate::controller::editor::text_style::{
     MULTIPLE, alignment_index, common, vertical_alignment_index,
 };
 use crate::ui::Editor;
-use model::{Element, Outline, StrokeStyle, TextBox, TextStyle};
+use model::{Element, TextBox, TextStyle};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 impl Controller {
@@ -29,6 +28,7 @@ impl Controller {
                 | Element::Image(_)
                 | Element::Ellipse(_)
                 | Element::Shape(_)
+                | Element::Line(_)
                 | Element::Video(_)
                 | Element::Audio(_)
                 | Element::LiveInput(_) => None,
@@ -143,6 +143,7 @@ impl Controller {
                     model::ShapeKind::Star => "star",
                     model::ShapeKind::Heart => "heart",
                 },
+                [(_, Element::Line(_))] => "line",
                 [(_, Element::Image(_))] => "picture",
                 [(_, Element::Video(_))] => "video",
                 [(_, Element::Audio(_))] => "sound",
@@ -151,8 +152,6 @@ impl Controller {
             }
             .into(),
         );
-        // Circles, triangles, stars and hearts have no corners.
-        editor.set_corners_shown(selected.iter().any(|(_, element)| !has_no_corners(element)));
         self.show_size_fields();
 
         if kind == 0 {
@@ -292,67 +291,11 @@ impl Controller {
                 editor.set_text_color(color);
                 editor.set_text_color_hex(hex);
             });
+            self.show_text_effects(&texts, &mut mixed);
         }
 
         if kind >= 0 {
-            let outlines: Vec<Outline> = selected
-                .iter()
-                .map(|(_, element)| element.outline())
-                .collect();
-            let fill = common(outlines.iter().map(|outline| outline.fill));
-            if fill.is_none() {
-                mixed.push("fill");
-            }
-            editor.set_fill_mixed(fill.is_none());
-            show_color(fill, |color, hex| {
-                editor.set_fill_color(color);
-                editor.set_fill_hex(hex);
-            });
-            let width = common(outlines.iter().map(|outline| outline.stroke_width));
-            if width.is_none() {
-                mixed.push("outline width");
-            }
-            // Empty shows the field's "Multiple" hint.
-            editor.set_stroke_width_text(
-                width
-                    .map(|width| width.to_string())
-                    .unwrap_or_default()
-                    .into(),
-            );
-            let style = common(outlines.iter().map(|outline| outline.stroke_style));
-            if style.is_none() {
-                mixed.push("outline style");
-            }
-            editor.set_stroke_style_index(style.map_or(-1, |style| match style {
-                StrokeStyle::Solid => 0,
-                StrokeStyle::Dashed => 1,
-                StrokeStyle::Dotted => 2,
-            }));
-            let stroke_color = common(outlines.iter().map(|outline| outline.stroke_color));
-            if stroke_color.is_none() {
-                mixed.push("outline color");
-            }
-            editor.set_stroke_color_mixed(stroke_color.is_none());
-            show_color(stroke_color, |color, hex| {
-                editor.set_stroke_color(color);
-                editor.set_stroke_hex(hex);
-            });
-            // Circles and other drawn shapes have no corners to compare.
-            let radius = common(
-                selected
-                    .iter()
-                    .filter(|(_, element)| !has_no_corners(element))
-                    .map(|(_, element)| element.outline().corner_radius),
-            );
-            if radius.is_none() && editor.get_corners_shown() {
-                mixed.push("corner radius");
-            }
-            editor.set_corner_radius_text(
-                radius
-                    .map(|radius| radius.to_string())
-                    .unwrap_or_default()
-                    .into(),
-            );
+            self.show_appearance(&editor, &selected, &mut mixed);
         }
 
         editor.set_mixed_note(if mixed.is_empty() {

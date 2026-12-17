@@ -2,6 +2,7 @@
 
 use crate::color::Color;
 use crate::frame::{Frame, SlideSize};
+use crate::gradient::Gradient;
 use serde::{Deserialize, Serialize};
 
 /// How a rectangle's outline is drawn.
@@ -23,6 +24,9 @@ pub struct Rectangle {
     pub frame: Frame,
     /// Fill color (fully transparent for no fill).
     pub fill: Color,
+    /// Makes the fill a gradient; `None` for one color.
+    #[serde(default)]
+    pub gradient: Option<Gradient>,
     /// Outline width in slide pixels; 0 for no outline. The outline is
     /// drawn inside the frame.
     pub stroke_width: u32,
@@ -48,6 +52,7 @@ impl Rectangle {
         Self {
             frame: Frame::centered(size, size.width * 2 / 5, size.height * 3 / 10),
             fill: Color::rgb(0x3B, 0x6B, 0xFF),
+            gradient: None,
             stroke_width: 0,
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,
@@ -66,6 +71,9 @@ pub struct Ellipse {
     pub frame: Frame,
     /// Fill color (fully transparent for no fill).
     pub fill: Color,
+    /// Makes the fill a gradient; `None` for one color.
+    #[serde(default)]
+    pub gradient: Option<Gradient>,
     /// Outline width in slide pixels; 0 for no outline. The outline is
     /// drawn inside the frame.
     pub stroke_width: u32,
@@ -90,6 +98,7 @@ impl Ellipse {
         Self {
             frame: Frame::centered(size, across, across),
             fill: Color::rgb(0x3B, 0x6B, 0xFF),
+            gradient: None,
             stroke_width: 0,
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,
@@ -121,6 +130,9 @@ pub struct Shape {
     pub frame: Frame,
     /// Fill color (fully transparent for no fill).
     pub fill: Color,
+    /// Makes the fill a gradient; `None` for one color.
+    #[serde(default)]
+    pub gradient: Option<Gradient>,
     /// Outline width in slide pixels; 0 for no outline.
     pub stroke_width: u32,
     /// Outline pattern.
@@ -146,6 +158,7 @@ impl Shape {
             kind,
             frame: Frame::centered(size, across, across),
             fill: Color::rgb(0x3B, 0x6B, 0xFF),
+            gradient: None,
             stroke_width: 0,
             stroke_style: StrokeStyle::Solid,
             stroke_color: Color::WHITE,
@@ -160,6 +173,8 @@ impl Shape {
 pub struct Outline {
     /// Fill (background) color.
     pub fill: Color,
+    /// Makes the fill a gradient: only for shapes and text boxes.
+    pub gradient: Option<Gradient>,
     /// Outline width in slide pixels; 0 for none.
     pub stroke_width: u32,
     /// Outline pattern.
@@ -168,4 +183,11 @@ pub struct Outline {
     pub stroke_color: Color,
     /// Corner radius in slide pixels.
     pub corner_radius: u32,
+}
+
+impl Outline {
+    /// Whether the background shows at all.
+    pub fn has_fill(&self) -> bool {
+        self.fill.alpha > 0 || self.gradient.is_some_and(|gradient| gradient.end.alpha > 0)
+    }
 }

@@ -1,6 +1,7 @@
 //! The paths of the shapes.
 
 use crate::shapes::outline::Form;
+use model::Gradient;
 
 /// The path of `form` filling the box: a box with corners rounded by
 /// `radius`, an oval, or a triangle, star or heart. `None` if it has no
@@ -165,6 +166,46 @@ pub(crate) fn paint(color: model::Color) -> tiny_skia::Paint<'static> {
     paint.set_color_rgba8(color.red, color.green, color.blue, color.alpha);
     paint.anti_alias = true;
     paint
+}
+
+/// An anti-aliased paint for the box (`left`, `top`, `width`, `height`): a
+/// solid `color`, or the gradient that starts at it. A gradient reaches its
+/// two colors exactly at the box's corners (or sides), at any angle.
+pub(crate) fn gradient_paint(
+    color: model::Color,
+    gradient: Option<Gradient>,
+    (left, top, width, height): (f32, f32, f32, f32),
+) -> tiny_skia::Paint<'static> {
+    let solid = paint(color);
+    let Some(gradient) = gradient else {
+        return solid;
+    };
+    let (sin, cos) = (gradient.angle as f32).to_radians().sin_cos();
+    let reach = ((width * cos).abs() + (height * sin).abs()) / 2.0;
+    let (center_x, center_y) = (left + width / 2.0, top + height / 2.0);
+    let at = |distance: f32| {
+        tiny_skia::Point::from_xy(center_x + cos * distance, center_y + sin * distance)
+    };
+    // An invisible end takes the other color, so it fades out instead of
+    // turning dark or light on the way.
+    let stop = |color: model::Color, other: model::Color| {
+        let shade = if color.alpha == 0 { other } else { color };
+        tiny_skia::Color::from_rgba8(shade.red, shade.green, shade.blue, color.alpha)
+    };
+    let shader = tiny_skia::LinearGradient::new(
+        at(-reach),
+        at(reach),
+        vec![
+            tiny_skia::GradientStop::new(0.0, stop(color, gradient.end)),
+            tiny_skia::GradientStop::new(1.0, stop(gradient.end, color)),
+        ],
+        tiny_skia::SpreadMode::Pad,
+        tiny_skia::Transform::identity(),
+    );
+    match shader {
+        Some(shader) => tiny_skia::Paint { shader, ..solid },
+        None => solid,
+    }
 }
 
 #[cfg(test)]

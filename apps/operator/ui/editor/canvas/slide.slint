@@ -5,6 +5,7 @@ import { Theme } from "../../theme/theme.slint";
 import { Editor } from "../state.slint";
 import { ElementBox } from "element_box.slint";
 import { CropHandles, SizeHandles } from "element_handles.slint";
+import { LinePoints } from "line.slint";
 import { TypedText } from "typing.slint";
 
 export component EditedSlide inherits Rectangle {
@@ -72,10 +73,19 @@ export component EditedSlide inherits Rectangle {
             index: index;
             scale: root.scale;
         }
-        if element.selected && Editor.selected-count == 1 && Editor.typing != index && Editor.cropping != index && element.kind != 5 && element.kind != 10: SizeHandles {
+        if element.selected && Editor.selected-count == 1 && Editor.typing != index && Editor.cropping != index && element.kind != 5 && element.kind != 10 && element.kind != 12: SizeHandles {
             element: element;
             index: index;
             scale: root.scale;
+        }
+    }
+
+    for element[index] in Editor.elements: Rectangle {
+        if element.selected && Editor.selected-count == 1 && element.kind == 12: LinePoints {
+            element: element;
+            index: index;
+            scale: root.scale;
+            focus-keys => { root.focus-keys(); }
         }
     }
 

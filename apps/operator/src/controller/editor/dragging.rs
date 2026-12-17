@@ -37,9 +37,14 @@ impl Controller {
             .collect();
         // Each sprite is drawn at the size it shows: an icon's square, not
         // its stored frame (a live sound input's is a picture's, ADR-0013).
-        let shown: Vec<(usize, Frame)> = indices
+        // A shadow reaches past it (its overhang).
+        let shown: Vec<(usize, u32, u32)> = indices
             .iter()
-            .filter_map(|index| Some((*index, slide.elements.get(*index)?.shown_frame())))
+            .filter_map(|index| {
+                let element = slide.elements.get(*index)?;
+                let (frame, around) = (element.shown_frame(), 2 * element.overhang());
+                Some((*index, frame.width + around, frame.height + around))
+            })
             .collect();
         self.editor.drag_counter += 1;
         let id = self.editor.drag_counter;
@@ -51,7 +56,7 @@ impl Controller {
         let (canvas_width, _) = self.editor.canvas;
         let slide_size = self.editor_slide_size();
         let scale = canvas_width as f32 / slide_size.width.max(1) as f32;
-        for (index, frame) in &shown {
+        for (index, width, height) in &shown {
             self.previews.request(previews::Job {
                 purpose: Purpose::Sprite {
                     drag: id,
@@ -60,11 +65,33 @@ impl Controller {
                 slide: slide.clone(),
                 slide_size,
                 caret_box: None,
-                width: ((frame.width as f32 * scale).ceil() as u32).max(1),
-                height: ((frame.height as f32 * scale).ceil() as u32).max(1),
+                width: ((*width as f32 * scale).ceil() as u32).max(1),
+                height: ((*height as f32 * scale).ceil() as u32).max(1),
             });
         }
         // The slide without them (it doesn't change while they move).
+        self.request_editor_image();
+    }
+
+    /// A step of dragging one of line `index`'s points. The line changes its
+    /// shape with every step, so the window draws it itself.
+    pub(crate) fn bend_step(&mut self, index: usize) {
+        if self.editor.drag.is_some() {
+            return;
+        }
+        let Some(frame) = self
+            .editor_slide()
+            .and_then(|slide| Some(*slide.elements.get(index)?.frame()))
+        else {
+            return;
+        };
+        self.editor.drag_counter += 1;
+        self.editor.drag = Some(Drag {
+            id: self.editor.drag_counter,
+            start: vec![(index, frame)],
+        });
+        self.editor.sprites.clear();
+        self.editor.bending = Some(index);
         self.request_editor_image();
     }
 
@@ -117,8 +144,10 @@ impl Controller {
     /// The editor's slide was drawn: once no drag is going on, the sprites
     /// aren't needed (the slide shows the elements again).
     pub(crate) fn drop_sprites_after_drag(&mut self) {
-        if self.editor.drag.is_none() && !self.editor.sprites.is_empty() {
+        let shown = !self.editor.sprites.is_empty() || self.editor.bending.is_some();
+        if self.editor.drag.is_none() && shown {
             self.editor.sprites.clear();
+            self.editor.bending = None;
             self.show_editor_elements();
         }
     }

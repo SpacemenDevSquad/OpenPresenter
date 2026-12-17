@@ -6,6 +6,7 @@ Draws a slide as an image. Each slide is drawn once, and the image is then shown
 |---|---|
 | [`src/lib.rs`](src/lib.rs) | The start of the crate: how drawing works, and what other crates can use. |
 | [`src/renderer.rs`](src/renderer.rs) | Draws a slide, one element after another. |
+| [`src/element_alone.rs`](src/element_alone.rs) | Draws one element on its own, and turns it. |
 | [`src/moving_layers.rs`](src/moving_layers.rs) | Splits a slide with videos into the images below, between and above them. |
 | [`src/placement.rs`](src/placement.rs) | Fits the slide into the image, with black bars if the shapes differ. |
 | [`src/fonts.rs`](src/fonts.rs) | The fonts that come with OpenPresenter, and where they are. |
@@ -13,10 +14,13 @@ Draws a slide as an image. Each slide is drawn once, and the image is then shown
 | [`src/text/layout.rs`](src/text/layout.rs) | Lays text out in its box: font, lines, alignment and spacing. |
 | [`src/text/autosize.rs`](src/text/autosize.rs) | Finds the largest size at which text fits its box. |
 | [`src/text/drawing.rs`](src/text/drawing.rs) | Draws the laid-out text, and stretches justified lines. |
+| [`src/text/effects.rs`](src/text/effects.rs) | Draws the shadow and the outline of letters. |
+| [`src/text/blur.rs`](src/text/blur.rs) | Blurs a shadow. |
 | [`src/text/carets.rs`](src/text/carets.rs) | Where the caret and the selection are in a text box, for typing in the editor. |
 | [`src/text/families.rs`](src/text/families.rs) | Lists the fonts on the computer, and picks the nearest weight. |
 | [`src/text/label.rs`](src/text/label.rs) | Draws a line of text on its own, for labels. |
-| [`src/shapes/paths.rs`](src/shapes/paths.rs) | The outlines of rectangles, ellipses, triangles, stars and hearts. |
+| [`src/shapes/paths.rs`](src/shapes/paths.rs) | The paths of rectangles, ellipses, triangles, stars and hearts, and the colors and gradients that fill them. |
+| [`src/shapes/line.rs`](src/shapes/line.rs) | Draws lines, curved or straight, with their arrowheads. |
 | [`src/shapes/outline.rs`](src/shapes/outline.rs) | Draws solid, dashed and dotted outlines. |
 | [`src/placeholders/video.rs`](src/placeholders/video.rs) | What stands in for a video where it can't play. |
 | [`src/placeholders/live_input.rs`](src/placeholders/live_input.rs) | What stands in for a camera, display or sound input. |

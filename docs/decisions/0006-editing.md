@@ -16,6 +16,13 @@
 - A drag starts after 4 points, so a shaky double-click moves nothing.
 - Elements snap to the slide's edges and center, and to each other's, within 6 screen pixels. Holding ⌘/Ctrl turns it off. Each step is worked out from where the drag started, so nothing drifts.
 - A turned element resizes along its own sides, and snaps by the upright box around it.
+- Dragged elements are drawn once on their own, and the window moves those pictures. A line being bent changes with every step, so the window draws its shape itself (`line_commands`).
+
+**Lines** are pressed only where they are, not in the whole box around them.
+
+- The first click selects. A click on the selected line adds a point there; dragging the point curves the line.
+- A press selects a point, ⌘/Ctrl-click several. Dragging, the arrow keys and deleting then act on the points instead of the line. Any point can be deleted, the ends too; when fewer than two would be left, the whole line goes. A double-click deletes nothing, so no point is lost by accident.
+- Points snap like elements, and to the line's other points. Shift turns an end dragged alone in 15° steps.
 
 **Cropping** pictures, videos and live pictures is in percent, so it survives a change of resolution. The box shrinks with the crop and the picture stays where it was.
 

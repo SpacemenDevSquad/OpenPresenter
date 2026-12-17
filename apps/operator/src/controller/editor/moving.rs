@@ -117,11 +117,14 @@ impl Controller {
             )));
     }
 
-    /// An arrow key (ADR-0006): the selected elements move by `dx`, `dy`
-    /// slide pixels, without snapping (it is for fine-tuning). Saved, so
+    /// An arrow key (ADR-0006): the selected elements (or points of a
+    /// line) move by `dx`, `dy` slide pixels, without snapping (it is for fine-tuning). Saved, so
     /// each press can be undone.
     pub fn editor_nudge(&mut self, dx: i32, dy: i32) {
         if self.editor.selected.is_empty() || self.editor.typing.is_some() {
+            return;
+        }
+        if self.nudge_line_points(dx, dy) {
             return;
         }
         let selected = self.editor.selected.clone();

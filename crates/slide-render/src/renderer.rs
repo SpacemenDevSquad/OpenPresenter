@@ -6,6 +6,7 @@ use crate::placeholders::audio::draw_audio_icon;
 use crate::placeholders::live_input::{draw_live_placeholder, draw_microphone_icon, live_label};
 use crate::placeholders::video::draw_video_placeholder;
 use crate::placement::{Clip, Placement, clip_mask};
+use crate::shapes::line::draw_line;
 use crate::shapes::outline::{Form, draw_outline};
 use crate::{fonts, images};
 use cosmic_text::{FontSystem, fontdb};
@@ -133,37 +134,6 @@ impl SlideRenderer {
         self.render_on(slide, slide_size, width, height, false)
     }
 
-    /// Draws one element alone, filling a `width` x `height` image, on a
-    /// transparent background, upright (a turned element's turn is left
-    /// out). The slide editor moves this image while an element is
-    /// dragged, so it follows the mouse without redrawing the slide.
-    pub fn render_element(
-        &mut self,
-        element: &Element,
-        width: u32,
-        height: u32,
-    ) -> Result<RenderedSlide, RenderError> {
-        let mut alone = element.clone();
-        // A sound's icon is always the same size (ADR-0012).
-        if alone.is_icon() {
-            let icon = alone.shown_frame();
-            *alone.frame_mut() = icon;
-        }
-        let frame = alone.frame_mut();
-        frame.x = 0;
-        frame.y = 0;
-        frame.rotation = 0;
-        let size = SlideSize {
-            width: frame.width.max(1),
-            height: frame.height.max(1),
-        };
-        let slide = Slide {
-            elements: vec![alone],
-            ..Slide::default()
-        };
-        self.render_on(&slide, size, width, height, false)
-    }
-
     pub(crate) fn render_on(
         &mut self,
         slide: &Slide,
@@ -203,6 +173,11 @@ impl SlideRenderer {
             // picture goes between them: on its background, under its
             // outline.
             let outline = element.outline();
+            if let Element::Line(line) = element {
+                let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                draw_line(line, placement, mask.as_ref(), &mut pixmap);
+                continue;
+            }
             // A sound is an icon for the operator, nothing for the audience.
             if let Element::Audio(audio) = element {
                 if self.show_audio {
@@ -289,9 +264,7 @@ impl SlideRenderer {
                 );
                 continue;
             }
-            if outline.fill.alpha > 0
-                || (outline.stroke_width > 0 && outline.stroke_color.alpha > 0)
-            {
+            if outline.has_fill() || (outline.stroke_width > 0 && outline.stroke_color.alpha > 0) {
                 let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
                 draw_outline(
                     *element.frame(),
@@ -314,40 +287,6 @@ impl SlideRenderer {
             height,
             rgba: pixmap.take(),
         })
-    }
-
-    /// Draws a turned `element`: upright into an image of its own, which is
-    /// then turned about the element's center onto `pixmap`. Its text is
-    /// kept inside its box.
-    fn draw_rotated(
-        &mut self,
-        element: &Element,
-        placement: Placement,
-        mask: Option<&tiny_skia::Mask>,
-        pixmap: &mut tiny_skia::Pixmap,
-    ) -> Result<(), RenderError> {
-        let frame = *element.frame();
-        let scale = placement.scale;
-        let width = ((frame.width as f32 * scale).round() as u32).max(1);
-        let height = ((frame.height as f32 * scale).round() as u32).max(1);
-        let upright = self.render_element(element, width, height)?;
-        let Some(size) = tiny_skia::IntSize::from_wh(width, height) else {
-            return Ok(());
-        };
-        let Some(image) = tiny_skia::Pixmap::from_vec(upright.rgba, size) else {
-            return Ok(());
-        };
-        let center_x = placement.left + (frame.x as f32 + frame.width as f32 / 2.0) * scale;
-        let center_y = placement.top + (frame.y as f32 + frame.height as f32 / 2.0) * scale;
-        let transform = tiny_skia::Transform::from_translate(center_x, center_y)
-            .pre_rotate(frame.rotation as f32)
-            .pre_translate(-(width as f32) / 2.0, -(height as f32) / 2.0);
-        let paint = tiny_skia::PixmapPaint {
-            quality: tiny_skia::FilterQuality::Bilinear,
-            ..tiny_skia::PixmapPaint::default()
-        };
-        pixmap.draw_pixmap(0, 0, image.as_ref(), &paint, transform, mask);
-        Ok(())
     }
 }
 

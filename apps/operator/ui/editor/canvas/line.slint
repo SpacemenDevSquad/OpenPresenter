@@ -1,0 +1,119 @@
+// A line on the slide (ADR-0005): pressed only where it is, and bent by its
+// points.
+
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { Looks } from "../looks.slint";
+import { EditorElement } from "../types.slint";
+import { ElementTouch } from "element_touch.slint";
+
+// The line itself: dragging moves it, and a click on it while it is selected
+// adds a point there.
+export component LineBody inherits Rectangle {
+    in property <EditorElement> element;
+    in property <int> index;
+    // Window pixels per slide pixel.
+    in property <float> scale;
+    // The editor's keys should work again.
+    callback focus-keys();
+
+    // While a point is dragged.
+    if root.element.live-shape != "": Path {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        viewbox-width: root.element.width;
+        viewbox-height: root.element.height;
+        commands: root.element.live-shape;
+        fill: root.element.color;
+        fill-rule: nonzero;
+    }
+
+    for piece in root.element.pieces: Rectangle {
+        width: piece.length * root.scale * 1px;
+        // Thin lines are easy to hit too.
+        height: Math.max(14px, root.element.stroke-width * root.scale * 1px);
+        x: piece.x * root.scale * 1px - self.width / 2;
+        y: piece.y * root.scale * 1px - self.height / 2;
+        transform-rotation: piece.angle * 1deg;
+        // Along the middle of the selected line.
+        if root.element.selected: Rectangle {
+            height: 1px;
+            background: Theme.outline;
+        }
+        ElementTouch {
+            element: root.element;
+            index: root.index;
+            scale: root.scale;
+            turn: piece.angle;
+            focus-keys => { root.focus-keys(); }
+            clicked-again => {
+                // Where on the slide: turned from along the piece.
+                let along-x = (self.mouse-x - self.width / 2) / 1px / root.scale;
+                let along-y = (self.mouse-y - self.height / 2) / 1px / root.scale;
+                let turn = piece.angle * 1deg;
+                Looks.add-line-point(root.index,
+                    Math.round(root.element.x + piece.x + along-x * Math.cos(turn) - along-y * Math.sin(turn)),
+                    Math.round(root.element.y + piece.y + along-x * Math.sin(turn) + along-y * Math.cos(turn)));
+            }
+        }
+    }
+}
+
+// The points of the selected line, over every element. A press selects one
+// (with ⌘ several), and dragging it moves all that are selected.
+export component LinePoints inherits Rectangle {
+    in property <EditorElement> element;
+    in property <int> index;
+    // Window pixels per slide pixel.
+    in property <float> scale;
+    // The editor's keys should work again.
+    callback focus-keys();
+    for point[number] in root.element.points: Rectangle {
+        width: 12px;
+        height: 12px;
+        x: point.x * root.scale * 1px - self.width / 2;
+        y: point.y * root.scale * 1px - self.height / 2;
+        background: point.selected ? Theme.highlight : white;
+        border-width: 1.5px;
+        border-color: point.selected ? white : Theme.outline;
+        border-radius: self.width / 2;
+        TouchArea {
+            mouse-cursor: move;
+            property <bool> dragged;
+            // A ⌘-click only changes the selection.
+            property <bool> toggled;
+            property <bool> steps;
+            property <bool> free;
+            pointer-event(event) => {
+                self.steps = event.modifiers.shift;
+                self.free = event.modifiers.control;
+                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    Editor.slides-focused = false;
+                    self.dragged = false;
+                    self.toggled = event.modifiers.control;
+                    Looks.select-line-point(root.index, number, self.toggled);
+                    root.focus-keys();
+                }
+                if (event.kind == PointerEventKind.up && self.dragged) {
+                    self.dragged = false;
+                    Editor.finish-change();
+                }
+            }
+            moved => {
+                // Only after a few pixels, so a click moves nothing.
+                if (self.pressed && !self.toggled
+                        && (Math.abs(self.mouse-x - self.pressed-x) > 2px || Math.abs(self.mouse-y - self.pressed-y) > 2px)) {
+                    self.dragged = true;
+                }
+                if (self.pressed && self.dragged) {
+                    Looks.move-line-point(root.index, number,
+                        point.x + Math.round((self.mouse-x - self.pressed-x) / 1px / root.scale),
+                        point.y + Math.round((self.mouse-y - self.pressed-y) / 1px / root.scale),
+                        self.steps, self.free);
+                }
+            }
+        }
+    }
+}

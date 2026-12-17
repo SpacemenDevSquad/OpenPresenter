@@ -5,6 +5,7 @@ import { CheckBox } from "../../controls/check_box.slint";
 import { ColorField } from "../../controls/color_field.slint";
 import { NumberField } from "../../controls/fields.slint";
 import { Theme } from "../../theme/theme.slint";
+import { Looks } from "../looks.slint";
 import { Editor } from "../state.slint";
 import { AlignButton, VerticalAlignButton } from "buttons.slint";
 import { FontPicker, WeightPicker } from "font_pickers.slint";
@@ -78,7 +79,7 @@ export component FontSection inherits VerticalLayout {
     }
 }
 
-// Alignment, and the text's size.
+// Alignment, the text's size and how far apart its lines are.
 export component LayoutSection inherits VerticalLayout {
     Divider { }
     Section {
@@ -146,6 +147,15 @@ export component LayoutSection inherits VerticalLayout {
                 text <=> Editor.autosize-max-text;
                 apply(text) => { Editor.set-autosize-limit-text(1, text); }
                 step(step) => { Editor.step-autosize-limit(1, step); }
+            }
+        }
+        // In percent of the usual distance between lines.
+        FieldRow {
+            label: "Line space";
+            NumberField {
+                text <=> Looks.line-spacing;
+                apply(text) => { Looks.set-text-number(0, text); }
+                step(step) => { Looks.step-text-number(0, step); }
             }
         }
     }

@@ -1,7 +1,7 @@
-use crate::renderer::{RenderError, RenderedSlide, SlideRenderer};
+use crate::renderer::{RenderError, SlideRenderer};
 use crate::test_support::{
-    HEIGHT, SIZE, WIDTH, autosized, ink, lit, pixel, rectangle, render, render_slide, styled,
-    title_and_author,
+    HEIGHT, SIZE, WIDTH, autosized, encode_png, ink, lit, pixel, rectangle, render, render_slide,
+    styled, title_and_author,
 };
 use model::{Element, Frame, Rectangle, Slide, SlideSize, StrokeStyle, TextAlignment, TextBox};
 
@@ -72,17 +72,6 @@ fn a_turned_element_is_drawn_turned() {
             rotation: 0,
         }
     );
-}
-
-fn encode_png(image: &RenderedSlide) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    let mut encoder = png::Encoder::new(&mut bytes, image.width, image.height);
-    encoder.set_color(png::ColorType::Rgba);
-    encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header().expect("png header");
-    writer.write_image_data(&image.rgba).expect("png data");
-    writer.finish().expect("png finish");
-    bytes
 }
 
 #[test]
@@ -202,6 +191,7 @@ fn snapshot_elements_on_a_4_3_slide() {
             rotation: 0,
         },
         fill: model::Color::rgba(0x3B, 0x6B, 0xFF, 0x40),
+        gradient: None,
         stroke_width: 12,
         stroke_style: StrokeStyle::Dashed,
         stroke_color: model::Color::rgb(0x8B, 0x5C, 0xF6),
@@ -253,6 +243,7 @@ fn snapshot_elements_on_a_4_3_slide() {
             rotation: 0,
         },
         fill: model::Color::rgba(0, 0, 0, 0),
+        gradient: None,
         stroke_width: 8,
         stroke_style: StrokeStyle::Dotted,
         stroke_color: model::Color::WHITE,

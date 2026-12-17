@@ -1,6 +1,7 @@
 //! Text boxes, shapes and pictures.
 
 use crate::convert::Unsupported;
+use crate::convert::effects::{gradient_of, letter_outline, line_spacing, text_shadow};
 use crate::convert::text_style::text_style;
 use crate::rtf::document::Alignment;
 use crate::{proto, rtf};
@@ -32,16 +33,22 @@ pub(crate) fn convert_element(
         unsupported.shadows += 1;
     }
     let frame = frame_of(element.bounds.as_ref(), source);
-    let fill = match &element.fill {
+    let (fill, gradient) = match &element.fill {
         Some(fill) if fill.enable => {
-            if fill.gradient.is_some() || fill.media.is_some() {
-                unsupported.gradients += 1;
+            if fill.media.is_some() {
+                unsupported.pictures += 1;
             }
-            fill.color
+            let gradient = fill
+                .gradient
                 .as_ref()
-                .map_or_else(Color::transparent, |color| color_of(color, opacity))
+                .and_then(|gradient| gradient_of(gradient, opacity, unsupported));
+            gradient.unwrap_or_else(|| {
+                let color = fill.color.as_ref();
+                let color = color.map_or_else(Color::transparent, |color| color_of(color, opacity));
+                (color, None)
+            })
         }
-        _ => Color::transparent(),
+        _ => (Color::transparent(), None),
     };
     let (stroke_width, stroke_style, stroke_color) = match &element.stroke {
         Some(stroke) if stroke.enable && stroke.width > 0.0 => (
@@ -60,12 +67,14 @@ pub(crate) fn convert_element(
     };
 
     let Some(text) = &element.text else {
-        if fill.alpha == 0 && stroke_width == 0 {
+        let see_through = fill.alpha == 0 && gradient.is_none_or(|it| it.end.alpha == 0);
+        if see_through && stroke_width == 0 {
             return None;
         }
         let mut rectangle = Rectangle::new_on(source);
         rectangle.frame = frame;
         rectangle.fill = fill;
+        rectangle.gradient = gradient;
         rectangle.stroke_width = stroke_width;
         rectangle.stroke_style = stroke_style;
         rectangle.stroke_color = stroke_color;
@@ -73,21 +82,8 @@ pub(crate) fn convert_element(
         return Some(Element::Rectangle(rectangle));
     };
 
-    if text.shadow.as_ref().is_some_and(|shadow| shadow.enable) {
-        unsupported.shadows += 1;
-    }
     let attributes = text.attributes.as_ref();
-    if attributes.is_some_and(|attributes| attributes.stroke_width.abs() > 0.01) {
-        unsupported.letter_outlines += 1;
-    }
     let paragraph = attributes.and_then(|attributes| attributes.paragraph_style.as_ref());
-    if paragraph.is_some_and(|paragraph| {
-        (paragraph.line_height_multiple != 0.0
-            && (paragraph.line_height_multiple - 1.0).abs() > 0.01)
-            || paragraph.line_spacing.abs() > 0.01
-    }) {
-        unsupported.line_spacing += 1;
-    }
     let capitalization = attributes.map_or(0, |attributes| attributes.capitalization);
     if capitalization >= 2 {
         unsupported.capitalization += 1;
@@ -103,6 +99,9 @@ pub(crate) fn convert_element(
         .map(|run| run.style.clone())
         .unwrap_or_default();
     let mut style = text_style(&base, attributes, opacity, source);
+    style.shadow = text_shadow(text.shadow.as_ref(), opacity);
+    style.letter_outline = letter_outline(attributes, style.font_size, opacity);
+    style.line_spacing = line_spacing(paragraph, style.font_size);
     style.all_caps = capitalization == 1 || base.caps;
     style.alignment = match document.alignment {
         Some(Alignment::Left) => TextAlignment::Left,
@@ -171,6 +170,7 @@ pub(crate) fn convert_element(
         text: document.text,
         style,
         fill,
+        gradient,
         stroke_width,
         stroke_style,
         stroke_color,

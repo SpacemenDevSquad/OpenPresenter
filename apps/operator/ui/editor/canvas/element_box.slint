@@ -4,6 +4,8 @@
 import { Theme } from "../../theme/theme.slint";
 import { Editor } from "../state.slint";
 import { EditorElement } from "../types.slint";
+import { ElementTouch } from "element_touch.slint";
+import { LineBody } from "line.slint";
 import { TypingField } from "typing.slint";
 
 export component ElementBox inherits Rectangle {
@@ -18,78 +20,30 @@ export component ElementBox inherits Rectangle {
     width: root.element.width * root.scale * 1px;
     height: root.element.height * root.scale * 1px;
     if root.element.has-sprite: Image {
-        width: parent.width;
-        height: parent.height;
+        property <length> overhang: root.element.overhang * root.scale * 1px;
+        x: -self.overhang;
+        y: -self.overhang;
+        width: parent.width + 2 * self.overhang;
+        height: parent.height + 2 * self.overhang;
         source: root.element.sprite;
         image-fit: fill;
     }
     // A hidden element (ADR-0005) shows nothing and
     // can't be clicked or moved.
     visible: !root.element.hidden;
-    border-width: root.element.selected ? 2px : 1px;
+    border-width: root.element.kind == 12 ? 0px : root.element.selected ? 2px : 1px;
     border-color: root.element.selected ? Theme.outline
         : touch.has-hover ? #FFFFFF70 : #FFFFFF30;
     animate border-color { duration: Theme.fade; easing: ease-out; }
 
-    touch := TouchArea {
-        enabled: Editor.typing != root.index && !root.element.hidden;
-        mouse-cursor: move;
-        property <bool> dragged;
-        // A ⌘/Shift-click only changes the selection.
-        property <bool> toggled;
-        // ⌘ held while dragging: no snapping (ADR-0006).
-        property <bool> free;
-        pointer-event(event) => {
-            if (event.kind == PointerEventKind.move) {
-                self.free = event.modifiers.control;
-            }
-            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
-                if (Editor.typing >= 0) {
-                    Editor.stop-typing();
-                }
-                Editor.slides-focused = false;
-                if (event.modifiers.control || event.modifiers.shift) {
-                    Editor.toggle-element(root.index);
-                    self.toggled = true;
-                } else {
-                    Editor.select-element(root.index);
-                    self.toggled = false;
-                }
-                self.dragged = false;
-                root.focus-keys();
-            }
-            if (event.kind == PointerEventKind.up && self.dragged) {
-                self.dragged = false;
-                Editor.finish-change();
-            }
-        }
-        // The element follows the mouse, so the distance
-        // from where it was pressed is the step to move.
-        moved => {
-            // Only after a few pixels, so a double-click's little
-            // wobble doesn't nudge the element.
-            if (self.pressed && !self.toggled && !self.dragged
-                    && (Math.abs(self.mouse-x - self.pressed-x) > 4px || Math.abs(self.mouse-y - self.pressed-y) > 4px)) {
-                self.dragged = true;
-            }
-            if (self.pressed && self.dragged) {
-                // Measured along a turned element's own
-                // sides: turned back onto the slide's.
-                let along-x = (self.mouse-x - self.pressed-x) / 1px / root.scale;
-                let along-y = (self.mouse-y - self.pressed-y) / 1px / root.scale;
-                let turn = root.element.rotation * 1deg;
-                if (Editor.cropping == root.index) {
-                    // Crop mode (ADR-0006): the crop moves
-                    // over the picture, which stays put.
-                    Editor.crop-pan(root.index, Math.round(along-x), Math.round(along-y));
-                } else {
-                    Editor.move-element(root.index,
-                        root.element.x + Math.round(along-x * Math.cos(turn) - along-y * Math.sin(turn)),
-                        root.element.y + Math.round(along-x * Math.sin(turn) + along-y * Math.cos(turn)),
-                        self.free);
-                }
-            }
-        }
+    touch := ElementTouch {
+        // A line is pressed where it is, not anywhere in its box.
+        visible: root.element.kind != 12;
+        element: root.element;
+        index: root.index;
+        scale: root.scale;
+        turn: root.element.rotation;
+        focus-keys => { root.focus-keys(); }
         double-clicked => {
             if (root.element.kind == 0) {
                 Editor.start-typing(root.index,
@@ -101,6 +55,13 @@ export component ElementBox inherits Rectangle {
                 Editor.toggle-crop(root.index);
             }
         }
+    }
+
+    if root.element.kind == 12: LineBody {
+        element: root.element;
+        index: root.index;
+        scale: root.scale;
+        focus-keys => { root.focus-keys(); }
     }
 
     // Typing (ADR-0006): the image shows the styled text;

@@ -144,6 +144,8 @@ impl Controller {
 
     /// Updates the element outlines (in place when the count is unchanged).
     pub(crate) fn show_editor_elements(&self) {
+        self.show_line_points();
+        let selected_line = self.selected_line();
         let rows: Vec<EditorElement> = self
             .editor_slide()
             .map(|slide| {
@@ -154,6 +156,18 @@ impl Controller {
                     .map(|(index, element)| {
                         let mut row = self
                             .editor_element_row(element, self.editor.fitted.get(index).copied());
+                        if let Element::Line(line) = element {
+                            let mut lines = self.editor.lines.borrow_mut();
+                            let points = match &selected_line {
+                                Some((of, _, points)) if *of == index => &points[..],
+                                _ => &[],
+                            };
+                            lines.entry(index).or_default().show(line, points, &mut row);
+                            row.color = to_slint_color(line.stroke_color);
+                            if self.editor.bending == Some(index) {
+                                row.live_shape = slide_render::line_commands(line).into();
+                            }
+                        }
                         row.selected = self.editor.selected.contains(&index);
                         if let Some(sprite) = self.editor.sprites.get(&index) {
                             row.sprite = sprite.clone();
@@ -190,6 +204,7 @@ impl Controller {
                 model::ShapeKind::Star => "Star".into(),
                 model::ShapeKind::Heart => "Heart".into(),
             },
+            Element::Line(_) => "Line".into(),
             // Pictures keep no file name.
             Element::Image(_) => "Image".into(),
             Element::Video(video) => self.media_label(&video.media, "Video"),
@@ -240,6 +255,7 @@ impl Controller {
                     model::ShapeKind::Star => 7,
                     model::ShapeKind::Heart => 8,
                 },
+                Element::Line(_) => 12,
                 Element::Video(_) => 4,
                 Element::Audio(_) => 5,
                 Element::LiveInput(live) => match live.kind {
@@ -255,6 +271,7 @@ impl Controller {
             rotation: frame.rotation as f32,
             label: self.element_label(element).into(),
             hidden: element.hidden(),
+            overhang: element.overhang() as i32,
             ..EditorElement::default()
         };
         if let Element::Text(text_box) = element {

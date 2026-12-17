@@ -126,3 +126,27 @@ fn vertical_alignment_moves_the_text() {
     let bottom = top_row(VerticalAlignment::Bottom);
     assert!(top < middle && middle < bottom, "{top} {middle} {bottom}");
 }
+
+#[test]
+fn line_spacing_moves_lines_apart_and_shrinks_autosized_text() {
+    let height = |spacing: u32| {
+        let slide = styled("One\ntwo\nthree", |style| {
+            style.font_size = 100;
+            style.line_spacing = spacing;
+        });
+        let image = render_slide(&slide);
+        let rows: Vec<u32> = lit(&image).map(|(_, y)| y).collect();
+        rows.iter().max().expect("ink") - rows.iter().min().expect("ink")
+    };
+    let (usual, double) = (height(100), height(200));
+    // Two more line distances of 1.2 times 25 pixels.
+    assert!((double - usual).abs_diff(60) <= 2, "{usual} {double}");
+    let size = |spacing: u32| {
+        let slide = styled("One\ntwo\nthree", |style| {
+            style.autosize = true;
+            style.line_spacing = spacing;
+        });
+        crate::SlideRenderer::new().fitted_font_sizes(&slide)[0]
+    };
+    assert!(size(200) < size(100));
+}

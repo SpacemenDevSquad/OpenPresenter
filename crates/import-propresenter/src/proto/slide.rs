@@ -64,18 +64,41 @@ pub struct EdgeInsets {
     pub bottom: f64,
 }
 
-/// `rv.data.Graphics.Fill`: a solid color, or a gradient or media (only
+/// `rv.data.Graphics.Fill`: a solid color, a gradient, or media (only
 /// noticed, to report).
 #[derive(Clone, PartialEq, prost::Message)]
 pub struct Fill {
     #[prost(message, optional, tag = "1")]
     pub color: Option<Color>,
     #[prost(message, optional, tag = "2")]
-    pub gradient: Option<Empty>,
+    pub gradient: Option<Gradient>,
     #[prost(message, optional, tag = "3")]
     pub media: Option<Empty>,
     #[prost(bool, tag = "4")]
     pub enable: bool,
+}
+
+/// `rv.data.Graphics.Gradient`.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct Gradient {
+    /// 0 straight, 1 round, 2 around a point.
+    #[prost(int32, tag = "1")]
+    pub kind: i32,
+    /// Degrees counterclockwise: 0 is left to right.
+    #[prost(double, tag = "2")]
+    pub angle: f64,
+    #[prost(message, repeated, tag = "4")]
+    pub stops: Vec<ColorStop>,
+}
+
+/// `rv.data.Graphics.Gradient.ColorStop`.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct ColorStop {
+    #[prost(message, optional, tag = "1")]
+    pub color: Option<Color>,
+    /// 0.0–1.0.
+    #[prost(double, tag = "2")]
+    pub position: f64,
 }
 
 /// `rv.data.Graphics.Stroke`: an outline.
@@ -92,9 +115,23 @@ pub struct Stroke {
     pub enable: bool,
 }
 
-/// `rv.data.Graphics.Shadow`: only whether it is on.
+/// `rv.data.Graphics.Shadow`.
 #[derive(Clone, PartialEq, prost::Message)]
 pub struct Shadow {
+    /// Degrees counterclockwise: 0 falls to the right, 270 down.
+    #[prost(double, tag = "2")]
+    pub angle: f64,
+    /// How far it falls.
+    #[prost(double, tag = "3")]
+    pub offset: f64,
+    /// How far it is blurred.
+    #[prost(double, tag = "4")]
+    pub radius: f64,
+    #[prost(message, optional, tag = "5")]
+    pub color: Option<Color>,
+    /// 0.0–1.0.
+    #[prost(double, tag = "6")]
+    pub opacity: f64,
     #[prost(bool, tag = "7")]
     pub enable: bool,
 }

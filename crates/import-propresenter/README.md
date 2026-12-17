@@ -12,6 +12,7 @@ Turns ProPresenter 7 songs (`.pro`) and playlists (`.proplaylist`) into OpenPres
 | [`src/error.rs`](src/error.rs) | What can go wrong, in words the user can read. |
 | [`src/convert/mod.rs`](src/convert/mod.rs) | Turns a ProPresenter slide into an OpenPresenter slide, and counts what could not be brought over. |
 | [`src/convert/element.rs`](src/convert/element.rs) | Turns one thing on a slide into an element, with its place, colors and outline. |
+| [`src/convert/effects.rs`](src/convert/effects.rs) | Turns gradients, text shadows, letter outlines and line spacing into ours. |
 | [`src/convert/text_style.rs`](src/convert/text_style.rs) | Works out the font, its weight and how the text looks. |
 | [`src/convert/size.rs`](src/convert/size.rs) | Works out the size of the slides. |
 | [`src/rtf/mod.rs`](src/rtf/mod.rs) | Reads the formatted text (RTF) that ProPresenter stores in each text box. |

@@ -152,3 +152,14 @@ pub(crate) fn video_slide() -> Slide {
         ..Slide::default()
     }
 }
+
+pub(crate) fn encode_png(image: &RenderedSlide) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let mut encoder = png::Encoder::new(&mut bytes, image.width, image.height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().expect("png header");
+    writer.write_image_data(&image.rgba).expect("png data");
+    writer.finish().expect("png finish");
+    bytes
+}

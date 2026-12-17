@@ -4,6 +4,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { ThemeButton } from "../../controls/buttons.slint";
 import { Theme } from "../../theme/theme.slint";
+import { Looks } from "../looks.slint";
 import { Editor } from "../state.slint";
 import { AddElementButton } from "add_element.slint";
 import { BackgroundSection, OutlineSection } from "appearance.slint";
@@ -16,6 +17,7 @@ import { ImportConfigSection, ScreenConfigSection } from "overlay_config.slint";
 import { Divider } from "sections.slint";
 import { SlideLabelSection } from "slide_label.slint";
 import { FontSection, LayoutSection } from "text.slint";
+import { LetterOutlineSection, ShadowSection } from "text_effects.slint";
 
 export component SlideTab inherits ScrollView {
     // On the Overlays tab: no Deck tab or slide label (ADR-0010).
@@ -87,6 +89,10 @@ export component SlideTab inherits ScrollView {
         // ----- layout (text boxes) -----
         if Editor.selected-kind == 0: LayoutSection {}
 
+        // ----- around the letters (text boxes, ADR-0005) -----
+        if Editor.selected-kind == 0: LetterOutlineSection {}
+        if Editor.selected-kind == 0: ShadowSection {}
+
         // ----- video (ADR-0011) -----
         if Editor.video-shown: MediaSection {}
 
@@ -103,8 +109,8 @@ export component SlideTab inherits ScrollView {
         // ----- crop (pictures, videos, live pictures; ADR-0006) -----
         if Editor.crop-shown: CropSection {}
 
-        // ----- background (every element) -----
-        if Editor.selected-kind >= 0: BackgroundSection {}
+        // ----- background (every element but lines) -----
+        if Editor.selected-kind >= 0 && Looks.background-shown: BackgroundSection {}
 
         // ----- outline (every element) -----
         if Editor.selected-kind >= 0: OutlineSection {}
@@ -116,7 +122,7 @@ export component SlideTab inherits ScrollView {
                 padding-bottom: 16px;
                 ThemeButton {
                     text: Editor.selected-count > 1 ? "Delete " + Editor.selected-count + " elements"
-                        : "Delete " + Editor.selected-name;
+                        : "Delete " + (Looks.deleted-points != "" ? Looks.deleted-points : Editor.selected-name);
                     danger: true;
                     clicked => { Editor.delete-selection(); }
                 }

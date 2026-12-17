@@ -1,0 +1,88 @@
+// What is drawn around a text box's letters: an outline and a shadow.
+
+import { CheckBox } from "../../controls/check_box.slint";
+import { ColorField } from "../../controls/color_field.slint";
+import { NumberField } from "../../controls/fields.slint";
+import { Looks } from "../looks.slint";
+import { Editor } from "../state.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+
+export component LetterOutlineSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "LETTER OUTLINE";
+        FieldRow {
+            label: "Width";
+            NumberField {
+                text <=> Looks.letter-outline-width;
+                apply(text) => { Looks.set-text-number(1, text); }
+                step(step) => { Looks.step-text-number(1, step); }
+            }
+        }
+        FieldRow {
+            label: "Color";
+            ColorField {
+                color: Looks.letter-outline-color;
+                mixed: Looks.letter-outline-mixed;
+                hex <=> Looks.letter-outline-hex;
+                picked(color) => { Editor.set-color(3, color); }
+                hex-typed(text) => { Editor.set-color-hex(3, text); }
+            }
+        }
+    }
+}
+
+export component ShadowSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "TEXT SHADOW";
+        CheckBox {
+            text: "Shadow";
+            checked <=> Looks.shadow;
+            toggled => { Looks.set-shadow-on(self.checked); }
+        }
+        if Looks.shadow: FieldRow {
+            label: "Color";
+            ColorField {
+                color: Looks.shadow-color;
+                mixed: Looks.shadow-mixed;
+                hex <=> Looks.shadow-hex;
+                picked(color) => { Editor.set-color(4, color); }
+                hex-typed(text) => { Editor.set-color-hex(4, text); }
+                can-be-gradient: true;
+                gradient <=> Looks.shadow-gradient;
+                end-color: Looks.shadow-end;
+                end-hex <=> Looks.shadow-end-hex;
+                angle <=> Looks.shadow-gradient-angle;
+                gradient-toggled(on) => { Looks.set-gradient(4, on); }
+                end-picked(color) => { Looks.set-gradient-color(4, color); }
+                end-hex-typed(text) => { Looks.set-gradient-hex(4, text); }
+                angle-typed(text) => { Looks.set-gradient-angle(4, text); }
+            }
+        }
+        if Looks.shadow: FieldRow {
+            label: "Blur";
+            NumberField {
+                text <=> Looks.shadow-blur;
+                apply(text) => { Looks.set-text-number(2, text); }
+                step(step) => { Looks.step-text-number(2, step); }
+            }
+        }
+        if Looks.shadow: FieldRow {
+            label: "Distance";
+            NumberField {
+                text <=> Looks.shadow-distance;
+                apply(text) => { Looks.set-text-number(3, text); }
+                step(step) => { Looks.step-text-number(3, step); }
+            }
+        }
+        if Looks.shadow: FieldRow {
+            label: "Angle";
+            NumberField {
+                text <=> Looks.shadow-angle;
+                apply(text) => { Looks.set-text-number(4, text); }
+                step(step) => { Looks.step-text-number(4, step); }
+            }
+        }
+    }
+}

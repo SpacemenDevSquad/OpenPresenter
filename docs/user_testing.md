@@ -110,6 +110,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | ProPresenter 7 `.pro` song: text, styling, labels, CCLI | | | |
+| ProPresenter song with a text shadow, letter outline, line spacing and a gradient looks as it did there | | | |
 | ProPresenter library folder | | | |
 | ProPresenter playlist (`.proplaylist`) | | | |
 | Lyrics text / SongSelect `.txt`, with an import theme | | | |
@@ -121,7 +122,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
-| Add text box, rectangle, circle, triangle, star, heart | | | |
+| Add text box, rectangle, circle, triangle, star, heart, line | | | |
 | Type on the slide; style selected characters (font, size, bold, italic, underline, color) | | | |
 | Double-click a text box: typing starts with that word selected; a third click selects the line | | | |
 | While typing: click, double-click, triple-click and drag each work the first time | | | |
@@ -132,6 +133,12 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Select several; move and restyle together | | | |
 | Element list: select, reorder, hide (eye) | | | |
 | Fill, outline styles, corner radius, color picker (with opacity), hex codes | | | |
+| Text shadow (color, gradient, blur, distance, angle), letter outline and line spacing: on the slide, while dragging and turning the box, and on a display | | | |
+| Line: click to add a point, drag it to curve the line; drag the ends (Shift: 15° steps) and the whole line; arrowheads, dashes and dots keep their look while dragging; the same on a display | | | |
+| Line points: the selected one is violet (gray or orange in the other themes); ⌘/Ctrl-click selects several; drag, arrow keys, the delete keys and the toolbar's Delete button act on them; Esc unselects | | | |
+| + Add Element: the pop-out closes when an element is picked or on a click beside it | | | |
+| Elements behind a slanted line can be clicked beside it | | | |
+| Gradient in the color pop-out of each shape and a text box: second color, angle, see-through colors; the same on a display | | | |
 | Copy, paste, duplicate elements and slides | | | |
 | Reorder slides by dragging (grid and editor list) | | | |
 | Slide labels and colors | | | |

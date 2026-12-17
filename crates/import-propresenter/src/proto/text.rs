@@ -40,6 +40,8 @@ pub struct Attributes {
     /// An outline around the letters.
     #[prost(double, tag = "11")]
     pub stroke_width: f64,
+    #[prost(message, optional, tag = "12")]
+    pub stroke_color: Option<Color>,
 }
 
 /// `rv.data.Graphics.Text.Attributes.Font`.

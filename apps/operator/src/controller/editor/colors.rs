@@ -12,15 +12,22 @@ pub enum ColorTarget {
     Fill,
     /// An element's outline.
     Stroke,
+    /// The outline around a text box's letters.
+    LetterOutline,
+    /// The shadow of a text box's letters.
+    Shadow,
 }
 
 impl ColorTarget {
-    /// From the UI's number: 0 text, 1 fill, 2 outline.
+    /// From the UI's number: 0 text, 1 fill, 2 outline, 3 letter outline,
+    /// 4 shadow.
     pub fn from_index(index: i32) -> Option<Self> {
         match index {
             0 => Some(Self::Text),
             1 => Some(Self::Fill),
             2 => Some(Self::Stroke),
+            3 => Some(Self::LetterOutline),
+            4 => Some(Self::Shadow),
             _ => None,
         }
     }
@@ -29,8 +36,7 @@ impl ColorTarget {
 impl Controller {
     /// A color picked in the color picker.
     pub fn editor_set_color(&mut self, target: ColorTarget, color: slint::Color) {
-        let color = Color::rgba(color.red(), color.green(), color.blue(), color.alpha());
-        self.apply_color(target, color);
+        self.apply_color(target, to_model_color(color));
     }
 
     /// The hex box of a color field changed. Applied once it is a whole
@@ -53,6 +59,10 @@ impl Controller {
             ),
             ColorTarget::Fill => self.change_outline(|outline| outline.fill = color),
             ColorTarget::Stroke => self.change_outline(|outline| outline.stroke_color = color),
+            ColorTarget::LetterOutline => {
+                self.change_text_style(|style| style.letter_outline.color = color);
+            }
+            ColorTarget::Shadow => self.change_text_style(|style| style.shadow.color = color),
         }
     }
 }
@@ -67,6 +77,11 @@ pub(crate) fn show_color(
         Some(color) => show(to_slint_color(color), color.to_hex().into()),
         None => show(slint::Color::from_argb_u8(0, 0, 0, 0), Default::default()),
     }
+}
+
+/// A Slint color as a model color.
+pub(crate) fn to_model_color(color: slint::Color) -> Color {
+    Color::rgba(color.red(), color.green(), color.blue(), color.alpha())
 }
 
 /// A model color as a Slint color.

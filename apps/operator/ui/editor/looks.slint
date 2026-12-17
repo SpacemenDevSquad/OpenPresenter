@@ -1,0 +1,68 @@
+// How the selected elements look, beyond one color: gradients, and what is
+// drawn around letters (ADR-0005).
+
+export global Looks {
+    // ----- gradients -----
+    // Where a color goes: 1 the background, 4 the shadow. (The numbers are
+    // those of Editor's set-color.)
+    // The background of everything selected can be a gradient.
+    in property <bool> fill-gradient-allowed;
+    in-out property <bool> fill-gradient;
+    in property <color> fill-end;
+    in-out property <string> fill-end-hex;
+    // In degrees clockwise: 0 left to right, 90 top to bottom. "" when the
+    // selected elements differ.
+    in-out property <string> fill-angle;
+    callback set-gradient(int, bool);
+    callback set-gradient-color(int, color);
+    callback set-gradient-hex(int, string);
+    callback set-gradient-angle(int, string);
+
+    // ----- lines -----
+    // Something selected has a background: not only lines are.
+    in property <bool> background-shown: true;
+    // Only lines are selected.
+    in property <bool> line-shown;
+    // 0 none, 1 start, 2 end, 3 both; -1 when the selected lines differ.
+    in-out property <int> arrows-index;
+    callback set-arrows(int);
+    // The line, and where on the slide it was clicked.
+    callback add-line-point(int, int, int);
+    // The line, its point and where that goes on the slide; whether Shift
+    // is held (an end turns in 15° steps) and whether ⌘ is (no snapping).
+    // `finish-change` follows when the mouse is released.
+    callback move-line-point(int, int, int, int, bool, bool);
+    // The line and the point that was pressed, and whether ⌘ was held (it
+    // joins or leaves the selected ones).
+    callback select-line-point(int, int, bool);
+    callback unselect-line-points();
+    // Points of the selected line are selected.
+    in property <bool> points-selected;
+    // What deleting takes out of the line: "point" or "3 points"; "" when
+    // the whole line goes.
+    in property <string> deleted-points;
+
+    // ----- text boxes -----
+    // Numbers are text, "" when the selected boxes differ. 0 line spacing
+    // (percent), 1 letter outline, 2 shadow blur, 3 shadow distance,
+    // 4 shadow angle (degrees clockwise: 0 to the right, 90 down).
+    in-out property <string> line-spacing;
+    in-out property <string> letter-outline-width;
+    in-out property <string> shadow-blur;
+    in-out property <string> shadow-distance;
+    in-out property <string> shadow-angle;
+    callback set-text-number(int, string);
+    callback step-text-number(int, int);
+    in property <color> letter-outline-color;
+    in-out property <string> letter-outline-hex;
+    in property <bool> letter-outline-mixed;
+    in-out property <bool> shadow;
+    callback set-shadow-on(bool);
+    in property <color> shadow-color;
+    in-out property <string> shadow-hex;
+    in property <bool> shadow-mixed;
+    in-out property <bool> shadow-gradient;
+    in property <color> shadow-end;
+    in-out property <string> shadow-end-hex;
+    in-out property <string> shadow-gradient-angle;
+}

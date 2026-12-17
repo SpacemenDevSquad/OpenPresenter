@@ -27,7 +27,7 @@ pub enum LayerDraw {
     /// outline in the one over it.
     Moving {
         /// The element (a video, or an animated picture).
-        element: Element,
+        element: Box<Element>,
         /// Where it goes, in pixels.
         rect: [f32; 4],
     },
@@ -37,7 +37,7 @@ impl MovingLayers {
     /// The moving elements, bottom to top.
     pub fn moving(&self) -> impl Iterator<Item = (&Element, [f32; 4])> {
         self.draws.iter().filter_map(|draw| match draw {
-            LayerDraw::Moving { element, rect } => Some((element, *rect)),
+            LayerDraw::Moving { element, rect } => Some((element.as_ref(), *rect)),
             LayerDraw::Still(_) => None,
         })
     }
@@ -74,6 +74,7 @@ impl SlideRenderer {
             Element::Rectangle(model::Rectangle {
                 frame: *element.frame(),
                 fill,
+                gradient: None,
                 stroke_width,
                 stroke_style: outline.stroke_style,
                 stroke_color: outline.stroke_color,
@@ -84,7 +85,9 @@ impl SlideRenderer {
         };
         let shows_nothing = |element: &Element| {
             matches!(element, Element::Rectangle(rectangle)
-                if rectangle.fill.alpha == 0 && rectangle.stroke_width == 0)
+                if rectangle.fill.alpha == 0
+                    && rectangle.gradient.is_none()
+                    && rectangle.stroke_width == 0)
         };
         let mut draws = Vec::new();
         let mut group: Vec<Element> = Vec::new();
@@ -107,7 +110,7 @@ impl SlideRenderer {
             group.clear();
             let frame = element.frame();
             draws.push(LayerDraw::Moving {
-                element: element.clone(),
+                element: Box::new(element.clone()),
                 rect: [
                     placement.left + frame.x as f32 * scale,
                     placement.top + frame.y as f32 * scale,

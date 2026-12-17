@@ -1,0 +1,6 @@
+---
+source: crates/slide-render/src/shapes/../../tests/unit/shapes/line.rs
+expression: encode_png(&render_slide(&slide(lines)))
+extension: png
+snapshot_kind: binary
+---

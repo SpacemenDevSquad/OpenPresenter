@@ -1,0 +1,6 @@
+---
+source: crates/slide-render/src/text/../../tests/unit/text/effects.rs
+expression: encode_png(&render_slide(&slide))
+extension: png
+snapshot_kind: binary
+---

@@ -34,6 +34,17 @@ export component ColorField inherits HorizontalLayout {
     callback picked(color);
     // The hex box changed (Rust applies it once it is a whole color).
     callback hex-typed(string);
+    // The color can be a gradient, set in the pop-out (see
+    // ColorPickerPopup).
+    in property <bool> can-be-gradient;
+    in-out property <bool> gradient;
+    in property <color> end-color;
+    in-out property <string> end-hex;
+    in-out property <string> angle;
+    callback gradient-toggled(bool);
+    callback end-picked(color);
+    callback end-hex-typed(string);
+    callback angle-typed(string);
     spacing: 8px;
     height: 32px;
 
@@ -45,7 +56,12 @@ export component ColorField inherits HorizontalLayout {
         animate border-color { duration: Theme.fade; easing: ease-out; }
         clip: true;
         Checkerboard { }
-        Rectangle { background: root.color; }
+        Rectangle {
+            // Slint's angles start at the bottom.
+            background: root.gradient
+                ? @linear-gradient((root.angle.to-float() + 90) * 1deg, root.color 0%, root.end-color 100%)
+                : root.color;
+        }
         swatch-touch := TouchArea {
             mouse-cursor: pointer;
             clicked => { popup.show(); }
@@ -59,6 +75,15 @@ export component ColorField inherits HorizontalLayout {
             hex <=> root.hex;
             picked(color) => { root.picked(color); }
             hex-typed(text) => { root.hex-typed(text); }
+            can-be-gradient: root.can-be-gradient;
+            gradient <=> root.gradient;
+            end-color: root.end-color;
+            end-hex <=> root.end-hex;
+            angle <=> root.angle;
+            gradient-toggled(on) => { root.gradient-toggled(on); }
+            end-picked(color) => { root.end-picked(color); }
+            end-hex-typed(text) => { root.end-hex-typed(text); }
+            angle-typed(text) => { root.angle-typed(text); }
         }
     }
     TextField {
