@@ -30,6 +30,7 @@ mod playback;
 mod playlist;
 mod powerpoint;
 mod propresenter;
+mod quick_menu;
 mod recent;
 mod reflow;
 mod saving;

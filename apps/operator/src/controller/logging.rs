@@ -1,4 +1,4 @@
-//! Settings → Configuration → Logging (ADR-0016): how much the logs folder
+//! Settings → Configuration → Developer (ADR-0016): how much the logs folder
 //! holds, opening and purging it, the "Detailed logs" switch, and the
 //! notice after a crash. The log files themselves are the `logs` crate's.
 
@@ -21,7 +21,7 @@ pub(crate) fn detailed_chosen() -> bool {
 }
 
 impl Controller {
-    /// Shows the Logging section's values: the switch, and how much the
+    /// Shows the Developer section's values: the switch, and how much the
     /// logs take.
     pub fn show_logging_settings(&self) {
         if let Some(ui) = self.ui.upgrade() {
@@ -45,7 +45,7 @@ impl Controller {
         self.show_logging_settings();
     }
 
-    /// Settings → Logging → Open Logs Folder: shows it in Finder (or the
+    /// Settings → Developer → Open Logs Folder: shows it in Finder (or the
     /// file manager).
     pub fn open_logs_folder(&mut self) {
         let opened = logs::folder()
@@ -60,7 +60,7 @@ impl Controller {
         }
     }
 
-    /// Settings → Logging → Purge Logs…: after asking, deletes the logs and
+    /// Settings → Developer → Purge Logs…: after asking, deletes the logs and
     /// crash files, except the logs being written now.
     pub fn purge_logs(&mut self) {
         let answer = rfd::MessageDialog::new()

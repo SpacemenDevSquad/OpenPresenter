@@ -430,6 +430,8 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
             let _ = slint::quit_event_loop();
         }
     });
+    ui.global::<ui::QuickMenu>()
+        .on_changed(|| with_controller(|c| c.quick_menu_changed()));
     ui.global::<ui::Sizes>()
         .on_changed(|| with_controller(|c| c.sizes_changed()));
     drops::watch(&ui);
@@ -507,7 +509,6 @@ fn wire_editor(ui: &AppWindow) {
     macros.on_toggle_pin(|row| with_controller(|c| c.macros_toggle_pin(index(row))));
     macros.on_dialog_done(|name, symbol| with_controller(|c| c.macros_dialog_done(&name, symbol)));
     macros.on_dialog_cancel(|| with_controller(|c| c.macros_dialog_cancel()));
-    macros.on_set_pinned_grid(|grid| with_controller(|c| c.macros_set_pinned_grid(grid)));
     macros.on_record_hotkey(|row| with_controller(|c| c.macros_record_hotkey(index(row))));
     macros.on_clear_hotkey(|row| with_controller(|c| c.macros_clear_hotkey(index(row))));
     macros.on_stop_recording(|| with_controller(|c| c.macros_stop_recording()));

@@ -1,0 +1,13 @@
+// How the Show sidebar lists its macros, props and timers (Settings → Quick
+// Menu): each as a grid of buttons, or a list otherwise.
+//
+// Props and timers aren't listed there yet (docs/features.md); the choice
+// is kept for when they are.
+
+export global QuickMenu {
+    in-out property <bool> macros-grid;
+    in-out property <bool> props-grid;
+    in-out property <bool> timers-grid;
+    // One was chosen: to be kept.
+    callback changed();
+}

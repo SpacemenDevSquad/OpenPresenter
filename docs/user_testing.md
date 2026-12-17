@@ -179,10 +179,10 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | Settings → Deck defaults used by new decks | | | |
-| Settings → Logging: size, Open Logs Folder, Purge Logs, Detailed logs | | | |
+| Settings → Developer: size, Open Logs Folder, Purge Logs, Detailed logs | | | |
 | A crash (force-quit) shows the notice at the next start | | | |
 | Settings → Credits links open in the browser | | | |
-| Settings → Debug frame times on the displays | | | |
+| Settings → Developer: frame times on the displays | | | |
 | Tooltips on settings and buttons | | | |
 | Menu bar: Import to Library, Edit, Window menu | | | |
 

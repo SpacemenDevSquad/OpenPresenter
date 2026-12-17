@@ -11,7 +11,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Downloads for macOS, Windows and Linux:** a signed `.dmg` for Apple Silicon Macs and one for Intel Macs, a Windows setup program, and a Linux AppImage.
 - **Updates**, off until turned on in Settings → Updates. Each one is checked against the developer's signature. Install it when it is found, or automatically when OpenPresenter quits.
 - **File icons and double-clicking:** playlists, bundles, libraries and decks open in OpenPresenter (on Linux, with a tool such as AppImageLauncher).
-- **Logs and crash files**, kept on your computer and never uploaded, with a notice after a crash. See Settings → Logging.
+- **Logs and crash files**, kept on your computer and never uploaded, with a notice after a crash. See Settings → Developer.
 - **Settings → Credits:** what OpenPresenter is built with.
 - **A + on the Library tab** makes a new, empty deck.
 - **A slider for the size of the slides** in the lower right corner of Show. They keep that size when the sidebars are resized.
@@ -21,7 +21,10 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 ### Changed
 
 - **Sidebars can be resized** on Show, Edit and Overlays: drag the gap beside them.
-- **A new look:** a slim top bar with icons, glass-like panels over a dark blue and violet window, one font (Inter) on every system, and boxed switches instead of tabs. On macOS the window's buttons sit in the top bar. The playlist shows the opened file's name at the top. Arrows above the output preview change which display it shows. Pinned macros start as a list (Settings → Macros has the grid).
+- **A new look:** a slim top bar with icons, glass-like panels over a dark blue and violet window, one font (Inter) on every system, and boxed switches instead of tabs. On macOS the window's buttons sit in the top bar. The playlist shows the opened file's name at the top. Arrows above the output preview change which display it shows. Pinned macros start as a list (Settings → Quick Menu has the grid).
+- **Renaming** a deck or divider in the playlist types over the name in its place, with no box.
+- **Empty parts of a slide** show dark squares in Edit and Overlays.
+- **Settings** are in a new order; Logging and Debug are now Developer, and Macros is Quick Menu.
 - **Version 1 of the library and files.** Those from the pre-releases aren't read: an old library is renamed and kept, and OpenPresenter starts with an empty one.
 - Intel Macs now need only macOS 10.15 Catalina. Apple Silicon needs macOS 11.
 

@@ -86,9 +86,6 @@ enum Dialog {
     Edit(MacroId),
 }
 
-/// Settings key: "list" shows pinned macros as a list (a grid otherwise).
-const PINNED_LAYOUT_SETTING: &str = "macros.pinned_layout";
-
 /// The Macros tab's state.
 #[derive(Default)]
 pub(super) struct MacrosState {
@@ -151,13 +148,6 @@ impl Controller {
                 }
             })
             .unwrap_or_default();
-        let grid = self
-            .database()
-            .and_then(|database| database.setting(PINNED_LAYOUT_SETTING).ok().flatten())
-            .is_some_and(|layout| layout == "grid");
-        if let Some(ui) = self.ui.upgrade() {
-            ui.global::<Macros>().set_pinned_grid(grid);
-        }
         self.show_macro_list();
         self.register_hotkeys();
     }
@@ -266,19 +256,6 @@ impl Controller {
         if let Some(entry) = self.macros.list.get(index) {
             let pinned = !entry.pinned;
             self.change_macro(entry.id, |found| found.pinned = pinned);
-        }
-    }
-
-    /// Settings → Macros: pinned macros as a grid (or a list).
-    pub fn macros_set_pinned_grid(&mut self, grid: bool) {
-        if let Some(database) = self.database()
-            && let Err(error) =
-                database.set_setting(PINNED_LAYOUT_SETTING, if grid { "grid" } else { "list" })
-        {
-            tracing::warn!(%error, "couldn't save the pinned macros' layout");
-        }
-        if let Some(ui) = self.ui.upgrade() {
-            ui.global::<Macros>().set_pinned_grid(grid);
         }
     }
 

@@ -24,10 +24,11 @@ import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.sl
 import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData, GuideLine, KindRow } from "editor.slint";
 import { PlaybackWindow, SkipData } from "playback.slint";
 import { MacrosView, Macros, MacroBlock, MacroEntry, PinnedMacros, HotkeyRow } from "macros.slint";
+import { QuickMenu } from "quick_menu.slint";
 import { MacroIcon } from "symbols.slint";
 import { Commands, CommandRow } from "commands.slint";
 
-export { Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
+export { QuickMenu, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
 
 // A project on Settings → Credits (ADR-0016): its heading on the first
 // under it (empty otherwise), what it is for, its license and home page.
@@ -158,7 +159,7 @@ export component AppWindow inherits Window {
     callback video-settings-shown();
     callback open-video-folder();
     callback purge-videos();
-    // Settings → Logging (ADR-0016): how much the logs take, the detailed
+    // Settings → Developer (ADR-0016): how much the logs take, the detailed
     // switch (used from the next start), opening and purging the folder.
     in property <string> logs-size;
     in-out property <bool> detailed-logs;
@@ -217,7 +218,7 @@ export component AppWindow inherits Window {
     in-out property <float> audio-monitor-level: 100;
     callback set-audio-output-level(int);
     callback set-audio-monitor-level(int);
-    // Settings → Debug: the output's frame-time overlay (ADR-0011).
+    // Settings → Developer: the output's frame-time overlay (ADR-0011).
     in-out property <bool> debug-overlay;
     callback set-debug-overlay(bool);
     // Settings → Displays: "Default", then every screen from the Overlays
@@ -258,9 +259,8 @@ export component AppWindow inherits Window {
     // A credit's link was clicked: opens it in the browser.
     callback open-link(string);
     in-out property <int> settings-page: 1;
-    // The Configuration section last jumped to (0 Library, 1 Deck, 2 Saving,
-    // 3 Video, 4 Audio, 5 Macros, 6 Updates, 7 Logging, 8 Debug), and a counter that changes with
-    // every jump.
+    // The Configuration section last jumped to, by its place on the page,
+    // and a counter that changes with every jump.
     in-out property <int> settings-section: 0;
     in-out property <int> settings-jump: 0;
     // Shows Configuration, scrolled to section `index`.
@@ -1327,7 +1327,7 @@ export component AppWindow inherits Window {
                             active: root.settings-page == 1;
                             clicked => { root.jump-to-settings(0); }
                         }
-                        for section[index] in ["Library", "Deck", "Saving", "Video", "Audio", "Macros", "Updates", "Logging", "Debug"]: SidebarLink {
+                        for section[index] in ["Library", "Deck", "Quick Menu", "Video", "Audio", "Saving", "Updates", "Developer"]: SidebarLink {
                             text: section;
                             clicked => { root.jump-to-settings(index); }
                         }
@@ -1662,7 +1662,7 @@ export component AppWindow inherits Window {
                         // Jumps when a section name is clicked (also the same
                         // one again: the counter changes).
                         property <int> jump: root.settings-jump;
-                        property <length> target: [library-section.y, deck-section.y, saving-section.y, video-section.y, audio-section.y, macros-section.y, updates-section.y, logging-section.y, debug-section.y][root.settings-section];
+                        property <length> target: [library-section.y, deck-section.y, quick-menu-section.y, video-section.y, audio-section.y, saving-section.y, updates-section.y, developer-section.y][root.settings-section];
                         changed jump => {
                             self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
                         }
@@ -1903,50 +1903,72 @@ export component AppWindow inherits Window {
                                 }
                             }
                             Rectangle { height: 1px; background: Theme.line; }
-                            saving-section := VerticalLayout {
+                            quick-menu-section := VerticalLayout {
                                 padding: 22px;
                                 spacing: 10px;
                                 alignment: start;
-                                init => { root.saving-settings-shown(); }
                                 Text {
-                                    text: "Saving";
+                                    text: "Quick Menu";
                                     font-size: 18px;
                                     font-weight: 600;
                                     color: Theme.text;
-                                }
-                                CheckBox {
-                                    text: "Autosave";
-                                    checked <=> root.autosave-on;
-                                    toggled => { root.set-autosave(self.checked); }
                                 }
                                 HorizontalLayout {
                                     spacing: 8px;
                                     alignment: start;
                                     Text {
-                                        text: "Every";
+                                        width: 120px;
+                                        text: "Show macros as";
                                         color: Theme.text;
                                         vertical-alignment: center;
                                     }
-                                    // No width of its own: the row gives the field the
-                                    // width it needs (a fixed one smaller than that
-                                    // made it spill over "seconds").
-                                    NumberField {
-                                        horizontal-stretch: 0;
-                                        enabled: root.autosave-on;
-                                        text <=> root.autosave-seconds;
-                                        apply(text) => { root.set-autosave-seconds(text); }
-                                        step(step) => { root.step-autosave-seconds(step); }
-                                    }
-                                    Text {
-                                        text: "seconds";
-                                        color: Theme.text;
-                                        vertical-alignment: center;
+                                    ComboBox {
+                                        width: 120px;
+                                        model: ["Grid", "List"];
+                                        current-index: QuickMenu.macros-grid ? 0 : 1;
+                                        selected(choice) => {
+                                            QuickMenu.macros-grid = choice == "Grid";
+                                            QuickMenu.changed();
+                                        }
                                     }
                                 }
-                                Text {
-                                    text: "Saves the open playlist to its file. Playlists never saved, or on a drive that isn't connected, aren't autosaved.";
-                                    color: Theme.muted-text;
-                                    wrap: word-wrap;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    Text {
+                                        width: 120px;
+                                        text: "Show props as";
+                                        color: Theme.text;
+                                        vertical-alignment: center;
+                                    }
+                                    ComboBox {
+                                        width: 120px;
+                                        model: ["Grid", "List"];
+                                        current-index: QuickMenu.props-grid ? 0 : 1;
+                                        selected(choice) => {
+                                            QuickMenu.props-grid = choice == "Grid";
+                                            QuickMenu.changed();
+                                        }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    Text {
+                                        width: 120px;
+                                        text: "Show timers as";
+                                        color: Theme.text;
+                                        vertical-alignment: center;
+                                    }
+                                    ComboBox {
+                                        width: 120px;
+                                        model: ["Grid", "List"];
+                                        current-index: QuickMenu.timers-grid ? 0 : 1;
+                                        selected(choice) => {
+                                            QuickMenu.timers-grid = choice == "Grid";
+                                            QuickMenu.changed();
+                                        }
+                                    }
                                 }
                             }
                             Rectangle { height: 1px; background: Theme.line; }
@@ -2116,30 +2138,50 @@ export component AppWindow inherits Window {
                                 }
                             }
                             Rectangle { height: 1px; background: Theme.line; }
-                            macros-section := VerticalLayout {
+                            saving-section := VerticalLayout {
                                 padding: 22px;
                                 spacing: 10px;
                                 alignment: start;
+                                init => { root.saving-settings-shown(); }
                                 Text {
-                                    text: "Macros";
+                                    text: "Saving";
                                     font-size: 18px;
                                     font-weight: 600;
                                     color: Theme.text;
+                                }
+                                CheckBox {
+                                    text: "Autosave";
+                                    checked <=> root.autosave-on;
+                                    toggled => { root.set-autosave(self.checked); }
                                 }
                                 HorizontalLayout {
                                     spacing: 8px;
                                     alignment: start;
                                     Text {
-                                        text: "Show pinned macros as";
+                                        text: "Every";
                                         color: Theme.text;
                                         vertical-alignment: center;
                                     }
-                                    ComboBox {
-                                        width: 120px;
-                                        model: ["Grid", "List"];
-                                        current-index: Macros.pinned-grid ? 0 : 1;
-                                        selected(choice) => { Macros.set-pinned-grid(choice == "Grid"); }
+                                    // No width of its own: the row gives the field the
+                                    // width it needs (a fixed one smaller than that
+                                    // made it spill over "seconds").
+                                    NumberField {
+                                        horizontal-stretch: 0;
+                                        enabled: root.autosave-on;
+                                        text <=> root.autosave-seconds;
+                                        apply(text) => { root.set-autosave-seconds(text); }
+                                        step(step) => { root.step-autosave-seconds(step); }
                                     }
+                                    Text {
+                                        text: "seconds";
+                                        color: Theme.text;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                Text {
+                                    text: "Saves the open playlist to its file. Playlists never saved, or on a drive that isn't connected, aren't autosaved.";
+                                    color: Theme.muted-text;
+                                    wrap: word-wrap;
                                 }
                             }
                             Rectangle { height: 1px; background: Theme.line; }
@@ -2194,13 +2236,13 @@ export component AppWindow inherits Window {
                                 }
                             }
                             Rectangle { height: 1px; background: Theme.line; }
-                            logging-section := VerticalLayout {
+                            developer-section := VerticalLayout {
                                 padding: 22px;
                                 spacing: 10px;
                                 alignment: start;
                                 init => { root.logging-settings-shown(); }
                                 Text {
-                                    text: "Logging";
+                                    text: "Developer";
                                     font-size: 18px;
                                     font-weight: 600;
                                     color: Theme.text;
@@ -2232,18 +2274,6 @@ export component AppWindow inherits Window {
                                         danger: true;
                                         clicked => { root.purge-logs(); }
                                     }
-                                }
-                            }
-                            Rectangle { height: 1px; background: Theme.line; }
-                            debug-section := VerticalLayout {
-                                padding: 22px;
-                                spacing: 10px;
-                                alignment: start;
-                                Text {
-                                    text: "Debug";
-                                    font-size: 18px;
-                                    font-weight: 600;
-                                    color: Theme.text;
                                 }
                                 CheckBox {
                                     text: "Show frame times on the displays";

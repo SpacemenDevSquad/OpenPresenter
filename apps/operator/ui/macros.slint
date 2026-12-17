@@ -12,6 +12,7 @@
 // draws them and reports what was done. The blocks don't run yet.
 
 import { Commands } from "commands.slint";
+import { QuickMenu } from "quick_menu.slint";
 import { Theme, Panel, IconButton, SectionTitle, ThemeButton, Dialog, DialogTitle } from "theme.slint";
 import { LineEdit } from "std-widgets.slint";
 import { MacroIcon, Symbols } from "symbols.slint";
@@ -81,11 +82,8 @@ export global Macros {
     callback stop-recording();
     // The macro list, and which one is open (-1: none).
     in property <[MacroEntry]> entries;
-    // The pinned macros, for the Show tab, and whether they show as a grid
-    // (Settings → Macros; a list otherwise).
+    // The pinned macros, for the Show tab.
     in property <[MacroEntry]> pinned;
-    in-out property <bool> pinned-grid;
-    callback set-pinned-grid(bool);
     // The name-and-symbol dialog (a new macro, or Change Symbol…).
     in-out property <bool> dialog-open;
     in property <string> dialog-title;
@@ -1991,7 +1989,7 @@ export component MacrosView inherits Rectangle {
 }
 
 // The Show tab's Macros area (ADR-0014): the pinned macros, as
-// a grid of buttons (symbol above name) or a list (Settings → Macros);
+// a grid of buttons (symbol above name) or a list (Settings → Quick Menu);
 // with none pinned, a button to the Macros tab. A click runs the macro: it
 // lights up violet until it is done, and can't be started again till then
 // (no double runs from a panicked double click).
@@ -2012,7 +2010,7 @@ export component PinnedMacros inherits Rectangle {
             }
         }
     }
-    if Macros.pinned.length > 0 && Macros.pinned-grid: Flickable {
+    if Macros.pinned.length > 0 && QuickMenu.macros-grid: Flickable {
         content-height: Math.ceil(Macros.pinned.length / root.columns) * (root.tile + root.gap);
         for entry[index] in Macros.pinned: Rectangle {
             x: Math.mod(index, root.columns) * (root.tile + root.gap);
@@ -2054,7 +2052,7 @@ export component PinnedMacros inherits Rectangle {
             }
         }
     }
-    if Macros.pinned.length > 0 && !Macros.pinned-grid: Flickable {
+    if Macros.pinned.length > 0 && !QuickMenu.macros-grid: Flickable {
         content-height: Macros.pinned.length * 38px;
         for entry[index] in Macros.pinned: Rectangle {
             y: index * 38px;
