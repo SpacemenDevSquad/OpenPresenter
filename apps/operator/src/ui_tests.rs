@@ -2,7 +2,7 @@
 //! window, and a clock the test moves. For bugs that are in how the UI
 //! passes events on, which the controller's own tests can't see.
 
-use crate::ui::{AppWindow, Editor, EditorElement, ReflowRow, Sidebars};
+use crate::ui::{AppWindow, Editor, EditorElement, ItemData, ReflowRow, Sizes, SlideData};
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, LogicalSize, Model, VecModel};
 use std::cell::RefCell;
@@ -215,8 +215,8 @@ fn dragging_beside_a_sidebar_resizes_it_within_limits() {
     ui.show().expect("shows");
     let saved = Rc::new(RefCell::new(0));
     let count = saved.clone();
-    let sidebars = ui.global::<Sidebars>();
-    sidebars.on_changed(move || *count.borrow_mut() += 1);
+    let sizes = ui.global::<Sizes>();
+    sizes.on_changed(move || *count.borrow_mut() += 1);
     let drag = |from: f32, to: f32| {
         let at = |x| LogicalPosition::new(x, 500.0);
         let button = PointerEventButton::Left;
@@ -242,14 +242,45 @@ fn dragging_beside_a_sidebar_resizes_it_within_limits() {
     };
     // The gap after the left sidebar (8 + 300), and before the right one.
     drag(312.0, 362.0);
-    assert_eq!(sidebars.get_show_left(), 350.0);
+    assert_eq!(sizes.get_show_left(), 350.0);
     drag(1068.0, 1028.0);
-    assert_eq!(sidebars.get_show_right(), 360.0);
+    assert_eq!(sizes.get_show_right(), 360.0);
     assert_eq!(*saved.borrow(), 2);
     drag(362.0, 20.0);
-    assert_eq!(sidebars.get_show_left(), 270.0, "the narrowest");
+    assert_eq!(sizes.get_show_left(), 270.0, "the narrowest");
     drag(282.0, 1000.0);
-    assert_eq!(sidebars.get_show_left(), 504.0, "36% of the window");
+    assert_eq!(sizes.get_show_left(), 504.0, "36% of the window");
+}
+
+#[test]
+fn slides_keep_their_size_when_a_sidebar_is_resized() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().expect("the UI loads");
+    ui.window().set_size(LogicalSize::new(1400.0, 900.0));
+    ui.set_library_open(true);
+    let slides: Vec<_> = (0..6)
+        .map(|index| SlideData {
+            index,
+            ..Default::default()
+        })
+        .collect();
+    let item = ItemData {
+        slides: Rc::new(VecModel::from(slides)).into(),
+        ..Default::default()
+    };
+    ui.set_items(Rc::new(VecModel::from(vec![item])).into());
+    ui.show().expect("shows");
+    let widths = || -> Vec<f32> {
+        i_slint_backend_testing::ElementHandle::find_by_element_type_name(&ui, "SlideCard")
+            .map(|card| card.size().width)
+            .collect()
+    };
+    let sizes = ui.global::<Sizes>();
+    assert_eq!(widths(), vec![180.0; 6]);
+    sizes.set_show_left(430.0);
+    assert_eq!(widths(), vec![180.0; 6], "a wider sidebar");
+    sizes.set_slide_width(260.0);
+    assert_eq!(widths(), vec![260.0; 6], "larger slides");
 }
 
 #[test]

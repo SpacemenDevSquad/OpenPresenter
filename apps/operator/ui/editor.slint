@@ -17,7 +17,7 @@
 
 import { Commands } from "commands.slint";
 import { ScrollView, LineEdit, ComboBox, CheckBox, ListView, Slider } from "std-widgets.slint";
-import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, Segments, ResizeHandle, Sidebars, Panel } from "theme.slint";
+import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, Segments, ResizeHandle, Sizes, Panel } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
@@ -1178,12 +1178,12 @@ export component SlideEditor inherits Rectangle {
         padding: Theme.gap;
         // ----- props, themes and screens (left, Overlays tab) -----
         if root.overlays-mode: OverlaysSidebar {
-            width: Sidebars.fit(Sidebars.edit-left, 180px, root.width);
+            width: Sizes.fit(Sizes.edit-left, 180px, root.width);
             refocus => { keys.focus(); }
         }
         // ----- slide list (left, Edit tab) -----
         if !root.overlays-mode: Panel {
-            width: Sidebars.fit(Sidebars.edit-left, 180px, root.width);
+            width: Sizes.fit(Sizes.edit-left, 180px, root.width);
             VerticalLayout {
                 padding: 12px;
                 spacing: 8px;
@@ -1315,9 +1315,9 @@ export component SlideEditor inherits Rectangle {
         }
         ResizeHandle {
             dragged(by) => {
-                Sidebars.edit-left = Sidebars.fit(Sidebars.fit(Sidebars.edit-left, 180px, root.width) + by, 180px, root.width);
+                Sizes.edit-left = Sizes.fit(Sizes.fit(Sizes.edit-left, 180px, root.width) + by, 180px, root.width);
             }
-            let-go => { Sidebars.changed(); }
+            let-go => { Sizes.changed(); }
         }
 
         // ----- the slide (center) -----
@@ -1928,14 +1928,14 @@ export component SlideEditor inherits Rectangle {
         }
         ResizeHandle {
             dragged(by) => {
-                Sidebars.edit-right = Sidebars.fit(Sidebars.fit(Sidebars.edit-right, 280px, root.width) - by, 280px, root.width);
+                Sizes.edit-right = Sizes.fit(Sizes.fit(Sizes.edit-right, 280px, root.width) - by, 280px, root.width);
             }
-            let-go => { Sidebars.changed(); }
+            let-go => { Sizes.changed(); }
         }
 
         // ----- toolbar (right) -----
         Panel {
-            width: Sidebars.fit(Sidebars.edit-right, 280px, root.width);
+            width: Sizes.fit(Sizes.edit-right, 280px, root.width);
             VerticalLayout {
                 // Deck | Slide (props and themes have no deck).
                 if root.overlays-mode: Rectangle { height: 14px; }

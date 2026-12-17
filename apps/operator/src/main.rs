@@ -430,8 +430,8 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
             let _ = slint::quit_event_loop();
         }
     });
-    ui.global::<ui::Sidebars>()
-        .on_changed(|| with_controller(|c| c.sidebars_changed()));
+    ui.global::<ui::Sizes>()
+        .on_changed(|| with_controller(|c| c.sizes_changed()));
     drops::watch(&ui);
     ui.window().on_close_requested(|| {
         let mut quit = false;

@@ -14,7 +14,9 @@
 
 **The top bar is the title bar on macOS.** The system's title bar is see-through over ours, so the close, minimize and zoom buttons sit in our bar (`src/title_bar.rs`). Empty parts of the bar move the window. Windows and Linux keep their own title bar.
 
-**Sidebars resize** by dragging the gap beside them on Show, Edit and Overlays, up to 36% of the window. Widths are kept as settings. Reflow is as wide as Playlist and Library, and its text grows with the sidebar.
+**Sidebars resize** by dragging the gap beside them on Show, Edit and Overlays, up to 36% of the window. Widths are kept as settings. Reflow is as wide as Playlist and Library; a slider sets the size of its text.
+
+**Slides in the Show grid are the size a slider says** (110 to 320 points wide, in the grid's lower right corner), whatever the sidebars' widths; only how many fit in a row changes. They stop at 320 because the grid's pictures are 320 pixels wide, and larger ones would take much more memory.
 
 **The playlist has a heading:** the opened file's name, large, with its number of items and slides below.
 

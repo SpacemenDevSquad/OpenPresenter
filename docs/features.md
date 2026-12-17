@@ -113,7 +113,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Hide an element with the eye in the element list: drawn on no display or preview, never played, can't be selected or moved (ADR-0005) |
 | ✅ | Rotate elements (all but sounds): a turn handle (Shift steps by 15°, snaps to right angles) and an Angle field; shown turned on screen, videos included (ADR-0005) |
 | ✅ | Deleting slides, elements and skips takes ⌘Delete (Delete on Windows and Linux): a stray Backspace deletes nothing |
-| ✅ | Reflow editor (sidebar tab): every shown slide's text in one place, one field per text box, with deck titles, slide numbers and section labels and colors; edits apply as you type without changing how text looks; Insert Slide Break (⌘Enter) splits a slide, Delete Slide Break (or Backspace at its start) joins it onto the one before (ADR-0006) |
+| ✅ | Reflow editor (sidebar tab): every shown slide's text in one place, one field per text box, with deck titles, slide numbers and section labels and colors; edits apply as you type without changing how text looks; Insert Slide Break (⌘Enter) splits a slide, Delete Slide Break (or Backspace at its start) joins it onto the one before (ADR-0006); a slider sets the size of its text |
 | ✅ | Slide labels and colors: label a section of slides (Verse 1, Chorus…) with a color; the label shows on its first slide; kept in library decks; operator window only (ADR-0005) |
 | ✅ | A useful, tidy OS menu bar: Import to Library submenu, Edit (with Cut) in every tab, a Window menu like Finder's (ADR-0015) |
 | ✅ | Tooltips on settings and buttons |
@@ -200,6 +200,7 @@ The protocol is ready for these, but none is built yet.
 | Status | Feature |
 |---|---|
 | 🚧 | Redesign the operator window: more professional, still sleek and modern (ADR-0020). Built: the top bar, glass-like panels, the playlist's heading, boxed switches, font and colors on every screen. Left: polishing from the owner's notes |
+| ✅ | A slider for the size of the slides on Show; resizing the sidebars doesn't change it (ADR-0020) |
 | ⬜ | Props and Timers beside Macros in the Show sidebar (they say "Coming soon") |
 | ⬜ | Redesign openpresenter.org to describe the features and help sell the app |
 

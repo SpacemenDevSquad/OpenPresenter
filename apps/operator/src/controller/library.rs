@@ -83,7 +83,7 @@ impl Controller {
         if let Some(ui) = self.ui.upgrade() {
             ui.set_library_open(self.library_open);
         }
-        self.restore_sidebars();
+        self.restore_sizes();
         self.refresh_library();
     }
 

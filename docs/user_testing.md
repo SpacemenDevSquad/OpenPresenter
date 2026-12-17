@@ -35,6 +35,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | *(macOS)* The top bar's empty parts move the window; a double-click zooms it; every button in the bar still clicks | | – | – |
 | The opened playlist's name is at the top of the playlist, and changes with Save As | | | |
 | Text on every screen is easy to read over the blue and violet background | | | |
+| The slider on Show changes the slides' size; resizing a sidebar doesn't; kept at the next start | | | |
+| After using that slider, the arrow keys move through slides again | | | |
 | Sidebars resize by dragging, and keep their width at the next start | | | |
 | Starting it again while it runs brings the window forward (no second window) | | | |
 
@@ -128,6 +130,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Reorder slides by dragging (grid and editor list) | | | |
 | Slide labels and colors | | | |
 | Reflow tab edits text of every slide | | | |
+| Reflow: Insert and Delete Slide Break, and the text size slider (kept at the next start) | | | |
 | Aspect ratio and fade per deck; black bars on other screen shapes | | | |
 | Song details (author, copyright, CCLI) | | | |
 | ⌘/Ctrl+Delete deletes; Backspace alone doesn't | | | |

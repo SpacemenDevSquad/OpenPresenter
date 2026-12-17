@@ -344,11 +344,16 @@ export component ResizeHandle inherits TouchArea {
 
 // How wide the sidebars are (ADR-0020). The Edit and Overlays screens share
 // theirs. Read and saved from Rust.
-export global Sidebars {
+// Sizes set by dragging, kept between runs.
+export global Sizes {
     in-out property <length> show-left: 300px;
     in-out property <length> show-right: 320px;
     in-out property <length> edit-left: 220px;
     in-out property <length> edit-right: 300px;
+    // A slide in the Show grid, however wide the sidebars are.
+    in-out property <length> slide-width: 180px;
+    // The words in Reflow.
+    in-out property <length> reflow-text: 22px;
     // Let go after dragging one.
     callback changed();
     // A width kept usable: not below `least`, nor over about a third of the

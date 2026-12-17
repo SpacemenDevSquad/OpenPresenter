@@ -12,8 +12,8 @@
 //             anything looks (ADR-0006).
 
 import { Commands } from "commands.slint";
-import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
-import { Theme, Panel, IconButton, Segments, ThemeButton } from "theme.slint";
+import { LineEdit, ComboBox, ListView, Slider } from "std-widgets.slint";
+import { Theme, Panel, IconButton, Segments, Sizes, ThemeButton } from "theme.slint";
 
 export struct LibraryRow {
     id: int,
@@ -171,9 +171,7 @@ component ReflowField inherits Rectangle {
                             width: parent.width - 12px;
                             text: root.entry.text;
                             color: Theme.text;
-                            // As large as the sidebar allows, to read and fix
-                            // lyrics at a glance: 35 in a wide one.
-                            font-size: Math.max(18px, Math.min(35px, root.width * 0.076));
+                            font-size: Sizes.reflow-text;
                             wrap: word-wrap;
                             single-line: false;
                             horizontal-alignment: center;
@@ -635,6 +633,33 @@ export component LibrarySidebar inherits Panel {
             VerticalLayout {
                 padding-top: 8px;
                 spacing: 8px;
+                // How large the words are, here only.
+                HorizontalLayout {
+                    padding-left: 4px;
+                    padding-right: 4px;
+                    spacing: 8px;
+                    Text {
+                        text: "A";
+                        color: Theme.muted-text;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                    Slider {
+                        minimum: 12;
+                        maximum: 48;
+                        step: 1;
+                        accessible-label: "Text size";
+                        value: Sizes.reflow-text / 1px;
+                        changed(value) => { Sizes.reflow-text = Math.round(value) * 1px; }
+                        released => { Sizes.changed(); }
+                    }
+                    Text {
+                        text: "A";
+                        color: Theme.muted-text;
+                        font-size: 20px;
+                        vertical-alignment: center;
+                    }
+                }
                 ThemeButton {
                     text: "Insert Slide Break";
                     enabled: root.reflow-current >= 0;
