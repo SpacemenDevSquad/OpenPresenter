@@ -1,29 +1,41 @@
-// Colors and small shared controls for the operator window.
+// Colors and small shared controls for the operator window (ADR-0020).
 //
-// Mostly black, with highlights in the app icon's gradient (logo.svg:
-// #3B6BFF blue to #8B5CF6 violet). Red is kept for "live" and for warnings.
+// Dark graphite panels on an almost black window, with one blue for what is
+// chosen. Violet marks selected slides and elements. Red is kept for "live"
+// and for warnings.
 
 export global Theme {
-    out property <color> background: #0B0B10;
-    out property <color> surface: #14141C;
-    out property <color> surface-raised: #1D1D28;
+    // The window behind the panels.
+    out property <color> background: #090A11;
+    // Panels, the top bar and dialogs.
+    out property <color> surface: #131620;
+    // Buttons and boxes on a panel.
+    out property <color> control: #1A1F2B;
+    // Something the pointer is over.
+    out property <color> surface-raised: #242A38;
+    // The chosen row or choice.
+    out property <color> selected: #394153;
     out property <color> text: #F2F2F7;
-    out property <color> muted-text: #9A9AB2;
-    out property <color> line: #FFFFFF14;
-    out property <color> accent-blue: #3B6BFF;
+    out property <color> muted-text: #A0A7B8;
+    out property <color> line: #FFFFFF1A;
+    out property <color> accent: #3B6BFF;
+    out property <color> accent-hover: #5480FF;
+    out property <color> accent-pressed: #2F59DB;
+    // A faint version, for something switched on.
+    out property <color> accent-soft: #3B6BFF40;
     out property <color> accent-violet: #8B5CF6;
     // Something is fine and working (the output showing on a display).
-    out property <color> ok: #2EA043;
-    // The logo gradient, for selected and primary things.
-    out property <brush> accent: @linear-gradient(135deg, #3B6BFF 0%, #8B5CF6 100%);
-    out property <brush> accent-hover: @linear-gradient(135deg, #5480FF 0%, #9D74F8 100%);
-    out property <brush> accent-pressed: @linear-gradient(135deg, #2F59DB 0%, #7647E0 100%);
-    // A faint version of the gradient, for a selected row.
-    out property <brush> accent-soft: @linear-gradient(135deg, #3B6BFF40 0%, #8B5CF640 100%);
+    out property <color> ok: #22C55E;
     out property <color> live: #E5484D;
+    // The same font on every system; it comes with the app (ADR-0002).
+    out property <string> font: "Source Sans 3";
+    out property <length> font-size: 14px;
+    // Panels: their corners, and the gaps between them.
+    out property <length> radius: 4px;
+    out property <length> gap: 8px;
 }
 
-// A button. `primary` fills it with the logo gradient; `danger` makes it
+// A button. `primary` fills it with blue; `danger` makes it
 // red, for things that delete.
 export component ThemeButton inherits Rectangle {
     in property <string> text;
@@ -33,17 +45,17 @@ export component ThemeButton inherits Rectangle {
     callback clicked();
     height: 32px;
     min-width: label.preferred-width + 28px;
-    border-radius: 6px;
-    background: !root.enabled ? Theme.surface.with-alpha(0.5)
+    border-radius: Theme.radius;
+    background: !root.enabled ? Theme.control.with-alpha(0.5)
         : root.danger ? (touch.has-hover ? Theme.live.brighter(0.15) : Theme.live)
         : root.primary ? (touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent)
-        : (touch.has-hover ? Theme.surface-raised : Theme.surface);
+        : (touch.has-hover ? Theme.surface-raised : Theme.control);
     border-width: root.primary || root.danger ? 0px : 1px;
     border-color: Theme.line;
     label := Text {
         text: root.text;
         color: root.enabled ? Theme.text : Theme.muted-text.with-alpha(0.5);
-        font-weight: root.primary || root.danger ? 700 : 400;
+        font-weight: root.primary || root.danger ? 600 : 400;
         vertical-alignment: center;
         horizontal-alignment: center;
     }
@@ -51,6 +63,18 @@ export component ThemeButton inherits Rectangle {
         enabled: root.enabled;
         clicked => { root.clicked(); }
     }
+}
+
+// A line icon drawn in a 24-unit square.
+export component LineIcon inherits Path {
+    in property <color> tint: Theme.text;
+    width: 18px;
+    height: 18px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.tint;
+    stroke-width: 1.5px;
+    fill: transparent;
 }
 
 // A small square button with one symbol, such as + or ‹.
@@ -61,13 +85,26 @@ export component IconButton inherits Rectangle {
     callback clicked();
     width: 26px;
     height: 26px;
-    border-radius: 6px;
+    border-radius: Theme.radius;
     background: touch.has-hover ? Theme.surface-raised : transparent;
-    Text {
+    // These three are drawn: the font's own are tiny.
+    property <string> drawn: root.icon == "+" ? "M 12 5 L 12 19 M 5 12 L 19 12"
+        : root.icon == "‹" ? "M 15 5 L 8 12 L 15 19"
+        : root.icon == "›" ? "M 9 5 L 16 12 L 9 19" : "";
+    if root.drawn != "": LineIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        stroke-width: 1.8px;
+        commands: root.drawn;
+        tint: touch.has-hover ? Theme.text : Theme.muted-text;
+    }
+    if root.drawn == "": Text {
         text: root.icon;
         color: touch.has-hover ? Theme.text : Theme.muted-text;
         font-size: 15px;
-        font-weight: 700;
+        font-weight: 600;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
     if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
@@ -86,14 +123,14 @@ export component ToggleButton inherits Rectangle {
     callback clicked();
     width: Math.max(34px, label.preferred-width + 20px);
     height: 30px;
-    border-radius: 6px;
+    border-radius: Theme.radius;
     background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
     border-width: 1px;
-    border-color: root.active ? Theme.accent-violet : Theme.line;
+    border-color: root.active ? Theme.accent : Theme.line;
     label := Text {
         text: root.text;
         color: root.active ? Theme.text : Theme.muted-text;
-        font-weight: 700;
+        font-weight: 600;
         font-italic: root.italic;
     }
     // Slint text can't be underlined or struck through: draw the line.
@@ -108,49 +145,103 @@ export component ToggleButton inherits Rectangle {
     if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
 }
 
-// Tabs sit on a line in the logo gradient (TabLine). Each tab has rounded
-// top corners; the selected one is filled with the gradient and reaches
-// down into the line, so it looks joined to it.
-export global TabMetrics {
-    // Thickness of the line under the tabs.
-    out property <length> line: 3px;
-}
-
-export component TabLine inherits Rectangle {
-    height: TabMetrics.line;
-    background: Theme.accent;
-}
-
-// One tab. It is `tab-height` tall plus the line's thickness: place its
-// bottom on the bottom of the line.
-export component TabButton inherits Rectangle {
+// One of the window's screens in the top bar: its icon and name.
+export component NavButton inherits Rectangle {
     in property <string> text;
+    // The icon's path, in a 24-unit square.
+    in property <string> icon;
     in property <bool> active;
-    in property <length> tab-height: 34px;
-    in property <length> font-size: 13px;
     callback clicked();
-    height: root.tab-height + TabMetrics.line;
-    min-width: label.preferred-width + 32px;
-    shape := Rectangle {
-        y: 0;
-        height: root.tab-height + (root.active ? TabMetrics.line : 0px);
-        border-top-left-radius: 8px;
-        border-top-right-radius: 8px;
-        background: root.active ? Theme.accent
-            : touch.has-hover ? Theme.surface-raised.brighter(0.25) : Theme.surface-raised;
-        label := Text {
-            y: (root.tab-height - self.height) / 2;
-            text: root.text;
-            font-size: root.font-size;
-            font-weight: root.active ? 700 : 400;
-            color: root.active ? Theme.text : Theme.muted-text;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    height: 32px;
+    width: label.preferred-width + 48px;
+    border-radius: Theme.radius;
+    background: root.active ? Theme.surface-raised
+        : touch.has-hover ? Theme.control : transparent;
+    LineIcon {
+        x: 12px;
+        y: (parent.height - self.height) / 2;
+        commands: root.icon;
+        tint: label.color;
+    }
+    label := Text {
+        x: 37px;
+        height: parent.height;
+        text: root.text;
+        color: root.active || touch.has-hover ? Theme.text : Theme.muted-text.brighter(0.15);
+        font-weight: 500;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// A boxed row of choices sharing the width, one of them filled: gray, or
+// blue with `blue`.
+export component Segments inherits Rectangle {
+    in property <[string]> choices;
+    in property <int> current;
+    in property <bool> blue;
+    callback chosen(int);
+    height: 32px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius;
+    background: Theme.control;
+    min-width: root.choices.length * 50px;
+    HorizontalLayout {
+        // Placed by hand: the choices take their width from the box, not
+        // the other way around.
+        x: 0;
+        width: root.width;
+        for choice[index] in root.choices: Rectangle {
+            // Equal shares, whatever the words' lengths.
+            width: root.width / root.choices.length;
+            accessible-role: button;
+            accessible-label: choice;
+            accessible-action-default => { root.chosen(index); }
+            border-radius: Theme.radius;
+            background: index == root.current ? (root.blue ? Theme.accent : Theme.selected)
+                : touch.has-hover ? Theme.surface-raised : transparent;
+            // Between two choices that aren't filled.
+            if index > 0 && index != root.current && index != root.current + 1: Rectangle {
+                x: 0;
+                width: 1px;
+                height: parent.height - 12px;
+                background: Theme.line;
+            }
+            Text {
+                text: choice;
+                color: index == root.current || touch.has-hover ? Theme.text : Theme.muted-text;
+                font-weight: index == root.current ? 600 : 400;
+            }
+            touch := TouchArea { clicked => { root.chosen(index); } }
         }
     }
-    touch := TouchArea {
-        height: root.tab-height;
-        y: 0;
-        clicked => { root.clicked(); }
+    // The outline, over the filled choice's edge.
+    Rectangle {
+        border-radius: root.border-radius;
+        border-width: 1px;
+        border-color: Theme.line;
     }
+}
+
+// An arrow to the left or right.
+export component ChevronButton inherits Rectangle {
+    in property <bool> right;
+    callback clicked();
+    width: 28px;
+    height: 28px;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.surface-raised : transparent;
+    LineIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        commands: root.right ? "M 9 5 L 16 12 L 9 19" : "M 15 5 L 8 12 L 15 19";
+        stroke-width: 2px;
+        tint: touch.has-hover ? Theme.text : Theme.muted-text;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
 }
 
 // An entry in a sidebar list of categories (Settings).
@@ -159,21 +250,21 @@ export component SidebarEntry inherits Rectangle {
     in property <bool> active;
     callback clicked();
     height: 32px;
-    border-radius: 6px;
-    background: root.active ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
+    border-radius: Theme.radius;
+    background: root.active ? Theme.selected : touch.has-hover ? Theme.surface-raised : transparent;
     Text {
         x: 10px;
         text: root.text;
         color: Theme.text;
-        font-weight: root.active ? 700 : 400;
+        font-weight: root.active ? 600 : 400;
         vertical-alignment: center;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
 }
 
 export component SectionTitle inherits Text {
-    font-size: 11px;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 600;
     color: Theme.muted-text;
 }
 
@@ -188,7 +279,7 @@ export component Dialog inherits Rectangle {
         width: root.card-width;
         height: content.preferred-height;
         background: Theme.surface;
-        border-radius: 10px;
+        border-radius: 6px;
         border-width: 1px;
         border-color: Theme.line;
         content := VerticalLayout {
@@ -201,7 +292,7 @@ export component Dialog inherits Rectangle {
 
 export component DialogTitle inherits Text {
     font-size: 16px;
-    font-weight: 700;
+    font-weight: 600;
     color: Theme.text;
     wrap: word-wrap;
 }

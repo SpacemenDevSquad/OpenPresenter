@@ -160,3 +160,48 @@ fn a_drag_moves_the_box_all_the_way() {
     canvas.release(52.0, 0.0);
     assert_eq!(canvas.heard(), [Heard::Move; 3], "then every step counts");
 }
+
+/// Clicks the one button with this name.
+fn click_named(ui: &AppWindow, name: &str) {
+    use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+    let found: Vec<_> = ElementHandle::find_by_accessible_label(ui, name)
+        .filter(|element| element.accessible_role() == Some(AccessibleRole::Button))
+        .collect();
+    let [control] = found.as_slice() else {
+        panic!("{} buttons are called {name}", found.len());
+    };
+    let (corner, size) = (control.absolute_position(), control.size());
+    let position = LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0);
+    let button = PointerEventButton::Left;
+    for event in [
+        WindowEvent::PointerMoved { position },
+        WindowEvent::PointerPressed { position, button },
+        WindowEvent::PointerReleased { position, button },
+    ] {
+        ui.window().dispatch_event(event);
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn the_top_bar_and_boxed_switches_change_what_is_shown() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().expect("the UI loads");
+    // The smallest window: everything must still fit and be clickable.
+    ui.window().set_size(LogicalSize::new(820.0, 520.0));
+    ui.show().expect("shows");
+    for (name, side) in [("Props", 1), ("Timers", 2)] {
+        click_named(&ui, name);
+        assert_eq!(ui.get_side_tab(), side, "{name}");
+    }
+    for (name, sidebar) in [("Playlist", 1), ("Reflow", 2), ("Library", 0)] {
+        click_named(&ui, name);
+        assert_eq!(ui.get_sidebar_tab(), sidebar, "{name}");
+    }
+    for (name, screen) in [("Edit", 1), ("Overlays", 2), ("Macros", 4), ("Settings", 3)] {
+        click_named(&ui, name);
+        assert_eq!(ui.get_current_tab(), screen, "{name}");
+    }
+    click_named(&ui, "Show");
+    assert_eq!(ui.get_current_tab(), 0);
+}

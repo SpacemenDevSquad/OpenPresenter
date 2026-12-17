@@ -18,6 +18,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Changed
 
+- **A new look:** a slim top bar with icons, separate graphite panels, one font on every system, and boxed switches instead of tabs. Arrows above the output preview change which display it shows. Pinned macros start as a list (Settings → Macros has the grid).
 - **Version 1 of the library and files.** Those from the pre-releases aren't read: an old library is renamed and kept, and OpenPresenter starts with an empty one.
 - Intel Macs now need only macOS 10.15 Catalina. Apple Silicon needs macOS 11.
 

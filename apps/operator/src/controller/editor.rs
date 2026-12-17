@@ -320,8 +320,11 @@ impl Controller {
                     let families = slide_render::font_families();
                     // The bundled fonts for the font picker, read from the
                     // shared fonts folder here, off the UI thread (ADR-0002).
+                    // The window's own font is there since startup.
+                    let window_font = crate::ui_fonts::window_font_file();
                     let bundled: Vec<Vec<u8>> = slide_render::bundled_font_files()
                         .iter()
+                        .filter(|path| Some(*path) != window_font.as_ref())
                         .filter_map(|path| match std::fs::read(path) {
                             Ok(bytes) => Some(bytes),
                             Err(error) => {
@@ -336,7 +339,7 @@ impl Controller {
                         "listed fonts and their weights"
                     );
                     let _ = slint::invoke_from_event_loop(move || {
-                        register_ui_fonts(bundled);
+                        crate::ui_fonts::register(bundled);
                         crate::with_controller(|controller| controller.fonts_listed(families));
                     });
                 });
@@ -3068,17 +3071,6 @@ fn vertical_alignment_index(alignment: VerticalAlignment) -> i32 {
         VerticalAlignment::Top => 0,
         VerticalAlignment::Middle => 1,
         VerticalAlignment::Bottom => 2,
-    }
-}
-
-/// Gives the bundled fonts to Slint, so the font picker shows each family
-/// in itself. Must run on the UI thread (Slint's font collection belongs
-/// to it).
-fn register_ui_fonts(fonts: Vec<Vec<u8>>) {
-    use slint::fontique_012::fontique::Blob;
-    let mut collection = slint::fontique_012::shared_collection();
-    for bytes in fonts {
-        collection.register_fonts(Blob::new(std::sync::Arc::new(bytes)), None);
     }
 }
 

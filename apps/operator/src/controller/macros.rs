@@ -154,7 +154,7 @@ impl Controller {
         let grid = self
             .database()
             .and_then(|database| database.setting(PINNED_LAYOUT_SETTING).ok().flatten())
-            .is_none_or(|layout| layout != "list");
+            .is_some_and(|layout| layout == "grid");
         if let Some(ui) = self.ui.upgrade() {
             ui.global::<Macros>().set_pinned_grid(grid);
         }

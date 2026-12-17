@@ -84,7 +84,7 @@ export global Macros {
     // The pinned macros, for the Show tab, and whether they show as a grid
     // (Settings → Macros; a list otherwise).
     in property <[MacroEntry]> pinned;
-    in-out property <bool> pinned-grid: true;
+    in-out property <bool> pinned-grid;
     callback set-pinned-grid(bool);
     // The name-and-symbol dialog (a new macro, or Change Symbol…).
     in-out property <bool> dialog-open;
@@ -423,7 +423,7 @@ component SidePill inherits Rectangle {
             : root.filled && root.variable-kind >= 23 && root.variable-kind <= 25 ? ["display", "prop", "screen"][root.variable-kind - 23] : "";
         color: white;
         font-size: 13px;
-        font-weight: 700;
+        font-weight: 600;
         vertical-alignment: center;
     }
     // Dragging a variable out (pressed while there was one in it).
@@ -535,7 +535,7 @@ component ConditionSlot inherits Rectangle {
             text: "timer";
             color: white;
             font-size: 13px;
-            font-weight: 700;
+            font-weight: 600;
             vertical-alignment: center;
         }
         left-side := SidePill {
@@ -556,7 +556,7 @@ component ConditionSlot inherits Rectangle {
                 : Macros.relation(root.left-kind, root.right-kind, root.negated);
             color: white;
             font-size: 13px;
-            font-weight: 700;
+            font-weight: 600;
             vertical-alignment: center;
         }
         if root.timer-check < 0: SidePill {
@@ -839,7 +839,7 @@ component BlockShape inherits Rectangle {
         text: "else";
         color: white;
         font-size: 15px;
-        font-weight: 700;
+        font-weight: 600;
     }
     // Its own width, not the block's: the words keep even gaps, with the
     // same room left and right.
@@ -854,7 +854,7 @@ component BlockShape inherits Rectangle {
             text: Macros.words(root.kind, 0);
             color: white;
             font-size: 15px;
-            font-weight: 700;
+            font-weight: 600;
             vertical-alignment: center;
         }
         // In the palette, menus aren't shown: they are chosen on the grid.
@@ -914,7 +914,7 @@ component BlockShape inherits Rectangle {
             text: root.value != "" ? root.value : "timer";
             color: white;
             font-size: 14px;
-            font-weight: 700;
+            font-weight: 600;
             vertical-alignment: center;
         }
         if Macros.input(root.kind, 0) == 8: ConditionSlot {
@@ -941,7 +941,7 @@ component BlockShape inherits Rectangle {
                 : Macros.words(root.kind, 1);
             color: white;
             font-size: 15px;
-            font-weight: 700;
+            font-weight: 600;
             vertical-alignment: center;
         }
         if Macros.input(root.kind, 1) >= 1 && Macros.input(root.kind, 1) <= 6
@@ -1000,14 +1000,14 @@ component BlockShape inherits Rectangle {
             text: root.value2 != "" ? root.value2 : "timer";
             color: white;
             font-size: 14px;
-            font-weight: 700;
+            font-weight: 600;
             vertical-alignment: center;
         }
         if Macros.words(root.kind, 2) != "": Text {
             text: Macros.words(root.kind, 2);
             color: white;
             font-size: 15px;
-            font-weight: 700;
+            font-weight: 600;
             vertical-alignment: center;
         }
     }
@@ -1121,7 +1121,7 @@ component MacroRow inherits Rectangle {
     callback rename-cancelled();
     height: 34px;
     border-radius: 6px;
-    background: root.active ? Theme.accent : touch.has-hover ? Theme.surface-raised : transparent;
+    background: root.active ? Theme.selected : touch.has-hover ? Theme.surface-raised : transparent;
     ContextMenuArea {
         Menu {
             MenuItem {
@@ -1160,7 +1160,7 @@ component MacroRow inherits Rectangle {
             width: parent.width - 34px - (root.pinned ? 24px : 8px);
             text: root.name;
             color: Theme.text;
-            font-weight: root.active ? 700 : 400;
+            font-weight: root.active ? 600 : 400;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -1263,10 +1263,10 @@ component CategoryButton inherits Rectangle {
 }
 
 export component MacrosView inherits Rectangle {
-    // The sidebars' widths.
-    property <length> list-width: 220px;
+    // The sidebars' widths, with the gap beside them.
+    property <length> list-width: 220px + Theme.gap;
     // The palette: wide enough for every block, or folded to a strip.
-    property <length> palette-width: Macros.palette-open ? 400px : 36px;
+    property <length> palette-width: (Macros.palette-open ? 400px : 36px) + Theme.gap;
     // Grid spacing, in canvas units (the dot image's size).
     property <length> grid: 24px;
     // Space kept between the blocks and the view's edges at the farthest
@@ -1705,15 +1705,13 @@ export component MacrosView inherits Rectangle {
 
     // ----- macro list (left, see-through) -----
     Rectangle {
-        x: 0;
-        width: root.list-width;
-        height: root.height;
-        background: Theme.surface.with-alpha(0.82);
-        Rectangle {
-            x: parent.width - 1px;
-            width: 1px;
-            background: Theme.line;
-        }
+        x: Theme.gap;
+        y: Theme.gap;
+        width: root.list-width - Theme.gap;
+        height: root.height - 2 * Theme.gap;
+        border-radius: Theme.radius;
+        clip: true;
+        background: Theme.surface.with-alpha(0.92);
         // Swallows clicks, so they don't pan the canvas underneath.
         TouchArea {}
         // Enter renames the selected macro once the list has been clicked.
@@ -1782,14 +1780,12 @@ export component MacrosView inherits Rectangle {
     // ----- block palette (right, see-through) -----
     Rectangle {
         x: root.width - root.palette-width;
-        width: root.palette-width;
-        height: root.height;
-        background: Theme.surface.with-alpha(0.82);
-        Rectangle {
-            width: 1px;
-            x: 0;
-            background: Theme.line;
-        }
+        y: Theme.gap;
+        width: root.palette-width - Theme.gap;
+        height: root.height - 2 * Theme.gap;
+        border-radius: Theme.radius;
+        clip: true;
+        background: Theme.surface.with-alpha(0.92);
         TouchArea {}
         // Folded: a strip with the button that opens it.
         if !Macros.palette-open: VerticalLayout {
@@ -2000,10 +1996,7 @@ export component PinnedMacros inherits Rectangle {
     property <length> tile: 76px;
     property <length> gap: 8px;
     // How many tiles fit across.
-    property <int> columns: Math.max(1, Math.floor((root.width - 16px + root.gap) / (root.tile + root.gap)));
-    border-width: 1px;
-    border-color: Theme.line;
-    border-radius: 8px;
+    property <int> columns: Math.max(1, Math.floor((root.width + root.gap) / (root.tile + root.gap)));
     clip: true;
     if Macros.pinned.length == 0: VerticalLayout {
         alignment: center;
@@ -2016,16 +2009,16 @@ export component PinnedMacros inherits Rectangle {
         }
     }
     if Macros.pinned.length > 0 && Macros.pinned-grid: Flickable {
-        content-height: Math.ceil(Macros.pinned.length / root.columns) * (root.tile + root.gap) + 8px;
+        content-height: Math.ceil(Macros.pinned.length / root.columns) * (root.tile + root.gap);
         for entry[index] in Macros.pinned: Rectangle {
-            x: 8px + Math.mod(index, root.columns) * (root.tile + root.gap);
-            y: 8px + Math.floor(index / root.columns) * (root.tile + root.gap);
+            x: Math.mod(index, root.columns) * (root.tile + root.gap);
+            y: Math.floor(index / root.columns) * (root.tile + root.gap);
             width: root.tile;
             height: root.tile;
-            border-radius: 8px;
+            border-radius: Theme.radius;
             background: entry.running ? Theme.accent-violet
                 : tile-touch.pressed ? Theme.accent-soft
-                : tile-touch.has-hover ? Theme.surface-raised : Theme.surface;
+                : tile-touch.has-hover ? Theme.surface-raised : Theme.control;
             border-width: 1px;
             border-color: entry.running ? Theme.accent-violet.brighter(0.4) : Theme.line;
             MacroIcon {
@@ -2042,7 +2035,7 @@ export component PinnedMacros inherits Rectangle {
                 width: parent.width - 8px;
                 text: entry.name;
                 color: Theme.text;
-                font-size: 11px;
+                font-size: 12px;
                 horizontal-alignment: center;
                 overflow: elide;
             }
@@ -2057,13 +2050,12 @@ export component PinnedMacros inherits Rectangle {
         }
     }
     if Macros.pinned.length > 0 && !Macros.pinned-grid: Flickable {
-        content-height: Macros.pinned.length * 36px + 8px;
+        content-height: Macros.pinned.length * 38px;
         for entry[index] in Macros.pinned: Rectangle {
-            x: 4px;
-            y: 4px + index * 36px;
-            width: parent.width - 8px;
-            height: 34px;
-            border-radius: 6px;
+            y: index * 38px;
+            width: parent.width;
+            height: 36px;
+            border-radius: Theme.radius;
             background: entry.running ? Theme.accent-violet
                 : row-touch.pressed ? Theme.accent-soft
                 : row-touch.has-hover ? Theme.surface-raised : transparent;
@@ -2076,8 +2068,8 @@ export component PinnedMacros inherits Rectangle {
                 tint: Theme.text;
             }
             Text {
-                x: 34px;
-                width: parent.width - 42px;
+                x: 38px;
+                width: parent.width - 46px;
                 height: parent.height;
                 text: entry.name;
                 color: Theme.text;

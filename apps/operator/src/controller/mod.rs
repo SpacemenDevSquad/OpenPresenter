@@ -1095,6 +1095,14 @@ impl Controller {
         let name = self.file_display_name();
         let marker = if self.unsaved { " •" } else { "" };
         ui.set_window_title(format!("{name}{marker} — OpenPresenter").into());
+        // The top bar leaves out the file's extension.
+        let short_name = self
+            .file
+            .as_ref()
+            .and_then(|path| path.file_stem())
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or(name);
+        ui.set_playlist_name(format!("{short_name}{marker}").into());
     }
 
     fn show_live(&mut self) {
@@ -1197,9 +1205,9 @@ impl Controller {
             .map(row)
             .collect();
         ui.set_added_displays(ModelRc::new(VecModel::from(added)));
-        // The status beside the tabs: green while the output shows on a
-        // display, blue ("Output disconnected") when it shows on none.
-        ui.set_outputs_showing(self.displays.iter().any(|display| display.has_output));
+        // The status at the right of the top bar.
+        let showing = self.displays.iter().filter(|d| d.has_output).count();
+        ui.set_displays_showing(showing as i32);
         ui.set_available_displays(ModelRc::new(VecModel::from(available)));
         // The display blocks offer the added displays (ADR-0014).
         self.show_macro_displays();
@@ -1244,25 +1252,15 @@ impl Controller {
             self.preview_display = with_output.first().map(|display| display.label.clone());
         }
         let Some(display) = with_output
-            .iter()
-            .position(|display| Some(&display.label) == self.preview_display.as_ref())
-            .map(|position| (position, with_output[position]))
+            .into_iter()
+            .find(|display| Some(&display.label) == self.preview_display.as_ref())
         else {
             ui.set_has_preview(false);
             ui.set_preview_message("Not showing on any display".into());
             ui.set_preview_label("No output".into());
             return;
         };
-        let (position, display) = display;
-        ui.set_preview_label(
-            format!(
-                "{} ({} of {})",
-                self.display_name(&display.label),
-                position + 1,
-                with_output.len()
-            )
-            .into(),
-        );
+        ui.set_preview_label(self.display_name(&display.label).into());
         ui.set_preview_message(String::new().into());
         let (width, height) = (display.width.max(1), display.height.max(1));
         ui.set_preview_aspect(width as f32 / height as f32);

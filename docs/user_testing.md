@@ -25,7 +25,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | Starts in about a second | | | |
-| Output engine starts with it (status dot green) | | | |
+| Output engine starts with it (green dot and the number of displays) | | | |
+| Text in the window is in the same font as on the other systems; every screen fits at the smallest window size | | | |
 | Idle: near-zero CPU in Activity Monitor / Task Manager | | | |
 | Quit closes the output windows too | | | |
 | Unsaved playlist asks before quitting | | | |
@@ -158,6 +159,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Screen hides chosen element kinds | | | |
 | Macros tab: blocks snap together; save, symbol, pin | | | |
 | Pinned macros run from the Show sidebar | | | |
+| Props and Timers beside Macros say "Coming soon" | | | |
 | If / condition blocks, props, classes, volumes | | | |
 | Countdown timer shown on a screen | | | |
 

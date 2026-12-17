@@ -115,7 +115,7 @@ export component ColorWheelPopup inherits PopupWindow {
         Text {
             text: "Brightness";
             color: Theme.muted-text;
-            font-size: 11px;
+            font-size: 12px;
         }
         Slider {
             minimum: 0;
@@ -129,7 +129,7 @@ export component ColorWheelPopup inherits PopupWindow {
         Text {
             text: "Opacity " + Math.round(root.see-through * 100) + "%";
             color: Theme.muted-text;
-            font-size: 11px;
+            font-size: 12px;
         }
         Slider {
             minimum: 0;
@@ -163,7 +163,7 @@ export component ColorField inherits HorizontalLayout {
         width: 32px;
         border-radius: 6px;
         border-width: swatch-touch.has-hover ? 2px : 1px;
-        border-color: swatch-touch.has-hover ? Theme.accent-violet : Theme.line;
+        border-color: swatch-touch.has-hover ? Theme.accent : Theme.line;
         clip: true;
         Checkerboard { }
         Rectangle { background: root.color; }

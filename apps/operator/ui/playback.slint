@@ -168,7 +168,7 @@ component Timebar inherits Rectangle {
         width: root.bar-width;
         height: root.height;
         border-radius: 3px;
-        background: start-touch.pressed || start-touch.has-hover ? Theme.accent-hover : Theme.accent-blue;
+        background: start-touch.pressed || start-touch.has-hover ? Theme.accent-hover : Theme.accent;
         start-touch := TouchArea {
             mouse-cursor: ew-resize;
             moved => {
@@ -283,7 +283,8 @@ export component PlaybackWindow inherits Window {
     preferred-height: 560px;
     min-width: 480px;
     min-height: 420px;
-    default-font-size: 13px;
+    default-font-family: Theme.font;
+    default-font-size: Theme.font-size;
 
     in property <image> frame;
     // Shown over the picture instead of it ("" for none).

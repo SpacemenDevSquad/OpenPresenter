@@ -88,16 +88,16 @@ export component SlideMenu inherits ContextMenuArea {
 // A divider in a slide list: a colored bar with the divider's text.
 export component DividerBar inherits Rectangle {
     in property <string> text;
-    in property <length> text-size: 22px;
-    border-radius: 8px;
+    in property <length> text-size: 18px;
+    border-radius: Theme.radius;
     clip: true;
     Text {
-        x: 16px;
-        width: parent.width - 32px;
+        x: 12px;
+        width: parent.width - 24px;
         text: root.text;
         color: white;
         font-size: root.text-size;
-        font-weight: 800;
+        font-weight: 600;
         vertical-alignment: center;
         overflow: elide;
     }
@@ -128,7 +128,7 @@ export component SlideCard inherits Rectangle {
     background: black;
     border-radius: 5px;
     border-width: root.live || root.selected || root.drop-target ? 3px : touch.has-hover ? 2px : 1px;
-    border-color: root.drop-target ? Theme.accent-blue
+    border-color: root.drop-target ? Theme.accent
         : root.live ? Theme.live
         : root.selected || touch.has-hover ? Theme.accent-violet : Theme.line;
     clip: true;

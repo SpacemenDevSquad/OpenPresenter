@@ -1,9 +1,9 @@
 // OpenPresenter operator window (ADR-0001, ADR-0003, ADR-0004).
 //
-// Four tabs:
+// The top bar picks the screen:
 //   Show      the library sidebar (left, collapsible), slide previews (click
 //             or keys to go live), and a right sidebar with an output
-//             preview and a Macros area.
+//             preview and a Macros | Props | Timers area.
 //   Edit      the slide editor (editor.slint, ADR-0006).
 //   Overlays  props and themes, edited with the same slide editor
 //             (ADR-0010; screens are coming soon).
@@ -16,7 +16,7 @@
 // All state lives in Rust; these files only lay it out and report clicks.
 
 import { ScrollView, Palette, LineEdit, CheckBox, ComboBox, Slider } from "std-widgets.slint";
-import { Theme, ThemeButton, IconButton, TabButton, TabLine, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
+import { Theme, ThemeButton, IconButton, NavButton, Segments, ChevronButton, SidebarEntry, SectionTitle, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow, ReflowRow } from "library.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
@@ -72,7 +72,7 @@ component ChoiceRow inherits Rectangle {
     border-radius: 6px;
     background: root.chosen ? Theme.accent-soft : touch.has-hover ? Theme.surface-raised : transparent;
     border-width: root.chosen ? 1px : 0px;
-    border-color: Theme.accent-violet;
+    border-color: Theme.accent;
     Text {
         x: 12px;
         text: root.text;
@@ -108,11 +108,15 @@ export component AppWindow inherits Window {
     min-width: 820px;
     min-height: 520px;
     background: Theme.background;
+    default-font-family: Theme.font;
+    default-font-size: Theme.font-size;
     forward-focus: keys;
     init => { Palette.color-scheme = ColorScheme.dark; }
 
     // ----- state set from Rust -----
     in property <string> window-title: "OpenPresenter";
+    // The open playlist's name, for the top bar, and what is in it.
+    in property <string> playlist-name;
     in property <string> presentation-summary;
     in property <[ItemData]> items;
     in property <int> live-slide: -1;
@@ -126,8 +130,8 @@ export component AppWindow inherits Window {
     in property <string> preview-label;
     in property <float> preview-aspect: 16 / 9;
     in property <[DisplayData]> added-displays;
-    // True while the output shows on at least one display.
-    in property <bool> outputs-showing;
+    // How many displays the output shows on.
+    in property <int> displays-showing;
     // Videos converting in the background (ADR-0011): progress of the one
     // converting now (0 to 1), and the details shown on hover.
     in property <bool> converting;
@@ -289,6 +293,8 @@ export component AppWindow inherits Window {
     in property <string> powerpoint-engine-note;
     // The sidebar's tab: 0 Library, 1 Playlist, 2 Reflow.
     in-out property <int> sidebar-tab: 0;
+    // Under the output preview: 0 Macros, 1 Props, 2 Timers.
+    in-out property <int> side-tab: 0;
     // The Playlist entry being renamed in place, or -1.
     in-out property <int> playlist-renaming: -1;
     // Scrolls the grid to item `scroll-item` whenever `scroll-serial`
@@ -725,52 +731,63 @@ export component AppWindow inherits Window {
         }
 
         VerticalLayout {
-            // ----- tab bar -----
+            // ----- top bar -----
             Rectangle {
-                height: 48px;
+                height: 44px;
                 background: Theme.surface;
-                TabLine {
-                    y: parent.height - self.height;
-                }
-                HorizontalLayout {
-                    x: 12px;
-                    y: parent.height - self.height;
-                    height: 34px + 3px;
-                    spacing: 4px;
-                    alignment: start;
-                    TabButton {
-                        width: 104px;
+                screens := HorizontalLayout {
+                    x: 8px;
+                    y: 6px;
+                    width: self.preferred-width;
+                    height: 32px;
+                    spacing: 2px;
+                    NavButton {
                         text: "Show";
+                        icon: "M 3 4 L 21 4 L 21 16 L 3 16 Z M 8 20 L 16 20 M 12 16 L 12 20";
                         active: root.current-tab == 0;
                         clicked => { root.current-tab = 0; keys.focus(); }
                     }
-                    TabButton {
-                        width: 104px;
+                    NavButton {
                         text: "Edit";
+                        icon: "M 4 20 L 5 15 L 16 4 L 20 8 L 9 19 Z M 13.5 6.5 L 17.5 10.5";
                         active: root.current-tab == 1;
                         clicked => { root.current-tab = 1; }
                     }
-                    TabButton {
-                        width: 104px;
+                    NavButton {
                         text: "Overlays";
+                        icon: "M 12 3 L 21 8 L 12 13 L 3 8 Z M 3 12 L 12 17 L 21 12 M 3 16 L 12 21 L 21 16";
                         active: root.current-tab == 2;
                         clicked => { root.current-tab = 2; }
                     }
-                    TabButton {
-                        width: 104px;
+                    NavButton {
                         text: "Macros";
+                        icon: "M 8 6 L 2 12 L 8 18 M 16 6 L 22 12 L 16 18 M 14 4 L 10 20";
                         active: root.current-tab == 4;
                         clicked => { root.current-tab = 4; }
                     }
-                    TabButton {
-                        width: 104px;
+                    NavButton {
                         text: "Settings";
+                        icon: "M 18.7 10.1 L 21.9 10.3 L 21.9 13.7 L 18.7 13.9 L 18.1 15.4 L 20.2 17.8 L 17.8 20.2 L 15.4 18.1 L 13.9 18.7 L 13.7 21.9 L 10.3 21.9 L 10.1 18.7 L 8.6 18.1 L 6.2 20.2 L 3.8 17.8 L 5.9 15.4 L 5.3 13.9 L 2.1 13.7 L 2.1 10.3 L 5.3 10.1 L 5.9 8.6 L 3.8 6.2 L 6.2 3.8 L 8.6 5.9 L 10.1 5.3 L 10.3 2.1 L 13.7 2.1 L 13.9 5.3 L 15.4 5.9 L 17.8 3.8 L 20.2 6.2 L 18.1 8.6 Z M 9 12 A 3 3 0 1 1 15 12 A 3 3 0 1 1 9 12 Z";
                         active: root.current-tab == 3;
                         clicked => { root.current-tab = 3; }
                     }
                 }
-                HorizontalLayout {
+                // The playlist's name: in the middle, or beside the buttons
+                // when the window is narrow.
+                Text {
+                    property <length> room-left: screens.x + screens.width + 16px;
+                    x: Math.max(self.room-left, (parent.width - self.width) / 2);
+                    width: Math.max(0px, Math.min(self.preferred-width, status.x - 16px - self.room-left));
+                    height: parent.height;
+                    text: root.playlist-name;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                status := HorizontalLayout {
                     x: parent.width - self.width - 16px;
+                    width: self.preferred-width;
                     spacing: 6px;
                     alignment: end;
                     // Videos converting in the background: hover for details.
@@ -784,7 +801,7 @@ export component AppWindow inherits Window {
                             x: 0;
                             width: parent.width * Math.clamp(root.converting-progress, 0, 1);
                             border-radius: 3px;
-                            background: Theme.accent-violet;
+                            background: Theme.accent;
                         }
                         // A taller area than the thin bar, so it is easy to
                         // point at.
@@ -803,15 +820,17 @@ export component AppWindow inherits Window {
                         // Green while showing on a display; red when
                         // connected but showing nowhere.
                         background: root.connection == ConnectionState.connected
-                            ? (root.outputs-showing ? Theme.ok : Theme.live)
+                            ? (root.displays-showing > 0 ? Theme.ok : Theme.live)
                             : root.connection == ConnectionState.failed ? Theme.live : #E0A100;
                     }
                     Text {
                         vertical-alignment: center;
-                        font-size: 12px;
-                        color: Theme.muted-text;
+                        max-width: 320px;
+                        overflow: elide;
+                        color: Theme.text;
                         text: root.connection == ConnectionState.connected
-                            ? (root.outputs-showing ? "Output connected" : "Output disconnected")
+                            ? (root.displays-showing == 0 ? "No displays"
+                                : root.displays-showing == 1 ? "1 display" : root.displays-showing + " displays")
                             : root.connection == ConnectionState.connecting ? "Starting output…"
                             : root.connection == ConnectionState.reconnecting ? "Reconnecting to output…"
                             : "Output problem: " + root.connection-detail;
@@ -821,6 +840,8 @@ export component AppWindow inherits Window {
 
             // ----- Show -----
             if root.current-tab == 0: HorizontalLayout {
+                padding: Theme.gap;
+                spacing: Theme.gap;
                 LibrarySidebar {
                     open: root.library-open;
                     decks: root.library-decks;
@@ -828,6 +849,7 @@ export component AppWindow inherits Window {
                     filter-index <=> root.library-filter-index;
                     search-text <=> root.library-search;
                     summary: root.library-summary;
+                    playlist-summary: root.presentation-summary;
                     toggle => { root.library-toggle(); }
                     search(text) => { root.library-searched(text); }
                     filter-changed(index) => { root.library-filter-changed(index); }
@@ -863,22 +885,17 @@ export component AppWindow inherits Window {
                     reflow-undo => { root.undo(); }
                     reflow-redo => { root.redo(); }
                 }
-                Rectangle { width: 1px; background: Theme.line; }
-
+                Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.surface;
+                border-radius: Theme.radius;
+                clip: true;
                 VerticalLayout {
-                    // Presentation summary, or the bar of an opened library deck.
-                    Rectangle {
+                    // The bar of an opened library deck.
+                    if root.viewing-deck != "": Rectangle {
                         height: 44px;
-                        background: root.viewing-deck != "" ? Theme.accent-soft : transparent;
-                        if root.viewing-deck == "": Text {
-                            x: 14px;
-                            text: root.presentation-summary;
-                            vertical-alignment: center;
-                            color: Theme.muted-text;
-                            overflow: elide;
-                            width: parent.width - 28px;
-                        }
-                        if root.viewing-deck != "": HorizontalLayout {
+                        background: Theme.accent-soft;
+                        HorizontalLayout {
                             padding-left: 14px;
                             padding-right: 10px;
                             spacing: 8px;
@@ -902,7 +919,6 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    Rectangle { height: 1px; background: Theme.line; }
                     Rectangle {
                         if root.items.length == 0: Text {
                             text: "No slides yet.\nClick a deck in the library to add it,\nor use File → Open… to open a presentation (.opp).";
@@ -928,10 +944,13 @@ export component AppWindow inherits Window {
                         grid-scroll := ScrollView {
                             visible: root.items.length > 0;
                             grid := VerticalLayout {
-                                property <length> card-width: 180px;
-                                property <length> card-height: self.card-width * 9 / 16;
+                                // As many cards as fit at this width or
+                                // more; they share the whole row.
+                                property <length> smallest-card: 150px;
                                 property <length> gap: 12px;
-                                property <int> columns: Math.max(1, Math.floor((self.width - 28px + self.gap) / (self.card-width + self.gap)));
+                                property <int> columns: Math.max(1, Math.floor((self.width - 28px + self.gap) / (self.smallest-card + self.gap)));
+                                property <length> card-width: Math.floor((self.width - 28px + self.gap) / self.columns / 1px) * 1px - self.gap;
+                                property <length> card-height: self.card-width * 9 / 16;
                                 padding: 14px;
                                 spacing: 16px;
                                 alignment: start;
@@ -984,9 +1003,8 @@ export component AppWindow inherits Window {
                                     // A divider: a full-width bar with large
                                     // text, and its menu.
                                     if item.divider: DividerBar {
-                                        height: 64px;
+                                        height: 38px;
                                         text: item.title;
-                                        text-size: 26px;
                                         background: item.color;
                                         border-width: root.playlist-selected == item-index ? 2px : 0px;
                                         border-color: white;
@@ -1022,7 +1040,7 @@ export component AppWindow inherits Window {
                                         Text {
                                             text: item.title;
                                             font-size: 14px;
-                                            font-weight: 700;
+                                            font-weight: 600;
                                             color: Theme.text;
                                             vertical-alignment: center;
                                         }
@@ -1121,70 +1139,73 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
+                }
 
                 // right sidebar
                 Rectangle {
-                    width: 280px;
+                    width: 320px;
                     background: Theme.surface;
+                    border-radius: Theme.radius;
+                    clip: true;
                     VerticalLayout {
-                        VerticalLayout {
-                            vertical-stretch: 0;
-                            padding: 14px;
-                            spacing: 10px;
-                            SectionTitle { text: "OUTPUT PREVIEW"; }
-                            Rectangle {
-                                height: (280px - 28px) / root.preview-aspect;
-                                background: black;
-                                border-radius: 5px;
-                                border-width: 1px;
-                                border-color: Theme.line;
-                                clip: true;
-                                if root.has-preview: Image {
-                                    width: parent.width;
-                                    height: parent.height;
-                                    source: root.preview-image;
-                                    image-fit: contain;
-                                }
-                                if !root.has-preview: Text {
-                                    text: root.preview-message;
-                                    color: Theme.muted-text;
-                                    font-size: 11px;
-                                }
+                        padding: 12px;
+                        spacing: 12px;
+                        // Which display's picture is below.
+                        HorizontalLayout {
+                            spacing: 8px;
+                            ChevronButton {
+                                clicked => { root.preview-previous(); keys.focus(); }
                             }
-                            HorizontalLayout {
-                                spacing: 8px;
-                                height: 32px;
-                                ThemeButton {
-                                    text: "◀";
-                                    width: 36px;
-                                    clicked => { root.preview-previous(); keys.focus(); }
-                                }
-                                Text {
-                                    text: root.preview-label;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                    font-size: 12px;
-                                    color: Theme.text;
-                                    overflow: elide;
-                                }
-                                ThemeButton {
-                                    text: "▶";
-                                    width: 36px;
-                                    clicked => { root.preview-next(); keys.focus(); }
-                                }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: root.preview-label;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                font-weight: 500;
+                                color: Theme.text;
+                                overflow: elide;
+                            }
+                            ChevronButton {
+                                right: true;
+                                clicked => { root.preview-next(); keys.focus(); }
                             }
                         }
-                        Rectangle { height: 1px; background: Theme.line; }
-                        VerticalLayout {
-                            vertical-stretch: 1;
-                            padding: 14px;
-                            spacing: 10px;
-                            SectionTitle { text: "MACROS"; }
-                            // The pinned macros (ADR-0014).
-                            PinnedMacros {
-                                vertical-stretch: 1;
-                                add-clicked => { root.current-tab = 4; }
+                        Rectangle {
+                            height: (320px - 24px) / root.preview-aspect;
+                            background: black;
+                            border-radius: Theme.radius;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            clip: true;
+                            if root.has-preview: Image {
+                                width: parent.width;
+                                height: parent.height;
+                                source: root.preview-image;
+                                image-fit: contain;
                             }
+                            if !root.has-preview: Text {
+                                text: root.preview-message;
+                                color: Theme.muted-text;
+                                font-size: 12px;
+                            }
+                        }
+                        Segments {
+                            blue: true;
+                            choices: ["Macros", "Props", "Timers"];
+                            current: root.side-tab;
+                            chosen(index) => { root.side-tab = index; keys.focus(); }
+                        }
+                        // The pinned macros (ADR-0014).
+                        if root.side-tab == 0: PinnedMacros {
+                            vertical-stretch: 1;
+                            add-clicked => { root.current-tab = 4; }
+                        }
+                        if root.side-tab != 0: Text {
+                            vertical-stretch: 1;
+                            text: "Coming soon";
+                            color: Theme.muted-text;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
                         }
                     }
                 }
@@ -1205,10 +1226,14 @@ export component AppWindow inherits Window {
 
             // ----- Settings -----
             if root.current-tab == 3: HorizontalLayout {
+                padding: Theme.gap;
+                spacing: Theme.gap;
                 // category sidebar (left)
                 Rectangle {
-                    width: 200px;
+                    width: 220px;
                     background: Theme.surface;
+                    border-radius: Theme.radius;
+                    clip: true;
                     VerticalLayout {
                         padding: 10px;
                         spacing: 4px;
@@ -1253,6 +1278,11 @@ export component AppWindow inherits Window {
                     }
                 }
 
+                Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.surface;
+                border-radius: Theme.radius;
+                clip: true;
                 // Credits (ADR-0016)
                 if root.settings-page == 3: ScrollView {
                     VerticalLayout {
@@ -1262,7 +1292,7 @@ export component AppWindow inherits Window {
                         Text {
                             text: "Credits";
                             font-size: 18px;
-                            font-weight: 700;
+                            font-weight: 600;
                             color: Theme.text;
                         }
                         Text {
@@ -1277,7 +1307,7 @@ export component AppWindow inherits Window {
                                 padding-bottom: 4px;
                                 Text {
                                     text: credit.heading;
-                                    font-weight: 700;
+                                    font-weight: 600;
                                     color: Theme.text;
                                 }
                             }
@@ -1286,8 +1316,8 @@ export component AppWindow inherits Window {
                                 alignment: start;
                                 link := Text {
                                     text: credit.name;
-                                    color: link-area.has-hover ? Theme.accent-violet.brighter(0.3) : Theme.accent-violet;
-                                    font-weight: 700;
+                                    color: link-area.has-hover ? Theme.accent.brighter(0.3) : Theme.accent;
+                                    font-weight: 600;
                                     vertical-alignment: center;
                                     link-area := TouchArea {
                                         mouse-cursor: pointer;
@@ -1330,7 +1360,7 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Commands";
                                 font-size: 18px;
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             Text {
@@ -1342,7 +1372,7 @@ export component AppWindow inherits Window {
                                 spacing: 4px;
                                 if row.group != "": Text {
                                     text: row.group;
-                                    font-weight: 700;
+                                    font-weight: 600;
                                     color: Theme.text;
                                 }
                                 HorizontalLayout {
@@ -1386,7 +1416,7 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Macros";
                                 font-size: 18px;
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             Text {
@@ -1446,7 +1476,7 @@ export component AppWindow inherits Window {
                         Text {
                             text: "Displays";
                             font-size: 18px;
-                            font-weight: 700;
+                            font-weight: 600;
                             color: Theme.text;
                             vertical-alignment: center;
                         }
@@ -1486,13 +1516,13 @@ export component AppWindow inherits Window {
                                     Text {
                                         text: display.name;
                                         color: display.connected ? Theme.text : Theme.live;
-                                        font-weight: 700;
+                                        font-weight: 600;
                                     }
                                     if !display.connected: Text {
                                         text: "[DISCONNECTED]";
                                         color: Theme.live;
-                                        font-weight: 700;
-                                        font-size: 11px;
+                                        font-weight: 600;
+                                        font-size: 12px;
                                         vertical-alignment: center;
                                     }
                                 }
@@ -1551,7 +1581,7 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Library";
                                 font-size: 18px;
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             Text {
@@ -1580,7 +1610,7 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Categories";
                                 font-size: 15px;
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             Text {
@@ -1632,7 +1662,7 @@ export component AppWindow inherits Window {
                                                     Text {
                                                         text: category.name;
                                                         color: Theme.text;
-                                                        font-weight: 700;
+                                                        font-weight: 600;
                                                     }
                                                     Text {
                                                         text: category.details;
@@ -1665,7 +1695,7 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Deck";
                                 font-size: 18px;
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             Text {
@@ -1720,7 +1750,7 @@ export component AppWindow inherits Window {
                             Rectangle { height: 10px; }
                             Text {
                                 text: "Text imports";
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             Text {
@@ -1745,7 +1775,7 @@ export component AppWindow inherits Window {
                             Rectangle { height: 10px; }
                             Text {
                                 text: "PowerPoint imports";
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             Text {
@@ -1784,7 +1814,7 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Saving";
                                 font-size: 18px;
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             CheckBox {
@@ -1831,7 +1861,7 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Video";
                                 font-size: 18px;
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             CheckBox {
@@ -1864,7 +1894,7 @@ export component AppWindow inherits Window {
                             Rectangle { height: 10px; }
                             Text {
                                 text: "Video folder";
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             Text {
@@ -1895,12 +1925,12 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Audio";
                                 font-size: 18px;
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             Text {
                                 text: "Audio Output";
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             HorizontalLayout {
@@ -1945,7 +1975,7 @@ export component AppWindow inherits Window {
                             Rectangle { height: 10px; }
                             Text {
                                 text: "Audio Monitoring";
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             HorizontalLayout {
@@ -1996,7 +2026,7 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Macros";
                                 font-size: 18px;
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             HorizontalLayout {
@@ -2024,7 +2054,7 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Updates";
                                 font-size: 18px;
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             CheckBox {
@@ -2075,7 +2105,7 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Logging";
                                 font-size: 18px;
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             Text {
@@ -2115,7 +2145,7 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Debug";
                                 font-size: 18px;
-                                font-weight: 700;
+                                font-weight: 600;
                                 color: Theme.text;
                             }
                             CheckBox {
@@ -2130,6 +2160,7 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -2147,11 +2178,11 @@ export component AppWindow inherits Window {
                 background: root.add-dialog-choice == display.label ? Theme.accent-soft
                     : row-touch.has-hover ? Theme.surface-raised : transparent;
                 border-width: root.add-dialog-choice == display.label ? 1px : 0px;
-                border-color: Theme.accent-violet;
+                border-color: Theme.accent;
                 VerticalLayout {
                     padding-left: 12px;
                     alignment: center;
-                    Text { text: display.name; color: Theme.text; font-weight: 700; }
+                    Text { text: display.name; color: Theme.text; font-weight: 600; }
                     Text { text: display.details; color: Theme.muted-text; font-size: 12px; }
                 }
                 row-touch := TouchArea {
@@ -2257,7 +2288,7 @@ export component AppWindow inherits Window {
                     viewbox-width: 28;
                     viewbox-height: 28;
                     commands: "M 14 3 A 11 11 0 1 1 3 14";
-                    stroke: Theme.accent-violet;
+                    stroke: Theme.accent;
                     stroke-width: 3px;
                     fill: transparent;
                     transform-origin: { x: self.width / 2, y: self.height / 2 };
@@ -2286,7 +2317,7 @@ export component AppWindow inherits Window {
             if root.theme-dialog-warning != "": Text {
                 text: root.theme-dialog-warning;
                 color: Theme.live;
-                font-weight: 700;
+                font-weight: 600;
                 wrap: word-wrap;
             }
             ComboBox {
@@ -2314,7 +2345,7 @@ export component AppWindow inherits Window {
             Text {
                 text: root.import-preview-caption;
                 color: Theme.muted-text;
-                font-size: 11px;
+                font-size: 12px;
                 horizontal-alignment: center;
                 overflow: elide;
             }

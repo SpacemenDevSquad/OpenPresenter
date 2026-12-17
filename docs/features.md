@@ -199,7 +199,8 @@ The protocol is ready for these, but none is built yet.
 
 | Status | Feature |
 |---|---|
-| ⬜ | Redesign the operator window: more professional, still sleek and modern |
+| 🚧 | Redesign the operator window: more professional, still sleek and modern (ADR-0020). Built: the top bar, panels, boxed switches, font and colors on every screen. Left: polishing from the owner's notes |
+| ⬜ | Props and Timers beside Macros in the Show sidebar (they say "Coming soon") |
 | ⬜ | Redesign openpresenter.org to describe the features and help sell the app |
 
 ---
