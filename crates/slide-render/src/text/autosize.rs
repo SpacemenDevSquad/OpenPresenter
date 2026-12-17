@@ -1,8 +1,8 @@
 //! The largest text that fits its box.
 
-use crate::placement::fits;
 use crate::renderer::SlideRenderer;
 use crate::text::layout::LINE_HEIGHT_SCALE;
+use crate::text::layout::{laid_out_height, max_line_width};
 use cosmic_text::{Buffer, Wrap};
 use model::{Element, Slide, TextBox};
 
@@ -151,6 +151,13 @@ impl SlideRenderer {
 /// True if any line of the text was wrapped onto more than one visual line.
 fn has_wrapped_lines(buffer: &Buffer) -> bool {
     buffer.layout_runs().count() > buffer.lines.len()
+}
+
+/// True if no line is wider than the box and all lines fit its height.
+fn fits(buffer: &Buffer, box_width: f32, box_height: f32) -> bool {
+    // Small tolerance for floating-point rounding in the layout.
+    const EPSILON: f32 = 0.5;
+    max_line_width(buffer) <= box_width + EPSILON && laid_out_height(buffer) <= box_height + EPSILON
 }
 
 #[cfg(test)]

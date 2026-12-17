@@ -1,7 +1,5 @@
 //! Where the slide is in the image.
 
-use crate::text::layout::{laid_out_height, max_line_width};
-use cosmic_text::Buffer;
 use model::SlideSize;
 
 /// Where a slide lands in an image: scaled to fit, centered.
@@ -60,13 +58,6 @@ pub(crate) fn clip_mask(clip: Clip, width: u32, height: u32) -> Option<tiny_skia
         tiny_skia::Transform::identity(),
     );
     Some(mask)
-}
-
-/// True if no line is wider than the box and all lines fit its height.
-pub(crate) fn fits(buffer: &Buffer, box_width: f32, box_height: f32) -> bool {
-    // Small tolerance for floating-point rounding in the layout.
-    const EPSILON: f32 = 0.5;
-    max_line_width(buffer) <= box_width + EPSILON && laid_out_height(buffer) <= box_height + EPSILON
 }
 
 #[cfg(test)]
