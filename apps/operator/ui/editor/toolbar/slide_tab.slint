@@ -4,6 +4,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { ThemeButton } from "../../controls/buttons.slint";
 import { Theme } from "../../theme/theme.slint";
+import { Looks } from "../looks.slint";
 import { Editor } from "../state.slint";
 import { AddElementButton } from "add_element.slint";
 import { BackgroundSection, OutlineSection } from "appearance.slint";
@@ -108,8 +109,8 @@ export component SlideTab inherits ScrollView {
         // ----- crop (pictures, videos, live pictures; ADR-0006) -----
         if Editor.crop-shown: CropSection {}
 
-        // ----- background (every element) -----
-        if Editor.selected-kind >= 0: BackgroundSection {}
+        // ----- background (every element but lines) -----
+        if Editor.selected-kind >= 0 && Looks.background-shown: BackgroundSection {}
 
         // ----- outline (every element) -----
         if Editor.selected-kind >= 0: OutlineSection {}

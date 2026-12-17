@@ -28,6 +28,7 @@ impl Controller {
                 | Element::Image(_)
                 | Element::Ellipse(_)
                 | Element::Shape(_)
+                | Element::Line(_)
                 | Element::Video(_)
                 | Element::Audio(_)
                 | Element::LiveInput(_) => None,
@@ -142,6 +143,7 @@ impl Controller {
                     model::ShapeKind::Star => "star",
                     model::ShapeKind::Heart => "heart",
                 },
+                [(_, Element::Line(_))] => "line",
                 [(_, Element::Image(_))] => "picture",
                 [(_, Element::Video(_))] => "video",
                 [(_, Element::Audio(_))] => "sound",

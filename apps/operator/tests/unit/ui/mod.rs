@@ -6,6 +6,7 @@ mod canvas;
 mod controls;
 mod gradients;
 mod keys;
+mod lines;
 mod settings;
 mod show;
 mod support;

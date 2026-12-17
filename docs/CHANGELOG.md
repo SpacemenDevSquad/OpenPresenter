@@ -23,6 +23,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **`SHA256SUMS.txt`** with each release, to check a download.
 - **Text shadows, outlines around letters and line spacing**, for a whole text box.
 - **Gradients:** tick Gradient in the color pop-out of a shape or a text box to add a second color and an angle.
+- **Lines** (+ Add Element), with arrowheads if you like. Click a selected line to add a point, and drag the point to curve the line.
 
 ### Changed
 

@@ -56,6 +56,10 @@ export component AddElementButton inherits ContextMenuArea {
             title: "Heart";
             activated => { Editor.add-element(8); }
         }
+        MenuItem {
+            title: "Line";
+            activated => { Editor.add-element(12); }
+        }
     }
     ThemeButton {
         width: parent.width;

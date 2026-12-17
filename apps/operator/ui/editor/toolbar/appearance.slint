@@ -42,11 +42,11 @@ export component BackgroundSection inherits VerticalLayout {
     }
 }
 
-// The line around it.
+// The line around it, or a line itself.
 export component OutlineSection inherits VerticalLayout {
     Divider { }
     Section {
-        title: "OUTLINE";
+        title: Looks.line-shown ? "LINE" : "OUTLINE";
         FieldRow {
             label: "Width";
             NumberField {
@@ -61,6 +61,14 @@ export component OutlineSection inherits VerticalLayout {
                 model: ["Solid", "Dashed", "Dotted"];
                 current-index <=> Editor.stroke-style-index;
                 selected => { Editor.set-stroke-style(self.current-index); }
+            }
+        }
+        if Looks.line-shown: FieldRow {
+            label: "Arrows";
+            DropDown {
+                model: ["None", "Start", "End", "Both"];
+                current-index <=> Looks.arrows-index;
+                selected => { Looks.set-arrows(self.current-index); }
             }
         }
         FieldRow {

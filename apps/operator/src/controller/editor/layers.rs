@@ -154,6 +154,14 @@ impl Controller {
                     .map(|(index, element)| {
                         let mut row = self
                             .editor_element_row(element, self.editor.fitted.get(index).copied());
+                        if let Element::Line(line) = element {
+                            let mut lines = self.editor.lines.borrow_mut();
+                            lines.entry(index).or_default().show(line, &mut row);
+                            row.color = to_slint_color(line.stroke_color);
+                            if self.editor.bending == Some(index) {
+                                row.live_shape = slide_render::line_commands(line).into();
+                            }
+                        }
                         row.selected = self.editor.selected.contains(&index);
                         if let Some(sprite) = self.editor.sprites.get(&index) {
                             row.sprite = sprite.clone();
@@ -190,6 +198,7 @@ impl Controller {
                 model::ShapeKind::Star => "Star".into(),
                 model::ShapeKind::Heart => "Heart".into(),
             },
+            Element::Line(_) => "Line".into(),
             // Pictures keep no file name.
             Element::Image(_) => "Image".into(),
             Element::Video(video) => self.media_label(&video.media, "Video"),
@@ -240,6 +249,7 @@ impl Controller {
                     model::ShapeKind::Star => 7,
                     model::ShapeKind::Heart => 8,
                 },
+                Element::Line(_) => 12,
                 Element::Video(_) => 4,
                 Element::Audio(_) => 5,
                 Element::LiveInput(live) => match live.kind {

@@ -31,7 +31,7 @@ impl Controller {
         let rotation = handle_rotation(degrees, steps);
         self.drag_step(&[index]);
         if let Some(element) = self.editor_element_mut(index)
-            && !element.is_icon()
+            && element.can_turn()
             && element.frame().rotation != rotation
         {
             element.frame_mut().rotation = rotation;
@@ -41,7 +41,7 @@ impl Controller {
     }
 
     /// The Angle field was typed in (applied on Enter or when left):
-    /// every selected element (but sounds) turns to it. Something that
+    /// every selected element (but sounds and lines) turns to it. Something that
     /// isn't a number puts the old value back.
     pub fn editor_set_rotation_text(&mut self, text: &str) {
         let text = text.trim().trim_end_matches('°').trim();
@@ -56,7 +56,7 @@ impl Controller {
         self.set_rotation(|current| current + step);
     }
 
-    /// Turns every selected element but sounds to `rotation(current)`
+    /// Turns every selected element but sounds and lines to `rotation(current)`
     /// degrees, and saves.
     fn set_rotation(&mut self, rotation: impl Fn(i32) -> i32) {
         let selected = self.editor.selected.clone();
@@ -66,7 +66,7 @@ impl Controller {
                 let Some(element) = slide.elements.get_mut(index) else {
                     continue;
                 };
-                if element.is_icon() {
+                if !element.can_turn() {
                     continue;
                 }
                 let frame = element.frame_mut();

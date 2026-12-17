@@ -25,11 +25,27 @@ export struct GuideLine {
     to: int,
 }
 
+// A short straight piece of a line, to click it by: its middle (from the
+// element's corner) and length in slide pixels, and how far it is turned
+// clockwise, in degrees.
+export struct LinePiece {
+    x: float,
+    y: float,
+    length: float,
+    angle: float,
+}
+
+// A point a line goes through, in slide pixels.
+export struct PointPlace {
+    x: int,
+    y: int,
+}
+
 // One element of the slide being edited.
 export struct EditorElement {
     // 0 text box, 1 rectangle, 2 picture, 3 circle, 4 video, 5 sound (an
     // icon: moved, never resized, ADR-0012), 6 triangle, 7 star, 8 heart
-    // (ADR-0005).
+    // (ADR-0005), 9 to 11 live inputs, 12 line.
     kind: int,
     // Position and size, in slide pixels (the box before turning).
     x: int,
@@ -67,6 +83,14 @@ export struct EditorElement {
     // Hidden with the element list's eye (ADR-0005): not drawn, and can't
     // be selected or moved.
     hidden: bool,
+    // Lines only: their pieces, points and width in slide pixels.
+    pieces: [LinePiece],
+    points: [PointPlace],
+    stroke-width: int,
+    // While one of its points is dragged: what it fills, as path commands
+    // from its corner, in its `color` (the slide image is drawn without it
+    // until the drag ends).
+    live-shape: string,
 }
 
 // A row of a screen's list of kinds of slide elements to hide

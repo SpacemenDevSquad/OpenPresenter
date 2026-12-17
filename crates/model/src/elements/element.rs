@@ -3,6 +3,7 @@
 use crate::elements::audio::AudioBox;
 use crate::elements::crop::Crop;
 use crate::elements::image::ImageBox;
+use crate::elements::line::Line;
 use crate::elements::live_input::{LiveInputBox, LiveKind};
 use crate::elements::shapes::{Ellipse, Rectangle, Shape};
 use crate::elements::video::VideoBox;
@@ -33,6 +34,8 @@ pub enum Element {
     /// A live input (ADR-0013): a camera, a sound input or a
     /// display.
     LiveInput(LiveInputBox),
+    /// A line, straight or curved, with or without arrowheads (ADR-0005).
+    Line(Line),
 }
 
 impl Element {
@@ -47,6 +50,7 @@ impl Element {
             Self::Ellipse(ellipse) => &ellipse.frame,
             Self::Shape(shape) => &shape.frame,
             Self::LiveInput(live) => &live.frame,
+            Self::Line(line) => &line.frame,
         }
     }
 
@@ -61,6 +65,7 @@ impl Element {
             Self::Ellipse(ellipse) => &mut ellipse.frame,
             Self::Shape(shape) => &mut shape.frame,
             Self::LiveInput(live) => &mut live.frame,
+            Self::Line(line) => &mut line.frame,
         }
     }
 
@@ -130,6 +135,7 @@ impl Element {
                 stroke_width: by(shape.stroke_width),
                 ..shape.clone()
             }),
+            Self::Line(line) => Self::Line(line.scaled(scale_x, scale_y, scale)),
             // Its icon moves with the slide but keeps its size.
             Self::Audio(audio) => {
                 let moved = audio.frame.scaled(scale_x, scale_y);
@@ -157,6 +163,7 @@ impl Element {
             Self::Video(video) => video.hidden,
             Self::Audio(audio) => audio.hidden,
             Self::LiveInput(live) => live.hidden,
+            Self::Line(line) => line.hidden,
         }
     }
 
@@ -171,6 +178,7 @@ impl Element {
             Self::Video(video) => video.hidden = hidden,
             Self::Audio(audio) => audio.hidden = hidden,
             Self::LiveInput(live) => live.hidden = hidden,
+            Self::Line(line) => line.hidden = hidden,
         }
     }
 
@@ -213,6 +221,12 @@ impl Element {
         }
     }
 
+    /// Whether it can be turned, and resized as a box: not an icon, nor a
+    /// line, whose points are moved instead.
+    pub fn can_turn(&self) -> bool {
+        !self.is_icon() && !matches!(self, Self::Line(_))
+    }
+
     /// Where the element shows in the editor: its frame, or an icon's
     /// fixed-size square at its corner.
     pub fn shown_frame(&self) -> Frame {
@@ -224,10 +238,13 @@ impl Element {
     }
 
     /// How far the element may be drawn past its frame, in slide pixels: a
-    /// text box's shadow and letter outline.
+    /// text box's shadow and letter outline, or a line's width, arrowheads
+    /// and curves.
     pub fn overhang(&self) -> u32 {
-        let Self::Text(text_box) = self else {
-            return 0;
+        let text_box = match self {
+            Self::Text(text_box) => text_box,
+            Self::Line(line) => return line.overhang(),
+            _ => return 0,
         };
         let outline = text_box.style.letter_outline;
         let shadow = text_box.style.shadow;
@@ -251,6 +268,7 @@ impl Element {
             Self::Video(video) => &video.class,
             Self::Audio(audio) => &audio.class,
             Self::LiveInput(live) => &live.class,
+            Self::Line(line) => &line.class,
         }
     }
 
@@ -265,6 +283,7 @@ impl Element {
             Self::Video(video) => video.class = class,
             Self::Audio(audio) => audio.class = class,
             Self::LiveInput(live) => live.class = class,
+            Self::Line(line) => line.class = class,
         }
     }
 }

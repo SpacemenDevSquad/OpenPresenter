@@ -48,6 +48,7 @@ impl Slide {
             | Element::Image(_)
             | Element::Ellipse(_)
             | Element::Shape(_)
+            | Element::Line(_)
             | Element::Video(_)
             | Element::Audio(_)
             | Element::LiveInput(_) => None,

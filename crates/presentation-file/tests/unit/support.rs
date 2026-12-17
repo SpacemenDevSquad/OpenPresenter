@@ -37,6 +37,12 @@ fn styled_slide(size: SlideSize) -> Slide {
     let mut star = model::Shape::new_on(size, model::ShapeKind::Star);
     star.hidden = true;
     slide.elements.push(Element::Shape(star));
+    // A curved line with an arrowhead (ADR-0005).
+    let mut line = model::Line::new_on(size);
+    line.add_point(model::LinePoint { x: 700, y: 500 });
+    line.end_arrow = true;
+    line.class = "pointer".into();
+    slide.elements.push(Element::Line(line));
     // A camera and a sound input (ADR-0013).
     let mut live = model::LiveInputBox::new_on(size);
     live.kind = model::LiveKind::Video;

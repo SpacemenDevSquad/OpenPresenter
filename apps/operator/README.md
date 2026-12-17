@@ -27,7 +27,7 @@ Connects the window to the controller: each file takes the clicks and typing of 
 | [`src/callbacks/playlist.rs`](src/callbacks/playlist.rs) | The sidebar's Playlist and Reflow tabs. |
 | [`src/callbacks/library.rs`](src/callbacks/library.rs) | The sidebar's Library tab, and Settings → Library. |
 | [`src/callbacks/editor.rs`](src/callbacks/editor.rs) | The slide editor on the Edit and Overlays tabs. |
-| [`src/callbacks/looks.rs`](src/callbacks/looks.rs) | Gradients, and the outline and shadow of letters, in the editor. |
+| [`src/callbacks/looks.rs`](src/callbacks/looks.rs) | Gradients, the outline and shadow of letters, and lines, in the editor. |
 | [`src/callbacks/overlays.rs`](src/callbacks/overlays.rs) | The props in the quick menu. |
 | [`src/callbacks/macros.rs`](src/callbacks/macros.rs) | The Macros tab, and the macros' hotkeys. |
 | [`src/callbacks/displays.rs`](src/callbacks/displays.rs) | Settings → Displays, and its dialogs. |
@@ -100,6 +100,7 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/snapping.rs`](src/controller/editor/snapping.rs) | Finds the edges and centers that an element snaps to. |
 | [`src/controller/editor/dragging.rs`](src/controller/editor/dragging.rs) | Keeps moving and resizing smooth, by moving a picture of the element instead of drawing the whole slide. |
 | [`src/controller/editor/crop.rs`](src/controller/editor/crop.rs) | Crops pictures, videos and live pictures. |
+| [`src/controller/editor/lines.rs`](src/controller/editor/lines.rs) | Lines: adding, dragging and removing their points, and their arrowheads. |
 | [`src/controller/editor/layers.rs`](src/controller/editor/layers.rs) | The list of elements, and which is in front. |
 | [`src/controller/editor/colors.rs`](src/controller/editor/colors.rs) | Changes the colors of elements. |
 | [`src/controller/editor/gradients.rs`](src/controller/editor/gradients.rs) | Turns a color into a gradient, and sets its second color and angle. |
@@ -386,7 +387,7 @@ The slide editor, on the Edit and Overlays tabs.
 |---|---|
 | [`ui/editor/slide_editor.slint`](ui/editor/slide_editor.slint) | The whole editor: the list, the slide and the toolbar. |
 | [`ui/editor/state.slint`](ui/editor/state.slint) | What the editor shows, and what is done in it. |
-| [`ui/editor/looks.slint`](ui/editor/looks.slint) | What the toolbar shows about gradients, letter outlines and shadows, and what is done to them. |
+| [`ui/editor/looks.slint`](ui/editor/looks.slint) | What the toolbar shows about gradients, letter outlines, shadows and lines, and what is done to them. |
 | [`ui/editor/types.slint`](ui/editor/types.slint) | What the editor is told about a slide and its elements. |
 | [`ui/editor/slide_list.slint`](ui/editor/slide_list.slint) | The slides at the left of the Edit tab. |
 | [`ui/editor/overlays_sidebar.slint`](ui/editor/overlays_sidebar.slint) | The props, themes and screens at the left of the Overlays tab. |
@@ -399,7 +400,9 @@ The slide in the middle of the editor.
 |---|---|
 | [`ui/editor/canvas/canvas.slint`](ui/editor/canvas/canvas.slint) | The space around the slide, the editor's keys and the selection box. |
 | [`ui/editor/canvas/slide.slint`](ui/editor/canvas/slide.slint) | The slide with its elements and guides. |
-| [`ui/editor/canvas/element_box.slint`](ui/editor/canvas/element_box.slint) | One element: clicking, dragging and double-clicking it. |
+| [`ui/editor/canvas/element_box.slint`](ui/editor/canvas/element_box.slint) | One element: its outline, and double-clicking it. |
+| [`ui/editor/canvas/element_touch.slint`](ui/editor/canvas/element_touch.slint) | Selecting and dragging an element. |
+| [`ui/editor/canvas/line.slint`](ui/editor/canvas/line.slint) | A line: clicking it where it is, and its points. |
 | [`ui/editor/canvas/element_handles.slint`](ui/editor/canvas/element_handles.slint) | All the handles of the selected element. |
 | [`ui/editor/canvas/handles.slint`](ui/editor/canvas/handles.slint) | One handle: for size, for cropping or for turning. |
 | [`ui/editor/canvas/typing.slint`](ui/editor/canvas/typing.slint) | Typing on the slide: the caret, the selection and the keys. |

@@ -74,7 +74,9 @@ impl HiddenKinds {
     pub fn hides(&self, element: &Element) -> bool {
         match element {
             Element::Text(_) => self.text,
-            Element::Rectangle(_) | Element::Ellipse(_) | Element::Shape(_) => self.shapes,
+            Element::Rectangle(_) | Element::Ellipse(_) | Element::Shape(_) | Element::Line(_) => {
+                self.shapes
+            }
             Element::Image(_) => self.images,
             Element::Video(_) => self.videos,
             Element::LiveInput(live) => live.kind != LiveKind::Audio && self.videos,

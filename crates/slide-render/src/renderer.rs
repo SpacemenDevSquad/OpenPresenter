@@ -6,6 +6,7 @@ use crate::placeholders::audio::draw_audio_icon;
 use crate::placeholders::live_input::{draw_live_placeholder, draw_microphone_icon, live_label};
 use crate::placeholders::video::draw_video_placeholder;
 use crate::placement::{Clip, Placement, clip_mask};
+use crate::shapes::line::draw_line;
 use crate::shapes::outline::{Form, draw_outline};
 use crate::{fonts, images};
 use cosmic_text::{FontSystem, fontdb};
@@ -172,6 +173,11 @@ impl SlideRenderer {
             // picture goes between them: on its background, under its
             // outline.
             let outline = element.outline();
+            if let Element::Line(line) = element {
+                let mask = shape_clip.get_or_insert_with(|| clip_mask(slide_clip, width, height));
+                draw_line(line, placement, mask.as_ref(), &mut pixmap);
+                continue;
+            }
             // A sound is an icon for the operator, nothing for the audience.
             if let Element::Audio(audio) = element {
                 if self.show_audio {

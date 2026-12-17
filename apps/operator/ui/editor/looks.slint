@@ -18,6 +18,22 @@ export global Looks {
     callback set-gradient-hex(int, string);
     callback set-gradient-angle(int, string);
 
+    // ----- lines -----
+    // Something selected has a background: not only lines are.
+    in property <bool> background-shown: true;
+    // Only lines are selected.
+    in property <bool> line-shown;
+    // 0 none, 1 start, 2 end, 3 both; -1 when the selected lines differ.
+    in-out property <int> arrows-index;
+    callback set-arrows(int);
+    // The line, and where on the slide it was clicked.
+    callback add-line-point(int, int, int);
+    // The line, its point and where that goes on the slide; whether Shift
+    // is held (an end turns in 15° steps) and whether ⌘ is (no snapping).
+    // `finish-change` follows when the mouse is released.
+    callback move-line-point(int, int, int, int, bool, bool);
+    callback remove-line-point(int, int);
+
     // ----- text boxes -----
     // Numbers are text, "" when the selected boxes differ. 0 line spacing
     // (percent), 1 letter outline, 2 shadow blur, 3 shadow distance,

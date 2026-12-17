@@ -48,6 +48,7 @@ pub use elements::audio::AudioBox;
 pub use elements::crop::Crop;
 pub use elements::element::Element;
 pub use elements::image::ImageBox;
+pub use elements::line::{Line, LinePoint};
 pub use elements::live_input::{InputDevice, LiveInputBox, LiveKind};
 pub use elements::media::{images_used, media_used, videos_used};
 pub use elements::shapes::{Ellipse, Outline, Rectangle, Shape, ShapeKind, StrokeStyle};

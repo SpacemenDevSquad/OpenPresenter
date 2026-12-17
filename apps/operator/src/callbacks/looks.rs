@@ -1,5 +1,6 @@
-//! Gradients (in the color pop-out), and what is drawn around letters.
+//! Gradients (in the color pop-out), what is drawn around letters, and lines.
 
+use super::place;
 use crate::controller::with_controller;
 use crate::controller::{ColorTarget, TextNumber};
 use crate::ui::{self, AppWindow};
@@ -36,6 +37,18 @@ pub(super) fn connect(ui: &AppWindow) {
         if let Some(number) = TextNumber::from_index(number) {
             with_controller(|c| c.editor_step_text_number(number, step));
         }
+    });
+    looks.on_set_arrows(|arrows| with_controller(|c| c.editor_set_arrows(arrows)));
+    looks.on_add_line_point(|line, x, y| {
+        with_controller(|c| c.editor_add_line_point(place(line), x, y))
+    });
+    looks.on_move_line_point(|line, point, x, y, steps, free| {
+        with_controller(|c| {
+            c.editor_move_line_point(place(line), place(point), (x, y), steps, free)
+        })
+    });
+    looks.on_remove_line_point(|line, point| {
+        with_controller(|c| c.editor_remove_line_point(place(line), place(point)))
     });
     looks.on_set_shadow_on(|on| with_controller(|c| c.editor_set_text_shadow(on)));
 }

@@ -103,13 +103,20 @@ impl Controller {
     ) {
         // Circles, triangles, stars and hearts have no corners.
         editor.set_corners_shown(selected.iter().any(|(_, element)| !has_no_corners(element)));
+        self.show_lines(selected, mixed);
         let outlines: Vec<Outline> = selected
             .iter()
             .map(|(_, element)| element.outline())
             .collect();
-        let fill = common(outlines.iter().map(|outline| outline.fill));
-        let gradients_differ = self.show_fill_gradient(selected);
-        if fill.is_none() || gradients_differ {
+        // Lines have no background.
+        let filled: Vec<(usize, &Element)> = selected
+            .iter()
+            .filter(|(_, element)| !matches!(element, Element::Line(_)))
+            .copied()
+            .collect();
+        let fill = common(filled.iter().map(|(_, element)| element.outline().fill));
+        let gradients_differ = self.show_fill_gradient(&filled);
+        if !filled.is_empty() && (fill.is_none() || gradients_differ) {
             mixed.push("fill");
         }
         editor.set_fill_mixed(fill.is_none());

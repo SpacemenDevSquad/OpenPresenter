@@ -23,9 +23,12 @@ pub(crate) fn snapped_frame(element: &Element) -> model::Frame {
 }
 
 /// Whether `element` is drawn without corners (a circle, triangle, star or
-/// heart), so the Corners field doesn't apply to it.
+/// heart, or a line), so the Corners field doesn't apply to it.
 pub(crate) fn has_no_corners(element: &Element) -> bool {
-    matches!(element, Element::Ellipse(_) | Element::Shape(_))
+    matches!(
+        element,
+        Element::Ellipse(_) | Element::Shape(_) | Element::Line(_)
+    )
 }
 
 /// What a size typed into the size field applies to.
@@ -151,7 +154,7 @@ impl Controller {
             let Some(element) = slide.elements.get_mut(index) else {
                 continue;
             };
-            if matches!(element, Element::Text(_)) {
+            if matches!(element, Element::Text(_) | Element::Line(_)) {
                 continue;
             }
             let frame = element.frame_mut();
@@ -184,7 +187,7 @@ impl Controller {
 
     /// Shows the Size section and its Width and Height for the selection:
     /// only for pictures and shapes (text boxes size themselves on the
-    /// slide). Also called on every step of a resize, so the fields follow
+    /// slide, and lines have points). Also called on every step of a resize, so the fields follow
     /// the mouse; it only reads the selected frames.
     pub(crate) fn show_size_fields(&self) {
         let Some(ui) = self.ui.upgrade() else {
@@ -195,16 +198,17 @@ impl Controller {
         let shapes: Vec<model::Frame> = selected
             .iter()
             .filter_map(|(_, element)| match element {
-                Element::Text(_) => None,
+                Element::Text(_) | Element::Line(_) => None,
                 _ => Some(*element.frame()),
             })
             .collect();
         let size_shown = !selected.is_empty() && shapes.len() == selected.len();
         editor.set_size_shown(size_shown);
-        // The Angle field (ADR-0005): every selected element but sounds.
+        // The Angle field (ADR-0005): every selected element but
+        // sounds and lines.
         let turnable: Vec<i32> = selected
             .iter()
-            .filter(|(_, element)| !element.is_icon())
+            .filter(|(_, element)| element.can_turn())
             .map(|(_, element)| element.frame().rotation)
             .collect();
         editor.set_rotation_shown(!turnable.is_empty());

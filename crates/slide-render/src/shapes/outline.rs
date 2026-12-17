@@ -32,7 +32,9 @@ impl Form {
             | Element::Image(_)
             | Element::Video(_)
             | Element::Audio(_)
-            | Element::LiveInput(_) => Self::Box,
+            | Element::LiveInput(_)
+            // Drawn on its own (`shapes/line.rs`), never as an outline.
+            | Element::Line(_) => Self::Box,
         }
     }
 }
@@ -83,18 +85,7 @@ pub(crate) fn draw_outline(
     ) else {
         return;
     };
-    let (dash, line_cap) = match outline.stroke_style {
-        StrokeStyle::Solid => (None, tiny_skia::LineCap::Butt),
-        StrokeStyle::Dashed => (
-            tiny_skia::StrokeDash::new(DASH.map(|length| length * stroke_width).to_vec(), 0.0),
-            tiny_skia::LineCap::Butt,
-        ),
-        // Very short dashes with round ends are dots.
-        StrokeStyle::Dotted => (
-            tiny_skia::StrokeDash::new(vec![0.01, DOT_SPACING * stroke_width], 0.0),
-            tiny_skia::LineCap::Round,
-        ),
-    };
+    let (dash, line_cap) = pattern(outline.stroke_style, stroke_width);
     let stroke = tiny_skia::Stroke {
         width: stroke_width,
         line_cap,
@@ -114,6 +105,26 @@ pub(crate) fn draw_outline(
         tiny_skia::Transform::identity(),
         mask,
     );
+}
+
+/// The dashes of a `style` (none for a solid line) `stroke_width` wide, and
+/// the shape of their ends.
+pub(crate) fn pattern(
+    style: StrokeStyle,
+    stroke_width: f32,
+) -> (Option<tiny_skia::StrokeDash>, tiny_skia::LineCap) {
+    match style {
+        StrokeStyle::Solid => (None, tiny_skia::LineCap::Butt),
+        StrokeStyle::Dashed => (
+            tiny_skia::StrokeDash::new(DASH.map(|length| length * stroke_width).to_vec(), 0.0),
+            tiny_skia::LineCap::Butt,
+        ),
+        // Very short dashes with round ends are dots.
+        StrokeStyle::Dotted => (
+            tiny_skia::StrokeDash::new(vec![0.01, DOT_SPACING * stroke_width], 0.0),
+            tiny_skia::LineCap::Round,
+        ),
+    }
 }
 
 #[cfg(test)]

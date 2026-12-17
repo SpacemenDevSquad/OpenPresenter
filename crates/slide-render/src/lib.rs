@@ -27,7 +27,8 @@
 //!   frame (solid, dashed or dotted, with rounded corners); an
 //!   [`Ellipse`](model::Ellipse) the same, as an oval filling its frame,
 //!   and a [`Shape`](model::Shape) as a triangle, star or heart filling
-//!   its frame (ADR-0005).
+//!   its frame (ADR-0005). A [`Line`](model::Line) goes smoothly through its
+//!   points, with arrowheads if it has them.
 //! - **Around letters** (ADR-0005): a shadow, then an outline, then the
 //!   letters on top. Both can reach past the box.
 //! - **Autosize:** the largest whole size at which the text fits its box,
@@ -54,6 +55,7 @@ pub use images::ImageSource;
 pub use moving_layers::{LayerDraw, MovingLayers};
 pub use placement::Placement;
 pub use renderer::{RenderError, RenderedSlide, SlideRenderer};
+pub use shapes::line::line_commands;
 pub use text::carets::{Caret, CaretLine, TextGeometry};
 pub use text::families::{FontFamily, font_families, nearest_weight};
 

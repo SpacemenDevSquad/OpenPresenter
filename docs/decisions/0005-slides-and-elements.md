@@ -10,6 +10,7 @@
 |---|---|
 | Text box | Style, styled parts, background and outline |
 | Rectangle, circle, shape | Triangle, star and heart are one `Shape` with a kind. Outlines are drawn inside the frame |
+| Line | Two or more points, with or without an arrowhead at each end |
 | Image, video, sound, live input | See 0009, 0011, 0012, 0013 |
 
 **Text boxes.** A box has one style, plus `spans`: parts whose font, size, weight, color and so on differ. Broken spans are ignored, never a crash, and spans follow the text as it is typed. All caps keeps the text as typed and draws it in capitals. Autosize can have a smallest and a largest size; text that doesn't fit at the smallest overflows, so the user can see it.
@@ -17,6 +18,8 @@
 **Gradients.** The background of a shape or a text box can run from its color to a second one, at an angle in degrees clockwise (0 is left to right, 90 top to bottom). Each end is reached exactly at the edge of the box. Pictures, videos and outlines have one color.
 
 **Around letters.** Line spacing (in percent of the usual), an outline and a shadow are always the whole box's, never a styled part's. The outline grows outward, so letters keep their shape. The shadow is the shape of the letters and their outline, moved, blurred and filled with a color or a gradient. Both may reach past the box. A soft shadow is blurred at a smaller size, because drawing it whole took three times as long; it adds about 7 ms to a 1080p slide on an M-series Mac, on the background thread that draws slides ahead.
+
+**Lines** go smoothly through their points; with only two they are straight. The frame is the box around the points, so moving an element works the same for all. A line is never turned or resized as a box: its points are moved. An arrowhead grows with the line's width, and is shorter on a short line.
 
 **Rotated elements** are drawn upright into an image, which is then turned. Videos and moving pictures are turned by the GPU.
 

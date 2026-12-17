@@ -66,6 +66,15 @@ impl Element {
                 stroke_color: ellipse.stroke_color,
                 corner_radius: 0,
             },
+            // All line, nothing behind it.
+            Self::Line(line) => Outline {
+                fill: Color::transparent(),
+                gradient: None,
+                stroke_width: line.stroke_width,
+                stroke_style: line.stroke_style,
+                stroke_color: line.stroke_color,
+                corner_radius: 0,
+            },
             Self::Shape(shape) => Outline {
                 fill: shape.fill,
                 gradient: shape.gradient,
@@ -136,6 +145,11 @@ impl Element {
                 live.corner_radius = corner_radius;
             }
             Self::Audio(_) => {}
+            Self::Line(line) => {
+                line.stroke_width = stroke_width.max(1);
+                line.stroke_style = stroke_style;
+                line.stroke_color = stroke_color;
+            }
             // An ellipse has no corners.
             Self::Ellipse(ellipse) => {
                 ellipse.fill = fill;

@@ -103,6 +103,10 @@ fn elements_touching(
         .enumerate()
         .filter(|(_, element)| !element.hidden())
         .filter(|(_, element)| {
+            // A line: where it is, not all of the box around it.
+            if let model::Element::Line(line) = element {
+                return line.touches((left, top, right, bottom));
+            }
             // A turned element: the upright box around it (ADR-0005).
             let frame = element.frame().bounds();
             let (frame_right, frame_bottom) =

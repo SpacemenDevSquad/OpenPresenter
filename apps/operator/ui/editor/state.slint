@@ -306,7 +306,8 @@ export global Editor {
     in property <int> caret-request-anchor;
     callback stop-typing();
     // 0 text box, 1 rectangle, 2 image (asks for a file), 3 circle,
-    // 4 video (asks for a file).
+    // 4 video (asks for a file), 5 audio (too), 6 triangle, 7 star,
+    // 8 heart, 9 live input, 12 line.
     callback add-element(int);
     callback delete-element();
     // 0 to front, 1 forward, 2 backward, 3 to back.

@@ -22,6 +22,8 @@ The plain data that everything else is built on: slides and what is on them, pre
 | [`src/text/import_lines.rs`](src/text/import_lines.rs) | The text box of a theme that imported text goes into. |
 | [`src/elements/element.rs`](src/elements/element.rs) | Anything that can be on a slide, and what all of it has in common. |
 | [`src/elements/shapes.rs`](src/elements/shapes.rs) | Rectangles, ellipses, triangles, stars and hearts, and what an outline is. |
+| [`src/elements/line.rs`](src/elements/line.rs) | A line: its points, its arrowheads, and adding and removing points. |
+| [`src/elements/curve.rs`](src/elements/curve.rs) | The smooth curve a line takes through its points. |
 | [`src/elements/outline.rs`](src/elements/outline.rs) | Reads and changes the outline of any element. |
 | [`src/elements/image.rs`](src/elements/image.rs) | A picture on a slide. |
 | [`src/elements/video.rs`](src/elements/video.rs) | A video on a slide, where it starts and stops, and the parts it skips. |

@@ -62,24 +62,29 @@ impl Targets {
             });
         }
         for frame in others {
-            let (left, top) = (frame.x, frame.y);
-            let (right, bottom) = (left + frame.width as i32, top + frame.height as i32);
-            for at in [left, left + frame.width as i32 / 2, right] {
-                targets.vertical.push(Target {
-                    at,
-                    from: top,
-                    to: bottom,
-                });
-            }
-            for at in [top, top + frame.height as i32 / 2, bottom] {
-                targets.horizontal.push(Target {
-                    at,
-                    from: left,
-                    to: right,
-                });
-            }
+            targets.add(frame);
         }
         targets
+    }
+
+    /// Adds `frame`'s edges and center.
+    pub fn add(&mut self, frame: Frame) {
+        let (left, top) = (frame.x, frame.y);
+        let (right, bottom) = (left + frame.width as i32, top + frame.height as i32);
+        for at in [left, left + frame.width as i32 / 2, right] {
+            self.vertical.push(Target {
+                at,
+                from: top,
+                to: bottom,
+            });
+        }
+        for at in [top, top + frame.height as i32 / 2, bottom] {
+            self.horizontal.push(Target {
+                at,
+                from: left,
+                to: right,
+            });
+        }
     }
 }
 

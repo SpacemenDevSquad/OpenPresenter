@@ -14,6 +14,7 @@ impl Element {
             | Self::Rectangle(_)
             | Self::Ellipse(_)
             | Self::Shape(_)
+            | Self::Line(_)
             | Self::Video(_)
             | Self::Audio(_)
             | Self::LiveInput(_) => None,

@@ -6,7 +6,7 @@ use model::{Element, Ellipse, Rectangle, TextBox};
 
 impl Controller {
     /// "+ Add Element": Text Box (0), Rectangle (1), Circle (3), Triangle
-    /// (6), Star (7), Heart (8) or Live Input (9); Image (2), Video (4) and
+    /// (6), Star (7), Heart (8), Line (12) or Live Input (9); Image (2), Video (4) and
     /// Audio (5) ask for a file first. A new text box is ready to type into.
     pub fn editor_add_element(&mut self, kind: i32) {
         self.end_typing();
@@ -38,6 +38,7 @@ impl Controller {
             6 => Element::Shape(model::Shape::new_on(size, model::ShapeKind::Triangle)),
             7 => Element::Shape(model::Shape::new_on(size, model::ShapeKind::Star)),
             8 => Element::Shape(model::Shape::new_on(size, model::ShapeKind::Heart)),
+            12 => Element::Line(model::Line::new_on(size)),
             _ => return,
         };
         let is_text = matches!(element, Element::Text(_));
