@@ -516,3 +516,32 @@ fn a_text_field_takes_typing_and_a_checkbox_ticks() {
         .dispatch_event(WindowEvent::KeyPressed { text: " ".into() });
     assert_eq!(*looping.borrow(), [true, false]);
 }
+
+#[test]
+fn props_are_listed_and_clicked_as_a_list_or_a_grid() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().expect("the UI loads");
+    ui.window().set_size(LogicalSize::new(1400.0, 900.0));
+    let props = ui.global::<crate::ui::Props>();
+    let opened = Rc::new(RefCell::new(0));
+    let heard = opened.clone();
+    props.on_opened(move || *heard.borrow_mut() += 1);
+    let clicked = Rc::new(RefCell::new(Vec::new()));
+    let heard = clicked.clone();
+    props.on_clicked(move |index| heard.borrow_mut().push(index));
+    ui.show().expect("shows");
+    click_named(&ui, "Props");
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
+    let entry = |name: &str| crate::ui::PropEntry {
+        name: name.into(),
+        ..Default::default()
+    };
+    props.set_entries(Rc::new(VecModel::from(vec![entry("Logo"), entry("Lower Third")])).into());
+    for grid in [false, true] {
+        ui.global::<crate::ui::QuickMenu>().set_props_grid(grid);
+        click_named(&ui, "Lower Third");
+        click_named(&ui, "Logo");
+    }
+    assert_eq!(*opened.borrow(), 1);
+    assert_eq!(*clicked.borrow(), [1, 0, 1, 0]);
+}

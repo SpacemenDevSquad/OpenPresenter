@@ -26,11 +26,11 @@ import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.sl
 import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData, GuideLine, KindRow } from "editor.slint";
 import { PlaybackWindow, SkipData } from "playback.slint";
 import { MacrosView, Macros, MacroBlock, MacroEntry, PinnedMacros, HotkeyRow } from "macros.slint";
-import { QuickMenu } from "quick_menu.slint";
+import { QuickMenu, Props, PropEntry, PropsMenu } from "quick_menu.slint";
 import { MacroIcon } from "symbols.slint";
 import { Commands, CommandRow } from "commands.slint";
 
-export { QuickMenu, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
+export { QuickMenu, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, EditorElement, SelectionRect, DesignData, GuideLine, PlaybackWindow, SkipData }
 
 // A project on Settings → Credits (ADR-0016): its heading on the first
 // under it (empty otherwise), what it is for, its license and home page.
@@ -1333,7 +1333,16 @@ export component AppWindow inherits Window {
                             vertical-stretch: 1;
                             add-clicked => { root.current-tab = 4; }
                         }
-                        if root.side-tab != 0: Text {
+                        if root.side-tab == 1: PropsMenu {
+                            vertical-stretch: 1;
+                            add-clicked => {
+                                Editor.set-overlay-section(0);
+                                root.current-tab = 2;
+                            }
+                            // The arrow keys go back to the slides.
+                            used => { keys.focus(); }
+                        }
+                        if root.side-tab == 2: Text {
                             vertical-stretch: 1;
                             text: "Coming soon";
                             color: Theme.muted-text;

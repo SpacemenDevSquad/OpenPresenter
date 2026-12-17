@@ -432,6 +432,9 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     });
     ui.global::<ui::QuickMenu>()
         .on_changed(|| with_controller(|c| c.quick_menu_changed()));
+    let props = ui.global::<ui::Props>();
+    props.on_opened(|| with_controller(|c| c.props_opened()));
+    props.on_clicked(|index| with_controller(|c| c.prop_clicked(index as usize)));
     ui.global::<ui::Sizes>()
         .on_changed(|| with_controller(|c| c.sizes_changed()));
     drops::watch(&ui);

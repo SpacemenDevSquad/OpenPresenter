@@ -16,6 +16,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **A + on the Library tab** makes a new, empty deck.
 - **A slider for the size of the slides** in the lower right corner of Show: 2 to 5 in a row, filling it.
 - **Reflow:** a Delete Slide Break button, a slider for the size of its text, and a line above each slide with its number and a ⋯ menu. It shows the playlist's dividers.
+- **Props in the quick menu** on Show: every prop, as a list or a grid with pictures (Settings → Quick Menu). A click puts one on every display and keeps it lit; another takes it off.
 - **A new color picker** everywhere: a small pop-out where changes show at once; click outside when done.
 - Drop-downs, text fields, checkboxes and sliders look like the buttons. Main buttons have the logo's colors.
 - **`SHA256SUMS.txt`** with each release, to check a download.

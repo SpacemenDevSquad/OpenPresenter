@@ -104,7 +104,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0006) |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides |
 | ✅ | Import themes: the user designs how imported text slides look. Themes are made in the Overlays tab (ADR-0010), and `.txt` song imports can use one: its import box receives the lyrics. Existing slides can be given a theme with Apply Theme… PowerPoint imports don't use themes (ADR-0008) |
-| ✅ | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Overlays tab (ADR-0010), with their own fade time; put on screen by macros, on one display or all (ADR-0014) |
+| ✅ | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Overlays tab (ADR-0010), with their own fade time; put on every display with a click in the quick menu on Show, or by macros on one display or all (ADR-0014) |
 | ✅ | PowerPoint (`.pptx`, `.ppt`) import: each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice (chosen in Settings → Deck), and the file becomes a library deck (ADR-0008) |
 | ⬜ | Lines |
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together |
@@ -201,7 +201,8 @@ The protocol is ready for these, but none is built yet.
 |---|---|
 | 🚧 | Redesign the operator window: more professional, still sleek and modern (ADR-0020). Built: the top bar, glass-like panels, the playlist's heading, boxed switches, font and colors on every screen. Left: polishing from the owner's notes |
 | ✅ | A slider for how many slides go in a row on Show, 2 to 5; they fill the row (ADR-0020) |
-| ⬜ | Props and Timers beside Macros in the Show sidebar (they say "Coming soon"). Settings → Quick Menu already has the grid or list choice for each |
+| ✅ | Props beside Macros in the Show sidebar, as a grid with pictures or a list (Settings → Quick Menu) |
+| ⬜ | Timers beside them (it says "Coming soon"). Settings → Quick Menu already has the grid or list choice |
 | ⬜ | Redesign openpresenter.org to describe the features and help sell the app |
 
 ---

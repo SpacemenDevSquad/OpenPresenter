@@ -30,6 +30,7 @@ mod playback;
 mod playlist;
 mod powerpoint;
 mod propresenter;
+mod props;
 mod quick_menu;
 mod recent;
 mod reflow;
@@ -125,6 +126,8 @@ pub struct Controller {
     reflow: reflow::ReflowState,
     /// The props on screen, as the output engine reports them (ADR-0014).
     props_on_screen: Vec<protocol::PropShown>,
+    /// The props the quick menu lists.
+    props: props::PropsState,
     /// The Macros tab's block canvas (ADR-0014).
     macros: macros::MacrosState,
     /// Each command's chosen key (ADR-0015), in the order of
@@ -222,6 +225,7 @@ impl Controller {
             audio_choices: audio::AudioChoices::default(),
             reflow: reflow::ReflowState::default(),
             props_on_screen: Vec::new(),
+            props: props::PropsState::default(),
             macros: macros::MacrosState::default(),
             command_choices: Vec::new(),
             autosave_timer: slint::Timer::default(),
@@ -303,11 +307,16 @@ impl Controller {
             LinkEvent::Event(Event::DisplaysChanged { displays }) => {
                 self.displays = displays;
                 self.show_displays();
+                self.show_props_on();
                 // A display capture's Display menu lists them (ADR-0013).
                 self.show_live_section();
             }
-            // Which props are on screen, for macros' conditions (ADR-0014).
-            LinkEvent::Event(Event::PropsChanged { props }) => self.props_on_screen = props,
+            // Which props are on screen, for the quick menu and macros'
+            // conditions (ADR-0014).
+            LinkEvent::Event(Event::PropsChanged { props }) => {
+                self.props_on_screen = props;
+                self.show_props_on();
+            }
         }
     }
 
@@ -316,6 +325,7 @@ impl Controller {
         self.displays = state.displays;
         self.props_on_screen = state.props;
         self.show_displays();
+        self.show_props_on();
 
         let first_connection = !self.connected_before;
         self.connected_before = true;
@@ -887,6 +897,10 @@ impl Controller {
             self.theme_preview_drawn(serial, &drawn.image);
             return;
         }
+        if let Purpose::Prop { version, index } = drawn.purpose {
+            self.prop_drawn(version, index, &drawn.image);
+            return;
+        }
         if let Purpose::Design { version, index } = drawn.purpose {
             self.design_thumbnail_drawn(version, index, &drawn.image);
             return;
@@ -919,6 +933,7 @@ impl Controller {
             | Purpose::Sprite { .. }
             | Purpose::CropWhole { .. }
             | Purpose::Design { .. }
+            | Purpose::Prop { .. }
             | Purpose::ImportPreview { .. } => {}
         }
     }

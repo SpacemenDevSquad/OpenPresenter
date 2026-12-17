@@ -193,6 +193,9 @@ impl Controller {
         if let Some(list) = self.designs.lists.get_mut(&kind) {
             list.remove(index);
         }
+        if kind == DesignKind::Prop {
+            self.prop_deleted(id);
+        }
         let count = self.design_list().len();
         match self.designs.current.get(&kind).copied() {
             _ if count == 0 => {
