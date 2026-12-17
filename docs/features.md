@@ -79,7 +79,6 @@ The core of the app: content on screens, smoothly.
 | ✅ | Same title asks: Overwrite / Keep both / Skip |
 | ✅ | Clear the library; export and import whole libraries (`.oplib`) |
 | ✅ | Song details: title, author, copyright, CCLI number (Deck tab) |
-| ⬜ | Arrangements: the order sections are sung in |
 | ⬜ | Choose where the library database is stored (so it can sit in a folder that's backed up) |
 | ⬜ | Automatic library backups |
 | ⬜ | Show CCLI license info on the first or last slide |
