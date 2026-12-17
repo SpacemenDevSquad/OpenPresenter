@@ -4,6 +4,7 @@
 import { NavButton } from "../controls/buttons.slint";
 import { Playlist } from "../playlist/playlist.slint";
 import { Panel, Theme } from "../theme/theme.slint";
+import { AppActions } from "actions.slint";
 import { Navigation } from "navigation.slint";
 import { ConnectionState, Status } from "status.slint";
 
@@ -24,8 +25,7 @@ export component TopBar inherits Rectangle {
         width: parent.width - 2 * Theme.gap;
         height: 44px;
         screens := HorizontalLayout {
-            // In full screen too, where the buttons come with the menu bar.
-            x: Math.max(8px, root.window-buttons-width);
+            x: AppActions.window-full-screen ? 8px : Math.max(8px, root.window-buttons-width);
             y: 6px;
             width: self.preferred-width;
             height: 32px;

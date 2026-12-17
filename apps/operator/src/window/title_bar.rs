@@ -108,8 +108,8 @@ pub fn window_event(
     EventResult::Propagate
 }
 
-/// Full screen has begun or ended, also by the green button or Esc, which
-/// our menu doesn't know of. Slint would go on believing the old state,
+/// Full screen has begun or ended, also by the green button, which our
+/// menu doesn't know of. Slint would go on believing the old state,
 /// as the last resize comes before winit has the new one.
 pub(super) fn full_screen_changed() {
     let Some(ui) = UI.with_borrow(|ui| ui.as_ref().and_then(slint::Weak::upgrade)) else {
@@ -123,12 +123,25 @@ pub(super) fn full_screen_changed() {
     if window.is_fullscreen() != full_screen {
         window.set_fullscreen(full_screen);
     }
+    show_full_screen(&ui, full_screen);
+    place_buttons();
+}
+
+/// Full screen is about to end: the top bar makes room before the window's
+/// buttons are back.
+pub(super) fn full_screen_ending() {
+    if let Some(ui) = UI.with_borrow(|ui| ui.as_ref().and_then(slint::Weak::upgrade)) {
+        show_full_screen(&ui, false);
+    }
+}
+
+/// The top bar and the Window menu follow full screen.
+fn show_full_screen(ui: &ui::AppWindow, full_screen: bool) {
     let app_actions = ui.global::<ui::AppActions>();
     if app_actions.get_window_full_screen() != full_screen {
         app_actions.set_window_full_screen(full_screen);
         super::menu::register_window_menu_soon(0);
     }
-    place_buttons();
 }
 
 /// System Settings → Desktop & Dock → "Double-click a window's title bar to".

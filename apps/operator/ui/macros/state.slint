@@ -79,6 +79,8 @@ export global Macros {
     callback toggle-pin(int);
     in property <int> selected: -1;
     in property <bool> has-macro;
+    // Blocks on the canvas are selected.
+    in property <bool> any-selected;
     // The row being renamed in place (-1: none).
     in-out property <int> renaming: -1;
     callback shown();

@@ -1,4 +1,5 @@
 // The keys for running the show, while the Show tab is open and no dialog is.
+// On every tab, Escape leaves full screen if nothing else has a use for it.
 
 import { CategoryDialog } from "../dialogs/category.slint";
 import { ConfirmDialog } from "../dialogs/confirm.slint";
@@ -17,13 +18,31 @@ import { Navigation } from "../window/navigation.slint";
 import { Show } from "show.slint";
 
 export component LiveKeys inherits FocusScope {
+    property <bool> dialog-open: Displays.add-dialog-open || Displays.trial-display != ""
+        || CategoryDialog.open || ConflictDialog.open
+        || ConfirmDialog.open || NameDialog.open
+        || UpdateDialog.open
+        || LabelDialog.open || ThemeDialog.open || Files.importing;
+    property <int> tab: Navigation.current-tab;
+    // The field that had the keys went with its tab or dialog: without
+    // this, no key would arrive until the next click. (The editor's own
+    // canvas keeps them when a dialog over it closes.)
+    changed tab => { root.focus(); }
+    changed dialog-open => {
+        if (!root.dialog-open && root.tab != 1 && root.tab != 2) {
+            root.focus();
+        }
+    }
     key-pressed(event) => {
-        if (Navigation.current-tab != 0 || Displays.add-dialog-open || Displays.trial-display != ""
-            || CategoryDialog.open || ConflictDialog.open
-            || ConfirmDialog.open || NameDialog.open
-            || UpdateDialog.open
-            || LabelDialog.open || ThemeDialog.open || Files.importing) {
-                return reject;
+        if (root.dialog-open) {
+            return reject;
+        }
+        if (event.text == Key.Escape && AppActions.window-full-screen) {
+            AppActions.window-command(2);
+            return accept;
+        }
+        if (Navigation.current-tab != 0) {
+            return reject;
         }
         // The command keys (Settings → Hotkeys, ADR-0015).
         if (Commands.pressed("undo")) {

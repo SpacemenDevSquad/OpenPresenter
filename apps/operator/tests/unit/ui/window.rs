@@ -38,19 +38,18 @@ fn the_top_bar_and_boxed_switches_change_what_is_shown() {
 }
 
 #[test]
-fn the_window_buttons_keep_their_room_in_full_screen() {
+fn the_tabs_take_the_window_buttons_place_in_full_screen() {
     let ui = window(1400.0, 900.0);
     ui.set_window_buttons_width(80.0);
     ui.show().expect("shows");
-    for full_screen in [false, true, false] {
+    for (full_screen, left) in [(false, 88.0), (true, 16.0), (false, 88.0)] {
         ui.global::<ui::AppActions>()
             .set_window_full_screen(full_screen);
         wait(50);
         let show = ElementHandle::find_by_element_type_name(&ui, "NavButton")
             .next()
             .expect("the Show button");
-        // 8 to the bar's edge, then the room.
-        assert_eq!(show.absolute_position().x, 88.0, "{full_screen}");
+        assert_eq!(show.absolute_position().x, left, "{full_screen}");
     }
 }
 

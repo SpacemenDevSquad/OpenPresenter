@@ -53,7 +53,7 @@ export component EditorCanvas inherits FocusScope {
             Editor.stop-cropping();
             return accept;
         }
-        if (event.text == Key.Escape) {
+        if (event.text == Key.Escape && Editor.selected-count > 0) {
             Editor.select-element(-1);
             return accept;
         }

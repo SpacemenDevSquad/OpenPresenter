@@ -14,8 +14,12 @@ pub(crate) fn window_command(ui: &AppWindow, command: i32) {
         2 => {
             let full_screen = !window.is_fullscreen();
             window.set_fullscreen(full_screen);
-            ui.global::<ui::AppActions>()
-                .set_window_full_screen(full_screen);
+            // macOS tells once it has entered: until then the window's
+            // buttons are still in the top bar.
+            if !(full_screen && cfg!(target_os = "macos")) {
+                ui.global::<ui::AppActions>()
+                    .set_window_full_screen(full_screen);
+            }
             // The item's title changed, so Slint may have rebuilt the menu.
             #[cfg(target_os = "macos")]
             register_window_menu_soon(0);

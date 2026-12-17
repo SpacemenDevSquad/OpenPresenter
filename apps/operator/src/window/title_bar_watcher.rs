@@ -14,7 +14,7 @@ use objc2::runtime::{AnyObject, NSObject};
 use objc2::{ClassType, DeclaredClass, declare_class, msg_send_id, mutability, sel};
 use objc2_app_kit::{
     NSView, NSViewFrameDidChangeNotification, NSWindow, NSWindowDidEnterFullScreenNotification,
-    NSWindowDidExitFullScreenNotification,
+    NSWindowDidExitFullScreenNotification, NSWindowWillExitFullScreenNotification,
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSNotificationName};
 use std::cell::{Cell, OnceCell};
@@ -39,7 +39,7 @@ declare_class!(
 
     impl DeclaredClass for Watcher {}
 
-    // SAFETY: both methods have the signature of a notification's: they
+    // SAFETY: the methods have the signature of a notification's: they
     // take the notification and return nothing.
     unsafe impl Watcher {
         #[method(buttonsMoved:)]
@@ -58,6 +58,11 @@ declare_class!(
         fn full_screen_changed(&self, _notification: &NSNotification) {
             // winit hears of it at the same time, maybe after us.
             soon(super::title_bar::full_screen_changed);
+        }
+
+        #[method(fullScreenEnding:)]
+        fn full_screen_ending(&self, _notification: &NSNotification) {
+            soon(super::title_bar::full_screen_ending);
         }
     }
 );
@@ -79,10 +84,11 @@ pub(super) fn watch(window: &NSWindow, views: &[&NSView]) {
             let watcher: Retained<Watcher> =
                 unsafe { msg_send_id![main_thread.alloc::<Watcher>(), init] };
             // SAFETY: the names are constants of AppKit.
-            let (moved, entered, left) = unsafe {
+            let (moved, entered, leaving, left) = unsafe {
                 (
                     NSViewFrameDidChangeNotification,
                     NSWindowDidEnterFullScreenNotification,
+                    NSWindowWillExitFullScreenNotification,
                     NSWindowDidExitFullScreenNotification,
                 )
             };
@@ -92,6 +98,7 @@ pub(super) fn watch(window: &NSWindow, views: &[&NSView]) {
             for name in [entered, left] {
                 observe(&watcher, sel!(fullScreenChanged:), name, window);
             }
+            observe(&watcher, sel!(fullScreenEnding:), leaving, window);
             watcher
         });
     });

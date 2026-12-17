@@ -12,7 +12,7 @@ export component CanvasKeys inherits FocusScope {
             Macros.delete-blocks();
             return accept;
         }
-        if (event.text == Key.Escape) {
+        if (event.text == Key.Escape && Macros.any-selected) {
             Macros.select-in(0, 0, 0, 0, false);
             return accept;
         }

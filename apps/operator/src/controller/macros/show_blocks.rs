@@ -60,6 +60,8 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
+        ui.global::<Macros>()
+            .set_any_selected(!self.macros.canvas.selected.is_empty());
         let macros_list = &self.macros.list;
         let props = &self.macros.props;
         let screens = &self.macros.screens;

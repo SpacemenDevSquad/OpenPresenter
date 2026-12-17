@@ -31,7 +31,9 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Quit closes the output windows too | | | |
 | Unsaved playlist asks before quitting | | | |
 | Reopens the last playlist at the next start | | | |
-| *(macOS)* The window's three buttons are centered in the top bar from the start, and after resizing, renaming the playlist and leaving full screen; the Show button never slides under them | | – | – |
+| *(macOS)* The window's three buttons are centered in the top bar from the start, and after resizing, renaming the playlist and leaving full screen |
+| *(macOS)* In full screen the top bar's tabs are all the way left; leaving it (green button, Window menu or Esc) puts them beside the three buttons again | | – | – |
+| Esc leaves full screen from every tab; with something selected or typed in, it ends that first | | | | | – | – |
 | *(macOS)* Dragging the top bar's empty parts moves the window; a double-click zooms it; a click does nothing; every button in the bar still clicks | | – | – |
 | The opened playlist's name is at the top of the playlist, and changes with Save As | | | |
 | Text on every screen is easy to read over the blue and violet background | | | |
