@@ -289,6 +289,7 @@ What belongs to the whole window.
 |---|---|
 | [`ui/window/top_bar.slint`](ui/window/top_bar.slint) | The bar at the top: the tabs, the playlist's name and the displays. |
 | [`ui/window/navigation.slint`](ui/window/navigation.slint) | Which screen is open, and which tab in it. |
+| [`ui/window/submenus.slint`](ui/window/submenus.slint) | What is chosen in the menus inside the File menu. |
 | [`ui/window/actions.slint`](ui/window/actions.slint) | Actions for the whole app, mostly from the menus. |
 | [`ui/window/status.slint`](ui/window/status.slint) | The link to the output engine, the number of displays, and videos being converted. |
 

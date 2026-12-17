@@ -10,6 +10,7 @@ mod keys;
 mod labels;
 mod lines;
 mod macros;
+mod menu_bar;
 mod settings;
 mod show;
 mod support;

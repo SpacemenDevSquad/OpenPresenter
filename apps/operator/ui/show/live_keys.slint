@@ -27,6 +27,13 @@ export component LiveKeys inherits FocusScope {
     // this, no key would arrive until the next click. (The editor's own
     // canvas keeps them when a dialog over it closes.)
     changed tab => { root.focus(); }
+    property <int> return-keys: Navigation.return-keys;
+    changed return-keys => {
+        // The editor and the Macros tab have their own.
+        if (root.tab == 0 || root.tab == 3) {
+            root.focus();
+        }
+    }
     changed dialog-open => {
         if (!root.dialog-open && root.tab != 1 && root.tab != 2) {
             root.focus();
