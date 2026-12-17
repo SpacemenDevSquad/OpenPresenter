@@ -32,6 +32,7 @@ The heart of the program: the thread that owns the windows on the displays and k
 | [`src/app/content/finished.rs`](src/app/content/finished.rs) | Takes in the images that were drawn ahead. |
 | [`src/app/playing/video.rs`](src/app/playing/video.rs) | Plays the videos and GIFs on the live slide. |
 | [`src/app/playing/sound.rs`](src/app/playing/sound.rs) | Plays the sounds on the live slide. |
+| [`src/app/playing/transport.rs`](src/app/playing/transport.rs) | Pauses and moves the live slide's only video or sound, and tells the operator where it is. |
 | [`src/app/playing/live_input.rs`](src/app/playing/live_input.rs) | Runs the cameras, displays and sound inputs on the live slide. |
 | [`src/app/playing/volume.rs`](src/app/playing/volume.rs) | Works out how loud everything is. |
 | [`src/app/playing/video_error.rs`](src/app/playing/video_error.rs) | Says on the display that a video can't play. |
@@ -102,6 +103,7 @@ Playing videos and animated GIFs.
 | [`src/video/gif.rs`](src/video/gif.rs) | Plays an animated GIF, keeping only the newest picture in memory. |
 | [`src/video/player/mod.rs`](src/video/player/mod.rs) | Plays a video with GStreamer, and hands over each picture as it is due. |
 | [`src/video/player/trim.rs`](src/video/player/trim.rs) | Works out which part of a video plays, and what it skips. |
+| [`src/video/player/control.rs`](src/video/player/control.rs) | Pauses a video, moves it, and plays it again after it ends. |
 
 Each `mod.rs` that isn't listed only names the files in its folder.
 

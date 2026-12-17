@@ -165,6 +165,10 @@ pub(crate) struct Running {
     pub(crate) playing_for: Option<Content>,
     /// The next player's id.
     pub(crate) next_player: u64,
+    /// Where the live slide's only video or sound was last reported to be,
+    /// and when to look again (`transport`).
+    pub(crate) reported_playback: Option<protocol::Playback>,
+    pub(crate) next_playback_report: Instant,
     /// Set while a `VideoFrame` event is on its way: players' new pictures
     /// wake the window thread once, however many videos play.
     pub(crate) frames_pending: Arc<std::sync::atomic::AtomicBool>,

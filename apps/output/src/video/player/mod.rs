@@ -12,6 +12,7 @@
 //! says so and the next is queued without flushing, so the jump over a skip
 //! (and the loop back to the start) is seamless.
 
+mod control;
 pub(crate) mod trim;
 
 use crate::video::player::trim::{Trim, first_part, play_part};
@@ -19,7 +20,7 @@ use anyhow::Context;
 use gstreamer::prelude::*;
 use gstreamer_video::prelude::*;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use {gstreamer as gst, gstreamer_app as gst_app, gstreamer_video as gst_video};
@@ -91,6 +92,12 @@ pub struct Player {
     /// The part that plays; a change is used the next time it starts or
     /// loops.
     trim: Arc<Mutex<Trim>>,
+    /// Paused by the operator (Show's play button).
+    paused: Arc<AtomicBool>,
+    /// Played to its end without looping: playing again starts over.
+    ended: Arc<AtomicBool>,
+    /// The part after the one playing.
+    next_part: Arc<AtomicUsize>,
     latest: Arc<Mutex<Option<gst::Sample>>>,
     stop: Arc<AtomicBool>,
     watcher: Option<JoinHandle<()>>,
@@ -177,8 +184,12 @@ impl Player {
         let trim = Arc::new(Mutex::new(trim));
         let trim_now = trim.clone();
         let mut waiting_to_start = first_state == gst::State::Paused;
-        // The part after the one playing.
-        let mut next_part = 0;
+        let paused = Arc::new(AtomicBool::new(false));
+        let paused_now = paused.clone();
+        let ended = Arc::new(AtomicBool::new(false));
+        let ended_now = ended.clone();
+        let next_part = Arc::new(AtomicUsize::new(0));
+        let next_part_now = next_part.clone();
         let bus = pipeline.bus().context("the player has no bus")?;
         let watched = pipeline.downgrade();
         let stopping = stop.clone();
@@ -206,7 +217,10 @@ impl Player {
                                 if let Err(error) = play_part(&pipeline, first, true) {
                                     tracing::warn!(%error, "couldn't jump to the video's start");
                                 }
-                                next_part = after;
+                                next_part_now.store(after, Ordering::Relaxed);
+                                if paused_now.load(Ordering::Relaxed) {
+                                    continue;
+                                }
                                 if let Err(error) = pipeline.set_state(gst::State::Playing) {
                                     tracing::warn!(%error, "couldn't play the video");
                                 }
@@ -216,6 +230,7 @@ impl Player {
                         // looping. Not looping, the last picture stays.
                         (gst::MessageView::SegmentDone(_), Some(pipeline)) => {
                             let parts = parts();
+                            let next_part = next_part_now.load(Ordering::Relaxed);
                             let next = match parts.get(next_part) {
                                 Some(&part) => Some((part, next_part + 1)),
                                 None if looping => parts.first().map(|&part| (part, 1)),
@@ -225,7 +240,9 @@ impl Player {
                                 if let Err(error) = play_part(&pipeline, part, false) {
                                     tracing::warn!(%error, "couldn't play the video's next part");
                                 }
-                                next_part = after;
+                                next_part_now.store(after, Ordering::Relaxed);
+                            } else {
+                                ended_now.store(true, Ordering::Relaxed);
                             }
                         }
                         // The whole video ended (it plays as one, not in
@@ -240,7 +257,7 @@ impl Player {
                                     gst::ClockTime::ZERO,
                                 )
                             } else if let Some(&first) = parts.first() {
-                                next_part = 1;
+                                next_part_now.store(1, Ordering::Relaxed);
                                 play_part(&pipeline, first, true)
                             } else {
                                 Ok(())
@@ -249,6 +266,7 @@ impl Player {
                                 tracing::warn!(%error, "couldn't loop the video");
                             }
                         }
+                        (gst::MessageView::Eos(_), _) => ended_now.store(true, Ordering::Relaxed),
                         // The chosen sound device failed (unplugged): the
                         // video starts again where it was, silent until the
                         // device is back (ADR-0012).
@@ -286,6 +304,9 @@ impl Player {
             sound_only,
             looping,
             trim,
+            paused,
+            ended,
+            next_part,
             latest,
             stop,
             watcher: Some(watcher),

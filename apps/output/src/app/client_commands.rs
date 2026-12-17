@@ -76,6 +76,7 @@ impl Running {
                         live: self.show.live(),
                         displays: self.displays.clone(),
                         props: self.props.report(),
+                        playback: self.playback(),
                     }),
                 };
                 if sender.send(welcome).is_ok() {
@@ -117,6 +118,8 @@ impl Running {
             Command::SetAudioOutput { device } => self.set_audio_output(device),
             Command::SetOutputLevel { percent } => self.set_output_level(percent),
             Command::SetSlideLevel { percent } => self.set_slide_level(percent),
+            Command::SetMediaPaused { paused } => self.set_media_paused(paused),
+            Command::SeekMedia { position_ms } => self.seek_media(position_ms),
             Command::HighlightDisplay { display } => {
                 self.highlight = display;
                 // The ring is drawn by the next check, which has the event

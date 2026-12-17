@@ -12,7 +12,10 @@ impl Controller {
     pub fn link_event(&mut self, event: LinkEvent) {
         match event {
             LinkEvent::Connecting => self.set_connection(ConnectionState::Connecting, ""),
-            LinkEvent::Reconnecting => self.set_connection(ConnectionState::Reconnecting, ""),
+            LinkEvent::Reconnecting => {
+                self.set_connection(ConnectionState::Reconnecting, "");
+                self.playback_changed(None);
+            }
             LinkEvent::Failed(message) => self.set_connection(ConnectionState::Failed, &message),
             LinkEvent::WrongVersion => self.wrong_version(),
             LinkEvent::Welcome(state) => self.welcome(*state),
@@ -45,6 +48,7 @@ impl Controller {
                 self.props_on_screen = props;
                 self.show_props_on();
             }
+            LinkEvent::Event(Event::PlaybackChanged(playback)) => self.playback_changed(playback),
         }
     }
 
@@ -52,6 +56,7 @@ impl Controller {
         self.set_connection(ConnectionState::Connected, "");
         self.displays = state.displays;
         self.props_on_screen = state.props;
+        self.playback_changed(state.playback);
         self.show_displays();
         self.show_props_on();
 

@@ -178,6 +178,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Video loop (seamless), start/end, skips, brightness, volume | | | |
 | Looping video background behind lyrics | | | |
 | Sound on a slide plays while live; stops when the slide changes | | | |
+| A live slide with one video (or one sound): Play/Pause and the bar under the output preview; drag to move it; at the end, Play starts over. Two videos: no bar | | | |
 | Audio Output device and volume; Audio Monitoring in Playback window | | | |
 | Crop a picture and a video, by number and by dragging | | | |
 | Settings → Video: folder size, open, purge | | | |

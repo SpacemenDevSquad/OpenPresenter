@@ -7,6 +7,7 @@ import { PinnedMacros } from "../macros/pinned.slint";
 import { Sizes } from "../theme/sizes.slint";
 import { Panel, Theme } from "../theme/theme.slint";
 import { Navigation } from "../window/navigation.slint";
+import { LiveMediaBar, LiveMedia } from "live_media.slint";
 import { OutputPreview } from "output_preview.slint";
 import { PropsMenu } from "quick_menu.slint";
 
@@ -56,6 +57,10 @@ export component OutputPanel inherits Panel {
                 color: Theme.muted-text;
                 font-size: 12px;
             }
+        }
+        // The live slide's video or sound.
+        if LiveMedia.shown: LiveMediaBar {
+            used => { root.focus-keys(); }
         }
         Segments {
             choices: ["Macros", "Props", "Timers"];

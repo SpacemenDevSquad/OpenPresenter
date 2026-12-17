@@ -129,6 +129,9 @@ impl Show {
             | Command::SetAudioOutput { .. }
             | Command::SetOutputLevel { .. }
             | Command::SetSlideLevel { .. }
+            // The live slide's video or sound is the player's (`transport`).
+            | Command::SetMediaPaused { .. }
+            | Command::SeekMedia { .. }
             // Props are kept by `props::Props` (ADR-0014).
             | Command::ShowProp { .. }
             | Command::HideProp { .. }

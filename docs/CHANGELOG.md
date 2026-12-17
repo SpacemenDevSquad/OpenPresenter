@@ -14,6 +14,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Logs and crash files**, kept on your computer and never uploaded, with a notice after a crash. See Settings → Developer.
 - **Settings → Credits:** what OpenPresenter is built with.
 - **HEIC pictures (iPhone photos) on Windows and Linux**, and faster on macOS.
+- **Play, pause and move the live video or sound** from Show: a button and bar under the output preview, when the slide has one.
 - **A + on the Library tab** makes a new deck: import one, paste its lyrics, or start with a blank one.
 - **A slider for the size of the slides** in the lower right corner of Show: 2 to 5 in a row, filling it.
 - **Reflow:** a Delete Slide Break button, a slider for the size of its text, and a line above each slide with its number and a ⋯ menu. It shows the playlist's dividers.

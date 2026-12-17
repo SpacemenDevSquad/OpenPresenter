@@ -1,6 +1,6 @@
 use crate::commands::{Command, DisplayScreen};
 use crate::displays::DisplayInfo;
-use crate::events::{Event, LiveState, OutputState};
+use crate::events::{Event, LiveState, OutputState, Playback};
 use crate::messages::{ClientMessage, PROTOCOL_VERSION, ServerMessage, decode_line, encode_line};
 use crate::props::{PropPlace, PropShown};
 use model::{Item, Presentation, Slide};
@@ -101,6 +101,10 @@ fn every_message_round_trips_on_one_line() {
         Command::SetAudioOutput { device: None },
         Command::SetOutputLevel { percent: 80 },
         Command::SetSlideLevel { percent: 40 },
+        Command::SetMediaPaused { paused: true },
+        Command::SeekMedia {
+            position_ms: 61_250,
+        },
         Command::Shutdown,
     ] {
         round_trip(ClientMessage::Command(command));
@@ -133,12 +137,25 @@ fn every_message_round_trips_on_one_line() {
                 has_output: true,
                 capture: None,
             }],
+            playback: Some(Playback {
+                position_ms: 1500,
+                duration_ms: Some(90_000),
+                paused: false,
+            }),
         }),
     });
     round_trip(ServerMessage::Rejected {
         reason: "version".into(),
         server_version: 2,
     });
+    round_trip(ServerMessage::Event(Event::PlaybackChanged(Some(
+        Playback {
+            position_ms: 0,
+            duration_ms: None,
+            paused: true,
+        },
+    ))));
+    round_trip(ServerMessage::Event(Event::PlaybackChanged(None)));
     round_trip(ServerMessage::Event(Event::PropsChanged {
         props: vec![PropShown {
             prop: 3,

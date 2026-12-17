@@ -27,6 +27,10 @@ Start, end, skipped parts, Loop and volume (50% as recorded, 100% twice as loud)
 
 The editor and thumbnails show a **poster**, the picture 1 second in, stored like any picture.
 
+### During the show
+
+When the live slide has exactly one video or sound (motion backgrounds count), Show has a play/pause button and a bar under the output preview. The output engine owns it: `SetMediaPaused` and `SeekMedia` act on that one player, and `PlaybackChanged` reports where it is four times a second while it plays, and not at all while it is paused or there is none, so a still slide costs nothing. The bar moves it only when let go, as each move is a seek. Played again after its end, it starts over.
+
 ### In the operator
 
 The `media` crate may use GStreamer to read, convert and preview, always on background threads.

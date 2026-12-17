@@ -1,0 +1,109 @@
+// Under the output preview: play or pause the live slide's video or sound,
+// and move it, when the slide has only one.
+
+import { Theme } from "../theme/theme.slint";
+
+export global LiveMedia {
+    // The live slide has one video or sound.
+    in property <bool> shown;
+    in property <bool> paused;
+    // Milliseconds.
+    in property <float> position;
+    in property <float> duration;
+    // As the clock shows them, such as 1:05.
+    in property <string> position-text;
+    in property <string> duration-text;
+    callback play-pause();
+    // Moves it to this many milliseconds.
+    callback seek(float);
+}
+
+// The play button, the bar and the times.
+export component LiveMediaBar inherits HorizontalLayout {
+    // The keys should work again after a click.
+    callback used();
+    spacing: 8px;
+    play := Rectangle {
+        accessible-role: button;
+        accessible-label: LiveMedia.paused ? "Play" : "Pause";
+        accessible-action-default => { LiveMedia.play-pause(); }
+        width: 26px;
+        height: 26px;
+        border-radius: Theme.radius;
+        background: play-touch.has-hover ? Theme.hover : transparent;
+        animate background { duration: Theme.fade; easing: ease-out; }
+        Path {
+            width: 14px;
+            height: 14px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: Theme.text;
+            commands: LiveMedia.paused ? "M 6 4 L 20 12 L 6 20 Z" : "M 5 4 L 10 4 L 10 20 L 5 20 Z M 14 4 L 19 4 L 19 20 L 14 20 Z";
+        }
+        play-touch := TouchArea {
+            clicked => {
+                LiveMedia.play-pause();
+                root.used();
+            }
+        }
+    }
+    bar := Rectangle {
+        horizontal-stretch: 1;
+        // While dragging, where it would go; sent when let go.
+        property <float> dragged: -1;
+        property <float> shown-at: self.dragged >= 0 ? self.dragged : LiveMedia.position;
+        property <float> part: LiveMedia.duration > 0 ? Math.clamp(self.shown-at / LiveMedia.duration, 0, 1) : 0;
+        pure function time-of(x: length) -> float {
+            self.width > 0px ? Math.clamp(x / self.width, 0, 1) * LiveMedia.duration : 0
+        }
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            height: 4px;
+            border-radius: 2px;
+            background: Theme.hover;
+        }
+        Rectangle {
+            x: 0;
+            y: (parent.height - self.height) / 2;
+            width: parent.width * parent.part;
+            height: 4px;
+            border-radius: 2px;
+            background: Theme.main;
+        }
+        Rectangle {
+            x: parent.width * parent.part - self.width / 2;
+            y: (parent.height - self.height) / 2;
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            background: Theme.text;
+        }
+        seek-touch := TouchArea {
+            enabled: LiveMedia.duration > 0;
+            pointer-event(event) => {
+                if (event.button != PointerEventButton.left) {
+                    return;
+                }
+                if (event.kind == PointerEventKind.down) {
+                    bar.dragged = bar.time-of(self.mouse-x);
+                } else if (event.kind == PointerEventKind.up && bar.dragged >= 0) {
+                    LiveMedia.seek(bar.dragged);
+                    bar.dragged = -1;
+                    root.used();
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    bar.dragged = bar.time-of(self.mouse-x);
+                }
+            }
+        }
+    }
+    Text {
+        horizontal-stretch: 0;
+        text: LiveMedia.position-text + " / " + LiveMedia.duration-text;
+        color: Theme.muted-text;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+}

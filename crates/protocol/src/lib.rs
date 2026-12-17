@@ -46,7 +46,7 @@ mod props;
 
 pub use commands::{Command, DISPLAY_TRIAL_SECONDS, DisplayScreen};
 pub use displays::{CaptureSpot, DisplayInfo};
-pub use events::{Event, LiveState, OutputState};
+pub use events::{Event, LiveState, OutputState, Playback};
 pub use messages::{
     ClientMessage, PROTOCOL_VERSION, ProtocolError, ServerMessage, decode_line, encode_line,
 };

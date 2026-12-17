@@ -185,3 +185,50 @@ fn props_are_listed_and_clicked_as_a_list_or_a_grid() {
     assert_eq!(*opened.borrow(), 1);
     assert_eq!(*clicked.borrow(), [1, 0, 1, 0]);
 }
+
+#[test]
+fn the_live_video_can_be_paused_and_moved() {
+    use i_slint_backend_testing::ElementHandle;
+    use slint::platform::PointerEventButton;
+    let ui = window(1400.0, 900.0);
+    let live_media = ui.global::<ui::LiveMedia>();
+    live_media.set_shown(true);
+    live_media.set_duration(60_000.0);
+    live_media.set_position(15_000.0);
+    let pressed = Rc::new(RefCell::new(0));
+    let counted = pressed.clone();
+    live_media.on_play_pause(move || *counted.borrow_mut() += 1);
+    let sought = Rc::new(RefCell::new(Vec::new()));
+    let kept = sought.clone();
+    live_media.on_seek(move |position| kept.borrow_mut().push(position));
+    ui.show().expect("shows");
+    wait(10);
+
+    click_named(&ui, "Pause");
+    assert_eq!(*pressed.borrow(), 1);
+
+    // Dragging moves nothing until it is let go, then once.
+    let bar = ElementHandle::find_by_element_id(&ui, "LiveMediaBar::bar")
+        .next()
+        .expect("the bar");
+    let (corner, size) = (bar.absolute_position(), bar.size());
+    let at = |part: f32| {
+        LogicalPosition::new(corner.x + size.width * part, corner.y + size.height / 2.0)
+    };
+    let button = PointerEventButton::Left;
+    let window = ui.window();
+    window.dispatch_event(WindowEvent::PointerMoved { position: at(0.25) });
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position: at(0.25),
+        button,
+    });
+    window.dispatch_event(WindowEvent::PointerMoved { position: at(0.75) });
+    assert!(sought.borrow().is_empty());
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position: at(0.75),
+        button,
+    });
+    let sought = sought.borrow();
+    assert_eq!(sought.len(), 1);
+    assert!((sought[0] - 45_000.0).abs() < 600.0, "{}", sought[0]);
+}

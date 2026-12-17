@@ -173,6 +173,19 @@ pub enum Command {
         /// From 0 (silent) to 100.
         percent: u32,
     },
+    /// Pauses (or plays again) the live slide's video or sound, when it has
+    /// only one ([`Event::PlaybackChanged`](crate::Event::PlaybackChanged)).
+    /// Played again after it ended, it starts over.
+    SetMediaPaused {
+        /// True to pause.
+        paused: bool,
+    },
+    /// Moves the live slide's only video or sound to `position_ms` from its
+    /// beginning. Skipped parts (ADR-0011) are jumped over.
+    SeekMedia {
+        /// Milliseconds from the beginning of its file.
+        position_ms: u64,
+    },
     /// Close the output engine. Sent when the operator quits normally.
     Shutdown,
 }
