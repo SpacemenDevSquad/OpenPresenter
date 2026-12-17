@@ -35,7 +35,14 @@
 //! - Reads text; produces `model` types. No UI, no database.
 //! - Used by the operator only.
 
-use model::{DeckInfo, Item, Slide, SlideLabel, SlideSize, title_key};
+mod headers;
+mod sections;
+mod songselect_footer;
+
+use crate::headers::{header_name, is_header};
+use crate::sections::{even_chunks, labeled, paragraphs};
+use crate::songselect_footer::{read_footer, take_footer};
+use model::{Item, Slide, SlideSize, title_key};
 use std::path::{Path, PathBuf};
 
 /// How imported text becomes slides (from Settings → Deck).
@@ -185,175 +192,6 @@ fn title_from_file_name(path: &Path) -> String {
     }
 }
 
-/// The text's blocks of lines between blank lines, with trailing spaces
-/// removed. Lines that hold only spaces count as blank.
-fn paragraphs(text: &str) -> Vec<Vec<&str>> {
-    let mut paragraphs: Vec<Vec<&str>> = Vec::new();
-    let mut current: Vec<&str> = Vec::new();
-    for line in text.lines() {
-        let line = line.trim_end();
-        if line.trim().is_empty() {
-            if !current.is_empty() {
-                paragraphs.push(std::mem::take(&mut current));
-            }
-        } else {
-            current.push(line);
-        }
-    }
-    if !current.is_empty() {
-        paragraphs.push(current);
-    }
-    paragraphs
-}
-
-/// Section names a header may start with (any capitalization).
-const SECTION_NAMES: &[&str] = &[
-    "verse",
-    "chorus",
-    "pre-chorus",
-    "prechorus",
-    "pre chorus",
-    "post-chorus",
-    "bridge",
-    "tag",
-    "intro",
-    "outro",
-    "ending",
-    "interlude",
-    "instrumental",
-    "refrain",
-    "coda",
-    "vamp",
-    "misc",
-    "turnaround",
-    "hook",
-    "breakdown",
-];
-
-/// True for a section header: a known section name, optionally followed
-/// by a short number or letter ("Verse 1", "Chorus 2", "Verse 1a") and a
-/// colon, possibly in brackets ("[Bridge]").
-fn is_header(line: &str) -> bool {
-    let name = header_name(line).to_lowercase();
-    if name.len() > 30 {
-        return false;
-    }
-    SECTION_NAMES.iter().any(|section| {
-        name.strip_prefix(section).is_some_and(|rest| {
-            let rest = rest.trim();
-            rest.is_empty() || (rest.len() <= 3 && rest.chars().all(|c| c.is_ascii_alphanumeric()))
-        })
-    })
-}
-
-/// A header as a label: without brackets or a final colon ("[Verse 1]:" →
-/// "Verse 1").
-fn header_name(line: &str) -> String {
-    line.trim()
-        .trim_start_matches(['[', '('])
-        .trim_end_matches(':')
-        .trim_end_matches([']', ')'])
-        .trim()
-        .to_string()
-}
-
-/// `slide` with a label (colored later).
-fn labeled(mut slide: Slide, name: &str) -> Slide {
-    slide.label = Some(SlideLabel {
-        name: name.to_string(),
-        color: SlideLabel::DEFAULT_COLOR,
-    });
-    slide
-}
-
-/// `lines` in as few slides of at most `most` lines as possible, as even
-/// as possible: 6 lines at most 4 → 3 + 3; 5 at most 2 → 2 + 2 + 1.
-fn even_chunks<'a>(lines: &'a [&'a str], most: usize) -> Vec<&'a [&'a str]> {
-    let most = most.max(1);
-    let count = lines.len().div_ceil(most);
-    if count == 0 {
-        return Vec::new();
-    }
-    let base = lines.len() / count;
-    let longer = lines.len() % count;
-    let mut chunks = Vec::with_capacity(count);
-    let mut start = 0;
-    for index in 0..count {
-        let length = base + usize::from(index < longer);
-        chunks.push(&lines[start..start + length]);
-        start += length;
-    }
-    chunks
-}
-
-/// What a song's footer says.
-#[derive(Debug, Default, PartialEq)]
-struct Footer {
-    info: DeckInfo,
-    /// The church's CCLI license number, for the Title slide.
-    license: Option<String>,
-}
-
-/// Takes the footer (song details) off the end: the last block, when it
-/// has a CCLI song number, a copyright line or a CCLI license line.
-fn take_footer(paragraphs: &mut Vec<Vec<&str>>) -> Option<Vec<String>> {
-    let last = paragraphs.last()?;
-    let is_footer = last.iter().any(|line| {
-        let lower = line.to_lowercase();
-        lower.starts_with("ccli song")
-            || lower.starts_with("ccli license")
-            || lower.starts_with('©')
-            || lower.starts_with("(c)")
-            || lower.starts_with("copyright")
-    });
-    if !is_footer {
-        return None;
-    }
-    paragraphs
-        .pop()
-        .map(|lines| lines.iter().map(|line| line.to_string()).collect())
-}
-
-/// Reads a footer's lines: authors, "CCLI Song #…", "© …", "CCLI License
-/// #…"; SongSelect's terms-of-use line is left out.
-fn read_footer(lines: &[String]) -> Footer {
-    let mut footer = Footer::default();
-    for line in lines {
-        let line = line.trim();
-        let lower = line.to_lowercase();
-        if lower.starts_with("ccli song") {
-            footer.info.ccli_number = digits_of(line).and_then(|digits| digits.parse().ok());
-        } else if lower.starts_with("ccli license") {
-            footer.license = digits_of(line);
-        } else if let Some(rest) = line
-            .strip_prefix('©')
-            .or_else(|| line.strip_prefix("(c)"))
-            .or_else(|| line.strip_prefix("(C)"))
-            .or_else(|| {
-                lower
-                    .starts_with("copyright")
-                    .then(|| &line["copyright".len()..])
-            })
-        {
-            footer.info.copyright = rest.trim().to_string();
-        } else if lower.starts_with("for use solely") || lower.contains("www.ccli.com") {
-            // SongSelect's terms of use.
-        } else if footer.info.author.is_empty() {
-            footer.info.author = line.to_string();
-        }
-    }
-    footer
-}
-
-/// The first run of digits in `line`.
-fn digits_of(line: &str) -> Option<String> {
-    let digits: String = line
-        .chars()
-        .skip_while(|c| !c.is_ascii_digit())
-        .take_while(char::is_ascii_digit)
-        .collect();
-    (!digits.is_empty()).then_some(digits)
-}
-
 #[cfg(test)]
+#[path = "../tests/unit/lib.rs"]
 mod tests;

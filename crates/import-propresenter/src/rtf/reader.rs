@@ -1,90 +1,20 @@
-//! The text and its styling from the RTF that ProPresenter stores in each
-//! text box.
-//!
-//! This is a small reader of the parts of RTF that macOS's and Windows'
-//! text systems write, not a full RTF parser. It keeps the words, line
-//! breaks, and for each piece of text its font, size, color, bold, italic,
-//! underline, strikethrough and capitals, plus the paragraph alignment.
-//! Unknown control words are ignored; the style tables are read for fonts
-//! and colors, and other tables are skipped.
+//! Reading RTF, one character at a time.
 
+use crate::rtf::document::{Alignment, Document, Run, RunStyle};
+use crate::rtf::tidy;
 use std::collections::HashMap;
-
-/// An RTF document's text and how it looks.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct Document {
-    /// The text, with paragraphs and line breaks as `\n`. Trailing spaces
-    /// are removed from each line, and blank lines from the start and end.
-    pub text: String,
-    /// Consecutive pieces covering all of `text`, each in one style.
-    pub runs: Vec<Run>,
-    /// The alignment of the first paragraph with text, if the RTF sets one.
-    pub alignment: Option<Alignment>,
-}
-
-/// A piece of the text in one style.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct Run {
-    /// First byte of the piece in [`Document::text`].
-    pub start: usize,
-    /// One past its last byte.
-    pub end: usize,
-    /// How it looks.
-    pub style: RunStyle,
-}
-
-/// How a piece of text looks. `None` where the RTF doesn't say.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct RunStyle {
-    /// The font's name in the RTF's font table (usually a PostScript name
-    /// such as "HelveticaNeue-Bold").
-    pub font: Option<String>,
-    /// Size in points.
-    pub size: Option<f64>,
-    /// Text color.
-    pub color: Option<[u8; 3]>,
-    pub bold: bool,
-    pub italic: bool,
-    pub underline: bool,
-    pub strikethrough: bool,
-    /// Shown in capitals.
-    pub caps: bool,
-}
-
-/// A paragraph's alignment.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Alignment {
-    Left,
-    Center,
-    Right,
-    Justify,
-}
-
-/// Just the text of an RTF document (see [`Document::text`]).
-#[cfg(test)]
-pub fn to_text(rtf: &[u8]) -> String {
-    parse(rtf).text
-}
-
-/// Reads an RTF document.
-pub fn parse(rtf: &[u8]) -> Document {
-    let source = String::from_utf8_lossy(rtf);
-    let mut reader = Reader::default();
-    reader.read(&source);
-    reader.finish()
-}
 
 /// The character formatting in effect, as RTF numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-struct Format {
-    font: Option<i32>,
+pub(crate) struct Format {
+    pub(crate) font: Option<i32>,
     half_points: Option<i32>,
-    color: Option<i32>,
-    bold: bool,
-    italic: bool,
-    underline: bool,
-    strikethrough: bool,
-    caps: bool,
+    pub(crate) color: Option<i32>,
+    pub(crate) bold: bool,
+    pub(crate) italic: bool,
+    pub(crate) underline: bool,
+    pub(crate) strikethrough: bool,
+    pub(crate) caps: bool,
 }
 
 /// What the current group's text is.
@@ -98,9 +28,9 @@ enum Destination {
 }
 
 #[derive(Debug, Clone, Copy)]
-struct Group {
+pub(crate) struct Group {
     destination: Destination,
-    format: Format,
+    pub(crate) format: Format,
     fallback_length: u32,
 }
 
@@ -115,21 +45,21 @@ impl Default for Group {
 }
 
 #[derive(Default)]
-struct Reader {
+pub(crate) struct Reader {
     groups: Vec<Group>,
-    chars: Vec<(char, Format)>,
+    pub(crate) chars: Vec<(char, Format)>,
     fonts: HashMap<i32, String>,
     font_being_named: Option<(i32, String)>,
     colors: Vec<Option<[u8; 3]>>,
     color_being_read: [Option<u8>; 3],
-    alignment: Option<Alignment>,
+    pub(crate) alignment: Option<Alignment>,
     paragraph_alignment: Option<Alignment>,
     /// Fallback characters still to skip after a `\uN`.
     fallback_to_skip: u32,
 }
 
 impl Reader {
-    fn group(&self) -> Group {
+    pub(crate) fn group(&self) -> Group {
         self.groups.last().copied().unwrap_or_default()
     }
 
@@ -141,7 +71,7 @@ impl Reader {
         &mut self.groups[last]
     }
 
-    fn read(&mut self, source: &str) {
+    pub(crate) fn read(&mut self, source: &str) {
         self.groups.push(Group::default());
         let mut chars = source.chars().peekable();
         while let Some(c) = chars.next() {
@@ -333,7 +263,7 @@ impl Reader {
         }
     }
 
-    fn push(&mut self, c: char) {
+    pub(crate) fn push(&mut self, c: char) {
         if self.group().destination != Destination::Text {
             return;
         }
@@ -357,7 +287,7 @@ impl Reader {
         }
     }
 
-    fn finish(mut self) -> Document {
+    pub(crate) fn finish(mut self) -> Document {
         let chars = tidy(std::mem::take(&mut self.chars));
         let mut text = String::new();
         let mut runs: Vec<Run> = Vec::new();
@@ -429,41 +359,6 @@ const SKIPPED_DESTINATIONS: &[&str] = &[
     "nonshppict",
 ];
 
-/// Trailing spaces off each line, blank lines off both ends.
-fn tidy(chars: Vec<(char, Format)>) -> Vec<(char, Format)> {
-    let mut lines: Vec<Vec<(char, Format)>> = vec![Vec::new()];
-    for (c, format) in chars {
-        if c == '\n' {
-            lines.push(Vec::new());
-        } else if let Some(line) = lines.last_mut() {
-            line.push((c, format));
-        }
-    }
-    for line in &mut lines {
-        while line.last().is_some_and(|(c, _)| c.is_whitespace()) {
-            line.pop();
-        }
-    }
-    let blank = |line: &Vec<(char, Format)>| line.iter().all(|(c, _)| c.is_whitespace());
-    let (Some(first), Some(last)) = (
-        lines.iter().position(|line| !blank(line)),
-        lines.iter().rposition(|line| !blank(line)),
-    ) else {
-        return Vec::new();
-    };
-    let mut tidied = Vec::new();
-    for (index, line) in lines[first..=last].iter().enumerate() {
-        if index > 0 {
-            let format = tidied
-                .last()
-                .map_or_else(Format::default, |(_, format)| *format);
-            tidied.push(('\n', format));
-        }
-        tidied.extend_from_slice(line);
-    }
-    tidied
-}
-
 /// A byte of the Windows-1252 code page (what `\'hh` escapes use).
 fn windows_1252(byte: u8) -> char {
     const HIGH: [char; 32] = [
@@ -474,99 +369,5 @@ fn windows_1252(byte: u8) -> char {
     match byte {
         0x80..=0x9f => HIGH[usize::from(byte - 0x80)],
         _ => char::from(byte),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reads_macos_rtf_with_escaped_line_breaks() {
-        let rtf = br"{\rtf1\ansi\ansicpg1252\cocoartf2580
-\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
-{\colortbl;\red255\green255\blue255;}
-{\*\expandedcolortbl;;}
-\deftab720
-\pard\pardeftab720\pardirnatural\qc\partightenfactor0
-
-\f0\fs120 \cf1 Amazing grace! How sweet the sound\
-That saved a wretch like me!}";
-        assert_eq!(
-            to_text(rtf),
-            "Amazing grace! How sweet the sound\nThat saved a wretch like me!"
-        );
-    }
-
-    #[test]
-    fn reads_par_line_and_escapes() {
-        let rtf = br"{\rtf1 First\par Second\line Third \{braces\} and a back\\slash}";
-        assert_eq!(
-            to_text(rtf),
-            "First\nSecond\nThird {braces} and a back\\slash"
-        );
-    }
-
-    #[test]
-    fn reads_unicode_and_code_page_characters() {
-        // \u233 is é; its fallback "e" is skipped. \'92 is a curly
-        // apostrophe in Windows-1252, \'e9 is é. A surrogate pair (an
-        // emoji, rare in lyrics) isn't a character on its own: dropped.
-        let rtf = br"{\rtf1\uc1 Caf\u233e, it\'92s caf\'e9 \u-10179?\u-8704?}";
-        assert_eq!(to_text(rtf), "Café, it’s café");
-    }
-
-    #[test]
-    fn skips_tables_and_ignorable_destinations() {
-        let rtf = br"{\rtf1{\fonttbl{\f0 Arial;}}{\*\generator Riched20;}{\info{\title Not lyrics}}Words}";
-        assert_eq!(to_text(rtf), "Words");
-    }
-
-    #[test]
-    fn empty_and_blank_documents_give_no_text() {
-        assert_eq!(to_text(b""), "");
-        assert_eq!(to_text(br"{\rtf1\par\par }"), "");
-    }
-    #[test]
-    fn reads_fonts_sizes_colors_and_alignment() {
-        // A ProPresenter title slide: a big title, then a smaller, bold,
-        // red author line in another font.
-        let rtf = br"{\rtf1\ansi{\fonttbl\f0\fnil\fcharset0 HelveticaNeue;\f1\fnil\fcharset0 Georgia-Bold;}
-{\colortbl;\red255\green255\blue255;\red255\green0\blue0;}
-\pard\qc\f0\fs150 \cf1 Lord Most High\
-\f1\fs60 \cf2 \b Don Harris\b0 }";
-        let document = parse(rtf);
-        assert_eq!(document.text, "Lord Most High\nDon Harris");
-        assert_eq!(document.alignment, Some(Alignment::Center));
-        assert_eq!(document.runs.len(), 2, "{:?}", document.runs);
-        let title = &document.runs[0];
-        assert_eq!(
-            (title.start, title.end),
-            (0, 15),
-            "the line break joins the title"
-        );
-        assert_eq!(title.style.font.as_deref(), Some("HelveticaNeue"));
-        assert_eq!(title.style.size, Some(75.0));
-        assert_eq!(title.style.color, Some([255, 255, 255]));
-        let author = &document.runs[1];
-        assert_eq!(&document.text[author.start..author.end], "Don Harris");
-        assert_eq!(author.style.font.as_deref(), Some("Georgia-Bold"));
-        assert_eq!(author.style.size, Some(30.0));
-        assert_eq!(author.style.color, Some([255, 0, 0]));
-        assert!(author.style.bold && !title.style.bold);
-    }
-
-    #[test]
-    fn plain_resets_the_formatting_and_runs_cover_the_text() {
-        let rtf = br"{\rtf1 \b\i\ul\strike\caps Loud \plain quiet}";
-        let document = parse(rtf);
-        assert_eq!(document.text, "Loud quiet");
-        let loud = &document.runs[0].style;
-        assert!(loud.bold && loud.italic && loud.underline && loud.strikethrough && loud.caps);
-        assert_eq!(document.runs[1].style, RunStyle::default());
-        assert_eq!(
-            document.runs.last().map(|run| run.end),
-            Some(document.text.len())
-        );
     }
 }

@@ -1,5 +1,7 @@
-use super::*;
-use std::path::PathBuf;
+use crate::sections::even_chunks;
+use crate::{Options, read_text, read_text_file, title_from_file_name};
+use model::{DeckInfo, Item, SlideLabel, SlideSize};
+use std::path::{Path, PathBuf};
 
 fn options(lines_per_slide: usize, title_slide: bool) -> Options {
     Options {
@@ -109,33 +111,6 @@ fn sections_split_evenly() {
             .collect::<Vec<_>>(),
         [2, 2, 1]
     );
-}
-
-#[test]
-fn headers_are_recognized_in_their_usual_forms() {
-    for header in [
-        "Verse 1",
-        "VERSE 2",
-        "Chorus",
-        "Chorus 2",
-        "Pre-Chorus",
-        "Bridge:",
-        "[Verse 1a]",
-        "Tag",
-        "Ending",
-        "Interlude",
-    ] {
-        assert!(is_header(header), "{header}");
-    }
-    for line in [
-        "Verses of my heart",
-        "Chorus of angels sing",
-        "The bridge between",
-        "Amazing grace",
-    ] {
-        assert!(!is_header(line), "{line}");
-    }
-    assert_eq!(header_name("[Verse 1]:"), "Verse 1");
 }
 
 #[test]

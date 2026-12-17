@@ -1,4 +1,6 @@
-use super::*;
+use crate::convert::{Converter, Engine};
+use crate::{EXTENSIONS, PptxError, SlidePicture, convert, draw_pdf, import_file, title_of};
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 /// A small PDF with `pages` pages of `width` x `height` points, each with
