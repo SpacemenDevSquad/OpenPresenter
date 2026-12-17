@@ -8,14 +8,14 @@
 //! and the sprites go once that drawing arrives.
 
 use super::super::Controller;
-use super::super::to_slint_image;
+use crate::controller::show::grid::to_slint_image;
 use crate::previews::{self, Purpose};
 use model::{Element, Frame, Rectangle};
 use slide_render::RenderedSlide;
 
 /// A drag in progress.
 #[derive(Debug, Clone)]
-pub(in crate::controller) struct Drag {
+pub(crate) struct Drag {
     /// Which drag this is (sprites of older drags are ignored).
     id: u64,
     /// The dragged elements and their frames when the drag started.
@@ -24,7 +24,7 @@ pub(in crate::controller) struct Drag {
 
 impl Controller {
     /// A move or resize step on `indices`: starts a drag the first time.
-    pub(super) fn drag_step(&mut self, indices: &[usize]) {
+    pub(crate) fn drag_step(&mut self, indices: &[usize]) {
         if self.editor.drag.is_some() {
             return;
         }
@@ -69,12 +69,12 @@ impl Controller {
     }
 
     /// The drag ended: draws the slide whole again.
-    pub(super) fn drag_end(&mut self) {
+    pub(crate) fn drag_end(&mut self) {
         self.editor.drag = None;
     }
 
     /// The frame a dragged element had when the drag started.
-    pub(super) fn drag_start_frame(&self, index: usize) -> Option<Frame> {
+    pub(crate) fn drag_start_frame(&self, index: usize) -> Option<Frame> {
         let drag = self.editor.drag.as_ref()?;
         drag.start
             .iter()
@@ -85,7 +85,7 @@ impl Controller {
     /// The slide to draw for the editor: while dragging, without the
     /// dragged elements (their sprites show them). Each is swapped for an
     /// invisible rectangle, so every other element keeps its number.
-    pub(super) fn slide_to_draw(&self, slide: &model::Slide) -> model::Slide {
+    pub(crate) fn slide_to_draw(&self, slide: &model::Slide) -> model::Slide {
         let Some(drag) = &self.editor.drag else {
             return slide.clone();
         };
@@ -102,12 +102,7 @@ impl Controller {
     }
 
     /// An element's sprite was drawn.
-    pub(in crate::controller) fn sprite_drawn(
-        &mut self,
-        drag: u64,
-        index: usize,
-        image: &RenderedSlide,
-    ) {
+    pub(crate) fn sprite_drawn(&mut self, drag: u64, index: usize, image: &RenderedSlide) {
         if self
             .editor
             .drag
@@ -121,7 +116,7 @@ impl Controller {
 
     /// The editor's slide was drawn: once no drag is going on, the sprites
     /// aren't needed (the slide shows the elements again).
-    pub(super) fn drop_sprites_after_drag(&mut self) {
+    pub(crate) fn drop_sprites_after_drag(&mut self) {
         if self.editor.drag.is_none() && !self.editor.sprites.is_empty() {
             self.editor.sprites.clear();
             self.show_editor_elements();
@@ -131,7 +126,7 @@ impl Controller {
 
 /// Which edges a resize handle moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Edges {
+pub(crate) struct Edges {
     left: bool,
     right: bool,
     top: bool,
@@ -140,7 +135,7 @@ pub(super) struct Edges {
 
 impl Edges {
     /// From the window's numbers: 1 left, 2 right, 4 top, 8 bottom.
-    pub(super) fn from_bits(bits: i32) -> Self {
+    pub(crate) fn from_bits(bits: i32) -> Self {
         Self {
             left: bits & 1 != 0,
             right: bits & 2 != 0,
@@ -156,7 +151,7 @@ impl Edges {
 /// opposite it must stay where it was on screen when the drag started
 /// (`start`): measured from the start, nothing drifts during a drag. Not
 /// turned, this is the usual "the opposite edge stays put".
-pub(super) fn turned_resize_origin(
+pub(crate) fn turned_resize_origin(
     start: Frame,
     width: i32,
     height: i32,
@@ -205,7 +200,7 @@ pub(super) fn turned_resize_origin(
 /// choice would flip back and forth as the frame changed, and the
 /// picture flickered between two sizes). Edges the handle doesn't move
 /// stay where `current` has them.
-pub(super) fn keep_aspect(
+pub(crate) fn keep_aspect(
     start: Frame,
     current: Frame,
     proposed: (i32, i32, i32, i32),
@@ -252,102 +247,5 @@ pub(super) fn keep_aspect(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const START: Frame = Frame {
-        x: 100,
-        y: 100,
-        width: 400,
-        height: 200,
-        rotation: 0,
-    };
-
-    fn edges(bits: i32) -> Edges {
-        Edges::from_bits(bits)
-    }
-
-    #[test]
-    fn upright_the_opposite_edge_stays() {
-        // Right edge dragged 100 wider: the left stays.
-        assert_eq!(turned_resize_origin(START, 500, 200, edges(2)), (100, 100));
-        // Left edge: the right stays (at 500).
-        assert_eq!(turned_resize_origin(START, 500, 200, edges(1)), (0, 100));
-        // Top-left corner: the bottom-right stays.
-        assert_eq!(turned_resize_origin(START, 500, 300, edges(1 | 4)), (0, 0));
-    }
-
-    #[test]
-    fn turned_the_opposite_side_stays_on_screen() {
-        // A 400 x 200 box turned a quarter, centered at (300, 200): on
-        // screen it is 200 wide and 400 tall, and its own right side faces
-        // down. Dragging that side 100 further keeps its left side (now
-        // facing up, at y 0) in place: the box grows downwards.
-        let turned = Frame {
-            rotation: 90,
-            ..START
-        };
-        let (x, y) = turned_resize_origin(turned, 500, 200, edges(2));
-        let center = (x as f64 + 250.0, y as f64 + 100.0);
-        assert_eq!(center, (300.0, 250.0), "the center moves down half of 100");
-        let bounds = Frame {
-            x,
-            y,
-            width: 500,
-            height: 200,
-            rotation: 90,
-        }
-        .bounds();
-        assert_eq!(bounds.y, 0, "its top on screen stays");
-        assert_eq!(bounds.height, 500);
-    }
-
-    #[test]
-    fn corner_handles_keep_the_shape() {
-        // Bottom-right, dragged mostly right: the height follows.
-        assert_eq!(
-            keep_aspect(START, START, (100, 100, 500, 210), edges(2 | 8)),
-            (100, 100, 500, 250)
-        );
-        // Top-left, dragged mostly up: the width follows, and the bottom
-        // right corner stays.
-        assert_eq!(
-            keep_aspect(START, START, (90, 50, 410, 250), edges(1 | 4)),
-            (0, 50, 500, 250)
-        );
-    }
-
-    #[test]
-    fn a_steady_mouse_gives_a_steady_size() {
-        // The flicker the owner saw: after one step the frame is taller
-        // than the mouse asked for, so the handle's next report has a
-        // height that doesn't match the mouse. The size must not change.
-        let first = keep_aspect(START, START, (100, 100, 600, 220), edges(2 | 8));
-        assert_eq!(first, (100, 100, 600, 300));
-        let current = Frame {
-            x: first.0,
-            y: first.1,
-            width: first.2 as u32,
-            height: first.3 as u32,
-            rotation: 0,
-        };
-        // Same mouse position: the right edge still at 700 (width 600); the
-        // bottom handle now 80 px below the mouse.
-        let again = keep_aspect(START, current, (100, 100, 600, 220), edges(2 | 8));
-        assert_eq!(again, first);
-    }
-
-    #[test]
-    fn side_handles_keep_the_shape() {
-        // The right edge: taller with the width.
-        assert_eq!(
-            keep_aspect(START, START, (100, 100, 600, 200), edges(2)),
-            (100, 100, 600, 300)
-        );
-        // The top edge: the bottom stays.
-        assert_eq!(
-            keep_aspect(START, START, (100, 0, 400, 300), edges(4)),
-            (100, 0, 600, 300)
-        );
-    }
-}
+#[path = "../../../tests/unit/controller/editor/dragging.rs"]
+mod tests;

@@ -10,7 +10,7 @@
 //! A hotkey is **recorded** from the key actually pressed. Slint's key
 //! events only carry the typed character (on a Mac, ⌥1 types "¡"), so the
 //! window's key events are read through Slint's winit hook (shared with
-//! [`crate::drops`], ADR-0006), whose physical key codes are the W3C codes
+//! [`crate::opening::drops`], ADR-0006), whose physical key codes are the W3C codes
 //! `global-hotkey` uses. While recording, the hotkeys are let go, so
 //! pressing one that is already used reaches the window.
 //!
@@ -122,7 +122,7 @@ fn macro_for(id: u32) -> Option<i64> {
 }
 
 /// A key event of the operator window (from the winit hook in
-/// [`crate::drops`]): recorded as a hotkey or command key while recording;
+/// [`crate::opening::drops`]): recorded as a hotkey or command key while recording;
 /// otherwise noted for the command keys ([`crate::commands`]), and, where
 /// there are no system hotkeys, a hotkey runs its macro. A recorded key or
 /// a macro's hotkey never reaches the window.
@@ -139,7 +139,7 @@ pub fn window_event(event: &WindowEvent) -> EventResult {
                 PhysicalKey::Unidentified(_) => None,
             };
             let Some(code) = code.filter(|code| !is_modifier(*code)) else {
-                crate::commands::note_pressed(None);
+                crate::commands::keys::note_pressed(None);
                 return EventResult::Propagate;
             };
             let (recording, modifiers, in_app) = STATE.with(|state| {
@@ -149,7 +149,7 @@ pub fn window_event(event: &WindowEvent) -> EventResult {
             let hotkey = HotKey::new(Some(modifiers_of(modifiers)), code);
             // Which commands it is, for the key handlers Slint runs next
             // (ADR-0015).
-            crate::commands::note_pressed((!recording).then_some(hotkey));
+            crate::commands::keys::note_pressed((!recording).then_some(hotkey));
             if recording {
                 if !event.repeat {
                     // Esc alone cancels.
@@ -306,53 +306,5 @@ mod platform {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hotkeys_are_kept_as_text_and_read_back() {
-        let hotkey = HotKey::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Digit1);
-        let kept = text(hotkey);
-        assert_eq!(kept, "control+alt+Digit1");
-        assert_eq!(parse(&kept), Some(hotkey));
-        assert_eq!(parse("F5"), Some(HotKey::new(None, Code::F5)));
-        assert_eq!(parse("not a key"), None);
-    }
-
-    #[test]
-    fn labels_use_the_platforms_names() {
-        let hotkey = HotKey::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Digit1);
-        let expected = if cfg!(target_os = "macos") {
-            "⌃⌥1"
-        } else {
-            "Ctrl+Alt+1"
-        };
-        assert_eq!(label(hotkey), expected);
-        assert_eq!(label(HotKey::new(None, Code::F5)), "F5");
-        assert_eq!(label(HotKey::new(None, Code::KeyQ)), "Q");
-        assert_eq!(label(HotKey::new(None, Code::ArrowUp)), "↑");
-    }
-
-    #[test]
-    fn a_hotkey_without_command_control_or_option_is_bare() {
-        assert!(is_bare(HotKey::new(None, Code::F5)));
-        assert!(is_bare(HotKey::new(Some(Modifiers::SHIFT), Code::KeyA)));
-        assert!(!is_bare(HotKey::new(Some(Modifiers::META), Code::KeyA)));
-        assert!(!is_bare(HotKey::new(Some(Modifiers::ALT), Code::Digit1)));
-    }
-
-    #[test]
-    fn winit_key_names_are_w3c_codes() {
-        use slint::winit_030::winit::keyboard::KeyCode;
-        for (winit, w3c) in [
-            (KeyCode::KeyA, Code::KeyA),
-            (KeyCode::Digit1, Code::Digit1),
-            (KeyCode::F5, Code::F5),
-            (KeyCode::ArrowUp, Code::ArrowUp),
-            (KeyCode::Space, Code::Space),
-            (KeyCode::Numpad1, Code::Numpad1),
-        ] {
-            assert_eq!(Code::from_str(&format!("{winit:?}")).ok(), Some(w3c));
-        }
-    }
-}
+#[path = "../tests/unit/hotkeys.rs"]
+mod tests;

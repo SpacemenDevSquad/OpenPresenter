@@ -1,0 +1,143 @@
+//! What the output engine reports, and what it is told when it connects.
+
+use crate::ConnectionState;
+use crate::connection::LinkEvent;
+use crate::controller::Controller;
+use protocol::{Command, Event, OutputState};
+
+impl Controller {
+    /// Handles a message from the link thread.
+    pub fn link_event(&mut self, event: LinkEvent) {
+        match event {
+            LinkEvent::Connecting => self.set_connection(ConnectionState::Connecting, ""),
+            LinkEvent::Reconnecting => self.set_connection(ConnectionState::Reconnecting, ""),
+            LinkEvent::Failed(message) => self.set_connection(ConnectionState::Failed, &message),
+            LinkEvent::Welcome(state) => self.welcome(*state),
+            LinkEvent::Event(Event::PresentationChanged { name, presentation }) => {
+                // Usually our own presentation coming back; another client
+                // (later, a remote) may also have loaded one.
+                if presentation != self.presentation {
+                    self.adopt(&name, presentation);
+                }
+            }
+            LinkEvent::Event(Event::LiveChanged(live)) => {
+                self.live = live;
+                self.show_live();
+                // Converted videos' copies go once off screen (ADR-0011).
+                self.delete_old_copies();
+                if std::mem::take(&mut self.follow_live) {
+                    self.scroll_to_live();
+                }
+            }
+            LinkEvent::Event(Event::DisplaysChanged { displays }) => {
+                self.displays = displays;
+                self.show_displays();
+                self.show_props_on();
+                // A display capture's Display menu lists them (ADR-0013).
+                self.show_live_section();
+            }
+            // Which props are on screen, for the quick menu and macros'
+            // conditions (ADR-0014).
+            LinkEvent::Event(Event::PropsChanged { props }) => {
+                self.props_on_screen = props;
+                self.show_props_on();
+            }
+        }
+    }
+
+    fn welcome(&mut self, state: OutputState) {
+        self.set_connection(ConnectionState::Connected, "");
+        self.displays = state.displays;
+        self.props_on_screen = state.props;
+        self.show_displays();
+        self.show_props_on();
+
+        let first_connection = !self.connected_before;
+        self.connected_before = true;
+        if let Some(path) = self.file_to_open.take() {
+            self.open_path(&path);
+        } else if first_connection && !state.presentation.items.is_empty() {
+            // The operator restarted while the output kept showing: take
+            // over what's on screen.
+            self.adopt(&state.name, state.presentation);
+            self.live = state.live;
+            self.show_live();
+        } else if first_connection && self.reopen_last_file() {
+            // The playlist open when OpenPresenter quit (ADR-0004).
+        } else if !self.presentation.items.is_empty() {
+            // The output engine restarted (it crashed): give it the
+            // presentation and the live slide back.
+            self.link.send(Command::LoadPresentation {
+                name: self.presentation_name(),
+                presentation: self.presentation.clone(),
+            });
+            if let Some(index) = self.live.slide {
+                self.link.send(Command::GoToSlide { index });
+                self.link.send(Command::SetClear {
+                    on: self.live.clear,
+                });
+            }
+            self.link.send(Command::SetBlack {
+                on: self.live.black,
+            });
+        } else {
+            self.live = state.live;
+            self.show_live();
+        }
+        // The overlay is the operator's setting (ADR-0011).
+        self.send_debug_overlay();
+        // So is the sound device slides play through (ADR-0012).
+        self.send_audio_output();
+        // The output engine keeps no screens of its own (ADR-0010): send
+        // them again even if they haven't changed here.
+        self.display_screens.clear();
+        self.link.send(Command::SetScreens {
+            screens: Vec::new(),
+        });
+        self.send_screens();
+        if first_connection {
+            // Pictures left from a crash or forced quit go, now that what
+            // is on screen is known (ADR-0009).
+            self.clean_up_images();
+            // Videos left converting carry on, in the background (ADR-0011).
+            self.resume_conversions();
+        }
+    }
+
+    /// Sends each display's screen to the output engine (ADR-0010), from
+    /// the database: after connecting, and whenever a display's choice or
+    /// a screen changes. Also redraws the output preview.
+    pub(crate) fn send_screens(&mut self) {
+        let Some(database) = self.database() else {
+            return;
+        };
+        let screens = database
+            .designs(database::DesignKind::Screen)
+            .unwrap_or_default();
+        let chosen = database.display_screens().unwrap_or_default();
+        let mut list: Vec<protocol::DisplayScreen> = chosen
+            .into_iter()
+            .filter_map(|(display, id)| {
+                let (_, screen) = screens.iter().find(|(screen, _)| *screen == id)?;
+                Some(protocol::DisplayScreen {
+                    display,
+                    screen: screen.clone(),
+                })
+            })
+            .collect();
+        list.sort_by(|a, b| a.display.cmp(&b.display));
+        if list == self.display_screens {
+            return;
+        }
+        self.display_screens = list.clone();
+        self.link.send(Command::SetScreens { screens: list });
+        self.show_preview();
+    }
+
+    fn set_connection(&self, state: ConnectionState, detail: &str) {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_connection(state);
+            ui.set_connection_detail(detail.into());
+        }
+    }
+}

@@ -24,18 +24,12 @@ mod commands;
 mod connection;
 mod controller;
 mod credits;
-mod drops;
 mod hotkeys;
-mod instance;
-#[cfg(target_os = "macos")]
-mod macos;
-mod opened_files;
+mod opening;
 mod previews;
-#[cfg(target_os = "macos")]
-mod title_bar;
-mod ui_fonts;
 #[cfg(test)]
 mod ui_tests;
+mod window;
 
 /// The UI generated from `ui/app.slint` at build time.
 mod ui {
@@ -142,7 +136,7 @@ fn main() -> ExitCode {
     }
     // Already running for this user: it opens the files (or comes to the
     // front), and this copy is done (ADR-0019).
-    if instance::hand_over(&files) {
+    if crate::opening::instance::hand_over(&files) {
         return ExitCode::SUCCESS;
     }
     // A pre-release library database is renamed aside before anything
@@ -150,7 +144,7 @@ fn main() -> ExitCode {
     // logging has started.
     let set_aside = database::set_aside_prerelease();
     // "Detailed logs" in Settings is the same as --debug (ADR-0016).
-    let debug = debug || controller::logging::detailed_chosen();
+    let debug = debug || crate::controller::settings::logging::detailed_chosen();
     // To the terminal and this launch's log file; kept until the end, when
     // dropping it notes a normal end.
     let mut logging = logs::start("operator", VERSION, debug, &[env!("CARGO_CRATE_NAME")]);
@@ -180,21 +174,21 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     // not in View, and there are no window-tab items.
     #[cfg(target_os = "macos")]
     {
-        macos::tidy_automatic_menu_items();
-        title_bar::prepare().context("could not start the window system")?;
+        crate::window::macos::tidy_automatic_menu_items();
+        crate::window::title_bar::prepare().context("could not start the window system")?;
     }
     let ui = AppWindow::new().context("could not create the window")?;
     #[cfg(target_os = "macos")]
-    title_bar::make_room(&ui);
+    crate::window::title_bar::make_room(&ui);
     // Before anything is drawn (ADR-0002).
-    ui_fonts::register_window_font();
+    crate::window::fonts::register_window_font();
     // Files opened from the system (ADR-0019): from Finder (macOS), from
     // later copies, and the ones this copy was started with. They wait
     // until the controller exists.
     #[cfg(target_os = "macos")]
-    macos::receive_opened_files();
-    instance::listen();
-    opened_files::arrived(files);
+    crate::window::macos::receive_opened_files();
+    crate::opening::instance::listen();
+    crate::opening::opened_files::arrived(files);
 
     let ui_handle = ui.as_weak();
     let previews = previews::Previews::start(move |drawn| {
@@ -215,7 +209,7 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     // Before the controller reads the macros and takes their hotkeys.
     hotkeys::start();
     CONTROLLER.with(|cell| *cell.borrow_mut() = Some(Controller::new(&ui, link, previews)));
-    opened_files::deliver();
+    crate::opening::opened_files::deliver();
 
     ui.on_slide_clicked(|index, shift, toggle| {
         with_controller(|c| {
@@ -439,7 +433,7 @@ fn run(debug: bool, files: Vec<PathBuf>) -> anyhow::Result<()> {
     props.on_clicked(|index| with_controller(|c| c.prop_clicked(index as usize)));
     ui.global::<ui::Sizes>()
         .on_changed(|| with_controller(|c| c.sizes_changed()));
-    drops::watch(&ui);
+    crate::opening::drops::watch(&ui);
     ui.window().on_close_requested(|| {
         let mut quit = false;
         with_controller(|c| quit = c.quit());
@@ -753,7 +747,7 @@ fn window_command(ui: &AppWindow, command: i32) {
 fn register_window_menu_soon(attempt: u32) {
     const ATTEMPTS: u32 = 10;
     slint::Timer::single_shot(std::time::Duration::from_millis(100), move || {
-        if !macos::register_window_menu() && attempt + 1 < ATTEMPTS {
+        if !crate::window::macos::register_window_menu() && attempt + 1 < ATTEMPTS {
             register_window_menu_soon(attempt + 1);
         }
     });

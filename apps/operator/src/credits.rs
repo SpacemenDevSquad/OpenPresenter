@@ -32,6 +32,7 @@ const fn credit(
 }
 
 const MIT_APACHE: &str = "MIT or Apache-2.0";
+
 const OFL: &str = "SIL Open Font License 1.1";
 
 /// Every credit, under its heading, in the order the page shows them.
@@ -358,21 +359,5 @@ pub const CREDITS: &[(&str, &[Credit])] = &[
 ];
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_credit_has_a_name_a_license_and_a_web_link() {
-        for (heading, credits) in CREDITS {
-            assert!(!heading.is_empty() && !credits.is_empty());
-            for credit in *credits {
-                assert!(
-                    !credit.name.is_empty()
-                        && !credit.what.is_empty()
-                        && !credit.license.is_empty()
-                );
-                assert!(credit.link.starts_with("https://"), "{}", credit.name);
-            }
-        }
-    }
-}
+#[path = "../tests/unit/credits.rs"]
+mod tests;

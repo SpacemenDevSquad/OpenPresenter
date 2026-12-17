@@ -3,7 +3,7 @@
 //! [`crate::hotkeys`].
 
 use super::super::Controller;
-use super::Recording;
+use crate::controller::macros::state::Recording;
 use crate::ui::{HotkeyRow, Macros};
 use database::MacroId;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -11,7 +11,7 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 impl Controller {
     /// Takes every macro's hotkey (at startup, and after any change), and
     /// notes the ones another app has.
-    pub(super) fn register_hotkeys(&mut self) {
+    pub(crate) fn register_hotkeys(&mut self) {
         let hotkeys = self
             .macros
             .list
@@ -27,7 +27,7 @@ impl Controller {
 
     /// Fills Settings → Hotkeys: every macro, its hotkey, and a warning
     /// where one is needed.
-    pub(super) fn show_hotkeys(&self) {
+    pub(crate) fn show_hotkeys(&self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
@@ -76,7 +76,7 @@ impl Controller {
     }
 
     /// Records the next key pressed for `recording` (or stops recording).
-    pub(in crate::controller) fn record_key(&mut self, recording: Option<Recording>) {
+    pub(crate) fn record_key(&mut self, recording: Option<Recording>) {
         self.macros.recording = recording;
         crate::hotkeys::record(recording.is_some());
         self.show_hotkeys();
