@@ -5,9 +5,8 @@ use std::time::{Duration, Instant};
 
 /// Two presses this close together are a double-click.
 const DOUBLE_CLICK: Duration = Duration::from_millis(500);
-/// How far the mouse moves, in points, before the window follows. macOS
-/// complains about a move that ends without having begun, so a plain click
-/// must not start one.
+/// How far the mouse moves, in points, before the window follows: a shaky
+/// click doesn't move it.
 const DRAG_DISTANCE: f64 = 4.0;
 
 /// The mouse button over the empty parts of the bar.

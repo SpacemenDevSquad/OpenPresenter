@@ -41,6 +41,6 @@ The design was picked from mockups made with Figma's AI.
 
 - **macOS moves the title bar's buttons back** whenever the title, size or "unsaved changes" dot changes. Put them right after its layout, never during it: it then lays the bar out again, and the green button ends up elsewhere.
 - **winit's last resize on leaving full screen comes too early:** winit still says full screen. Listen to macOS's own notification instead.
-- A window move may start only once the mouse has moved, or macOS logs "Window move completed without beginning".
+- macOS may log "Window move completed without beginning" after the top bar is clicked or dragged. Starting the move only once the mouse has moved did not stop it, and the cause isn't known. The window still moves as it should.
 - **A window's own background must be a plain color** (`Theme.window`), with the haze drawn over it by `Backdrop`. With a gradient there, Slint's renderer (femtovg) doesn't clear the mask it draws lines with, and icons and outlines flash while the window is resized.
 - macOS moves the three buttons back after every resize or title change, so they are placed again before each drawing. That relies on how AppKit nests its title bar views; if that changes, they simply stay where macOS puts them.
