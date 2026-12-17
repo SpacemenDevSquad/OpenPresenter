@@ -37,6 +37,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Text on every screen is easy to read over the blue and violet background | | | |
 | The slider on Show changes the slides' size; resizing a sidebar doesn't; kept at the next start | | | |
 | After using that slider, the arrow keys move through slides again | | | |
+| Icons and slide outlines stay steady while the window is resized (no flashing), also in Playback | | | |
 | Sidebars resize by dragging, and keep their width at the next start | | | |
 | Starting it again while it runs brings the window forward (no second window) | | | |
 

@@ -7,7 +7,9 @@
 // warnings.
 
 export global Theme {
-    // The window behind the panels.
+    // The window's own color, under the backdrop.
+    out property <color> window: #0A0A1E;
+    // The window behind the panels (see `Backdrop`).
     out property <brush> backdrop: @linear-gradient(135deg, #0A1230 0%, #080A1C 28%, #0B0820 50%, #1A0B40 76%, #34127A 100%);
     // Panels, and the light along their edges (brightest at the top).
     out property <brush> glass: @linear-gradient(180deg, #1E22467A 0%, #16163666 100%);
@@ -45,6 +47,18 @@ export global Theme {
     out property <length> gap: 8px;
     // How long a color takes to change under the pointer.
     out property <duration> fade: 350ms;
+}
+
+// The haze behind everything in a window. Not the window's own background,
+// which must stay a plain color: only then does Slint also clear the mask
+// that lines are drawn with (femtovg's stencil). Without that, icons and
+// outlines flash while the window is resized.
+export component Backdrop inherits Rectangle {
+    x: 0;
+    y: 0;
+    width: 100%;
+    height: 100%;
+    background: Theme.backdrop;
 }
 
 // A part of the window: see-through glass. It never clips what is in it to

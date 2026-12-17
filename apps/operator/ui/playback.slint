@@ -13,7 +13,7 @@
 
 import { Commands } from "commands.slint";
 import { LineEdit, CheckBox, Slider } from "std-widgets.slint";
-import { Theme, ThemeButton } from "theme.slint";
+import { Theme, Backdrop, ThemeButton } from "theme.slint";
 
 // A skip section on the timebar, in milliseconds.
 export struct SkipData {
@@ -280,7 +280,7 @@ component FinishButtons inherits HorizontalLayout {
 export component PlaybackWindow inherits Window {
     title: "Playback";
     icon: @image-url("../../../packaging/file-icons/app-256.png");
-    background: Theme.backdrop;
+    background: Theme.window;
     preferred-width: 720px;
     preferred-height: 560px;
     min-width: 480px;
@@ -326,6 +326,8 @@ export component PlaybackWindow inherits Window {
     callback tick();
     callback done();
     callback cancel();
+
+    Backdrop {}
 
     // Copies of the button groups, never shown and outside the layout,
     // only to measure them: how many rows the buttons need.

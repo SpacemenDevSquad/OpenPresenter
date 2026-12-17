@@ -1405,8 +1405,25 @@ export component SlideEditor inherits Rectangle {
                 property <length> slide-width: Editor.slide-width * self.scale * 1px;
                 property <length> slide-height: Editor.slide-height * self.scale * 1px;
                 init => { Editor.canvas-resized(self.slide-width, self.slide-height); }
-                changed slide-width => { Editor.canvas-resized(self.slide-width, self.slide-height); }
-                changed slide-height => { Editor.canvas-resized(self.slide-width, self.slide-height); }
+                // While the window is resized the picture is stretched; it is
+                // drawn again once the size has settled.
+                changed slide-width => { self.resized(); }
+                changed slide-height => { self.resized(); }
+                function resized() {
+                    if (Editor.has-image) {
+                        settle.restart();
+                    } else {
+                        Editor.canvas-resized(self.slide-width, self.slide-height);
+                    }
+                }
+                settle := Timer {
+                    interval: 100ms;
+                    running: false;
+                    triggered => {
+                        self.stop();
+                        Editor.canvas-resized(canvas.slide-width, canvas.slide-height);
+                    }
+                }
 
                 // Where the slide is in the canvas.
                 property <length> slide-left: (self.width - self.slide-width) / 2;

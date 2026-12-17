@@ -33,4 +33,5 @@ The design was picked from mockups made with Figma's AI.
 
 ## Watch out
 
+- **A window's own background must be a plain color** (`Theme.window`), with the haze drawn over it by `Backdrop`. With a gradient there, Slint's renderer (femtovg) doesn't clear the mask it draws lines with, and icons and outlines flash while the window is resized.
 - macOS moves the three buttons back after every resize or title change, so they are placed again before each drawing. That relies on how AppKit nests its title bar views; if that changes, they simply stay where macOS puts them.

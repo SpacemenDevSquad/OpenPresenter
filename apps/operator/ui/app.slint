@@ -16,7 +16,7 @@
 // All state lives in Rust; these files only lay it out and report clicks.
 
 import { ScrollView, Palette, LineEdit, CheckBox, ComboBox, Slider } from "std-widgets.slint";
-import { Theme, ThemeButton, IconButton, NavButton, LineIcon, Segments, ChevronButton, ResizeHandle, Sizes, SidebarEntry, Panel, Dialog, DialogTitle, DialogText } from "theme.slint";
+import { Theme, Backdrop, ThemeButton, IconButton, NavButton, LineIcon, Segments, ChevronButton, ResizeHandle, Sizes, SidebarEntry, Panel, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow, ReflowRow } from "library.slint";
 import { ColorField } from "color.slint";
 import { LabelField, NumberField } from "fields.slint";
@@ -110,7 +110,7 @@ export component AppWindow inherits Window {
     preferred-height: 760px;
     min-width: 820px;
     min-height: 520px;
-    background: Theme.backdrop;
+    background: Theme.window;
     default-font-family: Theme.font;
     default-font-size: Theme.font-size;
     forward-focus: keys;
@@ -676,6 +676,8 @@ export component AppWindow inherits Window {
             }
         }
     }
+
+    Backdrop {}
 
     // Live-control keys, active while the Show tab is open and no dialog is.
     keys := FocusScope {

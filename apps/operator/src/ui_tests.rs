@@ -314,3 +314,19 @@ fn delete_slide_break_joins_the_slide_being_typed_in() {
     click_named(&ui, "Delete Slide Break");
     assert_eq!(*joined.borrow(), [1]);
 }
+
+#[test]
+fn windows_have_a_plain_color_under_the_haze() {
+    // With a gradient as the window's own background, Slint's renderer
+    // doesn't clear the mask that lines are drawn with, and icons and
+    // outlines flash while the window is resized. That needs a real window
+    // to see, so this only checks how the windows are written.
+    for file in [
+        include_str!("../ui/app.slint"),
+        include_str!("../ui/playback.slint"),
+    ] {
+        let (_, window) = file.split_once("inherits Window {").expect("a window");
+        let (_, background) = window.split_once("    background: ").expect("a background");
+        assert!(background.starts_with("Theme.window;"), "{background:.40}");
+    }
+}
