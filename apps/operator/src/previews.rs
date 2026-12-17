@@ -149,6 +149,17 @@ impl Previews {
                             }
                             None => continue,
                         },
+                        // Empty parts stay see-through: the editor shows
+                        // squares there.
+                        Purpose::Editor { .. } => {
+                            renderer.set_show_audio(true);
+                            renderer.render_overlay(
+                                &job.slide,
+                                job.slide_size,
+                                job.width,
+                                job.height,
+                            )
+                        }
                         _ => {
                             // Sounds are icons for the operator, but not in
                             // the preview of what the audience sees

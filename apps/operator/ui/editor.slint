@@ -1481,8 +1481,15 @@ export component SlideEditor inherits Rectangle {
                     width: canvas.slide-width;
                     height: canvas.slide-height;
                     background: black;
-                    border-width: 1px;
-                    border-color: Theme.line;
+                    // Dark squares where the slide has nothing: it is
+                    // see-through there (black on a display).
+                    Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: @image-url("images/empty-squares.svg");
+                        horizontal-tiling: repeat;
+                        vertical-tiling: repeat;
+                    }
 
                     if Editor.has-image: Image {
                         width: parent.width;

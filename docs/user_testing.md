@@ -165,6 +165,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
+| Empty parts of a slide show dark squares in Edit and Overlays, never on a display | | | |
 | Make a theme, prop and screen in the Overlays tab | | | |
 | Screen hides chosen element kinds | | | |
 | Macros tab: blocks snap together; save, symbol, pin | | | |
