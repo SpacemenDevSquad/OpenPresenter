@@ -3,7 +3,8 @@
 //! anything looks.
 //!
 //! Each text box of each slide is one field, under the slide's number and
-//! its section's name and color, with each deck's title above its slides.
+//! its section's name and color, with each deck's title above its slides and
+//! the dividers between.
 //! Typing changes only the text: the box keeps its font, size, color and
 //! place, and styled parts keep their style where their text wasn't
 //! changed (`TextBox::set_text`). Edits apply a moment after typing stops,
@@ -20,7 +21,7 @@
 use super::Controller;
 use super::slides::locate_slide;
 use crate::ui::ReflowRow;
-use model::{Element, SlideSize};
+use model::{Element, Item, ItemKind, SlideSize};
 use slint::{Model, ModelRc, SharedString, VecModel};
 use std::rc::Rc;
 use std::time::Duration;
@@ -53,76 +54,7 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        let mut rows = Vec::new();
-        let mut index = 0usize;
-        for item in &self.shown_items {
-            if item.is_divider() {
-                continue;
-            }
-            rows.push(ReflowRow {
-                heading: if item.title.is_empty() {
-                    "Untitled".into()
-                } else {
-                    item.title.as_str().into()
-                },
-                slide: -1,
-                element: -1,
-                ..ReflowRow::default()
-            });
-            // A section's color runs down its slides until the next label.
-            let mut section: Option<slint::Color> = None;
-            for (place, slide) in item.slides.iter().enumerate() {
-                if let Some(label) = &slide.label {
-                    section = Some(super::editor::to_slint_color(label.color));
-                }
-                let label: SharedString = slide
-                    .label
-                    .as_ref()
-                    .map(|label| label.name.as_str().into())
-                    .unwrap_or_default();
-                let boxes: Vec<(usize, &str)> = slide
-                    .elements
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(element, found)| match found {
-                        // A screen's box showing another slide's text isn't
-                        // its own text (ADR-0010).
-                        Element::Text(text_box) if text_box.text_source.is_none() => {
-                            Some((element, text_box.text.as_str()))
-                        }
-                        _ => None,
-                    })
-                    .collect();
-                let row = |element: i32, text: &str, first: bool| ReflowRow {
-                    heading: SharedString::new(),
-                    slide: index as i32,
-                    element,
-                    first,
-                    joins: place > 0 && element >= 0,
-                    disabled: slide.disabled,
-                    number: if first {
-                        format!("Slide {}", index + 1).into()
-                    } else {
-                        SharedString::new()
-                    },
-                    label: if first {
-                        label.clone()
-                    } else {
-                        SharedString::new()
-                    },
-                    has_section: section.is_some(),
-                    section_color: section.unwrap_or_default(),
-                    text: text.into(),
-                };
-                if boxes.is_empty() {
-                    rows.push(row(-1, "", true));
-                }
-                for (position, (element, text)) in boxes.iter().enumerate() {
-                    rows.push(row(*element as i32, text, position == 0));
-                }
-                index += 1;
-            }
-        }
+        let rows = rows_for(&self.shown_items);
         // Changed in place, not replaced: the fields stay, so the one being
         // typed in keeps the cursor (through an undo, say).
         let model = &self.reflow.rows;
@@ -354,4 +286,128 @@ fn text_box_indices(slide: &model::Slide) -> Vec<usize> {
         .filter(|(_, element)| matches!(element, Element::Text(_)))
         .map(|(index, _)| index)
         .collect()
+}
+
+/// The rows for `items`: dividers, and each deck's title and slides,
+/// numbered from 1 in every deck.
+fn rows_for(items: &[Item]) -> Vec<ReflowRow> {
+    let mut rows = Vec::new();
+    let mut index = 0usize;
+    for item in items {
+        if let ItemKind::Divider { color } = item.kind {
+            rows.push(ReflowRow {
+                heading: item.title.as_str().into(),
+                divider: true,
+                divider_color: super::editor::to_slint_color(color),
+                slide: -1,
+                element: -1,
+                ..ReflowRow::default()
+            });
+            continue;
+        }
+        rows.push(ReflowRow {
+            heading: if item.title.is_empty() {
+                "Untitled".into()
+            } else {
+                item.title.as_str().into()
+            },
+            slide: -1,
+            element: -1,
+            ..ReflowRow::default()
+        });
+        // A section's color runs down its slides until the next label.
+        let mut section: Option<slint::Color> = None;
+        for (place, slide) in item.slides.iter().enumerate() {
+            if let Some(label) = &slide.label {
+                section = Some(super::editor::to_slint_color(label.color));
+            }
+            let label: SharedString = slide
+                .label
+                .as_ref()
+                .map(|label| label.name.as_str().into())
+                .unwrap_or_default();
+            let boxes: Vec<(usize, &str)> = slide
+                .elements
+                .iter()
+                .enumerate()
+                .filter_map(|(element, found)| match found {
+                    // A screen's box showing another slide's text isn't
+                    // its own text (ADR-0010).
+                    Element::Text(text_box) if text_box.text_source.is_none() => {
+                        Some((element, text_box.text.as_str()))
+                    }
+                    _ => None,
+                })
+                .collect();
+            let row = |element: i32, text: &str, first: bool| ReflowRow {
+                heading: SharedString::new(),
+                divider: false,
+                divider_color: slint::Color::default(),
+                slide: index as i32,
+                element,
+                first,
+                joins: place > 0 && element >= 0,
+                disabled: slide.disabled,
+                number: if first {
+                    format!("Slide {}", place + 1).into()
+                } else {
+                    SharedString::new()
+                },
+                label: if first {
+                    label.clone()
+                } else {
+                    SharedString::new()
+                },
+                has_section: section.is_some(),
+                section_color: section.unwrap_or_default(),
+                text: text.into(),
+            };
+            if boxes.is_empty() {
+                rows.push(row(-1, "", true));
+            }
+            for (position, (element, text)) in boxes.iter().enumerate() {
+                rows.push(row(*element as i32, text, position == 0));
+            }
+            index += 1;
+        }
+    }
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use model::{Color, Slide};
+
+    #[test]
+    fn dividers_are_listed_and_every_deck_counts_from_one() {
+        let deck = |title: &str| {
+            Item::deck(
+                title,
+                SlideSize::default(),
+                vec![Slide::default(), Slide::default()],
+            )
+        };
+        let red = Color::rgba(200, 0, 0, 0xFF);
+        let items = [deck("One"), Item::divider("Message", red), deck("Two")];
+        let rows = rows_for(&items);
+        let shown: Vec<&str> = rows
+            .iter()
+            .map(|row| match row.slide {
+                -1 => row.heading.as_str(),
+                _ => row.number.as_str(),
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                "One", "Slide 1", "Slide 2", "Message", "Two", "Slide 1", "Slide 2"
+            ]
+        );
+        let dividers: Vec<bool> = rows.iter().map(|row| row.divider).collect();
+        assert_eq!(dividers.iter().filter(|divider| **divider).count(), 1);
+        assert_eq!(rows[3].divider_color, slint::Color::from_rgb_u8(200, 0, 0));
+        // Each row still knows its slide across the playlist.
+        assert_eq!(rows[6].slide, 3);
+    }
 }

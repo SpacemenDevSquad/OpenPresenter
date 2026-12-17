@@ -13,7 +13,7 @@
 
 import { Commands } from "commands.slint";
 import { DropDown, GradientSlider } from "controls.slint";
-import { SlideMenu } from "slides.slint";
+import { DividerBar, SlideMenu } from "slides.slint";
 import { LineEdit, ListView } from "std-widgets.slint";
 import { Theme, Panel, IconButton, Segments, Sizes, ThemeButton } from "theme.slint";
 
@@ -32,10 +32,13 @@ export struct PlaylistRow {
     color: color,
 }
 
-// One row of the Reflow tab (ADR-0006): a deck's title (`heading` set), or
-// one text box of a slide (`element` -1 for a slide without text).
+// One row of the Reflow tab (ADR-0006): a deck's title or a divider
+// (`slide` -1), or one text box of a slide (`element` -1 for a slide
+// without text).
 export struct ReflowRow {
     heading: string,
+    divider: bool,
+    divider-color: color,
     slide: int,
     element: int,
     // The slide's first row: shows its number and section label.
@@ -51,7 +54,7 @@ export struct ReflowRow {
     text: string,
 }
 
-// A Reflow row: a deck's title, or a field for one text box.
+// A Reflow row: a deck's title, a divider, or a field for one text box.
 component ReflowField inherits Rectangle {
     in property <ReflowRow> entry;
     in property <int> index;
@@ -95,7 +98,18 @@ component ReflowField inherits Rectangle {
     }
 
     VerticalLayout {
-        if root.entry.heading != "": Rectangle {
+        if root.entry.divider: VerticalLayout {
+            padding-top: 4px;
+            padding-right: 8px;
+            padding-bottom: 4px;
+            DividerBar {
+                height: 30px;
+                text: root.entry.heading;
+                text-size: Theme.font-size;
+                background: root.entry.divider-color;
+            }
+        }
+        if root.entry.slide < 0 && !root.entry.divider: Rectangle {
             height: 32px;
             Text {
                 x: 8px;
@@ -109,8 +123,8 @@ component ReflowField inherits Rectangle {
         }
         // Always there (hidden for a heading), so `input` can be reached.
         HorizontalLayout {
-            visible: root.entry.heading == "";
-            height: root.entry.heading == "" ? self.preferred-height : 0px;
+            visible: root.entry.slide >= 0;
+            height: root.entry.slide >= 0 ? self.preferred-height : 0px;
             // The section's color.
             Rectangle {
                 width: 4px;

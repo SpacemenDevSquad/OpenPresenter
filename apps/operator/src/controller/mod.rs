@@ -1008,10 +1008,12 @@ impl Controller {
                 .slides
                 .iter()
                 .zip(starts)
-                .map(|(slide, starts_section)| {
+                .enumerate()
+                .map(|(place, (slide, starts_section))| {
                     let label = slide.label.as_ref();
                     let data = SlideData {
                         index: index as i32,
+                        number: place as i32 + 1,
                         text: slide.text().into(),
                         thumbnail: slint::Image::default(),
                         has_thumbnail: false,

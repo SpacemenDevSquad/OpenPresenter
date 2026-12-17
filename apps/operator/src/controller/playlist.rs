@@ -266,6 +266,10 @@ impl Controller {
             if let Some(item) = items.row_data(item_index) {
                 items.set_row_data(item_index, crate::ui::ItemData { color, ..item });
             }
+            if let Some(shown) = self.shown_items.get_mut(item_index) {
+                shown.kind = self.presentation.items[item_index].kind;
+            }
+            self.show_reflow();
         }
     }
 
