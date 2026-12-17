@@ -18,8 +18,11 @@ export component ElementBox inherits Rectangle {
     width: root.element.width * root.scale * 1px;
     height: root.element.height * root.scale * 1px;
     if root.element.has-sprite: Image {
-        width: parent.width;
-        height: parent.height;
+        property <length> overhang: root.element.overhang * root.scale * 1px;
+        x: -self.overhang;
+        y: -self.overhang;
+        width: parent.width + 2 * self.overhang;
+        height: parent.height + 2 * self.overhang;
         source: root.element.sprite;
         image-fit: fill;
     }

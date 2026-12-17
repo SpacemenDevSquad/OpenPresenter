@@ -64,6 +64,18 @@ pub(crate) fn draw_buffer(
         cache: &mut glyph_cache,
         callback,
     };
+    render_lines(buffer, justify_width, color, &mut renderer);
+}
+
+/// Gives every letter and line of decoration (underline, strikethrough) of
+/// the laid-out text to `renderer`, with the lines stretched to
+/// `justify_width` if there is one.
+pub(crate) fn render_lines(
+    buffer: &Buffer,
+    justify_width: Option<f32>,
+    color: Color,
+    renderer: &mut impl Renderer,
+) {
     for run in buffer.layout_runs() {
         let stretched = justify_width.and_then(|width| justified_glyphs(&run, width));
         let glyphs = stretched.as_deref().unwrap_or(run.glyphs);
@@ -82,7 +94,7 @@ pub(crate) fn draw_buffer(
             let physical = glyph.physical((0.0, run.line_y), 1.0);
             renderer.glyph(physical, glyph.color_opt.unwrap_or(color));
         }
-        render_decoration(&mut renderer, &run, color);
+        render_decoration(renderer, &run, color);
     }
 }
 

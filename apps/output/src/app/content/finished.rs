@@ -90,7 +90,7 @@ impl Running {
                                         Some(GpuDraw::Still(gpu.upload(image)))
                                     }
                                     slide_render::LayerDraw::Moving { element, rect } => {
-                                        let source = match (element, found.next()?) {
+                                        let source = match (element.as_ref(), found.next()?) {
                                             (
                                                 model::Element::Video(video),
                                                 prerender::stored_media::FoundPiece::Video(found),

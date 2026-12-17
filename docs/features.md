@@ -145,7 +145,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Styled parts of a text box (mixed sizes, fonts, colors) and vertical alignment (ADR-0005) |
 | ✅ | Disable slides: never live, skipped by Next/Previous, dimmed; kept from ProPresenter (ADR-0005) |
 | ✅ | Export and import single decks (`.opd`): library right-click → Export…, File → Import to Library, drag & drop (ADR-0004) |
-| ⬜ | Text shadows, outlines around letters and line spacing (ProPresenter imports list them as missing) |
+| ✅ | Text shadows (color or gradient, blur, distance, angle), outlines around letters and line spacing, per text box (ADR-0005); ProPresenter imports bring them in (ADR-0007) |
 | ✅ | Type on the styled text and style selected characters: font, size, weight, italic, underline, strikethrough, color; ⌘B/⌘I/⌘U (ADR-0006) |
 | ✅ | Import ProPresenter playlists (`.proplaylist`; headers become dividers) |
 | ✅ | Import song lyrics text, such as SongSelect lyric downloads: title, labeled sections split into slides (lines per slide from the import theme, ADR-0010), CCLI details, optional Title slide (ADR-0007) |

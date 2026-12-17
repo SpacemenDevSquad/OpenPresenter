@@ -255,6 +255,7 @@ impl Controller {
             rotation: frame.rotation as f32,
             label: self.element_label(element).into(),
             hidden: element.hidden(),
+            overhang: element.overhang() as i32,
             ..EditorElement::default()
         };
         if let Element::Text(text_box) = element {

@@ -3,6 +3,7 @@
 use crate::color::Color;
 use crate::defaults::{DEFAULT_FONT_FAMILY, DEFAULT_FONT_FRACTION};
 use crate::frame::SlideSize;
+use crate::text::effects::{LetterOutline, TextShadow};
 use serde::{Deserialize, Serialize};
 
 /// How the lines of a text box line up across it.
@@ -71,6 +72,20 @@ pub struct TextStyle {
     /// Where the lines sit from top to bottom (ADR-0005).
     #[serde(default)]
     pub vertical_alignment: VerticalAlignment,
+    /// How far apart the lines are, in percent: 100 is the usual distance.
+    #[serde(default = "usual_line_spacing")]
+    pub line_spacing: u32,
+    /// The line around the letters (ADR-0005).
+    #[serde(default)]
+    pub letter_outline: LetterOutline,
+    /// The shadow behind the letters.
+    #[serde(default)]
+    pub shadow: TextShadow,
+}
+
+/// 100 percent (a function, for serde's default).
+fn usual_line_spacing() -> u32 {
+    100
 }
 
 /// Part of a text box's text that looks different from the rest of the box
@@ -135,6 +150,9 @@ impl TextStyle {
             alignment: TextAlignment::Center,
             all_caps: false,
             vertical_alignment: VerticalAlignment::Middle,
+            line_spacing: usual_line_spacing(),
+            letter_outline: LetterOutline::default(),
+            shadow: TextShadow::default(),
         }
     }
 }

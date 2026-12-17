@@ -16,6 +16,7 @@ import { ImportConfigSection, ScreenConfigSection } from "overlay_config.slint";
 import { Divider } from "sections.slint";
 import { SlideLabelSection } from "slide_label.slint";
 import { FontSection, LayoutSection } from "text.slint";
+import { LetterOutlineSection, ShadowSection } from "text_effects.slint";
 
 export component SlideTab inherits ScrollView {
     // On the Overlays tab: no Deck tab or slide label (ADR-0010).
@@ -86,6 +87,10 @@ export component SlideTab inherits ScrollView {
 
         // ----- layout (text boxes) -----
         if Editor.selected-kind == 0: LayoutSection {}
+
+        // ----- around the letters (text boxes, ADR-0005) -----
+        if Editor.selected-kind == 0: LetterOutlineSection {}
+        if Editor.selected-kind == 0: ShadowSection {}
 
         // ----- video (ADR-0011) -----
         if Editor.video-shown: MediaSection {}

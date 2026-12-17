@@ -33,6 +33,7 @@ pub(crate) mod selection;
 mod snapping;
 pub(crate) mod state;
 pub(crate) mod text_editing;
+pub(crate) mod text_effects;
 pub(crate) mod text_source;
 pub(crate) mod text_style;
 pub(crate) mod toolbar;

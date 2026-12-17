@@ -62,8 +62,11 @@ impl Controller {
             ColorTarget::Fill => {
                 self.change_outline(|outline| change(outline.fill, &mut outline.gradient));
             }
+            ColorTarget::Shadow => self.change_text_style(|style| {
+                change(style.shadow.color, &mut style.shadow.gradient);
+            }),
             // Letters and outlines have one color.
-            ColorTarget::Text | ColorTarget::Stroke => {}
+            ColorTarget::Text | ColorTarget::Stroke | ColorTarget::LetterOutline => {}
         }
     }
 

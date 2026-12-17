@@ -16,6 +16,8 @@
 
 **Gradients.** The background of a shape or a text box can run from its color to a second one, at an angle in degrees clockwise (0 is left to right, 90 top to bottom). Each end is reached exactly at the edge of the box. Pictures, videos and outlines have one color.
 
+**Around letters.** Line spacing (in percent of the usual), an outline and a shadow are always the whole box's, never a styled part's. The outline grows outward, so letters keep their shape. The shadow is the shape of the letters and their outline, moved, blurred and filled with a color or a gradient. Both may reach past the box. A soft shadow is blurred at a smaller size, because drawing it whole took three times as long; it adds about 7 ms to a 1080p slide on an M-series Mac, on the background thread that draws slides ahead.
+
 **Rotated elements** are drawn upright into an image, which is then turned. Videos and moving pictures are turned by the GPU.
 
 **Hidden elements** (the eye in the element list) are drawn nowhere, never play, and can't be selected.

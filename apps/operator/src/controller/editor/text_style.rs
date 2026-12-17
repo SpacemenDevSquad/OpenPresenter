@@ -64,7 +64,7 @@ impl Controller {
     }
 
     /// Changes the style of every selected text box and saves at once.
-    fn change_text_style(&mut self, change: impl Fn(&mut TextStyle)) {
+    pub(crate) fn change_text_style(&mut self, change: impl Fn(&mut TextStyle)) {
         self.change_text_boxes(|text_box| change(&mut text_box.style));
     }
 

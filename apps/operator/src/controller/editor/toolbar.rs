@@ -289,6 +289,7 @@ impl Controller {
                 editor.set_text_color(color);
                 editor.set_text_color_hex(hex);
             });
+            self.show_text_effects(&texts, &mut mixed);
         }
 
         if kind >= 0 {

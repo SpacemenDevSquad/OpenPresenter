@@ -58,6 +58,9 @@ export struct EditorElement {
     // (the slide image is drawn without it until the drag ends).
     sprite: image,
     has-sprite: bool,
+    // How far that picture reaches past the element on every side (a
+    // shadow), in slide pixels.
+    overhang: int,
     // What the element list calls it (ADR-0006): a text box's first words,
     // a video's or sound's name, otherwise what it is.
     label: string,

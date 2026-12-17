@@ -58,8 +58,8 @@ pub enum Purpose {
         /// The drawing's number (older ones are ignored).
         serial: u64,
     },
-    /// One element of the editor's slide drawn alone (transparent around
-    /// it), which the editor moves while the element is dragged.
+    /// One element of the editor's slide drawn alone with its shadow
+    /// (transparent around it), which the editor moves while the element is dragged.
     Sprite {
         /// The drag it is for.
         drag: u64,
@@ -151,7 +151,7 @@ impl Previews {
                             Some(element) => {
                                 // A dragged sound shows its icon (ADR-0012).
                                 renderer.set_show_audio(true);
-                                renderer.render_element(element, job.width, job.height)
+                                renderer.render_whole_element(element, job.width, job.height)
                             }
                             None => continue,
                         },

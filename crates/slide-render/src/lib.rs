@@ -28,6 +28,8 @@
 //!   [`Ellipse`](model::Ellipse) the same, as an oval filling its frame,
 //!   and a [`Shape`](model::Shape) as a triangle, star or heart filling
 //!   its frame (ADR-0005).
+//! - **Around letters** (ADR-0005): a shadow, then an outline, then the
+//!   letters on top. Both can reach past the box.
 //! - **Autosize:** the largest whole size at which the text fits its box,
 //!   preferring to keep typed lines unwrapped (ADR-0005).
 //! - **Fonts:** a set of OFL fonts ([`BUNDLED_FAMILIES`]) is read from one
@@ -37,6 +39,7 @@
 //!   [`DEFAULT_FAMILY`]. Slides that only use bundled fonts look identical
 //!   on every machine.
 
+mod element_alone;
 mod moving_layers;
 mod placeholders;
 mod placement;

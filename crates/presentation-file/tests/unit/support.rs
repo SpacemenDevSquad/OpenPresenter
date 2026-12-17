@@ -120,6 +120,19 @@ fn styled_slide(size: SlideSize) -> Slide {
             alignment: TextAlignment::Justify,
             all_caps: true,
             vertical_alignment: model::VerticalAlignment::Bottom,
+            line_spacing: 130,
+            letter_outline: model::LetterOutline {
+                width: 2,
+                color: Color::BLACK,
+            },
+            shadow: model::TextShadow {
+                on: true,
+                gradient: Some(model::Gradient {
+                    end: Color::WHITE,
+                    angle: 0,
+                }),
+                ..Default::default()
+            },
         },
         fill: Color::rgba(0, 0, 0, 0x80),
         gradient: None,

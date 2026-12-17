@@ -7,6 +7,7 @@ use crate::elements::live_input::{LiveInputBox, LiveKind};
 use crate::elements::shapes::{Ellipse, Rectangle, Shape};
 use crate::elements::video::VideoBox;
 use crate::frame::Frame;
+use crate::text::effects::{LetterOutline, TextShadow};
 use crate::text::style::{TextSpan, TextStyle};
 use crate::text::text_box::TextBox;
 use serde::{Deserialize, Serialize};
@@ -72,6 +73,15 @@ impl Element {
                 frame: text_box.frame.scaled(scale_x, scale_y),
                 style: TextStyle {
                     font_size: by(text_box.style.font_size).max(1),
+                    letter_outline: LetterOutline {
+                        width: by(text_box.style.letter_outline.width),
+                        ..text_box.style.letter_outline
+                    },
+                    shadow: TextShadow {
+                        blur: by(text_box.style.shadow.blur),
+                        distance: by(text_box.style.shadow.distance),
+                        ..text_box.style.shadow
+                    },
                     ..text_box.style.clone()
                 },
                 stroke_width: by(text_box.stroke_width),
@@ -210,6 +220,23 @@ impl Element {
             Self::Audio(audio) => audio.icon_frame(),
             Self::LiveInput(live) if live.kind == LiveKind::Audio => live.icon_frame(),
             _ => *self.frame(),
+        }
+    }
+
+    /// How far the element may be drawn past its frame, in slide pixels: a
+    /// text box's shadow and letter outline.
+    pub fn overhang(&self) -> u32 {
+        let Self::Text(text_box) = self else {
+            return 0;
+        };
+        let outline = text_box.style.letter_outline;
+        let shadow = text_box.style.shadow;
+        let around = if outline.shows() { outline.width } else { 0 };
+        if shadow.shows() {
+            // The last trace of the blur is half as far again as its edge.
+            around + shadow.distance + shadow.blur * 3 / 2 + 2
+        } else {
+            around
         }
     }
 

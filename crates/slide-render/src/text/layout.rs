@@ -11,6 +11,12 @@ use model::{TextAlignment, TextBox, TextSpan, TextStyle, VerticalAlignment};
 /// Line height as a multiple of the font size.
 pub(crate) const LINE_HEIGHT_SCALE: f32 = 1.2;
 
+/// Line height as a multiple of the font size, with the style's line
+/// spacing.
+pub(crate) fn line_height(style: &TextStyle) -> f32 {
+    LINE_HEIGHT_SCALE * style.line_spacing.max(1) as f32 / 100.0
+}
+
 impl SlideRenderer {
     /// Lays out and draws one text box.
     pub(crate) fn draw_text_box(
@@ -29,11 +35,21 @@ impl SlideRenderer {
         let color = text_box.style.color;
         let justify_width =
             (text_box.style.alignment == TextAlignment::Justify).then_some(box_width);
+        let origin = (left.round() as i32, top.round() as i32);
+        self.draw_effects(
+            &text_box.style,
+            &mut buffer,
+            pixmap,
+            origin,
+            slide_clip,
+            scale,
+            justify_width,
+        );
         draw_buffer(
             &mut self.font_system,
             &mut buffer,
             pixmap,
-            (left.round() as i32, top.round() as i32),
+            origin,
             slide_clip,
             Color::rgb(color.red, color.green, color.blue),
             color.alpha,
@@ -75,7 +91,7 @@ impl SlideRenderer {
     ) -> Buffer {
         let mut buffer = Buffer::new(
             &mut self.font_system,
-            Metrics::relative(font_size, LINE_HEIGHT_SCALE),
+            Metrics::relative(font_size, line_height(&text_box.style)),
         );
         buffer.set_wrap(wrap);
         buffer.set_size(Some(box_width), None);
@@ -179,7 +195,7 @@ fn span_attrs<'a>(style: &TextStyle, span: &TextSpan, family: &'a str, ratio: f3
     if let Some(size) = span.font_size {
         attrs = attrs.metrics(Metrics::relative(
             (size as f32 * ratio).max(1.0),
-            LINE_HEIGHT_SCALE,
+            line_height(style),
         ));
     }
     attrs

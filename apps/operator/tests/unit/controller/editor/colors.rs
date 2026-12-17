@@ -9,5 +9,6 @@ fn colors_keep_their_opacity_for_the_ui() {
         (1, 2, 3, 4)
     );
     assert_eq!(ColorTarget::from_index(2), Some(ColorTarget::Stroke));
-    assert_eq!(ColorTarget::from_index(3), None);
+    assert_eq!(ColorTarget::from_index(4), Some(ColorTarget::Shadow));
+    assert_eq!(ColorTarget::from_index(5), None);
 }

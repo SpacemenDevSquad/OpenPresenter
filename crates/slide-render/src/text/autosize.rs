@@ -1,7 +1,7 @@
 //! The largest text that fits its box.
 
 use crate::renderer::SlideRenderer;
-use crate::text::layout::LINE_HEIGHT_SCALE;
+use crate::text::layout::{LINE_HEIGHT_SCALE, line_height};
 use crate::text::layout::{laid_out_height, max_line_width};
 use cosmic_text::{Buffer, Wrap};
 use model::{Element, Slide, TextBox};
@@ -61,7 +61,9 @@ impl SlideRenderer {
         // largest size; nor smaller than its smallest (ADR-0005), even if
         // the text then doesn't fit.
         let style = &text_box.style;
-        let mut max_size = ((box_height / LINE_HEIGHT_SCALE).floor() as u32).max(1);
+        // Lines closer together than usual don't make one line lower.
+        let tallest = line_height(style).max(LINE_HEIGHT_SCALE);
+        let mut max_size = ((box_height / tallest).floor() as u32).max(1);
         if let Some(largest) = style.autosize_max {
             max_size = max_size.min(largest.max(1));
         }
