@@ -2,8 +2,10 @@
 //! window, and a clock the test moves. For bugs that are in how the UI
 //! passes events on, which the controller's own tests can't see.
 
-use crate::ui::{AppWindow, Editor, EditorElement, ItemData, ReflowRow, Sizes, SlideData};
-use slint::platform::{PointerEventButton, WindowEvent};
+use crate::ui::{
+    AppWindow, Editor, EditorElement, ItemData, PlaylistRow, ReflowRow, Sizes, SlideData,
+};
+use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, LogicalSize, Model, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -329,4 +331,46 @@ fn windows_have_a_plain_color_under_the_haze() {
         let (_, background) = window.split_once("    background: ").expect("a background");
         assert!(background.starts_with("Theme.window;"), "{background:.40}");
     }
+}
+
+#[test]
+fn renaming_types_over_the_name_in_its_place() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().expect("the UI loads");
+    ui.window().set_size(LogicalSize::new(1400.0, 900.0));
+    ui.set_library_open(true);
+    ui.set_sidebar_tab(1);
+    let row = |title: &str, divider| PlaylistRow {
+        title: title.into(),
+        divider,
+        ..Default::default()
+    };
+    let rows = vec![row("Worship", true), row("Amazing Grace", false)];
+    ui.set_playlist(Rc::new(VecModel::from(rows)).into());
+    let renamed = Rc::new(RefCell::new(Vec::new()));
+    let heard = renamed.clone();
+    ui.on_playlist_rename(move |row, name| heard.borrow_mut().push((row, name.to_string())));
+    ui.show().expect("shows");
+    let rename = |row, keys: &[slint::SharedString]| {
+        ui.set_playlist_renaming(row);
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
+        for text in keys {
+            for event in [
+                WindowEvent::KeyPressed { text: text.clone() },
+                WindowEvent::KeyReleased { text: text.clone() },
+            ] {
+                ui.window().dispatch_event(event);
+            }
+        }
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
+        assert_eq!(ui.get_playlist_renaming(), -1);
+    };
+    // The whole name is marked: the first letter replaces it.
+    rename(0, &["H".into(), "i".into(), Key::Return.into()]);
+    rename(1, &["N".into(), Key::Return.into()]);
+    rename(1, &["X".into(), Key::Escape.into()]);
+    assert_eq!(
+        *renamed.borrow(),
+        [(0, "Hi".to_string()), (1, "N".to_string())]
+    );
 }

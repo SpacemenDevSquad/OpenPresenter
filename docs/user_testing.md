@@ -76,6 +76,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 |---|---|---|---|
 | New, save, open, Save As (`.opp`) | | | |
 | Autosave writes the file (Settings → Saving) | | | |
+| Enter on a deck or divider: its row darkens and the name is typed over; Enter or a click elsewhere keeps it, Esc doesn't | | | |
 | Playlist tab: + New Deck, + New Divider, rename, delete, click to scroll | | | |
 | Divider color and text | | | |
 | Undo / redo in the playlist and in an opened deck | | | |

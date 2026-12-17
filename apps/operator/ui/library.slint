@@ -195,6 +195,51 @@ component ReflowField inherits Rectangle {
     }
 }
 
+// A playlist entry's name while it is typed over, where the name stands: no
+// box, just the marked text. Longer than the row, it follows the cursor.
+component RenameField inherits Rectangle {
+    in property <string> name;
+    in property <int> weight: 400;
+    callback done(string);
+    callback canceled();
+    property <length> shift;
+    clip: true;
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.canceled();
+                return accept;
+            }
+            return reject;
+        }
+        input := TextInput {
+            x: root.shift;
+            width: Math.max(parent.width, self.preferred-width + 4px);
+            height: parent.height;
+            text: root.name;
+            color: white;
+            selection-foreground-color: white;
+            selection-background-color: Theme.accent;
+            font-weight: root.weight;
+            vertical-alignment: center;
+            single-line: true;
+            init => {
+                self.focus();
+                self.select-all();
+            }
+            cursor-position-changed(at) => {
+                root.shift = Math.min(0px, Math.max(-at.x, Math.min(root.shift, root.width - at.x - 2px)));
+            }
+            accepted => { root.done(self.text); }
+            changed has-focus => {
+                if (!self.has-focus) {
+                    root.done(self.text);
+                }
+            }
+        }
+    }
+}
+
 export component LibrarySidebar inherits Panel {
     in property <bool> open;
     in property <[LibraryRow]> decks;
@@ -481,7 +526,7 @@ export component LibrarySidebar inherits Panel {
                             y: 2px;
                             height: parent.height - 4px;
                             border-radius: Theme.radius;
-                            background: entry.color;
+                            background: root.playlist-renaming == index ? entry.color.darker(1.2) : entry.color;
                             border-width: index == root.playlist-selected ? 2px : 0px;
                             border-color: white;
                             opacity: playlist-list.dragging == index ? 0.5 : 1;
@@ -499,7 +544,8 @@ export component LibrarySidebar inherits Panel {
                             y: 1px;
                             height: parent.height - 2px;
                             border-radius: Theme.radius;
-                            background: index == root.playlist-selected ? Theme.selected
+                            background: root.playlist-renaming == index ? #00000080
+                                : index == root.playlist-selected ? Theme.selected
                                 : entry-touch.has-hover ? Theme.hover : transparent;
                             animate background { duration: Theme.fade; easing: ease-out; }
                             opacity: playlist-list.dragging == index ? 0.5 : 1;
@@ -563,33 +609,17 @@ export component LibrarySidebar inherits Panel {
                         }
                         // Renaming in place: Enter saves, Esc cancels, clicking
                         // elsewhere saves.
-                        if root.playlist-renaming == index: FocusScope {
-                            x: 4px;
-                            width: parent.width - 8px;
-                            key-pressed(event) => {
-                                if (event.text == Key.Escape) {
-                                    root.playlist-renaming = -1;
-                                    return accept;
-                                }
-                                return reject;
-                            }
-                            rename-field := LineEdit {
-                                y: (parent.height - self.height) / 2;
-                                width: parent.width;
-                                text: entry.title;
-                                init => {
-                                    self.focus();
-                                    self.select-all();
-                                }
-                                accepted(text) => {
+                        if root.playlist-renaming == index: RenameField {
+                            x: 12px;
+                            width: parent.width - 24px;
+                            name: entry.title;
+                            weight: entry.divider ? 600 : 400;
+                            canceled => { root.playlist-renaming = -1; }
+                            done(text) => {
+                                // Also told when the field goes away.
+                                if (root.playlist-renaming == index) {
                                     root.playlist-renaming = -1;
                                     root.playlist-rename(index, text);
-                                }
-                                changed has-focus => {
-                                    if (!self.has-focus && root.playlist-renaming == index) {
-                                        root.playlist-renaming = -1;
-                                        root.playlist-rename(index, self.text);
-                                    }
                                 }
                             }
                         }
