@@ -129,6 +129,7 @@ impl Controller {
                     for_all: None,
                     added: 0,
                 });
+                self.clear_pasted_lyrics();
                 self.continue_adding();
             }
             Some(Pending::CategoryForMove(id)) => {

@@ -74,7 +74,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Categories (one per deck), filtered in the sidebar and managed in Settings |
 | ✅ | Library sidebar on the Show tab that expands and collapses; click to open a deck; right-click to add it to the presentation |
 | ✅ | Open a library deck to view and edit it; rename it; change its category; delete it |
-| ✅ | New empty deck in the library: the Library tab's + makes "Untitled" (one blank slide, the Settings → Deck defaults, in the category being viewed) and opens it (asked for by the owner) |
+| ✅ | New deck in the library: the Library tab's + asks for Import… (the same five as File → Import to Library), Paste Lyrics… or Blank. Blank makes "Untitled" (one blank slide, the Settings → Deck defaults, in the category being viewed) and opens it |
 | ✅ | Add decks from a presentation to the library (⋯ → Add to Library on each item) |
 | ✅ | Same title asks: Overwrite / Keep both / Skip |
 | ✅ | Clear the library; export and import whole libraries (`.oplib`) |
@@ -89,7 +89,7 @@ The core of the app: content on screens, smoothly.
 | Status | Feature |
 |---|---|
 | ✅ | Snapping while moving and resizing: to the slide's edges and center lines and to other elements' edges and centers, with guide lines; hold ⌘ to turn it off; arrow keys move the selection 2 pixels (ADR-0006) |
-| ⬜ | Create a deck by pasting lyrics; blank lines split them into slides |
+| ✅ | Create a deck by pasting lyrics (Library tab + → Paste Lyrics…); blank lines split them into slides, and section names become labels |
 | ✅ | Slide editor (Edit tab): add elements (text boxes, rectangles), type on the slide, move, resize, restyle, reorder layers and delete them |
 | ✅ | Rectangles: fill, outline width, solid/dashed/dotted outline, outline color, corner radius |
 | ✅ | Circles (stretch into ovals): fill, outline width, solid/dashed/dotted outline, outline color |

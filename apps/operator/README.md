@@ -151,7 +151,7 @@ The library of presentations.
 | [`src/controller/library/changing.rs`](src/controller/library/changing.rs) | Moves the library to another folder, and shows how far it is. |
 | [`src/controller/library/dialogs.rs`](src/controller/library/dialogs.rs) | Asks the library's questions and acts on the answers. |
 | [`src/controller/library/files.rs`](src/controller/library/files.rs) | Imports and exports presentations and whole libraries. |
-| [`src/controller/library/text_import.rs`](src/controller/library/text_import.rs) | Imports lyrics from text files. |
+| [`src/controller/library/text_import.rs`](src/controller/library/text_import.rs) | Imports lyrics, from text files or pasted. |
 
 ## `src/controller/macros/`
 
@@ -325,6 +325,7 @@ The buttons and fields used on every screen.
 | [`ui/controls/progress_bar.slint`](ui/controls/progress_bar.slint) | The progress bar. |
 | [`ui/controls/slider.slint`](ui/controls/slider.slint) | The slider. |
 | [`ui/controls/text_field.slint`](ui/controls/text_field.slint) | The text field, with its right-click menu. |
+| [`ui/controls/text_box.slint`](ui/controls/text_box.slint) | A box for many lines of text. |
 
 ## `ui/dialogs/`
 
@@ -383,6 +384,7 @@ The sidebar's Library tab.
 |---|---|
 | [`ui/library/library.slint`](ui/library/library.slint) | What the library shows, and what is done in it. |
 | [`ui/library/library_tab.slint`](ui/library/library_tab.slint) | The tab: search, categories and the presentations. |
+| [`ui/library/adding.slint`](ui/library/adding.slint) | The + menu's pop-ups: what to import, and pasting lyrics. |
 
 ## `ui/files/`
 

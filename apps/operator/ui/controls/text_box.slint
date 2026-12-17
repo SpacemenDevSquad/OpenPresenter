@@ -1,0 +1,85 @@
+// A box for text of many lines in the window's own look, with the usual
+// right-click menu. It scrolls; Slint keeps the cursor in view.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme/theme.slint";
+
+export component TextBox inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder-text;
+    out property <bool> has-focus: input.has-focus;
+
+    property <length> edge: 10px;
+
+    forward-focus: input;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.line;
+    background: Theme.control;
+    clip: true;
+    accessible-role: text-input;
+    accessible-value: root.text;
+    accessible-placeholder-text: root.placeholder-text;
+    accessible-action-set-value(text) => { root.text = text; }
+
+    ContextMenuArea {
+        Menu {
+            MenuItem {
+                title: "Undo";
+                activated => { input.undo(); }
+            }
+            MenuItem {
+                title: "Redo";
+                activated => { input.redo(); }
+            }
+            MenuSeparator {}
+            MenuItem {
+                title: "Cut";
+                enabled: input.has-selection;
+                activated => { input.cut(); }
+            }
+            MenuItem {
+                title: "Copy";
+                enabled: input.has-selection;
+                activated => { input.copy(); }
+            }
+            MenuItem {
+                title: "Paste";
+                activated => { input.paste(); }
+            }
+            MenuItem {
+                title: "Select All";
+                enabled: root.text != "";
+                activated => { input.select-all(); }
+            }
+        }
+        if root.text == "" && input.preedit-text == "": Text {
+            x: root.edge;
+            y: root.edge;
+            width: parent.width - 2 * root.edge;
+            text: root.placeholder-text;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+        view := ScrollView {
+            x: root.edge;
+            y: root.edge / 2;
+            width: parent.width - root.edge - 2px;
+            height: parent.height - root.edge;
+            content-height: input.height;
+            input := TextInput {
+                y: 0;
+                width: view.visible-width;
+                // The whole box takes clicks, also below the last line.
+                height: Math.max(view.visible-height, self.preferred-height);
+                accessible-role: none;
+                single-line: false;
+                wrap: word-wrap;
+                color: Theme.text;
+                selection-foreground-color: white;
+                selection-background-color: Theme.accent;
+            }
+        }
+    }
+}

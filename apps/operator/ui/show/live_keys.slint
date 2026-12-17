@@ -11,6 +11,7 @@ import { ThemeDialog } from "../dialogs/theme.slint";
 import { UpdateDialog } from "../dialogs/update.slint";
 import { Displays } from "../displays/displays.slint";
 import { Files } from "../files/files.slint";
+import { AddSong } from "../library/adding.slint";
 import { Library } from "../library/library.slint";
 import { Playlist } from "../playlist/playlist.slint";
 import { Commands } from "../settings/commands.slint";
@@ -23,6 +24,7 @@ export component LiveKeys inherits FocusScope {
         || CategoryDialog.open || ConflictDialog.open
         || ConfirmDialog.open || NameDialog.open
         || UpdateDialog.open || ProgressDialog.open || RestoreDialog.open
+        || AddSong.import-open || AddSong.paste-open
         || ThemeDialog.open || Files.importing;
     property <int> tab: Navigation.current-tab;
     // The field that had the keys went with its tab or dialog: without

@@ -22,6 +22,7 @@ import { Editor } from "editor/state.slint";
 import { DesignData, EditorElement, GuideLine, KindRow, LinePiece, PointPlace, SelectionRect } from "editor/types.slint";
 import { Files } from "files/files.slint";
 import { ImportingNotice } from "files/importing.slint";
+import { AddSong, ChooseImport, PasteLyrics } from "library/adding.slint";
 import { CategoryRow, Library, LibraryRow } from "library/library.slint";
 import { MacrosView } from "macros/macros_tab.slint";
 import { HotkeyRow, MacroBlock, MacroEntry, Macros } from "macros/state.slint";
@@ -55,7 +56,7 @@ import { ConnectionState, Status } from "window/status.slint";
 import { FileChoice, Submenus } from "window/submenus.slint";
 import { TopBar } from "window/top_bar.slint";
 
-export { Navigation, AppActions, Status, Files, Show, OutputPreview, Playlist, Reflow, Library, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, VideoSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
+export { Navigation, AppActions, Status, Files, Show, OutputPreview, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, VideoSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
 
 export component AppWindow inherits Window {
     title: root.window-title;
@@ -334,6 +335,8 @@ export component AppWindow inherits Window {
         // Only one of these is open at a time.
         if Displays.add-dialog-open: AddDisplayDialog {}
         if Displays.trial-display != "": KeepDisplayDialog {}
+        if AddSong.import-open: ChooseImport {}
+        if AddSong.paste-open: PasteLyrics {}
         if CategoryDialog.open: ChooseCategory {}
         if Files.importing: ImportingNotice {}
         if ThemeDialog.open: ChooseTheme {}

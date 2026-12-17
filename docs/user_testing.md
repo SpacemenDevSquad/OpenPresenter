@@ -95,7 +95,9 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
-| Library tab + makes "Untitled" in the viewed category and opens it | | | |
+| Library tab + → Blank makes "Untitled" in the viewed category and opens it | | | |
+| Library tab + → Import…: each of the five opens its file chooser | | | |
+| Library tab + → Paste Lyrics…: paste with the keys and with a right-click; long lyrics scroll; a click beside the window keeps it open; Add makes a deck with slides and labels | | | |
 | Search titles and lyrics as you type | | | |
 | Category filter; add, rename, delete categories in Settings | | | |
 | Open a deck, edit it, edits saved to the library | | | |

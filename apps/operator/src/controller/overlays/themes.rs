@@ -1,9 +1,10 @@
 //! Using themes: the theme dialog, with a dropdown and a preview, for
-//! importing text files with a theme (ADR-0010) and for applying
+//! importing lyrics with a theme (ADR-0010) and for applying
 //! a theme to slides in the Show tab (ADR-0010).
 
 use crate::controller::Controller;
 use crate::controller::library::dialogs::Pending;
+use crate::controller::library::text_import::Lyrics;
 use crate::controller::window::show_error;
 use crate::previews::{Job, Purpose};
 use crate::ui;
@@ -19,18 +20,18 @@ const PREVIEW_SIZE: (u32, u32) = (480, 270);
 
 impl Controller {
     // ---------------------------------------------------------------------
-    // Importing text files with a theme
+    // Importing lyrics with a theme
     // ---------------------------------------------------------------------
 
-    /// Imports text files as library decks, after choosing a theme (when
-    /// one can receive imported text) and a category.
-    pub(crate) fn import_text_files(&mut self, paths: Vec<std::path::PathBuf>) {
-        if paths.is_empty() {
+    /// Imports lyrics as library decks, after choosing a theme (when one
+    /// can receive imported text) and a category.
+    pub(crate) fn import_lyrics(&mut self, songs: Vec<Lyrics>) {
+        if songs.is_empty() {
             return;
         }
         let themes = self.usable_themes();
         if themes.is_empty() {
-            self.import_text_files_with(paths, None);
+            self.import_lyrics_with(songs, None);
             return;
         }
         // The dropdown lists "No theme" first, then the themes.
@@ -45,7 +46,7 @@ impl Controller {
             names,
             choice,
         );
-        self.dialog = Some(Pending::ThemeForImport(paths, themes));
+        self.dialog = Some(Pending::ThemeForImport(songs, themes));
         self.show_theme_preview(choice);
     }
 
@@ -154,12 +155,12 @@ impl Controller {
         }
         let choice = usize::try_from(theme_dialog.get_choice()).unwrap_or_default();
         match pending {
-            Some(Pending::ThemeForImport(paths, themes)) => {
+            Some(Pending::ThemeForImport(songs, themes)) => {
                 let theme = choice
                     .checked_sub(1)
                     .and_then(|index| themes.into_iter().nth(index));
                 self.remember_theme(theme.as_ref());
-                self.import_text_files_with(paths, theme);
+                self.import_lyrics_with(songs, theme);
             }
             Some(Pending::ThemeForSlides(targets, themes)) => {
                 if let Some(theme) = themes.get(choice) {
@@ -242,13 +243,13 @@ impl Controller {
     }
 
     /// Draws the preview for dropdown choice `choice`: one of the middle
-    /// slides of the first file being imported, or the first slide the
+    /// slides of the first song being imported, or the first slide the
     /// theme is being applied to, as it will look.
     fn show_theme_preview(&mut self, choice: usize) {
         let preview: Result<(Slide, SlideSize, String), String> = match &self.dialog {
-            Some(Pending::ThemeForImport(paths, themes)) => {
+            Some(Pending::ThemeForImport(songs, themes)) => {
                 let theme = choice.checked_sub(1).and_then(|index| themes.get(index));
-                match paths.first().map(|path| self.text_deck(path, theme)) {
+                match songs.first().map(|song| self.text_deck(song, theme)) {
                     Some(Ok(deck)) if !deck.slides.is_empty() => {
                         let middle = deck.slides.len() / 2;
                         let caption = format!(
@@ -259,7 +260,7 @@ impl Controller {
                         );
                         Ok((deck.slides[middle].clone(), deck.slide_size, caption))
                     }
-                    Some(Ok(_)) => Err("The file has no slides.".into()),
+                    Some(Ok(_)) => Err("There are no slides in it.".into()),
                     Some(Err(error)) => Err(error),
                     None => return,
                 }
