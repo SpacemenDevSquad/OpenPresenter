@@ -8,14 +8,14 @@
 
 export global Theme {
     // The window behind the panels.
-    out property <brush> backdrop: @linear-gradient(135deg, #0C2142 0%, #07142B 30%, #080C20 58%, #130F36 80%, #24135A 100%);
+    out property <brush> backdrop: @linear-gradient(135deg, #0A1230 0%, #080A1C 28%, #0B0820 50%, #1A0B40 76%, #34127A 100%);
     // Panels, and the light along their edges (brightest at the top).
-    out property <brush> glass: @linear-gradient(180deg, #1C2C4A85 0%, #141E3A70 100%);
+    out property <brush> glass: @linear-gradient(180deg, #1E22467A 0%, #16163666 100%);
     out property <brush> glass-edge: @linear-gradient(180deg, #8FB0EC80 0%, #6F90CC38 14%, #6F90CC2A 100%);
     // Solid, for what lies over other things: dialogs, and menus and
     // buttons over a canvas.
-    out property <color> surface: #111A30;
-    out property <color> popup: #1B2540;
+    out property <color> surface: #12132B;
+    out property <color> popup: #1E1F40;
     // Buttons and boxes on a panel.
     out property <color> control: #8FB0FF17;
     // Something the pointer is over.
@@ -68,7 +68,7 @@ export component ThemeButton inherits Rectangle {
     height: 32px;
     min-width: label.preferred-width + 28px;
     border-radius: Theme.radius;
-    background: !root.enabled ? Theme.control.with-alpha(0.5)
+    background: !root.enabled ? Theme.control.with-alpha(0.05)
         : root.danger ? (touch.has-hover ? Theme.live.brighter(0.15) : Theme.live)
         : root.primary ? (touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent)
         : (touch.has-hover ? Theme.hover : Theme.control);
