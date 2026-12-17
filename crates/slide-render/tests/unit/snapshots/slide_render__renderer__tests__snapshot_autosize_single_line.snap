@@ -1,5 +1,5 @@
 ---
-source: crates/slide-render/src/lib.rs
+source: crates/slide-render/tests/unit/renderer.rs
 assertion_line: 1944
 expression: "encode_png(&render(\"Amazing Grace\"))"
 extension: png
