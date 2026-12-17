@@ -1,0 +1,102 @@
+// The toolbar's Deck tab: settings for the whole deck.
+
+import { DropDown } from "../../controls/drop_down.slint";
+import { NumberField } from "../../controls/fields.slint";
+import { TextField } from "../../controls/text_field.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+
+export component DeckTab inherits VerticalLayout {
+    padding-left: 16px;
+    padding-right: 16px;
+    alignment: start;
+    Section {
+        title: "DECK";
+        Text {
+            text: Editor.current-slide < 0 ? "No deck is being edited." : Editor.deck-title;
+            color: Theme.text;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        FieldRow {
+            label: "Aspect ratio";
+            DropDown {
+                model: ["16:9", "16:10", "4:3"];
+                current-index <=> Editor.slide-size-index;
+                enabled: Editor.current-slide >= 0;
+                selected => { Editor.set-slide-size(self.current-index); }
+            }
+        }
+        FieldRow {
+            label: "Fade (s)";
+            // The arrows step by a tenth of a second.
+            NumberField {
+                input-type: decimal;
+                enabled: Editor.current-slide >= 0;
+                text <=> Editor.deck-fade;
+                apply(text) => { Editor.set-deck-fade(text); }
+                step(step) => { Editor.step-deck-fade(step); }
+            }
+        }
+        Text {
+            text: "How long the fade into each of this deck's slides takes, in seconds (0 is a cut, up to 10). New decks start with the defaults from Settings → Deck.";
+            color: Theme.muted-text;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+    }
+    Divider {}
+    Section {
+        title: "SONG DETAILS";
+        FieldRow {
+            label: "Author";
+            TextField {
+                enabled: Editor.current-slide >= 0;
+                placeholder-text: "John Newton";
+                text <=> Editor.deck-author;
+                accepted(text) => { Editor.set-deck-info(0, text); }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        Editor.set-deck-info(0, self.text);
+                    }
+                }
+            }
+        }
+        FieldRow {
+            label: "Copyright";
+            TextField {
+                enabled: Editor.current-slide >= 0;
+                placeholder-text: "Public Domain";
+                text <=> Editor.deck-copyright;
+                accepted(text) => { Editor.set-deck-info(1, text); }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        Editor.set-deck-info(1, self.text);
+                    }
+                }
+            }
+        }
+        FieldRow {
+            label: "CCLI #";
+            TextField {
+                input-type: number;
+                enabled: Editor.current-slide >= 0;
+                placeholder-text: "22025";
+                text <=> Editor.deck-ccli;
+                accepted(text) => { Editor.set-deck-info(2, text); }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        Editor.set-deck-info(2, self.text);
+                    }
+                }
+            }
+        }
+        Text {
+            text: "Kept with the deck (ProPresenter imports fill them in). Not shown on screen.";
+            color: Theme.muted-text;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+    }
+}

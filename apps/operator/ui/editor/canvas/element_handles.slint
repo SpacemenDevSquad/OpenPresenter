@@ -1,0 +1,162 @@
+// Every handle of the selected element, over all the elements: one in front
+// of it doesn't hide them or take their clicks.
+
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { EditorElement } from "../types.slint";
+import { CropHandle, Handle, TurnHandle } from "handles.slint";
+
+// In crop mode: each cuts from the edges it sits on (1 left, 2 right, 4 top,
+// 8 bottom).
+export component CropHandles inherits Rectangle {
+    in property <int> index;
+    // Window pixels per slide pixel.
+    in property <float> scale;
+    CropHandle {
+        x: -4px; y: -4px; width: 14px; height: 14px;
+        scale: root.scale;
+        cursor: MouseCursor.nwse-resize;
+        dragged(dx, dy) => { Editor.crop-element(root.index, 5, dx, dy); }
+        released => { Editor.finish-change(); }
+    }
+    CropHandle {
+        x: parent.width / 2 - 10px; y: -4px; width: 20px; height: 7px;
+        scale: root.scale;
+        cursor: MouseCursor.ns-resize;
+        dragged(dx, dy) => { Editor.crop-element(root.index, 4, dx, dy); }
+        released => { Editor.finish-change(); }
+    }
+    CropHandle {
+        x: parent.width - 10px; y: -4px; width: 14px; height: 14px;
+        scale: root.scale;
+        cursor: MouseCursor.nesw-resize;
+        dragged(dx, dy) => { Editor.crop-element(root.index, 6, dx, dy); }
+        released => { Editor.finish-change(); }
+    }
+    CropHandle {
+        x: parent.width - 3px; y: parent.height / 2 - 10px; width: 7px; height: 20px;
+        scale: root.scale;
+        cursor: MouseCursor.ew-resize;
+        dragged(dx, dy) => { Editor.crop-element(root.index, 2, dx, dy); }
+        released => { Editor.finish-change(); }
+    }
+    CropHandle {
+        x: parent.width - 10px; y: parent.height - 10px; width: 14px; height: 14px;
+        scale: root.scale;
+        cursor: MouseCursor.nwse-resize;
+        dragged(dx, dy) => { Editor.crop-element(root.index, 10, dx, dy); }
+        released => { Editor.finish-change(); }
+    }
+    CropHandle {
+        x: parent.width / 2 - 10px; y: parent.height - 3px; width: 20px; height: 7px;
+        scale: root.scale;
+        cursor: MouseCursor.ns-resize;
+        dragged(dx, dy) => { Editor.crop-element(root.index, 8, dx, dy); }
+        released => { Editor.finish-change(); }
+    }
+    CropHandle {
+        x: -4px; y: parent.height - 10px; width: 14px; height: 14px;
+        scale: root.scale;
+        cursor: MouseCursor.nesw-resize;
+        dragged(dx, dy) => { Editor.crop-element(root.index, 9, dx, dy); }
+        released => { Editor.finish-change(); }
+    }
+    CropHandle {
+        x: -4px; y: parent.height / 2 - 10px; width: 7px; height: 20px;
+        scale: root.scale;
+        cursor: MouseCursor.ew-resize;
+        dragged(dx, dy) => { Editor.crop-element(root.index, 1, dx, dy); }
+        released => { Editor.finish-change(); }
+    }
+}
+
+// On the corners and edge middles, and the turn handle above.
+export component SizeHandles inherits Rectangle {
+    in property <EditorElement> element;
+    in property <int> index;
+    // Window pixels per slide pixel.
+    in property <float> scale;
+    // The turn handle, on a stem above the top edge.
+    Rectangle {
+        x: parent.width / 2 - 0.75px;
+        y: -22px;
+        width: 1.5px;
+        height: 17px;
+        background: Theme.outline;
+    }
+    turn := TurnHandle {
+        x: parent.width / 2 - 6px;
+        y: -34px;
+        to-center-x: parent.width / 2 - self.x;
+        to-center-y: parent.height / 2 - self.y;
+        turned(degrees, steps) => { Editor.rotate-element(root.index, root.element.rotation + degrees, steps); }
+        released => { Editor.finish-change(); }
+    }
+    // Corners and edge middles. `dragged` gives the
+    // distance in slide pixels; each handle moves
+    // the edges it sits on.
+    Handle {
+        x: -5px;
+        y: -5px;
+        scale: root.scale;
+        cursor: MouseCursor.nwse-resize;
+        dragged(dx, dy, keep, free) => { Editor.resize-element(root.index, root.element.x + dx, root.element.y + dy, root.element.width - dx, root.element.height - dy, keep, 5, free); }
+        released => { Editor.finish-change(); }
+    }
+    Handle {
+        x: parent.width / 2 - 5px;
+        y: -5px;
+        scale: root.scale;
+        cursor: MouseCursor.ns-resize;
+        dragged(dx, dy, keep, free) => { Editor.resize-element(root.index, root.element.x, root.element.y + dy, root.element.width, root.element.height - dy, keep, 4, free); }
+        released => { Editor.finish-change(); }
+    }
+    Handle {
+        x: parent.width - 5px;
+        y: -5px;
+        scale: root.scale;
+        cursor: MouseCursor.nesw-resize;
+        dragged(dx, dy, keep, free) => { Editor.resize-element(root.index, root.element.x, root.element.y + dy, root.element.width + dx, root.element.height - dy, keep, 6, free); }
+        released => { Editor.finish-change(); }
+    }
+    Handle {
+        x: parent.width - 5px;
+        y: parent.height / 2 - 5px;
+        scale: root.scale;
+        cursor: MouseCursor.ew-resize;
+        dragged(dx, dy, keep, free) => { Editor.resize-element(root.index, root.element.x, root.element.y, root.element.width + dx, root.element.height, keep, 2, free); }
+        released => { Editor.finish-change(); }
+    }
+    Handle {
+        x: parent.width - 5px;
+        y: parent.height - 5px;
+        scale: root.scale;
+        cursor: MouseCursor.nwse-resize;
+        dragged(dx, dy, keep, free) => { Editor.resize-element(root.index, root.element.x, root.element.y, root.element.width + dx, root.element.height + dy, keep, 10, free); }
+        released => { Editor.finish-change(); }
+    }
+    Handle {
+        x: parent.width / 2 - 5px;
+        y: parent.height - 5px;
+        scale: root.scale;
+        cursor: MouseCursor.ns-resize;
+        dragged(dx, dy, keep, free) => { Editor.resize-element(root.index, root.element.x, root.element.y, root.element.width, root.element.height + dy, keep, 8, free); }
+        released => { Editor.finish-change(); }
+    }
+    Handle {
+        x: -5px;
+        y: parent.height - 5px;
+        scale: root.scale;
+        cursor: MouseCursor.nesw-resize;
+        dragged(dx, dy, keep, free) => { Editor.resize-element(root.index, root.element.x + dx, root.element.y, root.element.width - dx, root.element.height + dy, keep, 9, free); }
+        released => { Editor.finish-change(); }
+    }
+    Handle {
+        x: -5px;
+        y: parent.height / 2 - 5px;
+        scale: root.scale;
+        cursor: MouseCursor.ew-resize;
+        dragged(dx, dy, keep, free) => { Editor.resize-element(root.index, root.element.x + dx, root.element.y, root.element.width - dx, root.element.height, keep, 1, free); }
+        released => { Editor.finish-change(); }
+    }
+}

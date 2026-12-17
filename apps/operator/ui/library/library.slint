@@ -16,9 +16,11 @@ export global Library {
     // The sidebar shows; otherwise it is folded away.
     in property <bool> open: true;
     in property <[LibraryRow]> decks;
+    // "All", then each category. Decks with no category show under All.
     in property <[string]> filters: ["All"];
     in-out property <int> filter-index: 0;
     in-out property <string> search-text;
+    // For example "128 decks", or why the library isn't available.
     in property <string> summary;
     in property <[CategoryRow]> categories;
     in property <string> details;
@@ -27,9 +29,11 @@ export global Library {
     callback filter-changed(int);
     callback add-deck(int);
     callback open-deck(int);
+    // A new, empty deck.
     callback new-deck();
     callback rename-deck(int);
     callback duplicate-deck(int);
+    // Saves the deck as a .opd file.
     callback export-deck(int);
     callback change-category(int);
     callback delete-deck(int);

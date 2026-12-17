@@ -1,0 +1,363 @@
+// What the slide editor shows, and what is done in it (ADR-0006).
+
+import { DesignData, EditorElement, GuideLine, KindRow, SelectionRect } from "types.slint";
+
+export global Editor {
+    // What is being edited, for example "Presentation: Sunday.opp".
+    in property <string> title;
+    in property <int> slide-width: 1920;
+    in property <int> slide-height: 1080;
+    // Slide number across what is being edited, or -1 for none.
+    in property <int> current-slide: -1;
+    in property <image> image;
+    in property <bool> has-image;
+    in property <[EditorElement]> elements;
+    // How many elements are selected (resize handles show for one).
+    in property <int> selected-count;
+    // What they are: -1 nothing, 0 text boxes, 1 rectangles or pictures,
+    // 2 both.
+    in property <int> selected-kind: -1;
+    // Every selected element is a picture or a rectangle: the Size section
+    // shows, with their width and height in slide pixels ("" for
+    // "Multiple") and the lock that keeps each one's shape (on until
+    // turned off).
+    in property <bool> size-shown;
+    // The Angle field (ADR-0005): shown for any selection but sounds alone.
+    in property <bool> rotation-shown;
+    in-out property <string> rotation-text;
+    // Only videos (or only sounds) are selected: the VIDEO (or AUDIO)
+    // section.
+    in property <bool> video-shown;
+    // They are sounds (ADR-0012): AUDIO, without Brightness.
+    in property <bool> media-is-audio;
+    // Exactly one video is selected: its Playback… button works (ADR-0011).
+    in property <bool> video-playback-enabled;
+    // The file the video was added from ("2 videos" for several).
+    in property <string> video-name;
+    callback open-playback();
+    // How bright the videos play, in percent: 50 as recorded (ADR-0011).
+    in-out property <float> video-brightness: 50;
+    callback set-video-brightness(int);
+    // Only Live Inputs are selected (ADR-0013): CONFIG chooses what they
+    // take in (0 nothing, 1 Video, 2 Audio, 3 Display Capture; -1 when the
+    // selected ones differ), then that type's section shows.
+    in property <bool> live-shown;
+    in-out property <int> live-kind;
+    callback set-live-kind(int);
+    // The type's Source menu: None, then each camera, sound input or
+    // display (a chosen one that isn't plugged in is marked so).
+    in property <[string]> live-source-names: ["None"];
+    in-out property <int> live-source-index;
+    callback set-live-source(int);
+    // How bright a picture shows and how loud a sound plays, in percent:
+    // 50 as it comes in.
+    in-out property <float> live-brightness: 50;
+    callback set-live-brightness(int);
+    in-out property <float> live-volume: 50;
+    callback set-live-volume(int);
+    // The one selected Live Input's preview (ADR-0013): its picture (and
+    // shape), or for sound a wave as tall as it is loud (path commands in a
+    // 200 x 40 box); `live-preview-missing` when its source can't be
+    // opened.
+    in property <bool> has-live-preview;
+    in property <bool> live-preview-missing;
+    in property <image> live-preview;
+    in property <float> live-preview-aspect: 1.7778;
+    in property <string> live-wave: "M 0 20 L 200 20";
+    // The wave's box is drawn in its own shape: 40 tall, this wide.
+    in property <float> live-wave-width: 200;
+    callback wave-box-resized(float, float);
+    // The Edit or Overlays tab opened or closed: previews run only then.
+    callback shown-changed(bool);
+    // A display capture shows the mouse pointer.
+    in-out property <bool> live-pointer;
+    callback set-live-pointer(bool);
+    // Cropping (ADR-0006): the CROP section's sides in percent (0 top,
+    // 1 bottom, 2 left, 3 right), the element in crop mode (-1 none), and
+    // in crop mode its whole picture, shown faintly around it (slide
+    // pixels, upright about its center, then turned).
+    in property <bool> crop-shown;
+    in-out property <string> crop-top-text;
+    in-out property <string> crop-bottom-text;
+    in-out property <string> crop-left-text;
+    in-out property <string> crop-right-text;
+    callback set-crop-text(int, string);
+    callback step-crop(int, int);
+    in property <int> cropping: -1;
+    // Crop mode on or off for an element (-1: the selected one).
+    callback toggle-crop(int);
+    callback stop-cropping();
+    // A crop handle of an element was dragged: which edges it cuts (1
+    // left, 2 right, 4 top, 8 bottom) and how far, along its sides.
+    callback crop-element(int, int, int, int);
+    // An element in crop mode was dragged by its middle, along its sides:
+    // the crop moves over the picture, never past its edges.
+    callback crop-pan(int, int, int);
+    in property <bool> has-crop-whole;
+    in property <image> crop-whole;
+    in property <float> crop-whole-x;
+    in property <float> crop-whole-y;
+    in property <float> crop-whole-width;
+    in property <float> crop-whole-height;
+    in property <float> crop-whole-rotation;
+    // What the Delete button names for one element ("text box", "circle"…).
+    in property <string> selected-name;
+    // False when only circles are selected: they have no corners.
+    in property <bool> corners-shown: true;
+    in-out property <string> element-width-text;
+    in-out property <string> element-height-text;
+    in-out property <bool> size-locked: true;
+    // The edited slide's section label and color (ADR-0005).
+    in-out property <string> slide-label;
+    in property <color> slide-label-color;
+    in-out property <string> slide-label-hex;
+    // Settings that differ between the selected elements (their fields
+    // show empty), or "".
+    in property <string> mixed-note;
+    // The toolbar's tab: 0 Deck, 1 Slide.
+    in-out property <int> toolbar-tab: 1;
+    // ----- the Overlays tab (ADR-0010) -----
+    // The left sidebar's tab: 0 Props, 1 Themes, 2 Screens.
+    in property <int> overlay-section: 0;
+    // The section's props or themes.
+    in property <[DesignData]> designs;
+    // The one being edited (-1: none).
+    in property <int> current-design: -1;
+    in-out property <string> design-name;
+    // Its aspect ratio: 0 16:9, 1 16:10, 2 4:3.
+    in-out property <int> design-size-index;
+    callback set-overlay-section(int);
+    callback add-design();
+    callback select-design(int);
+    callback delete-design(int);
+    callback rename-design(string);
+    // A prop or theme has been copied.
+    in property <bool> can-paste-design;
+    callback copy-design(int);
+    callback paste-design();
+    callback duplicate-design(int);
+    callback set-design-size(int);
+    // A screen's Hide slide setting (ADR-0010).
+    in-out property <bool> design-hide-slide;
+    callback set-design-hide-slide(bool);
+    // With Hide slide content: which kinds of the slide's elements are
+    // left out (ADR-0010), and "Select All" (a list of one, made new each
+    // time so its box shows what is saved). Row 0 ("Select All") or 1 to
+    // 4 (the kinds) was ticked or unticked.
+    in property <[KindRow]> design-hide-all;
+    in property <[KindRow]> design-hidden-kinds;
+    callback set-design-hidden-kind(int, bool);
+    // A screen's own fade time, in seconds (ADR-0010).
+    in-out property <bool> design-fade-override;
+    in-out property <string> design-fade-text;
+    callback set-design-fade-override(bool);
+    callback set-design-fade-text(string);
+    callback step-design-fade(int);
+    // A screen's element (ADR-0010): the Config section with its class and,
+    // for a text box, which slide's text it shows (0 its own, 1 current,
+    // 2 previous, 3 next).
+    in property <bool> screen-config-shown;
+    in property <bool> text-source-shown;
+    in-out property <int> text-source;
+    in-out property <string> element-class;
+    callback set-text-source(int);
+    callback set-element-class(string);
+    // A theme's text box: the Config section (ADR-0010), shown with one
+    // text box selected while editing a theme.
+    in property <bool> import-config-shown;
+    // The box receives imported text, and how many lines it holds.
+    in-out property <bool> import-box;
+    in-out property <string> import-lines-text;
+    callback set-import-box(bool);
+    callback set-import-lines-text(string);
+    callback step-import-lines(int);
+    // The edited deck (the Deck tab).
+    in property <string> deck-title;
+    // Its fade time in seconds, as text.
+    in-out property <string> deck-fade: "0.5";
+    // Its song details (ADR-0007); the CCLI number as text ("" for none).
+    in-out property <string> deck-author;
+    in-out property <string> deck-copyright;
+    in-out property <string> deck-ccli;
+    // The text box being typed into, or -1.
+    in property <int> typing: -1;
+
+    // Toolbar values for the selected element. Rust sets them; the widgets
+    // change them too, and report the change through the callbacks below.
+    in-out property <int> slide-size-index;
+    // Text boxes:
+    in property <string> font-family;
+    in property <bool> font-missing;
+    // With Autosize on, the size it chose (and the field is disabled).
+    // The size, as text; empty when the selection's sizes differ.
+    in-out property <string> font-size-text;
+    // The colors differ across the selection (the hex box says "Multiple").
+    in property <bool> text-color-mixed;
+    in property <bool> fill-mixed;
+    in property <bool> stroke-color-mixed;
+    in-out property <bool> autosize;
+    // Autosize's smallest and largest sizes (ADR-0005): empty is no limit.
+    in-out property <string> autosize-min-text;
+    in-out property <string> autosize-max-text;
+    // The selected boxes' limits differ.
+    in property <bool> autosize-min-mixed;
+    in property <bool> autosize-max-mixed;
+    // 0 = 100 (thin) … 8 = 900 (black).
+    in-out property <int> weight-index;
+    // Which of the nine weights the selected font(s) have; the others are
+    // grayed out.
+    in property <[bool]> weights-available: [true, true, true, true, true, true, true, true, true];
+    in property <bool> italic;
+    in property <bool> underline;
+    in property <bool> strikethrough;
+    in-out property <bool> all-caps;
+    in property <int> alignment;
+    // 0 top, 1 middle, 2 bottom; -1 when the selection differs.
+    in property <int> vertical-alignment: 1;
+    in property <color> text-color;
+    in-out property <string> text-color-hex;
+    // Fonts matching the search: bundled first, then the system's.
+    in property <[string]> fonts;
+    // For example "Loading this computer's fonts…".
+    in property <string> fonts-status;
+    in-out property <string> font-search;
+    // Rectangles:
+    in property <color> fill-color;
+    in-out property <string> fill-hex;
+    // Empty when the selected elements differ ("Multiple").
+    in-out property <string> stroke-width-text;
+    // 0 solid, 1 dashed, 2 dotted.
+    in-out property <int> stroke-style-index;
+    in property <color> stroke-color;
+    in-out property <string> stroke-hex;
+    in-out property <string> corner-radius-text;
+
+    // True when the slide list was clicked last (shortcuts act on the
+    // slide), false when the slide itself was (they act on the element).
+    in-out property <bool> slides-focused;
+
+    // The Edit tab (false) or the Overlays tab (true) was opened.
+    callback opened(bool);
+    callback select-slide(int);
+    // ⌘C, ⌘V, ⌘D and Delete: on the selected element or the slide.
+    callback cut();
+    callback copy();
+    callback paste();
+    callback duplicate();
+    callback delete-selection();
+    callback undo();
+    callback redo();
+    // A slide's right-click menu (see SlideMenu), or the + (0, -1).
+    callback slide-action(int, int);
+    // A slide in the list was dragged: its number, and the deck and the
+    // slot in it (0 = before its first slide) it was dropped into.
+    callback move-slide(int, int, int);
+    // The size of the slide on screen, in window pixels.
+    callback canvas-resized(length, length);
+    callback select-element(int);
+    // ⌘A: every element on the slide.
+    callback select-all();
+    // ⌘-click or Shift-click: in or out of the selection.
+    callback toggle-element(int);
+    // A box dragged on the slide (slide pixels), and whether ⌘/Shift was
+    // held (add to the selection).
+    callback select-in-rect(int, int, int, int, bool);
+    // Element index and its new position or rectangle, in slide pixels.
+    // Sent while dragging; `finish-change` follows when the mouse is
+    // released.
+    // The last argument: ⌘ is held, so it doesn't snap (ADR-0006).
+    callback move-element(int, int, int, bool);
+    // The element list (ADR-0006): element `from` dragged to place `to`
+    // (both counted back to front).
+    callback move-layer(int, int);
+    // The element list's eye: hides or shows an element (ADR-0005).
+    callback toggle-hidden(int);
+    // An arrow key: move the selected elements by this much, in slide
+    // pixels (ADR-0006).
+    callback nudge(int, int);
+    // The element, its new frame, whether to keep its shape (Shift), and
+    // which edges the handle moves: 1 left, 2 right, 4 top, 8 bottom.
+    callback resize-element(int, int, int, int, int, bool, int, bool);
+    callback finish-change();
+    // The text box, and where it was double-clicked (in slide pixels).
+    callback start-typing(int, float, float);
+    callback text-edited(int, string);
+    // Typing on the styled text (ADR-0006). The invisible field reports its
+    // caret (cursor, anchor); the editor moves it for Up/Down and line
+    // starts and ends (0 up, 1 down, 2 line start, 3 line end; Shift
+    // extends), for presses and drags at slide positions, and for a
+    // double-click (select the word). 0 bold, 1 italic, 2 underline toggle.
+    callback caret-changed(int, int);
+    callback caret-key(int, bool);
+    callback caret-press(float, float, bool);
+    callback caret-drag(float, float);
+    callback style-shortcut(int);
+    // Where to draw the caret (slide pixels) and the selection.
+    in property <bool> caret-shown;
+    in property <float> caret-x;
+    in property <float> caret-y;
+    in property <float> caret-height;
+    in property <[SelectionRect]> selection-rects;
+    // What a moving or resized element snapped to (ADR-0006).
+    in property <[GuideLine]> guides;
+    // Bumped to move the invisible field's caret to the requested place.
+    in property <int> caret-request;
+    in property <int> caret-request-cursor;
+    in property <int> caret-request-anchor;
+    callback stop-typing();
+    // 0 text box, 1 rectangle, 2 image (asks for a file), 3 circle,
+    // 4 video (asks for a file).
+    callback add-element(int);
+    callback delete-element();
+    // 0 to front, 1 forward, 2 backward, 3 to back.
+    callback reorder(int);
+    callback search-fonts(string);
+    callback set-font(string);
+    // The size field: typed (applied on Enter or leaving it), or − / +.
+    callback set-font-size-text(string);
+    // Typing into the size field began: it applies to what is selected now.
+    callback font-size-typing();
+    callback step-font-size(int);
+    callback set-autosize(bool);
+    // 0 Min, 1 Max.
+    callback set-autosize-limit-text(int, string);
+    callback step-autosize-limit(int, int);
+    callback set-weight(int);
+    callback set-italic(bool);
+    callback set-underline(bool);
+    callback set-strikethrough(bool);
+    callback set-alignment(int);
+    callback set-vertical-alignment(int);
+    // Colors: 0 text, 1 fill, 2 outline.
+    callback set-color(int, color);
+    callback set-color-hex(int, string);
+    // Number fields: typed (applied on Enter or leaving), or stepped by
+    // their arrows (-1 down, 1 up).
+    // A picture's or rectangle's width (0) or height (1): typed, or
+    // stepped by the arrows.
+    callback set-element-size-text(int, string);
+    callback step-element-size(int, int);
+    // The Angle field: typed (applied on Enter or when left), or its arrows.
+    callback set-rotation-text(string);
+    callback step-rotation(int);
+    // The turn handle of an element dragged to an angle (degrees,
+    // clockwise), with Shift held (15° steps) or not.
+    callback rotate-element(int, float, bool);
+    callback set-stroke-width-text(string);
+    callback step-stroke-width(int);
+    callback set-stroke-style(int);
+    callback set-corner-radius-text(string);
+    callback step-corner-radius(int);
+    callback step-deck-fade(int);
+    callback set-slide-size(int);
+    callback set-all-caps(bool);
+    // The slide label field: its text (applied on Enter or when left), and
+    // its color.
+    callback set-slide-label(string);
+    callback set-slide-label-color(color);
+    callback set-slide-label-hex(string);
+    // Seconds typed into the Deck tab's fade time.
+    callback set-deck-fade(string);
+    // A song detail was typed: 0 author, 1 copyright, 2 CCLI number.
+    callback set-deck-info(int, string);
+}

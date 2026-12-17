@@ -1,0 +1,46 @@
+// Videos (ADR-0011) and sounds (ADR-0012).
+
+import { ThemeButton } from "../../controls/buttons.slint";
+import { GradientSlider } from "../../controls/slider.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+
+// A video's or sound's settings.
+export component MediaSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: Editor.media-is-audio ? "AUDIO" : "VIDEO";
+        Text {
+            text: Editor.video-name;
+            color: Theme.text;
+            overflow: elide;
+        }
+        ThemeButton {
+            text: "Playback…";
+            enabled: Editor.video-playback-enabled;
+            clicked => { Editor.open-playback(); }
+        }
+        if !Editor.media-is-audio: FieldRow {
+            label: "Brightness";
+            HorizontalLayout {
+                spacing: 8px;
+                GradientSlider {
+                    minimum: 0;
+                    maximum: 100;
+                    step: 1;
+                    value <=> Editor.video-brightness;
+                    // Applied when let go, not on every step.
+                    released(value) => { Editor.set-video-brightness(Math.round(value)); }
+                }
+                Text {
+                    min-width: 38px;
+                    text: Math.round(Editor.video-brightness) + "%";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
+            }
+        }
+    }
+}

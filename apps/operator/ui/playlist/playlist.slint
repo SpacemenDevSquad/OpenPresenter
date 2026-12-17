@@ -9,7 +9,7 @@ export struct PlaylistRow {
 
 // The open playlist: its decks and dividers.
 export global Playlist {
-    // Its name, and what is in it.
+    // Its name, and what is in it, for example "5 items · 42 slides".
     in property <string> name;
     in property <string> summary;
     // Its decks and dividers, and the selected one (-1 for none).
@@ -30,6 +30,8 @@ export global Playlist {
     callback remove-item(int);
     callback clicked(int);
     callback rename(int, string);
+    // Dragged entry, and the slot it was dropped in (0 = before the first,
+    // the entry count = after the last).
     callback move(int, int);
     callback new-deck();
     callback new-divider();

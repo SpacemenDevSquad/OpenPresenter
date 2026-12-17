@@ -1,0 +1,45 @@
+// Keys on the selected blocks, once the canvas has been clicked.
+
+import { Commands } from "../settings/commands.slint";
+import { Macros } from "state.slint";
+
+export component CanvasKeys inherits FocusScope {
+    width: 0px;
+    height: 0px;
+    key-pressed(event) => {
+        // The command keys (Settings → Hotkeys, ADR-0015).
+        if (Commands.pressed("delete")) {
+            Macros.delete-blocks();
+            return accept;
+        }
+        if (event.text == Key.Escape) {
+            Macros.select-in(0, 0, 0, 0, false);
+            return accept;
+        }
+        if (Commands.pressed("undo")) {
+            Macros.undo();
+            return accept;
+        }
+        if (Commands.pressed("redo")) {
+            Macros.redo();
+            return accept;
+        }
+        if (Commands.pressed("copy")) {
+            Macros.copy-blocks();
+            return accept;
+        }
+        if (Commands.pressed("cut")) {
+            Macros.cut-blocks();
+            return accept;
+        }
+        if (Commands.pressed("paste")) {
+            Macros.paste-blocks();
+            return accept;
+        }
+        if (Commands.pressed("duplicate")) {
+            Macros.duplicate-blocks();
+            return accept;
+        }
+        return reject;
+    }
+}

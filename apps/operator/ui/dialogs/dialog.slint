@@ -1,0 +1,57 @@
+// The frame every dialog is in: a card over the dimmed window.
+
+import { Theme } from "../theme/theme.slint";
+
+// A dimmed backdrop that swallows clicks, with a centered dialog card.
+export component Dialog inherits Rectangle {
+    in property <length> card-width: 440px;
+    background: #000000a0;
+    TouchArea {}
+    card := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.card-width;
+        height: content.preferred-height;
+        background: Theme.surface;
+        border-radius: Theme.panel-radius;
+        border-width: 1px;
+        border-color: Theme.glass-edge;
+        content := VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            @children
+        }
+    }
+}
+
+export component DialogTitle inherits Text {
+    font-size: 16px;
+    font-weight: 600;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+export component DialogText inherits Text {
+    color: Theme.muted-text;
+    wrap: word-wrap;
+}
+
+// A selectable row in a dialog list.
+export component ChoiceRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> chosen;
+    callback clicked();
+    height: 34px;
+    border-radius: Theme.radius;
+    background: root.chosen ? Theme.accent-soft : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    border-width: root.chosen ? 1px : 0px;
+    border-color: Theme.accent;
+    Text {
+        x: 12px;
+        text: root.text;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}

@@ -1,0 +1,38 @@
+// What the toolbar's sections are made of.
+
+import { SectionTitle } from "../../controls/choices.slint";
+import { Theme } from "../../theme/theme.slint";
+
+component FieldLabel inherits Text {
+    color: Theme.muted-text;
+    font-size: 12px;
+    vertical-alignment: center;
+}
+
+// One setting: its label in a fixed-width column, then the control. Every
+// row's control starts at the same place and is the same width.
+export component FieldRow inherits HorizontalLayout {
+    in property <string> label;
+    spacing: 10px;
+    min-height: 32px;
+    FieldLabel {
+        text: root.label;
+        width: 72px;
+    }
+    @children
+}
+
+// A titled group of settings.
+export component Section inherits VerticalLayout {
+    in property <string> title;
+    padding-top: 16px;
+    padding-bottom: 16px;
+    spacing: 12px;
+    SectionTitle { text: root.title; }
+    @children
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.line;
+}

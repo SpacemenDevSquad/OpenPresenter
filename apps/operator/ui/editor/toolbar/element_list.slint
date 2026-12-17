@@ -1,0 +1,201 @@
+// The slide's elements, front first (ADR-0006).
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { EditorElement } from "../types.slint";
+
+// A small picture of what an element is, for the element list: 0 text box,
+// 1 rectangle, 2 picture, 3 circle, 4 video, 5 sound, 6 triangle, 7 star,
+// 8 heart.
+component ElementIcon inherits Path {
+    in property <int> kind;
+    width: 14px;
+    height: 14px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke: Theme.muted-text;
+    stroke-width: 1.4px;
+    fill: transparent;
+    commands: root.kind == 0 ? "M 3 3 L 13 3 M 8 3 L 8 13"
+        : root.kind == 1 ? "M 2 4 L 14 4 L 14 12 L 2 12 Z"
+        : root.kind == 2 ? "M 2 3 L 14 3 L 14 13 L 2 13 Z M 2 11 L 6 7 L 9 10 L 11 8 L 14 11"
+        : root.kind == 3 ? "M 2 8 A 6 6 0 1 1 14 8 A 6 6 0 1 1 2 8 Z"
+        : root.kind == 4 ? "M 2 4 L 11 4 L 11 12 L 2 12 Z M 11 7 L 14 5 L 14 11 L 11 9"
+        : root.kind == 5 ? "M 2 6 L 5 6 L 9 3 L 9 13 L 5 10 L 2 10 Z M 11 6 A 3 3 0 0 1 11 10"
+        : root.kind == 6 ? "M 8 2 L 14 13 L 2 13 Z"
+        : root.kind == 10 ? "M 6.5 2.5 A 1.5 1.5 0 0 1 9.5 2.5 L 9.5 7.5 A 1.5 1.5 0 0 1 6.5 7.5 Z M 4 7 A 4 4 0 0 0 12 7 M 8 11 L 8 14 M 5.5 14 L 10.5 14"
+        : root.kind == 11 ? "M 1.5 2.5 L 14.5 2.5 L 14.5 11 L 1.5 11 Z M 8 11 L 8 13.5 M 5 13.5 L 11 13.5"
+        : root.kind == 9 ? "M 1.5 4.5 L 10 4.5 L 10 11.5 L 1.5 11.5 Z M 10 7 L 14.5 5 L 14.5 11 L 10 9 M 4.5 8 A 1.3 1.3 0 1 1 7.1 8 A 1.3 1.3 0 1 1 4.5 8 Z"
+        : root.kind == 7 ? "M 8 1.5 L 9.8 6 L 14.5 6.2 L 10.8 9.2 L 12 14 L 8 11.3 L 4 14 L 5.2 9.2 L 1.5 6.2 L 6.2 6 Z"
+        : "M 8 14 C 3 10 1.5 8 1.5 5.5 C 1.5 3.5 3 2 5 2 C 6.3 2 7.4 2.7 8 3.8 C 8.6 2.7 9.7 2 11 2 C 13 2 14.5 3.5 14.5 5.5 C 14.5 8 13 10 8 14 Z";
+}
+
+// The element list's eye (ADR-0005): open while the element shows, shut
+// while it is hidden.
+component EyeButton inherits Rectangle {
+    in property <bool> shut;
+    callback clicked();
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    background: touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    Path {
+        width: 16px;
+        height: 16px;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.shut ? Theme.muted-text : Theme.text;
+        stroke-width: 1.4px;
+        fill: transparent;
+        // Open: the eye's outline and its pupil. Shut: the closed lid
+        // and its lashes.
+        commands: root.shut
+            ? "M 1.5 7 Q 8 12.5 14.5 7 M 4 9.5 L 3 11.5 M 8 10.6 L 8 12.8 M 12 9.5 L 13 11.5"
+            : "M 1.5 8 Q 8 1.5 14.5 8 Q 8 14.5 1.5 8 Z M 6 8 A 2 2 0 1 1 10 8 A 2 2 0 1 1 6 8 Z";
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// A row of the element list (ADR-0006). `position` counts from the front.
+// A press selects it (`chosen`, adding to the selection with ⌘ or Shift);
+// dragging it up or down reports the gap it would go into, and dropping
+// it there `dropped`.
+component ElementRow inherits Rectangle {
+    in property <EditorElement> element;
+    in property <int> position;
+    in property <int> count;
+    callback chosen(bool);
+    callback dragging-to(int);
+    callback dropped(int);
+    // The eye was clicked (ADR-0005).
+    callback eye-clicked();
+    height: 28px;
+    background: root.element.selected ? Theme.outline.with-alpha(0.25) : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    border-radius: 4px;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            ElementIcon { kind: root.element.kind; }
+        }
+        Text {
+            text: root.element.label;
+            // Dimmed while hidden (ADR-0005).
+            color: root.element.hidden ? Theme.muted-text : Theme.text;
+            font-size: 12px;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        // Room for the eye, which sits over the row's touch area.
+        Rectangle { width: 22px; }
+    }
+    touch := TouchArea {
+        // Moved far enough to be a drag, not a click's wobble.
+        property <bool> far;
+        // The gap nearest the mouse, counted from the front.
+        property <int> gap: Math.max(0, Math.min(root.count,
+            Math.round(root.position + self.mouse-y / root.height)));
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                self.far = false;
+                root.chosen(event.modifiers.control || event.modifiers.shift);
+            }
+            if (event.kind == PointerEventKind.up) {
+                if (self.far) {
+                    root.dropped(self.gap);
+                }
+                self.far = false;
+                root.dragging-to(-1);
+            }
+        }
+        moved => {
+            if (self.pressed && Math.abs(self.mouse-y - self.pressed-y) > 4px) {
+                self.far = true;
+            }
+            if (self.pressed && self.far) {
+                root.dragging-to(self.gap);
+            }
+        }
+    }
+    EyeButton {
+        x: parent.width - self.width - 4px;
+        y: (parent.height - self.height) / 2;
+        shut: root.element.hidden;
+        clicked => { root.eye-clicked(); }
+    }
+}
+
+// A click selects one (⌘/Shift-click: several), a drag moves it in front of
+// or behind the others. A fixed height that scrolls on its own.
+export component ElementList inherits Rectangle {
+    // The editor's keys should work again.
+    callback focus-keys();
+    height: 170px;
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: Theme.radius;
+    if Editor.elements.length == 0: Text {
+        text: "No elements yet.";
+        color: Theme.muted-text;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    element-scroll := ScrollView {
+        property <int> count: Editor.elements.length;
+        content-width: self.visible-width;
+        content-height: self.count * 28px + 8px;
+        for position in self.count: ElementRow {
+            // Front first: the last element is on top.
+            property <int> element-index: element-scroll.count - 1 - position;
+            x: 4px;
+            y: 4px + position * self.height;
+            width: parent.width - 8px;
+            element: Editor.elements[self.element-index];
+            position: position;
+            count: element-scroll.count;
+            eye-clicked => { Editor.toggle-hidden(self.element-index); }
+            chosen(add) => {
+                // A hidden element can't be selected (ADR-0005).
+                if (self.element.hidden) {
+                    return;
+                }
+                if (Editor.typing >= 0) {
+                    Editor.stop-typing();
+                }
+                Editor.slides-focused = false;
+                if (add) {
+                    Editor.toggle-element(self.element-index);
+                } else {
+                    Editor.select-element(self.element-index);
+                }
+                root.focus-keys();
+            }
+            dragging-to(gap) => { element-scroll.shown-gap = gap; }
+            dropped(gap) => {
+                // Where it lands, counted from the front, then
+                // from the back as the slide counts.
+                let landed = gap > position ? gap - 1 : gap;
+                if (landed != position) {
+                    Editor.move-layer(self.element-index, element-scroll.count - 1 - landed);
+                }
+            }
+        }
+        // Where a dragged row would go.
+        if element-scroll.shown-gap >= 0: Rectangle {
+            x: 4px;
+            y: 4px + element-scroll.shown-gap * 28px - 1px;
+            width: parent.width - 8px;
+            height: 2px;
+            background: Theme.outline;
+        }
+        // The gap a dragged row would go into (-1: none).
+        property <int> shown-gap: -1;
+    }
+}

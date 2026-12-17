@@ -1,0 +1,195 @@
+// Buttons, with words or with line icons.
+
+import { Theme } from "../theme/theme.slint";
+
+// A button. `primary` fills it with the logo's colors; `danger` makes it
+// red, for things that delete.
+export component ThemeButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> danger;
+    in property <bool> enabled: true;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { touch.clicked(); }
+    height: 32px;
+    min-width: label.preferred-width + 28px;
+    border-radius: Theme.radius;
+    background: !root.enabled ? Theme.control.with-alpha(0.05)
+        : root.danger ? (touch.has-hover ? Theme.live.brighter(0.15) : Theme.live)
+        : root.primary ? (touch.pressed ? Theme.main-pressed : touch.has-hover ? Theme.main-hover : Theme.main)
+        : (touch.has-hover ? Theme.hover : Theme.control);
+    animate background { duration: Theme.fade; easing: ease-out; }
+    border-width: root.primary || root.danger ? 0px : 1px;
+    border-color: Theme.line;
+    label := Text {
+        text: root.text;
+        color: root.enabled ? Theme.text : Theme.muted-text.with-alpha(0.5);
+        font-weight: root.primary || root.danger ? 600 : 400;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+// A line icon drawn in a 24-unit square.
+export component LineIcon inherits Path {
+    in property <color> tint: Theme.text;
+    width: 18px;
+    height: 18px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.tint;
+    stroke-width: 1.5px;
+    fill: transparent;
+}
+
+// A small square button with one symbol, such as + or ‹.
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    // Shown when the pointer rests on the button ("" for none).
+    in property <string> tooltip;
+    callback clicked();
+    width: 26px;
+    height: 26px;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    // These three are drawn: the font's own are tiny.
+    property <string> drawn: root.icon == "+" ? "M 12 5 L 12 19 M 5 12 L 19 12"
+        : root.icon == "‹" ? "M 15 5 L 8 12 L 15 19"
+        : root.icon == "›" ? "M 9 5 L 16 12 L 9 19" : "";
+    if root.drawn != "": LineIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        stroke-width: 1.8px;
+        commands: root.drawn;
+        tint: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate tint { duration: Theme.fade; easing: ease-out; }
+    }
+    if root.drawn == "": Text {
+        text: root.icon;
+        color: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate color { duration: Theme.fade; easing: ease-out; }
+        font-size: 15px;
+        font-weight: 600;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
+}
+
+// A small button that stays highlighted while its option is on, such as
+// Italic or an alignment.
+export component ToggleButton inherits Rectangle {
+    in property <string> text;
+    // Shown when the pointer rests on the button ("" for none).
+    in property <string> tooltip;
+    in property <bool> active;
+    in property <bool> italic;
+    in property <bool> underline;
+    in property <bool> strikethrough;
+    callback clicked();
+    width: Math.max(34px, label.preferred-width + 20px);
+    height: 30px;
+    border-radius: Theme.radius;
+    background: root.active ? Theme.accent-soft : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    border-width: 1px;
+    border-color: root.active ? Theme.accent : Theme.line;
+    label := Text {
+        text: root.text;
+        color: root.active ? Theme.text : Theme.muted-text;
+        font-weight: 600;
+        font-italic: root.italic;
+    }
+    // Slint text can't be underlined or struck through: draw the line.
+    if root.underline || root.strikethrough: Rectangle {
+        x: label.x;
+        y: root.underline ? label.y + label.height - 3px : label.y + label.height / 2;
+        width: label.width;
+        height: 1.5px;
+        background: label.color;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
+}
+
+// One of the window's screens in the top bar: its icon and name.
+export component NavButton inherits Rectangle {
+    in property <string> text;
+    // The icon's path, in a 24-unit square.
+    in property <string> icon;
+    // The part of the icon that fills with the logo's colors while this is
+    // the open screen; drawn over the icon's lines with `highlight-over`.
+    in property <string> highlight;
+    in property <bool> highlight-over;
+    in property <bool> active;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    height: 32px;
+    width: label.preferred-width + 48px;
+    border-radius: Theme.radius;
+    background: root.active ? Theme.selected
+        : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    LineIcon {
+        x: 12px;
+        y: (parent.height - self.height) / 2;
+        commands: root.icon;
+        tint: label.color;
+    }
+    Path {
+        x: 12px;
+        y: (parent.height - self.height) / 2;
+        z: root.highlight-over ? 1 : -1;
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill-rule: evenodd;
+        commands: root.highlight;
+        fill: Theme.logo;
+        stroke-width: 0;
+        opacity: root.active ? 1 : 0;
+        animate opacity { duration: Theme.fade; easing: ease-out; }
+    }
+    label := Text {
+        x: 37px;
+        height: parent.height;
+        text: root.text;
+        color: root.active || touch.has-hover ? Theme.text : Theme.muted-text.brighter(0.15);
+        animate color { duration: Theme.fade; easing: ease-out; }
+        font-weight: 500;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// An arrow to the left or right.
+export component ChevronButton inherits Rectangle {
+    in property <bool> right;
+    callback clicked();
+    width: 28px;
+    height: 28px;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    LineIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        commands: root.right ? "M 9 5 L 16 12 L 9 19" : "M 15 5 L 8 12 L 15 19";
+        stroke-width: 2px;
+        tint: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate tint { duration: Theme.fade; easing: ease-out; }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}

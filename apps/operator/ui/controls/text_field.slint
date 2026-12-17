@@ -1,0 +1,108 @@
+// A text field in the window's own look, with the usual right-click menu.
+
+import { Theme } from "../theme/theme.slint";
+
+// One line of text to type, with a right-click menu.
+export component TextField inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder-text;
+    in property <bool> enabled <=> input.enabled;
+    in property <InputType> input-type <=> input.input-type;
+    in property <TextHorizontalAlignment> horizontal-alignment <=> input.horizontal-alignment;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(string);
+    callback accepted(string);
+    public function select-all() {
+        input.select-all();
+    }
+
+    property <length> padding-side: 10px;
+
+    forward-focus: input;
+    height: 32px;
+    min-width: 60px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.line;
+    background: root.enabled ? Theme.control : Theme.control.with-alpha(0.05);
+    accessible-role: text-input;
+    accessible-enabled: root.enabled;
+    accessible-value: root.text;
+    accessible-placeholder-text: root.placeholder-text;
+    accessible-action-set-value(text) => {
+        root.text = text;
+        root.edited(text);
+    }
+
+    ContextMenuArea {
+        enabled: root.enabled;
+        Menu {
+            MenuItem {
+                title: "Undo";
+                activated => { input.undo(); }
+            }
+            MenuItem {
+                title: "Redo";
+                activated => { input.redo(); }
+            }
+            MenuSeparator {}
+            MenuItem {
+                title: "Cut";
+                enabled: input.has-selection;
+                activated => { input.cut(); }
+            }
+            MenuItem {
+                title: "Copy";
+                enabled: input.has-selection;
+                activated => { input.copy(); }
+            }
+            MenuItem {
+                title: "Paste";
+                activated => { input.paste(); }
+            }
+            MenuItem {
+                title: "Select All";
+                enabled: root.text != "";
+                activated => { input.select-all(); }
+            }
+        }
+        // Cuts off text too long for the field.
+        view := Rectangle {
+            x: root.padding-side;
+            width: parent.width - 2 * root.padding-side;
+            clip: true;
+            if root.text == "" && input.preedit-text == "": Text {
+                width: parent.width;
+                height: parent.height;
+                text: root.placeholder-text;
+                color: root.enabled ? Theme.muted-text : Theme.muted-text.with-alpha(0.5);
+                horizontal-alignment: root.horizontal-alignment;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            input := TextInput {
+                // How far long text is moved to show the cursor.
+                property <length> moved-by;
+                x: Math.min(0px, Math.max(view.width - self.width - self.text-cursor-width, self.moved-by));
+                width: Math.max(view.width - self.text-cursor-width, self.preferred-width);
+                height: 100%;
+                accessible-role: none;
+                single-line: true;
+                color: root.enabled ? Theme.text : Theme.muted-text.with-alpha(0.5);
+                selection-foreground-color: white;
+                selection-background-color: Theme.accent;
+                vertical-alignment: center;
+                cursor-position-changed(place) => {
+                    if (place.x + self.moved-by < 0) {
+                        self.moved-by = -place.x;
+                    } else if (place.x + self.moved-by > view.width - self.text-cursor-width) {
+                        self.moved-by = view.width - place.x - self.text-cursor-width;
+                    }
+                }
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+            }
+        }
+    }
+}

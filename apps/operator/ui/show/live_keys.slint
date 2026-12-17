@@ -1,0 +1,78 @@
+// The keys for running the show, while the Show tab is open and no dialog is.
+
+import { CategoryDialog } from "../dialogs/category.slint";
+import { ConfirmDialog } from "../dialogs/confirm.slint";
+import { ConflictDialog } from "../dialogs/conflict.slint";
+import { LabelDialog } from "../dialogs/label.slint";
+import { NameDialog } from "../dialogs/name.slint";
+import { ThemeDialog } from "../dialogs/theme.slint";
+import { UpdateDialog } from "../dialogs/update.slint";
+import { Displays } from "../displays/displays.slint";
+import { Files } from "../files/files.slint";
+import { Library } from "../library/library.slint";
+import { Playlist } from "../playlist/playlist.slint";
+import { Commands } from "../settings/commands.slint";
+import { AppActions } from "../window/actions.slint";
+import { Navigation } from "../window/navigation.slint";
+import { Show } from "show.slint";
+
+export component LiveKeys inherits FocusScope {
+    key-pressed(event) => {
+        if (Navigation.current-tab != 0 || Displays.add-dialog-open || Displays.trial-display != ""
+            || CategoryDialog.open || ConflictDialog.open
+            || ConfirmDialog.open || NameDialog.open
+            || UpdateDialog.open
+            || LabelDialog.open || ThemeDialog.open || Files.importing) {
+                return reject;
+        }
+        // The command keys (Settings → Hotkeys, ADR-0015).
+        if (Commands.pressed("undo")) {
+            AppActions.undo();
+            return accept;
+        }
+        if (Commands.pressed("redo")) {
+            AppActions.redo();
+            return accept;
+        }
+        // Enter renames the selected Playlist entry in place.
+        if (event.text == Key.Return && Navigation.sidebar-tab == 1 && Library.open
+                && Playlist.selected >= 0 && Playlist.renaming < 0) {
+            Playlist.renaming = Playlist.selected;
+            return accept;
+        }
+        if (Commands.pressed("cut")) {
+            Show.cut();
+            return accept;
+        }
+        if (Commands.pressed("copy")) {
+            Show.copy();
+            return accept;
+        }
+        if (Commands.pressed("paste")) {
+            Show.paste();
+            return accept;
+        }
+        if (Commands.pressed("duplicate")) {
+            Show.duplicate();
+            return accept;
+        }
+        if (Commands.pressed("select-all")) {
+            Show.select-all();
+            return accept;
+        }
+        if (Commands.pressed("delete")) {
+            Show.delete();
+            return accept;
+        }
+        if (Commands.pressed("next-slide") || Commands.pressed("next-slide-clicker")
+                || Commands.pressed("next-slide-space")) {
+            Show.next();
+            return accept;
+        }
+        if (Commands.pressed("previous-slide") || Commands.pressed("previous-slide-clicker")) {
+            Show.previous();
+            return accept;
+        }
+        return reject;
+    }
+}

@@ -1,0 +1,152 @@
+// A text box's settings.
+
+import { ToggleButton } from "../../controls/buttons.slint";
+import { CheckBox } from "../../controls/check_box.slint";
+import { ColorField } from "../../controls/color_field.slint";
+import { NumberField } from "../../controls/fields.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { AlignButton, VerticalAlignButton } from "buttons.slint";
+import { FontPicker, WeightPicker } from "font_pickers.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+
+// The font, its style and color.
+export component FontSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "FONT";
+        FieldRow {
+            label: "Font";
+            FontPicker { }
+        }
+        if Editor.font-missing: Text {
+            text: Editor.font-family + " isn't installed on this computer, so Noto Sans is shown.";
+            color: Theme.live;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+        FieldRow {
+            label: "Weight";
+            WeightPicker { }
+        }
+        FieldRow {
+            label: "Style";
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                ToggleButton {
+                    text: "I";
+                    tooltip: "Italic";
+                    italic: true;
+                    active: Editor.italic;
+                    clicked => { Editor.set-italic(!Editor.italic); }
+                }
+                ToggleButton {
+                    text: "U";
+                    tooltip: "Underline";
+                    underline: true;
+                    active: Editor.underline;
+                    clicked => { Editor.set-underline(!Editor.underline); }
+                }
+                ToggleButton {
+                    text: "S";
+                    tooltip: "Strikethrough";
+                    strikethrough: true;
+                    active: Editor.strikethrough;
+                    clicked => { Editor.set-strikethrough(!Editor.strikethrough); }
+                }
+            }
+        }
+        FieldRow {
+            label: "Case";
+            CheckBox {
+                text: "All caps";
+                checked <=> Editor.all-caps;
+                toggled => { Editor.set-all-caps(self.checked); }
+            }
+        }
+        FieldRow {
+            label: "Color";
+            ColorField {
+                color: Editor.text-color;
+                mixed: Editor.text-color-mixed;
+                hex <=> Editor.text-color-hex;
+                picked(color) => { Editor.set-color(0, color); }
+                hex-typed(text) => { Editor.set-color-hex(0, text); }
+            }
+        }
+    }
+}
+
+// Alignment, and the text's size.
+export component LayoutSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "LAYOUT";
+        FieldRow {
+            label: "Alignment";
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                for kind in 4: AlignButton {
+                    kind: kind;
+                    tooltip: ["Align Left", "Center", "Align Right", "Justify"][kind];
+                    active: Editor.alignment == kind;
+                    clicked => { Editor.set-alignment(kind); }
+                }
+            }
+        }
+        FieldRow {
+            label: "Vertical";
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                for kind in 3: VerticalAlignButton {
+                    kind: kind;
+                    tooltip: ["Top", "Middle", "Bottom"][kind];
+                    active: Editor.vertical-alignment == kind;
+                    clicked => { Editor.set-vertical-alignment(kind); }
+                }
+            }
+        }
+        FieldRow {
+            label: "Size";
+            // The arrows don't take the keys, so text selected while
+            // typing stays selected.
+            NumberField {
+                enabled: !Editor.autosize;
+                text <=> Editor.font-size-text;
+                started-typing => { Editor.font-size-typing(); }
+                apply(text) => { Editor.set-font-size-text(text); }
+                step(step) => { Editor.step-font-size(step); }
+            }
+        }
+        FieldRow {
+            label: "";
+            CheckBox {
+                text: "Autosize";
+                checked <=> Editor.autosize;
+                toggled => { Editor.set-autosize(self.checked); }
+            }
+        }
+        // Only with Autosize on: its smallest and largest sizes.
+        if Editor.autosize: FieldRow {
+            label: "Min";
+            NumberField {
+                placeholder: Editor.autosize-min-mixed ? "Multiple" : "None";
+                text <=> Editor.autosize-min-text;
+                apply(text) => { Editor.set-autosize-limit-text(0, text); }
+                step(step) => { Editor.step-autosize-limit(0, step); }
+            }
+        }
+        if Editor.autosize: FieldRow {
+            label: "Max";
+            NumberField {
+                placeholder: Editor.autosize-max-mixed ? "Multiple" : "None";
+                text <=> Editor.autosize-max-text;
+                apply(text) => { Editor.set-autosize-limit-text(1, text); }
+                step(step) => { Editor.step-autosize-limit(1, step); }
+            }
+        }
+    }
+}

@@ -1,0 +1,97 @@
+// A slider in the window's own look.
+
+import { Theme } from "../theme/theme.slint";
+
+// A slider filled with the logo's colors, which stops at every `step`. It
+// never takes the keys, so the arrow keys stay with the slides and a text
+// field keeps its cursor.
+export component GradientSlider inherits Rectangle {
+    in property <float> minimum;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    in-out property <float> value;
+    in property <string> name;
+    // While it moves, and once it is let go.
+    callback changed(float);
+    callback released(float);
+
+    property <length> knob: 20px;
+    property <length> knob-x: (root.width - root.knob) * (Math.clamp(root.value, root.minimum, root.maximum) - root.minimum)
+        / (root.maximum - root.minimum);
+
+    function set(wanted: float) {
+        let stepped = root.minimum + Math.round((wanted - root.minimum) / root.step) * root.step;
+        let kept = Math.clamp(stepped, root.minimum, root.maximum);
+        if (kept != root.value) {
+            root.value = kept;
+            root.changed(kept);
+        }
+    }
+
+    min-width: 60px;
+    min-height: 20px;
+    horizontal-stretch: 1;
+    accessible-role: slider;
+    accessible-label: root.name;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.step;
+    accessible-action-increment => { root.set(root.value + root.step); root.released(root.value); }
+    accessible-action-decrement => { root.set(root.value - root.step); root.released(root.value); }
+    accessible-action-set-value(text) => {
+        if (text.is-float()) {
+            root.set(text.to-float());
+            root.released(root.value);
+        }
+    }
+
+    Rectangle {
+        x: root.knob / 2;
+        width: root.width - root.knob;
+        height: 4px;
+        border-radius: 2px;
+        background: #FFFFFF15;
+    }
+    Rectangle {
+        x: root.knob / 2;
+        width: root.knob-x;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.main;
+    }
+    Rectangle {
+        x: root.knob-x;
+        width: root.knob;
+        height: root.knob;
+        border-radius: self.width / 2;
+        background: #454545;
+        Rectangle {
+            width: touch.pressed ? 10px : touch.has-hover ? 14px : 12px;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: Theme.logo;
+            animate width { duration: 150ms; easing: ease-out; }
+        }
+    }
+    touch := TouchArea {
+        function follow() {
+            root.set(root.minimum + (self.mouse-x - root.knob / 2) / (root.width - root.knob) * (root.maximum - root.minimum));
+        }
+        pointer-event(event) => {
+            if (event.button != PointerEventButton.left) {
+                return;
+            }
+            if (event.kind == PointerEventKind.down) {
+                self.follow();
+            } else if (event.kind == PointerEventKind.up) {
+                root.released(root.value);
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                self.follow();
+            }
+        }
+    }
+}

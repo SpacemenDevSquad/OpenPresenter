@@ -88,7 +88,7 @@ fn windows_have_a_plain_color_under_the_haze() {
     // to see, so this only checks how the windows are written.
     for file in [
         include_str!("../../../ui/app.slint"),
-        include_str!("../../../ui/playback.slint"),
+        include_str!("../../../ui/playback/playback.slint"),
     ] {
         let (_, window) = file.split_once("inherits Window {").expect("a window");
         let (_, background) = window.split_once("    background: ").expect("a background");

@@ -1,0 +1,67 @@
+// What every element can have: a background and an outline.
+
+import { ColorField } from "../../controls/color_field.slint";
+import { DropDown } from "../../controls/drop_down.slint";
+import { NumberField } from "../../controls/fields.slint";
+import { Editor } from "../state.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+
+// The color behind it, and its corners.
+export component BackgroundSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "BACKGROUND";
+        FieldRow {
+            label: "Color";
+            ColorField {
+                color: Editor.fill-color;
+                mixed: Editor.fill-mixed;
+                hex <=> Editor.fill-hex;
+                picked(color) => { Editor.set-color(1, color); }
+                hex-typed(text) => { Editor.set-color-hex(1, text); }
+            }
+        }
+        if Editor.corners-shown: FieldRow {
+            label: "Corners";
+            NumberField {
+                text <=> Editor.corner-radius-text;
+                apply(text) => { Editor.set-corner-radius-text(text); }
+                step(step) => { Editor.step-corner-radius(step); }
+            }
+        }
+    }
+}
+
+// The line around it.
+export component OutlineSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "OUTLINE";
+        FieldRow {
+            label: "Width";
+            NumberField {
+                text <=> Editor.stroke-width-text;
+                apply(text) => { Editor.set-stroke-width-text(text); }
+                step(step) => { Editor.step-stroke-width(step); }
+            }
+        }
+        FieldRow {
+            label: "Style";
+            DropDown {
+                model: ["Solid", "Dashed", "Dotted"];
+                current-index <=> Editor.stroke-style-index;
+                selected => { Editor.set-stroke-style(self.current-index); }
+            }
+        }
+        FieldRow {
+            label: "Color";
+            ColorField {
+                color: Editor.stroke-color;
+                mixed: Editor.stroke-color-mixed;
+                hex <=> Editor.stroke-hex;
+                picked(color) => { Editor.set-color(2, color); }
+                hex-typed(text) => { Editor.set-color-hex(2, text); }
+            }
+        }
+    }
+}

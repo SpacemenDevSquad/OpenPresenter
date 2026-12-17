@@ -1,3 +1,8 @@
+import { ThemeButton } from "../controls/buttons.slint";
+import { CheckBox } from "../controls/check_box.slint";
+import { Theme } from "../theme/theme.slint";
+import { AppActions } from "../window/actions.slint";
+
 // Settings → Updates (ADR-0018).
 export global UpdateSettings {
     // Checks on their own (off until turned on), Check Now, and what the
@@ -12,4 +17,56 @@ export global UpdateSettings {
     // Updates installed on their own when OpenPresenter quits.
     in-out property <bool> auto-install;
     callback set-auto-install(bool);
+}
+
+// The section.
+export component UpdateOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    init => { UpdateSettings.shown(); }
+    Text {
+        text: "Updates";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    CheckBox {
+        text: "Check for updates";
+        checked <=> UpdateSettings.automatic;
+        toggled => { UpdateSettings.set-automatic(self.checked); }
+    }
+    Text {
+        text: "Once a day, OpenPresenter asks openpresenter.org for the newest version. Nothing about you or this computer is sent.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    CheckBox {
+        text: "Automatically install updates";
+        checked <=> UpdateSettings.auto-install;
+        toggled => { UpdateSettings.set-auto-install(self.checked); }
+    }
+    Text {
+        text: "Updates download in the background and install when you quit OpenPresenter, never during a service.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    Text {
+        text: UpdateSettings.status;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        ThemeButton {
+            text: "Check Now";
+            enabled: !UpdateSettings.checking;
+            clicked => { UpdateSettings.check-now(); }
+        }
+        if UpdateSettings.notes != "": ThemeButton {
+            text: "Release Notes";
+            clicked => { AppActions.open-link(UpdateSettings.notes); }
+        }
+    }
 }

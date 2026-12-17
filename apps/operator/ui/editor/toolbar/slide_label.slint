@@ -1,0 +1,32 @@
+// The edited slide's section label.
+
+import { ColorField } from "../../controls/color_field.slint";
+import { LabelField } from "../../controls/fields.slint";
+import { Editor } from "../state.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+
+export component SlideLabelSection inherits VerticalLayout {
+    Section {
+        title: "SLIDE LABEL";
+        FieldRow {
+            label: "Label";
+            LabelField {
+                text <=> Editor.slide-label;
+                // Applied on Enter or when the field is left.
+                accepted(text) => { Editor.set-slide-label(text); }
+                left(text) => { Editor.set-slide-label(text); }
+            }
+        }
+        FieldRow {
+            label: "Color";
+            ColorField {
+                color: Editor.slide-label-color;
+                hex <=> Editor.slide-label-hex;
+                picked(color) => { Editor.set-slide-label-color(color); }
+                hex-typed(text) => { Editor.set-slide-label-hex(text); }
+            }
+        }
+    }
+    Divider { }
+    Rectangle { height: 16px; }
+}

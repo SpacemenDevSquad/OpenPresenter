@@ -4,6 +4,7 @@
 
 mod canvas;
 mod controls;
+mod keys;
 mod settings;
 mod show;
 mod support;

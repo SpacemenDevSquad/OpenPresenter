@@ -1,0 +1,127 @@
+// The Settings tab: its sidebar, and the page that is open (ADR-0016).
+
+import { ScrollView } from "std-widgets.slint";
+import { SidebarEntry } from "../controls/choices.slint";
+import { Panel, Theme } from "../theme/theme.slint";
+import { Navigation } from "../window/navigation.slint";
+import { ConfigurationPage } from "configuration.slint";
+import { CreditsPage } from "credits.slint";
+import { DisplaysPage } from "displays.slint";
+import { HotkeysPage } from "hotkeys.slint";
+
+// A section name under a Settings category: jumps to that section.
+component SidebarLink inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    height: 26px;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    Text {
+        x: 22px;
+        text: root.text;
+        color: touch.has-hover ? Theme.text : Theme.muted-text;
+        animate color { duration: Theme.fade; easing: ease-out; }
+        vertical-alignment: center;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The pages, and the sections of each.
+component SettingsSidebar inherits Panel {
+    // Scrolls when the window is too low for it all.
+    ScrollView {
+        // Inside the panel's edge.
+        x: 1px;
+        y: 6px;
+        width: parent.width - 2px;
+        height: parent.height - 12px;
+        VerticalLayout {
+            padding: 9px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: 4px;
+            alignment: start;
+            SidebarEntry {
+                text: "Configuration";
+                active: Navigation.settings-page == 1;
+                clicked => { Navigation.jump-to-settings(0); }
+            }
+            for section[index] in ["Library", "Deck", "Quick Menu", "UI Theme", "Video", "Audio", "Saving", "Updates", "Developer"]: SidebarLink {
+                text: section;
+                clicked => { Navigation.jump-to-settings(index); }
+            }
+            Rectangle { height: 10px; }
+            SidebarEntry {
+                text: "Connections";
+                active: Navigation.settings-page == 0;
+                clicked => { Navigation.settings-page = 0; }
+            }
+            SidebarLink {
+                text: "Displays";
+                clicked => { Navigation.settings-page = 0; }
+            }
+            Rectangle { height: 10px; }
+            // Command keys and macro hotkeys (ADR-0015).
+            SidebarEntry {
+                text: "Hotkeys";
+                active: Navigation.settings-page == 2;
+                clicked => { Navigation.jump-to-hotkeys(0); }
+            }
+            for section[index] in ["Commands", "Macros"]: SidebarLink {
+                text: section;
+                clicked => { Navigation.jump-to-hotkeys(index); }
+            }
+            Rectangle { height: 10px; }
+            // What OpenPresenter is built with (ADR-0016).
+            SidebarEntry {
+                text: "Credits";
+                active: Navigation.settings-page == 3;
+                clicked => { Navigation.settings-page = 3; }
+            }
+        }
+    }
+}
+
+export component SettingsTab inherits HorizontalLayout {
+    padding: Theme.gap;
+    spacing: Theme.gap;
+    // category sidebar (left)
+    SettingsSidebar {
+        width: 220px;
+    }
+
+    Panel {
+        horizontal-stretch: 1;
+        // Credits (ADR-0016)
+        if Navigation.settings-page == 3: CreditsPage {
+            // Inside the panel's edge.
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+        }
+
+        // Hotkeys (ADR-0015)
+        if Navigation.settings-page == 2: hotkeys-scroll := HotkeysPage {
+            // Inside the panel's edge.
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+        }
+
+        // Displays
+        if Navigation.settings-page == 0: DisplaysPage {}
+
+        // Configuration (one page to scroll through; the sidebar's
+        // section names jump to their part)
+        if Navigation.settings-page == 1: config-scroll := ConfigurationPage {
+            // Inside the panel's edge.
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+        }
+    }
+}

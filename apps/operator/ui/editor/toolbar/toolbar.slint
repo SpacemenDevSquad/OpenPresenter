@@ -1,0 +1,37 @@
+// The panel right of the slide, with its Deck and Slide tabs.
+
+import { Segments } from "../../controls/choices.slint";
+import { Panel } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { DeckTab } from "deck_tab.slint";
+import { SlideTab } from "slide_tab.slint";
+
+export component EditorToolbar inherits Panel {
+    // On the Overlays tab: no Deck tab or slide label (ADR-0010).
+    in property <bool> overlays-mode;
+    // The editor's keys should work again.
+    callback focus-keys();
+    VerticalLayout {
+        // Deck | Slide (props and themes have no deck).
+        if root.overlays-mode: Rectangle { height: 14px; }
+        if !root.overlays-mode: VerticalLayout {
+            padding: 12px;
+            padding-bottom: 0;
+            Segments {
+                choices: ["Deck", "Slide"];
+                current: Editor.toolbar-tab;
+                chosen(index) => { Editor.toolbar-tab = index; }
+            }
+        }
+
+        // ----- Deck tab: settings for the whole deck -----
+        if Editor.toolbar-tab == 0 && !root.overlays-mode: DeckTab {}
+
+        // ----- Slide tab: adding and changing elements -----
+        if Editor.toolbar-tab == 1 || root.overlays-mode: SlideTab {
+            vertical-stretch: 1;
+            overlays-mode: root.overlays-mode;
+            focus-keys => { root.focus-keys(); }
+        }
+    }
+}

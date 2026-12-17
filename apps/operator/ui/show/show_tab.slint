@@ -1,0 +1,43 @@
+// The Show tab: the sidebar, the slides and the output, with handles between
+// them that resize the sides.
+
+import { Library } from "../library/library.slint";
+import { ResizeHandle, Sizes } from "../theme/sizes.slint";
+import { Theme } from "../theme/theme.slint";
+import { OutputPanel } from "output_panel.slint";
+import { Sidebar } from "sidebar.slint";
+import { SlideGrid } from "slide_grid.slint";
+
+export component ShowTab inherits HorizontalLayout {
+    in property <length> window-width;
+    // The live keys (arrows, space…) should work again.
+    callback focus-keys();
+    padding: Theme.gap;
+    Sidebar {
+        open-width: Sizes.fit(Sizes.show-left, 270px, root.window-width);
+        focus-keys => { root.focus-keys(); }
+    }
+    ResizeHandle {
+        enabled: Library.open;
+        dragged(by) => {
+            Sizes.show-left = Sizes.fit(Sizes.fit(Sizes.show-left, 270px, root.window-width) + by, 270px, root.window-width);
+        }
+        let-go => { Sizes.changed(); }
+    }
+    SlideGrid {
+        horizontal-stretch: 1;
+        focus-keys => { root.focus-keys(); }
+    }
+
+    ResizeHandle {
+        dragged(by) => {
+            Sizes.show-right = Sizes.fit(Sizes.fit(Sizes.show-right, 260px, root.window-width) - by, 260px, root.window-width);
+        }
+        let-go => { Sizes.changed(); }
+    }
+
+    OutputPanel {
+        window-width: root.window-width;
+        focus-keys => { root.focus-keys(); }
+    }
+}

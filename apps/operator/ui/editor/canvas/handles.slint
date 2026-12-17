@@ -1,0 +1,105 @@
+// The handles around a selected element.
+
+import { Theme } from "../../theme/theme.slint";
+
+// A resize handle on the selected element. Reports how far it was dragged,
+// in slide pixels.
+export component Handle inherits Rectangle {
+    in property <float> scale;
+    in property <MouseCursor> cursor;
+    // The distance dragged (slide pixels), whether Shift is held (keep
+    // the element's shape) and whether ⌘ is (no snapping, ADR-0006).
+    callback dragged(int, int, bool, bool);
+    callback released();
+    property <bool> shift;
+    property <bool> free;
+    width: 10px;
+    height: 10px;
+    background: white;
+    border-width: 1.5px;
+    border-color: Theme.outline;
+    border-radius: 2px;
+    TouchArea {
+        mouse-cursor: root.cursor;
+        moved => {
+            if (self.pressed) {
+                root.dragged(
+                    Math.round((self.mouse-x - self.pressed-x) / 1px / root.scale),
+                    Math.round((self.mouse-y - self.pressed-y) / 1px / root.scale),
+                    root.shift,
+                    root.free);
+            }
+        }
+        pointer-event(event) => {
+            root.shift = event.modifiers.shift;
+            root.free = event.modifiers.control;
+            if (event.kind == PointerEventKind.up) {
+                root.released();
+            }
+        }
+    }
+}
+
+// A crop handle (ADR-0006): a dark bar on an edge or corner of an element
+// in crop mode. Reports how far it was dragged, in slide pixels.
+export component CropHandle inherits Rectangle {
+    in property <float> scale;
+    in property <MouseCursor> cursor;
+    callback dragged(int, int);
+    callback released();
+    background: #18181C;
+    border-width: 1.5px;
+    border-color: white;
+    border-radius: 1px;
+    TouchArea {
+        mouse-cursor: root.cursor;
+        moved => {
+            if (self.pressed) {
+                root.dragged(
+                    Math.round((self.mouse-x - self.pressed-x) / 1px / root.scale),
+                    Math.round((self.mouse-y - self.pressed-y) / 1px / root.scale));
+            }
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up) {
+                root.released();
+            }
+        }
+    }
+}
+
+// The turn handle above the selected element (ADR-0005). Reports the angle
+// of the mouse around the element's center, measured from straight up,
+// clockwise, along the element's own sides (add the element's turn for the
+// angle on the slide).
+export component TurnHandle inherits Rectangle {
+    // From this handle's top-left corner to the element's center.
+    in property <length> to-center-x;
+    in property <length> to-center-y;
+    callback turned(float, bool);
+    callback released();
+    property <bool> shift;
+    width: 12px;
+    height: 12px;
+    background: white;
+    border-width: 1.5px;
+    border-color: Theme.outline;
+    border-radius: Theme.radius;
+    TouchArea {
+        mouse-cursor: MouseCursor.grab;
+        moved => {
+            if (self.pressed) {
+                root.turned(
+                    Math.atan2((self.mouse-x - root.to-center-x) / 1px,
+                        (root.to-center-y - self.mouse-y) / 1px) / 1deg,
+                    root.shift);
+            }
+        }
+        pointer-event(event) => {
+            root.shift = event.modifiers.shift;
+            if (event.kind == PointerEventKind.up) {
+                root.released();
+            }
+        }
+    }
+}

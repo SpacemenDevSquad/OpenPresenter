@@ -1,0 +1,38 @@
+import { ThemeButton } from "../controls/buttons.slint";
+import { Dialog, DialogText, DialogTitle } from "../dialogs/dialog.slint";
+import { Theme } from "../theme/theme.slint";
+import { Files } from "files.slint";
+
+// A slow import is running (ADR-0008): a spinner, and Cancel.
+export component ImportingNotice inherits Dialog {
+    card-width: 360px;
+    HorizontalLayout {
+        spacing: 14px;
+        alignment: start;
+        // A spinning arc: it only animates while this is open.
+        Path {
+            width: 28px;
+            height: 28px;
+            viewbox-width: 28;
+            viewbox-height: 28;
+            commands: "M 14 3 A 11 11 0 1 1 3 14";
+            stroke: Theme.accent;
+            stroke-width: 3px;
+            fill: transparent;
+            transform-origin: { x: self.width / 2, y: self.height / 2 };
+            transform-rotation: Math.mod(animation-tick() / 1ms * 0.36, 360) * 1deg;
+        }
+        VerticalLayout {
+            alignment: center;
+            DialogTitle { text: "Importing…"; }
+        }
+    }
+    DialogText { text: Files.importing-text; }
+    HorizontalLayout {
+        alignment: end;
+        ThemeButton {
+            text: "Cancel";
+            clicked => { Files.cancel-import(); }
+        }
+    }
+}

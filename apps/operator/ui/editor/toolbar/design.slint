@@ -1,0 +1,120 @@
+// A prop's, theme's or screen's name, shape and settings (ADR-0010).
+
+import { ScrollView } from "std-widgets.slint";
+import { CheckBox } from "../../controls/check_box.slint";
+import { DropDown } from "../../controls/drop_down.slint";
+import { LabelField, NumberField } from "../../controls/fields.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+
+export component DesignSection inherits VerticalLayout {
+    Section {
+        title: ["PROP", "THEME", "SCREEN"][Editor.overlay-section];
+        FieldRow {
+            label: "Name";
+            LabelField {
+                text <=> Editor.design-name;
+                // Applied on Enter or when the field is left.
+                accepted(text) => { Editor.rename-design(text); }
+                left(text) => { Editor.rename-design(text); }
+            }
+        }
+        FieldRow {
+            label: "Aspect ratio";
+            DropDown {
+                model: ["16:9", "16:10", "4:3"];
+                current-index <=> Editor.design-size-index;
+                selected => { Editor.set-design-size(self.current-index); }
+            }
+        }
+        // Props: how long they take to fade on and off
+        // a display (ADR-0014).
+        if Editor.overlay-section == 0: FieldRow {
+            label: "Fade (s)";
+            // The arrows step by a tenth of a second.
+            NumberField {
+                input-type: decimal;
+                text <=> Editor.design-fade-text;
+                apply(text) => { Editor.set-design-fade-text(text); }
+                step(step) => { Editor.step-design-fade(step); }
+            }
+        }
+        // Screens only (ADR-0010).
+        // On the left edge, lined up with the labels.
+        if Editor.overlay-section == 2: HorizontalLayout {
+            alignment: start;
+            CheckBox {
+                text: "Hide slide content";
+                checked <=> Editor.design-hide-slide;
+                toggled => { Editor.set-design-hide-slide(self.checked); }
+            }
+        }
+        // Which kinds of the slide's elements are left
+        // out (ADR-0010), in a box of its own height.
+        if Editor.overlay-section == 2 && Editor.design-hide-slide: Rectangle {
+            height: 170px;
+            border-width: 1px;
+            border-color: Theme.line;
+            border-radius: Theme.radius;
+            VerticalLayout {
+                // "Select All" stays at the top while the
+                // kinds scroll under it.
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    alignment: start;
+                    for all in Editor.design-hide-all: CheckBox {
+                        text: all.name;
+                        checked: all.checked;
+                        toggled => { Editor.set-design-hidden-kind(0, self.checked); }
+                    }
+                }
+                Rectangle { height: 1px; background: Theme.line; }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 12px;
+                        alignment: start;
+                        for kind[index] in Editor.design-hidden-kinds: CheckBox {
+                            text: kind.name;
+                            checked: kind.checked;
+                            toggled => { Editor.set-design-hidden-kind(index + 1, self.checked); }
+                        }
+                    }
+                }
+            }
+        }
+        if Editor.overlay-section == 2: HorizontalLayout {
+            alignment: start;
+            CheckBox {
+                text: "Override fade time";
+                checked <=> Editor.design-fade-override;
+                toggled => { Editor.set-design-fade-override(self.checked); }
+            }
+        }
+        if Editor.overlay-section == 2 && Editor.design-fade-override: FieldRow {
+            label: "Fade (s)";
+            // The arrows step by a tenth of a second.
+            NumberField {
+                input-type: decimal;
+                text <=> Editor.design-fade-text;
+                apply(text) => { Editor.set-design-fade-text(text); }
+                step(step) => { Editor.step-design-fade(step); }
+            }
+        }
+        if Editor.overlay-section == 2: Text {
+            text: Editor.design-hide-slide
+                ? "Displays using this screen show only its own elements, on black: for example the lyrics alone for the band."
+                : "Displays using this screen show the live slide with this screen's elements on top.";
+            color: Theme.muted-text;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+    }
+    Divider { }
+    Rectangle { height: 16px; }
+}

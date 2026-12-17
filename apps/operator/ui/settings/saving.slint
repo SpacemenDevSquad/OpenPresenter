@@ -1,3 +1,7 @@
+import { CheckBox } from "../controls/check_box.slint";
+import { NumberField } from "../controls/fields.slint";
+import { Theme } from "../theme/theme.slint";
+
 // Settings → Saving (ADR-0004).
 export global SavingSettings {
     in-out property <bool> autosave-on: true;
@@ -6,4 +10,52 @@ export global SavingSettings {
     callback set-autosave(bool);
     callback set-autosave-seconds(string);
     callback step-autosave-seconds(int);
+}
+
+// The section.
+export component SavingOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    init => { SavingSettings.shown(); }
+    Text {
+        text: "Saving";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    CheckBox {
+        text: "Autosave";
+        checked <=> SavingSettings.autosave-on;
+        toggled => { SavingSettings.set-autosave(self.checked); }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Text {
+            text: "Every";
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        // No width of its own: the row gives the field the
+        // width it needs (a fixed one smaller than that
+        // made it spill over "seconds").
+        NumberField {
+            horizontal-stretch: 0;
+            enabled: SavingSettings.autosave-on;
+            text <=> SavingSettings.autosave-seconds;
+            apply(text) => { SavingSettings.set-autosave-seconds(text); }
+            step(step) => { SavingSettings.step-autosave-seconds(step); }
+        }
+        Text {
+            text: "seconds";
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+    }
+    Text {
+        text: "Saves the open playlist to its file. Playlists never saved, or on a drive that isn't connected, aren't autosaved.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
 }

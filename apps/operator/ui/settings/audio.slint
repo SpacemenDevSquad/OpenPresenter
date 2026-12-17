@@ -1,3 +1,7 @@
+import { DropDown } from "../controls/drop_down.slint";
+import { GradientSlider } from "../controls/slider.slint";
+import { Theme } from "../theme/theme.slint";
+
 // Settings → Audio (ADR-0012).
 export global AudioSettings {
     // The sound devices slides play through
@@ -16,4 +20,107 @@ export global AudioSettings {
     in-out property <float> monitor-level: 100;
     callback set-output-level(int);
     callback set-monitor-level(int);
+}
+
+// The section.
+export component AudioOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    init => { AudioSettings.shown(); }
+    Text {
+        text: "Audio";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        text: "Audio Output";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    HorizontalLayout {
+        alignment: start;
+        DropDown {
+            min-width: 280px;
+            model: AudioSettings.output-names;
+            current-index <=> AudioSettings.output-index;
+            selected(name) => { AudioSettings.set-output(self.current-index, name); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Text {
+            text: "Volume";
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        GradientSlider {
+            width: 220px;
+            minimum: 0;
+            maximum: 100;
+            step: 1;
+            value <=> AudioSettings.output-level;
+            // Applied when let go, not on every step.
+            released(value) => { AudioSettings.set-output-level(Math.round(value)); }
+        }
+        Text {
+            min-width: 38px;
+            text: Math.round(AudioSettings.output-level) + "%";
+            color: Theme.text;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+        }
+    }
+    Text {
+        text: "Where the audience hears slide audio.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    Rectangle { height: 10px; }
+    Text {
+        text: "Audio Monitoring";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    HorizontalLayout {
+        alignment: start;
+        DropDown {
+            min-width: 280px;
+            model: AudioSettings.monitor-names;
+            current-index <=> AudioSettings.monitor-index;
+            selected(name) => { AudioSettings.set-monitor(self.current-index, name); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Text {
+            text: "Volume";
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        GradientSlider {
+            width: 220px;
+            minimum: 0;
+            maximum: 100;
+            step: 1;
+            value <=> AudioSettings.monitor-level;
+            // Applied when let go, not on every step.
+            released(value) => { AudioSettings.set-monitor-level(Math.round(value)); }
+        }
+        Text {
+            min-width: 38px;
+            text: Math.round(AudioSettings.monitor-level) + "%";
+            color: Theme.text;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+        }
+    }
+    Text {
+        text: "Where you hear the Playback window's preview.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
 }

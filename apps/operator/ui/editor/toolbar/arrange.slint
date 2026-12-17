@@ -1,0 +1,140 @@
+// Where an element is and how large: layer, angle, size and crop.
+
+import { ThemeButton } from "../../controls/buttons.slint";
+import { SectionTitle } from "../../controls/choices.slint";
+import { NumberField } from "../../controls/fields.slint";
+import { Editor } from "../state.slint";
+import { LayerButton, LockButton } from "buttons.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+
+// In front of the others, or behind them.
+export component LayerSection inherits VerticalLayout {
+    Section {
+        title: "LAYER";
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            LayerButton {
+                kind: 0;
+                tooltip: "Bring to Front";
+                clicked => { Editor.reorder(0); }
+            }
+            LayerButton {
+                kind: 1;
+                tooltip: "Bring Forward";
+                clicked => { Editor.reorder(1); }
+            }
+            LayerButton {
+                kind: 2;
+                tooltip: "Send Backward";
+                clicked => { Editor.reorder(2); }
+            }
+            LayerButton {
+                kind: 3;
+                tooltip: "Send to Back";
+                clicked => { Editor.reorder(3); }
+            }
+        }
+    }
+}
+
+// Turning (ADR-0005).
+export component RotationSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "ROTATION";
+        FieldRow {
+            label: "Angle";
+            NumberField {
+                placeholder: "Multiple";
+                text <=> Editor.rotation-text;
+                apply(text) => { Editor.set-rotation-text(text); }
+                step(step) => { Editor.step-rotation(step); }
+            }
+        }
+    }
+}
+
+// How large pictures and shapes are.
+export component SizeSection inherits VerticalLayout {
+    Divider { }
+    VerticalLayout {
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 12px;
+        // The title, with the shape lock beside it.
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            SectionTitle {
+                text: "SIZE";
+                vertical-alignment: center;
+            }
+            LockButton {
+                locked <=> Editor.size-locked;
+            }
+        }
+        FieldRow {
+            label: "Width";
+            NumberField {
+                text <=> Editor.element-width-text;
+                apply(text) => { Editor.set-element-size-text(0, text); }
+                step(step) => { Editor.step-element-size(0, step); }
+            }
+        }
+        FieldRow {
+            label: "Height";
+            NumberField {
+                text <=> Editor.element-height-text;
+                apply(text) => { Editor.set-element-size-text(1, text); }
+                step(step) => { Editor.step-element-size(1, step); }
+            }
+        }
+    }
+}
+
+// Cutting off a picture's or video's sides (ADR-0006).
+export component CropSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "CROP";
+        FieldRow {
+            label: "Top (%)";
+            NumberField {
+                text <=> Editor.crop-top-text;
+                apply(text) => { Editor.set-crop-text(0, text); }
+                step(step) => { Editor.step-crop(0, step); }
+            }
+        }
+        FieldRow {
+            label: "Bottom (%)";
+            NumberField {
+                text <=> Editor.crop-bottom-text;
+                apply(text) => { Editor.set-crop-text(1, text); }
+                step(step) => { Editor.step-crop(1, step); }
+            }
+        }
+        FieldRow {
+            label: "Left (%)";
+            NumberField {
+                text <=> Editor.crop-left-text;
+                apply(text) => { Editor.set-crop-text(2, text); }
+                step(step) => { Editor.step-crop(2, step); }
+            }
+        }
+        FieldRow {
+            label: "Right (%)";
+            NumberField {
+                text <=> Editor.crop-right-text;
+                apply(text) => { Editor.set-crop-text(3, text); }
+                step(step) => { Editor.step-crop(3, step); }
+            }
+        }
+        ThemeButton {
+            text: Editor.cropping >= 0 ? "Done" : "Crop";
+            primary: Editor.cropping >= 0;
+            enabled: Editor.selected-count == 1;
+            clicked => { Editor.toggle-crop(-1); }
+        }
+    }
+}

@@ -1,0 +1,64 @@
+// Naming a macro and choosing its symbol.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Dialog, DialogTitle } from "../dialogs/dialog.slint";
+import { Theme } from "../theme/theme.slint";
+import { Macros } from "state.slint";
+import { MacroIcon, Symbols } from "symbols.slint";
+
+// A symbol to pick in the macro dialog.
+component SymbolChoice inherits Rectangle {
+    in property <int> symbol;
+    in property <bool> chosen;
+    callback clicked();
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: root.chosen ? Theme.main : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    border-width: root.chosen ? 0px : 1px;
+    border-color: Theme.line;
+    MacroIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        symbol: root.symbol;
+        tint: Theme.text;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    Tooltip { text: @markdown("\{Symbols.name(root.symbol)}"); }
+}
+
+export component MacroDialog inherits Dialog {
+    card-width: 420px;
+    DialogTitle { text: Macros.dialog-title; }
+    name-field := TextField {
+        text <=> Macros.dialog-name;
+        init => { self.focus(); }
+        accepted(text) => { Macros.dialog-done(text, Macros.dialog-symbol); }
+    }
+    // The symbols, eight to a row.
+    Rectangle {
+        height: 3 * 40px + 2 * 6px;
+        for symbol in Symbols.count: SymbolChoice {
+            x: Math.mod(symbol, 8) * 46px;
+            y: Math.floor(symbol / 8) * 46px;
+            symbol: symbol;
+            chosen: symbol == Macros.dialog-symbol;
+            clicked => { Macros.dialog-symbol = symbol; }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        ThemeButton {
+            text: "Cancel";
+            clicked => { Macros.dialog-cancel(); }
+        }
+        ThemeButton {
+            text: Macros.dialog-button;
+            primary: true;
+            clicked => { Macros.dialog-done(name-field.text, Macros.dialog-symbol); }
+        }
+    }
+}

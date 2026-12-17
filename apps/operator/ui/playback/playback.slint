@@ -1,0 +1,282 @@
+// The Playback window (ADR-0011): how a video plays, chosen while watching
+// it. Below the picture: a timebar with a bar at the start and at the end
+// (drag them), the start and end times under its ends (type them), and at
+// the bottom Play, Add Skip, Remove Skip, Loop, the volume, Cancel and
+// Done.
+//
+// Skip sections (ADR-0011) are red on the timebar, with a bar at each end;
+// a click selects one (its times then show under the timebar, and Delete
+// removes it).
+//
+// Times are in milliseconds; Rust checks every change and sends back the
+// values and their text.
+
+import { Commands } from "../settings/commands.slint";
+import { Backdrop, Theme } from "../theme/theme.slint";
+import { FinishButtons, PlayControls, SoundControls, TimeField } from "controls.slint";
+import { SkipData, Timebar } from "timebar.slint";
+
+export component PlaybackWindow inherits Window {
+    title: "Playback";
+    icon: @image-url("../../../../packaging/file-icons/app-256.png");
+    background: Theme.window;
+    preferred-width: 720px;
+    preferred-height: 560px;
+    min-width: 480px;
+    min-height: 420px;
+    default-font-family: Theme.font;
+    default-font-size: Theme.font-size;
+
+    in property <image> frame;
+    // Shown over the picture instead of it ("" for none).
+    in property <string> message;
+    in property <float> duration;
+    in property <float> position;
+    in property <string> position-text;
+    in property <float> start;
+    in property <float> end;
+    in-out property <string> start-text;
+    in-out property <string> end-text;
+    in property <bool> playing;
+    // How loud, in percent: 50 as recorded (ADR-0011).
+    in-out property <float> volume: 50;
+    in property <bool> looping;
+    in property <[SkipData]> skips;
+    in property <int> selected-skip: -1;
+    in-out property <string> skip-start-text;
+    in-out property <string> skip-end-text;
+
+    callback play-pause();
+    callback set-volume(int);
+    callback set-looping(bool);
+    callback seek(float);
+    callback set-start(float);
+    callback set-end(float);
+    callback set-start-text(string);
+    callback set-end-text(string);
+    callback add-skip();
+    callback remove-skip();
+    callback select-skip(int);
+    callback set-skip-start(int, float);
+    callback set-skip-end(int, float);
+    callback set-skip-start-text(string);
+    callback set-skip-end-text(string);
+    // While playing: Rust reads where it is.
+    callback tick();
+    callback done();
+    callback cancel();
+
+    Backdrop {}
+
+    // Copies of the button groups, never shown and outside the layout,
+    // only to measure them: how many rows the buttons need.
+    measure-play := PlayControls {
+        visible: false;
+        x: 0;
+        y: 0;
+    }
+    measure-sound := SoundControls {
+        visible: false;
+        x: 0;
+        y: 0;
+    }
+    measure-finish := FinishButtons {
+        visible: false;
+        x: 0;
+        y: 0;
+    }
+    // The window's padding and the gaps between the groups.
+    property <length> row-width: root.width - 32px;
+    property <int> button-rows: measure-play.preferred-width + measure-sound.preferred-width + measure-finish.preferred-width + 40px <= root.row-width ? 1
+        : measure-play.preferred-width + measure-sound.preferred-width + 10px <= root.row-width ? 2 : 3;
+
+    Timer {
+        interval: 50ms;
+        running: root.playing;
+        triggered => { root.tick(); }
+    }
+
+    // ⌘Delete (Delete on Windows and Linux) removes the selected skip, unless a time is
+    // being typed.
+    keys := FocusScope {
+        key-pressed(event) => {
+            // The Delete command (Settings → Hotkeys, ADR-0015).
+            if (Commands.pressed("delete") && root.selected-skip >= 0) {
+                root.remove-skip();
+                return accept;
+            }
+            return reject;
+        }
+    // Placed, and sized to the window: the window's size doesn't come from
+    // this layout (its minimum is set above), as the layout chooses how
+    // many rows its buttons take from the window's width.
+    VerticalLayout {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        padding: 16px;
+        spacing: 12px;
+        Rectangle {
+            vertical-stretch: 1;
+            background: black;
+            border-radius: 6px;
+            clip: true;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.frame;
+                image-fit: contain;
+            }
+            if root.message != "": Text {
+                text: root.message;
+                color: Theme.text;
+                font-size: 18px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        Timebar {
+            duration: root.duration;
+            position: root.position;
+            start: root.start;
+            end: root.end;
+            skips: root.skips;
+            selected-skip: root.selected-skip;
+            seek(time) => { root.seek(time); }
+            set-start(time) => { root.set-start(time); }
+            set-end(time) => { root.set-end(time); }
+            select-skip(index) => {
+                keys.focus();
+                root.select-skip(index);
+            }
+            set-skip-start(index, time) => { root.set-skip-start(index, time); }
+            set-skip-end(index, time) => { root.set-skip-end(index, time); }
+        }
+        // The times under the ends of the timebar, where it is playing
+        // between them.
+        HorizontalLayout {
+            spacing: 10px;
+            TimeField {
+                text-alignment: left;
+                text <=> root.start-text;
+                apply(text) => { root.set-start-text(text); }
+            }
+            // The selected skip's times, else where it is playing.
+            if root.selected-skip < 0: Text {
+                horizontal-stretch: 1;
+                text: root.position-text;
+                color: Theme.muted-text;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            if root.selected-skip >= 0: HorizontalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 8px;
+                TimeField {
+                    text-alignment: center;
+                    text <=> root.skip-start-text;
+                    apply(text) => { root.set-skip-start-text(text); }
+                }
+                Text {
+                    text: "–";
+                    color: Theme.live;
+                    vertical-alignment: center;
+                }
+                TimeField {
+                    text-alignment: center;
+                    text <=> root.skip-end-text;
+                    apply(text) => { root.set-skip-end-text(text); }
+                }
+            }
+            TimeField {
+                text-alignment: right;
+                text <=> root.end-text;
+                apply(text) => { root.set-end-text(text); }
+            }
+        }
+        // The buttons: one row when they fit (Cancel and Done at the
+        // right), else Cancel and Done on their own row, else the sound
+        // controls too.
+        if root.button-rows == 1: HorizontalLayout {
+            spacing: 10px;
+            PlayControls {
+                playing: root.playing;
+                can-remove: root.selected-skip >= 0;
+                play-pause => { root.play-pause(); }
+                add-skip => { keys.focus(); root.add-skip(); }
+                remove-skip => { root.remove-skip(); }
+            }
+            SoundControls {
+                looping: root.looping;
+                volume <=> root.volume;
+                set-looping(on) => { root.set-looping(on); }
+                set-volume(volume) => { root.set-volume(volume); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            FinishButtons {
+                cancel => { root.cancel(); }
+                done => { root.done(); }
+            }
+        }
+        if root.button-rows == 2: VerticalLayout {
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 10px;
+                PlayControls {
+                    playing: root.playing;
+                    can-remove: root.selected-skip >= 0;
+                    play-pause => { root.play-pause(); }
+                    add-skip => { keys.focus(); root.add-skip(); }
+                    remove-skip => { root.remove-skip(); }
+                }
+                SoundControls {
+                    looping: root.looping;
+                    volume <=> root.volume;
+                    set-looping(on) => { root.set-looping(on); }
+                    set-volume(volume) => { root.set-volume(volume); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            HorizontalLayout {
+                Rectangle { horizontal-stretch: 1; }
+                FinishButtons {
+                    cancel => { root.cancel(); }
+                    done => { root.done(); }
+                }
+            }
+        }
+        if root.button-rows == 3: VerticalLayout {
+            spacing: 10px;
+            HorizontalLayout {
+                PlayControls {
+                    playing: root.playing;
+                    can-remove: root.selected-skip >= 0;
+                    play-pause => { root.play-pause(); }
+                    add-skip => { keys.focus(); root.add-skip(); }
+                    remove-skip => { root.remove-skip(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            HorizontalLayout {
+                SoundControls {
+                    looping: root.looping;
+                    volume <=> root.volume;
+                    set-looping(on) => { root.set-looping(on); }
+                    set-volume(volume) => { root.set-volume(volume); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            HorizontalLayout {
+                Rectangle { horizontal-stretch: 1; }
+                FinishButtons {
+                    cancel => { root.cancel(); }
+                    done => { root.done(); }
+                }
+            }
+        }
+    }
+    }
+}

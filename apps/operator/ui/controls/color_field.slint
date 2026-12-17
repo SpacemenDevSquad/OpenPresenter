@@ -1,0 +1,72 @@
+// A color field: a swatch that opens the color picker, and a hex box
+// (#RRGGBB or #RRGGBBAA, applied as soon as it is a whole color).
+
+import { Theme } from "../theme/theme.slint";
+import { ColorPickerPopup } from "color_picker.slint";
+import { TextField } from "text_field.slint";
+
+// A small gray-and-white checkerboard, so see-through colors look
+// see-through.
+component Checkerboard inherits Rectangle {
+    clip: true;
+    background: #FFFFFF;
+    for row in 6: Rectangle {
+        y: row * 5px;
+        height: 5px;
+        for column in 12: Rectangle {
+            x: column * 5px;
+            width: 5px;
+            background: Math.mod(row + column, 2) == 0 ? #C8C8C8 : transparent;
+        }
+    }
+}
+
+// A color field: a swatch (click it for the color picker) and the hex
+// code. The checkerboard behind the swatch shows see-through colors.
+export component ColorField inherits HorizontalLayout {
+    // The color shown in the swatch.
+    in property <color> color;
+    // Its hex code: set from Rust, and typed into.
+    in-out property <string> hex;
+    // The selected elements' colors differ: the hex box says so.
+    in property <bool> mixed;
+    // A color was picked.
+    callback picked(color);
+    // The hex box changed (Rust applies it once it is a whole color).
+    callback hex-typed(string);
+    spacing: 8px;
+    height: 32px;
+
+    swatch := Rectangle {
+        width: 32px;
+        border-radius: 6px;
+        border-width: swatch-touch.has-hover ? 2px : 1px;
+        border-color: swatch-touch.has-hover ? Theme.accent : Theme.line;
+        animate border-color { duration: Theme.fade; easing: ease-out; }
+        clip: true;
+        Checkerboard { }
+        Rectangle { background: root.color; }
+        swatch-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { popup.show(); }
+        }
+        Tooltip { text: @markdown("Pick a Color"); }
+        popup := ColorPickerPopup {
+            x: 0;
+            y: parent.height + 4px;
+            see-through: true;
+            color: root.color;
+            hex <=> root.hex;
+            picked(color) => { root.picked(color); }
+            hex-typed(text) => { root.hex-typed(text); }
+        }
+    }
+    TextField {
+        // Narrow enough to fit beside the swatch in the editor's toolbar.
+        min-width: 40px;
+        horizontal-stretch: 1;
+        placeholder-text: root.mixed ? "Multiple" : "#RRGGBB";
+        text <=> root.hex;
+        edited(text) => { root.hex-typed(text); }
+    }
+}

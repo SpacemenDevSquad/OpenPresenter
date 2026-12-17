@@ -1,0 +1,39 @@
+// The color picker for a divider. It isn't part of the divider's own row:
+// rows are made anew when the color is kept.
+
+import { ColorPickerPopup } from "../controls/color_picker.slint";
+import { Playlist } from "playlist.slint";
+
+export component DividerPicker inherits Rectangle {
+    in property <length> window-width;
+    in property <length> window-height;
+    x: 0;
+    y: 0;
+    width: 0;
+    height: 0;
+    property <bool> picking: divider-picker.is-open;
+    changed picking => {
+        if (!self.picking) {
+            Playlist.divider-color-done();
+        }
+    }
+    property <int> asked: Playlist.divider-picker-serial;
+    changed asked => { open-divider-picker.start(); }
+    divider-picker := ColorPickerPopup {
+        x: Math.max(8px, Math.min(Playlist.divider-picker-x, root.window-width - self.width - 8px)) - root.absolute-position.x;
+        y: Math.max(8px, Math.min(Playlist.divider-picker-y, root.window-height - self.height - 8px)) - root.absolute-position.y;
+        color: Playlist.divider-color;
+        hex <=> Playlist.divider-hex;
+        picked(color) => { Playlist.divider-color-picked(color); }
+        hex-typed(text) => { Playlist.divider-hex-typed(text); }
+    }
+    // Once the menu it was chosen from has closed.
+    open-divider-picker := Timer {
+        interval: 20ms;
+        running: false;
+        triggered => {
+            self.stop();
+            divider-picker.show();
+        }
+    }
+}

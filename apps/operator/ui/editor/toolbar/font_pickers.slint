@@ -1,0 +1,148 @@
+// Choosing a font and its weight.
+
+import { ListView } from "std-widgets.slint";
+import { DropDownArrow, DropDownCard } from "../../controls/drop_down.slint";
+import { TextField } from "../../controls/text_field.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+
+// The weight: a dropdown of the nine weights, with those the font doesn't
+// have grayed out (picking one would make the text fall back to another
+// font).
+export component WeightPicker inherits Rectangle {
+    property <[string]> names: ["Thin", "Extra Light", "Light", "Regular", "Medium", "Semibold", "Bold", "Extra Bold", "Black"];
+    height: 32px;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : Theme.control;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    border-width: 1px;
+    border-color: Theme.line;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Text {
+            text: Editor.weight-index < 0 ? "Multiple" : root.names[Editor.weight-index];
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        DropDownArrow { }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { popup.show(); }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: parent.height + 4px;
+        width: root.width;
+        close-policy: close-on-click-outside;
+        DropDownCard { }
+        VerticalLayout {
+            padding: 6px;
+            for name[index] in root.names: Rectangle {
+                height: 28px;
+                border-radius: 4px;
+                property <bool> available: Editor.weights-available[index];
+                background: index == Editor.weight-index ? Theme.accent-soft
+                    : self.available && row-touch.has-hover ? Theme.hover : transparent;
+                animate background { duration: Theme.fade; easing: ease-out; }
+                Text {
+                    x: 8px;
+                    text: name;
+                    color: parent.available ? Theme.text : Theme.muted-text.with-alpha(0.4);
+                    vertical-alignment: center;
+                }
+                row-touch := TouchArea {
+                    enabled: parent.available;
+                    clicked => {
+                        Editor.weight-index = index;
+                        Editor.set-weight((index + 1) * 100);
+                        popup.close();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The font: a dropdown showing the current font (in that font). It opens a
+// list of every font, with a search box, each name shown in its own font.
+export component FontPicker inherits Rectangle {
+    height: 32px;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : Theme.control;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    border-width: 1px;
+    border-color: Theme.line;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Text {
+            text: Editor.font-family;
+            font-family: Editor.font-family == "Multiple" ? "" : Editor.font-family;
+            color: Editor.font-missing ? Theme.live : Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        DropDownArrow { }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { popup.show(); }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: parent.height + 4px;
+        width: Math.max(root.width, 240px);
+        height: 320px;
+        close-policy: close-on-click-outside;
+        DropDownCard { }
+        VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+            search := TextField {
+                placeholder-text: "Search fonts";
+                text <=> Editor.font-search;
+                edited(text) => { Editor.search-fonts(text); }
+                init => { self.focus(); }
+            }
+            ListView {
+                vertical-stretch: 1;
+                for family in Editor.fonts: Rectangle {
+                    height: 30px;
+                    border-radius: 4px;
+                    background: family == Editor.font-family ? Theme.accent-soft
+                        : row-touch.has-hover ? Theme.hover : transparent;
+                    animate background { duration: Theme.fade; easing: ease-out; }
+                    Text {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        text: family;
+                        font-family: family;
+                        font-size: 14px;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    row-touch := TouchArea {
+                        clicked => {
+                            Editor.set-font(family);
+                            popup.close();
+                        }
+                    }
+                }
+            }
+            if Editor.fonts-status != "": Text {
+                text: Editor.fonts-status;
+                color: Theme.muted-text;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

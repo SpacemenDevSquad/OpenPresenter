@@ -1,3 +1,8 @@
+import { CheckBox } from "../controls/check_box.slint";
+import { DropDown } from "../controls/drop_down.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Theme } from "../theme/theme.slint";
+
 // Settings → Deck: what new decks start with.
 export global DeckSettings {
     // 0 16:9, 1 16:10, 2 4:3.
@@ -19,4 +24,124 @@ export global DeckSettings {
     callback set-title-slide(bool);
     callback set-powerpoint-engine(int);
     callback shown();
+}
+
+// The section.
+export component DeckOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    init => { DeckSettings.shown(); }
+    Text {
+        text: "Deck";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        text: "New decks (and imports) start with these. Each deck can change them under Edit → Deck; changing them here doesn't change existing decks.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    Rectangle { height: 6px; }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: "Aspect ratio";
+            color: Theme.text;
+            vertical-alignment: center;
+            width: 120px;
+        }
+        DropDown {
+            width: 160px;
+            model: ["16:9", "16:10", "4:3"];
+            current-index <=> DeckSettings.size-index;
+            selected => { DeckSettings.set-size(self.current-index); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: "Fade time";
+            color: Theme.text;
+            vertical-alignment: center;
+            width: 120px;
+        }
+        TextField {
+            width: 100px;
+            input-type: decimal;
+            text <=> DeckSettings.fade;
+            // Applied on Enter or when the field is left.
+            accepted(text) => { DeckSettings.set-fade(text); }
+            changed has-focus => {
+                if (!self.has-focus) {
+                    DeckSettings.set-fade(self.text);
+                }
+            }
+        }
+        Text {
+            text: "seconds (0 is a cut, up to 10)";
+            color: Theme.muted-text;
+            vertical-alignment: center;
+        }
+    }
+    Rectangle { height: 10px; }
+    Text {
+        text: "Text imports";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        text: "Song lyrics with section headers (Verse 1, Chorus…), such as a CCLI SongSelect lyrics download, become labeled sections split into slides, with the song's details filled in.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    Text {
+        text: "How many lines go on each slide is set by the theme you pick when importing (a theme's text box that receives imported text). Without a theme, slides get 2 lines.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        CheckBox {
+            text: "Start songs with a Title slide (title, authors, CCLI numbers)";
+            checked <=> DeckSettings.title-slide;
+            toggled => { DeckSettings.set-title-slide(self.checked); }
+        }
+    }
+    Rectangle { height: 10px; }
+    Text {
+        text: "PowerPoint imports";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        text: "Each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice. Only an installed app can be chosen.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: "Drawn by";
+            color: Theme.text;
+            vertical-alignment: center;
+            width: 120px;
+        }
+        DropDown {
+            width: 180px;
+            model: DeckSettings.powerpoint-engines;
+            current-index <=> DeckSettings.powerpoint-engine;
+            selected => { DeckSettings.set-powerpoint-engine(self.current-index); }
+        }
+        Text {
+            text: DeckSettings.powerpoint-engine-note;
+            color: Theme.muted-text;
+            vertical-alignment: center;
+        }
+    }
 }

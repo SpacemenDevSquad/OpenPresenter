@@ -1,0 +1,111 @@
+// The pinned macros, beside the slides on the Show tab.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { QuickMenu } from "../show/quick_menu.slint";
+import { Theme } from "../theme/theme.slint";
+import { Macros } from "state.slint";
+import { MacroIcon } from "symbols.slint";
+
+// The Show tab's Macros area (ADR-0014): the pinned macros, as
+// a grid of buttons (symbol above name) or a list (Settings → Quick Menu);
+// with none pinned, a button to the Macros tab. A click runs the macro: it
+// lights up until it is done, and can't be started again till then
+// (no double runs from a panicked double click).
+export component PinnedMacros inherits Rectangle {
+    callback add-clicked();
+    property <length> tile: 76px;
+    property <length> gap: 8px;
+    // How many tiles fit across.
+    property <int> columns: Math.max(1, Math.floor((root.width + root.gap) / (root.tile + root.gap)));
+    clip: true;
+    if Macros.pinned.length == 0: VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            ThemeButton {
+                text: "Add a Macro";
+                clicked => { root.add-clicked(); }
+            }
+        }
+    }
+    if Macros.pinned.length > 0 && QuickMenu.macros-grid: Flickable {
+        content-height: Math.ceil(Macros.pinned.length / root.columns) * (root.tile + root.gap);
+        for entry[index] in Macros.pinned: Rectangle {
+            x: Math.mod(index, root.columns) * (root.tile + root.gap);
+            y: Math.floor(index / root.columns) * (root.tile + root.gap);
+            width: root.tile;
+            height: root.tile;
+            border-radius: Theme.radius;
+            background: entry.running ? Theme.highlight
+                : tile-touch.pressed ? Theme.accent-soft
+                : tile-touch.has-hover ? Theme.hover : Theme.control;
+            animate background { duration: Theme.fade; easing: ease-out; }
+            border-width: 1px;
+            border-color: entry.running ? Theme.highlight.brighter(0.4) : Theme.line;
+            MacroIcon {
+                x: (parent.width - self.width) / 2;
+                y: 14px;
+                width: 26px;
+                height: 26px;
+                symbol: entry.symbol;
+                tint: Theme.text;
+            }
+            Text {
+                x: 4px;
+                y: 48px;
+                width: parent.width - 8px;
+                text: entry.name;
+                color: Theme.text;
+                font-size: 12px;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            tile-touch := TouchArea {
+                mouse-cursor: entry.running ? MouseCursor.default : MouseCursor.pointer;
+                clicked => {
+                    if (!entry.running) {
+                        Macros.run-pinned(index);
+                    }
+                }
+            }
+        }
+    }
+    if Macros.pinned.length > 0 && !QuickMenu.macros-grid: Flickable {
+        content-height: Macros.pinned.length * 38px;
+        for entry[index] in Macros.pinned: Rectangle {
+            y: index * 38px;
+            width: parent.width;
+            height: 36px;
+            border-radius: Theme.radius;
+            background: entry.running ? Theme.highlight
+                : row-touch.pressed ? Theme.accent-soft
+                : row-touch.has-hover ? Theme.hover : transparent;
+            animate background { duration: Theme.fade; easing: ease-out; }
+            MacroIcon {
+                x: 8px;
+                y: (parent.height - self.height) / 2;
+                width: 18px;
+                height: 18px;
+                symbol: entry.symbol;
+                tint: Theme.text;
+            }
+            Text {
+                x: 38px;
+                width: parent.width - 46px;
+                height: parent.height;
+                text: entry.name;
+                color: Theme.text;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            row-touch := TouchArea {
+                mouse-cursor: entry.running ? MouseCursor.default : MouseCursor.pointer;
+                clicked => {
+                    if (!entry.running) {
+                        Macros.run-pinned(index);
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,200 @@
+// A Live Input's settings (ADR-0013), each kind with a preview.
+
+import { CheckBox } from "../../controls/check_box.slint";
+import { DropDown } from "../../controls/drop_down.slint";
+import { GradientSlider } from "../../controls/slider.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+
+// What it takes in.
+export component LiveInputSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "CONFIG";
+        FieldRow {
+            label: "Input";
+            DropDown {
+                model: ["None", "Video", "Audio", "Display Capture"];
+                current-index <=> Editor.live-kind;
+                selected => { Editor.set-live-kind(self.current-index); }
+            }
+        }
+    }
+}
+
+// A camera or capture device.
+export component LiveVideoSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "VIDEO";
+        FieldRow {
+            label: "Source";
+            DropDown {
+                model: Editor.live-source-names;
+                current-index <=> Editor.live-source-index;
+                selected => { Editor.set-live-source(self.current-index); }
+            }
+        }
+        if Editor.live-source-index > 0: Rectangle {
+            height: self.width / Math.max(0.2, Editor.live-preview-aspect);
+            background: #101014;
+            border-radius: 4px;
+            clip: true;
+            if Editor.has-live-preview: Image {
+                width: parent.width;
+                height: parent.height;
+                source: Editor.live-preview;
+                image-fit: contain;
+            }
+            if !Editor.has-live-preview: Text {
+                text: Editor.live-preview-missing ? "Not available" : "Starting…";
+                color: Theme.muted-text;
+                font-size: 12px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        FieldRow {
+            label: "Brightness";
+            HorizontalLayout {
+                spacing: 8px;
+                GradientSlider {
+                    minimum: 0;
+                    maximum: 100;
+                    step: 1;
+                    value <=> Editor.live-brightness;
+                    // Applied when let go, not on every step.
+                    released(value) => { Editor.set-live-brightness(Math.round(value)); }
+                }
+                Text {
+                    min-width: 38px;
+                    text: Math.round(Editor.live-brightness) + "%";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
+            }
+        }
+    }
+}
+
+// A sound input.
+export component LiveAudioSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "AUDIO";
+        FieldRow {
+            label: "Source";
+            DropDown {
+                model: Editor.live-source-names;
+                current-index <=> Editor.live-source-index;
+                selected => { Editor.set-live-source(self.current-index); }
+            }
+        }
+        if Editor.live-source-index > 0: Rectangle {
+            height: 40px;
+            background: #101014;
+            border-radius: 4px;
+            Path {
+                width: parent.width - 16px;
+                height: parent.height - 4px;
+                viewbox-width: Editor.live-wave-width;
+                viewbox-height: 40;
+                init => { Editor.wave-box-resized(self.width / 1px, self.height / 1px); }
+                changed width => { Editor.wave-box-resized(self.width / 1px, self.height / 1px); }
+                commands: Editor.live-wave;
+                stroke: Theme.outline;
+                stroke-width: 2px;
+                fill: transparent;
+            }
+            if Editor.live-preview-missing: Text {
+                text: "Not available";
+                color: Theme.muted-text;
+                font-size: 12px;
+            }
+        }
+        FieldRow {
+            label: "Volume";
+            HorizontalLayout {
+                spacing: 8px;
+                GradientSlider {
+                    minimum: 0;
+                    maximum: 100;
+                    step: 1;
+                    value <=> Editor.live-volume;
+                    // Applied when let go, not on every step.
+                    released(value) => { Editor.set-live-volume(Math.round(value)); }
+                }
+                Text {
+                    min-width: 38px;
+                    text: Math.round(Editor.live-volume) + "%";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
+            }
+        }
+    }
+}
+
+// A display of this computer.
+export component LiveScreenSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "DISPLAY CAPTURE";
+        FieldRow {
+            label: "Display";
+            DropDown {
+                model: Editor.live-source-names;
+                current-index <=> Editor.live-source-index;
+                selected => { Editor.set-live-source(self.current-index); }
+            }
+        }
+        if Editor.live-source-index > 0: Rectangle {
+            height: self.width / Math.max(0.2, Editor.live-preview-aspect);
+            background: #101014;
+            border-radius: 4px;
+            clip: true;
+            if Editor.has-live-preview: Image {
+                width: parent.width;
+                height: parent.height;
+                source: Editor.live-preview;
+                image-fit: contain;
+            }
+            if !Editor.has-live-preview: Text {
+                text: Editor.live-preview-missing ? "Not available" : "Starting…";
+                color: Theme.muted-text;
+                font-size: 12px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        FieldRow {
+            label: "Brightness";
+            HorizontalLayout {
+                spacing: 8px;
+                GradientSlider {
+                    minimum: 0;
+                    maximum: 100;
+                    step: 1;
+                    value <=> Editor.live-brightness;
+                    // Applied when let go, not on every step.
+                    released(value) => { Editor.set-live-brightness(Math.round(value)); }
+                }
+                Text {
+                    min-width: 38px;
+                    text: Math.round(Editor.live-brightness) + "%";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
+            }
+        }
+        CheckBox {
+            text: "Show Pointer";
+            checked <=> Editor.live-pointer;
+            toggled => { Editor.set-live-pointer(self.checked); }
+        }
+    }
+}
