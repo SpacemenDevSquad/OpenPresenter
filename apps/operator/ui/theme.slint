@@ -35,6 +35,10 @@ export global Theme {
     out property <color> accent-violet: #8B5CF6;
     // The logo's colors, for the chosen screen's icon.
     out property <brush> logo: @linear-gradient(135deg, #3B6BFF 0%, #8B5CF6 70%);
+    // Their fill across a main button, a slider or a ticked box.
+    out property <brush> main: @linear-gradient(90deg, #3B6BFF 0%, #8B5CF6 100%);
+    out property <brush> main-hover: @linear-gradient(90deg, #5480FF 0%, #9D74F8 100%);
+    out property <brush> main-pressed: @linear-gradient(90deg, #2F59DB 0%, #7448D8 100%);
     // Something is fine and working (the output showing on a display).
     out property <color> ok: #22C55E;
     out property <color> live: #E5484D;
@@ -71,7 +75,7 @@ export component Panel inherits Rectangle {
     border-color: Theme.glass-edge;
 }
 
-// A button. `primary` fills it with blue; `danger` makes it
+// A button. `primary` fills it with the logo's colors; `danger` makes it
 // red, for things that delete.
 export component ThemeButton inherits Rectangle {
     in property <string> text;
@@ -88,7 +92,7 @@ export component ThemeButton inherits Rectangle {
     border-radius: Theme.radius;
     background: !root.enabled ? Theme.control.with-alpha(0.05)
         : root.danger ? (touch.has-hover ? Theme.live.brighter(0.15) : Theme.live)
-        : root.primary ? (touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent)
+        : root.primary ? (touch.pressed ? Theme.main-pressed : touch.has-hover ? Theme.main-hover : Theme.main)
         : (touch.has-hover ? Theme.hover : Theme.control);
     animate background { duration: Theme.fade; easing: ease-out; }
     border-width: root.primary || root.danger ? 0px : 1px;

@@ -135,6 +135,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Reflow tab edits text of every slide | | | |
 | Reflow shows the playlist's dividers; slide numbers start over in each deck there, on Show and in Edit | | | |
 | Reflow: ⋯ beside Slide 1, Slide 2… has the same menu as a right-click on the slide, and acts on that slide | | | |
+| Text fields: select, copy, paste, undo, long text scrolls, right-click menu | | | |
 | Drop-downs (Settings, Library, Edit) open, choose with a click or the arrow keys, and close | | | |
 | Reflow: Insert and Delete Slide Break, and the text size slider (kept at the next start) | | | |
 | Aspect ratio and fade per deck; black bars on other screen shapes | | | |

@@ -1,7 +1,7 @@
 // A color field: a swatch that opens the color picker, and a hex box
 // (#RRGGBB or #RRGGBBAA, applied as soon as it is a whole color).
 
-import { LineEdit } from "std-widgets.slint";
+import { TextField } from "controls.slint";
 import { ColorPickerPopup } from "color_picker.slint";
 import { Theme } from "theme.slint";
 
@@ -61,7 +61,7 @@ export component ColorField inherits HorizontalLayout {
             hex-typed(text) => { root.hex-typed(text); }
         }
     }
-    LineEdit {
+    TextField {
         // Narrow enough to fit beside the swatch in the editor's toolbar.
         min-width: 40px;
         horizontal-stretch: 1;

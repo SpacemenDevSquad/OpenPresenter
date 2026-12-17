@@ -2,7 +2,7 @@
 // bottom), a bar of hues, one of opacity where a color can be see-through,
 // and the hex code. Every change applies at once; a click outside closes it.
 
-import { DropDownCard } from "controls.slint";
+import { DropDownCard, TextField } from "controls.slint";
 import { Theme } from "theme.slint";
 
 // What marks the place in the square and on the bar.
@@ -162,27 +162,12 @@ export component ColorPickerPopup inherits PopupWindow {
         color: Theme.muted-text;
         vertical-alignment: center;
     }
-    Rectangle {
+    TextField {
         x: 48px;
         y: root.height - 44px;
         width: 172px;
-        height: 32px;
-        border-radius: Theme.radius;
-        background: Theme.control;
-        border-width: 1px;
-        border-color: code.has-focus ? Theme.accent : Theme.line;
-        code := TextInput {
-            x: 10px;
-            width: parent.width - 20px;
-            height: parent.height;
-            text <=> root.hex;
-            color: Theme.text;
-            selection-foreground-color: white;
-            selection-background-color: Theme.accent;
-            vertical-alignment: center;
-            single-line: true;
-            edited => { root.hex-typed(self.text); }
-            accepted => { root.close(); }
-        }
+        text <=> root.hex;
+        edited(text) => { root.hex-typed(text); }
+        accepted => { root.close(); }
     }
 }

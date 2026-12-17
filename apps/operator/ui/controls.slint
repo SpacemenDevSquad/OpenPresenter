@@ -1,5 +1,5 @@
-// A drop-down and a slider in the window's own look; Slint's come with
-// colors and corners that can't be changed.
+// Drop-downs, text fields, checkboxes and sliders in the window's own look;
+// Slint's come with colors and corners that can't be changed.
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
@@ -167,7 +167,7 @@ export component GradientSlider inherits Rectangle {
     in property <string> name;
     // While it moves, and once it is let go.
     callback changed(float);
-    callback released();
+    callback released(float);
 
     property <length> knob: 20px;
     property <length> knob-x: (root.width - root.knob) * (Math.clamp(root.value, root.minimum, root.maximum) - root.minimum)
@@ -191,12 +191,12 @@ export component GradientSlider inherits Rectangle {
     accessible-value-minimum: root.minimum;
     accessible-value-maximum: root.maximum;
     accessible-value-step: root.step;
-    accessible-action-increment => { root.set(root.value + root.step); root.released(); }
-    accessible-action-decrement => { root.set(root.value - root.step); root.released(); }
+    accessible-action-increment => { root.set(root.value + root.step); root.released(root.value); }
+    accessible-action-decrement => { root.set(root.value - root.step); root.released(root.value); }
     accessible-action-set-value(text) => {
         if (text.is-float()) {
             root.set(text.to-float());
-            root.released();
+            root.released(root.value);
         }
     }
 
@@ -212,7 +212,7 @@ export component GradientSlider inherits Rectangle {
         width: root.knob-x;
         height: 4px;
         border-radius: 2px;
-        background: @linear-gradient(90deg, #3B6BFF 0%, #8B5CF6 100%);
+        background: Theme.main;
     }
     Rectangle {
         x: root.knob-x;
@@ -239,13 +239,196 @@ export component GradientSlider inherits Rectangle {
             if (event.kind == PointerEventKind.down) {
                 self.follow();
             } else if (event.kind == PointerEventKind.up) {
-                root.released();
+                root.released(root.value);
             }
         }
         moved => {
             if (self.pressed) {
                 self.follow();
             }
+        }
+    }
+}
+
+// One line of text to type, with a right-click menu.
+export component TextField inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder-text;
+    in property <bool> enabled <=> input.enabled;
+    in property <InputType> input-type <=> input.input-type;
+    in property <TextHorizontalAlignment> horizontal-alignment <=> input.horizontal-alignment;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(string);
+    callback accepted(string);
+    public function select-all() {
+        input.select-all();
+    }
+
+    property <length> padding-side: 10px;
+
+    forward-focus: input;
+    height: 32px;
+    min-width: 60px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.line;
+    background: root.enabled ? Theme.control : Theme.control.with-alpha(0.05);
+    accessible-role: text-input;
+    accessible-enabled: root.enabled;
+    accessible-value: root.text;
+    accessible-placeholder-text: root.placeholder-text;
+    accessible-action-set-value(text) => {
+        root.text = text;
+        root.edited(text);
+    }
+
+    ContextMenuArea {
+        enabled: root.enabled;
+        Menu {
+            MenuItem {
+                title: "Undo";
+                activated => { input.undo(); }
+            }
+            MenuItem {
+                title: "Redo";
+                activated => { input.redo(); }
+            }
+            MenuSeparator {}
+            MenuItem {
+                title: "Cut";
+                enabled: input.has-selection;
+                activated => { input.cut(); }
+            }
+            MenuItem {
+                title: "Copy";
+                enabled: input.has-selection;
+                activated => { input.copy(); }
+            }
+            MenuItem {
+                title: "Paste";
+                activated => { input.paste(); }
+            }
+            MenuItem {
+                title: "Select All";
+                enabled: root.text != "";
+                activated => { input.select-all(); }
+            }
+        }
+        // Cuts off text too long for the field.
+        view := Rectangle {
+            x: root.padding-side;
+            width: parent.width - 2 * root.padding-side;
+            clip: true;
+            if root.text == "" && input.preedit-text == "": Text {
+                width: parent.width;
+                height: parent.height;
+                text: root.placeholder-text;
+                color: root.enabled ? Theme.muted-text : Theme.muted-text.with-alpha(0.5);
+                horizontal-alignment: root.horizontal-alignment;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            input := TextInput {
+                // How far long text is moved to show the cursor.
+                property <length> moved-by;
+                x: Math.min(0px, Math.max(view.width - self.width - self.text-cursor-width, self.moved-by));
+                width: Math.max(view.width - self.text-cursor-width, self.preferred-width);
+                height: 100%;
+                accessible-role: none;
+                single-line: true;
+                color: root.enabled ? Theme.text : Theme.muted-text.with-alpha(0.5);
+                selection-foreground-color: white;
+                selection-background-color: Theme.accent;
+                vertical-alignment: center;
+                cursor-position-changed(place) => {
+                    if (place.x + self.moved-by < 0) {
+                        self.moved-by = -place.x;
+                    } else if (place.x + self.moved-by > view.width - self.text-cursor-width) {
+                        self.moved-by = view.width - place.x - self.text-cursor-width;
+                    }
+                }
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+            }
+        }
+    }
+}
+
+// A box to tick, with its words beside it.
+export component CheckBox inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in-out property <bool> checked;
+    callback toggled();
+
+    function toggle() {
+        if (root.enabled) {
+            root.checked = !root.checked;
+            root.toggled();
+        }
+    }
+
+    min-height: 24px;
+    vertical-stretch: 0;
+    forward-focus: keys;
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.toggle(); }
+
+    HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            box := Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 5px;
+                border-width: root.checked && root.enabled ? 0px : 1px;
+                border-color: keys.has-focus || touch.has-hover ? Theme.accent : Theme.muted-text.with-alpha(0.5);
+                background: root.checked && root.enabled ? Theme.main : Theme.control;
+                opacity: root.enabled ? 1 : 0.5;
+                if root.checked: Path {
+                    width: 10px;
+                    height: 8px;
+                    viewbox-width: 10;
+                    viewbox-height: 8;
+                    commands: "M 1 4 L 4 7 L 9 1";
+                    stroke: white;
+                    stroke-width: 1.8px;
+                    fill: transparent;
+                }
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.muted-text.with-alpha(0.5);
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    keys := FocusScope {
+        x: 0;
+        width: 0px;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.toggle();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            // What was being typed elsewhere is applied first.
+            keys.focus();
+            root.toggle();
         }
     }
 }

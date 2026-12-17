@@ -15,12 +15,12 @@
 //
 // All state lives in Rust; these files only lay it out and report clicks.
 
-import { ScrollView, Palette, LineEdit, CheckBox, Slider } from "std-widgets.slint";
+import { ScrollView, Palette } from "std-widgets.slint";
 import { Theme, Backdrop, ThemeButton, IconButton, NavButton, LineIcon, Segments, ChevronButton, ResizeHandle, Sizes, SidebarEntry, Panel, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow, ReflowRow } from "library.slint";
 import { ColorField } from "color.slint";
 import { ColorPickerPopup } from "color_picker.slint";
-import { DropDown, GradientSlider } from "controls.slint";
+import { DropDown, GradientSlider, TextField, CheckBox } from "controls.slint";
 import { LabelField, NumberField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData, GuideLine, KindRow } from "editor.slint";
@@ -1763,7 +1763,7 @@ export component AppWindow inherits Window {
                                 }
                                 HorizontalLayout {
                                     spacing: 10px;
-                                    new-name := LineEdit {
+                                    new-name := TextField {
                                         placeholder-text: "New category name";
                                         accepted(text) => {
                                             root.category-create(text);
@@ -1872,7 +1872,7 @@ export component AppWindow inherits Window {
                                         vertical-alignment: center;
                                         width: 120px;
                                     }
-                                    LineEdit {
+                                    TextField {
                                         width: 100px;
                                         input-type: decimal;
                                         text <=> root.deck-default-fade;
@@ -2115,7 +2115,7 @@ export component AppWindow inherits Window {
                                         color: Theme.text;
                                         vertical-alignment: center;
                                     }
-                                    Slider {
+                                    GradientSlider {
                                         width: 220px;
                                         minimum: 0;
                                         maximum: 100;
@@ -2160,7 +2160,7 @@ export component AppWindow inherits Window {
                                         color: Theme.text;
                                         vertical-alignment: center;
                                     }
-                                    Slider {
+                                    GradientSlider {
                                         width: 220px;
                                         minimum: 0;
                                         maximum: 100;
@@ -2430,7 +2430,7 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            LineEdit {
+            TextField {
                 placeholder-text: "Or type a new category";
                 text <=> root.new-category-name;
             }
@@ -2667,7 +2667,7 @@ export component AppWindow inherits Window {
         // ----- type a name -----
         if root.name-dialog-open: Dialog {
             DialogTitle { text: root.name-dialog-title; }
-            LineEdit {
+            TextField {
                 text <=> root.name-dialog-value;
                 accepted => { root.name-dialog-answer(true); }
             }

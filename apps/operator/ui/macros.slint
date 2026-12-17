@@ -11,10 +11,10 @@
 // delete them. The controller keeps the macros and blocks; this file only
 // draws them and reports what was done. The blocks don't run yet.
 
+import { TextField } from "controls.slint";
 import { Commands } from "commands.slint";
 import { QuickMenu } from "quick_menu.slint";
 import { Theme, Panel, IconButton, SectionTitle, ThemeButton, Dialog, DialogTitle } from "theme.slint";
-import { LineEdit } from "std-widgets.slint";
 import { MacroIcon, Symbols } from "symbols.slint";
 
 // A macro in the list (and in the Show tab when pinned, ADR-0014).
@@ -1192,7 +1192,7 @@ component MacroRow inherits Rectangle {
                 }
                 return reject;
             }
-            LineEdit {
+            TextField {
                 y: (parent.height - self.height) / 2;
                 width: parent.width;
                 text: root.name;
@@ -1956,7 +1956,7 @@ export component MacrosView inherits Rectangle {
     if Macros.dialog-open: Dialog {
         card-width: 420px;
         DialogTitle { text: Macros.dialog-title; }
-        name-field := LineEdit {
+        name-field := TextField {
             text <=> Macros.dialog-name;
             init => { self.focus(); }
             accepted(text) => { Macros.dialog-done(text, Macros.dialog-symbol); }

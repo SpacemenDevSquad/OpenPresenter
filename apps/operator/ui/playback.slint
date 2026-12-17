@@ -11,8 +11,8 @@
 // Times are in milliseconds; Rust checks every change and sends back the
 // values and their text.
 
+import { TextField, CheckBox, GradientSlider } from "controls.slint";
 import { Commands } from "commands.slint";
-import { LineEdit, CheckBox, Slider } from "std-widgets.slint";
 import { Theme, Backdrop, ThemeButton } from "theme.slint";
 
 // A skip section on the timebar, in milliseconds.
@@ -27,7 +27,7 @@ component TimeField inherits HorizontalLayout {
     in-out property <string> text;
     callback apply(string);
     property <bool> typed;
-    LineEdit {
+    TextField {
         width: 110px;
         horizontal-alignment: root.text-alignment;
         text <=> root.text;
@@ -242,7 +242,7 @@ component SoundControls inherits HorizontalLayout {
         color: Theme.muted-text;
         vertical-alignment: center;
     }
-    Slider {
+    GradientSlider {
         width: 120px;
         minimum: 0;
         maximum: 100;

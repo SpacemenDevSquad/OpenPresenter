@@ -16,8 +16,8 @@
 // window pixels (ADR-0006).
 
 import { Commands } from "commands.slint";
-import { DropDown, DropDownArrow, DropDownCard } from "controls.slint";
-import { ScrollView, LineEdit, CheckBox, ListView, Slider } from "std-widgets.slint";
+import { DropDown, DropDownArrow, DropDownCard, TextField, CheckBox, GradientSlider } from "controls.slint";
+import { ScrollView, ListView } from "std-widgets.slint";
 import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, Segments, ResizeHandle, Sizes, Panel } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
@@ -940,7 +940,7 @@ component FontPicker inherits Rectangle {
         VerticalLayout {
             padding: 8px;
             spacing: 6px;
-            search := LineEdit {
+            search := TextField {
                 placeholder-text: "Search fonts";
                 text <=> Editor.font-search;
                 edited(text) => { Editor.search-fonts(text); }
@@ -1982,7 +1982,7 @@ export component SlideEditor inherits Rectangle {
                         title: "SONG DETAILS";
                         FieldRow {
                             label: "Author";
-                            LineEdit {
+                            TextField {
                                 enabled: Editor.current-slide >= 0;
                                 placeholder-text: "John Newton";
                                 text <=> Editor.deck-author;
@@ -1996,7 +1996,7 @@ export component SlideEditor inherits Rectangle {
                         }
                         FieldRow {
                             label: "Copyright";
-                            LineEdit {
+                            TextField {
                                 enabled: Editor.current-slide >= 0;
                                 placeholder-text: "Public Domain";
                                 text <=> Editor.deck-copyright;
@@ -2010,7 +2010,7 @@ export component SlideEditor inherits Rectangle {
                         }
                         FieldRow {
                             label: "CCLI #";
-                            LineEdit {
+                            TextField {
                                 input-type: number;
                                 enabled: Editor.current-slide >= 0;
                                 placeholder-text: "22025";
@@ -2625,7 +2625,7 @@ export component SlideEditor inherits Rectangle {
                                     label: "Brightness";
                                     HorizontalLayout {
                                         spacing: 8px;
-                                        Slider {
+                                        GradientSlider {
                                             minimum: 0;
                                             maximum: 100;
                                             step: 1;
@@ -2696,7 +2696,7 @@ export component SlideEditor inherits Rectangle {
                                     label: "Brightness";
                                     HorizontalLayout {
                                         spacing: 8px;
-                                        Slider {
+                                        GradientSlider {
                                             minimum: 0;
                                             maximum: 100;
                                             step: 1;
@@ -2753,7 +2753,7 @@ export component SlideEditor inherits Rectangle {
                                     label: "Volume";
                                     HorizontalLayout {
                                         spacing: 8px;
-                                        Slider {
+                                        GradientSlider {
                                             minimum: 0;
                                             maximum: 100;
                                             step: 1;
@@ -2807,7 +2807,7 @@ export component SlideEditor inherits Rectangle {
                                     label: "Brightness";
                                     HorizontalLayout {
                                         spacing: 8px;
-                                        Slider {
+                                        GradientSlider {
                                             minimum: 0;
                                             maximum: 100;
                                             step: 1;

@@ -12,9 +12,9 @@
 //             anything looks (ADR-0006).
 
 import { Commands } from "commands.slint";
-import { DropDown, GradientSlider } from "controls.slint";
+import { DropDown, GradientSlider, TextField } from "controls.slint";
 import { DividerBar, SlideMenu } from "slides.slint";
-import { LineEdit, ListView } from "std-widgets.slint";
+import { ListView } from "std-widgets.slint";
 import { Theme, Panel, IconButton, Segments, Sizes, ThemeButton } from "theme.slint";
 
 export struct LibraryRow {
@@ -396,7 +396,7 @@ export component LibrarySidebar inherits Panel {
             spacing: 10px;
         HorizontalLayout {
             spacing: 6px;
-            LineEdit {
+            TextField {
                 horizontal-stretch: 1;
                 placeholder-text: "Search titles and lyrics";
                 text <=> root.search-text;
