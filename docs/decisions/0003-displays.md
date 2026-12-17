@@ -29,4 +29,4 @@
 
 - On Windows and Linux, moving a display to another connector changes its label. Two identical displays are told apart only by the system's order.
 - Wayland has no red ring: apps can't place windows there.
-- `apps/output/src/macos.rs` has one `unsafe` block to re-check whenever winit is upgraded.
+- `apps/output/src/displays/macos.rs` has one `unsafe` block to re-check whenever winit is upgraded.

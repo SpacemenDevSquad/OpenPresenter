@@ -4,7 +4,7 @@
 
 ## Decision
 
-**Command keys.** Every shortcut is in one list, `apps/operator/src/commands.rs`, with a default for macOS and one for Windows and Linux. The user can change each on **Settings → Hotkeys**; one key per command. Typing and dialog keys (arrows, Esc, Return) stay fixed. A new shortcut goes in that list, never into a key handler.
+**Command keys.** Every shortcut is in one list, `apps/operator/src/commands/list.rs`, with a default for macOS and one for Windows and Linux. The user can change each on **Settings → Hotkeys**; one key per command. Typing and dialog keys (arrows, Esc, Return) stay fixed. A new shortcut goes in that list, never into a key handler.
 
 **Macro hotkeys** work while another app is in front, through `global-hotkey`. Any key may be used; a bare one warns that it is blocked in other apps. Choosing a key another macro has takes it from that one.
 

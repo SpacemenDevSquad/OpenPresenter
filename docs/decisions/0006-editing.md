@@ -38,7 +38,7 @@
 
 ## Watch out
 
-- A `FocusScope` over the text must have `focus-on-click: false`. The default took every second press, which made selecting text unreliable. `apps/operator/src/ui_tests.rs` clicks through the real UI to catch this.
+- A `FocusScope` over the text must have `focus-on-click: false`. The default took every second press, which made selecting text unreliable. `apps/operator/tests/unit/ui/` clicks through the real UI to catch this.
 - Text being composed by an input method isn't drawn until it is committed.
 - On Linux, dropped media goes to the selected slide, since the position isn't known. Dropping doesn't work at all on Wayland.
 - `unstable-winit-030` may change in a minor Slint release.

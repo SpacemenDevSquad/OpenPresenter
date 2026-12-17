@@ -56,6 +56,13 @@ cargo deny check                   # after changing dependencies
 - Changing a message bumps `PROTOCOL_VERSION`. Changing a type saved in files is a new format version, because `postcard` stores no field names.
 - From 1.0 on, whatever a released version saved must keep opening. Pre-release data is never converted.
 
+## Layout (ADR-0021)
+
+- No source, test or `.slint` file is longer than 400 lines, counting comments and blank lines.
+- Files go in folders by what they do: sound in `audio/`, the Macros tab in `macros/`. Split by job, never into `part2.rs`.
+- Code and tests are never in one file. Tests go in the crate's or app's `tests/unit/`, in the same folders as `src/`. The source file keeps only the hook: `#[cfg(test)] #[path = "…/tests/unit/….rs"] mod tests;`. Nothing is made public for a test.
+- Every crate and app has a `README.md` that lists its files. Adding, moving, renaming or deleting a file, or changing its job, updates that README in the same commit.
+
 ## Speed
 
 It must run well on a ten-year-old laptop. Breaking one of these budgets is a bug:
@@ -95,8 +102,8 @@ It must run well on a ten-year-old laptop. Breaking one of these budgets is a bu
 ## Tests
 
 - New behavior gets tests. A bug gets a test that fails before the fix.
-- Unit tests sit beside the code. `slide-render` has PNG snapshots (`insta`): look at them before accepting new ones.
-- Clicks and drags in the UI are tested without a window in `apps/operator/src/ui_tests.rs`.
+- Tests are in `tests/`, apart from the code (see Layout). `slide-render` has PNG snapshots (`insta`): look at them before accepting new ones.
+- Clicks and drags in the UI are tested without a window in `apps/operator/tests/unit/ui/`.
 - Tests that need real files or devices run only when their `OPENPRESENTER_…` variable is set.
 - Say exactly what was checked and on which system. Never claim something works without running it.
 
