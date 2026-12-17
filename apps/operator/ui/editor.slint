@@ -16,7 +16,8 @@
 // window pixels (ADR-0006).
 
 import { Commands } from "commands.slint";
-import { ScrollView, LineEdit, ComboBox, CheckBox, ListView, Slider } from "std-widgets.slint";
+import { DropDown, DropDownArrow, DropDownCard } from "controls.slint";
+import { ScrollView, LineEdit, CheckBox, ListView, Slider } from "std-widgets.slint";
 import { Theme, ThemeButton, ToggleButton, IconButton, SectionTitle, Segments, ResizeHandle, Sizes, Panel } from "theme.slint";
 import { ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { ColorField } from "color.slint";
@@ -862,18 +863,7 @@ component WeightPicker inherits Rectangle {
             overflow: elide;
             horizontal-stretch: 1;
         }
-        Rectangle {
-            width: 12px;
-            horizontal-stretch: 0;
-            Path {
-                width: 12px;
-                height: 7px;
-                commands: "M 1 1 L 6 6 L 11 1";
-                stroke: Theme.muted-text;
-                stroke-width: 1.5px;
-                fill: transparent;
-            }
-        }
+        DropDownArrow { }
     }
     touch := TouchArea {
         mouse-cursor: pointer;
@@ -884,14 +874,7 @@ component WeightPicker inherits Rectangle {
         y: parent.height + 4px;
         width: root.width;
         close-policy: close-on-click-outside;
-        Rectangle {
-            background: Theme.popup;
-            border-radius: 8px;
-            border-width: 1px;
-            border-color: Theme.line;
-            drop-shadow-blur: 12px;
-            drop-shadow-color: #00000080;
-        }
+        DropDownCard { }
         VerticalLayout {
             padding: 6px;
             for name[index] in root.names: Rectangle {
@@ -941,19 +924,7 @@ component FontPicker inherits Rectangle {
             overflow: elide;
             horizontal-stretch: 1;
         }
-        // A chevron like the other dropdowns'.
-        Rectangle {
-            width: 12px;
-            horizontal-stretch: 0;
-            Path {
-                width: 12px;
-                height: 7px;
-                commands: "M 1 1 L 6 6 L 11 1";
-                stroke: Theme.muted-text;
-                stroke-width: 1.5px;
-                fill: transparent;
-            }
-        }
+        DropDownArrow { }
     }
     touch := TouchArea {
         mouse-cursor: pointer;
@@ -965,14 +936,7 @@ component FontPicker inherits Rectangle {
         width: Math.max(root.width, 240px);
         height: 320px;
         close-policy: close-on-click-outside;
-        Rectangle {
-            background: Theme.popup;
-            border-radius: 8px;
-            border-width: 1px;
-            border-color: Theme.line;
-            drop-shadow-blur: 12px;
-            drop-shadow-color: #00000080;
-        }
+        DropDownCard { }
         VerticalLayout {
             padding: 8px;
             spacing: 6px;
@@ -1988,7 +1952,7 @@ export component SlideEditor inherits Rectangle {
                         }
                         FieldRow {
                             label: "Aspect ratio";
-                            ComboBox {
+                            DropDown {
                                 model: ["16:9", "16:10", "4:3"];
                                 current-index <=> Editor.slide-size-index;
                                 enabled: Editor.current-slide >= 0;
@@ -2093,7 +2057,7 @@ export component SlideEditor inherits Rectangle {
                                 }
                                 FieldRow {
                                     label: "Aspect ratio";
-                                    ComboBox {
+                                    DropDown {
                                         model: ["16:9", "16:10", "4:3"];
                                         current-index <=> Editor.design-size-index;
                                         selected => { Editor.set-design-size(self.current-index); }
@@ -2437,7 +2401,7 @@ export component SlideEditor inherits Rectangle {
                                 title: "CONFIG";
                                 if Editor.live-shown: FieldRow {
                                     label: "Input";
-                                    ComboBox {
+                                    DropDown {
                                         model: ["None", "Video", "Audio", "Display Capture"];
                                         current-index <=> Editor.live-kind;
                                         selected => { Editor.set-live-kind(self.current-index); }
@@ -2445,7 +2409,7 @@ export component SlideEditor inherits Rectangle {
                                 }
                                 if Editor.text-source-shown: FieldRow {
                                     label: "Content";
-                                    ComboBox {
+                                    DropDown {
                                         model: ["Standard text", "Current slide", "Previous slide", "Next slide"];
                                         current-index <=> Editor.text-source;
                                         selected => { Editor.set-text-source(self.current-index); }
@@ -2689,7 +2653,7 @@ export component SlideEditor inherits Rectangle {
                                 title: "CONFIG";
                                 FieldRow {
                                     label: "Input";
-                                    ComboBox {
+                                    DropDown {
                                         model: ["None", "Video", "Audio", "Display Capture"];
                                         current-index <=> Editor.live-kind;
                                         selected => { Editor.set-live-kind(self.current-index); }
@@ -2703,7 +2667,7 @@ export component SlideEditor inherits Rectangle {
                                 title: "VIDEO";
                                 FieldRow {
                                     label: "Source";
-                                    ComboBox {
+                                    DropDown {
                                         model: Editor.live-source-names;
                                         current-index <=> Editor.live-source-index;
                                         selected => { Editor.set-live-source(self.current-index); }
@@ -2757,7 +2721,7 @@ export component SlideEditor inherits Rectangle {
                                 title: "AUDIO";
                                 FieldRow {
                                     label: "Source";
-                                    ComboBox {
+                                    DropDown {
                                         model: Editor.live-source-names;
                                         current-index <=> Editor.live-source-index;
                                         selected => { Editor.set-live-source(self.current-index); }
@@ -2814,7 +2778,7 @@ export component SlideEditor inherits Rectangle {
                                 title: "DISPLAY CAPTURE";
                                 FieldRow {
                                     label: "Display";
-                                    ComboBox {
+                                    DropDown {
                                         model: Editor.live-source-names;
                                         current-index <=> Editor.live-source-index;
                                         selected => { Editor.set-live-source(self.current-index); }
@@ -2993,7 +2957,7 @@ export component SlideEditor inherits Rectangle {
                                 }
                                 FieldRow {
                                     label: "Style";
-                                    ComboBox {
+                                    DropDown {
                                         model: ["Solid", "Dashed", "Dotted"];
                                         current-index <=> Editor.stroke-style-index;
                                         selected => { Editor.set-stroke-style(self.current-index); }

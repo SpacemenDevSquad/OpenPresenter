@@ -374,3 +374,36 @@ fn renaming_types_over_the_name_in_its_place() {
         [(0, "Hi".to_string()), (1, "N".to_string())]
     );
 }
+
+#[test]
+fn a_drop_down_opens_and_chooses() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().expect("the UI loads");
+    ui.window().set_size(LogicalSize::new(1400.0, 900.0));
+    ui.set_library_open(true);
+    ui.set_sidebar_tab(0);
+    ui.set_library_filters(Rc::new(VecModel::from(vec!["All".into(), "Hymns".into()])).into());
+    ui.show().expect("shows");
+    let find = || {
+        i_slint_backend_testing::ElementHandle::find_by_element_type_name(&ui, "DropDown")
+            .next()
+            .expect("the category filter")
+    };
+    let (corner, size) = (find().absolute_position(), find().size());
+    let click = |y: f32| {
+        let position = LogicalPosition::new(corner.x + 40.0, corner.y + y);
+        let button = PointerEventButton::Left;
+        for event in [
+            WindowEvent::PointerMoved { position },
+            WindowEvent::PointerPressed { position, button },
+            WindowEvent::PointerReleased { position, button },
+        ] {
+            ui.window().dispatch_event(event);
+            i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(30));
+        }
+    };
+    click(size.height / 2.0);
+    // The second row of the list under it.
+    click(size.height + 4.0 + 6.0 + 28.0 + 14.0);
+    assert_eq!(ui.get_library_filter_index(), 1);
+}

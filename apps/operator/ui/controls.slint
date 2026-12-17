@@ -1,0 +1,157 @@
+// A drop-down in the window's own look; Slint's comes with colors and
+// corners that can't be changed.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+
+// The arrow at the right of everything that drops down.
+export component DropDownArrow inherits Rectangle {
+    width: 12px;
+    horizontal-stretch: 0;
+    Path {
+        width: 12px;
+        height: 7px;
+        commands: "M 1 1 L 6 6 L 11 1";
+        stroke: Theme.muted-text;
+        stroke-width: 1.5px;
+        fill: transparent;
+    }
+}
+
+// What drops down: a solid card with round corners.
+export component DropDownCard inherits Rectangle {
+    background: Theme.popup;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.line;
+    drop-shadow-blur: 12px;
+    drop-shadow-color: #00000080;
+}
+
+// A button that shows the chosen one of `model` and opens the list. The
+// arrow keys change the choice, as in Slint's ComboBox.
+export component DropDown inherits Rectangle {
+    in property <[string]> model;
+    in-out property <int> current-index;
+    in property <bool> enabled: true;
+    // Another was chosen: its text.
+    callback selected(string);
+
+    property <length> row-height: 28px;
+    property <int> rows: Math.min(8, root.model.length);
+
+    function choose(index: int) {
+        if (root.enabled && index >= 0 && index < root.model.length) {
+            root.current-index = index;
+            root.selected(root.model[index]);
+        }
+    }
+    function key(event: KeyEvent) -> EventResult {
+        if (event.text == Key.UpArrow) {
+            root.choose(root.current-index - 1);
+            return accept;
+        }
+        if (event.text == Key.DownArrow) {
+            root.choose(root.current-index + 1);
+            return accept;
+        }
+        return reject;
+    }
+
+    height: 32px;
+    min-width: 100px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: focus.has-focus ? Theme.accent : Theme.line;
+    background: !root.enabled ? Theme.control.with-alpha(0.05)
+        : touch.has-hover ? Theme.hover : Theme.control;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    accessible-role: combobox;
+    accessible-enabled: root.enabled;
+    accessible-value: root.model[root.current-index];
+    accessible-expandable: true;
+    accessible-expanded: popup.is-open;
+    accessible-action-expand => { popup.show(); }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.model[root.current-index];
+            color: root.enabled ? Theme.text : Theme.muted-text.with-alpha(0.5);
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        DropDownArrow { }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.Return) {
+                popup.show();
+                return accept;
+            }
+            return root.key(event);
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            clicked => {
+                focus.focus();
+                popup.show();
+            }
+        }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.width;
+        height: root.rows * root.row-height + 12px;
+        close-policy: close-on-click-outside;
+        forward-focus: list-focus;
+        list-focus := FocusScope {
+            key-pressed(event) => {
+                if (event.text == Key.Return || event.text == Key.Escape) {
+                    popup.close();
+                    return accept;
+                }
+                return root.key(event);
+            }
+            DropDownCard { }
+            ScrollView {
+                x: 6px;
+                y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                // The chosen one in view.
+                content-y: -Math.max(0, root.current-index - root.rows + 1) * root.row-height;
+                VerticalLayout {
+                    alignment: start;
+                    for name[index] in root.model: Rectangle {
+                        height: root.row-height;
+                        border-radius: 4px;
+                        background: index == root.current-index ? Theme.selected
+                            : row-touch.has-hover ? Theme.hover : transparent;
+                        animate background { duration: Theme.fade; easing: ease-out; }
+                        Text {
+                            x: 8px;
+                            width: parent.width - 16px;
+                            text: name;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        row-touch := TouchArea {
+                            clicked => {
+                                root.choose(index);
+                                popup.close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

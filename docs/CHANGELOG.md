@@ -16,6 +16,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **A + on the Library tab** makes a new, empty deck.
 - **A slider for the size of the slides** in the lower right corner of Show. They keep that size when the sidebars are resized.
 - **Reflow:** a Delete Slide Break button, and a slider for the size of its text.
+- Drop-downs look like the buttons.
 - **`SHA256SUMS.txt`** with each release, to check a download.
 
 ### Changed

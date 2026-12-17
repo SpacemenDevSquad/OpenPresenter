@@ -12,7 +12,8 @@
 //             anything looks (ADR-0006).
 
 import { Commands } from "commands.slint";
-import { LineEdit, ComboBox, ListView, Slider } from "std-widgets.slint";
+import { DropDown } from "controls.slint";
+import { LineEdit, ListView, Slider } from "std-widgets.slint";
 import { Theme, Panel, IconButton, Segments, Sizes, ThemeButton } from "theme.slint";
 
 export struct LibraryRow {
@@ -360,7 +361,7 @@ export component LibrarySidebar inherits Panel {
                 }
             }
         }
-        ComboBox {
+        DropDown {
             model: root.filters;
             current-index <=> root.filter-index;
             selected => { root.filter-changed(self.current-index); }

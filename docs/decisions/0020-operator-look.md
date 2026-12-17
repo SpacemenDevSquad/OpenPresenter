@@ -18,6 +18,8 @@
 
 **Slides in the Show grid are the size a slider says** (110 to 320 points wide, in the grid's lower right corner), whatever the sidebars' widths; only how many fit in a row changes. They stop at 320 because the grid's pictures are 320 pixels wide, and larger ones would take much more memory.
 
+**Drop-downs are our own** (`controls.slint`), because the colors and corners of Slint's can't be changed.
+
 **The playlist has a heading:** the opened file's name, large, with its number of items and slides below.
 
 **Slides keep their own look.** `SlideCard` is what operators read at a glance during a service, so the redesign left it alone.

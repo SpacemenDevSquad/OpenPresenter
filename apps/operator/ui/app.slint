@@ -15,10 +15,11 @@
 //
 // All state lives in Rust; these files only lay it out and report clicks.
 
-import { ScrollView, Palette, LineEdit, CheckBox, ComboBox, Slider } from "std-widgets.slint";
+import { ScrollView, Palette, LineEdit, CheckBox, Slider } from "std-widgets.slint";
 import { Theme, Backdrop, ThemeButton, IconButton, NavButton, LineIcon, Segments, ChevronButton, ResizeHandle, Sizes, SidebarEntry, Panel, Dialog, DialogTitle, DialogText } from "theme.slint";
 import { LibrarySidebar, LibraryRow, PlaylistRow, ReflowRow } from "library.slint";
 import { ColorField } from "color.slint";
+import { DropDown } from "controls.slint";
 import { LabelField, NumberField } from "fields.slint";
 import { SlideData, ItemData, SlideCard, SlideMenu, DividerBar } from "slides.slint";
 import { SlideEditor, Editor, EditorElement, SelectionRect, DesignData, GuideLine, KindRow } from "editor.slint";
@@ -1630,7 +1631,7 @@ export component AppWindow inherits Window {
                                     alignment: center;
                                     HorizontalLayout {
                                         spacing: 8px;
-                                        ComboBox {
+                                        DropDown {
                                             width: 170px;
                                             model: root.screen-names;
                                             current-index: display.screen;
@@ -1810,7 +1811,7 @@ export component AppWindow inherits Window {
                                         vertical-alignment: center;
                                         width: 120px;
                                     }
-                                    ComboBox {
+                                    DropDown {
                                         width: 160px;
                                         model: ["16:9", "16:10", "4:3"];
                                         current-index <=> root.deck-default-size-index;
@@ -1889,7 +1890,7 @@ export component AppWindow inherits Window {
                                         vertical-alignment: center;
                                         width: 120px;
                                     }
-                                    ComboBox {
+                                    DropDown {
                                         width: 180px;
                                         model: root.powerpoint-engines;
                                         current-index <=> root.powerpoint-engine;
@@ -1922,7 +1923,7 @@ export component AppWindow inherits Window {
                                         color: Theme.text;
                                         vertical-alignment: center;
                                     }
-                                    ComboBox {
+                                    DropDown {
                                         width: 120px;
                                         model: ["Grid", "List"];
                                         current-index: QuickMenu.macros-grid ? 0 : 1;
@@ -1941,7 +1942,7 @@ export component AppWindow inherits Window {
                                         color: Theme.text;
                                         vertical-alignment: center;
                                     }
-                                    ComboBox {
+                                    DropDown {
                                         width: 120px;
                                         model: ["Grid", "List"];
                                         current-index: QuickMenu.props-grid ? 0 : 1;
@@ -1960,7 +1961,7 @@ export component AppWindow inherits Window {
                                         color: Theme.text;
                                         vertical-alignment: center;
                                     }
-                                    ComboBox {
+                                    DropDown {
                                         width: 120px;
                                         model: ["Grid", "List"];
                                         current-index: QuickMenu.timers-grid ? 0 : 1;
@@ -2001,7 +2002,7 @@ export component AppWindow inherits Window {
                                 }
                                 if root.video-max-on: HorizontalLayout {
                                     alignment: start;
-                                    ComboBox {
+                                    DropDown {
                                         min-width: 160px;
                                         enabled: root.video-conversion;
                                         // In the order of media::MaxResolution::CHOICES.
@@ -2054,7 +2055,7 @@ export component AppWindow inherits Window {
                                 }
                                 HorizontalLayout {
                                     alignment: start;
-                                    ComboBox {
+                                    DropDown {
                                         min-width: 280px;
                                         model: root.audio-output-names;
                                         current-index <=> root.audio-output-index;
@@ -2099,7 +2100,7 @@ export component AppWindow inherits Window {
                                 }
                                 HorizontalLayout {
                                     alignment: start;
-                                    ComboBox {
+                                    DropDown {
                                         min-width: 280px;
                                         model: root.audio-monitor-names;
                                         current-index <=> root.audio-monitor-index;
@@ -2448,7 +2449,7 @@ export component AppWindow inherits Window {
                 font-weight: 600;
                 wrap: word-wrap;
             }
-            ComboBox {
+            DropDown {
                 model: root.theme-names;
                 current-index <=> root.theme-choice;
                 selected => { root.theme-choice-changed(self.current-index); }
