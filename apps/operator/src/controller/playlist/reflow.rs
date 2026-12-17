@@ -318,14 +318,12 @@ fn rows_for(items: &[Item]) -> Vec<ReflowRow> {
             element: -1,
             ..ReflowRow::default()
         });
-        // A section's color runs down its slides until the next label.
-        let mut section: Option<slint::Color> = None;
         for (place, slide) in item.slides.iter().enumerate() {
-            if let Some(label) = &slide.label {
-                section = Some(crate::controller::editor::colors::to_slint_color(
-                    label.color,
-                ));
-            }
+            // Every slide of a section has its label (ADR-0005).
+            let section = slide
+                .label
+                .as_ref()
+                .map(|label| crate::controller::editor::colors::to_slint_color(label.color));
             let label: SharedString = slide
                 .label
                 .as_ref()
