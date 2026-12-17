@@ -1,9 +1,9 @@
 //! Which displays show the output, and trying a new one.
 
-use crate::DisplayData;
 use crate::controller::Controller;
 use crate::controller::window::show_error;
 use crate::ui;
+use crate::ui::DisplayData;
 use protocol::{Command, DisplayInfo};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -192,7 +192,7 @@ impl Controller {
                 self.trial_timer.start(
                     slint::TimerMode::Repeated,
                     std::time::Duration::from_millis(250),
-                    || crate::with_controller(|controller| controller.tick_trial()),
+                    || crate::controller::with_controller(|controller| controller.tick_trial()),
                 );
             }
             Some(_) => {}

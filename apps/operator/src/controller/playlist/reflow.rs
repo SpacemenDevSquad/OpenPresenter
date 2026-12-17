@@ -100,7 +100,7 @@ impl Controller {
         self.reflow
             .timer
             .start(slint::TimerMode::SingleShot, APPLY_AFTER, || {
-                crate::with_controller(|controller| controller.reflow_apply());
+                crate::controller::with_controller(|controller| controller.reflow_apply());
             });
     }
 

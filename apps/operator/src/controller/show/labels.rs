@@ -7,11 +7,11 @@
 //! selection), or in the field at the top of the editor's Slide tab, which
 //! changes only the slide being edited.
 
-use crate::Editor;
 use crate::controller::Controller;
 use crate::controller::editor::colors::to_slint_color;
 use crate::controller::show::slides::changes::locate_slide;
 use crate::ui;
+use crate::ui::Editor;
 use model::{Color, Slide, SlideLabel};
 use slint::ComponentHandle;
 

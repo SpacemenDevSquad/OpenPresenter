@@ -1,7 +1,7 @@
 //! What the Overlays tab remembers.
 
-use crate::DesignData;
 use crate::controller::history::History;
+use crate::ui::DesignData;
 use database::{DesignId, DesignKind};
 use model::Design;
 use slint::VecModel;

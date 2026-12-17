@@ -1,9 +1,9 @@
 //! What the output engine reports, and what it is told when it connects.
 
-use crate::ConnectionState;
 use crate::connection::LinkEvent;
 use crate::controller::Controller;
 use crate::ui;
+use crate::ui::ConnectionState;
 use protocol::{Command, Event, OutputState};
 use slint::ComponentHandle;
 

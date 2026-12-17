@@ -139,7 +139,9 @@ impl Controller {
             .spawn(|| {
                 let devices = media::audio_devices();
                 let _ = slint::invoke_from_event_loop(move || {
-                    crate::with_controller(|controller| controller.fill_audio_lists(&devices));
+                    crate::controller::with_controller(|controller| {
+                        controller.fill_audio_lists(&devices)
+                    });
                 });
             });
         if let Err(error) = spawned {

@@ -1,8 +1,8 @@
 //! The size of text, and Autosize.
 
-use crate::Editor;
 use crate::controller::Controller;
 use crate::controller::editor::resizing::SizeTarget;
+use crate::ui::Editor;
 use model::Element;
 use slint::ComponentHandle;
 

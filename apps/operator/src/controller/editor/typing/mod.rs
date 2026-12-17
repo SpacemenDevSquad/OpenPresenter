@@ -15,7 +15,7 @@ pub(crate) mod words;
 use super::super::Controller;
 use crate::controller::editor::typing::presses::{MULTI_CLICK_POINTS, Press, slide_distance};
 use crate::controller::editor::typing::words::{char_floor, dragged_selection, line_at, word_at};
-use crate::{Editor, SelectionRect};
+use crate::ui::{Editor, SelectionRect};
 use model::{Element, TextBox};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::ops::Range;

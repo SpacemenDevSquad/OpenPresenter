@@ -1,9 +1,9 @@
 //! The list of elements, and their order on the slide.
 
-use crate::EditorElement;
 use crate::controller::Controller;
 use crate::controller::editor::colors::to_slint_color;
 use crate::controller::editor::text_style::{alignment_index, vertical_alignment_index};
+use crate::ui::EditorElement;
 use model::Element;
 use slint::Model;
 

@@ -106,7 +106,7 @@ impl Controller {
                     let percent = (done * 100.0) as i32;
                     if percent != shown.replace(percent) {
                         let _ = slint::invoke_from_event_loop(move || {
-                            crate::with_controller(|controller| {
+                            crate::controller::with_controller(|controller| {
                                 controller.conversion_progress(percent as f32 / 100.0);
                             });
                         });
@@ -115,7 +115,7 @@ impl Controller {
                 let result =
                     media::convert_video(&video, &folder, max, progress).map_err(|failed| *failed);
                 let _ = slint::invoke_from_event_loop(move || {
-                    crate::with_controller(|controller| {
+                    crate::controller::with_controller(|controller| {
                         controller.conversion_finished(video.file, result);
                     });
                 });

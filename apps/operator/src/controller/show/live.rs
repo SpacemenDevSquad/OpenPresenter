@@ -1,9 +1,9 @@
 //! Going to slides, and telling the output engine about changes.
 
-use crate::SlideData;
 use crate::controller::Controller;
 use crate::controller::show::slides;
 use crate::ui;
+use crate::ui::SlideData;
 use protocol::Command;
 use slint::ComponentHandle;
 use slint::VecModel;

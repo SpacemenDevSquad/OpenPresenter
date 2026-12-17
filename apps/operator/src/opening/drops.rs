@@ -49,11 +49,11 @@ thread_local! {
     /// Where the mouse was last time (only a move is passed on).
     static LAST_HOVER: RefCell<Option<slint::LogicalPosition>> = const { RefCell::new(None) };
     /// The operator window, for the hover highlight.
-    static UI: RefCell<Option<slint::Weak<crate::AppWindow>>> = const { RefCell::new(None) };
+    static UI: RefCell<Option<slint::Weak<crate::ui::AppWindow>>> = const { RefCell::new(None) };
 }
 
 /// Starts watching `window` for dropped files.
-pub fn watch(ui: &crate::AppWindow) {
+pub fn watch(ui: &crate::ui::AppWindow) {
     use slint::ComponentHandle;
     UI.with(|stored| *stored.borrow_mut() = Some(ui.as_weak()));
     // Slint keeps one winit hook per window: key events go to the
@@ -148,7 +148,7 @@ fn deliver() {
         return;
     }
     let position = POSITION.with(|stored| *stored.borrow());
-    let delivered = crate::try_with_controller(|controller| {
+    let delivered = crate::controller::try_with_controller(|controller| {
         controller.files_dropped(paths.clone(), position);
     });
     if !delivered {

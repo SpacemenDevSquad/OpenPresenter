@@ -1,7 +1,7 @@
 //! Choosing a font and its weight.
 
-use crate::Editor;
 use crate::controller::Controller;
+use crate::ui::Editor;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 impl Controller {

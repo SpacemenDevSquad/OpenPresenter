@@ -1,9 +1,9 @@
 //! Moving elements, with guides to snap to.
 
-use crate::Editor;
 use crate::controller::Controller;
 use crate::controller::editor::resizing::snapped_frame;
 use crate::controller::editor::snapping;
+use crate::ui::Editor;
 use slint::ComponentHandle;
 
 impl Controller {

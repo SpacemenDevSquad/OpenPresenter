@@ -22,7 +22,7 @@ pub fn arrived(paths: Vec<PathBuf>) {
 /// Hands the waiting files to the controller, if it exists yet; otherwise
 /// they wait for the call after it is made.
 pub fn deliver() {
-    crate::with_controller(|controller| {
+    crate::controller::with_controller(|controller| {
         let paths = WAITING
             .lock()
             .map(|mut waiting| std::mem::take(&mut *waiting))

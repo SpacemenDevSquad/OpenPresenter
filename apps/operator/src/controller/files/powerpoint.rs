@@ -82,7 +82,7 @@ impl Controller {
                 }
                 let cancelled = cancel.load(Ordering::Relaxed);
                 let _ = ui.upgrade_in_event_loop(move |_| {
-                    crate::with_controller(|controller| {
+                    crate::controller::with_controller(|controller| {
                         controller.powerpoint_read(decks, images, problems, cancelled);
                     });
                 });

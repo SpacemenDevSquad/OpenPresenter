@@ -1,8 +1,8 @@
 //! Outlines and rounded corners.
 
-use crate::Editor;
 use crate::controller::Controller;
 use crate::controller::editor::deck_settings::parse_count;
+use crate::ui::Editor;
 use model::{Outline, StrokeStyle};
 use slint::ComponentHandle;
 

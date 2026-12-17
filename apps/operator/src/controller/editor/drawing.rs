@@ -1,9 +1,9 @@
 //! Drawing the slide being edited.
 
-use crate::Editor;
 use crate::controller::Controller;
 use crate::controller::show::grid::{THUMBNAIL_SIZE, to_slint_image};
 use crate::previews::{self, Drawn, Purpose};
+use crate::ui::Editor;
 use model::Element;
 use slint::{ComponentHandle, Model};
 

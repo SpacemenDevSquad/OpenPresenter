@@ -161,7 +161,7 @@ impl Controller {
 
     fn editor_target(&self) -> EditorTarget {
         let slides_focused = self.ui.upgrade().is_some_and(|ui| {
-            slint::ComponentHandle::global::<crate::Editor>(&ui).get_slides_focused()
+            slint::ComponentHandle::global::<crate::ui::Editor>(&ui).get_slides_focused()
         });
         let elements = self.editor_selected_elements();
         // A prop or theme is one slide: shortcuts act on its elements only.

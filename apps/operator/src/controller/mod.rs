@@ -19,6 +19,7 @@ pub(crate) mod output;
 pub(crate) mod overlays;
 pub(crate) mod playlist;
 pub(crate) mod settings;
+mod shared;
 pub(crate) mod show;
 pub(crate) mod window;
 
@@ -27,8 +28,9 @@ pub use crate::controller::editor::colors::ColorTarget;
 pub use crate::controller::editor::layers::Reorder;
 pub use crate::controller::playlist::list::SlideAction;
 pub(crate) use crate::controller::settings::updates::DELAY_AFTER_START as UPDATE_CHECK_DELAY;
+pub(crate) use crate::controller::shared::{start, stop, try_with_controller, with_controller};
 use crate::previews::Previews;
-use crate::{AppWindow, SlideData};
+use crate::ui::{AppWindow, SlideData};
 use model::{Item, LibraryDeck, Presentation};
 use protocol::{DisplayInfo, LiveState};
 use slint::{ComponentHandle, VecModel};

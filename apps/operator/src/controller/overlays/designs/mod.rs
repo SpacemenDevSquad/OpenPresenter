@@ -12,9 +12,9 @@ pub(crate) mod options;
 pub(crate) mod saving;
 pub(crate) mod state;
 
-use crate::Editor;
 use crate::controller::Controller;
 use crate::controller::overlays::designs::list::noun;
+use crate::ui::Editor;
 use database::DesignKind;
 use model::Design;
 use slint::{ComponentHandle, ModelRc};

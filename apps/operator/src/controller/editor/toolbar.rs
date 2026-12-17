@@ -1,12 +1,12 @@
 //! Filling the toolbar with what is selected.
 
-use crate::Editor;
 use crate::controller::Controller;
 use crate::controller::editor::colors::show_color;
 use crate::controller::editor::resizing::has_no_corners;
 use crate::controller::editor::text_style::{
     MULTIPLE, alignment_index, common, vertical_alignment_index,
 };
+use crate::ui::Editor;
 use model::{Element, Outline, StrokeStyle, TextBox, TextStyle};
 use slint::{ComponentHandle, ModelRc, VecModel};
 

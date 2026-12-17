@@ -3,7 +3,7 @@
 use crate::controller::Controller;
 use crate::controller::library::plural;
 use crate::ui;
-use crate::{CategoryRow, LibraryRow};
+use crate::ui::{CategoryRow, LibraryRow};
 use database::CategoryFilter;
 use slint::{ComponentHandle, ModelRc, VecModel};
 

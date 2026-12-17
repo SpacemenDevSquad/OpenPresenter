@@ -1,7 +1,7 @@
 //! Choosing elements.
 
-use crate::Editor;
 use crate::controller::Controller;
+use crate::ui::Editor;
 use model::Slide;
 use slint::ComponentHandle;
 

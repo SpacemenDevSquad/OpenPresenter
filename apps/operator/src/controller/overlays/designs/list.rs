@@ -2,7 +2,7 @@
 
 use crate::controller::Controller;
 use crate::controller::overlays::designs::state::SECTIONS;
-use crate::{DesignData, Editor};
+use crate::ui::{DesignData, Editor};
 use database::{DesignId, DesignKind};
 use model::Design;
 use slint::ComponentHandle;

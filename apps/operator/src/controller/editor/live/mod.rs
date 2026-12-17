@@ -14,11 +14,11 @@ pub(crate) mod inputs;
 pub(crate) mod wave;
 
 use super::super::Controller;
-use crate::Editor;
 use crate::controller::editor::live::inputs::{
     LiveChoices, LiveInputs, choice, choices, list_inputs,
 };
 use crate::controller::editor::live::wave::{WAVE_HEIGHT, wave_path};
+use crate::ui::Editor;
 use model::{Element, InputDevice, LiveInputBox, LiveKind};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::rc::Rc;
@@ -160,7 +160,9 @@ impl Controller {
         };
         let started = media::LivePreview::start(source.clone(), move |event| {
             let _ = slint::invoke_from_event_loop(move || {
-                crate::with_controller(|controller| controller.live_preview_event(serial, event));
+                crate::controller::with_controller(|controller| {
+                    controller.live_preview_event(serial, event)
+                });
             });
         });
         match started {

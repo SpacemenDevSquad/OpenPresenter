@@ -59,7 +59,7 @@ impl Controller {
             || {
                 // Not while the controller is busy (a dialog is open): the
                 // next tick tries again.
-                crate::try_with_controller(|controller| controller.autosave());
+                crate::controller::try_with_controller(|controller| controller.autosave());
             },
         );
     }
@@ -136,7 +136,7 @@ impl Controller {
                 let result = presentation_file::save(&path, &presentation, &images, &sounds)
                     .map_err(|error| error.to_string());
                 let _ = slint::invoke_from_event_loop(move || {
-                    crate::with_controller(|controller| {
+                    crate::controller::with_controller(|controller| {
                         controller.autosaved(path, presentation, result);
                     });
                 });

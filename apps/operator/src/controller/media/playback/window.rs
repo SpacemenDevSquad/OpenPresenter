@@ -199,7 +199,7 @@ impl Controller {
 /// busy when the window reports (for example while it hides the window), so
 /// reports then are dropped.
 pub(crate) fn connect(window: &PlaybackWindow) {
-    use crate::try_with_controller as with;
+    use crate::controller::try_with_controller as with;
     window.on_play_pause(|| {
         with(|c| c.playback_play_pause());
     });
@@ -259,7 +259,7 @@ pub(crate) fn connect(window: &PlaybackWindow) {
 /// Closes the window once the event loop is free again.
 fn close_soon(apply: bool) {
     slint::Timer::single_shot(std::time::Duration::ZERO, move || {
-        crate::with_controller(|c| c.playback_close(apply));
+        crate::controller::with_controller(|c| c.playback_close(apply));
     });
 }
 
@@ -282,18 +282,18 @@ fn reporter(serial: u64) -> impl Fn(PreviewEvent) + Send + Sync + 'static {
                 pending.store(false, Ordering::Release);
                 let frame = latest.lock().ok().and_then(|mut latest| latest.take());
                 if let Some(frame) = frame {
-                    crate::try_with_controller(|c| c.playback_frame(serial, frame));
+                    crate::controller::try_with_controller(|c| c.playback_frame(serial, frame));
                 }
             });
         }
         PreviewEvent::Ended => {
             let _ = slint::invoke_from_event_loop(move || {
-                crate::with_controller(|c| c.playback_stopped(serial, None));
+                crate::controller::with_controller(|c| c.playback_stopped(serial, None));
             });
         }
         PreviewEvent::Failed(reason) => {
             let _ = slint::invoke_from_event_loop(move || {
-                crate::with_controller(|c| c.playback_stopped(serial, Some(reason)));
+                crate::controller::with_controller(|c| c.playback_stopped(serial, Some(reason)));
             });
         }
     }

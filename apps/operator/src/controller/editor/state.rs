@@ -1,8 +1,8 @@
 //! What the editor remembers.
 
-use crate::EditorElement;
 use crate::controller::editor::resizing::SizeTarget;
 use crate::controller::editor::{dragging, live, typing};
+use crate::ui::EditorElement;
 use slint::VecModel;
 use std::rc::Rc;
 

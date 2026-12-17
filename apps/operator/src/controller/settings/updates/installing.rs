@@ -47,13 +47,17 @@ impl Controller {
                         shown = percent;
                         let version = shown_version.clone();
                         let _ = slint::invoke_from_event_loop(move || {
-                            crate::with_controller(|c| c.update_progress(&version, percent, now));
+                            crate::controller::with_controller(|c| {
+                                c.update_progress(&version, percent, now)
+                            });
                         });
                     }
                 })
                 .and_then(|path| ::updates::install::prepare(&path));
                 let _ = slint::invoke_from_event_loop(move || {
-                    crate::with_controller(|c| c.update_prepared(result, version, notes, now));
+                    crate::controller::with_controller(|c| {
+                        c.update_prepared(result, version, notes, now)
+                    });
                 });
             });
         if let Err(error) = spawned {
@@ -157,21 +161,21 @@ impl Controller {
         let previous = self
             .database()
             .and_then(|database| database.setting(LAST_VERSION_SETTING).ok().flatten());
-        self.save_setting(LAST_VERSION_SETTING, crate::VERSION);
+        self.save_setting(LAST_VERSION_SETTING, crate::cli::VERSION);
         let Some(previous) = previous else {
             return;
         };
-        if !::updates::is_newer(crate::VERSION, &previous) {
+        if !::updates::is_newer(crate::cli::VERSION, &previous) {
             return;
         }
-        tracing::info!(from = %previous, to = %crate::VERSION, "OpenPresenter was updated");
+        tracing::info!(from = %previous, to = %crate::cli::VERSION, "OpenPresenter was updated");
         if let Some(folder) = ::updates::download_folder() {
             let _ = std::fs::remove_dir_all(folder);
         }
         let installing = self
             .database()
             .and_then(|database| database.setting(INSTALLING_VERSION_SETTING).ok().flatten());
-        let notes = if installing.as_deref() == Some(crate::VERSION) {
+        let notes = if installing.as_deref() == Some(crate::cli::VERSION) {
             self.database()
                 .and_then(|database| database.setting(INSTALLING_NOTES_SETTING).ok().flatten())
                 .unwrap_or_default()
@@ -181,7 +185,7 @@ impl Controller {
         self.show_update_dialog(
             DIALOG_UPDATED,
             "OpenPresenter Updated",
-            &format!("OpenPresenter has been updated to {}.", crate::VERSION),
+            &format!("OpenPresenter has been updated to {}.", crate::cli::VERSION),
             &notes,
         );
     }

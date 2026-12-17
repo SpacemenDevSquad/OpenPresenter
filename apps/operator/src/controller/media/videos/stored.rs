@@ -145,13 +145,13 @@ impl Controller {
                         .copy_video(index, &folder.join(&packed.media.file))
                         .map_err(|error| error.to_string());
                     let _ = slint::invoke_from_event_loop(move || {
-                        crate::with_controller(|controller| {
+                        crate::controller::with_controller(|controller| {
                             controller.library_video_unpacked(packed, result);
                         });
                     });
                 }
                 let _ = slint::invoke_from_event_loop(|| {
-                    crate::with_controller(|controller| {
+                    crate::controller::with_controller(|controller| {
                         controller.conversions.adding =
                             controller.conversions.adding.saturating_sub(1);
                         controller.wipe_converting_folder();

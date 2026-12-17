@@ -59,13 +59,13 @@ pub fn prepare() -> Result<(), slint::PlatformError> {
 }
 
 /// Leaves room for the buttons in the top bar.
-pub fn make_room(ui: &crate::AppWindow) {
+pub fn make_room(ui: &crate::ui::AppWindow) {
     ui.set_window_buttons_width(BUTTONS_WIDTH);
 }
 
 /// A window event of the operator window, before Slint gets it.
 pub fn window_event(
-    ui: &crate::AppWindow,
+    ui: &crate::ui::AppWindow,
     window: &slint::Window,
     event: &WindowEvent,
 ) -> EventResult {
@@ -77,7 +77,7 @@ pub fn window_event(
             let app_actions = ui.global::<ui::AppActions>();
             if app_actions.get_window_full_screen() != full_screen {
                 app_actions.set_window_full_screen(full_screen);
-                crate::register_window_menu_soon(0);
+                super::menu::register_window_menu_soon(0);
             }
         }
         WindowEvent::Focused(_) | WindowEvent::RedrawRequested => place_buttons(),

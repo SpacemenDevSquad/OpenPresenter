@@ -219,7 +219,7 @@ impl Controller {
         let ticker = &self.macros.timers.ticker;
         if counting && !ticker.running() {
             ticker.start(slint::TimerMode::Repeated, TICK, || {
-                crate::with_controller(Controller::tick_timers);
+                crate::controller::with_controller(Controller::tick_timers);
             });
         } else if !counting {
             ticker.stop();

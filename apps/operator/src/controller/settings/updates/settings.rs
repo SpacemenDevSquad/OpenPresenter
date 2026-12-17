@@ -25,7 +25,7 @@ impl Controller {
             update_settings.set_auto_install(self.setting_on(AUTO_INSTALL_SETTING));
             if update_settings.get_status().is_empty() {
                 update_settings
-                    .set_status(format!("This is OpenPresenter {}.", crate::VERSION).into());
+                    .set_status(format!("This is OpenPresenter {}.", crate::cli::VERSION).into());
             }
         }
     }

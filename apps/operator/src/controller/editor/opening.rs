@@ -1,7 +1,7 @@
 //! Opening the editor on a presentation, a slide or a design.
 
-use crate::Editor;
 use crate::controller::Controller;
+use crate::ui::Editor;
 use slint::{ComponentHandle, ModelRc};
 
 /// The Overlays tab's number in the window's top bar.
@@ -56,7 +56,7 @@ impl Controller {
                     );
                     let _ = slint::invoke_from_event_loop(move || {
                         crate::window::fonts::register(bundled);
-                        crate::with_controller(|controller| controller.fonts_listed(families));
+                        crate::controller::with_controller(|controller| controller.fonts_listed(families));
                     });
                 });
             if let Err(error) = spawned {

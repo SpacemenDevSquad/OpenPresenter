@@ -63,7 +63,7 @@ impl Controller {
                 .spawn(move || {
                     let result = media::import_file(&path);
                     let _ = slint::invoke_from_event_loop(move || {
-                        crate::with_controller(|controller| {
+                        crate::controller::with_controller(|controller| {
                             controller.show_picture_ready(&slide, result);
                         });
                     });

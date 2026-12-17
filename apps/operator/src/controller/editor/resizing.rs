@@ -1,10 +1,10 @@
 //! Resizing elements, by their handles or by typing a size.
 
-use crate::Editor;
 use crate::controller::Controller;
 use crate::controller::editor::state::ShapeSize;
 use crate::controller::editor::text_style::common;
 use crate::controller::editor::{dragging, snapping};
+use crate::ui::Editor;
 use model::Element;
 use slint::ComponentHandle;
 

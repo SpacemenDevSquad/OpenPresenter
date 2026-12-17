@@ -75,9 +75,11 @@ impl Controller {
         let spawned = std::thread::Builder::new()
             .name("update-check".into())
             .spawn(move || {
-                let found = ::updates::check(crate::VERSION);
+                let found = ::updates::check(crate::cli::VERSION);
                 let _ = slint::invoke_from_event_loop(move || {
-                    crate::with_controller(|controller| controller.update_checked(found, asked));
+                    crate::controller::with_controller(|controller| {
+                        controller.update_checked(found, asked)
+                    });
                 });
             });
         if let Err(error) = spawned {
@@ -95,8 +97,9 @@ impl Controller {
         update_settings.set_checking(false);
         let (version, notes, download) = match found {
             Ok(Check::UpToDate) => {
-                update_settings
-                    .set_status(format!("OpenPresenter {} is up to date.", crate::VERSION).into());
+                update_settings.set_status(
+                    format!("OpenPresenter {} is up to date.", crate::cli::VERSION).into(),
+                );
                 return;
             }
             Err(error) => {
@@ -146,13 +149,13 @@ impl Controller {
             let text = if download.is_some() {
                 format!(
                     "OpenPresenter {version} is available. You have {}.",
-                    crate::VERSION
+                    crate::cli::VERSION
                 )
             } else {
                 format!(
                     "OpenPresenter {version} is available, but not yet for this computer. You \
                      have {}.",
-                    crate::VERSION
+                    crate::cli::VERSION
                 )
             };
             self.show_update_dialog(DIALOG_FOUND, "Update Found", &text, &notes);

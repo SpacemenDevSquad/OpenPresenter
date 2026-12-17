@@ -162,7 +162,9 @@ impl Controller {
             match action {
                 Action::Wait(duration) => {
                     timer.start(slint::TimerMode::SingleShot, duration, move || {
-                        crate::with_controller(|controller| controller.continue_macro(run, stack));
+                        crate::controller::with_controller(|controller| {
+                            controller.continue_macro(run, stack)
+                        });
                     });
                     return;
                 }
@@ -332,7 +334,7 @@ impl Controller {
                 slint::TimerMode::SingleShot,
                 SHORTEST_LIGHT - lit,
                 move || {
-                    crate::with_controller(|controller| controller.stop_macro(run));
+                    crate::controller::with_controller(|controller| controller.stop_macro(run));
                 },
             );
             return;

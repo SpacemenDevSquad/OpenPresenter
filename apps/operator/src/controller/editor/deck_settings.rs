@@ -1,9 +1,9 @@
 //! The size, fade and song details of the presentation being edited.
 
-use crate::Editor;
 use crate::controller::Controller;
 use crate::controller::editor::opening::OVERLAYS_TAB;
 use crate::ui;
+use crate::ui::Editor;
 use model::SlideSize;
 use slint::ComponentHandle;
 

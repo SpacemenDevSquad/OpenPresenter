@@ -62,7 +62,9 @@ pub fn start() {
             let id = event.id();
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(macro_id) = macro_for(id) {
-                    crate::with_controller(|controller| controller.hotkey_pressed(macro_id));
+                    crate::controller::with_controller(|controller| {
+                        controller.hotkey_pressed(macro_id)
+                    });
                 }
             });
         }));
@@ -154,7 +156,9 @@ pub fn window_event(event: &WindowEvent) -> EventResult {
                 if !event.repeat {
                     // Esc alone cancels.
                     let recorded = (hotkey != HotKey::new(None, Code::Escape)).then_some(hotkey);
-                    crate::with_controller(|controller| controller.hotkey_recorded(recorded));
+                    crate::controller::with_controller(|controller| {
+                        controller.hotkey_recorded(recorded)
+                    });
                 }
                 return EventResult::PreventDefault;
             }
@@ -162,7 +166,9 @@ pub fn window_event(event: &WindowEvent) -> EventResult {
                 && !event.repeat
                 && let Some(macro_id) = macro_for(hotkey.id())
             {
-                crate::with_controller(|controller| controller.hotkey_pressed(macro_id));
+                crate::controller::with_controller(|controller| {
+                    controller.hotkey_pressed(macro_id)
+                });
                 return EventResult::PreventDefault;
             }
             EventResult::Propagate

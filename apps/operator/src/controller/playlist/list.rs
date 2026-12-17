@@ -4,9 +4,9 @@
 //!
 //! Also the divider color picker, and the slide right-click menu actions.
 
-use crate::PlaylistRow;
 use crate::controller::Controller;
 use crate::ui;
+use crate::ui::PlaylistRow;
 use model::{Color, Item, ItemKind, Slide};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 

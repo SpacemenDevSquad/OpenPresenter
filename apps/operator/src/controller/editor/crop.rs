@@ -9,8 +9,8 @@
 //! crop mode.
 
 use super::super::Controller;
-use crate::Editor;
 use crate::previews::{self, Purpose};
+use crate::ui::Editor;
 use model::Crop;
 use slint::ComponentHandle;
 

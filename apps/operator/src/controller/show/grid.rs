@@ -3,7 +3,7 @@
 use crate::controller::{Controller, editor};
 use crate::previews::{self, Drawn, Purpose};
 use crate::ui;
-use crate::{ItemData, SlideData};
+use crate::ui::{ItemData, SlideData};
 use model::SlideSize;
 use slint::{ComponentHandle, Model, ModelRc, SharedPixelBuffer, VecModel};
 use std::rc::Rc;
