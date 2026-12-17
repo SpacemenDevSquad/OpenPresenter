@@ -244,7 +244,7 @@ enum SizeTarget {
     Boxes(Vec<usize>),
 }
 
-/// The Overlays tab's number in the window's tab bar.
+/// The Overlays tab's number in the window's top bar.
 const OVERLAYS_TAB: i32 = 2;
 
 impl Default for EditorState {
