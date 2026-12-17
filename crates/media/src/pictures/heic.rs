@@ -59,3 +59,7 @@ pub(crate) fn to_png(bytes: &[u8]) -> Result<Vec<u8>, MediaError> {
 pub(crate) fn to_png(_bytes: &[u8]) -> Result<Vec<u8>, MediaError> {
     Err(MediaError::HeicUnsupported)
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/pictures/heic.rs"]
+mod tests;

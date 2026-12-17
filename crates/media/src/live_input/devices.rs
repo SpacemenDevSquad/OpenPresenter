@@ -1,7 +1,7 @@
 //! Cameras, capture cards and sound inputs (ADR-0013): the lists a Live
 //! Video element chooses from. Only the output engine opens them.
 
-use crate::audio::device_id;
+use crate::audio::devices::device_id;
 use gstreamer as gst;
 use gstreamer::prelude::*;
 use model::InputDevice;
@@ -43,18 +43,5 @@ fn inputs(class: &str) -> Vec<InputDevice> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn inputs_have_ids_and_names() {
-        // CI machines may have no cameras or microphones: then the lists
-        // are empty.
-        for device in video_inputs().into_iter().chain(sound_inputs()) {
-            assert!(
-                !device.id.is_empty() && !device.name.is_empty(),
-                "{device:?}"
-            );
-        }
-    }
-}
+#[path = "../../tests/unit/live_input/devices.rs"]
+mod tests;
