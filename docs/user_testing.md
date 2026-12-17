@@ -228,6 +228,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Release Notes opens the page | | | |
 | Ignore: no pop-up again this session; Check Now still shows it | | | |
 | Automatically install updates: installs at quit; "Updated" notice at next start | | | |
+| Include pre-releases off (the default): Check Now never offers one. On: it does | | | |
 | Settings → Updates shows the new version afterwards | | | |
 
 ## Reference hardware

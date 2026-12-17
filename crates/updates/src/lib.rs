@@ -13,6 +13,10 @@
 //! - `latest.json.minisig`: the developer's minisign signature of exactly
 //!   those bytes.
 //!
+//! Pre-releases have files of their own (`pre-release/latest.json`), asked
+//! for only when the user wants pre-releases. Without that, a pre-release is
+//! refused whatever the website answers.
+//!
 //! The signature is checked against the public key built into the app
 //! (`update-key.pub` in this crate) before anything in the file is
 //! believed, so a changed file, or one from anyone else, is refused even if
@@ -39,8 +43,7 @@ mod version;
 pub use checking::{Check, Download, Manifest, check, platform};
 pub use downloading::{download, download_folder, verify_download};
 pub use error::UpdateError;
-pub use source::{MANIFEST_URL, SIGNATURE_URL};
-pub use version::is_newer;
+pub use version::{is_newer, is_pre_release};
 
 pub mod install;
 

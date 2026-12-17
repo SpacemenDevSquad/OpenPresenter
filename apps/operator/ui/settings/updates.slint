@@ -17,6 +17,9 @@ export global UpdateSettings {
     // Updates installed on their own when OpenPresenter quits.
     in-out property <bool> auto-install;
     callback set-auto-install(bool);
+    // Pre-releases count as updates too (off until turned on).
+    in-out property <bool> pre-releases;
+    callback set-pre-releases(bool);
 }
 
 // The section.
@@ -50,6 +53,11 @@ export component UpdateOptions inherits VerticalLayout {
         text: "Updates download in the background and install when you quit OpenPresenter, never during a service.";
         color: Theme.muted-text;
         wrap: word-wrap;
+    }
+    CheckBox {
+        text: "Include pre-releases";
+        checked <=> UpdateSettings.pre-releases;
+        toggled => { UpdateSettings.set-pre-releases(self.checked); }
     }
     Text {
         text: UpdateSettings.status;

@@ -52,6 +52,7 @@ pub(super) fn connect(ui: &AppWindow) {
     let update_settings = ui.global::<ui::UpdateSettings>();
     update_settings.on_shown(|| with_controller(|c| c.show_update_settings()));
     update_settings.on_set_automatic(|on| with_controller(|c| c.set_check_updates(on)));
+    update_settings.on_set_pre_releases(|on| with_controller(|c| c.set_pre_release_updates(on)));
     update_settings.on_check_now(|| with_controller(|c| c.check_for_updates(true)));
     update_settings.on_set_auto_install(|on| with_controller(|c| c.set_auto_install_updates(on)));
 
