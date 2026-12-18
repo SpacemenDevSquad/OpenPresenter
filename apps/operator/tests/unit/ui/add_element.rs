@@ -76,6 +76,7 @@ fn click_element(ui: &AppWindow, element: &ElementHandle) {
 #[test]
 fn stored_media_is_chosen_from_a_list_or_imported() {
     use crate::ui::{MediaDialog, StoredEntry};
+    use slint::platform::WindowEvent;
     use slint::{ModelRc, VecModel};
     let ui = window(1400.0, 1100.0);
     let dialog = ui.global::<MediaDialog>();
@@ -84,39 +85,72 @@ fn stored_media_is_chosen_from_a_list_or_imported() {
     dialog.on_chosen(move |index| chosen.borrow_mut().push(format!("chose {index}")));
     let imported = heard.clone();
     dialog.on_import(move || imported.borrow_mut().push("import".into()));
+    let searched = heard.clone();
+    dialog.on_searched(move |text| searched.borrow_mut().push(format!("search {text}")));
     ui.show().expect("shows");
 
-    // Pictures: a grid.
-    dialog.set_pictures(true);
+    // Pictures and videos: tiles, three in a row, three rows showing.
+    dialog.set_tiles(true);
     dialog.set_entries(ModelRc::new(VecModel::from(vec![
         StoredEntry::default();
-        6
+        12
     ])));
     dialog.set_open(true);
     wait(20);
     let cells: Vec<_> = ElementHandle::find_by_accessible_label(&ui, "Picture").collect();
-    assert_eq!(cells.len(), 6);
-    // Four in a row: the fifth starts the second row.
-    assert!(cells[4].absolute_position().y > cells[0].absolute_position().y);
+    assert_eq!(cells.len(), 12);
+    // The fourth starts the second row.
+    assert!(cells[3].absolute_position().y > cells[0].absolute_position().y);
     assert_eq!(
-        cells[4].absolute_position().x,
+        cells[3].absolute_position().x,
         cells[0].absolute_position().x
+    );
+    assert!(cells[0].size().width >= 190.0, "tiles are large");
+    let scroller = ElementHandle::find_by_element_type_name(&ui, "ScrollView")
+        .find(|view| view.size().width > 600.0)
+        .expect("the grid scrolls");
+    let row = cells[3].absolute_position().y - cells[0].absolute_position().y;
+    let visible_rows = scroller.size().height / row;
+    assert!(
+        (visible_rows - 3.0).abs() < 0.01,
+        "{visible_rows} rows show"
     );
     click_element(&ui, &cells[5]);
 
-    // Videos and sounds: their names.
-    dialog.set_pictures(false);
+    // The search box has the keys at once.
+    for key in ["b", "e"] {
+        ui.window()
+            .dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+        ui.window()
+            .dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+    }
+    wait(20);
+
+    // Sounds: their names.
+    dialog.set_tiles(false);
     let entry = |name: &str| StoredEntry {
         name: name.into(),
         detail: "0:30".into(),
         ..StoredEntry::default()
     };
     dialog.set_entries(ModelRc::new(VecModel::from(vec![
-        entry("Welcome.mp4"),
+        entry("Welcome.mp3"),
         entry("Bells.mp3"),
     ])));
     wait(20);
     click_named(&ui, "Bells.mp3");
+
+    // Nothing matches: says so.
+    dialog.set_entries(ModelRc::new(VecModel::from(Vec::<StoredEntry>::new())));
+    wait(20);
+    assert!(
+        ElementHandle::find_by_accessible_label(&ui, "Nothing found")
+            .next()
+            .is_some()
+    );
     click_named(&ui, "Import from Files…");
-    assert_eq!(*heard.borrow(), ["chose 5", "chose 1", "import"]);
+    assert_eq!(
+        *heard.borrow(),
+        ["chose 5", "search b", "search be", "chose 1", "import"]
+    );
 }

@@ -31,6 +31,7 @@ pub(super) fn connect(ui: &AppWindow) {
 
     let media_dialog = ui.global::<ui::MediaDialog>();
     media_dialog.on_chosen(|index| with_controller(|c| c.stored_media_chosen(place(index))));
+    media_dialog.on_searched(|text| with_controller(|c| c.stored_media_searched(&text)));
     media_dialog.on_import(|| with_controller(|c| c.stored_media_import()));
     media_dialog.on_cancel(|| with_controller(|c| c.close_media_dialog()));
 

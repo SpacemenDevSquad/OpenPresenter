@@ -2,6 +2,7 @@
 
 use crate::Database;
 use crate::error::DbError;
+use crate::media::pictures::PictureInfo;
 use model::{ImageId, ImageKind, MediaId, StoredImage, StoredMedia};
 use rusqlite::{OptionalExtension, params};
 
@@ -85,6 +86,35 @@ impl Database {
             )?;
             Ok(())
         })
+    }
+
+    /// Video `id`'s poster without its bytes, if it has one (a tile in Add
+    /// Element's list).
+    pub fn media_poster_info(&self, id: &MediaId) -> Result<Option<PictureInfo>, DbError> {
+        let row = self
+            .connection
+            .query_row(
+                "SELECT images.id, images.width, images.height FROM media
+                 JOIN images ON images.id = media.poster
+                 WHERE media.id = ?1",
+                [id.as_str()],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, u32>(1)?,
+                        row.get::<_, u32>(2)?,
+                    ))
+                },
+            )
+            .optional()?;
+        Ok(row.and_then(|(poster, width, height)| {
+            Some(PictureInfo {
+                id: ImageId::from_hex(&poster)?,
+                width,
+                height,
+                name: String::new(),
+            })
+        }))
     }
 
     /// Video `id`'s poster, if it has one.

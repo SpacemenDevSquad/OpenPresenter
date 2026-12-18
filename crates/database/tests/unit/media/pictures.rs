@@ -137,7 +137,9 @@ fn a_picture_keeps_the_first_name_it_was_given_and_leaves_with_it() {
     let database = Database::open_in_memory().expect("opens");
     let sunset = picture(b"sunset");
     database.put_image(&sunset).expect("stores");
-    database.name_image(&sunset.id, "sunset.jpg").expect("names");
+    database
+        .name_image(&sunset.id, "sunset.jpg")
+        .expect("names");
     // The same picture again, from a copy with another name.
     database.put_image(&sunset).expect("stores");
     database.name_image(&sunset.id, "copy.jpg").expect("names");

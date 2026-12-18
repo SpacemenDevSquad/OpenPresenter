@@ -3,6 +3,7 @@
 
 import { ScrollView } from "std-widgets.slint";
 import { ThemeButton } from "../controls/buttons.slint";
+import { TextField } from "../controls/text_field.slint";
 import { Theme } from "../theme/theme.slint";
 import { Dialog, DialogText, DialogTitle } from "dialog.slint";
 
@@ -18,31 +19,48 @@ export struct StoredEntry {
 export global MediaDialog {
     in property <bool> open;
     in property <string> title;
-    // Pictures show as a grid of small pictures; videos and sounds as a
-    // list of names.
-    in property <bool> pictures;
+    // Pictures and videos show as a grid of tiles; sounds as a list of
+    // names.
+    in property <bool> tiles;
+    // What matches the search.
     in property <[StoredEntry]> entries;
+    in-out property <string> search-text;
+    callback searched(string);
     callback chosen(int);
     callback import();
     callback cancel();
 }
 
-component PictureCell inherits Rectangle {
+// A picture or video: its picture, and its name under it.
+component Tile inherits Rectangle {
     in property <StoredEntry> entry;
+    in property <length> picture-height;
     callback clicked();
-    border-radius: Theme.radius;
-    background: black;
-    border-width: touch.has-hover ? 2px : 1px;
-    border-color: touch.has-hover ? Theme.outline : Theme.line;
-    clip: true;
     accessible-role: button;
-    accessible-label: "Picture";
+    accessible-label: root.entry.name != "" ? root.entry.name : "Picture";
     accessible-action-default => { root.clicked(); }
-    if root.entry.has-picture: Image {
-        width: parent.width - 4px;
-        height: parent.height - 4px;
-        source: root.entry.picture;
-        image-fit: contain;
+    frame := Rectangle {
+        y: 0;
+        height: root.picture-height;
+        border-radius: Theme.radius;
+        background: black;
+        border-width: touch.has-hover ? 2px : 1px;
+        border-color: touch.has-hover ? Theme.outline : Theme.line;
+        clip: true;
+        if root.entry.has-picture: Image {
+            width: parent.width - 4px;
+            height: parent.height - 4px;
+            source: root.entry.picture;
+            image-fit: contain;
+        }
+    }
+    Text {
+        y: root.picture-height + 4px;
+        width: parent.width;
+        text: root.entry.name;
+        color: Theme.muted-text;
+        horizontal-alignment: center;
+        overflow: elide;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
 }
@@ -78,27 +96,45 @@ component MediaRow inherits Rectangle {
 }
 
 export component ChooseMedia inherits Dialog {
-    card-width: 580px;
-    property <int> columns: 4;
-    property <length> gap: 8px;
-    property <length> cell-width: (540px - 12px - (root.columns - 1) * root.gap) / root.columns;
-    property <length> cell-height: root.cell-width * 9 / 16;
+    card-width: 676px;
+    property <int> columns: 3;
+    property <length> gap: 12px;
+    property <length> cell-width: (636px - 12px - (root.columns - 1) * root.gap) / root.columns;
+    property <length> picture-height: root.cell-width * 9 / 16;
+    // With the name under the picture.
+    property <length> cell-height: root.picture-height + 24px;
+    property <length> row-height: root.cell-height + root.gap;
     property <int> rows: Math.ceil(MediaDialog.entries.length / root.columns);
+    // Three rows show, fewer when the window is too low for them.
+    property <length> list-height: Math.max(root.row-height, Math.min(3 * root.row-height, root.height - 230px));
     DialogTitle { text: MediaDialog.title; }
-    if MediaDialog.pictures: ScrollView {
-        height: Math.min(380px, root.rows * (root.cell-height + root.gap));
-        content-height: root.rows * (root.cell-height + root.gap);
-        for entry[index] in MediaDialog.entries: PictureCell {
+    search := TextField {
+        placeholder-text: "Search";
+        text <=> MediaDialog.search-text;
+        edited(text) => { MediaDialog.searched(text); }
+    }
+    if MediaDialog.entries.length == 0: Text {
+        height: root.row-height;
+        text: "Nothing found";
+        color: Theme.muted-text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if MediaDialog.tiles && MediaDialog.entries.length > 0: ScrollView {
+        height: Math.min(root.list-height, root.rows * root.row-height);
+        content-height: root.rows * root.row-height;
+        for entry[index] in MediaDialog.entries: Tile {
             x: Math.mod(index, root.columns) * (root.cell-width + root.gap);
-            y: Math.floor(index / root.columns) * (root.cell-height + root.gap);
+            y: Math.floor(index / root.columns) * root.row-height;
             width: root.cell-width;
             height: root.cell-height;
+            picture-height: root.picture-height;
             entry: entry;
             clicked => { MediaDialog.chosen(index); }
         }
     }
-    if !MediaDialog.pictures: ScrollView {
-        height: Math.min(342px, MediaDialog.entries.length * 38px);
+    if !MediaDialog.tiles && MediaDialog.entries.length > 0: ScrollView {
+        height: Math.min(root.list-height, MediaDialog.entries.length * 38px);
         VerticalLayout {
             alignment: start;
             spacing: 4px;
@@ -120,4 +156,5 @@ export component ChooseMedia inherits Dialog {
             clicked => { MediaDialog.cancel(); }
         }
     }
+    init => { search.focus(); }
 }

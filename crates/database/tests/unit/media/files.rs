@@ -38,7 +38,17 @@ fn videos_are_recorded_updated_and_purged() {
     );
     let poster = picture(b"poster");
     assert_eq!(database.image_info(&poster.id).expect("reads"), None);
+    assert_eq!(database.media_poster_info(&id).expect("reads"), None);
     database.set_media_poster(&id, &poster).expect("stores");
+    assert_eq!(
+        database.media_poster_info(&id).expect("reads"),
+        Some(crate::PictureInfo {
+            id: poster.id.clone(),
+            width: poster.width,
+            height: poster.height,
+            name: String::new(),
+        })
+    );
     assert_eq!(
         database.media_poster(&id).expect("reads"),
         Some(poster.clone())

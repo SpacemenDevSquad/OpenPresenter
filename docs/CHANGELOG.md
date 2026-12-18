@@ -14,7 +14,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Logs and crash files**, kept on your computer and never uploaded, with a notice after a crash. See Settings → Developer.
 - **Settings → Credits:** what OpenPresenter is built with.
 - **HEIC pictures (iPhone photos) on Windows and Linux**, and faster on macOS.
-- **Reuse pictures, videos and sounds:** + Add Element → Image, Video or Audio lists the ones already in OpenPresenter, or imports a new one.
+- **Reuse pictures, videos and sounds:** + Add Element → Image, Video or Audio lists the ones already in OpenPresenter, as large tiles with their names, with a search box. Or import a new one. Pictures keep the name of the file they came from.
 - **Videos use far less of the processor:** frames are turned into colors on the graphics card (about a quarter of the processor time for 1080p).
 - **Play, pause and move the live video or sound** from Show: a button and bar under the output preview, when the slide has one.
 - **A + on the Library tab** makes a new deck: import one, paste its lyrics, or start with a blank one.
