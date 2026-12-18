@@ -54,12 +54,12 @@ The core of the app: content on screens, smoothly.
 | ✅ | Gradient backgrounds: the color pop-out turns a shape's or a text box's background into a gradient, with a second color and an angle (ADR-0005) |
 | ✅ | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output, any number per slide (ADR-0011) |
 | ✅ | Playlist bundles: File → Export Playlist → OpenPresenter Bundle (.opb) takes a playlist with its pictures and videos to another computer; it opens as a new playlist (ADR-0004) |
-| 🚧 | Hardware video decoding (VideoToolbox / D3D11 / VA-API): GStreamer uses the computer's own decoder where it has one, and frames go to the GPU as YUV, converted to RGB there (ADR-0011); choosing the decoder explicitly comes later |
+| ✅ | Hardware video decoding (VideoToolbox / D3D11 / VA-API): GStreamer uses the computer's own decoder where it has one, and frames go to the GPU as YUV, converted to RGB there (ADR-0011) |
 | ✅ | Looping video backgrounds behind lyrics: Loop in the Playback window, seamless (ADR-0011) |
 | ✅ | Video as foreground content (announcement videos, countdowns): videos play on slides, with a placeholder where they can't (ADR-0011), loop and brightness, trim and skip sections in the Playback window, posters in the editor, volume |
 | ✅ | Video and sound transport during the show: when the live slide has one video or sound, a play/pause button and a bar with times under the output preview on Show (ADR-0011) |
 | ✅ | Audio from videos to a chosen output device: Settings → Audio → Audio Output, and Audio Monitoring for the Playback window (ADR-0012) |
-| ⬜ | Media bin: browse imported images and videos with thumbnails |
+| ✅ | Media bin: + Add Element → Image, Video or Audio browses what is stored, pictures and videos as tiles with their names, with a search box |
 | ✅ | Audio-only playback (walk-in music): a sound on a slide plays while it is live (ADR-0012) |
 | ✅ | Live camera / capture card input, sound input and display capture: a Live Input element on slides, props and screens (ADR-0013) |
 | ✅ | Cropping pictures, videos and live pictures, by number or by dragging (ADR-0006) |
@@ -191,6 +191,7 @@ The protocol is ready for these, but none is built yet.
 | ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Developer shows their size, opens and purges the folder, and turns on detailed logs (ADR-0016) |
 | ✅ | OpenPresenter's files (`.opp`, `.opb`, `.oplib`, `.opd`) have their own icons and open in OpenPresenter when double-clicked, on macOS and Windows, and on Linux with an AppImage integration tool; a running OpenPresenter opens them itself (ADR-0019); Windows and Linux still to be tried |
 | ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0018); Update Found offers Update Now (with a progress bar, and Cancel while downloading), Release Notes or Ignore, or updates install themselves when OpenPresenter quits; pre-releases only with Include pre-releases on; installing on Windows and Linux still to be tried |
+| ⬜ | Choose the video decoder explicitly (VideoToolbox / D3D11 / VA-API, or software) instead of GStreamer picking one |
 | ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list; the user guide and first-launch setup guide live there too. Planned in the openpresenter.org repository's `features.md` |
 
 ## 11. Design and website
