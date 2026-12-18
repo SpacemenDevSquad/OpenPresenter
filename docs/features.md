@@ -204,7 +204,7 @@ The protocol is ready for these, but none is built yet.
 | ✅ | UI themes for the operator window: Violet, Dark (grays, no haze) and Orange (ADR-0020) |
 | ✅ | Props beside Macros in the Show sidebar, as a grid with pictures or a list (Settings → Quick Menu) |
 | ⬜ | Timers beside them (it says "Coming soon"). Settings → Quick Menu already has the grid or list choice |
-| ⬜ | Redesign openpresenter.org to describe the features and help sell the app |
+| ✅ | Redesign openpresenter.org to describe the features and help sell the app |
 
 ---
 
