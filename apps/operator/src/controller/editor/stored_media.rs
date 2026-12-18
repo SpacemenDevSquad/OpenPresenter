@@ -7,6 +7,7 @@ use crate::controller::output::playback::clock;
 use crate::controller::show::grid::to_slint_image;
 use crate::previews::{Job, Purpose};
 use crate::ui::{self, StoredEntry};
+use database::PictureInfo;
 use model::{Element, ImageBox, ImageId, MediaKind, Slide, SlideSize, StoredMedia};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
@@ -19,7 +20,7 @@ const PICTURE_SIZE: (u32, u32) = (240, 135);
 pub(crate) struct StoredChoices {
     /// Add Element's number: 2 a picture, 4 a video, 5 a sound.
     kind: i32,
-    pictures: Vec<(ImageId, u32, u32)>,
+    pictures: Vec<PictureInfo>,
     media: Vec<StoredMedia>,
     /// Changes with every list, so late small pictures are dropped.
     version: u64,
@@ -57,7 +58,13 @@ impl Controller {
         choices.kind = kind;
         choices.version += 1;
         let entries: Vec<StoredEntry> = if kind == 2 {
-            pictures.iter().map(|_| StoredEntry::default()).collect()
+            pictures
+                .iter()
+                .map(|picture| StoredEntry {
+                    name: picture.name.as_str().into(),
+                    ..StoredEntry::default()
+                })
+                .collect()
         } else {
             media
                 .iter()
@@ -69,13 +76,13 @@ impl Controller {
                 .collect()
         };
         choices.model.set_vec(entries);
-        for (index, (image, width, height)) in pictures.iter().enumerate() {
+        for (index, picture) in pictures.iter().enumerate() {
             self.previews.request(picture_job(
                 choices.version,
                 index,
-                image.clone(),
-                *width,
-                *height,
+                picture.id.clone(),
+                picture.width,
+                picture.height,
             ));
         }
         choices.pictures = pictures;
@@ -121,9 +128,9 @@ impl Controller {
         self.close_media_dialog();
         let choices = &self.stored_choices;
         if choices.kind == 2 {
-            if let Some((image, width, height)) = choices.pictures.get(index).cloned() {
+            if let Some(picture) = choices.pictures.get(index).cloned() {
                 self.end_typing();
-                self.editor_put_picture(image, width, height);
+                self.editor_put_picture(picture.id, picture.width, picture.height);
             }
             return;
         }

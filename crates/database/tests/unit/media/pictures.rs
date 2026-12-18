@@ -123,8 +123,37 @@ fn stored_pictures_are_listed_newest_first_without_posters() {
     database
         .set_media_poster(&video.id, &picture(b"poster"))
         .expect("stores");
+    let listed: Vec<_> = database
+        .pictures()
+        .expect("lists")
+        .into_iter()
+        .map(|picture| picture.id)
+        .collect();
+    assert_eq!(listed, [newer.id, older.id]);
+}
+
+#[test]
+fn a_picture_keeps_the_first_name_it_was_given_and_leaves_with_it() {
+    let database = Database::open_in_memory().expect("opens");
+    let sunset = picture(b"sunset");
+    database.put_image(&sunset).expect("stores");
+    database.name_image(&sunset.id, "sunset.jpg").expect("names");
+    // The same picture again, from a copy with another name.
+    database.put_image(&sunset).expect("stores");
+    database.name_image(&sunset.id, "copy.jpg").expect("names");
     assert_eq!(
         database.pictures().expect("lists"),
-        [(newer.id, 10, 10), (older.id, 10, 10)]
+        [crate::PictureInfo {
+            id: sunset.id.clone(),
+            width: 10,
+            height: 10,
+            name: "sunset.jpg".into(),
+        }]
     );
+    database.remove_unused_images(&[]).expect("cleans");
+    assert!(database.pictures().expect("lists").is_empty());
+    // Stored again after it left, it takes the new name.
+    database.put_image(&sunset).expect("stores");
+    database.name_image(&sunset.id, "again.jpg").expect("names");
+    assert_eq!(database.pictures().expect("lists")[0].name, "again.jpg");
 }

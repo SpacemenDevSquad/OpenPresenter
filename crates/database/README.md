@@ -20,7 +20,7 @@ The one local SQLite file, `openpresenter.db`, that keeps the library of present
 | [`src/library/categories.rs`](src/library/categories.rs) | Lists, adds, renames and deletes categories. Deleting one keeps its presentations. |
 | [`src/library/decks.rs`](src/library/decks.rs) | Adds, reads, saves, renames, copies and deletes presentations, and decides what happens when a title is already taken. |
 | [`src/library/search.rs`](src/library/search.rs) | Searches titles and lyrics, and collects the whole library to export it. |
-| [`src/media/pictures.rs`](src/media/pictures.rs) | Stores each picture once, lists them, tracks which ones are used, and removes the rest. |
+| [`src/media/pictures.rs`](src/media/pictures.rs) | Stores each picture once, with the name of the file it came from, lists them, tracks which ones are used, and removes the rest. |
 | [`src/media/files.rs`](src/media/files.rs) | Keeps a record of each video and sound, and of its poster picture, and lists them. The files themselves are in the media folder. |
 | [`src/error.rs`](src/error.rs) | What can go wrong, in words the user can read. |
 | `mod.rs` in other folders | Only lists the files in its folder. |

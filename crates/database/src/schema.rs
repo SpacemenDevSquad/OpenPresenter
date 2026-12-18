@@ -84,7 +84,8 @@ impl Database {
                  kind   TEXT NOT NULL,
                  width  INTEGER NOT NULL,
                  height INTEGER NOT NULL,
-                 data   BLOB NOT NULL
+                 data   BLOB NOT NULL,
+                 name   TEXT NOT NULL DEFAULT ''
              );
              CREATE TABLE deck_images (
                  deck_id  INTEGER NOT NULL REFERENCES decks(id) ON DELETE CASCADE,

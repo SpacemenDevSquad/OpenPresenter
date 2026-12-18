@@ -26,6 +26,19 @@ impl Controller {
         }
     }
 
+    /// Stores a picture imported from a file, with that file's name (only
+    /// in the database: files carry pictures without names).
+    pub(crate) fn store_picture_from(&self, image: &StoredImage, path: &std::path::Path) {
+        self.store_images(std::slice::from_ref(image));
+        let Some(database) = self.database() else {
+            return;
+        };
+        let name = crate::controller::media::videos::adding::file_name(path);
+        if let Err(error) = database.name_image(&image.id, &name) {
+            tracing::warn!(%error, image = image.id.as_str(), "couldn't name a picture");
+        }
+    }
+
     /// The stored pictures `slides` use, to save with them in a file.
     pub(crate) fn images_of<'a>(
         &self,
