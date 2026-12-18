@@ -18,6 +18,7 @@ impl Controller {
             }
             LinkEvent::Failed(message) => self.set_connection(ConnectionState::Failed, &message),
             LinkEvent::WrongVersion(output_version) => self.wrong_version(&output_version),
+            LinkEvent::OldEngine => self.old_engine(),
             LinkEvent::Welcome(state) => self.welcome(*state),
             LinkEvent::Event(Event::PresentationChanged { name, presentation }) => {
                 // Usually our own presentation coming back; another client
@@ -159,6 +160,26 @@ impl Controller {
             &format!(
                 "This window is version {}, but the output engine is {output_version}.",
                 crate::cli::VERSION
+            ),
+        );
+        self.finish_quitting();
+        let _ = slint::quit_event_loop();
+    }
+
+    /// An output engine from v0.14 or earlier is running: it can't be told
+    /// to quit, so the user quits it, and the operator quits too.
+    fn old_engine(&mut self) {
+        let process_list = if cfg!(target_os = "macos") {
+            "Activity Monitor"
+        } else if cfg!(windows) {
+            "Task Manager"
+        } else {
+            "System Monitor"
+        };
+        crate::controller::window::show_error(
+            "Quit the old output engine",
+            &format!(
+                "An older OpenPresenter output engine is still running. Quit \u{201c}openpresenter-output\u{201d} in {process_list}, then open OpenPresenter again."
             ),
         );
         self.finish_quitting();

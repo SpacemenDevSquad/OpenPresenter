@@ -9,6 +9,7 @@ The program that puts slides, videos and sounds on the displays, and keeps them 
 | [`src/main.rs`](src/main.rs) | Starts the program: reads the options, starts the logs and opens the window thread. |
 | [`src/cli.rs`](src/cli.rs) | Reads the few command-line options, which are for troubleshooting. |
 | [`src/server.rs`](src/server.rs) | Listens for the operator and passes messages both ways, on threads of its own so the displays never wait. |
+| [`src/server/log_throttle.rs`](src/server/log_throttle.rs) | One log line a minute for clients that keep reconnecting. |
 | [`src/gstreamer_setup.rs`](src/gstreamer_setup.rs) | Starts GStreamer, using the plugins that come with an installed copy. |
 
 ## `src/app/`

@@ -14,11 +14,14 @@
 //! killed along with the operator (for example by Ctrl+C in a terminal or a
 //! crash): the projector must keep showing.
 
+mod version_check;
+
 use protocol::{ClientMessage, Command, Event, OutputState, ServerMessage};
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
+use version_check::{Verdict, VersionCheck};
 
 /// How long to wait between connection attempts.
 const RETRY_INTERVAL: Duration = Duration::from_millis(250);
@@ -40,9 +43,19 @@ pub enum LinkEvent {
     Reconnecting,
     /// The output engine can't be started. The message is for the user.
     Failed(String),
-    /// The output engine is another app version (this one): the install
-    /// is broken, so the operator quits (the engine quits too).
+    /// The output engine is another app version (this one), even after
+    /// replacing an old one: the install is broken, so the operator quits.
     WrongVersion(String),
+    /// An output engine too old to answer (v0.14 or earlier) is running
+    /// and can't be told to quit: the user has to.
+    OldEngine,
+}
+
+/// How a handshake with the output engine ended.
+enum Handshake {
+    Welcome(Box<OutputState>),
+    Rejected(String),
+    HungUp,
 }
 
 /// Messages from the UI thread to the link thread.
@@ -138,6 +151,7 @@ fn run(
 ) {
     let socket = ipc::SocketName::for_current_user();
     let mut last_start: Option<Instant> = None;
+    let mut check = VersionCheck::default();
     report(LinkEvent::Connecting);
 
     loop {
@@ -152,33 +166,44 @@ fn run(
                         report(LinkEvent::Failed(error.to_string()));
                     }
                 }
-                // Meanwhile, still honour a shutdown request.
-                match incoming.recv_timeout(RETRY_INTERVAL) {
-                    Ok(Outgoing::Shutdown(done)) => {
-                        let _ = done.send(());
-                        return;
-                    }
-                    Ok(Outgoing::Command(_)) | Err(mpsc::RecvTimeoutError::Timeout) => {}
-                    Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                if !pause(incoming) {
+                    return;
                 }
                 continue;
             }
         };
 
         // ----- handshake -----
-        let hello = ClientMessage::Hello {
-            app_version: crate::cli::VERSION.into(),
-            client: "operator".into(),
-        };
-        if writer.write(&hello).is_err() {
-            continue;
-        }
-        match reader.read::<ServerMessage>() {
-            Ok(Some(ServerMessage::Welcome { state, .. })) => {
+        let verdict = match handshake(&mut reader, &mut writer) {
+            Handshake::Welcome(state) => {
                 tracing::info!("connected to the output engine");
+                check.welcomed();
                 report(LinkEvent::Welcome(state));
+                None
             }
-            Ok(Some(ServerMessage::Rejected { app_version })) => {
+            Handshake::Rejected(app_version) => {
+                tracing::warn!(
+                    ours = crate::cli::VERSION,
+                    output_engine = %app_version,
+                    "the output engine is another version; it quits to make way"
+                );
+                // Start ours as soon as the old one has gone.
+                last_start = None;
+                Some(check.rejected(app_version, Instant::now()))
+            }
+            Handshake::HungUp => Some(check.hung_up(Instant::now())),
+        };
+        match verdict {
+            None => {}
+            // Never retry at once: an engine that keeps hanging up would
+            // make this a busy loop.
+            Some(Verdict::Retry) => {
+                if !pause(incoming) {
+                    return;
+                }
+                continue;
+            }
+            Some(Verdict::WrongVersion(app_version)) => {
                 tracing::error!(
                     ours = crate::cli::VERSION,
                     output_engine = %app_version,
@@ -190,7 +215,12 @@ fn run(
                 wait_for_shutdown(incoming);
                 return;
             }
-            _ => continue,
+            Some(Verdict::OldEngine) => {
+                tracing::error!("an output engine too old to answer is running");
+                report(LinkEvent::OldEngine);
+                wait_for_shutdown(incoming);
+                return;
+            }
         }
 
         // ----- connected: one thread reads events, this one sends -----
@@ -241,6 +271,35 @@ fn run(
         report(LinkEvent::Reconnecting);
         // Allow an immediate restart: it's been running fine until now.
         last_start = None;
+    }
+}
+
+/// Says hello and reads the answer.
+fn handshake(reader: &mut ipc::LineReader, writer: &mut ipc::LineWriter) -> Handshake {
+    let hello = ClientMessage::Hello {
+        app_version: crate::cli::VERSION.into(),
+        client: "operator".into(),
+    };
+    if writer.write(&hello).is_err() {
+        return Handshake::HungUp;
+    }
+    match reader.read::<ServerMessage>() {
+        Ok(Some(ServerMessage::Welcome { state })) => Handshake::Welcome(state),
+        Ok(Some(ServerMessage::Rejected { app_version })) => Handshake::Rejected(app_version),
+        _ => Handshake::HungUp,
+    }
+}
+
+/// Waits before the next try, still honoring a shutdown request. False if
+/// the link should end.
+fn pause(incoming: &mpsc::Receiver<Outgoing>) -> bool {
+    match incoming.recv_timeout(RETRY_INTERVAL) {
+        Ok(Outgoing::Shutdown(done)) => {
+            let _ = done.send(());
+            false
+        }
+        Ok(Outgoing::Command(_)) | Err(mpsc::RecvTimeoutError::Timeout) => true,
+        Err(mpsc::RecvTimeoutError::Disconnected) => false,
     }
 }
 

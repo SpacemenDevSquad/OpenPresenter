@@ -10,9 +10,20 @@
 //!
 //! The window thread owns all state and answers the handshake.
 
+mod log_throttle;
+
+use log_throttle::LogThrottle;
 use protocol::{ClientMessage, Command, ServerMessage};
-use std::sync::mpsc;
+use std::sync::{Mutex, mpsc};
 use std::thread;
+use std::time::{Duration, Instant};
+
+/// How long to wait before hanging up on a client whose hello we can't
+/// read. An old operator retries at once, so this keeps it from spinning.
+const UNREADABLE_HELLO_DELAY: Duration = Duration::from_secs(1);
+
+/// At most one "dropping client" line a minute.
+static DROPPED_CLIENTS: Mutex<LogThrottle> = Mutex::new(LogThrottle::new(Duration::from_secs(60)));
 
 /// Identifies one connected client.
 pub type ClientId = u64;
@@ -130,7 +141,11 @@ fn serve_client(
                     }
                     Ok(None) => break,
                     Err(error) => {
-                        tracing::warn!(client = id, %error, "dropping client");
+                        if sender.is_some() {
+                            // Most likely an operator of another version.
+                            thread::sleep(UNREADABLE_HELLO_DELAY);
+                        }
+                        warn_dropped(id, &error);
                         break;
                     }
                 }
@@ -139,5 +154,16 @@ fn serve_client(
         });
     if let Err(error) = reader_thread {
         tracing::error!(%error, "could not start a client thread");
+    }
+}
+
+/// Logs a dropped client, unless one was logged in the last minute.
+fn warn_dropped(id: ClientId, error: &dyn std::fmt::Display) {
+    let allowed = match DROPPED_CLIENTS.lock() {
+        Ok(mut throttle) => throttle.allow(Instant::now()),
+        Err(_) => Some(0),
+    };
+    if let Some(skipped) = allowed {
+        tracing::warn!(client = id, %error, also_dropped = skipped, "dropping client");
     }
 }

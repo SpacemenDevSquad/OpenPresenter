@@ -36,7 +36,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Changed
 
-- **A broken install stops at once:** if the window and the output engine are different versions, OpenPresenter says to reinstall it and quits.
+- **An output engine left from another version is replaced:** it quits and the window starts its own. If even that one differs, OpenPresenter says to reinstall it and quits.
 - **Sidebars can be resized** on Show, Edit and Overlays: drag the gap beside them.
 - **A new look:** a slim top bar with icons, glass-like panels over a dark blue and violet window, one font (Inter) on every system, and boxed switches instead of tabs. On macOS the window's buttons sit in the top bar. The playlist shows the opened file's name at the top. Arrows above the output preview change which display it shows. Pinned macros start as a list (Settings → Quick Menu has the grid).
 - **Renaming** a deck or divider in the playlist types over the name in its place, with no box.
@@ -49,6 +49,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Fixed
 
+- **Stuck on "Starting output…" with high CPU** when an older output engine was still running: the window tried to reconnect without pause and filled the log.
 - **Settings' sidebar** scrolls when the window is too low for it.
 - **Selecting text on a slide:** every second click, and most drags, were lost. A double-click now selects its word the first time, and a third click selects the line.
 - A slightly shaky double-click no longer nudges the text box.

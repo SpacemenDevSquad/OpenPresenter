@@ -10,6 +10,7 @@ The window people work in: it builds presentations and playlists, edits slides a
 | [`src/startup.rs`](src/startup.rs) | Starts everything in order, shows the window until it closes, and ends. |
 | [`src/cli.rs`](src/cli.rs) | Reads the command-line options and the files to open. |
 | [`src/connection.rs`](src/connection.rs) | Keeps the link to the output engine up, on a thread of its own, and starts the engine if it isn't running. |
+| [`src/connection/version_check.rs`](src/connection/version_check.rs) | What a failed handshake means: an old engine making way, a broken install, or an engine too old to answer. |
 | [`src/previews.rs`](src/previews.rs) | Draws the small pictures of slides on a background thread. |
 | [`src/hotkeys.rs`](src/hotkeys.rs) | Registers the keys that run macros, even while another app is in front. |
 | [`src/credits.rs`](src/credits.rs) | Lists the projects and fonts shown in Settings → Credits, with their licenses. |

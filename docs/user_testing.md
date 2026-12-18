@@ -43,6 +43,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Icons and slide outlines stay steady while the window is resized (no flashing), also in Playback | | | |
 | Sidebars resize by dragging, and keep their width at the next start | | | |
 | Starting it again while it runs brings the window forward (no second window) | | | |
+| An output engine of another version left running (force quit the window, install another build, open it) is replaced within a few seconds; no high CPU | | | |
 
 ## Displays and output
 
