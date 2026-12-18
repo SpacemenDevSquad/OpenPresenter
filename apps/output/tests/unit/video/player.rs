@@ -1,7 +1,16 @@
 use crate::video::player::trim::Trim;
-use crate::video::player::{Pixels, PlaySettings, Player};
+use crate::video::player::{Frame, Pixels, PlaySettings, Player};
 use gstreamer as gst;
 use std::sync::mpsc;
+
+/// Where a picture is in the video, in milliseconds. Not its raw
+/// timestamp: files with reordered frames (most H.264) start those later
+/// than 0, by the encoder's delay (167 ms in one test file).
+fn video_ms(frame: &Frame) -> Option<u64> {
+    let time = frame.sample.buffer()?.pts()?;
+    let segment = frame.sample.segment()?.downcast_ref::<gst::ClockTime>()?;
+    segment.to_stream_time(time).map(gst::ClockTime::mseconds)
+}
 
 /// Real videos are big and often private: set
 /// `OPENPRESENTER_VIDEO_SAMPLES` to a folder of them to play each until
@@ -58,8 +67,8 @@ fn real_videos_play_when_available() {
                     .recv_timeout(std::time::Duration::from_secs(10))
                     .expect("a picture arrives");
                 if let Some(frame) = player.take_frame() {
-                    if let Some(time) = frame.sample.buffer().and_then(|buffer| buffer.pts()) {
-                        times.push(time.mseconds());
+                    if let Some(ms) = video_ms(&frame) {
+                        times.push(ms);
                     }
                     frame.with_pixels(|width, height, pixels| {
                         // The decoder's planes, for the GPU (ADR-0011).
@@ -125,11 +134,8 @@ fn real_videos_play_when_available() {
             woken
                 .recv_timeout(std::time::Duration::from_secs(10))
                 .expect("a picture arrives");
-            if let Some(time) = player
-                .take_frame()
-                .and_then(|frame| frame.sample.buffer().and_then(|buffer| buffer.pts()))
-            {
-                break time.mseconds();
+            if let Some(ms) = player.take_frame().as_ref().and_then(video_ms) {
+                break ms;
             }
         };
         assert!(
