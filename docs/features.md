@@ -188,6 +188,7 @@ The protocol is ready for these, but none is built yet.
 |---|---|
 | ✅ | Builds for macOS (Apple Silicon + Intel), Windows and Linux in CI |
 | 🚧 | Signed and notarized macOS app; Windows installer; Linux package: built on GitHub from a version tag, or by hand with the scripts in `packaging/` (ADR-0017); the first GitHub release, 0.12.0-alpha.1, has all four installers; still to be tried on every system |
+| ⬜ | Signed Windows installer and programs: an Authenticode code-signing certificate (such as Azure Trusted Signing), so Windows SmartScreen doesn't warn about an unknown publisher. Windows has no notarization; signing is its equivalent |
 | ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Developer shows their size, opens and purges the folder, and turns on detailed logs (ADR-0016) |
 | ✅ | OpenPresenter's files (`.opp`, `.opb`, `.oplib`, `.opd`) have their own icons and open in OpenPresenter when double-clicked, on macOS and Windows, and on Linux with an AppImage integration tool; a running OpenPresenter opens them itself (ADR-0019); Windows and Linux still to be tried |
 | ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0018); Update Found offers Update Now (with a progress bar, and Cancel while downloading), Release Notes or Ignore, or updates install themselves when OpenPresenter quits; pre-releases only with Include pre-releases on; installing on Windows and Linux still to be tried |
