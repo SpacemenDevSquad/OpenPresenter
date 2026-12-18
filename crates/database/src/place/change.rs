@@ -18,7 +18,7 @@ use crate::error::DbError;
 use crate::paths::{FILE_NAME, MEDIA_FOLDER};
 use crate::place::backups::{list_media, make_backup};
 use crate::place::copying::{
-    Progress, check_library, copy_database, copy_media, file_error, media_files,
+    Progress, check_backup, check_library, copy_database, copy_media, file_error, media_files,
 };
 use crate::place::location::{Place, holds_library};
 use crate::prerelease::{rename_database, set_aside};
@@ -92,7 +92,9 @@ impl Place {
             }
             LibraryChange::Use(to) => check_library(&to.join(FILE_NAME)),
             LibraryChange::Restore(backup) => {
-                check_library(backup)?;
+                // Refused now, while OpenPresenter runs, rather than after
+                // it has quit to restore it.
+                check_backup(backup)?;
                 let beside = backup.parent().unwrap_or(Path::new("."));
                 // The present one first, without removing older ones: the
                 // one being restored may be the oldest. A damaged library
@@ -239,8 +241,12 @@ impl Place {
             library.join(INCOMING).join(FILE_NAME),
         );
         // Copied again if it isn't there; media already copied is kept.
-        if check_library(&new_file).is_err() {
+        // Checked again before it replaces anything: the backup may have
+        // changed since, and a bad one must never take the library's place.
+        if check_backup(&new_file).is_err() {
+            check_backup(backup)?;
             self.copy_backup(backup, &mut |_| ControlFlow::Continue(()))?;
+            check_backup(&new_file)?;
         }
         if file.exists() {
             match check_library(&file) {

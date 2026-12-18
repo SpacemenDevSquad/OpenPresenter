@@ -45,6 +45,14 @@ pub enum DbError {
     /// version.
     #[error("the database is damaged, or from a pre-release version of OpenPresenter")]
     Damaged,
+    /// A backup can't be restored: it is damaged (or not a whole
+    /// database).
+    #[error("This backup is damaged, so it can't be restored.")]
+    DamagedBackup,
+    /// A backup can't be restored: an earlier build made its tables
+    /// differently (before 1.0, version 1 still changes in place).
+    #[error("This backup is from an earlier build of OpenPresenter, so it can't be restored.")]
+    EarlierBackup,
     /// A stored deck's slides couldn't be read.
     #[error("a deck's slides are damaged: {0}")]
     Slides(#[from] serde_json::Error),

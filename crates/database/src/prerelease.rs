@@ -48,7 +48,7 @@ fn set_aside_prerelease_at(path: &Path) -> Result<Option<PathBuf>, DbError> {
 /// Whether `connection` has the tables, with the columns, this build makes
 /// (compared with a fresh one in memory: about 2 ms at startup, in a
 /// release build on an M1 Pro).
-fn same_tables(connection: &Connection) -> Result<bool, DbError> {
+pub(crate) fn same_tables(connection: &Connection) -> Result<bool, DbError> {
     let fresh = Database::open_in_memory()?;
     Ok(tables(connection)? == tables(&fresh.connection)?)
 }

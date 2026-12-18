@@ -50,6 +50,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Fixed
 
+- **Restoring a bad backup:** a damaged one, or one from an earlier build, is now refused with a message before OpenPresenter quits, and the library stays as it was. One from an earlier build used to be restored and then set aside, leaving an empty library.
 - **Stuck on "Starting output…" with high CPU** when an older output engine was still running: the window tried to reconnect without pause and filled the log.
 - **Settings' sidebar** scrolls when the window is too low for it.
 - **Selecting text on a slide:** every second click, and most drags, were lost. A double-click now selects its word the first time, and a third click selects the line.
