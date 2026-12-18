@@ -62,7 +62,7 @@ fn a_real_camera_gives_pictures_at_the_size_asked() {
             .recv_timeout(Duration::from_secs(10))
             .expect("a picture arrives");
         if let Some(frame) = player.take_frame() {
-            frame.with_pixels(|width, height, _, _| size = Some((width, height)));
+            frame.with_pixels(|width, height, _| size = Some((width, height)));
         }
     }
     assert_eq!(size, Some((320, 180)));

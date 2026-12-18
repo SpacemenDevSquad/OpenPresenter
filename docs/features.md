@@ -54,7 +54,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Gradient backgrounds: the color pop-out turns a shape's or a text box's background into a gradient, with a second color and an angle (ADR-0005) |
 | ✅ | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output, any number per slide (ADR-0011) |
 | ✅ | Playlist bundles: File → Export Playlist → OpenPresenter Bundle (.opb) takes a playlist with its pictures and videos to another computer; it opens as a new playlist (ADR-0004) |
-| 🚧 | Hardware video decoding (VideoToolbox / D3D11 / VA-API): GStreamer uses the computer's own decoder where it has one; choosing explicitly and converting frames on the GPU come later |
+| 🚧 | Hardware video decoding (VideoToolbox / D3D11 / VA-API): GStreamer uses the computer's own decoder where it has one, and frames go to the GPU as YUV, converted to RGB there (ADR-0011); choosing the decoder explicitly comes later |
 | ✅ | Looping video backgrounds behind lyrics: Loop in the Playback window, seamless (ADR-0011) |
 | ✅ | Video as foreground content (announcement videos, countdowns): videos play on slides, with a placeholder where they can't (ADR-0011), loop and brightness, trim and skip sections in the Playback window, posters in the editor, volume |
 | ✅ | Video and sound transport during the show: when the live slide has one video or sound, a play/pause button and a bar with times under the output preview on Show (ADR-0011) |

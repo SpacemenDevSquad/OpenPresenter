@@ -2,9 +2,10 @@
 //!
 //! `playbin` reads and decodes the file (in hardware where the computer
 //! can), plays its sound on the default output, and hands each picture to
-//! an app sink as RGBA at the right moment. Only the newest picture is
-//! kept; the window thread is woken to copy it to the GPU, so GStreamer's
-//! threads never touch the GPU.
+//! an app sink at the right moment, as the decoder's own YUV planes: the
+//! GPU turns them into RGB ([`crate::gpu::yuv`]). Only the newest picture
+//! is kept; the window thread is woken to copy it to the GPU, so
+//! GStreamer's threads never touch the GPU.
 //!
 //! A trimmed video (ADR-0011) or one with skips (ADR-0011) plays in
 //! parts: it starts paused, jumps to its first part once GStreamer is
@@ -13,47 +14,19 @@
 //! (and the loop back to the start) is seamless.
 
 mod control;
+mod frame;
 pub(crate) mod trim;
+
+pub use frame::{Frame, Pixels};
 
 use crate::video::player::trim::{Trim, first_part, play_part};
 use anyhow::Context;
 use gstreamer::prelude::*;
-use gstreamer_video::prelude::*;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use {gstreamer as gst, gstreamer_app as gst_app, gstreamer_video as gst_video};
-
-/// A decoded picture, ready to copy to the GPU.
-pub struct Frame {
-    sample: gst::Sample,
-}
-
-impl Frame {
-    /// A picture from an app sink (a live picture's, ADR-0013).
-    pub(crate) fn from_sample(sample: gst::Sample) -> Self {
-        Self { sample }
-    }
-
-    /// Width, height, bytes per row, and the RGBA bytes.
-    pub fn with_pixels(&self, use_pixels: impl FnOnce(u32, u32, u32, &[u8])) {
-        let (Some(buffer), Some(caps)) = (self.sample.buffer(), self.sample.caps()) else {
-            return;
-        };
-        let Ok(info) = gst_video::VideoInfo::from_caps(caps) else {
-            return;
-        };
-        let Ok(frame) = gst_video::VideoFrameRef::from_buffer_ref_readable(buffer, &info) else {
-            return;
-        };
-        let Ok(pixels) = frame.plane_data(0) else {
-            return;
-        };
-        let stride = frame.plane_stride()[0].max(0) as u32;
-        use_pixels(frame.width(), frame.height(), stride, pixels);
-    }
-}
 
 /// How a video plays.
 pub struct PlaySettings {
@@ -128,7 +101,10 @@ impl Player {
         crate::gstreamer_setup::init().context("couldn't start GStreamer")?;
         let uri = gst::glib::filename_to_uri(path, None).context("not a file path")?;
         let latest: Arc<Mutex<Option<gst::Sample>>> = Arc::new(Mutex::new(None));
-        let mut caps = gst_video::VideoCapsBuilder::new().format(gst_video::VideoFormat::Rgba);
+        // The decoder's own planes, turned into RGB on the GPU (ADR-0011):
+        // nothing is converted here unless the decoder makes another
+        // format (10-bit, say).
+        let mut caps = gst_video::VideoCapsBuilder::new().format_list(frame::VIDEO_FORMATS);
         if let Some((width, height)) = size {
             caps = caps
                 .width(width.max(2) as i32)
@@ -359,11 +335,7 @@ impl Player {
 
     /// The newest picture, if one arrived since the last call.
     pub fn take_frame(&self) -> Option<Frame> {
-        self.latest
-            .lock()
-            .ok()?
-            .take()
-            .map(|sample| Frame { sample })
+        self.latest.lock().ok()?.take().map(Frame::from_sample)
     }
 }
 

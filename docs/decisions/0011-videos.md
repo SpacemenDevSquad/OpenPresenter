@@ -19,6 +19,7 @@ The video goes on its slide at once and plays from a copy while it converts in t
 - **GStreamer** plays in the output engine only. A slide is split around its **moving elements** (videos, GIFs, live inputs) into still images and layers, and the GPU puts them together, so lyrics sit over a motion background and crossfades work as usual. One player serves every display.
 - There is no limit on videos per slide. Pictures are made at the size shown, and frames are batched. On an M1 Pro at 4K, 25 videos took about 1.3 cores and 790 MB and stayed smooth.
 - A video that can't play shows why, in a gray box in its place: still converting, conversion is off, or "Video File Missing".
+- **Frames go to the GPU as the decoder makes them** (NV12 or I420), and a small shader turns them into RGB, with the video's own color matrix (BT.601, BT.709 or BT.2020) and range. Nothing is converted on the processor, and half the bytes are copied. For 10 s of 1080p H.264 on an M1 Pro, this took the processor from 2.3 s to 0.6 s (VP9, decoded in software: 4.5 s to 3.0 s). Live inputs and GIFs still arrive as RGBA.
 - Brightness is a multiply in the shader: 50% is as recorded.
 
 ### The Playback window

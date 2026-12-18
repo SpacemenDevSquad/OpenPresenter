@@ -65,6 +65,8 @@ Everything that talks to the graphics card. Slides arrive as finished images, so
 | [`src/gpu/device.rs`](src/gpu/device.rs) | Opens the graphics card, and connects it to each window. |
 | [`src/gpu/surface.rs`](src/gpu/surface.rs) | Draws one display. |
 | [`src/gpu/textures.rs`](src/gpu/textures.rs) | Keeps images on the graphics card. |
+| [`src/gpu/yuv.rs`](src/gpu/yuv.rs) | Turns videos' YUV frames into RGB on the graphics card. |
+| [`src/gpu/yuv.wgsl`](src/gpu/yuv.wgsl) | The shader that does it. |
 | [`src/gpu/composer.rs`](src/gpu/composer.rs) | Puts several images together into one. |
 | [`src/gpu/pipelines.rs`](src/gpu/pipelines.rs) | Sets up the shader programs and what they are given. |
 | [`src/gpu/shader.wgsl`](src/gpu/shader.wgsl) | The shader programs that place, fade and blend images. |
@@ -104,6 +106,7 @@ Playing videos and animated GIFs.
 | [`src/video/player/mod.rs`](src/video/player/mod.rs) | Plays a video with GStreamer, and hands over each picture as it is due. |
 | [`src/video/player/trim.rs`](src/video/player/trim.rs) | Works out which part of a video plays, and what it skips. |
 | [`src/video/player/control.rs`](src/video/player/control.rs) | Pauses a video, moves it, and plays it again after it ends. |
+| [`src/video/player/frame.rs`](src/video/player/frame.rs) | Hands a decoded picture to the graphics card: a video's YUV planes, or a live picture's RGBA. |
 
 Each `mod.rs` that isn't listed only names the files in its folder.
 

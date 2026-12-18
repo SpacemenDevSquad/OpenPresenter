@@ -17,6 +17,7 @@ pub(crate) mod frame_stats;
 pub(crate) mod pipelines;
 pub(crate) mod surface;
 pub(crate) mod textures;
+pub(crate) mod yuv;
 
 #[cfg(test)]
 #[path = "../../tests/unit/gpu.rs"]

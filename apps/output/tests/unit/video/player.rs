@@ -1,5 +1,5 @@
 use crate::video::player::trim::Trim;
-use crate::video::player::{PlaySettings, Player};
+use crate::video::player::{Pixels, PlaySettings, Player};
 use gstreamer as gst;
 use std::sync::mpsc;
 
@@ -61,9 +61,17 @@ fn real_videos_play_when_available() {
                     if let Some(time) = frame.sample.buffer().and_then(|buffer| buffer.pts()) {
                         times.push(time.mseconds());
                     }
-                    frame.with_pixels(|width, height, stride, pixels| {
-                        assert!(stride >= width * 4);
-                        assert!(pixels.len() >= (stride * (height - 1) + width * 4) as usize);
+                    frame.with_pixels(|width, height, pixels| {
+                        // The decoder's planes, for the GPU (ADR-0011).
+                        let Pixels::Yuv(planes) = pixels else {
+                            panic!("{}: not YUV", path.display());
+                        };
+                        assert!(planes.strides[0] >= width);
+                        assert!(
+                            planes.planes[0].len()
+                                >= (planes.strides[0] * (height - 1) + width) as usize
+                        );
+                        assert!(!planes.planes[1].is_empty());
                         sizes.push((width, height));
                     });
                 }
@@ -135,7 +143,7 @@ fn real_videos_play_when_available() {
                 .recv_timeout(std::time::Duration::from_secs(10))
                 .expect("a picture arrives");
             if let Some(frame) = player.take_frame() {
-                frame.with_pixels(|width, height, _, _| small = Some((width, height)));
+                frame.with_pixels(|width, height, _| small = Some((width, height)));
             }
         }
         assert_eq!(

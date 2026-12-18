@@ -38,13 +38,18 @@ impl Gpu {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: self.slide_format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            // Written by uploads (GIFs, live pictures) or by the YUV
+            // conversion (videos).
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_DST
+                | wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         VideoTexture {
             texture,
             view,
+            planes: std::cell::RefCell::new(None),
             width: width.max(1),
             height: height.max(1),
         }
@@ -91,6 +96,8 @@ pub struct VideoTexture {
     pub(crate) view: wgpu::TextureView,
     pub(crate) width: u32,
     pub(crate) height: u32,
+    /// A video's plane textures, once its first YUV frame arrived.
+    pub(crate) planes: std::cell::RefCell<Option<crate::gpu::yuv::YuvPlanes>>,
 }
 
 impl VideoTexture {

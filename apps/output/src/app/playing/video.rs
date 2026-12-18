@@ -376,8 +376,13 @@ impl Running {
             else {
                 continue;
             };
-            frame.with_pixels(|width, height, stride, pixels| {
-                gpu.write_video_frame(&playing.texture, width, height, stride, pixels);
+            frame.with_pixels(|width, height, pixels| match pixels {
+                crate::video::player::Pixels::Rgba { stride, rgba } => {
+                    gpu.write_video_frame(&playing.texture, width, height, stride, rgba);
+                }
+                crate::video::player::Pixels::Yuv(frame) => {
+                    gpu.write_yuv_frame(&playing.texture, &frame);
+                }
             });
             moved = true;
         }

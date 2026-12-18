@@ -15,6 +15,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Settings → Credits:** what OpenPresenter is built with.
 - **HEIC pictures (iPhone photos) on Windows and Linux**, and faster on macOS.
 - **Reuse pictures, videos and sounds:** + Add Element → Image, Video or Audio lists the ones already in OpenPresenter, or imports a new one.
+- **Videos use far less of the processor:** frames are turned into colors on the graphics card (about a quarter of the processor time for 1080p).
 - **Play, pause and move the live video or sound** from Show: a button and bar under the output preview, when the slide has one.
 - **A + on the Library tab** makes a new deck: import one, paste its lyrics, or start with a blank one.
 - **A slider for the size of the slides** in the lower right corner of Show: 2 to 5 in a row, filling it.
