@@ -2,7 +2,7 @@
 
 use crate::app::running::Running;
 use crate::server::ClientEvent;
-use protocol::{Command, Event, OutputState, PROTOCOL_VERSION, ServerMessage};
+use protocol::{Command, Event, OutputState, ServerMessage};
 use std::time::Instant;
 use winit::event::{ElementState, KeyEvent};
 use winit::keyboard::{Key, NamedKey};
@@ -12,6 +12,12 @@ use winit::keyboard::{Key, NamedKey};
 pub(crate) enum Outcome {
     Continue,
     Shutdown,
+}
+
+/// Whether a client of `app_version` is served: only one of this same
+/// version, as both programs come from one install.
+pub(crate) fn same_version(app_version: &str) -> bool {
+    app_version == crate::VERSION
 }
 
 /// What a key on an output window does, as a protocol command: next and
@@ -34,36 +40,36 @@ impl Running {
         match event {
             ClientEvent::Hello {
                 id,
-                protocol_version,
+                app_version,
                 client,
                 sender,
             } => {
-                if protocol_version != PROTOCOL_VERSION {
-                    tracing::warn!(
+                if !same_version(&app_version) {
+                    tracing::error!(
                         client = %client,
-                        their_version = protocol_version,
-                        our_version = PROTOCOL_VERSION,
-                        "refusing a client with a different protocol version"
+                        their_version = %app_version,
+                        our_version = crate::VERSION,
+                        "a client of another version connected; shutting down"
                     );
                     let _ = sender.send(ServerMessage::Rejected {
-                        reason: format!(
-                            "the output engine speaks protocol version {PROTOCOL_VERSION}, \
-                             but this client speaks version {protocol_version}. \
-                             Use matching versions of OpenPresenter"
-                        ),
-                        server_version: PROTOCOL_VERSION,
+                        app_version: crate::VERSION.into(),
                     });
-                    return Outcome::Continue;
+                    // Both programs come from one install, so this is a
+                    // broken install or an old engine still running: the
+                    // owner chose to stop both, and the operator says to
+                    // reinstall. Quitting also makes way for the right
+                    // engine next time.
+                    return Outcome::Shutdown;
                 }
                 tracing::info!(client = %client, "client connected");
                 let welcome = ServerMessage::Welcome {
-                    protocol_version: PROTOCOL_VERSION,
                     state: Box::new(OutputState {
                         name: self.presentation_name.clone(),
                         presentation: self.presentation.clone(),
                         live: self.show.live(),
                         displays: self.displays.clone(),
                         props: self.props.report(),
+                        playback: self.playback(),
                     }),
                 };
                 if sender.send(welcome).is_ok() {
@@ -105,6 +111,8 @@ impl Running {
             Command::SetAudioOutput { device } => self.set_audio_output(device),
             Command::SetOutputLevel { percent } => self.set_output_level(percent),
             Command::SetSlideLevel { percent } => self.set_slide_level(percent),
+            Command::SetMediaPaused { paused } => self.set_media_paused(paused),
+            Command::SeekMedia { position_ms } => self.seek_media(position_ms),
             Command::HighlightDisplay { display } => {
                 self.highlight = display;
                 // The ring is drawn by the next check, which has the event

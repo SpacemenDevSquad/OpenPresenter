@@ -5,17 +5,14 @@ use crate::events::{Event, OutputState};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-/// Version of this protocol. Both sides must match exactly. Bump it on any
-/// change to a message type (including `model` types sent inside them).
-pub const PROTOCOL_VERSION: u32 = 2;
-
 /// Messages from a client (the operator, later a remote) to the output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ClientMessage {
     /// Must be the first message on a connection.
     Hello {
-        /// The client's [`PROTOCOL_VERSION`].
-        protocol_version: u32,
+        /// The client's app version, such as `0.15.0-alpha`: it must be
+        /// the output engine's own.
+        app_version: String,
         /// Who is connecting, for logs (for example "operator").
         client: String,
     },
@@ -28,18 +25,14 @@ pub enum ClientMessage {
 pub enum ServerMessage {
     /// Reply to [`ClientMessage::Hello`]: versions match, here's the state.
     Welcome {
-        /// The output's [`PROTOCOL_VERSION`].
-        protocol_version: u32,
         /// Everything the client needs to show the current state.
         state: Box<OutputState>,
     },
     /// Reply to [`ClientMessage::Hello`]: versions differ. The connection
     /// closes after this.
     Rejected {
-        /// Why, for showing to the user.
-        reason: String,
-        /// The output's [`PROTOCOL_VERSION`].
-        server_version: u32,
+        /// The output engine's app version.
+        app_version: String,
     },
     /// Something changed. Sent to every client.
     Event(Event),

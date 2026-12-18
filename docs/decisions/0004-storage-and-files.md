@@ -33,7 +33,7 @@ Off until turned on in Settings → Library; **Back Up Now** makes one at any ti
 - The database is copied with SQLite's `VACUUM INTO`, which is safe while it is in use. A library that didn't change isn't backed up again: first the files' dates are compared, then the copies.
 - They are made on a background thread. Only the one made when quitting is waited for, behind a progress bar with a Skip button. An update, or a change to the library, quits without one.
 - Only the newest 10 are kept (or another number), then the media files none of them use are deleted.
-- Restoring works like a move: the present library is backed up, OpenPresenter reopens, and the backup takes its place before anything opens it. A damaged library is renamed aside. Everything in the database goes back with it: decks, themes, macros, displays and settings.
+- Restoring works like a move: the present library is backed up, OpenPresenter reopens, and the backup takes its place before anything opens it. The backup is checked first, while OpenPresenter still runs, and again before it takes the library's place: it must be a library of this version with this build's tables, and whole (SQLite's quick check reads every page). A damaged one, or one from an earlier build, is refused with a message, and nothing changes. A damaged library is renamed aside. Everything in the database goes back with it: decks, themes, macros, displays and settings.
 
 ### Files
 
@@ -53,7 +53,7 @@ All four share one container (`crates/presentation-file`): 8 bytes naming the ty
 
 ### Versions
 
-For 1.0 the database is at **version 1**, and the files and the protocol at **version 2**. Nothing from the pre-releases is converted. A pre-release database is renamed aside at startup and the library starts empty, and files at version 1 are refused with a message. (Gradients, lines and text effects came after version 1. The files needed a new version for them; the database didn't, because JSON lets new fields default.) **From 1.0 on, everything a released version saved must keep opening**: a new format or schema comes with code that reads or upgrades the older ones, and its fixtures are added beside the old ones, never in place of them.
+For 1.0 the database is at **version 1**, and the files and the protocol at **version 2**. Nothing from the pre-releases is converted. A pre-release database is renamed aside at startup and the library starts empty, and so is one at version 1 whose tables differ from the ones this build makes (version 1 still changes in place before 1.0; checking takes about 2 ms), and files at version 1 are refused with a message. (Gradients, lines and text effects came after version 1. The files needed a new version for them; the database didn't, because JSON lets new fields default.) **From 1.0 on, everything a released version saved must keep opening**: a new format or schema comes with code that reads or upgrades the older ones, and its fixtures are added beside the old ones, never in place of them.
 
 ### Autosave and recent files
 

@@ -9,6 +9,7 @@ The program that puts slides, videos and sounds on the displays, and keeps them 
 | [`src/main.rs`](src/main.rs) | Starts the program: reads the options, starts the logs and opens the window thread. |
 | [`src/cli.rs`](src/cli.rs) | Reads the few command-line options, which are for troubleshooting. |
 | [`src/server.rs`](src/server.rs) | Listens for the operator and passes messages both ways, on threads of its own so the displays never wait. |
+| [`src/server/log_throttle.rs`](src/server/log_throttle.rs) | One log line a minute for clients that keep reconnecting. |
 | [`src/gstreamer_setup.rs`](src/gstreamer_setup.rs) | Starts GStreamer, using the plugins that come with an installed copy. |
 
 ## `src/app/`
@@ -32,6 +33,7 @@ The heart of the program: the thread that owns the windows on the displays and k
 | [`src/app/content/finished.rs`](src/app/content/finished.rs) | Takes in the images that were drawn ahead. |
 | [`src/app/playing/video.rs`](src/app/playing/video.rs) | Plays the videos and GIFs on the live slide. |
 | [`src/app/playing/sound.rs`](src/app/playing/sound.rs) | Plays the sounds on the live slide. |
+| [`src/app/playing/transport.rs`](src/app/playing/transport.rs) | Pauses and moves the live slide's only video or sound, and tells the operator where it is. |
 | [`src/app/playing/live_input.rs`](src/app/playing/live_input.rs) | Runs the cameras, displays and sound inputs on the live slide. |
 | [`src/app/playing/volume.rs`](src/app/playing/volume.rs) | Works out how loud everything is. |
 | [`src/app/playing/video_error.rs`](src/app/playing/video_error.rs) | Says on the display that a video can't play. |
@@ -64,6 +66,8 @@ Everything that talks to the graphics card. Slides arrive as finished images, so
 | [`src/gpu/device.rs`](src/gpu/device.rs) | Opens the graphics card, and connects it to each window. |
 | [`src/gpu/surface.rs`](src/gpu/surface.rs) | Draws one display. |
 | [`src/gpu/textures.rs`](src/gpu/textures.rs) | Keeps images on the graphics card. |
+| [`src/gpu/yuv.rs`](src/gpu/yuv.rs) | Turns videos' YUV frames into RGB on the graphics card. |
+| [`src/gpu/yuv.wgsl`](src/gpu/yuv.wgsl) | The shader that does it. |
 | [`src/gpu/composer.rs`](src/gpu/composer.rs) | Puts several images together into one. |
 | [`src/gpu/pipelines.rs`](src/gpu/pipelines.rs) | Sets up the shader programs and what they are given. |
 | [`src/gpu/shader.wgsl`](src/gpu/shader.wgsl) | The shader programs that place, fade and blend images. |
@@ -102,6 +106,10 @@ Playing videos and animated GIFs.
 | [`src/video/gif.rs`](src/video/gif.rs) | Plays an animated GIF, keeping only the newest picture in memory. |
 | [`src/video/player/mod.rs`](src/video/player/mod.rs) | Plays a video with GStreamer, and hands over each picture as it is due. |
 | [`src/video/player/trim.rs`](src/video/player/trim.rs) | Works out which part of a video plays, and what it skips. |
+| [`src/video/player/control.rs`](src/video/player/control.rs) | Pauses a video, moves it, and plays it again after it ends. |
+| [`src/video/player/seeking.rs`](src/video/player/seeking.rs) | Makes jumps from Show's bar one at a time, keeping only the newest waiting one. |
+| [`src/video/player/sink.rs`](src/video/player/sink.rs) | Where a video's pictures arrive, including the one a paused video stops on after a jump. |
+| [`src/video/player/frame.rs`](src/video/player/frame.rs) | Hands a decoded picture to the graphics card: a video's YUV planes, or a live picture's RGBA. |
 
 Each `mod.rs` that isn't listed only names the files in its folder.
 

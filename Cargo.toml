@@ -165,3 +165,12 @@ codegen-units = 1
 # 6 MB smaller, nothing changes for users. Installers that want readable
 # crash reports keep the symbols aside.
 strip = true
+
+# Debug builds: other people's crates lightly optimized. Unoptimized, the
+# operator's unwind tables passed the macOS linker's 16 MB limit ("__eh_frame
+# section too large"); this keeps them at 12 MB, makes debug runs quicker,
+# and links faster (a one-line rebuild took 11 s instead of 26). They are
+# built once, so our own code still rebuilds as fast as before. Optimizing
+# our own code instead doubled every rebuild.
+[profile.dev.package."*"]
+opt-level = 1

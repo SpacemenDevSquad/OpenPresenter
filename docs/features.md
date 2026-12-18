@@ -47,20 +47,19 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature |
 |---|---|
-| ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and (on macOS) HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; unused ones removed (ADR-0009) |
+| ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; unused ones removed (ADR-0009) |
 | ✅ | Animated GIFs play on screen, any number on a slide with videos; copies of one GIF share one player (ADR-0009) |
 | ✅ | Sounds on slides: an Audio element (an icon only the operator sees), converted to AAC, played through Audio Output while its slide is live, with trim, skips, Loop and volume (ADR-0012); kept like pictures, inside playlist files |
 | ✅ | Drop pictures, videos and sounds into a slide of the Show grid: they fill it (keeping their shape) or, for sounds, sit at its top-right corner (ADR-0006; the selected slide on Linux) |
-| ⬜ | HEIC pictures on Windows and Linux |
 | ✅ | Gradient backgrounds: the color pop-out turns a shape's or a text box's background into a gradient, with a second color and an angle (ADR-0005) |
 | ✅ | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output, any number per slide (ADR-0011) |
 | ✅ | Playlist bundles: File → Export Playlist → OpenPresenter Bundle (.opb) takes a playlist with its pictures and videos to another computer; it opens as a new playlist (ADR-0004) |
-| 🚧 | Hardware video decoding (VideoToolbox / D3D11 / VA-API): GStreamer uses the computer's own decoder where it has one; choosing explicitly and converting frames on the GPU come later |
+| ✅ | Hardware video decoding (VideoToolbox / D3D11 / VA-API): GStreamer uses the computer's own decoder where it has one, and frames go to the GPU as YUV, converted to RGB there (ADR-0011) |
 | ✅ | Looping video backgrounds behind lyrics: Loop in the Playback window, seamless (ADR-0011) |
-| ✅ | Video as foreground content (announcement videos, countdowns): videos play on slides, with a placeholder where they can't (ADR-0011), loop and brightness, trim and skip sections in the Playback window, posters in the editor, volume; playback controls during the show come later |
-| ⬜ | Video transport during the show: play, pause, scrub, end behavior (Loop, trim and skips are in the Playback window) |
+| ✅ | Video as foreground content (announcement videos, countdowns): videos play on slides, with a placeholder where they can't (ADR-0011), loop and brightness, trim and skip sections in the Playback window, posters in the editor, volume |
+| ✅ | Video and sound transport during the show: when the live slide has one video or sound, a play/pause button and a bar with times under the output preview on Show; dragging it is live on the output (ADR-0011) |
 | ✅ | Audio from videos to a chosen output device: Settings → Audio → Audio Output, and Audio Monitoring for the Playback window (ADR-0012) |
-| ⬜ | Media bin: browse imported images and videos with thumbnails |
+| ✅ | Media bin: + Add Element → Image, Video or Audio browses what is stored, pictures and videos as tiles with their names, with a search box |
 | ✅ | Audio-only playback (walk-in music): a sound on a slide plays while it is live (ADR-0012) |
 | ✅ | Live camera / capture card input, sound input and display capture: a Live Input element on slides, props and screens (ADR-0013) |
 | ✅ | Cropping pictures, videos and live pictures, by number or by dragging (ADR-0006) |
@@ -107,6 +106,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | PowerPoint (`.pptx`, `.ppt`) import: each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice (chosen in Settings → Deck), and the file becomes a library deck (ADR-0008) |
 | ✅ | Lines: width, color, solid, dashed or dotted, and arrowheads; a click on the line adds a point to drag, which curves it; points are selected (several with ⌘/Ctrl), moved and deleted (ADR-0005, ADR-0006) |
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together |
+| ✅ | + Add Element → Image, Video or Audio: choose one already stored (pictures and videos as tiles with their names, three in a row; sounds by name), with a search box, or Import from Files… Pictures keep the name of the file they came from |
 | ✅ | Triangles, stars and hearts, with a fill and an outline like circles; the + Add Element pop-out shows each element with its symbol, under Content and Shapes (ADR-0005) |
 | ✅ | The slide's element list in the editor: every element front first, click to select (⌘/Shift-click for several), drag to move in front or behind (ADR-0006) |
 | ✅ | Hide an element with the eye in the element list: drawn on no display or preview, never played, can't be selected or moved (ADR-0005) |
@@ -188,9 +188,11 @@ The protocol is ready for these, but none is built yet.
 |---|---|
 | ✅ | Builds for macOS (Apple Silicon + Intel), Windows and Linux in CI |
 | 🚧 | Signed and notarized macOS app; Windows installer; Linux package: built on GitHub from a version tag, or by hand with the scripts in `packaging/` (ADR-0017); the first GitHub release, 0.12.0-alpha.1, has all four installers; still to be tried on every system |
+| ⬜ | Signed Windows installer and programs: an Authenticode code-signing certificate (such as Azure Trusted Signing), so Windows SmartScreen doesn't warn about an unknown publisher. Windows has no notarization; signing is its equivalent |
 | ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Developer shows their size, opens and purges the folder, and turns on detailed logs (ADR-0016) |
 | ✅ | OpenPresenter's files (`.opp`, `.opb`, `.oplib`, `.opd`) have their own icons and open in OpenPresenter when double-clicked, on macOS and Windows, and on Linux with an AppImage integration tool; a running OpenPresenter opens them itself (ADR-0019); Windows and Linux still to be tried |
 | ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0018); Update Found offers Update Now (with a progress bar, and Cancel while downloading), Release Notes or Ignore, or updates install themselves when OpenPresenter quits; pre-releases only with Include pre-releases on; installing on Windows and Linux still to be tried |
+| ⬜ | Choose the video decoder explicitly (VideoToolbox / D3D11 / VA-API, or software) instead of GStreamer picking one |
 | ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list; the user guide and first-launch setup guide live there too. Planned in the openpresenter.org repository's `features.md` |
 
 ## 11. Design and website
@@ -202,7 +204,7 @@ The protocol is ready for these, but none is built yet.
 | ✅ | UI themes for the operator window: Violet, Dark (grays, no haze) and Orange (ADR-0020) |
 | ✅ | Props beside Macros in the Show sidebar, as a grid with pictures or a list (Settings → Quick Menu) |
 | ⬜ | Timers beside them (it says "Coming soon"). Settings → Quick Menu already has the grid or list choice |
-| ⬜ | Redesign openpresenter.org to describe the features and help sell the app |
+| ✅ | Redesign openpresenter.org to describe the features and help sell the app |
 
 ---
 

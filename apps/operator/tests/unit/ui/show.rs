@@ -185,3 +185,59 @@ fn props_are_listed_and_clicked_as_a_list_or_a_grid() {
     assert_eq!(*opened.borrow(), 1);
     assert_eq!(*clicked.borrow(), [1, 0, 1, 0]);
 }
+
+#[test]
+fn the_live_video_can_be_paused_and_moved() {
+    use i_slint_backend_testing::ElementHandle;
+    use slint::platform::PointerEventButton;
+    let ui = window(1400.0, 900.0);
+    let live_media = ui.global::<ui::LiveMedia>();
+    live_media.set_shown(true);
+    live_media.set_duration(60_000.0);
+    live_media.set_position(15_000.0);
+    let pressed = Rc::new(RefCell::new(0));
+    let counted = pressed.clone();
+    live_media.on_play_pause(move || *counted.borrow_mut() += 1);
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let started = heard.clone();
+    live_media.on_scrub_started(move || started.borrow_mut().push("start".to_string()));
+    let moved = heard.clone();
+    live_media.on_scrubbed(move |at| {
+        moved
+            .borrow_mut()
+            .push(format!("to {}", (at / 1000.0).round()))
+    });
+    let ended = heard.clone();
+    live_media.on_scrub_ended(move |at| {
+        ended
+            .borrow_mut()
+            .push(format!("end {}", (at / 1000.0).round()))
+    });
+    ui.show().expect("shows");
+    wait(10);
+
+    click_named(&ui, "Pause");
+    assert_eq!(*pressed.borrow(), 1);
+
+    // Dragging moves it as the mouse goes: live on the output.
+    let bar = ElementHandle::find_by_element_id(&ui, "LiveMediaBar::bar")
+        .next()
+        .expect("the bar");
+    let (corner, size) = (bar.absolute_position(), bar.size());
+    let at = |part: f32| {
+        LogicalPosition::new(corner.x + size.width * part, corner.y + size.height / 2.0)
+    };
+    let button = PointerEventButton::Left;
+    let window = ui.window();
+    window.dispatch_event(WindowEvent::PointerMoved { position: at(0.25) });
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position: at(0.25),
+        button,
+    });
+    window.dispatch_event(WindowEvent::PointerMoved { position: at(0.75) });
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position: at(0.75),
+        button,
+    });
+    assert_eq!(*heard.borrow(), ["start", "to 15", "to 45", "end 45"]);
+}

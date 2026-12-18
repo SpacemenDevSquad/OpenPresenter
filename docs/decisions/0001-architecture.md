@@ -11,7 +11,7 @@
 **One protocol.** They talk only through `crates/protocol`, over a local socket (`crates/ipc`, one per user, `interprocess`).
 
 - Newline-separated JSON, one message per line: easy to debug, and ready for a web remote. No images cross it.
-- Handshake: `Hello` with the protocol version, answered by `Welcome` with the whole state, or `Rejected`. Versions must match exactly. Any change to a message bumps `PROTOCOL_VERSION`.
+- Handshake: `Hello` with the app version (such as `0.15.0-alpha`), answered by `Welcome` with the whole state, or `Rejected` with the output engine's version. There is no separate protocol version: both programs come from one install, so they must be the same app version, and a difference means an old engine still running (after a crash or an update) or a broken install. The old engine quits and the operator starts its own; only if that one differs too does the operator say to reinstall OpenPresenter and quit. Engines from before this check (v0.14 and earlier) hang up instead of answering; after three hang-ups the operator asks the user to quit the old engine. The operator never retries at once, and the output waits a second before hanging up on a hello it can't read and logs such clients at most once a minute, so a mismatch can't become a busy loop.
 - **Commands** say what to do, never "toggle", so a remote can safely resend one. **Events** go to every client.
 
 **Who owns what.**

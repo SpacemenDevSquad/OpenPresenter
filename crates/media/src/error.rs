@@ -16,10 +16,10 @@ pub enum MediaError {
     /// The file isn't a picture OpenPresenter can read.
     #[error("this isn't a picture OpenPresenter can read ({0})")]
     NotAPicture(String),
-    /// HEIC/HEIF pictures can't be read on this computer.
+    /// HEIC/HEIF pictures can't be read: the HEVC decoder is missing.
     #[error(
-        "HEIC pictures (from iPhones) can't be read on this computer yet. \
-         Please export it as JPEG or PNG first"
+        "HEIC pictures (from iPhones) can't be read: the HEVC decoder is missing. \
+         Please reinstall OpenPresenter, or export the picture as JPEG or PNG"
     )]
     HeicUnsupported,
     /// The picture couldn't be converted.

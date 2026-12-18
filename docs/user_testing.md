@@ -43,6 +43,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Icons and slide outlines stay steady while the window is resized (no flashing), also in Playback | | | |
 | Sidebars resize by dragging, and keep their width at the next start | | | |
 | Starting it again while it runs brings the window forward (no second window) | | | |
+| An output engine of another version left running (force quit the window, install another build, open it) is replaced within a few seconds; no high CPU | | | |
 
 ## Displays and output
 
@@ -113,6 +114,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Back up When Quitting: a pop-up shows it, Skip quits at once, and OpenPresenter then closes | | | |
 | Back Up Now with backups off: "Backing up…", then "Last backup" shows the time. Again at once: "No changes since the last backup" | | | |
 | Restore Backup…: after reopening, decks, videos, macros and displays are as they were then; the library from before it is in the list | | | |
+| Restore Backup… with a damaged backup (a copy cut in half) or one from an earlier build: a message says why, OpenPresenter keeps running, and the library is unchanged | | | |
 | Drop an `.oplib` on the window: imported | | | |
 
 ## Imports
@@ -147,6 +149,9 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Line: click to add a point, drag it to curve the line; drag the ends (Shift: 15° steps) and the whole line; arrowheads, dashes and dots keep their look while dragging; the same on a display | | | |
 | Line points: the selected one is violet (gray or orange in the other themes); ⌘/Ctrl-click selects several; drag, arrow keys, the delete keys and the toolbar's Delete button act on them; Esc unselects | | | |
 | + Add Element: the pop-out closes when an element is picked or on a click beside it | | | |
+| + Add Element → Image / Video / Audio: stored ones are listed (pictures and videos as tiles with names, 3 in a row, 9 showing; sounds as names); one goes on the slide; Import from Files… opens the file dialog; with none stored, the file dialog opens at once | | | |
+| In that dialog, typing searches at once: only names with every word typed show; "Nothing found" when none match; the chosen one is the one clicked | | | |
+| A picture added from a file shows its file name there; the same picture added again under another name keeps the first | | | |
 | Elements behind a slanted line can be clicked beside it | | | |
 | Gradient in the color pop-out of each shape and a text box: second color, angle, see-through colors; the same on a display | | | |
 | Copy, paste, duplicate elements and slides | | | |
@@ -171,13 +176,14 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
-| Pictures: PNG, JPEG, GIF, WebP, SVG; *(macOS)* HEIC | | | |
+| Pictures: PNG, JPEG, GIF, WebP, SVG, HEIC (an iPhone photo, upright) | | | |
 | Animated GIF plays on the output | | | |
 | Drop a picture / video / sound onto a slide in the Show grid | | | |
 | Video converts in the background; plays smoothly live | | | |
 | Video loop (seamless), start/end, skips, brightness, volume | | | |
 | Looping video background behind lyrics | | | |
 | Sound on a slide plays while live; stops when the slide changes | | | |
+| A live slide with one video (or one sound): Play/Pause and the bar under the output preview; drag it and the output follows live, then plays on from there (a paused one stays paused); the time doesn't jump to 0:00; at the end, Play starts over. Two videos: no bar | | | |
 | Audio Output device and volume; Audio Monitoring in Playback window | | | |
 | Crop a picture and a video, by number and by dragging | | | |
 | Settings → Video: folder size, open, purge | | | |

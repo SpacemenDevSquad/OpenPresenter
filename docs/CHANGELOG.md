@@ -13,6 +13,10 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **File icons and double-clicking:** playlists, bundles, libraries and decks open in OpenPresenter (on Linux, with a tool such as AppImageLauncher).
 - **Logs and crash files**, kept on your computer and never uploaded, with a notice after a crash. See Settings → Developer.
 - **Settings → Credits:** what OpenPresenter is built with.
+- **HEIC pictures (iPhone photos) on Windows and Linux**, and faster on macOS.
+- **Reuse pictures, videos and sounds:** + Add Element → Image, Video or Audio lists the ones already in OpenPresenter, as large tiles with their names, with a search box. Or import a new one. Pictures keep the name of the file they came from.
+- **Videos use far less of the processor:** frames are turned into colors on the graphics card (about a quarter of the processor time for 1080p).
+- **Play, pause and move the live video or sound** from Show: a button and bar under the output preview, when the slide has one. Dragging the bar shows the video moving on the output as you go.
 - **A + on the Library tab** makes a new deck: import one, paste its lyrics, or start with a blank one.
 - **A slider for the size of the slides** in the lower right corner of Show: 2 to 5 in a row, filling it.
 - **Reflow:** a Delete Slide Break button, a slider for the size of its text, and a line above each slide with its number and a ⋯ menu. It shows the playlist's dividers.
@@ -32,6 +36,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Changed
 
+- **An output engine left from another version is replaced:** it quits and the window starts its own. If even that one differs, OpenPresenter says to reinstall it and quits.
 - **Sidebars can be resized** on Show, Edit and Overlays: drag the gap beside them.
 - **A new look:** a slim top bar with icons, glass-like panels over a dark blue and violet window, one font (Inter) on every system, and boxed switches instead of tabs. On macOS the window's buttons sit in the top bar. The playlist shows the opened file's name at the top. Arrows above the output preview change which display it shows. Pinned macros start as a list (Settings → Quick Menu has the grid).
 - **Renaming** a deck or divider in the playlist types over the name in its place, with no box.
@@ -39,11 +44,14 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Slide numbers** start over in each deck.
 - **Settings** are in a new order; Logging and Debug are now Developer, and Macros is Quick Menu.
 - **Version 1 of the library and files.** Those from the pre-releases aren't read: an old library is renamed and kept, and OpenPresenter starts with an empty one.
+- **A library from 0.14 or earlier is set aside** in the same way: pictures now keep their file names, which needs a change to its tables.
 - **Playlists, decks, libraries and bundles have a new format** (version 2). Files saved by earlier pre-releases don't open. The library on your computer stays.
 - Intel Macs now need only macOS 10.15 Catalina. Apple Silicon needs macOS 11.
 
 ### Fixed
 
+- **Restoring a bad backup:** a damaged one, or one from an earlier build, is now refused with a message before OpenPresenter quits, and the library stays as it was. One from an earlier build used to be restored and then set aside, leaving an empty library.
+- **Stuck on "Starting output…" with high CPU** when an older output engine was still running: the window tried to reconnect without pause and filled the log.
 - **Settings' sidebar** scrolls when the window is too low for it.
 - **Selecting text on a slide:** every second click, and most drags, were lost. A double-click now selects its word the first time, and a third click selects the line.
 - A slightly shaky double-click no longer nudges the text box.

@@ -89,9 +89,9 @@ fn main() -> ExitCode {
     let Some(library) = crate::opening::library::get_ready() else {
         return ExitCode::SUCCESS;
     };
-    // A pre-release library database is renamed aside before anything
-    // opens it, so 1.0 starts with an empty library (ADR-0004). Logged once
-    // logging has started.
+    // A pre-release library database, or one whose tables an earlier build
+    // made differently, is renamed aside before anything opens it, so the
+    // library starts empty (ADR-0004). Logged once logging has started.
     let set_aside = database::set_aside_prerelease();
     // "Detailed logs" in Settings is the same as --debug (ADR-0016).
     let debug = debug || crate::controller::settings::logging::detailed_chosen();
@@ -102,7 +102,7 @@ fn main() -> ExitCode {
     match set_aside {
         Ok(Some(aside)) => tracing::warn!(
             aside = %aside.display(),
-            "the library database was from a pre-release version; renamed, starting empty"
+            "the library database was from a pre-release or an earlier build; renamed, starting empty"
         ),
         Ok(None) => {}
         Err(error) => tracing::error!(%error, "couldn't set the pre-release database aside"),

@@ -10,7 +10,12 @@ Turns the pictures, videos and sounds people add into what OpenPresenter stores:
 | [`src/pictures/import.rs`](src/pictures/import.rs) | Adds a picture: turns it the right way up, shrinks it to fit 4K, and stores it as WebP. |
 | [`src/pictures/gif.rs`](src/pictures/gif.rs) | Keeps animated GIFs moving, without their extra data. |
 | [`src/pictures/svg.rs`](src/pictures/svg.rs) | Rewrites SVG drawings so they look the same on every computer. |
-| [`src/pictures/heic.rs`](src/pictures/heic.rs) | Reads iPhone photos (HEIC) with the computer's own decoder. This works on macOS only for now. |
+| [`src/pictures/heic/mod.rs`](src/pictures/heic/mod.rs) | Reads iPhone photos (HEIC), with the reader below; on macOS, the system's own is the fallback. |
+| [`src/pictures/heic/boxes.rs`](src/pictures/heic/boxes.rs) | Splits a HEIC file into its parts ("boxes") and reads numbers from them. |
+| [`src/pictures/heic/container.rs`](src/pictures/heic/container.rs) | Finds the main picture in a HEIC file: its tiles, size, colors and turns. |
+| [`src/pictures/heic/decoding.rs`](src/pictures/heic/decoding.rs) | Decodes the tiles with the HEVC decoder that plays videos, and puts them together. |
+| [`src/pictures/heic/pixels.rs`](src/pictures/heic/pixels.rs) | Turns decoded tiles into RGB pixels, then turns, flips and crops the picture. |
+| [`src/pictures/heic/macos.rs`](src/pictures/heic/macos.rs) | macOS's own HEIC reader (`sips`). |
 | [`src/video/mod.rs`](src/video/mod.rs) | How videos are stored, and the list of the files below. |
 | [`src/video/add.rs`](src/video/add.rs) | Adds a video or sound: names it by its contents and copies it into the media folder. |
 | [`src/video/probe.rs`](src/video/probe.rs) | Finds out what is in a video or sound file: its size, length and formats. |
@@ -27,5 +32,6 @@ Turns the pictures, videos and sounds people add into what OpenPresenter stores:
 | [`src/live_input/preview/pipelines.rs`](src/live_input/preview/pipelines.rs) | The GStreamer steps of that preview, kept small to save power. |
 | [`src/live_input/preview/screen_source.rs`](src/live_input/preview/screen_source.rs) | Captures a display, in each system's own way. |
 | [`src/live_input/preview/error.rs`](src/live_input/preview/error.rs) | Why a preview can't start. |
+| [`tests/fixtures/`](tests/fixtures/) | Small made-up files that the tests read. |
 | `mod.rs` in other folders | Only lists the files in its folder. |
 | [`tests/unit/`](tests/unit/) | The tests, laid out in the same folders as `src/`. `support.rs` holds what several of them share. |

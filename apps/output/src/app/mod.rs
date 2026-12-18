@@ -138,6 +138,8 @@ impl App {
             playing_serial: 0,
             playing_for: None,
             next_player: 0,
+            reported_playback: None,
+            next_playback_report: Instant::now(),
             frames_pending: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             audio: crate::audio::output::AudioOutput::default(),
             proxy: self.proxy.clone(),
@@ -189,6 +191,7 @@ impl ApplicationHandler<UserEvent> for App {
             running.next_check = Instant::now() + CHECK_INTERVAL;
         }
         running.hide_idle_pointers(now);
+        running.report_playback(now);
         event_loop.set_control_flow(ControlFlow::WaitUntil(running.next_wake()));
     }
 

@@ -38,7 +38,17 @@ fn videos_are_recorded_updated_and_purged() {
     );
     let poster = picture(b"poster");
     assert_eq!(database.image_info(&poster.id).expect("reads"), None);
+    assert_eq!(database.media_poster_info(&id).expect("reads"), None);
     database.set_media_poster(&id, &poster).expect("stores");
+    assert_eq!(
+        database.media_poster_info(&id).expect("reads"),
+        Some(crate::PictureInfo {
+            id: poster.id.clone(),
+            width: poster.width,
+            height: poster.height,
+            name: String::new(),
+        })
+    );
     assert_eq!(
         database.media_poster(&id).expect("reads"),
         Some(poster.clone())
@@ -97,4 +107,35 @@ fn videos_are_recorded_updated_and_purged() {
         [(id.clone(), video.file)]
     );
     assert_eq!(database.media(&id).expect("reads"), None);
+}
+
+#[test]
+fn stored_videos_and_sounds_are_listed_by_name() {
+    let database = Database::open_in_memory().expect("opens");
+    let stored = |byte: &str, name: &str, kind| {
+        let id = MediaId::from_hex(&byte.repeat(16)).expect("hex");
+        let media = StoredMedia {
+            file: format!("{}.mp4", id.as_str()),
+            id,
+            width: 0,
+            height: 0,
+            duration_ms: 1000,
+            state: model::MediaState::Converted,
+            name: name.into(),
+            kind,
+        };
+        database.put_media(&media).expect("records");
+        media
+    };
+    let walk = stored("01", "walk.mp4", model::MediaKind::Video);
+    let anthem = stored("02", "Anthem.mov", model::MediaKind::Video);
+    let bells = stored("03", "Bells.mp3", model::MediaKind::Audio);
+    assert_eq!(
+        database.all_media(model::MediaKind::Video).expect("lists"),
+        [anthem, walk]
+    );
+    assert_eq!(
+        database.all_media(model::MediaKind::Audio).expect("lists"),
+        [bells]
+    );
 }

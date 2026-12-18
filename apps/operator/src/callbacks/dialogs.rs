@@ -29,6 +29,12 @@ pub(super) fn connect(ui: &AppWindow) {
     ui.global::<ui::RestoreDialog>()
         .on_answer(|choice| with_controller(|c| c.restore_answer(choice)));
 
+    let media_dialog = ui.global::<ui::MediaDialog>();
+    media_dialog.on_chosen(|index| with_controller(|c| c.stored_media_chosen(place(index))));
+    media_dialog.on_searched(|text| with_controller(|c| c.stored_media_searched(&text)));
+    media_dialog.on_import(|| with_controller(|c| c.stored_media_import()));
+    media_dialog.on_cancel(|| with_controller(|c| c.close_media_dialog()));
+
     let labels = ui.global::<ui::SlideLabels>();
     labels.on_color_picked(|color| with_controller(|c| c.new_label_color_picked(color)));
     labels.on_hex_typed(|hex| with_controller(|c| c.new_label_hex_typed(&hex)));

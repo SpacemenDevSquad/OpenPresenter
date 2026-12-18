@@ -64,7 +64,7 @@ impl Controller {
                     let result = media::import_file(&path);
                     let _ = slint::invoke_from_event_loop(move || {
                         crate::controller::with_controller(|controller| {
-                            controller.show_picture_ready(&slide, result);
+                            controller.show_picture_ready(&slide, &path, result);
                         });
                     });
                 });
@@ -88,6 +88,7 @@ impl Controller {
     fn show_picture_ready(
         &mut self,
         slide: &ShowSlide,
+        path: &std::path::Path,
         result: Result<model::StoredImage, media::MediaError>,
     ) {
         let image = match result {
@@ -100,7 +101,7 @@ impl Controller {
                 return;
             }
         };
-        self.store_images(std::slice::from_ref(&image));
+        self.store_picture_from(&image, path);
         let placed = self.put_on_shown_slide(slide, |size| {
             let mut picture = ImageBox::new_on(size, image.id.clone(), image.width, image.height);
             picture.frame = fitting(size, image.width, image.height);

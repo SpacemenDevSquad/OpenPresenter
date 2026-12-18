@@ -1,7 +1,7 @@
 //! Copying a library and its media files.
 
 use crate::error::DbError;
-use crate::prerelease::versions;
+use crate::prerelease::{same_tables, versions};
 use crate::schema::{APPLICATION_ID, SCHEMA_VERSION};
 use rusqlite::{Connection, OpenFlags};
 use std::ops::ControlFlow;
@@ -45,6 +45,54 @@ pub(crate) fn check_library(path: &Path) -> Result<(), DbError> {
         return Err(DbError::NewerSchema(version));
     }
     Ok(())
+}
+
+/// Makes sure the backup at `path` can be restored, before anything is
+/// replaced: a library of this version, with this build's tables, and
+/// whole (SQLite's quick check, which reads every page).
+pub(crate) fn check_backup(path: &Path) -> Result<(), DbError> {
+    check_library(path)
+        .map_err(damaged_if_unreadable)
+        .map_err(|error| match error {
+            // A database, but one SQLite can't read through.
+            DbError::NotALibrary(_) if starts_like_sqlite(path) => DbError::DamagedBackup,
+            error => error,
+        })?;
+    let connection = open_existing(path)?;
+    let verdict: String = connection
+        .query_row("PRAGMA quick_check(1)", [], |row| row.get(0))
+        .map_err(|error| damaged_if_unreadable(error.into()))?;
+    if verdict != "ok" {
+        return Err(DbError::DamagedBackup);
+    }
+    if !same_tables(&connection).map_err(damaged_if_unreadable)? {
+        return Err(DbError::EarlierBackup);
+    }
+    Ok(())
+}
+
+/// Whether the file at `path` starts as every SQLite database does.
+fn starts_like_sqlite(path: &Path) -> bool {
+    use std::io::Read;
+    let mut start = [0; 16];
+    std::fs::File::open(path)
+        .and_then(|mut file| file.read_exact(&mut start))
+        .is_ok_and(|()| &start == b"SQLite format 3\0")
+}
+
+/// SQLite's "not a database" and "malformed" mean a damaged backup.
+fn damaged_if_unreadable(error: DbError) -> DbError {
+    match &error {
+        DbError::Sqlite(rusqlite::Error::SqliteFailure(failure, _))
+            if matches!(
+                failure.code,
+                rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt
+            ) =>
+        {
+            DbError::DamagedBackup
+        }
+        _ => error,
+    }
 }
 
 /// Copies the library at `from` into the new file `to`, whole and sound

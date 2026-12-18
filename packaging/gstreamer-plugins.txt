@@ -12,7 +12,7 @@ coreelements        all
 typefindfunctions   all
 # playbin, decodebin, parsebin.
 playback            all
-# appsink.
+# appsrc and appsink.
 app                 all
 # videoconvert and videoscale (one plugin from GStreamer 1.22, two before);
 # videorate.
@@ -35,11 +35,12 @@ wavparse            all
 mpegtsdemux         all
 mpegpsdemux         all
 ogg                 all
-# Parsers (aacparse, h264parse, h265parse, mpegaudioparse).
+# Parsers (aacparse, h264parse, h265parse, mpegaudioparse); h265parse also
+# reads HEIC pictures.
 audioparsers        all
 videoparsersbad     all
-# Decoders for what the computer can't decode itself, and the AAC encoder
-# (avenc_aac); FLAC, Vorbis and Opus sound.
+# Decoders for what the computer can't decode itself (avdec_h265 also decodes
+# HEIC pictures), and the AAC encoder (avenc_aac); FLAC, Vorbis and Opus sound.
 libav               all
 flac                all
 vorbis              all

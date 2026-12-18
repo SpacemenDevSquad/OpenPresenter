@@ -28,6 +28,21 @@ pub enum Event {
         /// Every connected display, then assigned ones that aren't connected.
         displays: Vec<DisplayInfo>,
     },
+    /// Where the live slide's video or sound is: sent when it starts,
+    /// pauses or jumps, and a few times a second while it plays. `None`
+    /// when the live slide has no video or sound, or more than one.
+    PlaybackChanged(Option<Playback>),
+}
+
+/// Where the live slide's only video or sound is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Playback {
+    /// Milliseconds from the beginning of its file.
+    pub position_ms: u64,
+    /// How long its file is, once known.
+    pub duration_ms: Option<u64>,
+    /// Paused, or ended without looping.
+    pub paused: bool,
 }
 
 /// Everything the output engine knows, sent in [`ServerMessage::Welcome`](crate::ServerMessage::Welcome).
@@ -44,6 +59,9 @@ pub struct OutputState {
     /// The props put on screen (ADR-0014).
     #[serde(default)]
     pub props: Vec<PropShown>,
+    /// Where the live slide's only video or sound is, if it has one.
+    #[serde(default)]
+    pub playback: Option<Playback>,
 }
 
 /// What is on screen.

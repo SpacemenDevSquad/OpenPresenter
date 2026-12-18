@@ -197,3 +197,79 @@ fn a_damaged_library_can_be_restored() {
         .any(|entry| entry.file_name().to_string_lossy().contains("-damaged-"));
     assert!(aside, "nothing is thrown away");
 }
+
+/// A good backup, and backups that can't be restored: an earlier build's,
+/// cut short, and not a database at all.
+fn bad_backups(library: &Path, backups: &Path) -> (PathBuf, Vec<(PathBuf, &'static str)>) {
+    let good = make_backup(library, backups, usize::MAX, &mut |_| {
+        ControlFlow::Continue(())
+    })
+    .expect("backs up")
+    .expect("a backup");
+    let bytes = std::fs::read(&good).expect("reads");
+    let earlier = backups.join("OpenPresenter 2020-01-01 10-00-00.db");
+    std::fs::copy(&good, &earlier).expect("copies");
+    let connection = rusqlite::Connection::open(&earlier).expect("opens");
+    connection
+        .execute_batch("ALTER TABLE images DROP COLUMN name;")
+        .expect("makes an earlier one");
+    drop(connection);
+    let cut_short = backups.join("OpenPresenter 2020-01-02 10-00-00.db");
+    std::fs::write(&cut_short, &bytes[..bytes.len() / 2]).expect("writes");
+    let not_one = backups.join("OpenPresenter 2020-01-03 10-00-00.db");
+    std::fs::write(&not_one, b"not a database at all".repeat(100)).expect("writes");
+    let bad = vec![
+        (earlier, "earlier"),
+        (cut_short, "damaged"),
+        (not_one, "not a library"),
+    ];
+    (good, bad)
+}
+
+#[test]
+fn a_bad_backup_is_refused_before_anything_changes() {
+    let test = TestFolder::new("restore-bad");
+    let (place, backups) = (test.place(), test.0.join("backups"));
+    let library = place.folder();
+    make_library(&library, "now", &[]);
+    let (_, bad) = bad_backups(&library, &backups);
+    for (backup, why) in bad {
+        let made = backups_in(&backups).len();
+        let error = prepare(&place, &LibraryChange::Restore(backup.clone())).expect_err("refused");
+        let refused = match why {
+            "earlier" => matches!(error, DbError::EarlierBackup),
+            "damaged" => matches!(error, DbError::DamagedBackup),
+            _ => matches!(error, DbError::NotALibrary(_)),
+        };
+        assert!(refused, "{}: {error}", backup.display());
+        assert!(!place.is_changing());
+        assert_eq!(backups_in(&backups).len(), made, "no backup made for it");
+        assert_eq!(name_of(&library).as_deref(), Some("now"));
+    }
+}
+
+#[test]
+fn a_backup_that_went_bad_after_it_was_chosen_never_replaces_the_library() {
+    let test = TestFolder::new("restore-went-bad");
+    let (place, backups) = (test.place(), test.0.join("backups"));
+    let library = place.folder();
+    make_library(&library, "now", &[]);
+    let (good, spoiled) = bad_backups(&library, &backups);
+    for (bad, _) in spoiled {
+        let chosen = backups.join("OpenPresenter 2021-01-01 10-00-00.db");
+        std::fs::copy(&good, &chosen).expect("copies");
+        let restore = LibraryChange::Restore(chosen.clone());
+        prepare(&place, &restore).expect("prepares");
+        place.start_change(&restore).expect("writes it down");
+        // Before the restart: the copy and the backup are replaced by bad
+        // ones (a full drive, another program).
+        let incoming = library.join("openpresenter-incoming").join(FILE_NAME);
+        std::fs::copy(&bad, &incoming).expect("spoils the copy");
+        std::fs::copy(&bad, &chosen).expect("spoils the backup");
+        let finished = place.finish_change().expect("one waits");
+        assert!(finished.is_err(), "{}", bad.display());
+        assert!(!place.is_changing());
+        assert_eq!(name_of(&library).as_deref(), Some("now"));
+        std::fs::remove_file(&chosen).expect("tidies");
+    }
+}

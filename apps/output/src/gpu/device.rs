@@ -27,6 +27,8 @@ pub struct Gpu {
     /// One set per surface format in use (almost always just one).
     pub(crate) pipelines: Vec<Pipelines>,
     pub(crate) black_view: wgpu::TextureView,
+    /// Converts videos' frames to RGB (ADR-0011).
+    pub(crate) yuv: crate::gpu::yuv::YuvConverter,
 }
 
 impl Gpu {
@@ -135,6 +137,7 @@ impl Gpu {
             },
         );
 
+        let yuv = crate::gpu::yuv::YuvConverter::new(&device, slide_format);
         let mut gpu = Self {
             instance,
             adapter,
@@ -148,6 +151,7 @@ impl Gpu {
             overlay_layout,
             pipelines: Vec::new(),
             black_view,
+            yuv,
         };
         let output = gpu.configure_surface(surface, window)?;
         tracing::debug!(elapsed_ms = started.elapsed().as_millis(), "graphics ready");

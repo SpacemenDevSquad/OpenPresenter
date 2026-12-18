@@ -54,7 +54,7 @@ python3 .github/scripts/check-layout.py  # file length, and no tests in src/
 - The database is storage, not a channel. Each table has one writer: the output engine writes `displays`, the operator the rest.
 - Every control action is a `Command`, safe to resend, as if a remote had sent it.
 - Only `apps/operator` uses Slint. Only `apps/output` uses winit and wgpu. Only `apps/output` and `crates/media` use GStreamer.
-- Changing a message bumps `PROTOCOL_VERSION`. Changing a type saved in files is a new format version, because `postcard` stores no field names.
+- The two programs check on connecting that they are the same app version; messages need no version of their own. Changing a type saved in files is a new format version, because `postcard` stores no field names.
 - From 1.0 on, whatever a released version saved must keep opening. Pre-release data is never converted.
 
 ## Layout (ADR-0021)

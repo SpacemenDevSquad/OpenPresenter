@@ -12,8 +12,13 @@ impl Controller {
     pub fn link_event(&mut self, event: LinkEvent) {
         match event {
             LinkEvent::Connecting => self.set_connection(ConnectionState::Connecting, ""),
-            LinkEvent::Reconnecting => self.set_connection(ConnectionState::Reconnecting, ""),
+            LinkEvent::Reconnecting => {
+                self.set_connection(ConnectionState::Reconnecting, "");
+                self.playback_changed(None);
+            }
             LinkEvent::Failed(message) => self.set_connection(ConnectionState::Failed, &message),
+            LinkEvent::WrongVersion(output_version) => self.wrong_version(&output_version),
+            LinkEvent::OldEngine => self.old_engine(),
             LinkEvent::Welcome(state) => self.welcome(*state),
             LinkEvent::Event(Event::PresentationChanged { name, presentation }) => {
                 // Usually our own presentation coming back; another client
@@ -44,6 +49,7 @@ impl Controller {
                 self.props_on_screen = props;
                 self.show_props_on();
             }
+            LinkEvent::Event(Event::PlaybackChanged(playback)) => self.playback_changed(playback),
         }
     }
 
@@ -51,6 +57,7 @@ impl Controller {
         self.set_connection(ConnectionState::Connected, "");
         self.displays = state.displays;
         self.props_on_screen = state.props;
+        self.playback_changed(state.playback);
         self.show_displays();
         self.show_props_on();
 
@@ -142,5 +149,40 @@ impl Controller {
             status.set_connection(state);
             status.set_connection_detail(detail.into());
         }
+    }
+
+    /// The output engine is another version: the install is broken. Says
+    /// so, then quits without asking (ADR-0001); nothing can be shown
+    /// until it is reinstalled.
+    fn wrong_version(&mut self, output_version: &str) {
+        crate::controller::window::show_error(
+            "Please reinstall OpenPresenter",
+            &format!(
+                "This window is version {}, but the output engine is {output_version}.",
+                crate::cli::VERSION
+            ),
+        );
+        self.finish_quitting();
+        let _ = slint::quit_event_loop();
+    }
+
+    /// An output engine from v0.14 or earlier is running: it can't be told
+    /// to quit, so the user quits it, and the operator quits too.
+    fn old_engine(&mut self) {
+        let process_list = if cfg!(target_os = "macos") {
+            "Activity Monitor"
+        } else if cfg!(windows) {
+            "Task Manager"
+        } else {
+            "System Monitor"
+        };
+        crate::controller::window::show_error(
+            "Quit the old output engine",
+            &format!(
+                "An older OpenPresenter output engine is still running. Quit \u{201c}openpresenter-output\u{201d} in {process_list}, then open OpenPresenter again."
+            ),
+        );
+        self.finish_quitting();
+        let _ = slint::quit_event_loop();
     }
 }

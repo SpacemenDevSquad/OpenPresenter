@@ -101,3 +101,61 @@ fn saving_a_deck_updates_the_pictures_it_uses() {
     database.remove_unused_images(&[]).expect("cleans");
     assert_eq!(database.image_count().expect("counts"), 0);
 }
+
+#[test]
+fn stored_pictures_are_listed_newest_first_without_posters() {
+    let database = Database::open_in_memory().expect("opens");
+    let older = picture(b"older");
+    let newer = picture(b"newer");
+    database.put_image(&older).expect("stores");
+    database.put_image(&newer).expect("stores");
+    let video = model::StoredMedia {
+        id: model::MediaId::from_hex(&"cd".repeat(16)).expect("hex"),
+        width: 1920,
+        height: 1080,
+        duration_ms: 1000,
+        file: "video.mp4".into(),
+        state: model::MediaState::Converted,
+        name: "Video.mp4".into(),
+        kind: model::MediaKind::Video,
+    };
+    database.put_media(&video).expect("records");
+    database
+        .set_media_poster(&video.id, &picture(b"poster"))
+        .expect("stores");
+    let listed: Vec<_> = database
+        .pictures()
+        .expect("lists")
+        .into_iter()
+        .map(|picture| picture.id)
+        .collect();
+    assert_eq!(listed, [newer.id, older.id]);
+}
+
+#[test]
+fn a_picture_keeps_the_first_name_it_was_given_and_leaves_with_it() {
+    let database = Database::open_in_memory().expect("opens");
+    let sunset = picture(b"sunset");
+    database.put_image(&sunset).expect("stores");
+    database
+        .name_image(&sunset.id, "sunset.jpg")
+        .expect("names");
+    // The same picture again, from a copy with another name.
+    database.put_image(&sunset).expect("stores");
+    database.name_image(&sunset.id, "copy.jpg").expect("names");
+    assert_eq!(
+        database.pictures().expect("lists"),
+        [crate::PictureInfo {
+            id: sunset.id.clone(),
+            width: 10,
+            height: 10,
+            name: "sunset.jpg".into(),
+        }]
+    );
+    database.remove_unused_images(&[]).expect("cleans");
+    assert!(database.pictures().expect("lists").is_empty());
+    // Stored again after it left, it takes the new name.
+    database.put_image(&sunset).expect("stores");
+    database.name_image(&sunset.id, "again.jpg").expect("names");
+    assert_eq!(database.pictures().expect("lists")[0].name, "again.jpg");
+}

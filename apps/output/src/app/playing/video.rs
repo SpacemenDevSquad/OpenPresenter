@@ -71,6 +71,8 @@ impl Running {
     /// never a switch on screen (ADR-0011). Only its Loop, Trim and Volume
     /// settings follow the slide (Trim from its next loop).
     pub(crate) fn play_target_video(&mut self, target: Content) {
+        // Show's play button and bar follow the new slide at once.
+        self.next_playback_report = std::time::Instant::now();
         // A slide's volume set by a macro lasts only while it is live
         // (ADR-0014).
         if self.slide_level_for.is_some_and(|slide| slide != target) {
@@ -374,8 +376,13 @@ impl Running {
             else {
                 continue;
             };
-            frame.with_pixels(|width, height, stride, pixels| {
-                gpu.write_video_frame(&playing.texture, width, height, stride, pixels);
+            frame.with_pixels(|width, height, pixels| match pixels {
+                crate::video::player::Pixels::Rgba { stride, rgba } => {
+                    gpu.write_video_frame(&playing.texture, width, height, stride, rgba);
+                }
+                crate::video::player::Pixels::Yuv(frame) => {
+                    gpu.write_yuv_frame(&playing.texture, &frame);
+                }
             });
             moved = true;
         }

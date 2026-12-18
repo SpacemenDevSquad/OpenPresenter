@@ -8,6 +8,20 @@ use crate::media::files::{kind_name, kind_of, media_row_with_id};
 use model::{ImageId, ImageKind, MediaId, Slide, StoredImage, StoredMedia};
 use rusqlite::{OptionalExtension, params};
 
+/// A stored picture, without its bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PictureInfo {
+    /// Its name in slides ([`ImageId::of`] its bytes).
+    pub id: ImageId,
+    /// Width in pixels.
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+    /// The file it came from, such as `sunset.jpg`; empty if it came
+    /// inside a playlist, deck or bundle.
+    pub name: String,
+}
+
 impl Database {
     /// Records which pictures design `id` uses, so they are kept.
     pub(crate) fn set_design_images(
@@ -58,6 +72,17 @@ impl Database {
         Ok(())
     }
 
+    /// Gives a stored picture the name of the file it came from, such as
+    /// `sunset.jpg`. Only database-wide: files carry pictures without
+    /// names. A picture already named keeps its first name.
+    pub fn name_image(&self, id: &ImageId, name: &str) -> Result<(), DbError> {
+        self.connection.execute(
+            "UPDATE images SET name = ?2 WHERE id = ?1 AND name = ''",
+            params![id.as_str(), name],
+        )?;
+        Ok(())
+    }
+
     /// A stored picture's kind and size, without its bytes (the output
     /// engine asks which pictures move, ADR-0009).
     pub fn image_info(&self, id: &ImageId) -> Result<Option<(ImageKind, u32, u32)>, DbError> {
@@ -76,6 +101,37 @@ impl Database {
             )
             .optional()?;
         Ok(row.and_then(|(kind, width, height)| Some((kind_of(&kind)?, width, height))))
+    }
+
+    /// Every stored picture but videos' posters, newest first (Add
+    /// Element's list of what is already in OpenPresenter).
+    pub fn pictures(&self) -> Result<Vec<PictureInfo>, DbError> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, width, height, name FROM images
+             WHERE id NOT IN (SELECT poster FROM media WHERE poster IS NOT NULL)
+             ORDER BY rowid DESC",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, u32>(1)?,
+                row.get::<_, u32>(2)?,
+                row.get::<_, String>(3)?,
+            ))
+        })?;
+        let mut pictures = Vec::new();
+        for row in rows {
+            let (id, width, height, name) = row?;
+            if let Some(id) = ImageId::from_hex(&id) {
+                pictures.push(PictureInfo {
+                    id,
+                    width,
+                    height,
+                    name,
+                });
+            }
+        }
+        Ok(pictures)
     }
 
     /// A stored picture, if it is there.

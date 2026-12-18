@@ -176,7 +176,7 @@ impl Controller {
                     let result = media::import_file(&path);
                     let _ = slint::invoke_from_event_loop(move || {
                         crate::controller::with_controller(|controller| {
-                            controller.editor_image_ready(slide, result);
+                            controller.editor_image_ready(slide, &path, result);
                         });
                     });
                 });
@@ -191,6 +191,7 @@ impl Controller {
     fn editor_image_ready(
         &mut self,
         slide: Option<usize>,
+        path: &std::path::Path,
         result: Result<model::StoredImage, media::MediaError>,
     ) {
         let image = match result {
@@ -206,14 +207,14 @@ impl Controller {
         if self.editor.slide != slide {
             return;
         }
-        self.store_images(std::slice::from_ref(&image));
+        self.store_picture_from(&image, path);
+        self.editor_put_picture(image.id, image.width, image.height);
+    }
+
+    /// Puts a stored picture on the slide being edited, selected.
+    pub(crate) fn editor_put_picture(&mut self, image: model::ImageId, width: u32, height: u32) {
         let size = self.editor_slide_size();
-        let element = Element::Image(model::ImageBox::new_on(
-            size,
-            image.id,
-            image.width,
-            image.height,
-        ));
+        let element = Element::Image(model::ImageBox::new_on(size, image, width, height));
         let Some(slide) = self.editor_slide_mut() else {
             return;
         };

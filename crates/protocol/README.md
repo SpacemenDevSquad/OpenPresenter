@@ -1,6 +1,6 @@
 # Protocol
 
-The messages the operator and the output engine send each other, and the only way they talk. Commands go to the output engine, and events come back. Changing a message means raising `PROTOCOL_VERSION`.
+The messages the operator and the output engine send each other, and the only way they talk. Commands go to the output engine, and events come back. The two programs check on connecting that they are the same app version, so messages can change freely between versions.
 
 | File | What it does |
 |---|---|

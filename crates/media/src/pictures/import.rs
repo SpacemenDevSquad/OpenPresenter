@@ -45,7 +45,7 @@ pub fn import(bytes: &[u8]) -> Result<StoredImage, MediaError> {
         return svg(bytes);
     }
     if heic::is_heic(bytes) {
-        return still(&heic::to_png(bytes)?);
+        return webp_of(fit_4k(heic::read(bytes)?).to_rgba8());
     }
     still(bytes)
 }

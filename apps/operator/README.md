@@ -10,6 +10,7 @@ The window people work in: it builds presentations and playlists, edits slides a
 | [`src/startup.rs`](src/startup.rs) | Starts everything in order, shows the window until it closes, and ends. |
 | [`src/cli.rs`](src/cli.rs) | Reads the command-line options and the files to open. |
 | [`src/connection.rs`](src/connection.rs) | Keeps the link to the output engine up, on a thread of its own, and starts the engine if it isn't running. |
+| [`src/connection/version_check.rs`](src/connection/version_check.rs) | What a failed handshake means: an old engine making way, a broken install, or an engine too old to answer. |
 | [`src/previews.rs`](src/previews.rs) | Draws the small pictures of slides on a background thread. |
 | [`src/hotkeys.rs`](src/hotkeys.rs) | Registers the keys that run macros, even while another app is in front. |
 | [`src/credits.rs`](src/credits.rs) | Lists the projects and fonts shown in Settings → Credits, with their licenses. |
@@ -119,6 +120,7 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/typing/presses.rs`](src/controller/editor/typing/presses.rs) | Tells clicks, double-clicks and drags on text apart. |
 | [`src/controller/editor/typing/words.rs`](src/controller/editor/typing/words.rs) | Finds the word or line at a place in the text. |
 | [`src/controller/editor/media.rs`](src/controller/editor/media.rs) | Adds and changes pictures, videos and sounds on a slide. |
+| [`src/controller/editor/stored_media.rs`](src/controller/editor/stored_media.rs) | Lists the pictures, videos or sounds already stored, for + Add Element, and filters them by name. |
 | [`src/controller/editor/deck_settings.rs`](src/controller/editor/deck_settings.rs) | Changes the size, fade and song details of the whole presentation. |
 | [`src/controller/editor/live/mod.rs`](src/controller/editor/live/mod.rs) | The settings of a Live Input, with a preview of it. |
 | [`src/controller/editor/live/inputs.rs`](src/controller/editor/live/inputs.rs) | Lists the cameras, displays and sound inputs to choose from. |
@@ -214,6 +216,7 @@ The output engine and its displays, as the operator sees them.
 | [`src/controller/output/displays.rs`](src/controller/output/displays.rs) | Chooses which displays are used, and tries a new one before keeping it. |
 | [`src/controller/output/display_names.rs`](src/controller/output/display_names.rs) | Keeps the names people give displays. |
 | [`src/controller/output/preview.rs`](src/controller/output/preview.rs) | Shows the picture of what a display is showing. |
+| [`src/controller/output/playback.rs`](src/controller/output/playback.rs) | The play button and bar under that picture, for the live slide's video or sound. |
 
 ## `src/controller/overlays/`
 
@@ -340,6 +343,7 @@ The questions that appear over the window.
 | [`ui/dialogs/name.slint`](ui/dialogs/name.slint) | Type a name. |
 | [`ui/dialogs/progress.slint`](ui/dialogs/progress.slint) | The library is being copied. |
 | [`ui/dialogs/restore.slint`](ui/dialogs/restore.slint) | Choose a backup to restore. |
+| [`ui/dialogs/stored_media.slint`](ui/dialogs/stored_media.slint) | Choose a stored picture, video or sound (tiles three in a row, or names, with a search box), or import one from the computer's files. |
 | [`ui/dialogs/theme.slint`](ui/dialogs/theme.slint) | Choose a theme. |
 | [`ui/dialogs/update.slint`](ui/dialogs/update.slint) | An update was found, and how far it is. |
 
@@ -359,6 +363,7 @@ The Show tab.
 | [`ui/show/output_panel.slint`](ui/show/output_panel.slint) | The panel on the right: the output and the quick menu. |
 | [`ui/show/new_label.slint`](ui/show/new_label.slint) | The New Label pop-out, and the labels used last. |
 | [`ui/show/output_preview.slint`](ui/show/output_preview.slint) | The picture of a display's output. |
+| [`ui/show/live_media.slint`](ui/show/live_media.slint) | The play button, bar and times under it. |
 | [`ui/show/quick_menu.slint`](ui/show/quick_menu.slint) | The macros, props and timers under it. |
 | [`ui/show/live_keys.slint`](ui/show/live_keys.slint) | The keys that run the show. |
 
