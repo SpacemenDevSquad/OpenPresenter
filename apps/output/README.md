@@ -107,6 +107,8 @@ Playing videos and animated GIFs.
 | [`src/video/player/mod.rs`](src/video/player/mod.rs) | Plays a video with GStreamer, and hands over each picture as it is due. |
 | [`src/video/player/trim.rs`](src/video/player/trim.rs) | Works out which part of a video plays, and what it skips. |
 | [`src/video/player/control.rs`](src/video/player/control.rs) | Pauses a video, moves it, and plays it again after it ends. |
+| [`src/video/player/seeking.rs`](src/video/player/seeking.rs) | Makes jumps from Show's bar one at a time, keeping only the newest waiting one. |
+| [`src/video/player/sink.rs`](src/video/player/sink.rs) | Where a video's pictures arrive, including the one a paused video stops on after a jump. |
 | [`src/video/player/frame.rs`](src/video/player/frame.rs) | Hands a decoded picture to the graphics card: a video's YUV planes, or a live picture's RGBA. |
 
 Each `mod.rs` that isn't listed only names the files in its folder.

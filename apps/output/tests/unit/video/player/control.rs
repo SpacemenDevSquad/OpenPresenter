@@ -1,6 +1,15 @@
 use crate::video::player::trim::Trim;
-use crate::video::player::{PlaySettings, Player};
+use crate::video::player::{Frame, PlaySettings, Player};
+use gstreamer as gst;
 use std::time::{Duration, Instant};
+
+/// Where a picture is in the video, in milliseconds (not its raw
+/// timestamp, which H.264 starts late).
+fn video_ms(frame: &Frame) -> Option<u64> {
+    let time = frame.sample.buffer()?.pts()?;
+    let segment = frame.sample.segment()?.downcast_ref::<gst::ClockTime>()?;
+    segment.to_stream_time(time).map(gst::ClockTime::mseconds)
+}
 
 /// Waits up to five seconds for `done`.
 fn until(mut done: impl FnMut() -> bool) -> bool {
@@ -68,6 +77,25 @@ fn real_videos_pause_move_and_end_when_available() {
                 .is_some_and(|at| at.abs_diff(1000) < 100)),
             "{name}: didn't move to 1 s"
         );
+
+        // Dragging the bar while paused: many jumps, one at a time, and
+        // the picture it stops on is the last one asked for.
+        while player.take_frame().is_some() {}
+        for position_ms in (1100..=2000).step_by(100) {
+            player.seek(position_ms);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let mut shown = None;
+        assert!(
+            until(|| {
+                if let Some(frame) = player.take_frame() {
+                    shown = video_ms(&frame);
+                }
+                shown.is_some_and(|at| at.abs_diff(2000) < 100)
+            }),
+            "{name}: stopped on {shown:?}, not 2 s"
+        );
+        assert!(player.is_paused(), "{name}: dragging made it play");
 
         // From near the end, it plays out and counts as paused.
         let duration = player.duration_ms().unwrap_or(0);

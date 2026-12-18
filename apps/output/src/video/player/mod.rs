@@ -15,18 +15,21 @@
 
 mod control;
 mod frame;
+mod seeking;
+mod sink;
 pub(crate) mod trim;
 
 pub use frame::{Frame, Pixels};
 
+use crate::video::player::seeking::Seeking;
 use crate::video::player::trim::{Trim, first_part, play_part};
 use anyhow::Context;
+use gstreamer as gst;
 use gstreamer::prelude::*;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use {gstreamer as gst, gstreamer_app as gst_app, gstreamer_video as gst_video};
 
 /// How a video plays.
 pub struct PlaySettings {
@@ -71,6 +74,8 @@ pub struct Player {
     ended: Arc<AtomicBool>,
     /// The part after the one playing.
     next_part: Arc<AtomicUsize>,
+    /// Jumps made with Show's bar, one at a time.
+    seeking: Arc<Mutex<Seeking>>,
     latest: Arc<Mutex<Option<gst::Sample>>>,
     stop: Arc<AtomicBool>,
     watcher: Option<JoinHandle<()>>,
@@ -101,35 +106,9 @@ impl Player {
         crate::gstreamer_setup::init().context("couldn't start GStreamer")?;
         let uri = gst::glib::filename_to_uri(path, None).context("not a file path")?;
         let latest: Arc<Mutex<Option<gst::Sample>>> = Arc::new(Mutex::new(None));
-        // The decoder's own planes, turned into RGB on the GPU (ADR-0011):
-        // nothing is converted here unless the decoder makes another
-        // format (10-bit, say).
-        let mut caps = gst_video::VideoCapsBuilder::new().format_list(frame::VIDEO_FORMATS);
-        if let Some((width, height)) = size {
-            caps = caps
-                .width(width.max(2) as i32)
-                .height(height.max(2) as i32)
-                .pixel_aspect_ratio(gst::Fraction::new(1, 1));
-        }
-        let sink = gst_app::AppSink::builder()
-            .caps(&caps.build())
-            // Behind? Show the newest picture, never a queue of old ones.
-            .max_buffers(1)
-            .drop(true)
-            .build();
-        let store = latest.clone();
-        sink.set_callbacks(
-            gst_app::AppSinkCallbacks::builder()
-                .new_sample(move |sink| {
-                    let sample = sink.pull_sample().map_err(|_| gst::FlowError::Eos)?;
-                    if let Ok(mut latest) = store.lock() {
-                        *latest = Some(sample);
-                    }
-                    wake();
-                    Ok(gst::FlowSuccess::Ok)
-                })
-                .build(),
-        );
+        let started = Arc::new(AtomicBool::new(false));
+        let sink = sink::video_sink(size, latest.clone(), started.clone(), wake);
+        let started_now = started;
         let pipeline = gst::ElementFactory::make("playbin")
             .property("uri", uri.as_str())
             .property("video-sink", &sink)
@@ -166,6 +145,8 @@ impl Player {
         let ended_now = ended.clone();
         let next_part = Arc::new(AtomicUsize::new(0));
         let next_part_now = next_part.clone();
+        let seeking = Arc::new(Mutex::new(Seeking::default()));
+        let seeking_now = seeking.clone();
         let bus = pipeline.bus().context("the player has no bus")?;
         let watched = pipeline.downgrade();
         let stopping = stop.clone();
@@ -189,6 +170,7 @@ impl Player {
                         // Everything skipped: it stays on its first picture.
                         (gst::MessageView::AsyncDone(_), Some(pipeline)) if waiting_to_start => {
                             waiting_to_start = false;
+                            started_now.store(true, Ordering::Relaxed);
                             if let Some((first, after)) = first_part(&parts(), from_ms) {
                                 if let Err(error) = play_part(&pipeline, first, true) {
                                     tracing::warn!(%error, "couldn't jump to the video's start");
@@ -200,6 +182,25 @@ impl Player {
                                 if let Err(error) = pipeline.set_state(gst::State::Playing) {
                                     tracing::warn!(%error, "couldn't play the video");
                                 }
+                            }
+                        }
+                        // A jump finished (its picture is ready): the next
+                        // one asked for meanwhile starts.
+                        (gst::MessageView::AsyncDone(_), Some(pipeline)) => {
+                            started_now.store(true, Ordering::Relaxed);
+                            let Ok(mut seeking) = seeking_now.lock() else {
+                                continue;
+                            };
+                            if let Some(position_ms) = seeking.finished(std::time::Instant::now())
+                                && !control::jump(
+                                    &pipeline,
+                                    &trim_now,
+                                    &next_part_now,
+                                    &ended_now,
+                                    position_ms,
+                                )
+                            {
+                                seeking.failed();
                             }
                         }
                         // A part ended: the next follows, or the first when
@@ -283,14 +284,24 @@ impl Player {
             paused,
             ended,
             next_part,
+            seeking,
             latest,
             stop,
             watcher: Some(watcher),
         })
     }
 
-    /// Where it is now, in milliseconds, if known.
+    /// Where it is now, in milliseconds, if known; while jumping, where it
+    /// is going.
     pub fn position_ms(&self) -> Option<u64> {
+        if let Some(target) = self
+            .seeking
+            .lock()
+            .ok()
+            .and_then(|seeking| seeking.target())
+        {
+            return Some(target);
+        }
         self.pipeline
             .query_position::<gst::ClockTime>()
             .map(gst::ClockTime::mseconds)

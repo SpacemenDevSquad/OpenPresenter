@@ -34,11 +34,33 @@ impl Controller {
         }
     }
 
-    /// The bar was clicked or dragged to `position_ms`.
-    pub fn seek_media(&mut self, position_ms: f32) {
-        self.link.send(Command::SeekMedia {
-            position_ms: position_ms.max(0.0) as u64,
-        });
+    /// The bar was pressed: a playing video or sound holds still, silent,
+    /// while it is dragged, and plays on when let go.
+    pub fn scrub_started(&mut self) {
+        let playing = self.live_playback.is_some_and(|playback| !playback.paused);
+        self.resume_after_scrub = playing;
+        if playing {
+            self.link.send(Command::SetMediaPaused { paused: true });
+        }
+    }
+
+    /// The bar was dragged to `position_ms`: the output shows that picture
+    /// at once (it drops jumps it can't keep up with).
+    pub fn scrubbed(&mut self, position_ms: f32) {
+        let position_ms = position_ms.max(0.0) as u64;
+        self.link.send(Command::SeekMedia { position_ms });
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<ui::LiveMedia>()
+                .set_position_text(clock(position_ms).into());
+        }
+    }
+
+    /// The bar was let go at `position_ms`.
+    pub fn scrub_ended(&mut self, position_ms: f32) {
+        self.scrubbed(position_ms);
+        if std::mem::take(&mut self.resume_after_scrub) {
+            self.link.send(Command::SetMediaPaused { paused: false });
+        }
     }
 }
 

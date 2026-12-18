@@ -30,7 +30,7 @@ The editor and thumbnails show a **poster**, the picture 1 second in, stored lik
 
 ### During the show
 
-When the live slide has exactly one video or sound (motion backgrounds count), Show has a play/pause button and a bar under the output preview. The output engine owns it: `SetMediaPaused` and `SeekMedia` act on that one player, and `PlaybackChanged` reports where it is four times a second while it plays, and not at all while it is paused or there is none, so a still slide costs nothing. The bar moves it only when let go, as each move is a seek. Played again after its end, it starts over.
+When the live slide has exactly one video or sound (motion backgrounds count), Show has a play/pause button and a bar under the output preview. The output engine owns it: `SetMediaPaused` and `SeekMedia` act on that one player, and `PlaybackChanged` reports where it is four times a second while it plays, and not at all while it is paused or there is none, so a still slide costs nothing. Dragging the bar is live: the operator pauses a playing one on press, sends a `SeekMedia` for each move, and plays it again on release, so no protocol change was needed. The player makes one jump at a time and keeps only the newest waiting one, so a fast drag never queues up; each paused jump shows its picture (the sink's preroll), about 25 ms for 1080p H.264 or VP9 on an M1 Pro. While a jump is under way the player reports where it is going, as GStreamer can't say where it is then. Played again after its end, it starts over.
 
 ### In the operator
 

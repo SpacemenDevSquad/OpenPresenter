@@ -57,7 +57,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Hardware video decoding (VideoToolbox / D3D11 / VA-API): GStreamer uses the computer's own decoder where it has one, and frames go to the GPU as YUV, converted to RGB there (ADR-0011) |
 | ✅ | Looping video backgrounds behind lyrics: Loop in the Playback window, seamless (ADR-0011) |
 | ✅ | Video as foreground content (announcement videos, countdowns): videos play on slides, with a placeholder where they can't (ADR-0011), loop and brightness, trim and skip sections in the Playback window, posters in the editor, volume |
-| ✅ | Video and sound transport during the show: when the live slide has one video or sound, a play/pause button and a bar with times under the output preview on Show (ADR-0011) |
+| ✅ | Video and sound transport during the show: when the live slide has one video or sound, a play/pause button and a bar with times under the output preview on Show; dragging it is live on the output (ADR-0011) |
 | ✅ | Audio from videos to a chosen output device: Settings → Audio → Audio Output, and Audio Monitoring for the Playback window (ADR-0012) |
 | ✅ | Media bin: + Add Element → Image, Video or Audio browses what is stored, pictures and videos as tiles with their names, with a search box |
 | ✅ | Audio-only playback (walk-in music): a sound on a slide plays while it is live (ADR-0012) |

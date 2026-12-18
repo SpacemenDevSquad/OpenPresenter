@@ -14,8 +14,11 @@ export global LiveMedia {
     in property <string> position-text;
     in property <string> duration-text;
     callback play-pause();
-    // Moves it to this many milliseconds.
-    callback seek(float);
+    // Dragging the bar: pressed, moved to this many milliseconds (also
+    // right after the press), and let go there.
+    callback scrub-started();
+    callback scrubbed(float);
+    callback scrub-ended(float);
 }
 
 // The play button, the bar and the times.
@@ -49,7 +52,8 @@ export component LiveMediaBar inherits HorizontalLayout {
     }
     bar := Rectangle {
         horizontal-stretch: 1;
-        // While dragging, where it would go; sent when let go.
+        // While dragging, where it is, so the bar follows the mouse
+        // rather than the output's reports.
         property <float> dragged: -1;
         property <float> shown-at: self.dragged >= 0 ? self.dragged : LiveMedia.position;
         property <float> part: LiveMedia.duration > 0 ? Math.clamp(self.shown-at / LiveMedia.duration, 0, 1) : 0;
@@ -86,15 +90,18 @@ export component LiveMediaBar inherits HorizontalLayout {
                 }
                 if (event.kind == PointerEventKind.down) {
                     bar.dragged = bar.time-of(self.mouse-x);
+                    LiveMedia.scrub-started();
+                    LiveMedia.scrubbed(bar.dragged);
                 } else if (event.kind == PointerEventKind.up && bar.dragged >= 0) {
-                    LiveMedia.seek(bar.dragged);
+                    LiveMedia.scrub-ended(bar.time-of(self.mouse-x));
                     bar.dragged = -1;
                     root.used();
                 }
             }
             moved => {
-                if (self.pressed) {
+                if (self.pressed && bar.dragged >= 0) {
                     bar.dragged = bar.time-of(self.mouse-x);
+                    LiveMedia.scrubbed(bar.dragged);
                 }
             }
         }
