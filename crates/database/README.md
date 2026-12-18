@@ -7,7 +7,7 @@ The one local SQLite file, `openpresenter.db`, that keeps the library of present
 | [`src/lib.rs`](src/lib.rs) | The start of the crate: what the database is for, its tables, the `Database` type and what other crates can use. |
 | [`src/connection.rs`](src/connection.rs) | Opens the library, or makes a new one. Also makes several changes as one step, so a failure half way saves nothing. |
 | [`src/schema.rs`](src/schema.rs) | Creates the tables, and checks which version they are. A library from a newer OpenPresenter is refused. |
-| [`src/prerelease.rs`](src/prerelease.rs) | Moves a library from before version 1 aside, so a new one can start. |
+| [`src/prerelease.rs`](src/prerelease.rs) | Moves a library from before version 1, or one whose tables differ from this build's, aside, so a new one can start. |
 | [`src/paths.rs`](src/paths.rs) | Where the library and the media folder are on each system. |
 | [`src/place/location.rs`](src/place/location.rs) | Says which folder the library is in: the settings folder, or one the user chose. |
 | [`src/place/copying.rs`](src/place/copying.rs) | Copies a library and its media, even while it is open. |

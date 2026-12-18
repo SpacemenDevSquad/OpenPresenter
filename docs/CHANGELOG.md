@@ -44,6 +44,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Slide numbers** start over in each deck.
 - **Settings** are in a new order; Logging and Debug are now Developer, and Macros is Quick Menu.
 - **Version 1 of the library and files.** Those from the pre-releases aren't read: an old library is renamed and kept, and OpenPresenter starts with an empty one.
+- **A library from 0.14 or earlier is set aside** in the same way: pictures now keep their file names, which needs a change to its tables.
 - **Playlists, decks, libraries and bundles have a new format** (version 2). Files saved by earlier pre-releases don't open. The library on your computer stays.
 - Intel Macs now need only macOS 10.15 Catalina. Apple Silicon needs macOS 11.
 
