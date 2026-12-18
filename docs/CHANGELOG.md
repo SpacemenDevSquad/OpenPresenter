@@ -6,6 +6,8 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-15 — Downloads, updates and a new look (pre-release)
+
 ### Added
 
 - **Downloads for macOS, Windows and Linux:** a signed `.dmg` for Apple Silicon Macs and one for Intel Macs, a Windows setup program, and a Linux AppImage.

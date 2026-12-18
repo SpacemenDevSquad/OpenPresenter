@@ -255,11 +255,13 @@ jobs:
             "OpenPresenter-$VERSION-"*
       - name: Release notes, from the changelog
         run: |
-          section() {
-            awk -v want="## [$1]" 'index($0, want) == 1 { on = 1; next } /^## \[/ { on = 0 } on' docs/CHANGELOG.md
-          }
-          section "$VERSION" > notes.md
-          grep -q '[^[:space:]]' notes.md || section Unreleased > notes.md
+          # Only this version's own section ("## [1.2.0] — …"). Without one,
+          # a template to fill in on the draft: never the Unreleased pile.
+          awk -v want="## [$VERSION]" 'index($0, want) == 1 { on = 1; next } /^## \[/ { on = 0 } on' docs/CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::warning::docs/CHANGELOG.md has no section for $VERSION: the draft has a template"
+            printf '%s\n' "### Added" "" "- " "" "### Changed" "" "- " "" "### Fixed" "" "- " > notes.md
+          fi
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}

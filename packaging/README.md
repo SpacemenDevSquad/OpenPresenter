@@ -23,11 +23,12 @@ Replace `1.2.0` below with the version: `1.2.0`, or `1.2.0-beta.1` for a pre-rel
 
 ## Releasing on GitHub
 
-1. **Tag it.** Merge into `main`, then `git tag v1.2.0` and `git push origin v1.2.0`.
-2. **Wait** for the four builds on the **Actions** tab.
-3. **Approve the signing:** open the run, then **Review deployments → release → Approve and deploy**. Only approve a run you started.
-4. **Try the draft's installers**, edit the notes (taken from the changelog), and **Publish release**. Nothing is public before that.
-5. **Check it.** Within ten minutes, [the download page](https://openpresenter.org/download) and [`latest.json`](https://openpresenter.org/updates/latest.json) show the new version, and an older copy finds it with **Check Now**. For a pre-release, tick the boxes above; its file is [`pre-release/latest.json`](https://openpresenter.org/updates/pre-release/latest.json).
+1. **Name it in the changelog.** In `docs/CHANGELOG.md`, move what is under **Unreleased** to a new `## [1.2.0] — date — title` heading below it, written exactly as the version. The draft's notes are that section; without one, they are a template to fill in.
+2. **Tag it.** Merge into `main`, then `git tag v1.2.0` and `git push origin v1.2.0`.
+3. **Wait** for the four builds on the **Actions** tab.
+4. **Approve the signing:** open the run, then **Review deployments → release → Approve and deploy**. Only approve a run you started.
+5. **Try the draft's installers**, check the notes, and **Publish release**. Nothing is public before that.
+6. **Check it.** Within ten minutes, [the download page](https://openpresenter.org/download) and [`latest.json`](https://openpresenter.org/updates/latest.json) show the new version, and an older copy finds it with **Check Now**. For a pre-release, tick the boxes above; its file is [`pre-release/latest.json`](https://openpresenter.org/updates/pre-release/latest.json).
 
 To only try the installers, use **Actions → Release → Run workflow**. No release is made.
 
