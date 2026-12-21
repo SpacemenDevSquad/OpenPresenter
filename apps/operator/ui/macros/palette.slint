@@ -6,11 +6,14 @@ import { Panel, Theme } from "../theme/theme.slint";
 import { BlockShape } from "block.slint";
 import { Macros } from "state.slint";
 
-// A block in the palette. Dragging it out makes a new block on the canvas.
+// A block in the palette. Dragging it out makes a new block on the canvas,
+// with what its menus chose.
 // Reports window positions: where the new block's top-left corner goes,
 // and where the pointer is when it is let go.
 component PaletteBlock inherits Rectangle {
     in property <int> kind;
+    // A menu of its was clicked: which place, and where (window position).
+    callback menu-opened(int, length, length);
     callback dragged-out(length, length);
     callback dragged-to(length, length);
     callback released(length, length);
@@ -24,15 +27,6 @@ component PaletteBlock inherits Rectangle {
     init => { Macros.block-width(root.kind, shape.width / 1px); }
     // Placed at the corner: unplaced, it would be centered at full size
     // in the 80% space, shifting each block left by a tenth of its width.
-    shape := BlockShape {
-        x: 0;
-        y: 0;
-        kind: root.kind;
-        in-palette: true;
-        value: Macros.default-value(root.kind);
-        transform-scale: root.scale;
-        transform-origin: { x: 0px, y: 0px };
-    }
     TouchArea {
         mouse-cursor: grab;
         // Moved far enough to be a drag, not a click's wobble.
@@ -58,9 +52,21 @@ component PaletteBlock inherits Rectangle {
             }
         }
     }
-    // The tooltip on top: the palette's own touch area would hide the
-    // block's.
-    Tooltip { text: @markdown("\{Macros.tooltip(root.kind)}"); }
+    // Over the touch area: its menus open, and the rest of it is dragged.
+    shape := BlockShape {
+        x: 0;
+        y: 0;
+        kind: root.kind;
+        in-palette: true;
+        value: Macros.palette-value(root.kind, 0);
+        value2: Macros.palette-value(root.kind, 1);
+        transform-scale: root.scale;
+        transform-origin: { x: 0px, y: 0px };
+        menu-clicked(slot, at-x, at-y) => {
+            root.menu-opened(slot, root.absolute-position.x + at-x * root.scale,
+                root.absolute-position.y + at-y * root.scale);
+        }
+    }
 }
 
 // A palette category: its color and name, to jump to its blocks.
@@ -102,6 +108,8 @@ export component BlockPalette inherits Panel {
     callback dragged-out(int, length, length);
     callback dragged-to(length, length);
     callback released(length);
+    // A block's menu was clicked: its kind, the place, and where.
+    callback menu-opened(int, int, length, length);
     // Blocks pass under it: nearly solid.
     background: Theme.surface.with-alpha(0.92);
     // Clicks and the wheel stay here: what the list doesn't scroll (past
@@ -197,6 +205,7 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
                 slides := SectionTitle { text: "SLIDES"; }
@@ -209,6 +218,7 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
                 props := SectionTitle { text: "PROPS"; }
@@ -221,6 +231,7 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
                 screens := SectionTitle { text: "SCREENS"; }
@@ -233,6 +244,7 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
                 audio := SectionTitle { text: "AUDIO"; }
@@ -245,6 +257,7 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
                 timers := SectionTitle { text: "TIMERS"; }
@@ -257,6 +270,7 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
                 logic := SectionTitle { text: "LOGIC"; }
@@ -269,6 +283,7 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
             }

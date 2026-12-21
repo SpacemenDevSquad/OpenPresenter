@@ -86,6 +86,9 @@ pub(crate) const TIMER_RUNNING: i32 = 40;
 
 pub(crate) const JOIN: i32 = 41;
 
+/// The last kind of block: kinds run from 0 to this.
+pub(crate) const LAST_KIND: i32 = JOIN;
+
 /// Variables (ADR-0014): round blocks that go into other blocks.
 pub(crate) fn is_variable(kind: i32) -> bool {
     (VARIABLE_DISPLAY..=VARIABLE_SCREEN).contains(&kind)

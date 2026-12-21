@@ -51,8 +51,8 @@ export component BlockShape inherits Rectangle {
     // Only a selected block's outline, laid out as the block is: drawn over
     // every block, so a C's outline shows over the blocks inside it.
     in property <bool> outline-only;
-    // In the palette: menus aren't shown (they are chosen once the block
-    // is on the grid), and nothing can be dropped in.
+    // In the palette: its menus open (a block dragged out takes their
+    // choices), and nothing can be dropped in.
     in property <bool> in-palette;
     in property <string> value;
     in property <string> value2;
@@ -212,12 +212,11 @@ export component BlockShape inherits Rectangle {
             font-weight: 600;
             vertical-alignment: center;
         }
-        // In the palette, menus aren't shown: they are chosen on the grid.
-        if ((Macros.input(root.kind, 0) >= 1 && Macros.input(root.kind, 0) <= 6) || Macros.input(root.kind, 0) == 9)
-                && !(root.in-palette && Macros.input(root.kind, 0) != 1 && Macros.input(root.kind, 0) != 5): ValueSlot {
+        if (Macros.input(root.kind, 0) >= 1 && Macros.input(root.kind, 0) <= 6) || Macros.input(root.kind, 0) == 9: ValueSlot {
             input: Macros.input(root.kind, 0);
             value: root.value;
             interactive: root.interactive;
+            opens: root.interactive || root.in-palette;
             tint: Macros.color(root.kind);
             canvas-x: root.origin-x + words.x + self.x;
             canvas-y: root.origin-y + words.y + self.y;
@@ -290,11 +289,11 @@ export component BlockShape inherits Rectangle {
             font-weight: 600;
             vertical-alignment: center;
         }
-        if ((Macros.input(root.kind, 1) >= 1 && Macros.input(root.kind, 1) <= 6) || Macros.input(root.kind, 1) == 9)
-                && !(root.in-palette && Macros.input(root.kind, 1) != 5): ValueSlot {
+        if (Macros.input(root.kind, 1) >= 1 && Macros.input(root.kind, 1) <= 6) || Macros.input(root.kind, 1) == 9: ValueSlot {
             input: Macros.input(root.kind, 1);
             value: root.value2;
             interactive: root.interactive;
+            opens: root.interactive || root.in-palette;
             tint: Macros.color(root.kind);
             canvas-x: root.origin-x + words.x + self.x;
             canvas-y: root.origin-y + words.y + self.y;

@@ -1,7 +1,8 @@
 //! Showing the blocks, and the choices in their menus.
 
 use crate::controller::Controller;
-use crate::controller::macros::canvas::values::Choice;
+use crate::controller::macros::canvas::kinds::LAST_KIND;
+use crate::controller::macros::canvas::values::{Choice, value_label};
 use crate::ui::{MacroBlock, Macros};
 use database::DesignKind;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -48,6 +49,7 @@ impl Controller {
                 .collect();
             macros.set_timer_names(ModelRc::new(VecModel::from(timers)));
         }
+        self.show_palette_values();
     }
 
     /// The displays the display blocks offer: those added in Settings →
@@ -63,6 +65,60 @@ impl Controller {
             ui.global::<Macros>()
                 .set_display_names(ModelRc::new(VecModel::from(names)));
         }
+        self.show_palette_values();
+    }
+
+    /// The name of the macro, prop, screen or timer `chosen` in a menu.
+    fn choice_name(&self, choice: Choice, chosen: i64) -> String {
+        match choice {
+            Choice::Macro => self
+                .macros
+                .list
+                .iter()
+                .find(|entry| entry.id == chosen)
+                .map(|entry| entry.name.clone()),
+            Choice::Prop => self
+                .macros
+                .props
+                .iter()
+                .find(|(prop, _)| *prop == chosen)
+                .map(|(_, name)| name.clone()),
+            Choice::Screen => self
+                .macros
+                .screens
+                .iter()
+                .find(|(screen, _)| *screen == chosen)
+                .map(|(_, name)| name.clone()),
+            Choice::Timer => self
+                .macros
+                .timer_names
+                .iter()
+                .find(|(timer, _)| *timer == chosen)
+                .map(|(_, name)| name.clone()),
+        }
+        .unwrap_or_else(|| "(deleted)".into())
+    }
+
+    /// Shows what the palette's blocks hold: two places for each kind, in
+    /// order (only when it changed: names change rarely).
+    pub(crate) fn show_palette_values(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let name_of = |choice: Choice, chosen: i64| self.choice_name(choice, chosen);
+        let display_name = |label: &str| self.display_name(label);
+        let values: Vec<SharedString> = (0..=LAST_KIND)
+            .flat_map(|kind| self.macros.palette.values(kind))
+            .map(|value| value_label(&value, &name_of, &display_name).into())
+            .collect();
+        let macros = ui.global::<Macros>();
+        if macros
+            .get_palette_values()
+            .iter()
+            .ne(values.iter().cloned())
+        {
+            macros.set_palette_values(ModelRc::new(VecModel::from(values)));
+        }
     }
 
     /// Shows the canvas's blocks, where dragged ones would snap on, and
@@ -73,31 +129,7 @@ impl Controller {
         };
         ui.global::<Macros>()
             .set_any_selected(!self.macros.canvas.selected.is_empty());
-        let macros_list = &self.macros.list;
-        let props = &self.macros.props;
-        let screens = &self.macros.screens;
-        let timers = &self.macros.timer_names;
-        let name_of = |choice: Choice, chosen: i64| -> String {
-            match choice {
-                Choice::Macro => macros_list
-                    .iter()
-                    .find(|entry| entry.id == chosen)
-                    .map(|entry| entry.name.clone()),
-                Choice::Prop => props
-                    .iter()
-                    .find(|(prop, _)| *prop == chosen)
-                    .map(|(_, name)| name.clone()),
-                Choice::Screen => screens
-                    .iter()
-                    .find(|(screen, _)| *screen == chosen)
-                    .map(|(_, name)| name.clone()),
-                Choice::Timer => timers
-                    .iter()
-                    .find(|(timer, _)| *timer == chosen)
-                    .map(|(_, name)| name.clone()),
-            }
-            .unwrap_or_else(|| "(deleted)".into())
-        };
+        let name_of = |choice: Choice, chosen: i64| self.choice_name(choice, chosen);
         let display_name = |label: &str| self.display_name(label);
         let places = self.macros.canvas.places_named(&name_of, &display_name);
         let rows = &self.macros.rows;

@@ -322,11 +322,13 @@ export global Macros {
         return kind == 26 || kind == 27;
     }
     // The number a new block starts with, as the palette shows it.
-    public pure function default-value(kind: int) -> string {
-        return kind == 8 ? "3" : kind == 1 || kind == 2 || kind == 7 || kind == 17 || kind == 18 ? "1"
-            : kind >= 30 && kind <= 32 ? "100"
-            : kind == 37 ? "1:00" : "";
+    // What the palette's blocks hold, two places per kind in order, as
+    // chosen in their menus (kept for the blocks dragged out).
+    in property <[string]> palette-values;
+    public pure function palette-value(kind: int, slot: int) -> string {
+        return kind * 2 + slot < root.palette-values.length ? root.palette-values[kind * 2 + slot] : "";
     }
+    callback choose-in-palette(int, int, int);
     // The palette is open (wide) or folded to a strip.
     in-out property <bool> palette-open: true;
     // A variable or "is" block being dragged (-1: none): its kind and

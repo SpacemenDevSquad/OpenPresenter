@@ -174,6 +174,7 @@ Making macros out of blocks, and running them. `canvas/` works with the blocks a
 | [`src/controller/macros/canvas/mod.rs`](src/controller/macros/canvas/mod.rs) | The blocks on the canvas, as plain data. |
 | [`src/controller/macros/canvas/kinds.rs`](src/controller/macros/canvas/kinds.rs) | Lists the kinds of blocks and what each can do. |
 | [`src/controller/macros/canvas/lists.rs`](src/controller/macros/canvas/lists.rs) | Keeps the stacks of blocks, and the ones inside others. |
+| [`src/controller/macros/canvas/palette.rs`](src/controller/macros/canvas/palette.rs) | What the palette's blocks' menus chose, for the blocks dragged out. |
 | [`src/controller/macros/canvas/values.rs`](src/controller/macros/canvas/values.rs) | Reads and changes the values in a block. |
 | [`src/controller/macros/canvas/embedding.rs`](src/controller/macros/canvas/embedding.rs) | Puts blocks inside the fields of other blocks. |
 | [`src/controller/macros/canvas/dragging.rs`](src/controller/macros/canvas/dragging.rs) | Drags blocks and snaps them together. |
@@ -483,10 +484,10 @@ The Macros tab, and the pinned macros on the Show tab.
 | [`ui/macros/macros_tab.slint`](ui/macros/macros_tab.slint) | The whole tab, and the canvas that pans and zooms. |
 | [`ui/macros/state.slint`](ui/macros/state.slint) | What the tab shows, and what is done on it. |
 | [`ui/macros/list.slint`](ui/macros/list.slint) | The list of macros. |
-| [`ui/macros/palette.slint`](ui/macros/palette.slint) | The blocks to drag out. |
+| [`ui/macros/palette.slint`](ui/macros/palette.slint) | The blocks to drag out, with their menus. |
 | [`ui/macros/block.slint`](ui/macros/block.slint) | One block. |
 | [`ui/macros/slots.slint`](ui/macros/slots.slint) | The places in a block that take a value or another block. |
-| [`ui/macros/block_menus.slint`](ui/macros/block_menus.slint) | The menus of those values. |
+| [`ui/macros/block_menus.slint`](ui/macros/block_menus.slint) | The menus of those values, on the canvas and in the palette. |
 | [`ui/macros/canvas_keys.slint`](ui/macros/canvas_keys.slint) | The keys that work on selected blocks. |
 | [`ui/macros/zoom_buttons.slint`](ui/macros/zoom_buttons.slint) | Zoom in, zoom out and center. |
 | [`ui/macros/dialog.slint`](ui/macros/dialog.slint) | Names a macro and chooses its symbol. |

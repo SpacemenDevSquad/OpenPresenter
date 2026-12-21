@@ -184,3 +184,93 @@ fn a_selected_blocks_outline_is_drawn_over_the_blocks_inside() {
     wait(50);
     assert_eq!(shapes_like_the_repeat(), 1, "no outline when not selected");
 }
+
+/// A palette block's menu chooses there, for the blocks dragged out of it.
+#[test]
+fn a_palette_blocks_menu_chooses_in_the_palette() {
+    let ui = window(1400.0, 1600.0);
+    ui.global::<ui::Navigation>().set_current_tab(4);
+    let macros = ui.global::<Macros>();
+    macros.set_palette_open(true);
+    let displays: Vec<SharedString> = vec!["Left".into(), "Right".into()];
+    macros.set_display_names(Rc::new(VecModel::from(displays)).into());
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let note = heard.clone();
+    macros.on_choose_in_palette(move |kind, slot, index| {
+        note.borrow_mut().push((kind, slot, index));
+    });
+    let note = heard.clone();
+    macros.on_choose(move |_, _, _| note.borrow_mut().push((-1, -1, -1)));
+    ui.show().expect("shows");
+    wait(50);
+    let palette_x = ElementHandle::find_by_element_type_name(&ui, "BlockPalette")
+        .next()
+        .expect("the palette")
+        .absolute_position()
+        .x;
+    // The first menu in the palette: a display's (Events has none).
+    let slots: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "ValueSlot")
+        .filter(|slot| slot.absolute_position().x > palette_x)
+        .collect();
+    for slot in slots {
+        let (corner, size) = (slot.absolute_position(), slot.size());
+        let middle =
+            LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0);
+        click_at(ui.window(), middle, 20);
+        for key in [Key::DownArrow, Key::DownArrow, Key::Return] {
+            let text: SharedString = key.into();
+            ui.window()
+                .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+            ui.window()
+                .dispatch_event(WindowEvent::KeyReleased { text });
+            wait(20);
+        }
+        if !heard.borrow().is_empty() {
+            break;
+        }
+    }
+    let heard = heard.borrow();
+    let &[(kind, slot, index)] = heard.as_slice() else {
+        panic!("one choice in the palette, heard {heard:?}");
+    };
+    assert!(kind >= 0, "chosen in the palette, not on the canvas");
+    assert_eq!((slot, index), (0, 1), "the second display, kind {kind}");
+}
+
+/// Palette blocks are drawn over the area that drags them: a press on a
+/// block's words still drags a new block out.
+#[test]
+fn a_palette_block_still_drags_out() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_current_tab(4);
+    let macros = ui.global::<Macros>();
+    macros.set_palette_open(true);
+    macros.set_has_macro(true);
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let note = heard.clone();
+    macros.on_start_new(move |kind, _, _| note.borrow_mut().push(kind));
+    ui.show().expect("shows");
+    wait(50);
+    let block = ElementHandle::find_by_element_type_name(&ui, "PaletteBlock")
+        .next()
+        .expect("a palette block");
+    let corner = block.absolute_position();
+    let start = LogicalPosition::new(corner.x + 12.0, corner.y + block.size().height / 2.0);
+    let window = ui.window();
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position: start,
+        button: slint::platform::PointerEventButton::Left,
+    });
+    for step in 1..=5 {
+        window.dispatch_event(WindowEvent::PointerMoved {
+            position: LogicalPosition::new(start.x - 40.0 * step as f32, start.y),
+        });
+        wait(10);
+    }
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position: LogicalPosition::new(start.x - 200.0, start.y),
+        button: slint::platform::PointerEventButton::Left,
+    });
+    wait(20);
+    assert_eq!(heard.borrow().len(), 1, "one block dragged out");
+}

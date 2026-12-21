@@ -215,6 +215,8 @@ export component ValueSlot inherits Rectangle {
     in property <int> input;
     in property <string> value;
     in property <bool> interactive;
+    // Its menu opens (on the canvas, and in the palette).
+    in property <bool> opens: root.interactive;
     in property <color> tint;
     in property <length> canvas-x;
     in property <length> canvas-y;
@@ -239,7 +241,8 @@ export component ValueSlot inherits Rectangle {
         width: parent.width - 18px;
         height: parent.height;
         visible: root.typed-in;
-        enabled: root.typed-in;
+        // Not in the palette: a press there drags the block out.
+        enabled: root.typed-in && root.interactive;
         text: root.value;
         read-only: !root.interactive;
         color: #1D1D28;
@@ -276,7 +279,7 @@ export component ValueSlot inherits Rectangle {
         vertical-alignment: center;
     }
     TouchArea {
-        enabled: root.interactive && !root.typed-in;
+        enabled: root.opens && !root.typed-in;
         mouse-cursor: pointer;
         clicked => { root.opened(self.mouse-x); }
     }

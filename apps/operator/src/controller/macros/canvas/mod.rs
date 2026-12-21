@@ -13,6 +13,7 @@ pub(crate) mod embedding;
 pub(crate) mod from_macro;
 pub(crate) mod kinds;
 pub(crate) mod lists;
+pub(crate) mod palette;
 pub(crate) mod places;
 pub(crate) mod selection;
 pub(crate) mod sizes;

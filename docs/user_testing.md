@@ -221,6 +221,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Settings' sidebar scrolls in a low window | | | |
 | Show → Timers: + makes a timer for a length and one until a time of day (AM/PM); Start, Stop, Start goes on where it stopped; Reset; at zero it stops, or counts on with Keep counting past zero; right-click Edit… / Delete; after restarting, the timers are there, reset | | | |
 | Settings → User Interface has no timers choice; macros and props as grid or list still work | | | |
+| Macros palette: choose a display, prop, screen, macro or timer in a block on the right, drag it out: it has that choice, and the palette keeps it; the canvas block's menu still changes it | | | |
 | Settings → Timers: + and the pencil open the timer window; the bin deletes; many timers scroll inside the box; changes show on Show at once | | | |
 | If / condition blocks, props, classes, volumes | | | |
 | Countdown timer shown on a screen | | | |

@@ -26,6 +26,9 @@ pub(super) fn connect(ui: &AppWindow) {
     macros.on_choose(|id, slot, row| {
         with_controller(|c| c.macros_choose(place(id), place(slot), place(row)))
     });
+    macros.on_choose_in_palette(|kind, slot, row| {
+        with_controller(|c| c.macros_choose_in_palette(kind, place(slot), place(row)))
+    });
     macros.on_run_pinned(|row| with_controller(|c| c.macros_run_pinned(place(row))));
     macros.on_change_symbol(|row| with_controller(|c| c.macros_change_symbol(place(row))));
     macros.on_toggle_pin(|row| with_controller(|c| c.macros_toggle_pin(place(row))));

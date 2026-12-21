@@ -14,7 +14,9 @@ impl Controller {
         if self.macros.selected.is_none() {
             return;
         }
-        self.macros.canvas.start_new(kind, x, y);
+        let id = self.macros.canvas.start_new(kind, x, y);
+        let values = self.macros.palette.values(kind);
+        self.macros.canvas.set_values(id, values);
         self.show_macro_canvas();
     }
 
@@ -138,43 +140,61 @@ impl Controller {
     /// Something was chosen from block `id`'s menu in place `slot`: entry
     /// `index` of the displays, macros, props, screens or timers it offers.
     pub fn macros_choose(&mut self, id: usize, slot: usize, index: usize) {
-        let chosen =
-            match self.macros.canvas.menu_of(id, slot) {
-                Some(None) => self
-                    .displays
-                    .iter()
-                    .filter(|display| display.added)
-                    .nth(index)
-                    .map(|display| Value::Display(display.label.clone())),
-                Some(Some(Choice::Macro)) => self
-                    .macros
-                    .list
-                    .get(index)
-                    .map(|entry| Value::Macro(Some(entry.id))),
-                Some(Some(Choice::Prop)) => self
-                    .macros
-                    .props
-                    .get(index)
-                    .map(|(prop, _)| Value::Prop(Some(*prop))),
-                // "Default" first, then the screens.
-                Some(Some(Choice::Screen)) => match index.checked_sub(1) {
-                    None => Some(Value::Screen(Some(model::ScreenChoice::Default))),
-                    Some(index) => self.macros.screens.get(index).map(|(screen, _)| {
-                        Value::Screen(Some(model::ScreenChoice::Screen(*screen)))
-                    }),
-                },
-                Some(Some(Choice::Timer)) => self
-                    .macros
-                    .timer_names
-                    .get(index)
-                    .map(|(timer, _)| Value::Timer(Some(*timer))),
-                None => None,
-            };
-        if let Some(chosen) = chosen
+        let menu = self.macros.canvas.menu_of(id, slot);
+        if let Some(chosen) = self.menu_entry(menu, index)
             && self.macros.canvas.set_choice(id, slot, chosen)
         {
             self.show_macro_canvas();
             self.save_canvas();
+        }
+    }
+
+    /// The same, in the menu of the palette's block of `kind`: kept for
+    /// the blocks dragged out of it.
+    pub fn macros_choose_in_palette(&mut self, kind: i32, slot: usize, index: usize) {
+        let menu = self.macros.palette.menu_of(kind, slot);
+        if let Some(chosen) = self.menu_entry(menu, index)
+            && self.macros.palette.choose(kind, slot, chosen)
+        {
+            self.show_palette_values();
+        }
+    }
+
+    /// Entry `index` of `menu` (see `Canvas::menu_of`): a display added in
+    /// Settings, or a macro, prop, screen ("Default" first) or timer.
+    fn menu_entry(&self, menu: Option<Option<Choice>>, index: usize) -> Option<Value> {
+        match menu {
+            Some(None) => self
+                .displays
+                .iter()
+                .filter(|display| display.added)
+                .nth(index)
+                .map(|display| Value::Display(display.label.clone())),
+            Some(Some(Choice::Macro)) => self
+                .macros
+                .list
+                .get(index)
+                .map(|entry| Value::Macro(Some(entry.id))),
+            Some(Some(Choice::Prop)) => self
+                .macros
+                .props
+                .get(index)
+                .map(|(prop, _)| Value::Prop(Some(*prop))),
+            // "Default" first, then the screens.
+            Some(Some(Choice::Screen)) => {
+                match index.checked_sub(1) {
+                    None => Some(Value::Screen(Some(model::ScreenChoice::Default))),
+                    Some(index) => self.macros.screens.get(index).map(|(screen, _)| {
+                        Value::Screen(Some(model::ScreenChoice::Screen(*screen)))
+                    }),
+                }
+            }
+            Some(Some(Choice::Timer)) => self
+                .macros
+                .timer_names
+                .get(index)
+                .map(|(timer, _)| Value::Timer(Some(*timer))),
+            None => None,
         }
     }
 

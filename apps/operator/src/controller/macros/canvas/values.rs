@@ -106,26 +106,14 @@ impl Canvas {
         name_of: &dyn Fn(Choice, i64) -> String,
         display_name: &dyn Fn(&str) -> String,
     ) -> String {
-        match &self.values[id][slot] {
-            Value::None | Value::Macro(None) | Value::Prop(None) | Value::Timer(None) => {
-                String::new()
-            }
-            Value::Count(count) | Value::Percent(count) => count.to_string(),
-            Value::Timer(Some(chosen)) => name_of(Choice::Timer, *chosen),
-            Value::Rich(text) => rich_text(text, name_of),
-            Value::Tenths(tenths) => tenths_text(*tenths),
-            Value::Display(display) if display.is_empty() => String::new(),
-            Value::Display(display) => display_name(display),
-            Value::Macro(Some(chosen)) => name_of(Choice::Macro, *chosen),
-            Value::Prop(Some(chosen)) => name_of(Choice::Prop, *chosen),
-            Value::Screen(None) => String::new(),
-            Value::Screen(Some(model::ScreenChoice::Default)) => "Default".into(),
-            Value::Screen(Some(model::ScreenChoice::Screen(chosen))) => {
-                name_of(Choice::Screen, *chosen)
-            }
-            Value::Text(text) => text.clone(),
-            Value::Side(Some(side)) => variable_text(side, name_of, display_name),
-            Value::Side(None) | Value::Condition(_) => String::new(),
+        value_label(&self.values[id][slot], name_of, display_name)
+    }
+
+    /// Block `id`'s values in its two places, replaced by `values` (a
+    /// block dragged out of the palette takes the palette's choices).
+    pub(crate) fn set_values(&mut self, id: usize, values: [Value; 2]) {
+        if let Some(old) = self.values.get_mut(id) {
+            *old = values;
         }
     }
 
@@ -194,14 +182,7 @@ impl Canvas {
     /// (`None` here), a macro or a prop; `None` outside, if it chooses
     /// nothing there.
     pub(crate) fn menu_of(&self, id: usize, slot: usize) -> Option<Option<Choice>> {
-        match self.values.get(id)?.get(slot)? {
-            Value::Display(_) => Some(None),
-            Value::Macro(_) => Some(Some(Choice::Macro)),
-            Value::Prop(_) => Some(Some(Choice::Prop)),
-            Value::Screen(_) => Some(Some(Choice::Screen)),
-            Value::Timer(_) => Some(Some(Choice::Timer)),
-            _ => None,
-        }
+        menu_for(self.values.get(id)?.get(slot)?)
     }
 
     /// `chosen` was picked from block `id`'s menu in place `slot` (of the
@@ -220,6 +201,48 @@ impl Canvas {
         }
         *old = chosen;
         true
+    }
+}
+
+/// `value` as a block shows it: "3", "0.5", a display's label, a macro's
+/// or prop's name, or "" (no value, or nothing chosen yet).
+pub(crate) fn value_label(
+    value: &Value,
+    name_of: &dyn Fn(Choice, i64) -> String,
+    display_name: &dyn Fn(&str) -> String,
+) -> String {
+    match value {
+        Value::None | Value::Macro(None) | Value::Prop(None) | Value::Timer(None) => String::new(),
+        Value::Count(count) | Value::Percent(count) => count.to_string(),
+        Value::Timer(Some(chosen)) => name_of(Choice::Timer, *chosen),
+        Value::Rich(text) => rich_text(text, name_of),
+        Value::Tenths(tenths) => tenths_text(*tenths),
+        Value::Display(display) if display.is_empty() => String::new(),
+        Value::Display(display) => display_name(display),
+        Value::Macro(Some(chosen)) => name_of(Choice::Macro, *chosen),
+        Value::Prop(Some(chosen)) => name_of(Choice::Prop, *chosen),
+        Value::Screen(None) => String::new(),
+        Value::Screen(Some(model::ScreenChoice::Default)) => "Default".into(),
+        Value::Screen(Some(model::ScreenChoice::Screen(chosen))) => {
+            name_of(Choice::Screen, *chosen)
+        }
+        Value::Text(text) => text.clone(),
+        Value::Side(Some(side)) => variable_text(side, name_of, display_name),
+        Value::Side(None) | Value::Condition(_) => String::new(),
+    }
+}
+
+/// The menu a place holding `value` offers: `Some(None)` for the
+/// displays, `Some(Some(…))` for macros, props, screens or timers, `None`
+/// for no menu.
+pub(crate) fn menu_for(value: &Value) -> Option<Option<Choice>> {
+    match value {
+        Value::Display(_) => Some(None),
+        Value::Macro(_) => Some(Some(Choice::Macro)),
+        Value::Prop(_) => Some(Some(Choice::Prop)),
+        Value::Screen(_) => Some(Some(Choice::Screen)),
+        Value::Timer(_) => Some(Some(Choice::Timer)),
+        _ => None,
     }
 }
 

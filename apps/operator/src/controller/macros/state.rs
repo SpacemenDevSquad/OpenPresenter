@@ -52,6 +52,9 @@ pub(crate) struct MacrosState {
     /// The name-and-symbol dialog, while open.
     pub(crate) dialog: Option<Dialog>,
     pub(crate) canvas: Canvas,
+    /// What the palette's blocks' menus chose, for the blocks dragged out
+    /// of it.
+    pub(crate) palette: crate::controller::macros::canvas::palette::PaletteChoices,
     /// The window's rows, one per block id, changed in place so the block
     /// being dragged keeps the mouse.
     pub(crate) rows: Rc<VecModel<MacroBlock>>,

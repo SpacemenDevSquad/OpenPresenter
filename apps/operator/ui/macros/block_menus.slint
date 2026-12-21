@@ -7,9 +7,27 @@ export component BlockMenus inherits Rectangle {
     // (added in Settings), macros, props, screens or timers to choose from.
     property <int> menu-block: -1;
     property <int> menu-slot: 0;
+    // The palette's block of this kind chose instead (-1: a block on the
+    // canvas).
+    property <int> palette-kind: -1;
+    function pick(index: int) {
+        if (root.palette-kind >= 0) {
+            Macros.choose-in-palette(root.palette-kind, root.menu-slot, index);
+        } else {
+            Macros.choose(root.menu-block, root.menu-slot, index);
+        }
+    }
+    // The menu of the palette's block of `kind`, in place `slot`.
+    public function open-in-palette(kind: int, slot: int, at: Point) {
+        root.show(-1, slot, kind, kind, at);
+    }
     public function open(id: int, slot: int, kind: int, at: Point) {
+        root.show(id, slot, kind, -1, at);
+    }
+    function show(id: int, slot: int, kind: int, palette-kind: int, at: Point) {
         root.menu-block = id;
         root.menu-slot = slot;
+        root.palette-kind = palette-kind;
         if (Macros.input(kind, slot) == 2) {
             display-menu.show(at);
         } else if (Macros.input(kind, slot) == 3) {
@@ -30,7 +48,7 @@ export component BlockMenus inherits Rectangle {
         Menu {
             for name[index] in Macros.display-names: MenuItem {
                 title: name;
-                activated => { Macros.choose(root.menu-block, root.menu-slot, index); }
+                activated => { root.pick(index); }
             }
             if Macros.display-names.length == 0: MenuItem {
                 title: "No displays added";
@@ -46,7 +64,7 @@ export component BlockMenus inherits Rectangle {
         Menu {
             for entry[index] in Macros.entries: MenuItem {
                 title: entry.name;
-                activated => { Macros.choose(root.menu-block, root.menu-slot, index); }
+                activated => { root.pick(index); }
             }
         }
     }
@@ -58,7 +76,7 @@ export component BlockMenus inherits Rectangle {
         Menu {
             for name[index] in Macros.screen-names: MenuItem {
                 title: name;
-                activated => { Macros.choose(root.menu-block, root.menu-slot, index); }
+                activated => { root.pick(index); }
             }
         }
     }
@@ -70,7 +88,7 @@ export component BlockMenus inherits Rectangle {
         Menu {
             for name[index] in Macros.prop-names: MenuItem {
                 title: name;
-                activated => { Macros.choose(root.menu-block, root.menu-slot, index); }
+                activated => { root.pick(index); }
             }
             if Macros.prop-names.length == 0: MenuItem {
                 title: "No props yet";
@@ -86,7 +104,7 @@ export component BlockMenus inherits Rectangle {
         Menu {
             for name[index] in Macros.timer-names: MenuItem {
                 title: name;
-                activated => { Macros.choose(root.menu-block, root.menu-slot, index); }
+                activated => { root.pick(index); }
             }
             if Macros.timer-names.length == 0: MenuItem {
                 title: "No timers yet";

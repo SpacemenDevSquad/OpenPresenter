@@ -8,7 +8,7 @@ People build their own shortcuts by snapping blocks together, as in Scratch, on 
 
 **Sharing.** Right-click → Export Macro… saves one as a `.opm` file (0004): its name, symbol and blocks, with its pin and hotkey left behind. File → Import Macro…, dropping the file or double-clicking it adds it to the end of the list, with a number if the name is taken. Prop, screen, timer and "start macro" choices name things in the library it came from, so importing clears them, and the person importing picks their own; display names and class names are plain words and stay. (Variables a macro asks for when it is imported may replace this later.) The blocks are kept as JSON text inside the file, as in the database: `postcard` can't read back the text blocks' untagged values.
 
-**The canvas** (`controller/macros/canvas.rs`, tested without a window) keeps blocks in stacks. Dragging a block takes everything under it. Blocks snap within 32 units; hat blocks start a stack; dropping on the palette deletes. The view never pans away from the blocks. Each macro has its own undo.
+**The canvas** (`controller/macros/canvas.rs`, tested without a window) keeps blocks in stacks. Dragging a block takes everything under it. Blocks snap within 32 units; hat blocks start a stack; dropping on the palette deletes. The palette's blocks have working menus: a block dragged out takes what they chose, and the palette keeps it until OpenPresenter quits. The view never pans away from the blocks. Each macro has its own undo.
 
 **Blocks:**
 

@@ -384,6 +384,9 @@ export component MacrosView inherits Rectangle {
         dragged-out(kind, x, y) => { Macros.start-new(kind, root.canvas-x(x), root.canvas-y(y)); }
         dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
         released(x) => { Macros.drop(root.over-palette(x)); }
+        menu-opened(kind, slot, x, y) => {
+            block-menus.open-in-palette(kind, slot, { x: x - root.absolute-position.x, y: y - root.absolute-position.y });
+        }
     }
 
     // ----- the name-and-symbol dialog (ADR-0014) -----
