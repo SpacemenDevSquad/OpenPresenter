@@ -20,6 +20,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 - OpenPresenter's file icons are filled with its blue-to-violet gradient.
 - Pictures are kept in an Images folder until purged in **Settings → Images**, instead of going once nothing used them. Purging pictures or videos keeps the ones the library or the open playlist uses.
+- Screens no longer have their own fade time: they change with the deck's transition.
 - **Settings → User Interface** holds what were UI Theme and Quick Menu. It no longer offers a grid for timers: they are always a list.
 - **Macros use the Show tab's timers:** timer blocks choose one of them, or take the new timer block. Start, stop, reset and add time; "When timer ends" runs however the timer was started. Create timer, count down, pause and resume are gone.
 - Libraries from earlier builds are set aside, as their pictures were inside the database. Files saved by earlier builds no longer open.

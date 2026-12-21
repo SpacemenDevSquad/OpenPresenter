@@ -26,10 +26,9 @@ pub struct Design {
     /// On a screen with [`hide_slide`](Self::hide_slide): which kinds of
     /// the live slide's elements are left out (all, unless changed).
     pub hidden_kinds: HiddenKinds,
-    /// On a screen (ADR-0010): displays using it fade this long (in
-    /// milliseconds) instead of the deck's fade time. `None`: the deck's.
     /// On a prop (ADR-0014): how long it takes to fade on and off a
-    /// display. `None`: [`PROP_FADE_MS`].
+    /// display, in milliseconds. `None`: [`PROP_FADE_MS`]. Other designs
+    /// have none.
     pub fade_ms: Option<u32>,
 }
 

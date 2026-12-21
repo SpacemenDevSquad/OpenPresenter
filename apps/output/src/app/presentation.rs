@@ -77,22 +77,12 @@ impl Running {
         self.update(Instant::now());
     }
 
-    /// How far the running fade is on display `label`: at its screen's own
-    /// fade time if it has one (ADR-0010), else the deck's. 1.0 when no
-    /// fade is running.
+    /// How far the running transition is on display `label`, at the
+    /// slide's time. 1.0 when none is running.
     pub(crate) fn fade_amount(&self, output: &Output, now: Instant) -> f32 {
-        let Some(transition) = output.transition else {
-            return 1.0;
-        };
-        let duration = self
-            .look_of
-            .get(&output.label)
-            .and_then(|look| self.looks.get(*look))
-            .and_then(|screen| screen.fade_ms)
-            .map_or(transition.duration, |fade_ms| {
-                Duration::from_millis(u64::from(fade_ms))
-            });
-        transition.amount_over(now, duration)
+        output
+            .transition
+            .map_or(1.0, |transition| transition.amount(now))
     }
 
     /// The size and look an output's images are drawn at.

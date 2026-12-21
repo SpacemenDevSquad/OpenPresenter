@@ -47,12 +47,12 @@ impl DesignKind {
         }
     }
 
-    /// What to read for a design's fade time: a screen's override
-    /// (ADR-0010) or a prop's fade on and off (ADR-0014); themes have none.
+    /// What to read for a design's fade time: a prop's fade on and off
+    /// (ADR-0014); other designs have none.
     fn fade_column(self) -> &'static str {
         match self {
-            Self::Screen | Self::Prop => "fade_ms",
-            Self::Theme => "NULL",
+            Self::Prop => "fade_ms",
+            Self::Screen | Self::Theme => "NULL",
         }
     }
 
@@ -163,8 +163,8 @@ impl Database {
         Ok(())
     }
 
-    /// Saves a screen's Hide slide and fade settings (other designs don't
-    /// have them).
+    /// Saves a screen's Hide slide settings and a prop's fade (other
+    /// designs don't have them).
     fn set_hide_slide(
         &self,
         kind: DesignKind,
@@ -173,13 +173,8 @@ impl Database {
     ) -> Result<(), DbError> {
         if kind == DesignKind::Screen {
             self.connection.execute(
-                "UPDATE screens SET hide_slide = ?1, fade_ms = ?2, hidden_kinds = ?3 WHERE id = ?4",
-                params![
-                    design.hide_slide,
-                    design.fade_ms,
-                    design.hidden_kinds.bits(),
-                    id
-                ],
+                "UPDATE screens SET hide_slide = ?1, hidden_kinds = ?2 WHERE id = ?3",
+                params![design.hide_slide, design.hidden_kinds.bits(), id],
             )?;
         }
         // A prop's fade on and off (ADR-0014).

@@ -126,7 +126,6 @@ impl Database {
                  slide_height INTEGER NOT NULL,
                  slide        TEXT NOT NULL,
                  hide_slide   INTEGER NOT NULL DEFAULT 0,
-                 fade_ms      INTEGER,
                  hidden_kinds INTEGER NOT NULL DEFAULT 15
              );
              CREATE TABLE screen_images (

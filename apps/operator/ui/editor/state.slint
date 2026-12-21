@@ -147,10 +147,8 @@ export global Editor {
     in property <[KindRow]> design-hide-all;
     in property <[KindRow]> design-hidden-kinds;
     callback set-design-hidden-kind(int, bool);
-    // A screen's own fade time, in seconds (ADR-0010).
-    in-out property <bool> design-fade-override;
+    // A prop's fade time, in seconds (ADR-0014).
     in-out property <string> design-fade-text;
-    callback set-design-fade-override(bool);
     callback set-design-fade-text(string);
     callback step-design-fade(int);
     // A screen's element (ADR-0010): the Config section with its class and,

@@ -155,8 +155,6 @@ impl Controller {
         ];
         editor.set_design_hide_all(slint::ModelRc::new(slint::VecModel::from(all)));
         editor.set_design_hidden_kinds(slint::ModelRc::new(slint::VecModel::from(rows)));
-        let fade_ms = design.and_then(|design| design.fade_ms);
-        editor.set_design_fade_override(fade_ms.is_some());
         editor.set_design_fade_text(
             self.current_fade_ms()
                 .map(crate::controller::settings::deck_defaults::format_seconds)

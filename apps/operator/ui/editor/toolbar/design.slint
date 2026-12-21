@@ -88,24 +88,6 @@ export component DesignSection inherits VerticalLayout {
                 }
             }
         }
-        if Editor.overlay-section == 2: HorizontalLayout {
-            alignment: start;
-            CheckBox {
-                text: "Override fade time";
-                checked <=> Editor.design-fade-override;
-                toggled => { Editor.set-design-fade-override(self.checked); }
-            }
-        }
-        if Editor.overlay-section == 2 && Editor.design-fade-override: FieldRow {
-            label: "Fade (s)";
-            // The arrows step by a tenth of a second.
-            NumberField {
-                input-type: decimal;
-                text <=> Editor.design-fade-text;
-                apply(text) => { Editor.set-design-fade-text(text); }
-                step(step) => { Editor.step-design-fade(step); }
-            }
-        }
         if Editor.overlay-section == 2: Text {
             text: Editor.design-hide-slide
                 ? "Displays using this screen show only its own elements, on black: for example the lyrics alone for the band."

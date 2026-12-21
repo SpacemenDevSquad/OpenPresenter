@@ -12,15 +12,12 @@ pub(crate) struct Transition {
 }
 
 impl Transition {
-    /// Progress from 0.0 (old image) to 1.0 (new image) of this transition
-    /// if it lasts `duration`: the deck's [`Transition::duration`], or a
-    /// screen's own fade time (ADR-0010), so a display with its own starts
-    /// with the others and finishes at its own pace.
-    pub(crate) fn amount_over(&self, now: Instant, duration: Duration) -> f32 {
-        if duration.is_zero() {
+    /// Progress from 0.0 (old image) to 1.0 (new image) of this transition.
+    pub(crate) fn amount(&self, now: Instant) -> f32 {
+        if self.duration.is_zero() {
             return 1.0;
         }
-        (now.saturating_duration_since(self.started).as_secs_f32() / duration.as_secs_f32())
+        (now.saturating_duration_since(self.started).as_secs_f32() / self.duration.as_secs_f32())
             .min(1.0)
     }
 }

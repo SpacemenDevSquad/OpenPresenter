@@ -25,22 +25,7 @@ impl Controller {
         self.show_current_design();
     }
 
-    /// The SCREEN section's Override fade time checkbox (ADR-0010): on, the
-    /// screen starts with the default transition time from Settings → Deck.
-    pub fn set_design_fade_override(&mut self, on: bool) {
-        let fade_ms = on.then(|| self.deck_defaults().transition.duration_ms);
-        let Some(design) = self.current_design_mut() else {
-            return;
-        };
-        if design.fade_ms.is_some() == on {
-            return;
-        }
-        design.fade_ms = fade_ms;
-        self.save_design();
-        self.show_current_design();
-    }
-
-    /// Seconds were typed into the screen's fade time. Anything that isn't
+    /// Seconds were typed into the prop's fade time. Anything that isn't
     /// a number puts the field back.
     pub fn set_design_fade_text(&mut self, text: &str) {
         match crate::controller::settings::deck_defaults::parse_seconds(text) {
@@ -49,7 +34,7 @@ impl Controller {
         }
     }
 
-    /// The screen's (or prop's) fade time arrows: a tenth of a second.
+    /// The prop's fade time arrows: a tenth of a second.
     pub fn step_design_fade(&mut self, step: i32) {
         if let Some(fade_ms) = self.current_fade_ms() {
             self.set_design_fade(crate::controller::editor::deck_settings::stepped_fade(
@@ -58,26 +43,27 @@ impl Controller {
         }
     }
 
-    /// The fade time the field shows: a screen's override (`None` when it
-    /// has none), or a prop's fade on and off (its default if not set,
-    /// ADR-0014).
+    /// The fade time the field shows: a prop's fade on and off (its
+    /// default if not set, ADR-0014); other designs have none.
     pub(crate) fn current_fade_ms(&self) -> Option<u32> {
-        let prop = self.design_kind() == Some(DesignKind::Prop);
-        let design = self.current_design()?;
-        if prop {
-            Some(design.fade_ms.unwrap_or(model::PROP_FADE_MS))
-        } else {
-            design.fade_ms
+        if self.design_kind() != Some(DesignKind::Prop) {
+            return None;
         }
+        Some(
+            self.current_design()?
+                .fade_ms
+                .unwrap_or(model::PROP_FADE_MS),
+        )
     }
 
     fn set_design_fade(&mut self, fade_ms: u32) {
-        let prop = self.design_kind() == Some(DesignKind::Prop);
+        if self.design_kind() != Some(DesignKind::Prop) {
+            return;
+        }
         let Some(design) = self.current_design_mut() else {
             return;
         };
-        // A screen's override must be on first; a prop always has one.
-        if (design.fade_ms.is_none() && !prop) || design.fade_ms == Some(fade_ms) {
+        if design.fade_ms == Some(fade_ms) {
             self.show_current_design();
             return;
         }

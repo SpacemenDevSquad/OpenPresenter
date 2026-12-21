@@ -53,7 +53,6 @@ fn displays_remember_their_screen_until_it_is_deleted() {
     // A screen keeps its Hide slide setting.
     let mut back = Design::new("Back");
     back.hide_slide = true;
-    back.fade_ms = Some(250);
     back.hidden_kinds.text = false;
     let back_id = database
         .add_design(DesignKind::Screen, &back)
@@ -65,7 +64,6 @@ fn displays_remember_their_screen_until_it_is_deleted() {
             .iter()
             .any(|(id, design)| *id == back_id
                 && design.hide_slide
-                && design.fade_ms == Some(250)
                 && !design.hidden_kinds.text
                 && design.hidden_kinds.images)
     );
