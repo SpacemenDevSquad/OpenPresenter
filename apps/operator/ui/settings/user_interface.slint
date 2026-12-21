@@ -37,6 +37,12 @@ export component UserInterfaceOptions inherits VerticalLayout {
             selected => { Theme.changed(); }
         }
     }
+    Rectangle { height: 6px; }
+    Text {
+        text: "Quick Menu";
+        font-weight: 600;
+        color: Theme.text;
+    }
     Choice {
         label: "Show macros as";
         DropDown {

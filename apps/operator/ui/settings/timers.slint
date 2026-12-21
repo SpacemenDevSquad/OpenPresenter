@@ -1,10 +1,10 @@
-import { IconButton } from "../controls/buttons.slint";
+import { ThemeButton } from "../controls/buttons.slint";
 import { QuickTimers, TimerButton } from "../show/timers.slint";
 import { Theme } from "../theme/theme.slint";
 
 // Settings → Timers: the Show tab's timers, in a box of fixed height that
-// scrolls; + makes one, and each can be changed or deleted, in the same
-// window as on Show (ADR-0014).
+// scrolls; a button makes one, and each can be changed or deleted, in the
+// same window as on Show (ADR-0014).
 export component TimerOptions inherits VerticalLayout {
     padding: 22px;
     spacing: 10px;
@@ -15,6 +15,12 @@ export component TimerOptions inherits VerticalLayout {
         font-size: 18px;
         font-weight: 600;
         color: Theme.text;
+    }
+    Text {
+        width: 400px;
+        text: "Countdowns shown in the Show tab's quick menu, and used by macros.";
+        color: Theme.muted-text;
+        wrap: word-wrap;
     }
     Rectangle {
         width: 400px;
@@ -45,10 +51,15 @@ export component TimerOptions inherits VerticalLayout {
                     vertical-alignment: center;
                     overflow: elide;
                 }
-                Text {
-                    text: entry.time;
-                    color: Theme.muted-text;
-                    vertical-alignment: center;
+                // The buttons' symbols sit 6px inside them: the same gap
+                // after the time as between the symbols.
+                HorizontalLayout {
+                    padding-right: 6px;
+                    Text {
+                        text: entry.time;
+                        color: Theme.muted-text;
+                        vertical-alignment: center;
+                    }
                 }
                 VerticalLayout {
                     alignment: center;
@@ -70,11 +81,9 @@ export component TimerOptions inherits VerticalLayout {
         }
     }
     HorizontalLayout {
-        width: 400px;
-        alignment: end;
-        IconButton {
-            icon: "+";
-            tooltip: "New Timer";
+        alignment: start;
+        ThemeButton {
+            text: "Create New Timer";
             clicked => { QuickTimers.add(); }
         }
     }
