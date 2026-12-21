@@ -27,6 +27,12 @@ fn designs_are_kept_in_order_and_saved_by_kind() {
     let mut edited = Design::new("Church logo");
     edited.slide = Slide::from_text("Welcome", SlideSize::default());
     edited.slide_size = SlideSize::STANDARD;
+    // A prop's own transition is kept (ADR-0014).
+    edited.transition = Some(model::Transition {
+        kind: model::TransitionKind::Wipe,
+        duration_ms: 1500,
+        direction: model::Direction::Down,
+    });
     database
         .save_design(DesignKind::Prop, first, &edited)
         .expect("saves");

@@ -5,6 +5,8 @@
 // `overlay`: draws one premultiplied-alpha texture in a rectangle (debug overlay).
 // `layer`: draws one premultiplied-alpha texture in a rectangle as it is, at a
 //          brightness (a slide's layers and its video, ADR-0011).
+// `prop`: draws a prop part of the way on (in prop.wgsl, joined to this
+//         file when the shaders are built).
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
@@ -31,6 +33,10 @@ struct CrossfadeParams {
 // One triangle that covers the whole screen; no vertex buffer needed.
 @vertex
 fn crossfade_vertex(@builtin(vertex_index) index: u32) -> VertexOutput {
+    return full_screen(index);
+}
+
+fn full_screen(index: u32) -> VertexOutput {
     let uv = vec2<f32>(f32((index << 1u) & 2u), f32(index & 2u));
     var output: VertexOutput;
     output.position = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0);
@@ -135,6 +141,10 @@ fn scatter(piece: vec2<f32>, salt: f32) -> f32 {
 // quarter of a square, and a turned square reaches 0.71 from its middle:
 // less than half a square into the next column); most are left at once,
 // by how far they have fallen.
+//
+// Returns the piece over `uv`, if any: where in the breaking image to
+// look (x, y), how bright it is there (z), and 1.0 (w); w is 0.0 where no
+// piece is (what is behind shows).
 fn confetti(uv: vec2<f32>, t: f32, aspect: f32) -> vec4<f32> {
     let rows = 14.0;
     let columns = max(round(rows * aspect), 1.0);
@@ -182,12 +192,11 @@ fn confetti(uv: vec2<f32>, t: f32, aspect: f32) -> vec4<f32> {
             );
             if (abs(local.x) <= 0.5 && abs(local.y) <= 0.5) {
                 let source = (piece + vec2<f32>(0.5, 0.5) + local) * cell;
-                let old = textureSampleLevel(from_texture, slide_sampler, source, 0.0);
-                return vec4<f32>(old.rgb * mix(0.6, 1.0, width), old.a);
+                return vec4<f32>(source, mix(0.6, 1.0, width), 1.0);
             }
         }
     }
-    return textureSampleLevel(to_texture, slide_sampler, uv, 0.0);
+    return vec4<f32>(0.0);
 }
 
 @fragment
@@ -201,7 +210,12 @@ fn crossfade_fragment(input: VertexOutput) -> @location(0) vec4<f32> {
         return mix(from_color, to_color, t);
     }
     if (kind == 5) {
-        return confetti(input.uv, t, crossfade.amount.w);
+        let piece = confetti(input.uv, t, crossfade.amount.w);
+        if (piece.w < 0.5) {
+            return textureSampleLevel(to_texture, slide_sampler, input.uv, 0.0);
+        }
+        let old = textureSampleLevel(from_texture, slide_sampler, piece.xy, 0.0);
+        return vec4<f32>(old.rgb * piece.z, old.a);
     }
     let point = to_moving(input.uv, direction);
     // Where the new slide's leading edge is.
@@ -252,7 +266,12 @@ struct OverlayParams {
     // `layer` only. y: how far the rectangle is turned clockwise about its
     // center, in radians (ADR-0005). z: the screen's width / height, to
     // turn it without stretching. w: how opaque (`layer` only: 1.0 as it
-    // is, 0.0 invisible; props fade on and off with it, ADR-0014).
+    // is, 0.0 invisible).
+    //
+    // `prop` covers the whole screen and reads `rect` instead as: x how
+    // far on (0.0 off, 1.0 on), y the kind (0 fade, 1 card, 2 wipe,
+    // 4 push, 5 confetti, as `crossfade`), z the way it travels as it
+    // comes on (as `crossfade`), w the screen's width / height.
     brightness: vec4<f32>,
     // How much of the texture is cut off (`layer` only, ADR-0006): left,
     // top, right, bottom, as fractions of it. All 0.0 (as buffers start)

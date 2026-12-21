@@ -71,6 +71,7 @@ Everything that talks to the graphics card. Slides arrive as finished images, so
 | [`src/gpu/composer.rs`](src/gpu/composer.rs) | Puts several images together into one. |
 | [`src/gpu/pipelines.rs`](src/gpu/pipelines.rs) | Sets up the shader programs and what they are given. |
 | [`src/gpu/shader.wgsl`](src/gpu/shader.wgsl) | The shader programs that place and blend images, and draw each transition. |
+| [`src/gpu/prop.wgsl`](src/gpu/prop.wgsl) | The shader program that brings a prop on and takes it off with its transition. |
 | [`src/gpu/badge.rs`](src/gpu/badge.rs) | Draws the small label in a corner of a display. |
 | [`src/gpu/frame_stats.rs`](src/gpu/frame_stats.rs) | Measures how long frames take, for the `--debug` overlay. |
 
@@ -92,7 +93,7 @@ Which slide is live, what is laid over it, and drawing slides ahead of time.
 | File | What it does |
 |---|---|
 | [`src/slides/show.rs`](src/slides/show.rs) | Knows which slide is live and whether the displays are cleared or black. |
-| [`src/slides/props.rs`](src/slides/props.rs) | Knows which props are on which displays, and how far each has faded in or out. |
+| [`src/slides/props.rs`](src/slides/props.rs) | Knows which props are on which displays, and how far each has come on or gone off. |
 | [`src/slides/classes.rs`](src/slides/classes.rs) | Keeps the changes that macros make to text boxes and elements by their class name. |
 | [`src/slides/prerender/mod.rs`](src/slides/prerender/mod.rs) | Draws slides on a background thread, so showing one never waits. |
 | [`src/slides/prerender/stored_media.rs`](src/slides/prerender/stored_media.rs) | Reads pictures, videos and sounds from the library. |

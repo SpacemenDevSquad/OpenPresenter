@@ -75,6 +75,18 @@ impl TransitionKind {
         Self::Confetti,
     ];
 
+    /// The kinds a prop can come on with (ADR-0014), in the order its menu
+    /// lists them: all but [`Block`](Self::Block), which turns one slide
+    /// into another and has nothing to turn a prop from.
+    pub const FOR_PROPS: [Self; 6] = [
+        Self::None,
+        Self::Fade,
+        Self::Card,
+        Self::Wipe,
+        Self::Push,
+        Self::Confetti,
+    ];
+
     /// Whether it moves one way ([`Transition::direction`] is used).
     pub fn has_direction(self) -> bool {
         !matches!(self, Self::None | Self::Fade | Self::Confetti)

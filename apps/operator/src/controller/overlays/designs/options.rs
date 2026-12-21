@@ -1,6 +1,7 @@
-//! The size, fade and hidden kinds of a design.
+//! The size, transition and hidden kinds of a design.
 
 use crate::controller::Controller;
+use crate::controller::settings::transitions::TransitionChange;
 use database::DesignKind;
 use model::SlideSize;
 
@@ -25,51 +26,30 @@ impl Controller {
         self.show_current_design();
     }
 
-    /// Seconds were typed into the prop's fade time. Anything that isn't
-    /// a number puts the field back.
-    pub fn set_design_fade_text(&mut self, text: &str) {
-        match crate::controller::settings::deck_defaults::parse_seconds(text) {
-            Some(fade_ms) => self.set_design_fade(fade_ms),
-            None => self.show_current_design(),
-        }
-    }
-
-    /// The prop's fade time arrows: a tenth of a second.
-    pub fn step_design_fade(&mut self, step: i32) {
-        if let Some(fade_ms) = self.current_fade_ms() {
-            self.set_design_fade(crate::controller::editor::deck_settings::stepped_fade(
-                fade_ms, step,
-            ));
-        }
-    }
-
-    /// The fade time the field shows: a prop's fade on and off (its
-    /// default if not set, ADR-0014); other designs have none.
-    pub(crate) fn current_fade_ms(&self) -> Option<u32> {
-        if self.design_kind() != Some(DesignKind::Prop) {
-            return None;
-        }
-        Some(
-            self.current_design()?
-                .fade_ms
-                .unwrap_or(model::PROP_FADE_MS),
-        )
-    }
-
-    fn set_design_fade(&mut self, fade_ms: u32) {
+    /// The PROP section's transition was changed (ADR-0014), in its
+    /// menu's numbers (no Block).
+    pub fn change_prop_transition(&mut self, change: TransitionChange) {
         if self.design_kind() != Some(DesignKind::Prop) {
             return;
         }
         let Some(design) = self.current_design_mut() else {
             return;
         };
-        if design.fade_ms == Some(fade_ms) {
-            self.show_current_design();
-            return;
+        let mut transition = design.prop_transition();
+        if change.made_in_prop_menu().apply(&mut transition) {
+            design.transition = Some(transition);
+            self.save_design();
         }
-        design.fade_ms = Some(fade_ms);
-        self.save_design();
         self.show_current_design();
+    }
+
+    /// The transition the PROP section shows: the prop's (ADR-0014);
+    /// other designs have none.
+    pub(crate) fn current_prop_transition(&self) -> Option<model::Transition> {
+        if self.design_kind() != Some(DesignKind::Prop) {
+            return None;
+        }
+        Some(self.current_design()?.prop_transition())
     }
 
     /// The SCREEN section's Hide slide checkbox (ADR-0010).

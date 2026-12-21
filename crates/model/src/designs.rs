@@ -5,6 +5,7 @@ use crate::elements::live_input::LiveKind;
 use crate::frame::SlideSize;
 use crate::slides::slide::Slide;
 use crate::text::text_box::TextSource;
+use crate::transitions::{Direction, Transition, TransitionKind};
 use serde::{Deserialize, Serialize};
 
 /// A one-slide design made in the Overlays tab and kept in the library
@@ -26,15 +27,19 @@ pub struct Design {
     /// On a screen with [`hide_slide`](Self::hide_slide): which kinds of
     /// the live slide's elements are left out (all, unless changed).
     pub hidden_kinds: HiddenKinds,
-    /// On a prop (ADR-0014): how long it takes to fade on and off a
-    /// display, in milliseconds. `None`: [`PROP_FADE_MS`]. Other designs
+    /// On a prop (ADR-0014): how it comes on a display, and goes off it
+    /// (the same, reversed). `None`: [`PROP_TRANSITION`]. Other designs
     /// have none.
-    pub fade_ms: Option<u32>,
+    pub transition: Option<Transition>,
 }
 
-/// How long a prop takes to fade on and off a display unless it says
-/// otherwise (ADR-0014), in milliseconds.
-pub const PROP_FADE_MS: u32 = 500;
+/// How a prop comes on and goes off a display unless it says otherwise
+/// (ADR-0014): a half-second fade.
+pub const PROP_TRANSITION: Transition = Transition {
+    kind: TransitionKind::Fade,
+    duration_ms: 500,
+    direction: Direction::Left,
+};
 
 /// Which kinds of the live slide's elements a screen with Hide slide
 /// content leaves out (ADR-0010). Sounds aren't drawn anyway.
@@ -165,8 +170,19 @@ impl Design {
             slide: Slide::default(),
             hide_slide: false,
             hidden_kinds: HiddenKinds::default(),
-            fade_ms: None,
+            transition: None,
         }
+    }
+
+    /// How this prop comes on and goes off a display (ADR-0014): its own
+    /// transition, or [`PROP_TRANSITION`]. Props can't turn as a block,
+    /// which needs a slide on both faces: one says Fade instead.
+    pub fn prop_transition(&self) -> Transition {
+        let mut transition = self.transition.unwrap_or(PROP_TRANSITION);
+        if transition.kind == TransitionKind::Block {
+            transition.kind = TransitionKind::Fade;
+        }
+        transition
     }
 
     /// What a display using this screen shows while slide `index` of

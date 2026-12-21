@@ -147,10 +147,16 @@ export global Editor {
     in property <[KindRow]> design-hide-all;
     in property <[KindRow]> design-hidden-kinds;
     callback set-design-hidden-kind(int, bool);
-    // A prop's fade time, in seconds (ADR-0014).
-    in-out property <string> design-fade-text;
-    callback set-design-fade-text(string);
-    callback step-design-fade(int);
+    // How a prop comes on and goes off (ADR-0014): the kind (0 None,
+    // 1 Fade, 2 Card, 3 Wipe, 4 Push, 5 Confetti: no Block), the time in
+    // seconds as text, and the direction (0 Left, 1 Right, 2 Up, 3 Down).
+    in-out property <int> prop-transition: 1;
+    in-out property <string> prop-transition-time: "0.5";
+    in-out property <int> prop-direction: 0;
+    callback set-prop-transition(int);
+    callback set-prop-transition-time(string);
+    callback step-prop-transition-time(int);
+    callback set-prop-direction(int);
     // A screen's element (ADR-0010): the Config section with its class and,
     // for a text box, which slide's text it shows (0 its own, 1 current,
     // 2 previous, 3 next).

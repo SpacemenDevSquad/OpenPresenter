@@ -98,7 +98,7 @@ impl Database {
                  slide_width  INTEGER NOT NULL,
                  slide_height INTEGER NOT NULL,
                  slide        TEXT NOT NULL,
-                 fade_ms      INTEGER
+                 transition   TEXT
              );
              CREATE TABLE prop_images (
                  design_id INTEGER NOT NULL REFERENCES props(id) ON DELETE CASCADE,

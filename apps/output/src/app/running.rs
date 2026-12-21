@@ -34,8 +34,8 @@ pub(crate) struct Output {
     /// The transition into what it shows (each window has its own: one
     /// display can be blacked out alone, ADR-0014).
     pub(crate) transition: Option<Transition>,
-    /// How far each prop is faded on (ADR-0014).
-    pub(crate) prop_fades: Vec<crate::slides::props::PropFade>,
+    /// How far each prop has come on or gone off (ADR-0014).
+    pub(crate) prop_transitions: Vec<crate::slides::props::PropTransition>,
     /// True if the last frame drawn was part of a crossfade.
     pub(crate) animating: bool,
     /// True if the last frame drawn was part of a crossfade or a playing

@@ -56,6 +56,24 @@ impl TransitionChange {
     }
 }
 
+impl TransitionChange {
+    /// The same change made in a prop's menu (ADR-0014), whose kinds are
+    /// [`TransitionKind::FOR_PROPS`]: its kind index turned into one of
+    /// [`TransitionKind::ALL`].
+    pub(crate) fn made_in_prop_menu(self) -> Self {
+        match self {
+            Self::Kind(index) => Self::Kind(
+                usize::try_from(index)
+                    .ok()
+                    .and_then(|index| TransitionKind::FOR_PROPS.get(index))
+                    .and_then(|kind| TransitionKind::ALL.iter().position(|all| all == kind))
+                    .map_or(-1, |index| index as i32),
+            ),
+            other => other,
+        }
+    }
+}
+
 /// A transition as the menus and the time field show it.
 pub(crate) struct ShownTransition {
     /// Its kind's place in [`TransitionKind::ALL`].
@@ -82,6 +100,19 @@ impl ShownTransition {
                     .position(|direction| *direction == transition.direction),
             ),
         }
+    }
+}
+
+impl ShownTransition {
+    /// A prop's transition as its menus show it (ADR-0014): the kind's
+    /// place in [`TransitionKind::FOR_PROPS`].
+    pub(crate) fn of_prop(transition: &Transition) -> Self {
+        let mut shown = Self::of(transition);
+        shown.kind = TransitionKind::FOR_PROPS
+            .iter()
+            .position(|kind| *kind == transition.kind)
+            .map_or(0, |index| index as i32);
+        shown
     }
 }
 

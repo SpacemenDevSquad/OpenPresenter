@@ -170,7 +170,7 @@ impl Running {
             surface,
             showing: None,
             transition: None,
-            prop_fades: Vec::new(),
+            prop_transitions: Vec::new(),
             animating: false,
             moving: false,
             missed_frame: false,

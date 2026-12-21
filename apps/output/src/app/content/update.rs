@@ -147,7 +147,7 @@ impl Running {
         self.update_props(now);
     }
 
-    /// Props on screen (ADR-0014): each output fades each prop on or off
+    /// Props on screen (ADR-0014): each output brings each prop on or off
     /// as it should show there (not while that display is black), once its
     /// image is drawn at the output's size.
     fn update_props(&mut self, now: Instant) {
@@ -181,17 +181,17 @@ impl Running {
                 }
                 // An older image shows until the new one is drawn.
                 let show = wanted && drawn.is_some();
-                let fades = &mut self.outputs[index].prop_fades;
-                let fade = match fades.iter().position(|fade| fade.id == prop.id) {
-                    Some(found) => &mut fades[found],
+                let turns = &mut self.outputs[index].prop_transitions;
+                let turn = match turns.iter().position(|turn| turn.id == prop.id) {
+                    Some(found) => &mut turns[found],
                     None => {
-                        fades.push(crate::slides::props::PropFade::new(prop.id, now));
-                        let last = fades.len() - 1;
-                        &mut fades[last]
+                        turns.push(crate::slides::props::PropTransition::new(prop.id, now));
+                        let last = turns.len() - 1;
+                        &mut turns[last]
                     }
                 };
-                if fade.shown != show {
-                    fade.turn(show, prop.fade(), now);
+                if turn.shown != show {
+                    turn.turn(show, prop.transition(), now);
                     changed = true;
                 }
             }

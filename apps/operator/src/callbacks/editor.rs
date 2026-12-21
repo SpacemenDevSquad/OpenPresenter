@@ -31,8 +31,18 @@ pub(super) fn connect(ui: &AppWindow) {
         with_controller(|c| c.editor_set_import_lines_text(&text))
     });
     editor.on_step_import_lines(|step| with_controller(|c| c.editor_step_import_lines(step)));
-    editor.on_set_design_fade_text(|text| with_controller(|c| c.set_design_fade_text(&text)));
-    editor.on_step_design_fade(|step| with_controller(|c| c.step_design_fade(step)));
+    editor.on_set_prop_transition(|index| {
+        with_controller(|c| c.change_prop_transition(TransitionChange::Kind(index)))
+    });
+    editor.on_set_prop_transition_time(|text| {
+        with_controller(|c| c.change_prop_transition(TransitionChange::Time(text.into())))
+    });
+    editor.on_step_prop_transition_time(|step| {
+        with_controller(|c| c.change_prop_transition(TransitionChange::Step(step)))
+    });
+    editor.on_set_prop_direction(|index| {
+        with_controller(|c| c.change_prop_transition(TransitionChange::Direction(index)))
+    });
     editor.on_set_video_brightness(|brightness| {
         with_controller(|c| c.editor_set_video_brightness(brightness))
     });

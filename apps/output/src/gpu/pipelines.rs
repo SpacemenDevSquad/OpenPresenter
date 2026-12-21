@@ -13,6 +13,8 @@ pub(crate) struct Pipelines {
     pub(crate) overlay: wgpu::RenderPipeline,
     /// A slide's layers and its video, as they are (ADR-0011).
     pub(crate) layer: wgpu::RenderPipeline,
+    /// Props, part of the way on (ADR-0014).
+    pub(crate) prop: wgpu::RenderPipeline,
 }
 
 impl Gpu {
@@ -73,11 +75,18 @@ impl Gpu {
             "layer",
             Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
         );
+        let prop = make_pipeline(
+            "prop",
+            &self.overlay_layout,
+            "prop",
+            Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        );
         self.pipelines.push(Pipelines {
             format,
             crossfade,
             overlay,
             layer,
+            prop,
         });
     }
 

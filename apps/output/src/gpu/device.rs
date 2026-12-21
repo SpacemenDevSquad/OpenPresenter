@@ -74,7 +74,13 @@ impl Gpu {
             wgpu::TextureFormat::Rgba8Unorm
         };
 
-        let shader = device.create_shader_module(wgpu::include_wgsl!("shader.wgsl"));
+        // One module: props use the main shader's bindings and confetti.
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("shader"),
+            source: wgpu::ShaderSource::Wgsl(
+                concat!(include_str!("shader.wgsl"), include_str!("prop.wgsl")).into(),
+            ),
+        });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("slide sampler"),
             mag_filter: wgpu::FilterMode::Linear,

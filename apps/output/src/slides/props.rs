@@ -1,5 +1,5 @@
 //! Props on screen (ADR-0014): which props show on which displays, and
-//! how far each output has faded each one on or off.
+//! how far each output has brought each one on or taken it off.
 //!
 //! Pure state with no windowing or GPU code. A prop shows on every display
 //! (but those it was taken off) or on the displays it was put on. It stays
@@ -29,11 +29,9 @@ impl ShownProp {
         self.on.on(label)
     }
 
-    /// How long it takes to fade on and off.
-    pub fn fade(&self) -> Duration {
-        Duration::from_millis(u64::from(
-            self.design.fade_ms.unwrap_or(model::PROP_FADE_MS),
-        ))
+    /// How it comes on and goes off.
+    pub fn transition(&self) -> model::Transition {
+        self.design.prop_transition()
     }
 }
 
@@ -148,32 +146,38 @@ impl Props {
     }
 }
 
-/// How far one output has faded one prop on (1.0) or off (0.0).
+/// How far one output has brought one prop on (1.0) or taken it off
+/// (0.0), and with which transition (ADR-0014).
 #[derive(Debug, Clone, Copy)]
-pub struct PropFade {
+pub struct PropTransition {
     /// Which prop.
     pub id: i64,
-    /// Fading on (or shown); otherwise fading off (or gone).
+    /// Coming on (or shown); otherwise going off (or gone).
     pub shown: bool,
+    /// How it comes on and goes off: the prop's transition when it was
+    /// last turned.
+    pub transition: model::Transition,
     from: f32,
     started: Instant,
     duration: Duration,
 }
 
-impl PropFade {
+impl PropTransition {
     /// A prop not on screen yet.
     pub fn new(id: i64, now: Instant) -> Self {
         Self {
             id,
             shown: false,
+            transition: model::PROP_TRANSITION,
             from: 0.0,
             started: now,
             duration: Duration::ZERO,
         }
     }
 
-    /// How opaque it is at `now`.
-    pub fn opacity(&self, now: Instant) -> f32 {
+    /// How far on it is at `now`: 0.0 off, 1.0 fully on. Going off runs
+    /// the same transition backwards.
+    pub fn amount(&self, now: Instant) -> f32 {
         let target = if self.shown { 1.0 } else { 0.0 };
         if self.duration.is_zero() {
             return target;
@@ -184,21 +188,22 @@ impl PropFade {
         self.from + (target - self.from) * progress
     }
 
-    /// Whether it is still fading at `now`.
-    pub fn fading(&self, now: Instant) -> bool {
+    /// Whether it is still coming on or going off at `now`.
+    pub fn running(&self, now: Instant) -> bool {
         now.saturating_duration_since(self.started) < self.duration
     }
 
-    /// Starts fading on (`shown`) or off over `duration`, from wherever it
-    /// is now.
-    pub fn turn(&mut self, shown: bool, duration: Duration, now: Instant) {
+    /// Starts bringing it on (`shown`) or taking it off with `transition`,
+    /// from wherever it is now. None cuts.
+    pub fn turn(&mut self, shown: bool, transition: model::Transition, now: Instant) {
         if self.shown == shown {
             return;
         }
-        self.from = self.opacity(now);
+        self.from = self.amount(now);
         self.shown = shown;
+        self.transition = transition;
         self.started = now;
-        self.duration = duration;
+        self.duration = Duration::from_millis(u64::from(transition.duration()));
     }
 }
 

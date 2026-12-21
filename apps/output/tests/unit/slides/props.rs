@@ -1,4 +1,4 @@
-use crate::slides::props::{PropFade, Props};
+use crate::slides::props::{PropTransition, Props};
 use protocol::Command;
 use std::time::{Duration, Instant};
 
@@ -51,16 +51,38 @@ fn remove_all_props_takes_every_one_off() {
 }
 
 #[test]
-fn a_prop_fades_on_and_off_from_where_it_is() {
+fn a_prop_comes_on_and_goes_off_from_where_it_is() {
     let start = Instant::now();
-    let mut fade = PropFade::new(1, start);
-    assert_eq!(fade.opacity(start), 0.0);
-    fade.turn(true, Duration::from_millis(500), start);
+    let card = model::Transition {
+        kind: model::TransitionKind::Card,
+        duration_ms: 500,
+        direction: model::Direction::Up,
+    };
+    let mut prop = PropTransition::new(1, start);
+    assert_eq!(prop.amount(start), 0.0);
+    prop.turn(true, card, start);
+    assert_eq!(prop.transition, card);
     let half = start + Duration::from_millis(250);
-    assert!((fade.opacity(half) - 0.5).abs() < 0.01);
-    assert!(fade.fading(half));
-    // Taken off halfway: it fades out from there.
-    fade.turn(false, Duration::from_millis(500), half);
-    assert!((fade.opacity(half) - 0.5).abs() < 0.01);
-    assert_eq!(fade.opacity(half + Duration::from_secs(1)), 0.0);
+    assert!((prop.amount(half) - 0.5).abs() < 0.01);
+    assert!(prop.running(half));
+    // Taken off halfway: it goes back from there.
+    prop.turn(false, card, half);
+    assert!((prop.amount(half) - 0.5).abs() < 0.01);
+    assert_eq!(prop.amount(half + Duration::from_secs(1)), 0.0);
+    assert!(!prop.running(half + Duration::from_secs(1)));
+}
+
+#[test]
+fn a_prop_with_no_transition_cuts_on_and_off() {
+    let start = Instant::now();
+    let none = model::Transition {
+        kind: model::TransitionKind::None,
+        ..model::PROP_TRANSITION
+    };
+    let mut prop = PropTransition::new(1, start);
+    prop.turn(true, none, start);
+    assert_eq!(prop.amount(start), 1.0);
+    assert!(!prop.running(start));
+    prop.turn(false, none, start);
+    assert_eq!(prop.amount(start), 0.0);
 }

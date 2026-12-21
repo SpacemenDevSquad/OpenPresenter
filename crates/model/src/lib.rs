@@ -45,7 +45,7 @@ mod transitions;
 
 pub use color::Color;
 pub use defaults::{DEFAULT_FADE_MS, DEFAULT_FONT_FAMILY, MAX_FADE_MS};
-pub use designs::{Design, HiddenKinds, PROP_FADE_MS, Prop, Screen, Theme};
+pub use designs::{Design, HiddenKinds, PROP_TRANSITION, Prop, Screen, Theme};
 pub use elements::audio::AudioBox;
 pub use elements::crop::Crop;
 pub use elements::element::Element;

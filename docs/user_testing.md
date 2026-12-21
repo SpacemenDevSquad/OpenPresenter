@@ -71,6 +71,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Editing the live slide changes it on screen at once, with no transition | | | |
 | Clear text, clear all, black | | | |
 | Props on and off over the live slide | | | |
+| A prop with each transition (Fade, Card, Wipe, Push, Confetti; each direction): comes on that way, goes off the same way backwards; None cuts; taking it off halfway turns it back from there | | | |
 | Whole service by keyboard only | | | |
 | Command keys changed in Settings → Hotkeys work | | | |
 | Macro hotkeys work while another app is in front | | | |

@@ -109,3 +109,25 @@ fn a_screen_shows_the_live_slide_with_its_own_elements_on_top() {
     );
     assert_eq!(HiddenKinds::from_bits(0b1010).bits(), 0b1010);
 }
+
+#[test]
+fn a_prop_comes_on_with_its_own_transition_or_a_half_second_fade() {
+    use crate::designs::PROP_TRANSITION;
+    use crate::transitions::{Direction, Transition, TransitionKind};
+    let mut prop = Design::new("Logo");
+    assert_eq!(prop.prop_transition(), PROP_TRANSITION);
+    let card = Transition {
+        kind: TransitionKind::Card,
+        duration_ms: 1200,
+        direction: Direction::Up,
+    };
+    prop.transition = Some(card);
+    assert_eq!(prop.prop_transition(), card);
+    // A block needs a slide on both faces: a prop fades instead.
+    prop.transition = Some(Transition {
+        kind: TransitionKind::Block,
+        ..card
+    });
+    assert_eq!(prop.prop_transition().kind, TransitionKind::Fade);
+    assert_eq!(prop.prop_transition().duration_ms, 1200);
+}

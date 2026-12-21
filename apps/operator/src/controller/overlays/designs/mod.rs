@@ -155,12 +155,14 @@ impl Controller {
         ];
         editor.set_design_hide_all(slint::ModelRc::new(slint::VecModel::from(all)));
         editor.set_design_hidden_kinds(slint::ModelRc::new(slint::VecModel::from(rows)));
-        editor.set_design_fade_text(
-            self.current_fade_ms()
-                .map(crate::controller::settings::deck_defaults::format_seconds)
-                .unwrap_or_default()
-                .into(),
+        let transition = crate::controller::settings::transitions::ShownTransition::of_prop(
+            &self
+                .current_prop_transition()
+                .unwrap_or(model::PROP_TRANSITION),
         );
+        editor.set_prop_transition(transition.kind);
+        editor.set_prop_transition_time(transition.time.into());
+        editor.set_prop_direction(transition.direction);
     }
 }
 

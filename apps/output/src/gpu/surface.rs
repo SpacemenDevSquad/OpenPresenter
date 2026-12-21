@@ -47,6 +47,19 @@ pub struct OutputSurface {
     pub(crate) props: Vec<PropLayer>,
 }
 
+/// A prop to draw over an output's picture this frame (ADR-0014).
+pub struct PropDraw<'a> {
+    /// Which prop, and which version of its image.
+    pub key: (i64, u64),
+    /// Its image, the size of the screen.
+    pub view: &'a wgpu::TextureView,
+    /// How far on it is: 0.0 off, 1.0 on.
+    pub amount: f32,
+    /// How it comes on: the shader's kind and direction numbers (see
+    /// [`OutputSurface::set_style`]).
+    pub style: (u8, u8),
+}
+
 /// A prop over an output's picture (ADR-0014).
 pub(crate) struct PropLayer {
     pub(crate) key: (i64, u64),
@@ -88,7 +101,7 @@ impl OutputSurface {
     }
 
     /// How the images chosen give way: the shader's kind (0 fade, 1 card,
-    /// 2 wipe, 3 block, 4 push) and direction (0 left, 1 right, 2 up,
+    /// 2 wipe, 3 block, 4 push, 5 confetti) and direction (0 left, 1 right, 2 up,
     /// 3 down) numbers.
     pub fn set_style(&mut self, kind: u8, direction: u8) {
         self.style = [f32::from(kind), f32::from(direction)];
@@ -105,42 +118,49 @@ impl OutputSurface {
     }
 
     /// The props to draw over the picture (ADR-0014), bottom to top: each
-    /// with its key (prop and version), image and opacity. The layers are
-    /// rebuilt only when the props or their images change; the opacities
-    /// every frame.
-    pub fn set_props(&mut self, gpu: &Gpu, props: &[((i64, u64), &wgpu::TextureView, f32)]) {
+    /// with its key (prop and version), image, how far on it is (0.0 off,
+    /// 1.0 on) and the shader's kind and direction numbers for how it
+    /// comes on. The layers are rebuilt only when the props or their
+    /// images change; the rest every frame.
+    pub fn set_props(&mut self, gpu: &Gpu, props: &[PropDraw<'_>]) {
         let keys_match = self.props.len() == props.len()
             && self
                 .props
                 .iter()
                 .zip(props)
-                .all(|(layer, (key, _, _))| layer.key == *key);
+                .all(|(layer, prop)| layer.key == prop.key);
         if !keys_match {
             self.props = props
                 .iter()
-                .map(|(key, view, _)| {
+                .map(|prop| {
                     let params = gpu.device.create_buffer(&wgpu::BufferDescriptor {
                         label: Some("prop"),
                         size: PARAMS_SIZE,
                         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                         mapped_at_creation: false,
                     });
-                    let bind_group = gpu.overlay_bind_group(view, &params);
+                    let bind_group = gpu.overlay_bind_group(prop.view, &params);
                     PropLayer {
-                        key: *key,
+                        key: prop.key,
                         params,
                         bind_group,
                     }
                 })
                 .collect();
         }
-        let size = self.size();
-        let [left, top, right, bottom] = to_clip([0.0, 0.0, size.0 as f32, size.1 as f32], size);
-        for (layer, (_, _, opacity)) in self.props.iter().zip(props) {
+        let (width, height) = self.size();
+        let aspect = width as f32 / height.max(1) as f32;
+        for (layer, prop) in self.props.iter().zip(props) {
+            let (kind, direction) = prop.style;
             gpu.queue.write_buffer(
                 &layer.params,
                 0,
-                bytemuck::bytes_of(&[left, top, right, bottom, 1.0, 0.0, 1.0, *opacity]),
+                bytemuck::bytes_of(&[
+                    prop.amount.clamp(0.0, 1.0),
+                    f32::from(kind),
+                    f32::from(direction),
+                    aspect,
+                ]),
             );
         }
     }
@@ -230,7 +250,7 @@ impl OutputSurface {
 
         // Props over the picture (ADR-0014).
         for prop in &self.props {
-            pass.set_pipeline(&pipelines.layer);
+            pass.set_pipeline(&pipelines.prop);
             pass.set_bind_group(0, &prop.bind_group, &[]);
             pass.draw(0..6, 0..1);
         }

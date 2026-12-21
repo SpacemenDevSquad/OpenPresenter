@@ -47,11 +47,11 @@ impl DesignKind {
         }
     }
 
-    /// What to read for a design's fade time: a prop's fade on and off
-    /// (ADR-0014); other designs have none.
-    fn fade_column(self) -> &'static str {
+    /// What to read for a design's transition: how a prop comes on and
+    /// goes off (ADR-0014); other designs have none.
+    fn transition_column(self) -> &'static str {
         match self {
-            Self::Prop => "fade_ms",
+            Self::Prop => "transition",
             Self::Screen | Self::Theme => "NULL",
         }
     }
@@ -71,7 +71,7 @@ impl Database {
         let mut statement = self.connection.prepare(&format!(
             "SELECT id, name, slide_width, slide_height, slide, {}, {}, {} FROM {} ORDER BY position, id",
             kind.hide_slide_column(),
-            kind.fade_column(),
+            kind.transition_column(),
             kind.hidden_kinds_column(),
             kind.table()
         ))?;
@@ -83,13 +83,13 @@ impl Database {
                 row.get::<_, u32>(3)?,
                 row.get::<_, String>(4)?,
                 row.get::<_, bool>(5)?,
-                row.get::<_, Option<u32>>(6)?,
+                row.get::<_, Option<String>>(6)?,
                 row.get::<_, u8>(7)?,
             ))
         })?;
         let mut designs = Vec::new();
         for row in rows {
-            let (id, name, width, height, slide, hide_slide, fade_ms, hidden_kinds) = row?;
+            let (id, name, width, height, slide, hide_slide, transition, hidden_kinds) = row?;
             designs.push((
                 id,
                 Design {
@@ -98,7 +98,9 @@ impl Database {
                     slide: serde_json::from_str(&slide)?,
                     hide_slide,
                     hidden_kinds: model::HiddenKinds::from_bits(hidden_kinds),
-                    fade_ms,
+                    transition: transition
+                        .map(|transition| serde_json::from_str(&transition))
+                        .transpose()?,
                 },
             ));
         }
@@ -163,7 +165,7 @@ impl Database {
         Ok(())
     }
 
-    /// Saves a screen's Hide slide settings and a prop's fade (other
+    /// Saves a screen's Hide slide settings and a prop's transition (other
     /// designs don't have them).
     fn set_hide_slide(
         &self,
@@ -177,11 +179,16 @@ impl Database {
                 params![design.hide_slide, design.hidden_kinds.bits(), id],
             )?;
         }
-        // A prop's fade on and off (ADR-0014).
+        // How a prop comes on and goes off (ADR-0014), as JSON like its
+        // slide.
         if kind == DesignKind::Prop {
+            let transition = design
+                .transition
+                .map(|transition| serde_json::to_string(&transition))
+                .transpose()?;
             self.connection.execute(
-                "UPDATE props SET fade_ms = ?1 WHERE id = ?2",
-                params![design.fade_ms, id],
+                "UPDATE props SET transition = ?1 WHERE id = ?2",
+                params![transition, id],
             )?;
         }
         Ok(())

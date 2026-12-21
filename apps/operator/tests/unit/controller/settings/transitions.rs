@@ -40,3 +40,33 @@ fn ticking_the_override_starts_from_the_decks_transition() {
     // Cleared: back to the deck's.
     assert_eq!(overridden(Some(own), false, deck), None);
 }
+
+#[test]
+fn a_props_menu_has_no_block() {
+    let mut transition = model::PROP_TRANSITION;
+    // The prop menu's 4 is Push (the deck menu's 4 is Block).
+    assert!(
+        TransitionChange::Kind(4)
+            .made_in_prop_menu()
+            .apply(&mut transition)
+    );
+    assert_eq!(transition.kind, TransitionKind::Push);
+    assert_eq!(ShownTransition::of_prop(&transition).kind, 4);
+    assert!(
+        TransitionChange::Kind(5)
+            .made_in_prop_menu()
+            .apply(&mut transition)
+    );
+    assert_eq!(transition.kind, TransitionKind::Confetti);
+    assert!(
+        !TransitionChange::Kind(6)
+            .made_in_prop_menu()
+            .apply(&mut transition),
+        "off the prop menu"
+    );
+    // Time and direction are the same in both menus.
+    assert_eq!(
+        TransitionChange::Direction(2).made_in_prop_menu(),
+        TransitionChange::Direction(2)
+    );
+}

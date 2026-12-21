@@ -6,7 +6,7 @@
 
 The **Overlays tab** makes three kinds of **design**. Each is one slide with a name and an aspect ratio, made in the same editor, and kept in the library so every service can use it. In code they are one type, `model::Design`. A copy pastes only into its own kind.
 
-**Props** are put over whatever is showing (a logo, a lower third) by a click in the quick menu on Show, or by macros (0014). The quick menu puts a prop on every display; one that is on any display is lit, and a click takes it off all of them. Deleting a prop takes it off too. They stay through slide changes, fade on and off over their own time (500 ms by default), and hide while their display is black. The output engine draws them as separate layers, so they don't fade with the slides. A video on a prop shows its placeholder.
+**Props** are put over whatever is showing (a logo, a lower third) by a click in the quick menu on Show, or by macros (0014). The quick menu puts a prop on every display; one that is on any display is lit, and a click takes it off all of them. Deleting a prop takes it off too. They stay through slide changes, come on and go off with their own transition (a half-second fade by default; None, Fade, Card, Wipe, Push or Confetti, with a time and, for some, a direction; going off plays it backwards), and hide while their display is black. Block isn't offered: it turns one slide into another, and a prop has nothing to turn from. The output engine draws them as separate layers, so they don't change with the slides. A video on a prop shows its placeholder.
 
 **Themes** say how imported lyrics look.
 
