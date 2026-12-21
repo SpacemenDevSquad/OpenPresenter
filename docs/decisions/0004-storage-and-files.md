@@ -41,6 +41,7 @@ Off until turned on in Settings → Library; **Back Up Now** makes one at any ti
 |---|---|
 | `.opp` | A playlist |
 | `.opd` | One deck |
+| `.opm` | One macro (0014) |
 | `.oplib` | A whole library, with its videos |
 | `.opb` | A playlist with its videos, to take to another computer (read-only: opening one makes a new, unsaved playlist) |
 

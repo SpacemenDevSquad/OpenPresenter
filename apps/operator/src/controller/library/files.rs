@@ -19,7 +19,7 @@ impl Controller {
             .add_filter("OpenPresenter deck", &[presentation_file::DECK_EXTENSION])
             .set_file_name(format!(
                 "{}.{}",
-                file_name_safe(&deck.title),
+                file_name_safe(&deck.title, "Deck"),
                 presentation_file::DECK_EXTENSION
             ))
             .save_file()
@@ -240,8 +240,8 @@ impl Controller {
 }
 
 /// `title` as a file name: characters that file systems refuse become
-/// dashes.
-fn file_name_safe(title: &str) -> String {
+/// dashes. `fallback` if nothing is left.
+pub(crate) fn file_name_safe(title: &str, fallback: &str) -> String {
     let name: String = title
         .trim()
         .chars()
@@ -254,7 +254,7 @@ fn file_name_safe(title: &str) -> String {
         })
         .collect();
     if name.is_empty() {
-        "Deck".to_string()
+        fallback.to_string()
     } else {
         name
     }

@@ -88,6 +88,8 @@ export global Macros {
     callback select(int);
     callback rename(int, string);
     callback duplicate(int);
+    // Right-click → Export Macro…: saves it as a .opm file.
+    callback export(int);
     callback delete(int);
 
     in property <[MacroBlock]> blocks;

@@ -164,6 +164,7 @@ Making macros out of blocks, and running them. `canvas/` works with the blocks a
 | [`src/controller/macros/mod.rs`](src/controller/macros/mod.rs) | The start of the macros: how their parts fit together. |
 | [`src/controller/macros/state.rs`](src/controller/macros/state.rs) | What the Macros tab remembers. |
 | [`src/controller/macros/list.rs`](src/controller/macros/list.rs) | The list of macros: adding, renaming, sorting, pinning and deleting. |
+| [`src/controller/macros/sharing.rs`](src/controller/macros/sharing.rs) | Exports a macro as a `.opm` file, and imports them. |
 | [`src/controller/macros/blocks.rs`](src/controller/macros/blocks.rs) | Does what is done with the blocks of the open macro, and saves it. |
 | [`src/controller/macros/show_blocks.rs`](src/controller/macros/show_blocks.rs) | Shows the blocks, and fills the menus in them. |
 | [`src/controller/macros/hotkeys.rs`](src/controller/macros/hotkeys.rs) | Sets a hotkey for each macro. |

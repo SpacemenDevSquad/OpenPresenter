@@ -10,8 +10,9 @@ OpenPresenter
 USAGE:
     openpresenter [--debug] [FILE...]
 
-    FILE is a playlist (.opp, .opb), deck (.opd) or library (.oplib) to
-    open. If OpenPresenter is already running, it opens them instead.
+    FILE is a playlist (.opp, .opb), deck (.opd), library (.oplib) or
+    macro (.opm) to open. If OpenPresenter is already running, it opens
+    them instead.
 
 OPTIONS:
     --debug       Log more detail (also starts the output engine with --debug)

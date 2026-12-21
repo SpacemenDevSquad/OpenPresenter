@@ -1,0 +1,84 @@
+//! Macros shared between libraries as `.opm` files (ADR-0014).
+
+use crate::macros::blocks::{Block, Condition, ScreenChoice, Variable};
+use crate::macros::macro_definition::Macro;
+
+impl Macro {
+    /// This macro as it arrives in another library: its choice of prop,
+    /// screen and macro to start are cleared, since those name things in
+    /// the library it came from. Display names and class names are kept:
+    /// they are plain words. It is not pinned and has no hotkey, so it
+    /// can't clash with this library's own.
+    pub fn imported(mut self) -> Self {
+        for stack in &mut self.stacks {
+            clear_choices(&mut stack.blocks);
+        }
+        self.pinned = false;
+        self.hotkey = None;
+        self
+    }
+}
+
+fn clear_choices(blocks: &mut [Block]) {
+    for block in blocks {
+        match block {
+            Block::StartMacro { macro_id } | Block::StartMacroAndWait { macro_id } => {
+                *macro_id = None;
+            }
+            Block::ShowPropOn { prop, .. }
+            | Block::ShowProp { prop }
+            | Block::HidePropFrom { prop, .. }
+            | Block::HideProp { prop } => *prop = None,
+            Block::SetScreen { screen, .. } => clear_screen(screen),
+            Block::Variable(variable) => clear_variable(variable),
+            Block::Compare(condition) => clear_condition(condition),
+            Block::Repeat { body, .. } => clear_choices(body),
+            Block::If { condition, body } => {
+                if let Some(condition) = condition {
+                    clear_condition(condition);
+                }
+                clear_choices(body);
+            }
+            Block::IfElse {
+                condition,
+                body,
+                else_body,
+            } => {
+                if let Some(condition) = condition {
+                    clear_condition(condition);
+                }
+                clear_choices(body);
+                clear_choices(else_body);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn clear_condition(condition: &mut Condition) {
+    for side in [&mut condition.left, &mut condition.right]
+        .into_iter()
+        .flatten()
+    {
+        clear_variable(side);
+    }
+}
+
+fn clear_variable(variable: &mut Variable) {
+    match variable {
+        Variable::Prop(prop) => *prop = None,
+        Variable::Screen(screen) => clear_screen(screen),
+        Variable::Display(_) => {}
+    }
+}
+
+/// "Default screen" names nothing in the library, so it stays.
+fn clear_screen(screen: &mut Option<ScreenChoice>) {
+    if matches!(screen, Some(ScreenChoice::Screen(_))) {
+        *screen = None;
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/macros/sharing.rs"]
+mod tests;

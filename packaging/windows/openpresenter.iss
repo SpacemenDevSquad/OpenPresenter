@@ -58,6 +58,11 @@ Root: HKA; Subkey: "Software\Classes\.opd\OpenWithProgids"; ValueType: string; V
 Root: HKA; Subkey: "Software\Classes\OpenPresenter.Deck"; ValueType: string; ValueName: ""; ValueData: "OpenPresenter Deck"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\OpenPresenter.Deck\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icons\opd.ico"
 Root: HKA; Subkey: "Software\Classes\OpenPresenter.Deck\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\openpresenter.exe"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\.opm"; ValueType: string; ValueName: ""; ValueData: "OpenPresenter.Macro"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.opm\OpenWithProgids"; ValueType: string; ValueName: "OpenPresenter.Macro"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\OpenPresenter.Macro"; ValueType: string; ValueName: ""; ValueData: "OpenPresenter Macro"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\OpenPresenter.Macro\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icons\opm.ico"
+Root: HKA; Subkey: "Software\Classes\OpenPresenter.Macro\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\openpresenter.exe"" ""%1"""
 
 [Icons]
 Name: "{group}\OpenPresenter"; Filename: "{app}\bin\openpresenter.exe"

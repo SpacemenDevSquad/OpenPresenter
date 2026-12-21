@@ -37,6 +37,11 @@
 //! Deck files (`.opd`, ADR-0004) hold one library deck to share: magic
 //! `OPENPDCK`, a [`model::LibraryDeck`] as the data.
 //!
+//! Macro files (`.opm`, ADR-0014) hold one macro to share: magic
+//! `OPENPMAC`, its name, symbol and blocks as the data. The blocks are
+//! kept as JSON text, as in the database, since `postcard` can't read
+//! back the untagged [`model::TextValue`].
+//!
 //! (Text imports are in the `import-text` crate, ADR-0007.)
 //!
 //! ## Boundaries
@@ -49,6 +54,7 @@ mod container;
 mod decks;
 mod error;
 mod libraries;
+mod macros;
 mod packed;
 mod plain_text;
 mod presentations;
@@ -60,6 +66,7 @@ pub use libraries::{
     BUNDLE_EXTENSION, BundleFile, LIBRARY_EXTENSION, LibraryFile, decode_library, encode_library,
     load_bundle, load_library, save_bundle, save_library,
 };
+pub use macros::{MACRO_EXTENSION, decode_macro, encode_macro, load_macro, save_macro};
 pub use packed::{Attachments, PackedFile, PackedFont, PackedSound, PackedVideo};
 pub use plain_text::item_from_text;
 pub use presentations::{EXTENSION, decode, encode, load, save};

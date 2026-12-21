@@ -9,6 +9,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 ### Added
 
 - **Fonts travel with your files:** playlists, decks, libraries and bundles carry the fonts they use, so they look the same on another computer. Fonts whose makers don't allow sharing are left out, with a note. **Settings → Fonts** opens or purges the folder they are kept in.
+- **Share macros:** right-click a macro → Export Macro… saves it as a `.opm` file. Import it with File → Import Macro…, or drop or double-click it. Its prop, screen and macro choices are cleared, to pick your own.
 
 ### Changed
 

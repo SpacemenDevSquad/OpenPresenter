@@ -181,6 +181,11 @@ export component AppWindow inherits Window {
                     activated => { submenus.choose(FileChoice.export-bundle, 0); }
                 }
             }
+            MenuItem {
+                title: "Import Macro…";
+                shortcut: Commands.import-macro;
+                activated => { Files.import-macro(); }
+            }
             MenuSeparator {}
             MenuItem {
                 title: "Quit OpenPresenter";

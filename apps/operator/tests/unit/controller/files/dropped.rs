@@ -16,6 +16,7 @@ fn dropped_files_are_told_apart_by_extension() {
     assert_eq!(kind_of(Path::new("lyrics.txt")), Dropped::Text);
     assert_eq!(kind_of(Path::new("Amazing Grace.opd")), Dropped::Deck);
     assert_eq!(kind_of(Path::new("Church.OPLIB")), Dropped::Library);
+    assert_eq!(kind_of(Path::new("Walk-in.opm")), Dropped::Macro);
     assert_eq!(kind_of(Path::new("photo.jpg")), Dropped::Picture);
     assert_eq!(kind_of(Path::new("logo.SVG")), Dropped::Picture);
     assert_eq!(kind_of(Path::new("notes.docx")), Dropped::Other);

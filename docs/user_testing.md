@@ -86,10 +86,11 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Divider color: Change Color… opens a small picker; the divider changes while dragging, typing or pasting a hex code; a click outside closes it; one undo takes it back | | | |
 | Undo / redo in the playlist and in an opened deck | | | |
 | Export Playlist → Bundle (`.opb`), open it on another computer with its media | | | |
-| `.opp`, `.opb`, `.oplib`, `.opd` files show their own icons | | | |
+| `.opp`, `.opb`, `.oplib`, `.opd`, `.opm` files show their own icons | | | |
 | Double-click `.opp` / `.opb` with the app closed: opens it | | | |
 | Double-click `.opp` with the app open: opens in the running window | | | |
 | Double-click `.opd` / `.oplib`: imported into the library | | | |
+| Double-click `.opm`: added to the macros, the Macros tab opens on it | | | |
 | *(Linux)* File icons and double-click work with AppImageLauncher | – | – | |
 
 ## Library
@@ -208,6 +209,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Make a theme, prop and screen in the Overlays tab | | | |
 | Screen hides chosen element kinds | | | |
 | Macros tab: blocks snap together; save, symbol, pin | | | |
+| Right-click a macro → Export Macro…; import it (File → Import Macro…, or drop it): same blocks and symbol, prop/screen/macro choices empty, displays and classes kept, a taken name gets a number | | | |
 | Pinned macros run from the Show sidebar | | | |
 | Settings → UI Theme: Violet, Dark and Orange change every screen and the Playback window at once; kept at the next start | | | |
 | Settings' sidebar scrolls in a low window | | | |

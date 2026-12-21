@@ -48,5 +48,6 @@ pub(super) fn connect(ui: &AppWindow) {
     macros.on_select(|row| with_controller(|c| c.macros_select(place(row))));
     macros.on_rename(|row, name| with_controller(|c| c.macros_rename(place(row), &name)));
     macros.on_duplicate(|row| with_controller(|c| c.macros_duplicate(place(row))));
+    macros.on_export(|row| with_controller(|c| c.macros_export(place(row))));
     macros.on_delete(|row| with_controller(|c| c.macros_delete(place(row))));
 }

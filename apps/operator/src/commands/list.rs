@@ -123,6 +123,7 @@ pub const COMMANDS: &[Command] = &[
         None,
         None,
     ),
+    command("import-macro", "Import Macro…", "File", None, None),
     command_key!("undo", "Undo", "Edit", "KeyZ"),
     command(
         "redo",

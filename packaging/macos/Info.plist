@@ -92,6 +92,20 @@
                 <string>com.spacemendevsquad.openpresenter.deck</string>
             </array>
         </dict>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>OpenPresenter Macro</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>opm</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.spacemendevsquad.openpresenter.macro</string>
+            </array>
+        </dict>
     </array>
     <key>UTExportedTypeDeclarations</key>
     <array>
@@ -181,6 +195,28 @@
                 </array>
                 <key>public.mime-type</key>
                 <string>application/x-openpresenter-deck</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.spacemendevsquad.openpresenter.macro</string>
+            <key>UTTypeDescription</key>
+            <string>OpenPresenter Macro</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+                <string>public.content</string>
+            </array>
+            <key>UTTypeIconFile</key>
+            <string>opm</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>opm</string>
+                </array>
+                <key>public.mime-type</key>
+                <string>application/x-openpresenter-macro</string>
             </dict>
         </dict>
     </array>

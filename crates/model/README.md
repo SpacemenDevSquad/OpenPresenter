@@ -34,5 +34,6 @@ The plain data that everything else is built on: slides and what is on them, pre
 | [`src/elements/media.rs`](src/elements/media.rs) | Lists the pictures, videos and sounds that slides use. |
 | [`src/macros/macro_definition.rs`](src/macros/macro_definition.rs) | A macro: its name, symbol, hotkey and blocks. |
 | [`src/macros/blocks.rs`](src/macros/blocks.rs) | The blocks a macro is built from, such as actions, conditions and timers. |
+| [`src/macros/sharing.rs`](src/macros/sharing.rs) | A macro as it arrives from another library: its prop, screen and macro choices cleared. |
 | `mod.rs` in other folders | Only lists the files in its folder. |
 | [`tests/unit/`](tests/unit/) | The tests, laid out in the same folders as `src/`. `support.rs` holds what several of them share. |

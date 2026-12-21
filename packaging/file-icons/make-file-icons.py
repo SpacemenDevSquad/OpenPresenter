@@ -30,6 +30,7 @@ TYPES = {
     "opb": "OPB",      # playlist bundles
     "oplib": "OPLIB",  # libraries
     "opd": "OPD",      # decks
+    "opm": "OPM",      # macros
 }
 
 LINUX_SIZES = [16, 24, 32, 48, 64, 128, 256, 512]

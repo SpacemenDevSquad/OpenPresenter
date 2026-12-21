@@ -26,6 +26,9 @@ pub enum FileError {
     /// The file doesn't start like an `.opd` file.
     #[error("this is not an OpenPresenter deck (.opd) file")]
     NotADeck,
+    /// The file doesn't start like an `.opm` file.
+    #[error("this is not an OpenPresenter macro (.opm) file")]
+    NotAMacro,
     /// The file was saved by a newer OpenPresenter.
     #[error(
         "this file was saved by a newer OpenPresenter (file format {found}); \

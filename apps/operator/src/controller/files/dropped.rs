@@ -9,6 +9,7 @@
 //!   presentation (`.opp`): opened in place of the open playlist, after
 //!   offering to save it. Only one can be opened; if several are dropped,
 //!   the first is.
+//! - OpenPresenter macros (`.opm`): added to the macro list (ADR-0014).
 //! - Pictures: added to the slide being edited, in the Edit tab
 //!   (ADR-0009).
 //! - Anything else: "Unsupported file type".
@@ -37,6 +38,8 @@ enum Dropped {
     Deck,
     /// A library file, imported into the library (ADR-0019).
     Library,
+    /// A macro file, added to the macro list (ADR-0014).
+    Macro,
     Picture,
     PowerPoint,
     Video,
@@ -69,6 +72,8 @@ fn kind_of(path: &Path) -> Dropped {
         Dropped::Deck
     } else if extension(presentation_file::LIBRARY_EXTENSION) {
         Dropped::Library
+    } else if extension(presentation_file::MACRO_EXTENSION) {
+        Dropped::Macro
     } else if media::EXTENSIONS.iter().any(|picture| extension(picture)) {
         Dropped::Picture
     } else if import_pptx::EXTENSIONS.iter().any(|kind| extension(kind)) {
@@ -115,6 +120,7 @@ impl Controller {
         let mut to_open: Vec<(PathBuf, Dropped)> = Vec::new();
         let mut others = Vec::new();
         let mut libraries = Vec::new();
+        let mut macros = Vec::new();
         for path in paths {
             match kind_of(&path) {
                 Dropped::Song => songs.push(path),
@@ -122,6 +128,7 @@ impl Controller {
                 Dropped::Text => texts.push(path),
                 Dropped::Deck => decks.push(path),
                 Dropped::Library => libraries.push(path),
+                Dropped::Macro => macros.push(path),
                 Dropped::Picture => pictures.push(path),
                 Dropped::PowerPoint => powerpoints.push(path),
                 Dropped::Video => videos.push(path),
@@ -158,6 +165,9 @@ impl Controller {
         }
         for library in libraries {
             self.import_library_file(&library);
+        }
+        if !macros.is_empty() {
+            self.import_macro_files(macros);
         }
         // On the Show tab, pictures, videos and sounds go into the slide
         // they were dropped on (ADR-0006).
