@@ -1,17 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- Made by make-file-icons.py from docs/assets/logo.svg; edit that script, not this file. -->
+  <!-- Made by make-file-icons.py; edit that script, not this file. -->
   <defs>
-    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#F3F1FB"/>
-    </linearGradient>
-    <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#7646EC"/>
-    </linearGradient>
-    <linearGradient id="fold" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#DCD7F0"/>
-      <stop offset="1" stop-color="#FFFFFF"/>
+    <linearGradient id="page" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3B6BFF"/>
+      <stop offset="1" stop-color="#8B5CF6"/>
     </linearGradient>
     <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
       <feGaussianBlur in="SourceAlpha" stdDeviation="14"/>
@@ -22,30 +14,17 @@
   </defs>
   <g filter="url(#shadow)">
     <path d="M196 62 H676 L860 246 V934 Q860 962 832 962 H196 Q168 962 168 934 V90 Q168 62 196 62 Z"
-          fill="url(#paper)" stroke="#D9D4EC" stroke-width="6"/>
-    <path d="M676 62 V218 Q676 246 704 246 H860 Z" fill="url(#fold)" stroke="#D9D4EC" stroke-width="6"
-          stroke-linejoin="round"/>
+          fill="url(#page)"/>
+    <path d="M676 62 V218 Q676 246 704 246 H860 Z" fill="#FFFFFF" fill-opacity="0.45"/>
   </g>
-  <!-- The logo, 128 units drawn 352 wide. -->
-  <g transform="translate(338 250) scale(2.75)">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3B6BFF"/>
-      <stop offset="1" stop-color="#8B5CF6"/>
-    </linearGradient>
-  </defs>
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
-  <!-- screen -->
-  <rect x="22" y="28" width="84" height="54" rx="7" fill="#FFFFFF"/>
-  <!-- lyric lines -->
-  <rect x="34" y="42" width="60" height="7" rx="3.5" fill="#3B6BFF"/>
-  <rect x="42" y="56" width="44" height="7" rx="3.5" fill="#8B5CF6"/>
-  <!-- stand -->
-  <rect x="60" y="82" width="8" height="14" fill="#FFFFFF"/>
-  <rect x="42" y="94" width="44" height="7" rx="3.5" fill="#FFFFFF"/>
-</g>
-  <rect x="168" y="694" width="692" height="150" fill="url(#band)"/>
-  <text x="514" y="769" text-anchor="middle" dominant-baseline="central"
+  <g transform="translate(232 150) scale(4.4)">
+    <rect x="22" y="28" width="84" height="54" rx="7" fill="#FFFFFF"/>
+    <rect x="34" y="42" width="60" height="7" rx="3.5" fill="#3B6BFF"/>
+    <rect x="42" y="56" width="44" height="7" rx="3.5" fill="#8B5CF6"/>
+    <rect x="60" y="82" width="8" height="14" fill="#FFFFFF"/>
+    <rect x="42" y="94" width="44" height="7" rx="3.5" fill="#FFFFFF"/>
+  </g>
+  <text x="514" y="790" text-anchor="middle" dominant-baseline="central"
         font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="700"
-        font-size="118" letter-spacing="6" fill="#FFFFFF">OPP</text>
+        font-size="190" letter-spacing="4" fill="#FFFFFF">OPP</text>
 </svg>

@@ -6,6 +6,10 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ## [Unreleased]
 
+### Changed
+
+- OpenPresenter's file icons are filled with its blue-to-violet gradient.
+
 ### Fixed
 
 - **Linux:** listing sound and camera devices on two threads at once could crash OpenPresenter.

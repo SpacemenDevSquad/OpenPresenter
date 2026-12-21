@@ -6,7 +6,7 @@
 
 `.opp`, `.opb`, `.oplib` and `.opd` have their own icons and open in OpenPresenter when double-clicked.
 
-**Icons** are drawn from one template by `packaging/file-icons/make-file-icons.py` on a Mac and committed, so other systems' builds need no drawing tools.
+**Icons** are drawn from one template by `packaging/file-icons/make-file-icons.py` on a Mac and committed, so other systems' builds need no drawing tools: a page filled with the logo's blue-to-violet gradient, the logo's screen in white, and the type's name in white.
 
 | System | How files reach the app |
 |---|---|
