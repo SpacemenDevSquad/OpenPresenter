@@ -241,3 +241,32 @@ fn the_live_video_can_be_paused_and_moved() {
     });
     assert_eq!(*heard.borrow(), ["start", "to 15", "to 45", "end 45"]);
 }
+
+#[test]
+fn the_empty_grid_text_stays_inside_the_grid_in_the_smallest_window() {
+    use i_slint_backend_testing::ElementHandle;
+    let ui = window(820.0, 520.0);
+    ui.global::<ui::Library>().set_open(true);
+    ui.show().expect("shows");
+    let grid = ElementHandle::find_by_element_type_name(&ui, "SlideGrid")
+        .next()
+        .expect("the grid");
+    let text = ElementHandle::find_by_accessible_label(
+        &ui,
+        "No slides yet.\nClick a deck in the library to add it,\nor use File → Open… to open a presentation (.opp).",
+    )
+    .next()
+    .expect("the text");
+    let (grid_x, grid_width) = (grid.absolute_position().x, grid.size().width);
+    let (text_x, text_width) = (text.absolute_position().x, text.size().width);
+    assert!(
+        text_x >= grid_x,
+        "{text_x} starts left of the grid at {grid_x}"
+    );
+    assert!(
+        text_x + text_width <= grid_x + grid_width,
+        "{} ends right of the grid at {}",
+        text_x + text_width,
+        grid_x + grid_width
+    );
+}

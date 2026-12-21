@@ -31,8 +31,14 @@ export component SlideGrid inherits Panel {
             focus-keys => { root.focus-keys(); }
         }
         Rectangle {
+            // Wrapped inside the panel: in a narrow window the lines are
+            // wider than it.
             if Show.items.length == 0: Text {
+                x: 16px;
+                width: parent.width - 32px;
+                height: parent.height;
                 text: "No slides yet.\nClick a deck in the library to add it,\nor use File → Open… to open a presentation (.opp).";
+                wrap: word-wrap;
                 horizontal-alignment: center;
                 vertical-alignment: center;
                 color: Theme.muted-text;
