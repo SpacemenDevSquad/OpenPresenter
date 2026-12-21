@@ -127,7 +127,7 @@ impl Running {
             .collect();
         self.transitions = presentation
             .slides_with_decks()
-            .map(|(_, deck)| deck.transition)
+            .map(|(slide, deck)| slide.transition_into(deck.transition))
             .collect();
         self.presentation_version += 1;
         if !keep_live {

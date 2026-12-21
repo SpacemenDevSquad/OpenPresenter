@@ -17,5 +17,6 @@ mod settings;
 mod show;
 mod support;
 mod timers;
+mod transitions;
 mod update;
 mod window;

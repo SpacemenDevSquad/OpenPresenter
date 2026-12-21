@@ -13,7 +13,7 @@ The plain data that everything else is built on: slides and what is on them, pre
 | [`src/library.rs`](src/library.rs) | A presentation as the library keeps it, with its title, category and song details. |
 | [`src/designs.rs`](src/designs.rs) | Themes, props and screens, and putting one on a slide. |
 | [`src/stored_media.rs`](src/stored_media.rs) | A stored picture, video or sound, named by a fingerprint of its contents. |
-| [`src/slides/slide.rs`](src/slides/slide.rs) | A slide: made from text, split, joined and resized. |
+| [`src/slides/slide.rs`](src/slides/slide.rs) | A slide: made from text, split, joined and resized, and the transition into it. |
 | [`src/slides/labels.rs`](src/slides/labels.rs) | Slide labels such as Verse 1, the sections they make, and their colors. |
 | [`src/text/text_box.rs`](src/text/text_box.rs) | A text box and the text in it: typing, splitting and joining. |
 | [`src/text/style.rs`](src/text/style.rs) | How text looks: font, size, color, alignment and line spacing. |

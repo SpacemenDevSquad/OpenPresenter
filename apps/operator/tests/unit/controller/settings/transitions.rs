@@ -1,4 +1,4 @@
-use super::{ShownTransition, TransitionChange};
+use super::{ShownTransition, TransitionChange, overridden};
 use model::{Direction, Transition, TransitionKind};
 
 #[test]
@@ -20,4 +20,23 @@ fn changes_set_the_kind_time_and_direction() {
         (shown.kind, shown.time.as_str(), shown.direction),
         (5, "1.4", 3)
     );
+}
+
+#[test]
+fn ticking_the_override_starts_from_the_decks_transition() {
+    let deck = Transition {
+        kind: TransitionKind::Wipe,
+        duration_ms: 700,
+        direction: Direction::Up,
+    };
+    // Ticked: the slide's own starts as the deck's, so nothing changes yet.
+    assert_eq!(overridden(None, true, deck), Some(deck));
+    // Ticked again (shown again): its own is kept.
+    let own = Transition {
+        kind: TransitionKind::Card,
+        ..deck
+    };
+    assert_eq!(overridden(Some(own), true, deck), Some(own));
+    // Cleared: back to the deck's.
+    assert_eq!(overridden(Some(own), false, deck), None);
 }

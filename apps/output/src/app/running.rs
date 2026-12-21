@@ -107,7 +107,7 @@ pub(crate) struct Running {
     pub(crate) slides: Arc<[Slide]>,
     /// The size each slide is designed at: its deck's (ADR-0005).
     pub(crate) slide_sizes: Vec<SlideSize>,
-    /// The transition into each slide: its deck's (ADR-0005).
+    /// The transition into each slide: its own, or its deck's (ADR-0005).
     pub(crate) transitions: Vec<model::Transition>,
     /// Bumped on every new presentation.
     pub(crate) presentation_version: u64,

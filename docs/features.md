@@ -17,7 +17,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Show a text slide fullscreen on a chosen display |
 | ✅ | Auto-fit text: shrink to fit the slide, with min/max sizes (now the per-box Autosize option, ADR-0005) |
 | ✅ | Next / previous slide from the keyboard |
-| ✅ | Transitions between slides: None (a cut), Fade, Card, Wipe, Block and Push, with a time and, where it applies, a direction (ADR-0005) |
+| ✅ | Transitions between slides: None (a cut, the default) or Fade, with a time; a quick click ends the running one at once; an edit of the live slide cuts (ADR-0002, ADR-0005) |
 | 🚧 | Steady 60 fps transitions on low-end hardware (smooth on Apple Silicon; reference hardware is checked before the first public release) |
 | ✅ | Clear text (keep background), clear all, and black screen, as macro blocks |
 | ✅ | Render on demand: near-zero CPU/GPU when nothing is changing |
@@ -32,10 +32,10 @@ The core of the app: content on screens, smoothly.
 | ✅ | An aspect ratio (16:9, 16:10, 4:3) and transition per deck; other screen shapes get black bars (ADR-0005) |
 | ✅ | Settings → Deck: the aspect ratio and transition new decks start with |
 | ✅ | Fonts travel inside `.opp`, `.opd`, `.oplib` and `.opb` files, so a presentation looks the same on another computer; a computer without them keeps them in a Fonts folder (Settings → Fonts: open, purge unused) (ADR-0002) |
-| ⬜ | More transitions (slide, wipe, etc.) |
+| ✅ | More transitions: Card, Wipe, Block and Push, each Left, Right, Up or Down; a slide can override its deck's transition (ADR-0005) |
 | ✅ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0010); a screen can hide the slide, add its own elements, show the current, previous or next slide's text and use its own fade time |
 | ✅ | Macros: user-programmed actions in the Show sidebar, including clear and black. The Macros tab (⌘4) is built: a zoomable dotted grid where sample blocks snap together as in Scratch (ADR-0014); macros can be added, renamed, duplicated and deleted, and keep their blocks in the library; blocks can be selected with a box, moved together, copied and deleted; each macro has a symbol, and pinned macros show in the Show tab's Macros area as a grid or list; clicking a pinned macro runs it, with blocks to move slides, black out or clear one or every display, wait, and repeat, put props on screen and take them off, and start or end macros, move by decks, change a display's screen, and change or hide screens' elements by class; display, prop and screen variables, "is" / "is not" conditions, and if / if … else blocks; undo and redo; hotkeys that run macros, even from other apps (ADR-0015); every command's key can be changed on Settings → Hotkeys. Audio blocks set Audio Output's, Audio Monitoring's or the live slide's volume. Timer blocks start, stop, reset and add time to the Show tab's timers, start stacks when one ends, and show one on screens through classes |
-| ✅ | Export macros as `.opm` files and import them on another computer (File → Import Macro…, dropping or double-clicking); prop, screen and macro choices are cleared on import (ADR-0014) |
+| ✅ | Export macros as `.opm` files and import them on another computer (File → Import Macro…, dropping or double-clicking); prop, screen, timer and macro choices are cleared on import (ADR-0014) |
 | ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) |
 | ⬜ | Alpha-keyed output for livestream lower thirds |
 | ⬜ | NDI output |

@@ -32,6 +32,7 @@ pub(crate) mod outline;
 pub(crate) mod resizing;
 pub(crate) mod rotating;
 pub(crate) mod selection;
+mod slide_transition;
 mod snapping;
 pub(crate) mod state;
 pub(crate) mod stored_media;

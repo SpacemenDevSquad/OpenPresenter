@@ -99,6 +99,7 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/toolbar.rs`](src/controller/editor/toolbar.rs) | Fills the toolbar with the settings of what is selected. |
 | [`src/controller/editor/adding.rs`](src/controller/editor/adding.rs) | Adds elements to a slide. |
 | [`src/controller/editor/selection.rs`](src/controller/editor/selection.rs) | Selects elements, one or several. |
+| [`src/controller/editor/slide_transition.rs`](src/controller/editor/slide_transition.rs) | A slide's own transition, instead of its deck's. |
 | [`src/controller/editor/moving.rs`](src/controller/editor/moving.rs) | Moves elements, by dragging or with the keys. |
 | [`src/controller/editor/resizing.rs`](src/controller/editor/resizing.rs) | Resizes elements, by their handles or by typing a size. |
 | [`src/controller/editor/rotating.rs`](src/controller/editor/rotating.rs) | Turns elements. |
@@ -274,7 +275,7 @@ The Settings tab. Audio, video, library and macro settings are with their featur
 | [`src/controller/settings/quick_menu.rs`](src/controller/settings/quick_menu.rs) | Whether macros, props and timers show as a grid or a list. |
 | [`src/controller/settings/saving.rs`](src/controller/settings/saving.rs) | Autosaving. |
 | [`src/controller/settings/sizes.rs`](src/controller/settings/sizes.rs) | Remembers the sizes people set by dragging. |
-| [`src/controller/settings/transitions.rs`](src/controller/settings/transitions.rs) | Changes a transition's kind, time or direction, for Edit and Settings → Deck alike. |
+| [`src/controller/settings/transitions.rs`](src/controller/settings/transitions.rs) | Changes a transition's kind, time or direction, for Edit and Settings → Deck alike, and turns a slide's own on or off. |
 | [`src/controller/settings/ui_theme.rs`](src/controller/settings/ui_theme.rs) | The colors of the window. |
 | [`src/controller/settings/updates/mod.rs`](src/controller/settings/updates/mod.rs) | Checks for updates, and shows what was found. |
 | [`src/controller/settings/updates/installing.rs`](src/controller/settings/updates/installing.rs) | Downloads and installs an update. |
@@ -454,7 +455,7 @@ The settings at the right of the editor.
 | File | What it does |
 |---|---|
 | [`ui/editor/toolbar/toolbar.slint`](ui/editor/toolbar/toolbar.slint) | The toolbar, with its Deck and Slide tabs. |
-| [`ui/editor/toolbar/deck_tab.slint`](ui/editor/toolbar/deck_tab.slint) | The Deck tab: settings for the whole presentation. |
+| [`ui/editor/toolbar/deck_tab.slint`](ui/editor/toolbar/deck_tab.slint) | The Deck tab: the transition, size and song details of the whole deck. |
 | [`ui/editor/toolbar/slide_tab.slint`](ui/editor/toolbar/slide_tab.slint) | The Slide tab: only the sections that fit what is selected. |
 | [`ui/editor/toolbar/sections.slint`](ui/editor/toolbar/sections.slint) | The frame and rows every section is made of. |
 | [`ui/editor/toolbar/buttons.slint`](ui/editor/toolbar/buttons.slint) | Small picture buttons for alignment, layers and locking. |
@@ -462,6 +463,7 @@ The settings at the right of the editor.
 | [`ui/editor/toolbar/element_icon.slint`](ui/editor/toolbar/element_icon.slint) | The symbols of the elements. |
 | [`ui/editor/toolbar/element_list.slint`](ui/editor/toolbar/element_list.slint) | The list of elements, front first. |
 | [`ui/editor/toolbar/slide_label.slint`](ui/editor/toolbar/slide_label.slint) | The slide's section label. |
+| [`ui/editor/toolbar/slide_transition.slint`](ui/editor/toolbar/slide_transition.slint) | The slide's own transition, when it overrides the deck's. |
 | [`ui/editor/toolbar/text.slint`](ui/editor/toolbar/text.slint) | The settings of a text box. |
 | [`ui/editor/toolbar/text_effects.slint`](ui/editor/toolbar/text_effects.slint) | The outline and shadow of letters. |
 | [`ui/editor/toolbar/font_pickers.slint`](ui/editor/toolbar/font_pickers.slint) | Chooses a font and its weight. |

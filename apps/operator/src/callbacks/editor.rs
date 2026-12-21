@@ -111,6 +111,19 @@ pub(super) fn connect(ui: &AppWindow) {
     editor.on_set_deck_direction(|index| {
         with_controller(|c| c.editor_change_transition(TransitionChange::Direction(index)))
     });
+    editor.on_set_slide_transition_on(|on| with_controller(|c| c.editor_override_transition(on)));
+    editor.on_set_slide_transition(|index| {
+        with_controller(|c| c.editor_change_slide_transition(TransitionChange::Kind(index)))
+    });
+    editor.on_set_slide_transition_time(|text| {
+        with_controller(|c| c.editor_change_slide_transition(TransitionChange::Time(text.into())))
+    });
+    editor.on_step_slide_transition_time(|step| {
+        with_controller(|c| c.editor_change_slide_transition(TransitionChange::Step(step)))
+    });
+    editor.on_set_slide_direction(|index| {
+        with_controller(|c| c.editor_change_slide_transition(TransitionChange::Direction(index)))
+    });
     editor
         .on_set_deck_info(|field, text| with_controller(|c| c.editor_set_deck_info(field, &text)));
     editor.on_move_element(|element, x, y, free| {

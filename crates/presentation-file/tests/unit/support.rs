@@ -164,6 +164,11 @@ fn styled_slide(size: SlideSize) -> Slide {
         color: Color::rgb(0x2E, 0xA0, 0x43),
     });
     slide.disabled = true;
+    slide.transition = Some(model::Transition {
+        kind: model::TransitionKind::Block,
+        duration_ms: 900,
+        direction: model::Direction::Down,
+    });
     slide
 }
 

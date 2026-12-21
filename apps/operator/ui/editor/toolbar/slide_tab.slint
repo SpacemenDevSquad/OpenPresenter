@@ -16,6 +16,7 @@ import { MediaSection } from "media.slint";
 import { ImportConfigSection, ScreenConfigSection } from "overlay_config.slint";
 import { Divider } from "sections.slint";
 import { SlideLabelSection } from "slide_label.slint";
+import { SlideTransitionSection } from "slide_transition.slint";
 import { FontSection, LayoutSection } from "text.slint";
 import { LetterOutlineSection, ShadowSection } from "text_effects.slint";
 
@@ -35,6 +36,8 @@ export component SlideTab inherits ScrollView {
         if root.overlays-mode && Editor.current-design >= 0: DesignSection {}
         // ----- this slide's section label -----
         if Editor.current-slide >= 0 && !root.overlays-mode: SlideLabelSection {}
+        // ----- its own transition -----
+        if Editor.current-slide >= 0 && !root.overlays-mode: SlideTransitionSection {}
         if Editor.current-slide < 0: Rectangle { height: 16px; }
 
         if Editor.current-slide >= 0: ElementList {

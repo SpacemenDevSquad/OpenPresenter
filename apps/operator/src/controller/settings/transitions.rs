@@ -85,6 +85,21 @@ impl ShownTransition {
     }
 }
 
+/// A slide's own transition after its override box is ticked (`on`) or
+/// cleared: ticking starts from the deck's `deck_transition`, so nothing
+/// changes until a setting does; clearing goes back to the deck's.
+pub(crate) fn overridden(
+    own: Option<Transition>,
+    on: bool,
+    deck_transition: Transition,
+) -> Option<Transition> {
+    match (on, own) {
+        (false, _) => None,
+        (true, Some(own)) => Some(own),
+        (true, None) => Some(deck_transition),
+    }
+}
+
 #[cfg(test)]
 #[path = "../../../tests/unit/controller/settings/transitions.rs"]
 mod tests;

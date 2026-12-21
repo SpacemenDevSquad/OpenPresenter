@@ -239,6 +239,7 @@ fn picture_job(version: u64, index: usize, image: ImageId, width: u32, height: u
             elements: vec![Element::Image(picture)],
             label: None,
             disabled: false,
+            transition: None,
         },
         slide_size,
         caret_box: None,

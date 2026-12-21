@@ -179,6 +179,12 @@ export global Editor {
     in-out property <int> deck-transition: 0;
     in-out property <string> deck-transition-time: "0.5";
     in-out property <int> deck-direction: 0;
+    // The edited slide's own transition, in the same numbers, and whether
+    // it has one (the Slide tab).
+    in-out property <bool> slide-transition-on;
+    in-out property <int> slide-transition: 0;
+    in-out property <string> slide-transition-time: "0.5";
+    in-out property <int> slide-direction: 0;
     // Its song details (ADR-0007); the CCLI number as text ("" for none).
     in-out property <string> deck-author;
     in-out property <string> deck-copyright;
@@ -366,6 +372,11 @@ export global Editor {
     callback set-deck-transition(int);
     callback set-deck-transition-time(string);
     callback set-deck-direction(int);
+    callback set-slide-transition-on(bool);
+    callback set-slide-transition(int);
+    callback set-slide-transition-time(string);
+    callback step-slide-transition-time(int);
+    callback set-slide-direction(int);
     // A song detail was typed: 0 author, 1 copyright, 2 CCLI number.
     callback set-deck-info(int, string);
 }
