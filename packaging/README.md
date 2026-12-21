@@ -113,7 +113,7 @@ packaging/macos/build-app.sh 1.2.0
 
 - **Never change the bundle identifier**, `com.spacemendevsquad.openpresenter`. macOS remembers permissions by it.
 - The disk image's icon places are in both `macos/dmg/dmg-settings.py` and `background.svg`. Change them together.
-- The Mac app icon is `macos/app-icon.svg`: the logo on Apple's icon grid, smaller than the logo itself so it matches other apps on macOS 11 to 15. Change it with `docs/assets/logo.svg`.
+- The Mac app icon is made in Icon Composer's format, `macos/AppIcon.icon`, and compiled by `macos/make-app-icon.sh` (Xcode 26 or later) into `macos/app-icon/`, which is committed. macOS sizes and shapes it like every other app's icon. Change it with `docs/assets/logo.svg`, run the script, and commit what it writes.
 - File icons for every system are made on a Mac by `file-icons/make-file-icons.py`. To change them, edit the script, run it, and commit what it writes.
 
 ## Building for Windows
