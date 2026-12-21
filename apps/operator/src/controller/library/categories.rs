@@ -99,7 +99,7 @@ impl Controller {
         let pending = self.dialog.take();
         if !ok {
             // Pictures stored for decks that weren't added go (ADR-0009).
-            self.clean_up_images();
+            self.clean_up_sounds();
             return;
         }
         let typed = category_dialog.get_new_name().trim().to_string();

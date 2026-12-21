@@ -186,7 +186,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | A live slide with one video (or one sound): Play/Pause and the bar under the output preview; drag it and the output follows live, then plays on from there (a paused one stays paused); the time doesn't jump to 0:00; at the end, Play starts over. Two videos: no bar | | | |
 | Audio Output device and volume; Audio Monitoring in Playback window | | | |
 | Crop a picture and a video, by number and by dragging | | | |
-| Settings → Video: folder size, open, purge | | | |
+| Settings → Video: folder size, open; Purge Videos… keeps videos the library and the open playlist use | | | |
+| Settings → Images (above Video): folder size, Open Images Folder; Purge Images… keeps pictures the library and the open playlist use; a playlist closed and opened again still shows its pictures | | | |
 
 ## Live Input
 

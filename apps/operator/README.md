@@ -191,7 +191,9 @@ Pictures, videos and sounds: storing them, converting videos, and the Playback w
 
 | File | What it does |
 |---|---|
-| [`src/controller/media/images.rs`](src/controller/media/images.rs) | Stores pictures in the library, and removes those no longer used. |
+| [`src/controller/media/images.rs`](src/controller/media/images.rs) | Stores pictures in the library, and lists the ones the operator has open. |
+| [`src/controller/media/image_settings.rs`](src/controller/media/image_settings.rs) | Settings → Images: the pictures' folder's size, opening it, and purging unused pictures. |
+| [`src/controller/media/folders.rs`](src/controller/media/folders.rs) | What the Images and Video settings share: a folder's size, opening it, and asking before a purge. |
 | [`src/controller/media/sounds.rs`](src/controller/media/sounds.rs) | Stores sounds, and removes those no longer used. |
 | [`src/controller/media/audio.rs`](src/controller/media/audio.rs) | Settings → Audio: the devices for output and for monitoring. |
 | [`src/controller/media/videos/mod.rs`](src/controller/media/videos/mod.rs) | The start of the videos: what happens to one that is added. |
@@ -504,7 +506,8 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/credits.slint`](ui/settings/credits.slint) | The Credits page. |
 | [`ui/settings/commands.slint`](ui/settings/commands.slint) | The commands and their keys, for every screen. |
 | [`ui/settings/audio.slint`](ui/settings/audio.slint) | Sound devices. |
-| [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos. |
+| [`ui/settings/images.slint`](ui/settings/images.slint) | Settings → Images: the pictures' folder. |
+| [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos, and the video folder. |
 | [`ui/settings/deck.slint`](ui/settings/deck.slint) | What new presentations start with. |
 | [`ui/settings/library.slint`](ui/settings/library.slint) | Categories, and moving a library. |
 | [`ui/settings/backups.slint`](ui/settings/backups.slint) | Backups of the library, in the same section. |

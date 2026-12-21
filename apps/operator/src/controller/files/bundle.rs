@@ -30,7 +30,7 @@ impl Controller {
             .map(|name| name.to_string_lossy().into_owned());
         self.send_presentation(false);
         self.presentation_changed();
-        self.clean_up_images();
+        self.clean_up_sounds();
         self.unpack_videos(bundle);
     }
 

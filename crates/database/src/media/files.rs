@@ -136,23 +136,6 @@ impl Database {
             None => Ok(None),
         }
     }
-
-    /// Forgets every video (Settings → Video → Purge, ADR-0011) and
-    /// returns their names and files, for the caller to delete from the
-    /// media folder. Videos aren't removed automatically like pictures: a
-    /// saved playlist may still need one.
-    pub fn clear_media(&self) -> Result<Vec<(MediaId, String)>, DbError> {
-        let stored: Vec<(String, String)> = self
-            .connection
-            .prepare("SELECT id, file FROM media")?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<Result<_, _>>()?;
-        self.connection.execute("DELETE FROM media", [])?;
-        Ok(stored
-            .into_iter()
-            .filter_map(|(id, file)| Some((MediaId::from_hex(&id)?, file)))
-            .collect())
-    }
 }
 
 /// How a picture's kind is written in the database.

@@ -7,6 +7,7 @@ import { Navigation } from "../window/navigation.slint";
 import { AudioOptions } from "audio.slint";
 import { DeckOptions } from "deck.slint";
 import { DeveloperOptions } from "developer.slint";
+import { ImageOptions } from "images.slint";
 import { LibraryOptions } from "library.slint";
 import { QuickMenuOptions } from "quick_menu.slint";
 import { SavingOptions } from "saving.slint";
@@ -18,7 +19,7 @@ export component ConfigurationPage inherits ScrollView {
     // Jumps when a section name is clicked (also the same
     // one again: the counter changes).
     property <int> jump: Navigation.settings-jump;
-    property <length> target: [library-section.y, deck-section.y, quick-menu-section.y, theme-section.y, video-section.y, audio-section.y, saving-section.y, updates-section.y, developer-section.y][Navigation.settings-section];
+    property <length> target: [library-section.y, deck-section.y, quick-menu-section.y, theme-section.y, images-section.y, video-section.y, audio-section.y, saving-section.y, updates-section.y, developer-section.y][Navigation.settings-section];
     changed jump => {
         self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
     }
@@ -34,6 +35,8 @@ export component ConfigurationPage inherits ScrollView {
         quick-menu-section := QuickMenuOptions {}
         Rectangle { height: 1px; background: Theme.line; }
         theme-section := ThemeOptions {}
+        Rectangle { height: 1px; background: Theme.line; }
+        images-section := ImageOptions {}
         Rectangle { height: 1px; background: Theme.line; }
         video-section := VideoOptions {}
         Rectangle { height: 1px; background: Theme.line; }

@@ -7,7 +7,7 @@
 **Sounds on slides** (walk-in music, effects) are an element shown as a fixed-size icon that only the operator sees. A sound plays while its slide is live, carries on if the next slide has it too, and has the same Playback window as videos.
 
 - Converted to **AAC in `.m4a`** in the same queue as videos: about 1 MB a minute, against 10 for WAV.
-- Files are in the media folder, but sounds are **kept like pictures** (0009): inside `.opp`, `.opd` and `.oplib` files, and deleted once nothing uses them.
+- Files are in the media folder, and sounds **travel like pictures** (0009), inside `.opp`, `.opd` and `.oplib` files, but are deleted once nothing uses them.
 
 **Settings → Audio** chooses two devices: **Audio Output** for slides, and **Audio Monitoring** for the Playback window.
 

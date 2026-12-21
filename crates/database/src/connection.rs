@@ -4,6 +4,7 @@ use crate::Database;
 use crate::error::DbError;
 use rusqlite::Connection;
 use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 /// How long to wait for the other app to finish writing before giving up.
@@ -19,21 +20,40 @@ impl Database {
                 source,
             })?;
         }
-        Self::set_up(Connection::open(path)?)
+        let media_folder = path
+            .parent()
+            .unwrap_or(Path::new("."))
+            .join(crate::paths::MEDIA_FOLDER);
+        Self::set_up(Connection::open(path)?, media_folder, false)
     }
 
-    /// A private database in memory, for tests.
+    /// A private database in memory, for tests. Its pictures go in a
+    /// temporary folder, deleted when it closes.
     pub fn open_in_memory() -> Result<Self, DbError> {
-        Self::set_up(Connection::open_in_memory()?)
+        static OPENED: AtomicU32 = AtomicU32::new(0);
+        let media_folder = std::env::temp_dir().join(format!(
+            "openpresenter-memory-{}-{}",
+            std::process::id(),
+            OPENED.fetch_add(1, Ordering::Relaxed)
+        ));
+        Self::set_up(Connection::open_in_memory()?, media_folder, true)
     }
 
-    fn set_up(connection: Connection) -> Result<Self, DbError> {
+    fn set_up(
+        connection: Connection,
+        media_folder: std::path::PathBuf,
+        temporary_folder: bool,
+    ) -> Result<Self, DbError> {
         connection.busy_timeout(BUSY_TIMEOUT)?;
         // Write-ahead logging lets one app read while the other writes.
         // (In-memory databases answer "memory"; that's fine.)
         let _: String = connection.query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0))?;
         connection.execute_batch("PRAGMA foreign_keys = ON;")?;
-        let database = Self { connection };
+        let database = Self {
+            connection,
+            media_folder,
+            temporary_folder,
+        };
         database.migrate()?;
         Ok(database)
     }

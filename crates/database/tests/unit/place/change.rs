@@ -162,7 +162,7 @@ fn a_backup_is_restored_and_the_present_library_is_backed_up() {
     std::fs::rename(&backup, &dated).expect("renames");
     {
         let database = Database::open(&library.join(FILE_NAME)).expect("opens");
-        database.clear_media().expect("clears");
+        database.purge_videos(&[]).expect("purges");
         database.set_setting("name", "now").expect("saves");
         add_video(&database, &library, 'b');
         std::fs::remove_dir_all(library.join(MEDIA_FOLDER)).expect("deletes");

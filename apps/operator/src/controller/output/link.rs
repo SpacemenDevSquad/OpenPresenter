@@ -107,7 +107,7 @@ impl Controller {
         if first_connection {
             // Pictures left from a crash or forced quit go, now that what
             // is on screen is known (ADR-0009).
-            self.clean_up_images();
+            self.clean_up_sounds();
             // Videos left converting carry on, in the background (ADR-0011).
             self.resume_conversions();
         }

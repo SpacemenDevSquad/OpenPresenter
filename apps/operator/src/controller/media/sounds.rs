@@ -86,9 +86,11 @@ impl Controller {
         }
     }
 
-    /// Deletes the sounds nothing uses (ADR-0012), with the pictures: those
-    /// no library deck, prop, theme or screen uses, and that the operator
-    /// doesn't have open, isn't converting and isn't playing on screen.
+    /// Deletes the sounds nothing uses (ADR-0012): those no library deck,
+    /// prop, theme or screen uses, and that the operator doesn't have open,
+    /// isn't converting and isn't playing on screen. Run when a playlist is
+    /// closed or replaced, library decks or designs are deleted, and on
+    /// quit.
     pub(crate) fn clean_up_sounds(&self) {
         let Some(database) = self.database() else {
             return;

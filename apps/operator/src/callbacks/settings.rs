@@ -14,6 +14,11 @@ pub(super) fn connect(ui: &AppWindow) {
     deck_settings.on_set_fade(|text| with_controller(|c| c.set_default_deck_fade(&text)));
     deck_settings.on_set_title_slide(|on| with_controller(|c| c.set_default_title_slide(on)));
 
+    let image_settings = ui.global::<ui::ImageSettings>();
+    image_settings.on_shown(|| with_controller(|c| c.show_image_settings()));
+    image_settings.on_open_folder(|| with_controller(|c| c.open_image_folder()));
+    image_settings.on_purge(|| with_controller(|c| c.purge_images()));
+
     let video_settings = ui.global::<ui::VideoSettings>();
     video_settings.on_open_folder(|| with_controller(|c| c.open_video_folder()));
     video_settings.on_purge(|| with_controller(|c| c.purge_videos()));

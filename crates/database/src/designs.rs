@@ -192,8 +192,7 @@ impl Database {
         Ok(())
     }
 
-    /// Deletes a design. Its pictures are removed with the next
-    /// [`Database::remove_unused_images`] unless something else uses them.
+    /// Deletes a design. Its pictures stay until purged (ADR-0009).
     pub fn delete_design(&self, kind: DesignKind, id: DesignId) -> Result<(), DbError> {
         self.connection
             .execute(&format!("DELETE FROM {} WHERE id = ?1", kind.table()), [id])?;

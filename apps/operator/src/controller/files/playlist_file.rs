@@ -43,7 +43,7 @@ impl Controller {
         self.replace_presentation(Presentation::default());
         self.send_presentation(false);
         self.presentation_changed();
-        self.clean_up_images();
+        self.clean_up_sounds();
     }
 
     /// File → Open….
@@ -84,7 +84,7 @@ impl Controller {
                 self.send_presentation(false);
                 self.presentation_changed();
                 // The previous playlist's pictures go, unless still used.
-                self.clean_up_images();
+                self.clean_up_sounds();
             }
             Err(error) => show_error("Couldn't open the presentation", &error.to_string()),
         }
@@ -193,7 +193,7 @@ impl Controller {
         self.presentation_history.reset(Presentation::default());
         self.viewing = None;
         self.clipboard = None;
-        self.clean_up_images();
+        self.clean_up_sounds();
     }
 
     /// Asks what to do with unsaved changes. Returns true if it's fine to

@@ -1,6 +1,7 @@
 //! Copying a library and its media files.
 
 use crate::error::DbError;
+use crate::paths::IMAGES_FOLDER;
 use crate::prerelease::{same_tables, versions};
 use crate::schema::{APPLICATION_ID, SCHEMA_VERSION};
 use rusqlite::{Connection, OpenFlags};
@@ -113,10 +114,15 @@ pub(crate) fn copy_database(from: &Path, to: &Path) -> Result<(), DbError> {
 }
 
 /// The media files the library at `database` uses, relative to its media
-/// folder.
+/// folder: videos and sounds, and the pictures in its `images` folder
+/// (ADR-0009).
 pub(crate) fn media_files(database: &Path) -> Result<Vec<PathBuf>, DbError> {
     let connection = open_existing(database)?;
-    let mut statement = connection.prepare("SELECT file FROM media ORDER BY file")?;
+    let mut statement = connection.prepare(&format!(
+        "SELECT file FROM media
+         UNION SELECT '{IMAGES_FOLDER}/' || id || '.' || kind FROM images
+         ORDER BY 1"
+    ))?;
     let files: Vec<String> = statement
         .query_map([], |row| row.get(0))?
         .collect::<Result<_, _>>()?;

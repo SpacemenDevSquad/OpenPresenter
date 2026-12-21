@@ -32,7 +32,7 @@ Off until turned on in Settings → Library; **Back Up Now** makes one at any ti
 - They go in `Backups` in the settings folder, wherever the library is, or in a folder the user chose.
 - The database is copied with SQLite's `VACUUM INTO`, which is safe while it is in use. A library that didn't change isn't backed up again: first the files' dates are compared, then the copies.
 - They are made on a background thread. Only the one made when quitting is waited for, behind a progress bar with a Skip button. An update, or a change to the library, quits without one.
-- Only the newest 10 are kept (or another number), then the media files none of them use are deleted.
+- Only the newest 10 are kept (or another number), then the media files none of them use are deleted. The media folder holds the pictures too (`images`, 0009), so backups keep them.
 - Restoring works like a move: the present library is backed up, OpenPresenter reopens, and the backup takes its place before anything opens it. The backup is checked first, while OpenPresenter still runs, and again before it takes the library's place: it must be a library of this version with this build's tables, and whole (SQLite's quick check reads every page). A damaged one, or one from an earlier build, is refused with a message, and nothing changes. A damaged library is renamed aside. Everything in the database goes back with it: decks, themes, macros, displays and settings.
 
 ### Files

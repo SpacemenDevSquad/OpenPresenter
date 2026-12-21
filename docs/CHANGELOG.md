@@ -9,6 +9,8 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 ### Changed
 
 - OpenPresenter's file icons are filled with its blue-to-violet gradient.
+- Pictures are kept in an Images folder until purged in **Settings → Images**, instead of going once nothing used them. Purging pictures or videos keeps the ones the library or the open playlist uses.
+- Libraries from earlier builds are set aside, as their pictures were inside the database.
 
 ### Fixed
 

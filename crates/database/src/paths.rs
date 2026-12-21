@@ -10,17 +10,27 @@ pub const FILE_NAME: &str = "openpresenter.db";
 /// The folder beside it, with its videos and sounds.
 pub(crate) const MEDIA_FOLDER: &str = "media";
 
+/// The folder inside the media folder with the pictures (ADR-0009).
+pub(crate) const IMAGES_FOLDER: &str = "images";
+
 /// The library database of this user: in the settings folder, or in the
 /// folder chosen in Settings → Library (`place/location.rs`).
 pub fn library_path() -> Result<PathBuf, DbError> {
     Ok(Place::here()?.folder().join(FILE_NAME))
 }
 
-/// The media folder (ADR-0011): video files, each once, named by
+/// The media folder (ADR-0011): video and sound files, each once, named by
 /// fingerprint, next to the database. Both apps read it; the operator
 /// writes it.
 pub fn media_folder() -> Result<PathBuf, DbError> {
     Ok(Place::here()?.folder().join(MEDIA_FOLDER))
+}
+
+/// The pictures' folder (ADR-0009): each picture once, named by its
+/// fingerprint, in the media folder. Both apps read it; the operator
+/// writes it.
+pub fn images_folder() -> Result<PathBuf, DbError> {
+    Ok(media_folder()?.join(IMAGES_FOLDER))
 }
 
 #[cfg(target_os = "macos")]

@@ -164,7 +164,7 @@ impl Controller {
         self.show_designs();
         self.editor_design_changed();
         self.show_current_design();
-        self.clean_up_images();
+        self.clean_up_sounds();
         // Its displays went back to the default look.
         if kind == DesignKind::Screen {
             self.send_screens();

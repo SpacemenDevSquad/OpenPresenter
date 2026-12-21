@@ -58,7 +58,7 @@ fn videos_are_recorded_updated_and_purged() {
         database.image_info(&poster.id).expect("reads"),
         Some((poster.kind, poster.width, poster.height))
     );
-    assert_eq!(database.remove_unused_images(&[]).expect("cleans"), 0);
+    assert!(database.purge_pictures(&[]).expect("purges").is_empty());
     // A sound (ADR-0012): its kind comes back, and it needs no poster.
     let sound_id = MediaId::from_hex(&"ef".repeat(16)).expect("hex");
     let sound = StoredMedia {
@@ -77,35 +77,13 @@ fn videos_are_recorded_updated_and_purged() {
         Some(sound.clone())
     );
     assert!(database.media_without_poster().expect("reads").is_empty());
-    // Sounds go when nothing uses them, like pictures; videos stay.
-    assert!(
-        database
-            .remove_unused_sounds(std::slice::from_ref(&sound_id))
-            .expect("cleans")
-            .is_empty(),
-        "in use"
-    );
+    // Videos stay until purged (a saved playlist may need one); the
+    // sound isn't purged with them.
     assert_eq!(
-        database.remove_unused_sounds(&[]).expect("cleans"),
-        std::slice::from_ref(&sound)
+        database.purge_videos(&[]).expect("purges"),
+        std::slice::from_ref(&video)
     );
-    assert_eq!(database.media(&sound_id).expect("reads"), None);
-    assert!(
-        database.media(&id).expect("reads").is_some(),
-        "the video stays"
-    );
-    database.put_media(&sound).expect("records again");
-    assert_eq!(
-        database.clear_media().expect("purges").len(),
-        2,
-        "the sound is purged with the videos"
-    );
-    database.put_media(&video).expect("records again");
-    // Videos stay until purged (a saved playlist may need one).
-    assert_eq!(
-        database.clear_media().expect("purges"),
-        [(id.clone(), video.file)]
-    );
+    assert!(database.media(&sound_id).expect("reads").is_some());
     assert_eq!(database.media(&id).expect("reads"), None);
 }
 
