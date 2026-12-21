@@ -15,6 +15,7 @@ mod lines;
 mod macros;
 mod menu_bar;
 mod settings;
+mod settings_timers;
 mod show;
 mod support;
 mod timers;

@@ -1,0 +1,81 @@
+import { IconButton } from "../controls/buttons.slint";
+import { QuickTimers, TimerButton } from "../show/timers.slint";
+import { Theme } from "../theme/theme.slint";
+
+// Settings → Timers: the Show tab's timers, in a box of fixed height that
+// scrolls; + makes one, and each can be changed or deleted, in the same
+// window as on Show (ADR-0014).
+export component TimerOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    init => { QuickTimers.opened(); }
+    Text {
+        text: "Timers";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Rectangle {
+        width: 400px;
+        height: 200px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        if QuickTimers.entries.length == 0: Text {
+            text: "No timers";
+            color: Theme.muted-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if QuickTimers.entries.length > 0: Flickable {
+            content-height: QuickTimers.entries.length * 40px + 8px;
+            for entry[index] in QuickTimers.entries: HorizontalLayout {
+                y: 4px + index * 40px;
+                height: 40px;
+                width: parent.width;
+                padding-left: 12px;
+                padding-right: 6px;
+                spacing: 4px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: entry.name;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    text: entry.time;
+                    color: Theme.muted-text;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    TimerButton {
+                        label: "Edit";
+                        commands: "M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z";
+                        clicked => { QuickTimers.edit(index); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    TimerButton {
+                        label: "Delete";
+                        commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                        clicked => { QuickTimers.delete(index); }
+                    }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        width: 400px;
+        alignment: end;
+        IconButton {
+            icon: "+";
+            tooltip: "New Timer";
+            clicked => { QuickTimers.add(); }
+        }
+    }
+}

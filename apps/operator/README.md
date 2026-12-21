@@ -532,8 +532,8 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/library.slint`](ui/settings/library.slint) | Categories, and moving a library. |
 | [`ui/settings/backups.slint`](ui/settings/backups.slint) | Backups of the library, in the same section. |
 | [`ui/settings/saving.slint`](ui/settings/saving.slint) | Autosaving. |
-| [`ui/settings/quick_menu.slint`](ui/settings/quick_menu.slint) | Grid or list for the quick menu's macros and props. |
-| [`ui/settings/ui_theme.slint`](ui/settings/ui_theme.slint) | The window's colors. |
+| [`ui/settings/timers.slint`](ui/settings/timers.slint) | The timers, to make, change and delete them. |
+| [`ui/settings/user_interface.slint`](ui/settings/user_interface.slint) | The window's colors, and grid or list for the quick menu's macros and props. |
 | [`ui/settings/updates.slint`](ui/settings/updates.slint) | Looking for updates. |
 | [`ui/settings/developer.slint`](ui/settings/developer.slint) | Logs. |
 

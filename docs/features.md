@@ -203,9 +203,10 @@ The protocol is ready for these, but none is built yet.
 | ✅ | Redesign the operator window: more professional, still sleek and modern (ADR-0020). Built: the top bar, glass-like panels, the playlist's heading, boxed switches, font and colors on every screen. Left: polishing from the owner's notes |
 | ✅ | A slider for how many slides go in a row on Show, 2 to 5; they fill the row (ADR-0020) |
 | ✅ | UI themes for the operator window: Violet, Dark (grays, no haze) and Orange (ADR-0020) |
-| ✅ | Props beside Macros in the Show sidebar, as a grid with pictures or a list (Settings → Quick Menu) |
+| ✅ | Props beside Macros in the Show sidebar, as a grid with pictures or a list (Settings → User Interface) |
 | ✅ | Timers beside them, always a list: + adds one (a name, "For a length" or "Until a time of day", and Keep counting past zero); Start / Stop and Reset on each; right-click to edit or delete. Kept in the library, reset at each start |
 | ✅ | Macros use the quick menu's timers, and show them on screens through classes (ADR-0014) |
+| ✅ | Settings → Timers: the timers in a box that scrolls, to make, change and delete them |
 | ⬜ | Show the quick menu's timers on screens without a macro |
 | ✅ | Redesign openpresenter.org to describe the features and help sell the app |
 
