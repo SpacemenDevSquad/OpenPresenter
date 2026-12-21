@@ -34,7 +34,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Fonts travel inside `.opp`, `.opd`, `.oplib` and `.opb` files, so a presentation looks the same on another computer; a computer without them keeps them in a Fonts folder (Settings → Fonts: open, purge unused) (ADR-0002) |
 | ⬜ | More transitions (slide, wipe, etc.) |
 | ✅ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0010); a screen can hide the slide, add its own elements, show the current, previous or next slide's text and use its own fade time |
-| ✅ | Macros: user-programmed actions in the Show sidebar, including clear and black. The Macros tab (⌘4) is built: a zoomable dotted grid where sample blocks snap together as in Scratch (ADR-0014); macros can be added, renamed, duplicated and deleted, and keep their blocks in the library; blocks can be selected with a box, moved together, copied and deleted; each macro has a symbol, and pinned macros show in the Show tab's Macros area as a grid or list; clicking a pinned macro runs it, with blocks to move slides, black out or clear one or every display, wait, and repeat, put props on screen and take them off, and start or end macros, move by decks, change a display's screen, and change or hide screens' elements by class; display, prop and screen variables, "is" / "is not" conditions, and if / if … else blocks; undo and redo; hotkeys that run macros, even from other apps (ADR-0015); every command's key can be changed on Settings → Hotkeys. Audio blocks set Audio Output's, Audio Monitoring's or the live slide's volume. Timers count down for a length or to a time of day and show on screens through classes |
+| ✅ | Macros: user-programmed actions in the Show sidebar, including clear and black. The Macros tab (⌘4) is built: a zoomable dotted grid where sample blocks snap together as in Scratch (ADR-0014); macros can be added, renamed, duplicated and deleted, and keep their blocks in the library; blocks can be selected with a box, moved together, copied and deleted; each macro has a symbol, and pinned macros show in the Show tab's Macros area as a grid or list; clicking a pinned macro runs it, with blocks to move slides, black out or clear one or every display, wait, and repeat, put props on screen and take them off, and start or end macros, move by decks, change a display's screen, and change or hide screens' elements by class; display, prop and screen variables, "is" / "is not" conditions, and if / if … else blocks; undo and redo; hotkeys that run macros, even from other apps (ADR-0015); every command's key can be changed on Settings → Hotkeys. Audio blocks set Audio Output's, Audio Monitoring's or the live slide's volume. Timer blocks start, stop, reset and add time to the Show tab's timers, start stacks when one ends, and show one on screens through classes |
 | ✅ | Export macros as `.opm` files and import them on another computer (File → Import Macro…, dropping or double-clicking); prop, screen and macro choices are cleared on import (ADR-0014) |
 | ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) |
 | ⬜ | Alpha-keyed output for livestream lower thirds |
@@ -132,7 +132,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Autosaving: the open playlist is saved to its file every few seconds (Settings → Saving; on, every 15 s, by default), unless it has never been saved or its drive isn't connected (ADR-0004) |
 | ✅ | Move through a whole service with the keyboard alone; the Show grid follows the live slide |
 | ⬜ | Live pop-out windows that show what each screen is showing, to preview screens on the computer's own display |
-| ✅ | Countdown timers: made with macro blocks, shown on screens through classes (ADR-0014) |
+| ✅ | Countdown timers: the Show tab's, used by macro blocks and shown on screens through classes (ADR-0014) |
 
 ## 6. Import
 
@@ -205,7 +205,8 @@ The protocol is ready for these, but none is built yet.
 | ✅ | UI themes for the operator window: Violet, Dark (grays, no haze) and Orange (ADR-0020) |
 | ✅ | Props beside Macros in the Show sidebar, as a grid with pictures or a list (Settings → Quick Menu) |
 | ✅ | Timers beside them, always a list: + adds one (a name, "For a length" or "Until a time of day", and Keep counting past zero); Start / Stop and Reset on each; right-click to edit or delete. Kept in the library, reset at each start |
-| ⬜ | Show the quick menu's timers on screens, and use them in macros |
+| ✅ | Macros use the quick menu's timers, and show them on screens through classes (ADR-0014) |
+| ⬜ | Show the quick menu's timers on screens without a macro |
 | ✅ | Redesign openpresenter.org to describe the features and help sell the app |
 
 ---

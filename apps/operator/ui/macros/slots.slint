@@ -9,9 +9,9 @@ global Fits {
     public pure function fits(input: int, drag-kind: int) -> bool {
         return (input == 2 && drag-kind == 23) || (input == 4 && drag-kind == 24) || (input == 6 && drag-kind == 25)
             || (input == 7 && drag-kind >= 23 && drag-kind <= 25)
-            || (input == 8 && (drag-kind == 26 || drag-kind == 27 || drag-kind == 44 || drag-kind == 45))
-            || (input == 9 && drag-kind == 34)
-            || (input == 10 && (drag-kind == 34 || drag-kind == 46));
+            || (input == 8 && (drag-kind == 26 || drag-kind == 27 || drag-kind == 39 || drag-kind == 40))
+            || (input == 9 && drag-kind == 33)
+            || (input == 10 && (drag-kind == 33 || drag-kind == 41));
     }
     // Whether the dragged block is near a place whose top-left corner is
     // at (x, y) on the canvas.
@@ -26,7 +26,7 @@ global Fits {
 export component SidePill inherits Rectangle {
     in property <int> variable-kind: -1;
     // What it takes (a place of `Fits`): 7 a variable, 9 a timer, 10 a
-    // timer or "join"; -1 nothing (a timer's source).
+    // timer or "join".
     in property <int> accepts: 7;
     in property <string> value;
     in property <bool> interactive;
@@ -208,7 +208,8 @@ export component ConditionSlot inherits Rectangle {
 }
 
 // A value in a block: a number in a white oval to type into, or a display,
-// macro or prop in a darker oval with an arrow, chosen from a menu. A
+// macro, prop, screen or timer in a darker oval with an arrow, chosen from
+// a menu. A
 // variable dragged near a menu it fits lights it up (ADR-0014).
 export component ValueSlot inherits Rectangle {
     in property <int> input;

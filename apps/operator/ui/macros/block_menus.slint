@@ -4,7 +4,7 @@ import { Macros } from "state.slint";
 
 export component BlockMenus inherits Rectangle {
     // The blocks' menus: which block and place chose, and the displays
-    // (added in Settings), macros or props to choose from.
+    // (added in Settings), macros, props, screens or timers to choose from.
     property <int> menu-block: -1;
     property <int> menu-slot: 0;
     public function open(id: int, slot: int, kind: int, at: Point) {
@@ -16,6 +16,8 @@ export component BlockMenus inherits Rectangle {
             macro-menu.show(at);
         } else if (Macros.input(kind, slot) == 6) {
             screen-menu.show(at);
+        } else if (Macros.input(kind, slot) == 9) {
+            timer-menu.show(at);
         } else {
             prop-menu.show(at);
         }
@@ -72,6 +74,22 @@ export component BlockMenus inherits Rectangle {
             }
             if Macros.prop-names.length == 0: MenuItem {
                 title: "No props yet";
+                enabled: false;
+            }
+        }
+    }
+    timer-menu := ContextMenuArea {
+        x: 0;
+        y: 0;
+        width: 0px;
+        height: 0px;
+        Menu {
+            for name[index] in Macros.timer-names: MenuItem {
+                title: name;
+                activated => { Macros.choose(root.menu-block, root.menu-slot, index); }
+            }
+            if Macros.timer-names.length == 0: MenuItem {
+                title: "No timers yet";
                 enabled: false;
             }
         }

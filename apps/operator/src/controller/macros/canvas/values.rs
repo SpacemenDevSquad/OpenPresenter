@@ -2,13 +2,12 @@
 
 use crate::controller::macros::canvas::Canvas;
 use crate::controller::macros::canvas::kinds::{
-    ADD_TIME, BACK, BACK_DECKS, BLACK_DISPLAY, CLEAR_DISPLAY, COUNT_FOR, COUNT_FOR_KEEP,
-    COUNT_UNTIL, COUNT_UNTIL_KEEP, CREATE_TIMER, FORWARD, FORWARD_DECKS, HIDE_CLASS, HIDE_PROP,
-    HIDE_PROP_FROM, IF, IF_ELSE, IS, IS_NOT, JOIN, PAUSE_TIMER, REPEAT, RESUME_TIMER,
-    SET_CLASS_TEXT, SET_MONITOR_VOLUME, SET_OUTPUT_VOLUME, SET_SCREEN, SET_SLIDE_VOLUME,
-    SHOW_CLASS, SHOW_PROP, SHOW_PROP_ON, START_MACRO, START_MACRO_AND_WAIT, STOP_TIMER, TIMER,
-    TIMER_DONE, TIMER_RUNNING, VARIABLE_DISPLAY, VARIABLE_PROP, VARIABLE_SCREEN, WAIT,
-    WHEN_TIMER_ENDS, is_check, is_reporter,
+    ADD_TIME, BACK, BACK_DECKS, BLACK_DISPLAY, CLEAR_DISPLAY, FORWARD, FORWARD_DECKS, HIDE_CLASS,
+    HIDE_PROP, HIDE_PROP_FROM, IF, IF_ELSE, IS, IS_NOT, JOIN, REPEAT, RESET_TIMER, SET_CLASS_TEXT,
+    SET_MONITOR_VOLUME, SET_OUTPUT_VOLUME, SET_SCREEN, SET_SLIDE_VOLUME, SHOW_CLASS, SHOW_PROP,
+    SHOW_PROP_ON, START_MACRO, START_MACRO_AND_WAIT, START_TIMER, STOP_TIMER, TIMER, TIMER_DONE,
+    TIMER_RUNNING, VARIABLE_DISPLAY, VARIABLE_PROP, VARIABLE_SCREEN, WAIT, WHEN_TIMER_ENDS,
+    is_check, is_reporter,
 };
 use crate::controller::macros::canvas::lists::Stack;
 use model::Block;
@@ -24,13 +23,11 @@ pub(crate) enum Value {
     Tenths(u32),
     /// A volume, in percent from 0 to 100 (ADR-0014).
     Percent(u32),
-    /// A timer's place: its name, once one is dropped in (ADR-0014).
-    Timer(Option<String>),
+    /// A timer of the library, chosen from a menu or dropped in
+    /// (ADR-0014).
+    Timer(Option<i64>),
     /// A text place that also takes a timer or a "join" (ADR-0014).
     Rich(model::TextValue),
-    /// "create timer"'s timer, to drag copies out of (named by the
-    /// block's first place).
-    TimerSource,
     /// A display's label (empty: none chosen).
     Display(String),
     /// A macro's id (ADR-0014).
@@ -47,12 +44,13 @@ pub(crate) enum Value {
     Condition(Option<model::Condition>),
 }
 
-/// What a menu chooses: a macro or a prop (shown by name).
+/// What a menu chooses: a macro, prop, screen or timer (shown by name).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Choice {
     Macro,
     Prop,
     Screen,
+    Timer,
 }
 
 /// What a block of `kind` holds as it comes out of the palette, in its
@@ -72,17 +70,12 @@ pub(crate) fn default_value(kind: i32) -> [Value; 2] {
             Value::Text(String::new()),
             Value::Rich(model::TextValue::default()),
         ],
-        CREATE_TIMER => [Value::Text("timer".into()), Value::TimerSource],
-        TIMER => [Value::Text(String::new()), Value::None],
         JOIN => [
             Value::Rich(model::TextValue::default()),
             Value::Rich(model::TextValue::default()),
         ],
-        COUNT_FOR | COUNT_FOR_KEEP => [Value::Timer(None), Value::Text("5:00".into())],
-        COUNT_UNTIL | COUNT_UNTIL_KEEP => [Value::Timer(None), Value::Text("11:00 AM".into())],
-        STOP_TIMER | PAUSE_TIMER | RESUME_TIMER | WHEN_TIMER_ENDS | TIMER_DONE | TIMER_RUNNING => {
-            [Value::Timer(None), Value::None]
-        }
+        TIMER | START_TIMER | STOP_TIMER | RESET_TIMER | WHEN_TIMER_ENDS | TIMER_DONE
+        | TIMER_RUNNING => [Value::Timer(None), Value::None],
         ADD_TIME => [Value::Text("1:00".into()), Value::Timer(None)],
         HIDE_CLASS | SHOW_CLASS => [Value::Text(String::new()), Value::None],
         VARIABLE_DISPLAY => [Value::Display(String::new()), Value::None],
@@ -114,14 +107,12 @@ impl Canvas {
         display_name: &dyn Fn(&str) -> String,
     ) -> String {
         match &self.values[id][slot] {
-            Value::None | Value::Macro(None) | Value::Prop(None) => String::new(),
+            Value::None | Value::Macro(None) | Value::Prop(None) | Value::Timer(None) => {
+                String::new()
+            }
             Value::Count(count) | Value::Percent(count) => count.to_string(),
-            Value::Timer(timer) => timer.clone().unwrap_or_default(),
-            Value::Rich(text) => rich_text(text),
-            Value::TimerSource => match &self.values[id][0] {
-                Value::Text(name) => name.clone(),
-                _ => String::new(),
-            },
+            Value::Timer(Some(chosen)) => name_of(Choice::Timer, *chosen),
+            Value::Rich(text) => rich_text(text, name_of),
             Value::Tenths(tenths) => tenths_text(*tenths),
             Value::Display(display) if display.is_empty() => String::new(),
             Value::Display(display) => display_name(display),
@@ -187,7 +178,7 @@ impl Canvas {
             Value::Rich(model::TextValue::Text(_)) => {
                 Value::Rich(model::TextValue::Text(text.trim().to_string()))
             }
-            Value::Rich(_) | Value::Timer(_) | Value::TimerSource => old.clone(),
+            Value::Rich(_) | Value::Timer(_) => old.clone(),
             Value::Side(_) | Value::Condition(_) => old.clone(),
             Value::None
             | Value::Display(_)
@@ -196,14 +187,6 @@ impl Canvas {
             | Value::Screen(_) => old.clone(),
         };
         self.values[id][slot] = new.clone();
-        // A timer renamed: its copies follow (ADR-0014).
-        if self.kinds[id] == CREATE_TIMER
-            && slot == 0
-            && let (Value::Text(before), Value::Text(after)) = (&old, &new)
-            && before != after
-        {
-            self.rename_timer(before, after);
-        }
         new != old
     }
 
@@ -216,6 +199,7 @@ impl Canvas {
             Value::Macro(_) => Some(Some(Choice::Macro)),
             Value::Prop(_) => Some(Some(Choice::Prop)),
             Value::Screen(_) => Some(Some(Choice::Screen)),
+            Value::Timer(_) => Some(Some(Choice::Timer)),
             _ => None,
         }
     }
@@ -237,41 +221,12 @@ impl Canvas {
         *old = chosen;
         true
     }
-
-    /// Timer `before` is now called `after` (its "create timer" block was
-    /// renamed): every block of this macro using it follows (ADR-0014).
-    fn rename_timer(&mut self, before: &str, after: &str) {
-        let name = |timer: &mut Option<String>| {
-            if timer.as_deref() == Some(before) {
-                *timer = Some(after.to_string());
-            }
-        };
-        for (id, values) in self.values.iter_mut().enumerate() {
-            for value in values.iter_mut() {
-                match value {
-                    Value::Timer(timer) => name(timer),
-                    Value::Rich(text) => renamed_text(text, before, after),
-                    Value::Condition(Some(condition)) => {
-                        if let Some(check) = &mut condition.timer {
-                            name(&mut check.timer);
-                        }
-                    }
-                    Value::Text(text) if self.kinds[id] == TIMER && text == before => {
-                        *text = after.to_string();
-                    }
-                    _ => {}
-                }
-            }
-        }
-    }
 }
 
 /// What a timer or "join" block puts into a text place (ADR-0014).
 pub(crate) fn text_value_of(block: &Block) -> Option<model::TextValue> {
     match block {
-        Block::TimerName { name } => Some(model::TextValue::Timer {
-            timer: name.clone(),
-        }),
+        Block::Timer { timer } => Some(model::TextValue::Timer { timer: *timer }),
         Block::Join { left, right } => Some(model::TextValue::Join {
             join: Box::new((left.clone(), right.clone())),
         }),
@@ -281,29 +236,18 @@ pub(crate) fn text_value_of(block: &Block) -> Option<model::TextValue> {
 
 /// What a text place shows: its text, a timer's name, or "join" and its
 /// parts.
-fn rich_text(text: &model::TextValue) -> String {
+fn rich_text(text: &model::TextValue, name_of: &dyn Fn(Choice, i64) -> String) -> String {
     match text {
         model::TextValue::Text(text) => text.clone(),
-        model::TextValue::Timer { timer } => timer.clone(),
-        model::TextValue::Join { join } => {
-            format!("join {} {}", rich_text(&join.0), rich_text(&join.1))
-        }
-    }
-}
-
-/// `text` with timer `before` called `after`.
-fn renamed_text(text: &mut model::TextValue, before: &str, after: &str) {
-    match text {
-        model::TextValue::Text(_) => {}
-        model::TextValue::Timer { timer } => {
-            if timer == before {
-                *timer = after.to_string();
-            }
-        }
-        model::TextValue::Join { join } => {
-            renamed_text(&mut join.0, before, after);
-            renamed_text(&mut join.1, before, after);
-        }
+        model::TextValue::Timer { timer: None } => "timer".into(),
+        model::TextValue::Timer {
+            timer: Some(chosen),
+        } => name_of(Choice::Timer, *chosen),
+        model::TextValue::Join { join } => format!(
+            "join {} {}",
+            rich_text(&join.0, name_of),
+            rich_text(&join.1, name_of)
+        ),
     }
 }
 

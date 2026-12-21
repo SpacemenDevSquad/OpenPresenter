@@ -95,9 +95,6 @@ export component BlockShape inherits Rectangle {
     property <length> bar: root.round || root.pointed ? 40px : 48px;
     // Where the top bar starts (under a hat block's dome).
     property <length> body-top: root.hat ? 16px : 0px;
-    // "create timer" (ADR-0014): a hat with no tab under it, as nothing
-    // goes under it.
-    property <bool> alone: root.kind == 33;
     property <float> w: root.width / 1px;
     property <float> h: root.height / 1px;
     property <float> b: root.body-height / 1px;
@@ -157,8 +154,7 @@ export component BlockShape inherits Rectangle {
                 ? "M 0 20 C 24 -4 72 -4 96 16 L " + (root.w - 4) + " 16 Q " + root.w + " 16 " + root.w + " 20 "
                 : "M 0 4 Q 0 0 4 0 L 12 0 L 18 6 L 34 6 L 40 0 L " + (root.w - 4) + " 0 Q " + root.w + " 0 " + root.w + " 4 ")
                 + "L " + root.w + " " + (root.h - 4) + " Q " + root.w + " " + root.h + " " + (root.w - 4) + " " + root.h
-                // No tab under "create timer": nothing goes under it.
-                + (root.alone ? "" : " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h)
+                + " L 40 " + root.h + " L 34 " + (root.h + 6) + " L 18 " + (root.h + 6) + " L 12 " + root.h
                 + " L 4 " + root.h + " Q 0 " + root.h + " 0 " + (root.h - 4) + " Z";
     }
     // Grabbed by its bars (a C: the top, the bottom and "else", not the
@@ -213,7 +209,7 @@ export component BlockShape inherits Rectangle {
             vertical-alignment: center;
         }
         // In the palette, menus aren't shown: they are chosen on the grid.
-        if Macros.input(root.kind, 0) >= 1 && Macros.input(root.kind, 0) <= 6
+        if ((Macros.input(root.kind, 0) >= 1 && Macros.input(root.kind, 0) <= 6) || Macros.input(root.kind, 0) == 9)
                 && !(root.in-palette && Macros.input(root.kind, 0) != 1 && Macros.input(root.kind, 0) != 5): ValueSlot {
             input: Macros.input(root.kind, 0);
             value: root.value;
@@ -238,17 +234,15 @@ export component BlockShape inherits Rectangle {
             pulled(dx, dy) => { root.pulled(dx, dy); }
             let-go(at) => { root.pull-let-go(at); }
         }
-        // Timers (ADR-0014): a timer's place, text that takes one, the
-        // timer "create timer" names, and a timer's own name.
-        if Macros.input(root.kind, 0) == 9 || (Macros.input(root.kind, 0) == 10 && root.value-kind >= 0)
-                || (Macros.input(root.kind, 0) == 11 && !root.in-palette): SidePill {
-            accepts: Macros.input(root.kind, 0) == 11 ? -1 : Macros.input(root.kind, 0);
+        // Text that takes a timer or "join" (ADR-0014), holding one.
+        if Macros.input(root.kind, 0) == 10 && root.value-kind >= 0: SidePill {
+            accepts: 10;
             variable-kind: root.value-kind;
             value: root.value;
             interactive: root.interactive;
             canvas-x: root.origin-x + words.x + self.x;
             canvas-y: root.origin-y + words.y + self.y;
-            takes-drops: !root.in-palette && root.interactive && Macros.input(root.kind, 0) != 11;
+            takes-drops: !root.in-palette && root.interactive;
             hovered(over) => { root.hovered(0, over); }
             pull-started => { root.pull-started(0, self.canvas-x, self.canvas-y); }
             pulled(dx, dy) => { root.pulled(dx, dy); }
@@ -264,13 +258,6 @@ export component BlockShape inherits Rectangle {
             takes-drops: !root.in-palette && root.interactive;
             typed(text) => { root.value-typed(0, text); }
             hovered(over) => { root.hovered(0, over); }
-        }
-        if Macros.input(root.kind, 0) == 12: Text {
-            text: root.value != "" ? root.value : "timer";
-            color: white;
-            font-size: 14px;
-            font-weight: 600;
-            vertical-alignment: center;
         }
         if Macros.input(root.kind, 0) == 8: ConditionSlot {
             filled: root.has-condition;
@@ -299,7 +286,7 @@ export component BlockShape inherits Rectangle {
             font-weight: 600;
             vertical-alignment: center;
         }
-        if Macros.input(root.kind, 1) >= 1 && Macros.input(root.kind, 1) <= 6
+        if ((Macros.input(root.kind, 1) >= 1 && Macros.input(root.kind, 1) <= 6) || Macros.input(root.kind, 1) == 9)
                 && !(root.in-palette && Macros.input(root.kind, 1) != 5): ValueSlot {
             input: Macros.input(root.kind, 1);
             value: root.value2;
@@ -324,17 +311,15 @@ export component BlockShape inherits Rectangle {
             pulled(dx, dy) => { root.pulled(dx, dy); }
             let-go(at) => { root.pull-let-go(at); }
         }
-        // Timers (ADR-0014): a timer's place, text that takes one, the
-        // timer "create timer" names, and a timer's own name.
-        if Macros.input(root.kind, 1) == 9 || (Macros.input(root.kind, 1) == 10 && root.value2-kind >= 0)
-                || (Macros.input(root.kind, 1) == 11 && !root.in-palette): SidePill {
-            accepts: Macros.input(root.kind, 1) == 11 ? -1 : Macros.input(root.kind, 1);
+        // Text that takes a timer or "join" (ADR-0014), holding one.
+        if Macros.input(root.kind, 1) == 10 && root.value2-kind >= 0: SidePill {
+            accepts: 10;
             variable-kind: root.value2-kind;
             value: root.value2;
             interactive: root.interactive;
             canvas-x: root.origin-x + words.x + self.x;
             canvas-y: root.origin-y + words.y + self.y;
-            takes-drops: !root.in-palette && root.interactive && Macros.input(root.kind, 1) != 11;
+            takes-drops: !root.in-palette && root.interactive;
             hovered(over) => { root.hovered(1, over); }
             pull-started => { root.pull-started(1, self.canvas-x, self.canvas-y); }
             pulled(dx, dy) => { root.pulled(dx, dy); }
@@ -350,13 +335,6 @@ export component BlockShape inherits Rectangle {
             takes-drops: !root.in-palette && root.interactive;
             typed(text) => { root.value-typed(1, text); }
             hovered(over) => { root.hovered(1, over); }
-        }
-        if Macros.input(root.kind, 1) == 12: Text {
-            text: root.value2 != "" ? root.value2 : "timer";
-            color: white;
-            font-size: 14px;
-            font-weight: 600;
-            vertical-alignment: center;
         }
         if Macros.words(root.kind, 2) != "": Text {
             text: Macros.words(root.kind, 2);

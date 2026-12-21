@@ -7,9 +7,13 @@ use database::DesignKind;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 impl Controller {
-    /// The props the prop blocks offer, and the macros the start blocks
-    /// offer.
+    /// The props, screens and timers the blocks' menus offer.
     pub(crate) fn show_macro_choices(&mut self) {
+        self.macros.timer_names = self
+            .listed_timers()
+            .iter()
+            .map(|listed| (listed.id, listed.timer.name.clone()))
+            .collect();
         self.macros.props = self
             .database()
             .and_then(|database| database.design_names(DesignKind::Prop).ok())
@@ -36,6 +40,13 @@ impl Controller {
                 )
                 .collect();
             macros.set_screen_names(ModelRc::new(VecModel::from(screens)));
+            let timers: Vec<SharedString> = self
+                .macros
+                .timer_names
+                .iter()
+                .map(|(_, name)| name.as_str().into())
+                .collect();
+            macros.set_timer_names(ModelRc::new(VecModel::from(timers)));
         }
     }
 
@@ -65,6 +76,7 @@ impl Controller {
         let macros_list = &self.macros.list;
         let props = &self.macros.props;
         let screens = &self.macros.screens;
+        let timers = &self.macros.timer_names;
         let name_of = |choice: Choice, chosen: i64| -> String {
             match choice {
                 Choice::Macro => macros_list
@@ -78,6 +90,10 @@ impl Controller {
                 Choice::Screen => screens
                     .iter()
                     .find(|(screen, _)| *screen == chosen)
+                    .map(|(_, name)| name.clone()),
+                Choice::Timer => timers
+                    .iter()
+                    .find(|(timer, _)| *timer == chosen)
                     .map(|(_, name)| name.clone()),
             }
             .unwrap_or_else(|| "(deleted)".into())

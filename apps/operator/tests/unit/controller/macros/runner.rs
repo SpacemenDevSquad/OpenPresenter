@@ -36,71 +36,56 @@ fn timer_blocks_act_on_their_timers_and_timer_checks_hold() {
     assert_eq!(
         actions(vec![
             Block::WhenMacroRuns,
-            Block::CreateTimer {
-                name: "service".into()
+            Block::Timer { timer: Some(3) },
+            Block::StartTimer { timer: Some(3) },
+            Block::StartTimer { timer: None },
+            Block::StopTimer { timer: Some(3) },
+            Block::AddTime {
+                time: "1:00".into(),
+                timer: Some(3),
             },
-            Block::CountDown {
-                timer: Some("service".into()),
-                time: "5:00".into(),
-                until: false,
-                keep_going: true,
-            },
-            Block::CountDown {
-                timer: None,
-                time: "5:00".into(),
-                until: false,
-                keep_going: false,
-            },
-            Block::PauseTimer {
-                timer: Some("service".into())
-            },
+            Block::ResetTimer { timer: Some(3) },
         ]),
         vec![
             Action::Timer {
-                timer: "service".into(),
-                does: TimerDoes::CountDown {
-                    time: "5:00".into(),
-                    until: false,
-                    keep_going: true
-                }
+                timer: 3,
+                does: TimerDoes::Start
             },
             Action::Timer {
-                timer: "service".into(),
-                does: TimerDoes::Pause
+                timer: 3,
+                does: TimerDoes::Stop
+            },
+            Action::Timer {
+                timer: 3,
+                does: TimerDoes::Add("1:00".into())
+            },
+            Action::Timer {
+                timer: 3,
+                does: TimerDoes::Reset
             },
         ]
     );
     let facts = Facts {
-        timers: [("service".to_string(), (true, false))]
-            .into_iter()
-            .collect(),
+        timers: [(3, (true, false))].into_iter().collect(),
         ..Facts::default()
     };
-    let check = |running: bool, timer: Option<&str>| model::Condition {
+    let check = |running: bool, timer: Option<i64>| model::Condition {
         left: None,
         right: None,
         negated: false,
-        timer: Some(model::TimerCondition {
-            timer: timer.map(str::to_string),
-            running,
-        }),
+        timer: Some(model::TimerCondition { timer, running }),
     };
-    assert!(facts.holds(&check(false, Some("service"))), "done");
-    assert!(!facts.holds(&check(true, Some("service"))), "not running");
-    assert!(!facts.holds(&check(false, Some("never started"))));
+    assert!(facts.holds(&check(false, Some(3))), "done");
+    assert!(!facts.holds(&check(true, Some(3))), "not running");
+    assert!(!facts.holds(&check(false, Some(9))), "deleted");
     assert!(!facts.holds(&check(false, None)));
     let stacks = vec![model::BlockStack {
         x: 0,
         y: 0,
-        blocks: vec![
-            Block::WhenTimerEnds {
-                timer: Some("service".into()),
-            },
-            Block::Black,
-        ],
+        blocks: vec![Block::WhenTimerEnds { timer: Some(3) }, Block::Black],
     }];
-    assert_eq!(runnable_when_ended(&stacks, "service").len(), 1);
-    assert!(runnable_when_ended(&stacks, "doors").is_empty());
+    assert_eq!(runnable_when_ended(&stacks, 3).len(), 1);
+    assert!(runnable_when_ended(&stacks, 4).is_empty());
     assert!(runnable(&stacks).is_empty());
 }
 

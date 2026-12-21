@@ -1,4 +1,4 @@
-use super::{State, clock_text, left, settle, shown_time, start_or_stop};
+use super::{State, add, clock_text, left, settle, shown_time, start_or_stop};
 use model::{Timer, TimerCount};
 use std::time::{Duration, SystemTime};
 
@@ -69,4 +69,28 @@ fn clock_times_use_am_and_pm() {
     assert_eq!(clock_text(9, 5), "9:05 AM");
     assert_eq!(clock_text(12, 30), "12:30 PM");
     assert_eq!(clock_text(23, 59), "11:59 PM");
+}
+
+#[test]
+fn added_time_goes_onto_what_is_left() {
+    let timer = five_minutes(false);
+    let start = SystemTime::UNIX_EPOCH + Duration::from_secs(1000);
+    // Reset: held at the full time plus what was added.
+    assert_eq!(add(&timer, State::Reset, 60_000), State::Held(360_000));
+    assert_eq!(
+        add(&timer, State::Held(10_000), -20_000),
+        State::Held(-10_000)
+    );
+    let running = start_or_stop(&timer, State::Reset, start);
+    let added = add(&timer, running, 60_000);
+    assert_eq!(left(&timer, added, start), Some(360_000));
+    // A time of day that hasn't started has nothing to add to.
+    let until = Timer {
+        counts: TimerCount::UntilTime {
+            hour: 10,
+            minute: 30,
+        },
+        ..five_minutes(false)
+    };
+    assert_eq!(add(&until, State::Reset, 60_000), State::Reset);
 }

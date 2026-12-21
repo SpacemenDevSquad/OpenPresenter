@@ -56,46 +56,31 @@ impl Runner {
             };
             frame.next += 1;
             let action = match block {
-                // Variables and "is" blocks only matter inside other blocks;
-                // hats and "create timer" do nothing when run.
+                // Variables, timers and "is" blocks only matter inside
+                // other blocks; hats do nothing when run.
                 Block::WhenMacroRuns
                 | Block::WhenTimerEnds { .. }
-                | Block::CreateTimer { .. }
-                | Block::TimerName { .. }
+                | Block::Timer { .. }
                 | Block::Join { .. }
                 | Block::TimerCheck(_)
                 | Block::Variable(_)
                 | Block::Compare(_) => continue,
-                // A timer block with no timer dropped in does nothing.
-                Block::CountDown { timer: None, .. }
+                // A timer block with no timer chosen does nothing.
+                Block::StartTimer { timer: None }
                 | Block::StopTimer { timer: None }
-                | Block::PauseTimer { timer: None }
-                | Block::ResumeTimer { timer: None }
+                | Block::ResetTimer { timer: None }
                 | Block::AddTime { timer: None, .. } => continue,
-                Block::CountDown {
-                    timer: Some(timer),
-                    time,
-                    until,
-                    keep_going,
-                } => Action::Timer {
+                Block::StartTimer { timer: Some(timer) } => Action::Timer {
                     timer,
-                    does: TimerDoes::CountDown {
-                        time,
-                        until,
-                        keep_going,
-                    },
+                    does: TimerDoes::Start,
                 },
                 Block::StopTimer { timer: Some(timer) } => Action::Timer {
                     timer,
                     does: TimerDoes::Stop,
                 },
-                Block::PauseTimer { timer: Some(timer) } => Action::Timer {
+                Block::ResetTimer { timer: Some(timer) } => Action::Timer {
                     timer,
-                    does: TimerDoes::Pause,
-                },
-                Block::ResumeTimer { timer: Some(timer) } => Action::Timer {
-                    timer,
-                    does: TimerDoes::Resume,
+                    does: TimerDoes::Reset,
                 },
                 Block::AddTime {
                     time,
@@ -215,15 +200,10 @@ pub(crate) fn runnable(stacks: &[model::BlockStack]) -> Vec<Vec<Block>> {
     started_by(stacks, &Block::WhenMacroRuns)
 }
 
-/// The stacks of `stacks` that start when timer `timer` ends: those that
-/// start with "When timer `timer` ends" (ADR-0014).
-pub(crate) fn runnable_when_ended(stacks: &[model::BlockStack], timer: &str) -> Vec<Vec<Block>> {
-    started_by(
-        stacks,
-        &Block::WhenTimerEnds {
-            timer: Some(timer.to_string()),
-        },
-    )
+/// The stacks of `stacks` that start when the library's timer `timer`
+/// ends: those that start with "When timer `timer` ends" (ADR-0014).
+pub(crate) fn runnable_when_ended(stacks: &[model::BlockStack], timer: i64) -> Vec<Vec<Block>> {
+    started_by(stacks, &Block::WhenTimerEnds { timer: Some(timer) })
 }
 
 fn started_by(stacks: &[model::BlockStack], hat: &Block) -> Vec<Vec<Block>> {

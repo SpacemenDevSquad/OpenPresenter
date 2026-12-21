@@ -184,7 +184,7 @@ Making macros out of blocks, and running them. `canvas/` works with the blocks a
 | [`src/controller/macros/runner/mod.rs`](src/controller/macros/runner/mod.rs) | Steps through a macro, one action at a time. |
 | [`src/controller/macros/runner/actions.rs`](src/controller/macros/runner/actions.rs) | Lists what a running macro can ask for. |
 | [`src/controller/macros/runner/conditions.rs`](src/controller/macros/runner/conditions.rs) | Tells whether a condition is true right now. |
-| [`src/controller/macros/timers/mod.rs`](src/controller/macros/timers/mod.rs) | Runs the timers in macros, and updates the text that shows them. |
+| [`src/controller/macros/timers/mod.rs`](src/controller/macros/timers/mod.rs) | What timer blocks do to the Show tab's timers, their "When timer ends" stacks, and the text boxes showing a timer. |
 | [`src/controller/macros/timers/times.rs`](src/controller/macros/timers/times.rs) | Reads and writes lengths and times of day (the Show tab's timers use it too). |
 
 ## `src/controller/quick_timers/`
@@ -193,7 +193,7 @@ The Show tab's Timers: kept in the library, started, stopped and reset from the 
 
 | File | What it does |
 |---|---|
-| [`src/controller/quick_timers/mod.rs`](src/controller/quick_timers/mod.rs) | Reads the timers when the list first shows, starts, stops and resets them, and shows their times while one runs. |
+| [`src/controller/quick_timers/mod.rs`](src/controller/quick_timers/mod.rs) | Reads the timers when first needed, starts, stops and resets them, and shows their times while one runs; notices timers ending. |
 | [`src/controller/quick_timers/counting.rs`](src/controller/quick_timers/counting.rs) | How a timer counts by the clock: the time left, stopping at zero, and the time of day it counts to. |
 | [`src/controller/quick_timers/dialog.rs`](src/controller/quick_timers/dialog.rs) | The window that makes or changes a timer, and deleting one. |
 

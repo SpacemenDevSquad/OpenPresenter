@@ -2,12 +2,11 @@
 
 use crate::controller::macros::canvas::Canvas;
 use crate::controller::macros::canvas::kinds::{
-    ADD_TIME, BACK, BACK_DECKS, BLACK, BLACK_DISPLAY, CLEAR, CLEAR_DISPLAY, COUNT_FOR,
-    COUNT_FOR_KEEP, COUNT_UNTIL, COUNT_UNTIL_KEEP, CREATE_TIMER, END_MACRO, FORWARD, FORWARD_DECKS,
-    HIDE_ALL_PROPS, HIDE_CLASS, HIDE_PROP, HIDE_PROP_FROM, IF, IF_ELSE, IS, IS_NOT, JOIN,
-    PAUSE_TIMER, REPEAT, RESUME_TIMER, SET_CLASS_TEXT, SET_MONITOR_VOLUME, SET_OUTPUT_VOLUME,
-    SET_SCREEN, SET_SLIDE_VOLUME, SHOW_CLASS, SHOW_PROP, SHOW_PROP_ON, START_MACRO,
-    START_MACRO_AND_WAIT, STOP_TIMER, TIMER, TIMER_DONE, TIMER_RUNNING, WAIT, WHEN_MACRO_RUNS,
+    ADD_TIME, BACK, BACK_DECKS, BLACK, BLACK_DISPLAY, CLEAR, CLEAR_DISPLAY, END_MACRO, FORWARD,
+    FORWARD_DECKS, HIDE_ALL_PROPS, HIDE_CLASS, HIDE_PROP, HIDE_PROP_FROM, IF, IF_ELSE, IS, IS_NOT,
+    JOIN, REPEAT, RESET_TIMER, SET_CLASS_TEXT, SET_MONITOR_VOLUME, SET_OUTPUT_VOLUME, SET_SCREEN,
+    SET_SLIDE_VOLUME, SHOW_CLASS, SHOW_PROP, SHOW_PROP_ON, START_MACRO, START_MACRO_AND_WAIT,
+    START_TIMER, STOP_TIMER, TIMER, TIMER_DONE, TIMER_RUNNING, WAIT, WHEN_MACRO_RUNS,
     WHEN_TIMER_ENDS, variable_kind,
 };
 use crate::controller::macros::canvas::lists::Stack;
@@ -90,44 +89,25 @@ impl Canvas {
                 SET_CLASS_TEXT,
                 [Value::Text(class.clone()), Value::Rich(text.clone())],
             ),
-            Block::CreateTimer { name } => (
-                CREATE_TIMER,
-                [Value::Text(name.clone()), Value::TimerSource],
-            ),
-            Block::TimerName { name } => (TIMER, one(Value::Text(name.clone()))),
+            Block::Timer { timer } => (TIMER, one(Value::Timer(*timer))),
             Block::Join { left, right } => (
                 JOIN,
                 [Value::Rich(left.clone()), Value::Rich(right.clone())],
             ),
-            Block::CountDown {
-                timer,
-                time,
-                until,
-                keep_going,
-            } => (
-                match (until, keep_going) {
-                    (false, false) => COUNT_FOR,
-                    (false, true) => COUNT_FOR_KEEP,
-                    (true, false) => COUNT_UNTIL,
-                    (true, true) => COUNT_UNTIL_KEEP,
-                },
-                [Value::Timer(timer.clone()), Value::Text(time.clone())],
-            ),
-            Block::StopTimer { timer } => (STOP_TIMER, one(Value::Timer(timer.clone()))),
-            Block::PauseTimer { timer } => (PAUSE_TIMER, one(Value::Timer(timer.clone()))),
-            Block::ResumeTimer { timer } => (RESUME_TIMER, one(Value::Timer(timer.clone()))),
-            Block::AddTime { time, timer } => (
-                ADD_TIME,
-                [Value::Text(time.clone()), Value::Timer(timer.clone())],
-            ),
-            Block::WhenTimerEnds { timer } => (WHEN_TIMER_ENDS, one(Value::Timer(timer.clone()))),
+            Block::StartTimer { timer } => (START_TIMER, one(Value::Timer(*timer))),
+            Block::StopTimer { timer } => (STOP_TIMER, one(Value::Timer(*timer))),
+            Block::ResetTimer { timer } => (RESET_TIMER, one(Value::Timer(*timer))),
+            Block::AddTime { time, timer } => {
+                (ADD_TIME, [Value::Text(time.clone()), Value::Timer(*timer)])
+            }
+            Block::WhenTimerEnds { timer } => (WHEN_TIMER_ENDS, one(Value::Timer(*timer))),
             Block::TimerCheck(check) => (
                 if check.running {
                     TIMER_RUNNING
                 } else {
                     TIMER_DONE
                 },
-                one(Value::Timer(check.timer.clone())),
+                one(Value::Timer(check.timer)),
             ),
             Block::HideClass { class } => (HIDE_CLASS, one(Value::Text(class.clone()))),
             Block::ShowClass { class } => (SHOW_CLASS, one(Value::Text(class.clone()))),

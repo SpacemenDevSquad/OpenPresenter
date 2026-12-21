@@ -143,11 +143,12 @@ export global Macros {
     // How wide a block of `kind` is drawn (the palette measures them).
     callback block-width(int, float);
 
-    // The displays, props and screens ("Default" first) the blocks offer
-    // (the macros are `entries`).
+    // The displays, props, screens ("Default" first) and timers the
+    // blocks offer (the macros are `entries`).
     in property <[string]> display-names;
     in property <[string]> prop-names;
     in property <[string]> screen-names;
+    in property <[string]> timer-names;
     // A value typed into block `id` in place `slot`.
     callback set-value(int, int, string);
     // Entry `index` was chosen from block `id`'s menu in place `slot`.
@@ -168,13 +169,11 @@ export global Macros {
     // text, 21 hide class, 22 show class, 23 display (variable), 24 prop,
     // 25 screen, 26 is, 27 is not, 28 if, 29 if else, 30 set audio output
     // volume, 31 set monitoring volume, 32 set this slide's volume
-    // (ADR-0014), 33 create timer, 34 a timer, 35 count down for, 36 …
-    // and keep going, 37 count down until, 38 … and keep going, 39 stop
-    // timer, 40 pause timer, 41 resume timer, 42 add time, 43 When timer
-    // ends, 44 timer is done, 45 timer is running, 46 join (ADR-0014).
-    // Places 9 to 12 (ADR-0014): 9 a timer (one goes in), 10 text that also
-    // takes a timer or "join", 11 "create timer"'s timer (copies are
-    // dragged out of it), 12 a timer's own name.
+    // (ADR-0014), 33 timer (one of the library's), 34 start timer, 35
+    // stop timer, 36 reset timer, 37 add time, 38 When timer ends, 39
+    // timer is done, 40 timer is running, 41 join (ADR-0014). Places 9 and
+    // 10 (ADR-0014): 9 a timer, chosen from a menu (a timer block also
+    // goes in), 10 text that also takes a timer or "join".
     public pure function words(kind: int, part: int) -> string {
         return [
             ["When this macro runs", "", ""],
@@ -210,15 +209,10 @@ export global Macros {
             ["set audio output volume to", "%", ""],
             ["set monitoring volume to", "%", ""],
             ["set this slide's volume to", "%", ""],
-            ["create timer", "", ""],
-            ["", "", ""],
-            ["", "count down for", ""],
-            ["", "count down for", "and keep going"],
-            ["", "count down until", ""],
-            ["", "count down until", "and keep going"],
+            ["timer", "", ""],
+            ["start timer", "", ""],
             ["stop timer", "", ""],
-            ["pause timer", "", ""],
-            ["resume timer", "", ""],
+            ["reset timer", "", ""],
             ["add", "to timer", ""],
             ["When timer", "ends", ""],
             ["timer", "is done", ""],
@@ -232,8 +226,7 @@ export global Macros {
             [1, 0], [1, 0], [2, 6], [5, 5], [5, 0], [5, 0],
             [2, 0], [4, 0], [6, 0], [7, 7], [7, 7], [8, 0], [8, 0],
             [1, 0], [1, 0], [1, 0],
-            [5, 11], [12, 0], [9, 5], [9, 5], [9, 5], [9, 5], [9, 0], [9, 0], [9, 0], [5, 9],
-            [9, 0], [9, 0], [9, 0], [10, 10]][kind][slot];
+            [9, 0], [9, 0], [9, 0], [9, 0], [5, 9], [9, 0], [9, 0], [9, 0], [10, 10]][kind][slot];
     }
     // What the block does, for its tooltip.
     public pure function tooltip(kind: int) -> string {
@@ -270,17 +263,12 @@ export global Macros {
             "Sets Audio Output's volume (Settings → Audio), from 0 to 100%. It is kept.",
             "Sets Audio Monitoring's volume (Settings → Audio), from 0 to 100%. It is kept.",
             "Sets the live slide's volume, from 0 to 100%, until another slide goes live.",
-            "Names a timer of this macro. Drag its timer out to use it in other blocks.",
-            "A timer of this macro. Drop it into a timer block, or into text to show its time.",
-            "Counts the timer down for this long: hours:minutes:seconds, minutes:seconds, or minutes. It stops at 0:00.",
-            "Counts the timer down for this long, then on past zero (-0:01, -0:02…).",
-            "Counts the timer down to this time of day, such as 11:00 AM. It stops at 0:00.",
-            "Counts the timer down to this time of day, then on past zero.",
-            "Stops the timer and sets it back to where it started.",
-            "Pauses the timer.",
-            "Carries on counting a paused timer.",
+            "One of the Show tab's timers. Drop it into a timer block, or into text to show its time.",
+            "Starts the timer from where it stopped, as Start in the Show tab's Timers does.",
+            "Stops the timer where it is.",
+            "Sets the timer back to its full time, not counting.",
             "Adds this much time to the timer (a minus takes time off), such as 5:00 or -1:00.",
-            "Starts the blocks under it when the timer reaches zero.",
+            "Starts the blocks under it when the timer reaches zero, however it was started.",
             "Holds when the timer has reached zero. Drop it into an \"if\".",
             "Holds while the timer is counting. Drop it into an \"if\".",
             "Text and timers one after the other, such as \"Starts in \" and a timer. Drop it into text."][kind];
@@ -290,7 +278,7 @@ export global Macros {
     // teal, Logic dark red.
     public pure function color(kind: int) -> color {
         return kind >= 30 && kind <= 32 ? #8A6A0A
-            : kind >= 33 && kind <= 46 ? #0E6E7A
+            : kind >= 33 && kind <= 41 ? #0E6E7A
             : kind == 0 || (kind >= 9 && kind <= 11) ? #8B5CF6
             : kind <= 2 || kind == 17 || kind == 18 || kind == 23 ? #1F4E9E
             : kind == 7 || kind == 8 || kind >= 26 ? #A8322D
@@ -311,7 +299,7 @@ export global Macros {
     }
     // Hat blocks start a macro: a dome on top, nothing above them.
     public pure function is-hat(kind: int) -> bool {
-        return kind == 0 || kind == 33 || kind == 43;
+        return kind == 0 || kind == 38;
     }
     // "repeat", "if" and "if … else" are shaped like a C, with blocks
     // inside ("if … else" has two).
@@ -324,11 +312,11 @@ export global Macros {
     }
     // Round blocks: variables, timers and "join" (ADR-0014).
     public pure function is-round(kind: int) -> bool {
-        return (kind >= 23 && kind <= 25) || kind == 34 || kind == 46;
+        return (kind >= 23 && kind <= 25) || kind == 33 || kind == 41;
     }
     // Pointed blocks: "is" and the timer checks.
     public pure function is-pointed(kind: int) -> bool {
-        return kind == 26 || kind == 27 || kind == 44 || kind == 45;
+        return kind == 26 || kind == 27 || kind == 39 || kind == 40;
     }
     public pure function is-compare(kind: int) -> bool {
         return kind == 26 || kind == 27;
@@ -337,8 +325,7 @@ export global Macros {
     public pure function default-value(kind: int) -> string {
         return kind == 8 ? "3" : kind == 1 || kind == 2 || kind == 7 || kind == 17 || kind == 18 ? "1"
             : kind >= 30 && kind <= 32 ? "100"
-            : kind == 33 ? "timer" : kind == 35 || kind == 36 ? "5:00"
-            : kind == 37 || kind == 38 ? "11:00 AM" : kind == 42 ? "1:00" : "";
+            : kind == 37 ? "1:00" : "";
     }
     // The palette is open (wide) or folded to a strip.
     in-out property <bool> palette-open: true;

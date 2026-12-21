@@ -34,6 +34,20 @@ pub(crate) fn start_or_stop(timer: &Timer, state: State, now: SystemTime) -> Sta
     }
 }
 
+/// The state after `more` milliseconds are added (taken off, if
+/// negative) (ADR-0014). A reset length is held at its full time
+/// plus `more`; a reset time of day has nothing to add to.
+pub(crate) fn add(timer: &Timer, state: State, more: i64) -> State {
+    match (state, timer.counts) {
+        (State::Reset, TimerCount::Length { seconds }) => {
+            State::Held(i64::from(seconds) * 1000 + more)
+        }
+        (State::Reset, TimerCount::UntilTime { .. }) => state,
+        (State::Held(held), _) => State::Held(held + more),
+        (State::Running(end), _) => State::Running(add_millis(end, more)),
+    }
+}
+
 /// Milliseconds left at `now` (negative: overtime). `None` for a time of
 /// day that hasn't started: it shows the time instead.
 pub(crate) fn left(timer: &Timer, state: State, now: SystemTime) -> Option<i64> {

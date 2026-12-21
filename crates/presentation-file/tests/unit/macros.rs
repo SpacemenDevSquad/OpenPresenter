@@ -18,9 +18,7 @@ fn sample_macro() -> Macro {
                     text: TextValue::Join {
                         join: Box::new((
                             "Doors open in ".into(),
-                            TextValue::Timer {
-                                timer: "Walk-in".into(),
-                            },
+                            TextValue::Timer { timer: Some(2) },
                         )),
                     },
                 },

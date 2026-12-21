@@ -1,4 +1,6 @@
-use crate::{Block, BlockStack, Condition, Macro, ScreenChoice, Variable};
+use crate::{
+    Block, BlockStack, Condition, Macro, ScreenChoice, TextValue, TimerCondition, Variable,
+};
 
 fn stack(blocks: Vec<Block>) -> BlockStack {
     BlockStack { x: 0, y: 0, blocks }
@@ -75,4 +77,75 @@ fn choices_naming_the_old_library_are_cleared() {
     assert_eq!(arrived.name, "Walk-in");
     assert!(!arrived.pinned);
     assert_eq!(arrived.hotkey, None);
+}
+
+#[test]
+fn timer_choices_are_cleared() {
+    let joined = |timer| TextValue::Join {
+        join: Box::new((
+            TextValue::Text("Starts in ".into()),
+            TextValue::Timer { timer },
+        )),
+    };
+    let shared = Macro {
+        stacks: vec![
+            stack(vec![
+                Block::WhenTimerEnds { timer: Some(1) },
+                Block::StartTimer { timer: Some(2) },
+                Block::AddTime {
+                    time: "1:00".into(),
+                    timer: Some(2),
+                },
+                Block::SetClassText {
+                    class: "clock".into(),
+                    text: joined(Some(2)),
+                },
+                Block::If {
+                    condition: Some(Condition {
+                        left: None,
+                        right: None,
+                        negated: false,
+                        timer: Some(TimerCondition {
+                            timer: Some(2),
+                            running: true,
+                        }),
+                    }),
+                    body: vec![Block::ResetTimer { timer: Some(2) }],
+                },
+            ]),
+            stack(vec![Block::Timer { timer: Some(5) }]),
+        ],
+        ..Macro::default()
+    };
+    let arrived = shared.imported();
+    assert_eq!(
+        arrived.stacks,
+        vec![
+            stack(vec![
+                Block::WhenTimerEnds { timer: None },
+                Block::StartTimer { timer: None },
+                Block::AddTime {
+                    time: "1:00".into(),
+                    timer: None,
+                },
+                Block::SetClassText {
+                    class: "clock".into(),
+                    text: joined(None),
+                },
+                Block::If {
+                    condition: Some(Condition {
+                        left: None,
+                        right: None,
+                        negated: false,
+                        timer: Some(TimerCondition {
+                            timer: None,
+                            running: true,
+                        }),
+                    }),
+                    body: vec![Block::ResetTimer { timer: None }],
+                },
+            ]),
+            stack(vec![Block::Timer { timer: None }]),
+        ]
+    );
 }

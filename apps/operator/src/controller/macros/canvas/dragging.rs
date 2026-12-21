@@ -235,7 +235,7 @@ impl Canvas {
     fn find_snap(&self) -> Option<Snap> {
         let grabbed = self.dragging.first()?;
         let first = self.kinds[*grabbed.blocks.first()?];
-        // Variables, "is" blocks and "create timer" stand alone.
+        // What goes into places (variables, timers, "join", checks) stands alone.
         if stands_alone(first) {
             return None;
         }

@@ -2,13 +2,12 @@
 
 use crate::controller::macros::canvas::Canvas;
 use crate::controller::macros::canvas::kinds::{
-    ADD_TIME, BACK, BACK_DECKS, BLACK, BLACK_DISPLAY, CLEAR, CLEAR_DISPLAY, COUNT_FOR,
-    COUNT_FOR_KEEP, COUNT_UNTIL, COUNT_UNTIL_KEEP, CREATE_TIMER, END_MACRO, FORWARD, FORWARD_DECKS,
-    HIDE_ALL_PROPS, HIDE_CLASS, HIDE_PROP, HIDE_PROP_FROM, IF, IF_ELSE, IS, IS_NOT, JOIN,
-    PAUSE_TIMER, REPEAT, RESUME_TIMER, SET_CLASS_TEXT, SET_MONITOR_VOLUME, SET_OUTPUT_VOLUME,
-    SET_SCREEN, SET_SLIDE_VOLUME, SHOW_CLASS, SHOW_PROP, SHOW_PROP_ON, START_MACRO,
-    START_MACRO_AND_WAIT, STOP_TIMER, TIMER, TIMER_DONE, TIMER_RUNNING, VARIABLE_DISPLAY,
-    VARIABLE_PROP, VARIABLE_SCREEN, WAIT, WHEN_TIMER_ENDS,
+    ADD_TIME, BACK, BACK_DECKS, BLACK, BLACK_DISPLAY, CLEAR, CLEAR_DISPLAY, END_MACRO, FORWARD,
+    FORWARD_DECKS, HIDE_ALL_PROPS, HIDE_CLASS, HIDE_PROP, HIDE_PROP_FROM, IF, IF_ELSE, IS, IS_NOT,
+    JOIN, REPEAT, RESET_TIMER, SET_CLASS_TEXT, SET_MONITOR_VOLUME, SET_OUTPUT_VOLUME, SET_SCREEN,
+    SET_SLIDE_VOLUME, SHOW_CLASS, SHOW_PROP, SHOW_PROP_ON, START_MACRO, START_MACRO_AND_WAIT,
+    START_TIMER, STOP_TIMER, TIMER, TIMER_DONE, TIMER_RUNNING, VARIABLE_DISPLAY, VARIABLE_PROP,
+    VARIABLE_SCREEN, WAIT, WHEN_TIMER_ENDS,
 };
 use crate::controller::macros::canvas::values::{Value, variable_of};
 use model::Block;
@@ -51,7 +50,7 @@ impl Canvas {
             _ => model::TextValue::default(),
         };
         let timer_in = |slot: usize| match &self.values[id][slot] {
-            Value::Timer(timer) => timer.clone(),
+            Value::Timer(timer) => *timer,
             _ => None,
         };
         match self.kinds[id] {
@@ -101,21 +100,14 @@ impl Canvas {
                 class: text_in(0),
                 text: rich_in(1),
             },
-            CREATE_TIMER => Block::CreateTimer { name: text_in(0) },
-            TIMER => Block::TimerName { name: text_in(0) },
+            TIMER => Block::Timer { timer: timer_in(0) },
             JOIN => Block::Join {
                 left: rich_in(0),
                 right: rich_in(1),
             },
-            COUNT_FOR | COUNT_FOR_KEEP | COUNT_UNTIL | COUNT_UNTIL_KEEP => Block::CountDown {
-                timer: timer_in(0),
-                time: text_in(1),
-                until: matches!(self.kinds[id], COUNT_UNTIL | COUNT_UNTIL_KEEP),
-                keep_going: matches!(self.kinds[id], COUNT_FOR_KEEP | COUNT_UNTIL_KEEP),
-            },
+            START_TIMER => Block::StartTimer { timer: timer_in(0) },
             STOP_TIMER => Block::StopTimer { timer: timer_in(0) },
-            PAUSE_TIMER => Block::PauseTimer { timer: timer_in(0) },
-            RESUME_TIMER => Block::ResumeTimer { timer: timer_in(0) },
+            RESET_TIMER => Block::ResetTimer { timer: timer_in(0) },
             ADD_TIME => Block::AddTime {
                 time: text_in(0),
                 timer: timer_in(1),

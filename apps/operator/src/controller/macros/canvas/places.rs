@@ -139,7 +139,10 @@ impl Canvas {
                         Value::Condition(Some(model::Condition {
                             timer: Some(check), ..
                         })) => Some(ShownCondition {
-                            left: check.timer.clone().unwrap_or_default(),
+                            left: check
+                                .timer
+                                .map(|timer| name_of(Choice::Timer, timer))
+                                .unwrap_or_default(),
                             left_kind: if check.timer.is_some() { TIMER } else { -1 },
                             right: String::new(),
                             right_kind: -1,
@@ -190,10 +193,8 @@ impl Canvas {
     fn side_kind(&self, id: usize, slot: usize) -> i32 {
         match &self.values[id][slot] {
             Value::Side(Some(side)) => variable_kind(side),
-            // What a timer or text place holds (ADR-0014).
-            Value::Timer(Some(_))
-            | Value::TimerSource
-            | Value::Rich(model::TextValue::Timer { .. }) => TIMER,
+            // What a text place holds (ADR-0014).
+            Value::Rich(model::TextValue::Timer { .. }) => TIMER,
             Value::Rich(model::TextValue::Join { .. }) => JOIN,
             _ => -1,
         }

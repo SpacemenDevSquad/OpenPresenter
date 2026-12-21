@@ -34,11 +34,11 @@ impl Canvas {
         if place >= CONDITION_LEFT {
             let side = place - CONDITION_LEFT;
             // A timer into a timer check's place.
-            if let (Value::Condition(Some(held)), Block::TimerName { name }) =
+            if let (Value::Condition(Some(held)), Block::Timer { timer }) =
                 (&mut self.values[into][0], &dropped)
                 && let Some(check) = &mut held.timer
             {
-                check.timer = Some(name.clone());
+                check.timer = *timer;
                 return true;
             }
             if let (Value::Condition(Some(held)), Some(variable)) =
@@ -65,7 +65,7 @@ impl Canvas {
             (Value::Condition(_), _) if is_check(kind) => Some(Value::Condition(condition)),
             // Timers (ADR-0014): into a timer's place, or a text place.
             (Value::Timer(_), TIMER) => match &dropped {
-                Block::TimerName { name } => Some(Value::Timer(Some(name.clone()))),
+                Block::Timer { timer } => Some(Value::Timer(*timer)),
                 _ => None,
             },
             (Value::Rich(_), TIMER | JOIN) => text_value_of(&dropped).map(Value::Rich),
@@ -93,7 +93,10 @@ impl Canvas {
             };
             // A timer check's timer (ADR-0014).
             if let Some(check) = &mut held.timer {
-                check.timer.take().map(|name| Block::TimerName { name })
+                check
+                    .timer
+                    .take()
+                    .map(|timer| Block::Timer { timer: Some(timer) })
             } else {
                 let side = if place == CONDITION_LEFT {
                     &mut held.left
@@ -103,10 +106,6 @@ impl Canvas {
                 side.take().map(Block::Variable)
             }
         } else {
-            let name = match &values[0] {
-                Value::Text(name) => name.clone(),
-                _ => String::new(),
-            };
             match values.get_mut(place) {
                 Some(Value::Side(side)) => side.take().map(Block::Variable),
                 Some(Value::Condition(condition)) => {
@@ -116,9 +115,11 @@ impl Canvas {
                     })
                 }
                 // Timers (ADR-0014): out of a timer's place or a text place.
-                Some(Value::Timer(timer)) => timer.take().map(|name| Block::TimerName { name }),
+                Some(Value::Timer(timer)) => timer
+                    .take()
+                    .map(|timer| Block::Timer { timer: Some(timer) }),
                 Some(Value::Rich(text)) => match std::mem::take(text) {
-                    model::TextValue::Timer { timer } => Some(Block::TimerName { name: timer }),
+                    model::TextValue::Timer { timer } => Some(Block::Timer { timer }),
                     model::TextValue::Join { join } => {
                         let (left, right) = *join;
                         Some(Block::Join { left, right })
@@ -128,8 +129,6 @@ impl Canvas {
                         None
                     }
                 },
-                // "create timer": a copy of its timer, which stays.
-                Some(Value::TimerSource) => Some(Block::TimerName { name }),
                 _ => None,
             }
         };

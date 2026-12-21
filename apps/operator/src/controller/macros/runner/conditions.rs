@@ -8,9 +8,9 @@ pub(crate) struct Facts {
     pub props: Vec<protocol::PropShown>,
     pub displays: Vec<String>,
     pub screens: std::collections::HashMap<String, i64>,
-    /// The running macro's timers, by name: whether each is done (reached
-    /// zero) and running (counting, not paused) (ADR-0014).
-    pub timers: std::collections::HashMap<String, (bool, bool)>,
+    /// The library's timers, by id: whether each is done (reached zero
+    /// since it was last started or reset) and running (ADR-0014).
+    pub timers: std::collections::HashMap<i64, (bool, bool)>,
 }
 
 impl Facts {
@@ -24,8 +24,8 @@ impl Facts {
     /// empty, or nothing chosen, doesn't hold (nor does its "is not").
     pub(crate) fn holds(&self, condition: &model::Condition) -> bool {
         use model::Variable::{Display, Prop, Screen};
-        // "timer T is done" / "is running" (ADR-0014); a timer never
-        // started is neither.
+        // "timer T is done" / "is running" (ADR-0014); a timer not chosen,
+        // or deleted, is neither.
         if let Some(check) = &condition.timer {
             let Some(timer) = &check.timer else {
                 return false;

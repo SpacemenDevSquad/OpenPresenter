@@ -16,9 +16,7 @@ fn class_text_reads_old_plain_text_and_keeps_timers_and_joins() {
         text: TextValue::Join {
             join: Box::new((
                 TextValue::Text("Starts in ".into()),
-                TextValue::Timer {
-                    timer: "service".into(),
-                },
+                TextValue::Timer { timer: Some(3) },
             )),
         },
     };

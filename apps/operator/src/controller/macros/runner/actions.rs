@@ -48,27 +48,24 @@ pub(crate) enum Action {
         class: String,
         text: model::TextValue,
     },
-    /// Does something to one of this macro's timers (ADR-0014).
-    Timer { timer: String, does: TimerDoes },
+    /// Does something to one of the library's timers (by id, ADR-0014).
+    Timer { timer: i64, does: TimerDoes },
     /// Hides (or shows) screens' elements of a class.
     ClassHidden { class: String, hidden: bool },
     /// Sets a volume, in percent (ADR-0014).
     Volume { which: VolumeOf, percent: u32 },
 }
 
-/// What a timer block does to its timer (ADR-0014).
+/// What a timer block does to its timer (ADR-0014), as the Timers list's
+/// buttons do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TimerDoes {
-    /// Counts down for a length, or to a time of day (`until`), as typed;
-    /// with `keep_going`, on past zero.
-    CountDown {
-        time: String,
-        until: bool,
-        keep_going: bool,
-    },
+    /// Counts down, from where it stopped.
+    Start,
+    /// Holds it where it is.
     Stop,
-    Pause,
-    Resume,
+    /// Back to its full time, not counting.
+    Reset,
     /// Adds a length as typed ("5:00"; "-1:00" takes a minute off).
     Add(String),
 }

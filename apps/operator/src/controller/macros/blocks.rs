@@ -136,7 +136,7 @@ impl Controller {
     }
 
     /// Something was chosen from block `id`'s menu in place `slot`: entry
-    /// `index` of the displays, macros or props it offers.
+    /// `index` of the displays, macros, props, screens or timers it offers.
     pub fn macros_choose(&mut self, id: usize, slot: usize, index: usize) {
         let chosen =
             match self.macros.canvas.menu_of(id, slot) {
@@ -163,6 +163,11 @@ impl Controller {
                         Value::Screen(Some(model::ScreenChoice::Screen(*screen)))
                     }),
                 },
+                Some(Some(Choice::Timer)) => self
+                    .macros
+                    .timer_names
+                    .get(index)
+                    .map(|(timer, _)| Value::Timer(Some(*timer))),
                 None => None,
             };
         if let Some(chosen) = chosen

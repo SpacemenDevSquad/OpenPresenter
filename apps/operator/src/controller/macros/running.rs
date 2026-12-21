@@ -132,17 +132,8 @@ impl Controller {
     /// "Wait" block, or a macro it waits for) or is done.
     fn continue_macro(&mut self, run: u64, stack: usize) {
         loop {
-            let Some(macro_id) = self
-                .macros
-                .running
-                .iter()
-                .find(|found| found.run == run)
-                .map(|found| found.macro_id)
-            else {
-                return;
-            };
             // What conditions are checked against, as things are now.
-            let facts = self.condition_facts(macro_id);
+            let facts = self.condition_facts();
             let Some(running) = self
                 .macros
                 .running
@@ -190,20 +181,15 @@ impl Controller {
                         return;
                     }
                 }
-                // Timers belong to their macro (ADR-0014).
-                Action::Timer { timer, does } => self.timer_action(macro_id, timer, does),
-                Action::ClassText { class, text } if !class.is_empty() => {
-                    self.set_class_text(macro_id, class, text);
-                }
                 other => self.perform(other),
             }
         }
     }
 
     /// What "if" blocks' conditions are checked against (ADR-0014).
-    fn condition_facts(&self, macro_id: MacroId) -> runner::conditions::Facts {
+    fn condition_facts(&self) -> runner::conditions::Facts {
         runner::conditions::Facts {
-            timers: self.timer_facts(macro_id),
+            timers: self.timer_facts(),
             props: self.props_on_screen.clone(),
             displays: self
                 .displays
@@ -300,8 +286,9 @@ impl Controller {
             {
                 tracing::warn!("a class block has no class name");
             }
-            // Sent with its macro, for its timers (see `continue_macro`).
-            Action::ClassText { .. } | Action::Timer { .. } => {}
+            // The library's timers (ADR-0014).
+            Action::ClassText { class, text } => self.set_class_text(class, text),
+            Action::Timer { timer, does } => self.timer_action(timer, does),
             Action::ClassHidden { class, hidden } => {
                 self.link.send(Command::SetClassHidden { class, hidden });
             }

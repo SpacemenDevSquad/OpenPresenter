@@ -2,7 +2,7 @@
 
 use crate::controller::macros::canvas::Canvas;
 use crate::controller::macros::canvas::kinds::{
-    CREATE_TIMER, IF, IF_ELSE, REPEAT, WHEN_MACRO_RUNS, WHEN_TIMER_ENDS, is_check, is_reporter,
+    IF, IF_ELSE, REPEAT, WHEN_MACRO_RUNS, WHEN_TIMER_ENDS, is_check, is_reporter,
 };
 
 /// The height of a variable (round) and an "is" block (pointed ends).
@@ -45,7 +45,7 @@ impl Canvas {
     /// Block `id`'s height (a "repeat" block's with its body).
     pub(crate) fn height(&self, id: usize) -> f32 {
         match self.kinds[id] {
-            WHEN_MACRO_RUNS | WHEN_TIMER_ENDS | CREATE_TIMER => HAT_HEIGHT,
+            WHEN_MACRO_RUNS | WHEN_TIMER_ENDS => HAT_HEIGHT,
             REPEAT | IF => BLOCK_HEIGHT + self.body_height(id) + REPEAT_FOOT,
             IF_ELSE => {
                 BLOCK_HEIGHT + self.body_height(id) + ELSE_BAR + self.else_height(id) + REPEAT_FOOT

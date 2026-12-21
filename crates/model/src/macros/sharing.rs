@@ -1,12 +1,12 @@
 //! Macros shared between libraries as `.opm` files (ADR-0014).
 
-use crate::macros::blocks::{Block, Condition, ScreenChoice, Variable};
+use crate::macros::blocks::{Block, Condition, ScreenChoice, TextValue, Variable};
 use crate::macros::macro_definition::Macro;
 
 impl Macro {
-    /// This macro as it arrives in another library: its choice of prop,
-    /// screen and macro to start are cleared, since those name things in
-    /// the library it came from. Display names and class names are kept:
+    /// This macro as it arrives in another library: its choices of prop,
+    /// screen, timer and macro to start are cleared, since those name
+    /// things in the library it came from. Display names and class names are kept:
     /// they are plain words. It is not pinned and has no hotkey, so it
     /// can't clash with this library's own.
     pub fn imported(mut self) -> Self {
@@ -30,6 +30,18 @@ fn clear_choices(blocks: &mut [Block]) {
             | Block::HidePropFrom { prop, .. }
             | Block::HideProp { prop } => *prop = None,
             Block::SetScreen { screen, .. } => clear_screen(screen),
+            Block::Timer { timer }
+            | Block::StartTimer { timer }
+            | Block::StopTimer { timer }
+            | Block::ResetTimer { timer }
+            | Block::AddTime { timer, .. }
+            | Block::WhenTimerEnds { timer } => *timer = None,
+            Block::TimerCheck(check) => check.timer = None,
+            Block::SetClassText { text, .. } => clear_text(text),
+            Block::Join { left, right } => {
+                clear_text(left);
+                clear_text(right);
+            }
             Block::Variable(variable) => clear_variable(variable),
             Block::Compare(condition) => clear_condition(condition),
             Block::Repeat { body, .. } => clear_choices(body),
@@ -56,6 +68,9 @@ fn clear_choices(blocks: &mut [Block]) {
 }
 
 fn clear_condition(condition: &mut Condition) {
+    if let Some(check) = &mut condition.timer {
+        check.timer = None;
+    }
     for side in [&mut condition.left, &mut condition.right]
         .into_iter()
         .flatten()
@@ -69,6 +84,17 @@ fn clear_variable(variable: &mut Variable) {
         Variable::Prop(prop) => *prop = None,
         Variable::Screen(screen) => clear_screen(screen),
         Variable::Display(_) => {}
+    }
+}
+
+fn clear_text(text: &mut TextValue) {
+    match text {
+        TextValue::Text(_) => {}
+        TextValue::Timer { timer } => *timer = None,
+        TextValue::Join { join } => {
+            clear_text(&mut join.0);
+            clear_text(&mut join.1);
+        }
     }
 }
 

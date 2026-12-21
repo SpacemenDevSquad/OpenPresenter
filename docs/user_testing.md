@@ -209,7 +209,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Make a theme, prop and screen in the Overlays tab | | | |
 | Screen hides chosen element kinds | | | |
 | Macros tab: blocks snap together; save, symbol, pin | | | |
-| Right-click a macro → Export Macro…; import it (File → Import Macro…, or drop it): same blocks and symbol, prop/screen/macro choices empty, displays and classes kept, a taken name gets a number | | | |
+| Right-click a macro → Export Macro…; import it (File → Import Macro…, or drop it): same blocks and symbol, prop/screen/timer/macro choices empty, displays and classes kept, a taken name gets a number | | | |
 | Pinned macros run from the Show sidebar | | | |
 | Settings → UI Theme: Violet, Dark and Orange change every screen and the Playback window at once; kept at the next start | | | |
 | Settings' sidebar scrolls in a low window | | | |
@@ -217,6 +217,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Settings → Quick Menu has no timers choice | | | |
 | If / condition blocks, props, classes, volumes | | | |
 | Countdown timer shown on a screen | | | |
+| Macros → Timers: a timer block's menu lists the Show tab's timers ("No timers yet" with none); start / stop / reset / add time move the same timer the Show tab shows; "When timer ends" runs when it reaches zero, even started from the Show tab; "is done" / "is running" in an if; a timer in "set class text" counts on screen; no Create timer block | | | |
 
 ## Settings
 

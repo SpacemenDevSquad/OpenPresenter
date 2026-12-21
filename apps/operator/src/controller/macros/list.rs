@@ -209,7 +209,6 @@ impl Controller {
             return;
         };
         list.remove(index);
-        self.forget_timers(id);
         // Its hotkey is free again.
         self.register_hotkeys();
         let list = &mut self.macros.list;

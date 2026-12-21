@@ -2,7 +2,7 @@
 //! counts down a length or to a time of day, and whether it counts past
 //! zero.
 
-use super::{ListedTimer, State};
+use super::ListedTimer;
 use crate::controller::Controller;
 use crate::controller::macros::timers::times::{parse_length, time_text};
 use crate::controller::window::show_error;
@@ -172,12 +172,8 @@ impl Controller {
                 return;
             }
         };
-        let list = self.quick_timers.list.get_or_insert_with(Vec::new);
-        let listed = ListedTimer {
-            id,
-            timer,
-            state: State::Reset,
-        };
+        let list = self.listed_timers();
+        let listed = ListedTimer::new(id, timer);
         match list.iter_mut().find(|listed| listed.id == id) {
             Some(existing) => *existing = listed,
             None => list.push(listed),

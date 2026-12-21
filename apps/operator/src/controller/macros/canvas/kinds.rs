@@ -67,34 +67,24 @@ pub(crate) const SET_MONITOR_VOLUME: i32 = 31;
 
 pub(crate) const SET_SLIDE_VOLUME: i32 = 32;
 
-// Timers (ADR-0014).
-pub(crate) const CREATE_TIMER: i32 = 33;
+// Timers (ADR-0014): the library's timers, as the Show tab lists them.
+pub(crate) const TIMER: i32 = 33;
 
-pub(crate) const TIMER: i32 = 34;
+pub(crate) const START_TIMER: i32 = 34;
 
-pub(crate) const COUNT_FOR: i32 = 35;
+pub(crate) const STOP_TIMER: i32 = 35;
 
-pub(crate) const COUNT_FOR_KEEP: i32 = 36;
+pub(crate) const RESET_TIMER: i32 = 36;
 
-pub(crate) const COUNT_UNTIL: i32 = 37;
+pub(crate) const ADD_TIME: i32 = 37;
 
-pub(crate) const COUNT_UNTIL_KEEP: i32 = 38;
+pub(crate) const WHEN_TIMER_ENDS: i32 = 38;
 
-pub(crate) const STOP_TIMER: i32 = 39;
+pub(crate) const TIMER_DONE: i32 = 39;
 
-pub(crate) const PAUSE_TIMER: i32 = 40;
+pub(crate) const TIMER_RUNNING: i32 = 40;
 
-pub(crate) const RESUME_TIMER: i32 = 41;
-
-pub(crate) const ADD_TIME: i32 = 42;
-
-pub(crate) const WHEN_TIMER_ENDS: i32 = 43;
-
-pub(crate) const TIMER_DONE: i32 = 44;
-
-pub(crate) const TIMER_RUNNING: i32 = 45;
-
-pub(crate) const JOIN: i32 = 46;
+pub(crate) const JOIN: i32 = 41;
 
 /// Variables (ADR-0014): round blocks that go into other blocks.
 pub(crate) fn is_variable(kind: i32) -> bool {
@@ -117,10 +107,9 @@ pub(crate) fn is_check(kind: i32) -> bool {
     is_compare(kind) || kind == TIMER_DONE || kind == TIMER_RUNNING
 }
 
-/// Blocks that are never in a stack: what goes into places, and "create
-/// timer" (it only names a timer).
+/// Blocks that are never in a stack: what goes into places.
 pub(crate) fn stands_alone(kind: i32) -> bool {
-    is_reporter(kind) || is_check(kind) || kind == CREATE_TIMER
+    is_reporter(kind) || is_check(kind)
 }
 
 /// Blocks shaped like a C, with a stack of blocks inside.
@@ -138,5 +127,5 @@ pub(crate) fn variable_kind(variable: &model::Variable) -> i32 {
 }
 
 pub(crate) fn is_hat(kind: i32) -> bool {
-    kind == WHEN_MACRO_RUNS || kind == WHEN_TIMER_ENDS || kind == CREATE_TIMER
+    kind == WHEN_MACRO_RUNS || kind == WHEN_TIMER_ENDS
 }
