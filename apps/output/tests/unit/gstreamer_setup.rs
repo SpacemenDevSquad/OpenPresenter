@@ -1,8 +1,8 @@
 use super::*;
 
 /// Many lists at once, as when the sound and live input lists refresh
-/// together. Before the lock, this freed a device provider twice on Linux
-/// and aborted the tests.
+/// together. Lists made through a device monitor freed part of its list
+/// twice on Linux with GStreamer 1.28 and aborted the tests.
 #[test]
 fn devices_can_be_listed_from_many_threads_at_once() {
     if init().is_err() {
