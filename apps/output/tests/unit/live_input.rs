@@ -1,7 +1,5 @@
 use crate::audio::output::device_id;
 use crate::live_input::{LivePlayer, LiveSettings, Picture};
-use gstreamer as gst;
-use gstreamer::prelude::*;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -42,11 +40,11 @@ fn a_real_camera_gives_pictures_at_the_size_asked() {
     {
         return;
     }
-    let monitor = gst::DeviceMonitor::new();
-    monitor.add_filter(Some("Video/Source"), None);
-    monitor.start().expect("lists devices");
-    let camera = monitor.devices().into_iter().next().expect("a camera");
-    monitor.stop();
+    let camera = crate::gstreamer_setup::devices_of("Video/Source")
+        .expect("lists devices")
+        .into_iter()
+        .next()
+        .expect("a camera");
     let (wake, woken) = mpsc::channel();
     let player = LivePlayer::start(
         settings(&device_id(&camera)),

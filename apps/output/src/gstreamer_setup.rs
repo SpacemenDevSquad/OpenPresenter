@@ -12,8 +12,15 @@
 //! share no GStreamer code); keep the two the same.
 
 use gstreamer as gst;
+use gstreamer::prelude::*;
 use std::path::PathBuf;
-use std::sync::Once;
+use std::sync::{Mutex, MutexGuard, Once, PoisonError};
+
+/// GStreamer's device providers are shared by every device monitor in the
+/// program, and starting or stopping two monitors at once on different
+/// threads can free a provider twice: a crash seen on Linux, with
+/// PulseAudio and PipeWire. Every monitor starts and stops holding this.
+static DEVICE_MONITORS: Mutex<()> = Mutex::new(());
 
 /// Starts GStreamer (again is fine), with the bundled plugins if there are
 /// any.
@@ -40,3 +47,27 @@ fn bundled_plugins() -> Option<PathBuf> {
     .into_iter()
     .find(|candidate| candidate.is_dir())
 }
+
+/// Held while a device monitor starts or stops (see [`DEVICE_MONITORS`]).
+pub(crate) fn monitor_lock() -> MutexGuard<'static, ()> {
+    // Nothing is guarded but the order: a panic elsewhere changes nothing.
+    DEVICE_MONITORS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The devices of `class` (such as `Audio/Sink`) plugged in now. Takes 40
+/// to 150 ms: never on the window thread.
+pub(crate) fn devices_of(class: &str) -> Result<Vec<gst::Device>, gst::glib::BoolError> {
+    let _one_at_a_time = monitor_lock();
+    let monitor = gst::DeviceMonitor::new();
+    monitor.add_filter(Some(class), None);
+    monitor.start()?;
+    let devices = monitor.devices().into_iter().collect();
+    monitor.stop();
+    Ok(devices)
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/gstreamer_setup.rs"]
+mod tests;

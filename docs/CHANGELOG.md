@@ -6,6 +6,10 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ## [Unreleased]
 
+### Fixed
+
+- **Linux:** listing sound and camera devices on two threads at once could crash OpenPresenter.
+
 ## [0.12.0] — 2026-12-15 — Downloads, updates and a new look (pre-release)
 
 ### Added

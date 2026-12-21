@@ -2,7 +2,6 @@
 //! Video element chooses from. Only the output engine opens them.
 
 use crate::audio::devices::device_id;
-use gstreamer as gst;
 use gstreamer::prelude::*;
 use model::InputDevice;
 
@@ -22,21 +21,20 @@ fn inputs(class: &str) -> Vec<InputDevice> {
     if crate::gstreamer_setup::init().is_err() {
         return Vec::new();
     }
-    let monitor = gst::DeviceMonitor::new();
-    monitor.add_filter(Some(class), None);
-    if let Err(error) = monitor.start() {
-        tracing::warn!(%error, class, "couldn't list input devices");
-        return Vec::new();
-    }
-    let mut devices: Vec<InputDevice> = monitor
-        .devices()
+    let listed = match crate::gstreamer_setup::devices_of(class) {
+        Ok(listed) => listed,
+        Err(error) => {
+            tracing::warn!(%error, class, "couldn't list input devices");
+            return Vec::new();
+        }
+    };
+    let mut devices: Vec<InputDevice> = listed
         .iter()
         .map(|device| InputDevice {
             id: device_id(device),
             name: device.display_name().to_string(),
         })
         .collect();
-    monitor.stop();
     devices.sort_by_key(|device| device.name.to_lowercase());
     devices.dedup_by(|a, b| a.id == b.id);
     devices

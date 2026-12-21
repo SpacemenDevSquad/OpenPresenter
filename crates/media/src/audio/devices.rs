@@ -58,15 +58,10 @@ fn sink_devices() -> Vec<gst::Device> {
     if crate::gstreamer_setup::init().is_err() {
         return Vec::new();
     }
-    let monitor = gst::DeviceMonitor::new();
-    monitor.add_filter(Some("Audio/Sink"), None);
-    if let Err(error) = monitor.start() {
+    crate::gstreamer_setup::devices_of("Audio/Sink").unwrap_or_else(|error| {
         tracing::warn!(%error, "couldn't list sound devices");
-        return Vec::new();
-    }
-    let devices = monitor.devices().into_iter().collect();
-    monitor.stop();
-    devices
+        Vec::new()
+    })
 }
 
 /// A device's id, the same on every run: its system's own id where
