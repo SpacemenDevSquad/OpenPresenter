@@ -116,7 +116,7 @@ make_icns() {
 ART="$DIST/art"
 rm -rf "$ART" && mkdir -p "$ART"
 ICON="$ART/AppIcon.icns"
-make_icns docs/assets/logo.svg "$ICON"
+make_icns packaging/macos/app-icon.svg "$ICON"
 make_icns packaging/macos/dmg/volume-icon.svg "$ART/VolumeIcon.icns"
 rsvg-convert -w 720 -h 440 packaging/macos/dmg/background.svg -o "$ART/background.png"
 rsvg-convert -w 1440 -h 880 packaging/macos/dmg/background.svg -o "$ART/background@2x.png"

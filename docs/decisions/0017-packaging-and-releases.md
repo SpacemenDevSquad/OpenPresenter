@@ -22,7 +22,7 @@ How to do it is in `packaging/README.md`; this is why it is done that way.
 
 **The version comes from the build.** The scripts set `OPENPRESENTER_VERSION`, so the tag, the installer's name and what the app reports always match. `Cargo.toml`'s version is only for developer builds. Pre-releases are written `beta.1`, with the dot, so `beta.10` sorts after `beta.9`.
 
-**The app icon** on Windows is put inside both programs by `winresource`, at build time. Windows on every system set it through Slint.
+**The app icon** on macOS is `packaging/macos/app-icon.svg`: the logo drawn on Apple's grid (824 of 1024, with a shadow), since macOS 11 to 15 show an icon as drawn and the full-size logo looked too big there. The app icon on Windows is put inside both programs by `winresource`, at build time. Windows on every system set it through Slint.
 
 **GitHub builds releases** from a `v*` tag (`.github/workflows/release.yml`), with the same scripts as by hand.
 

@@ -9,6 +9,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 ### Fixed
 
 - **Linux:** listing sound and camera devices on two threads at once could crash OpenPresenter.
+- **macOS 11 to 15:** the app icon was larger than other apps' icons.
 
 ## [0.12.0] — 2026-12-15 — Downloads, updates and a new look (pre-release)
 
