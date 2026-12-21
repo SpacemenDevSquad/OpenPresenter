@@ -70,6 +70,10 @@ fn timers_are_made_changed_and_deleted_in_a_box_of_fixed_height() {
     );
     button("Edit").invoke_accessible_default_action();
     button("Delete").invoke_accessible_default_action();
+    assert!(
+        button("Create New Timer").absolute_position().y < edit.absolute_position().y,
+        "the button is above the list"
+    );
     button("Create New Timer").invoke_accessible_default_action();
     wait(20);
     assert_eq!(*heard.borrow(), ["edit 0", "delete 0", "add"]);

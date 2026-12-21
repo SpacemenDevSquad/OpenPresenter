@@ -3,7 +3,7 @@ import { QuickTimers, TimerButton } from "../show/timers.slint";
 import { Theme } from "../theme/theme.slint";
 
 // Settings → Timers: the Show tab's timers, in a box of fixed height that
-// scrolls; a button makes one, and each can be changed or deleted, in the
+// scrolls; a button above it makes one, and each can be changed or deleted, in the
 // same window as on Show (ADR-0014).
 export component TimerOptions inherits VerticalLayout {
     padding: 22px;
@@ -21,6 +21,13 @@ export component TimerOptions inherits VerticalLayout {
         text: "Countdowns shown in the Show tab's quick menu, and used by macros.";
         color: Theme.muted-text;
         wrap: word-wrap;
+    }
+    HorizontalLayout {
+        alignment: start;
+        ThemeButton {
+            text: "Create New Timer";
+            clicked => { QuickTimers.add(); }
+        }
     }
     Rectangle {
         width: 400px;
@@ -78,13 +85,6 @@ export component TimerOptions inherits VerticalLayout {
                     }
                 }
             }
-        }
-    }
-    HorizontalLayout {
-        alignment: start;
-        ThemeButton {
-            text: "Create New Timer";
-            clicked => { QuickTimers.add(); }
         }
     }
 }
