@@ -93,3 +93,27 @@ Start with [`CONTRIBUTING.md`](docs/CONTRIBUTING.md). The development rules, for
 OpenPresenter is free software under the **GNU General Public License v3.0** (GPL-3.0-or-later). It is a non-profit project.
 
 *OpenPresenter is not affiliated with Renewed Vision (ProPresenter) or CCLI (SongSelect). Those names are used only to describe compatibility.*
+
+## Built with
+
+The main projects OpenPresenter uses. The full list, with fonts, is in the app under **Settings → Credits**.
+
+| Project | What for | License |
+|---|---|---|
+| [Rust](https://www.rust-lang.org) | The language it is written in | MIT or Apache-2.0 |
+| [Slint](https://slint.dev) | The operator window | GPL-3.0 |
+| [winit](https://github.com/rust-windowing/winit) | The output windows | Apache-2.0 |
+| [wgpu](https://wgpu.rs) | Drawing on the graphics card | MIT or Apache-2.0 |
+| [GStreamer](https://gstreamer.freedesktop.org) and [gstreamer-rs](https://gitlab.freedesktop.org/gstreamer/gstreamer-rs) | Video, sound, cameras and display capture | LGPL-2.1; MIT or Apache-2.0 |
+| [SQLite](https://sqlite.org) and [rusqlite](https://github.com/rusqlite/rusqlite) | The library database | Public domain; MIT |
+| [cosmic-text](https://github.com/pop-os/cosmic-text) | Laying out text | MIT or Apache-2.0 |
+| [tiny-skia](https://github.com/linebender/tiny-skia) | Drawing slides | BSD-3-Clause |
+| [resvg](https://github.com/linebender/resvg) | SVG drawings | MIT or Apache-2.0 |
+| [image](https://github.com/image-rs/image) | Reading pictures | MIT or Apache-2.0 |
+| [hayro](https://github.com/LaurenzV/hayro) | PowerPoint slides drawn as PDF | MIT or Apache-2.0 |
+| [serde](https://serde.rs) and [postcard](https://github.com/jamesmunns/postcard) | Saving and reading files | MIT or Apache-2.0 |
+| [prost](https://github.com/tokio-rs/prost) and [ProPresenter7-Proto](https://github.com/greyshirtguy/ProPresenter7-Proto) | Importing ProPresenter files | Apache-2.0; MIT |
+| [interprocess](https://github.com/kotauskas/interprocess) | The operator talking to the output engine | 0BSD or Apache-2.0 |
+| [rfd](https://github.com/PolyMeilex/rfd) | Open and save dialogs | MIT |
+| [ureq](https://github.com/algesten/ureq), [rustls](https://github.com/rustls/rustls) and [minisign-verify](https://github.com/jedisct1/rust-minisign-verify) | Checking for signed updates | MIT or Apache-2.0; Apache-2.0, ISC or MIT; MIT |
+| [Noto](https://notofonts.github.io), [Inter](https://fonts.google.com/specimen/Inter) and nine more fonts | Bundled fonts | SIL Open Font License 1.1 |

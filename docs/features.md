@@ -194,6 +194,7 @@ The protocol is ready for these, but none is built yet.
 | ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0018); Update Found offers Update Now (with a progress bar, and Cancel while downloading), Release Notes or Ignore, or updates install themselves when OpenPresenter quits; pre-releases only with Include pre-releases on; installing on Windows and Linux still to be tried |
 | ⬜ | Choose the video decoder explicitly (VideoToolbox / D3D11 / VA-API, or software) instead of GStreamer picking one |
 | ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list; the user guide and first-launch setup guide live there too. Planned in the openpresenter.org repository's `features.md` |
+| ⬜ | iPad version. Slint, wgpu and GStreamer run on iPadOS. Needed first: one program instead of two (iPad apps can't start others), output on the external display through UIKit scenes, a license the App Store accepts (or shipping outside it), a touch-friendly operator window, and replacements for the menu bar, file drops, double-click opening, the library folder choice and sound device choice. Not possible there: display capture, PowerPoint import, built-in updates, global hotkeys, and more than one external display |
 
 ## 11. Design and website
 

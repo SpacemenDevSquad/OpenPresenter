@@ -208,14 +208,9 @@ fn small_mode(caps: &gst::Caps) -> Option<(i32, i32)> {
 
 /// The device of `class` whose id is `id`.
 fn find_device(class: &str, id: &str) -> Result<gst::Device, PreviewError> {
-    let monitor = gst::DeviceMonitor::new();
-    monitor.add_filter(Some(class), None);
-    monitor.start()?;
-    let device = monitor
-        .devices()
+    let device = crate::gstreamer_setup::devices_of(class)?
         .into_iter()
         .find(|device| device_id(device) == id);
-    monitor.stop();
     device.ok_or_else(|| PreviewError(format!("{id} isn't plugged in")))
 }
 

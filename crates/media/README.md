@@ -5,7 +5,7 @@ Turns the pictures, videos and sounds people add into what OpenPresenter stores:
 | File | What it does |
 |---|---|
 | [`src/lib.rs`](src/lib.rs) | The start of the crate: what is stored and how, and what other crates can use. |
-| [`src/gstreamer_setup.rs`](src/gstreamer_setup.rs) | Starts GStreamer with the plugins that come with the installed app. |
+| [`src/gstreamer_setup.rs`](src/gstreamer_setup.rs) | Starts GStreamer with the plugins that come with the installed app, and lists devices one monitor at a time. |
 | [`src/error.rs`](src/error.rs) | What can go wrong, in words the user can read. |
 | [`src/pictures/import.rs`](src/pictures/import.rs) | Adds a picture: turns it the right way up, shrinks it to fit 4K, and stores it as WebP. |
 | [`src/pictures/gif.rs`](src/pictures/gif.rs) | Keeps animated GIFs moving, without their extra data. |

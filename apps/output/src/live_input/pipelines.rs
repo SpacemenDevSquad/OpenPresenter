@@ -8,17 +8,14 @@ use {gstreamer as gst, gstreamer_app as gst_app, gstreamer_video as gst_video};
 
 /// The device of `class` whose id is `id`, if it is plugged in.
 pub(crate) fn find_device(class: &str, id: &str) -> Option<gst::Device> {
-    let monitor = gst::DeviceMonitor::new();
-    monitor.add_filter(Some(class), None);
-    if let Err(error) = monitor.start() {
-        tracing::warn!(%error, "couldn't look for the live input.s devices");
-        return None;
-    }
-    let device = monitor
-        .devices()
-        .into_iter()
-        .find(|device| device_id(device) == id);
-    monitor.stop();
+    let listed = match crate::gstreamer_setup::devices_of(class) {
+        Ok(listed) => listed,
+        Err(error) => {
+            tracing::warn!(%error, "couldn't look for the live input's devices");
+            return None;
+        }
+    };
+    let device = listed.into_iter().find(|device| device_id(device) == id);
     if device.is_none() {
         tracing::info!(device = id, "a live input.s source isn't plugged in");
     }

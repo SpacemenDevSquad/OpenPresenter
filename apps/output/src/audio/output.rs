@@ -136,7 +136,11 @@ impl AudioOutput {
                 // Devices GStreamer does report coming and going.
                 let monitor = gst::DeviceMonitor::new();
                 monitor.add_filter(Some("Audio/Sink"), None);
-                let watching = monitor.start().is_ok();
+                // Only starting and stopping wait for other monitors.
+                let watching = {
+                    let _one_at_a_time = crate::gstreamer_setup::monitor_lock();
+                    monitor.start().is_ok()
+                };
                 let bus = monitor.bus();
                 let mut checked = std::time::Instant::now();
                 while !stopping.load(Ordering::Relaxed) {
@@ -170,6 +174,7 @@ impl AudioOutput {
                     }
                 }
                 if watching {
+                    let _one_at_a_time = crate::gstreamer_setup::monitor_lock();
                     monitor.stop();
                 }
             });
@@ -199,19 +204,16 @@ impl Drop for AudioOutput {
 
 /// Every sound output device plugged in now, by id (40 to 150 ms).
 fn list_devices() -> HashMap<String, gst::Device> {
-    let monitor = gst::DeviceMonitor::new();
-    monitor.add_filter(Some("Audio/Sink"), None);
-    if let Err(error) = monitor.start() {
-        tracing::warn!(%error, "couldn't list sound devices");
-        return HashMap::new();
+    match crate::gstreamer_setup::devices_of("Audio/Sink") {
+        Ok(listed) => listed
+            .into_iter()
+            .map(|device| (device_id(&device), device))
+            .collect(),
+        Err(error) => {
+            tracing::warn!(%error, "couldn't list sound devices");
+            HashMap::new()
+        }
     }
-    let listed = monitor
-        .devices()
-        .into_iter()
-        .map(|device| (device_id(&device), device))
-        .collect();
-    monitor.stop();
-    listed
 }
 
 /// A sink that plays nothing but keeps time, so the picture runs as usual.
