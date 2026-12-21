@@ -35,11 +35,9 @@ pub struct Line {
     /// An arrowhead at the end.
     pub end_arrow: bool,
     /// The element's class name, for macros (ADR-0010). Empty for none.
-    #[serde(default)]
     pub class: String,
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere; the
     /// editor can't select or move it.
-    #[serde(default)]
     pub hidden: bool,
 }
 

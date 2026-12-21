@@ -18,44 +18,33 @@ pub struct TextBox {
     /// How the text looks.
     pub style: TextStyle,
     /// Background color (fully transparent for none).
-    #[serde(default = "Color::transparent")]
     pub fill: Color,
     /// Makes the background a gradient; `None` for one color.
-    #[serde(default)]
     pub gradient: Option<Gradient>,
     /// Outline width in slide pixels; 0 for no outline. Drawn inside the
     /// frame.
-    #[serde(default)]
     pub stroke_width: u32,
     /// Outline pattern.
-    #[serde(default)]
     pub stroke_style: StrokeStyle,
     /// Outline color.
-    #[serde(default = "Color::white")]
     pub stroke_color: Color,
     /// Corner radius of the background and outline, in slide pixels.
-    #[serde(default)]
     pub corner_radius: u32,
     /// Parts of the text styled differently from the box, in order
     /// (ADR-0005). Usually empty.
-    #[serde(default)]
     pub spans: Vec<TextSpan>,
     /// On a theme (ADR-0010): this box receives the text of imported
     /// songs, this many lines per slide. `None` on every other box. At
     /// most one box of a theme has it.
-    #[serde(default)]
     pub import_lines: Option<u32>,
     /// On a screen (ADR-0010): this box shows the text of a slide (the
     /// live one, or the one before or after it) instead of its own.
-    #[serde(default)]
     pub text_source: Option<TextSource>,
     /// The element's class name, for macros to find it (ADR-0010). Empty
     /// for none.
-    #[serde(default)]
     pub class: String,
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
-    #[serde(default)]
     pub hidden: bool,
 }
 

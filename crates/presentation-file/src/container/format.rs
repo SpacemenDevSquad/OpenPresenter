@@ -2,7 +2,7 @@
 
 /// The format version this build reads and writes, for both `.opp` and
 /// `.oplib` files.
-pub const FORMAT_VERSION: u16 = 4;
+pub const FORMAT_VERSION: u16 = 1;
 
 /// Size of the fixed header before the section table.
 pub(crate) const HEADER_SIZE: usize = 12;

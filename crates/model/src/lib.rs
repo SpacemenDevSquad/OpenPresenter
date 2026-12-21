@@ -24,9 +24,9 @@
 //! [`Presentation`], [`Item`] and [`Slide`] are saved in `.opp` files, and
 //! [`Library`] and [`LibraryDeck`] in `.oplib` files, with `postcard`, which
 //! stores no field names (ADR-0004). Adding, removing or
-//! reordering a field changes the format: bump the `.opp` format version and
-//! add code that converts older files. They are also sent over the protocol
-//! (ADR-0001), so the protocol version must be bumped too.
+//! reordering a field changes the format. Before 1.0 the format stays at
+//! version 1 and older files simply don't open; from 1.0 on, bump the
+//! format version and add code that converts older files (ADR-0004).
 
 mod color;
 mod defaults;

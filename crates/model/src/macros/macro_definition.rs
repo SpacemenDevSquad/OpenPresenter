@@ -13,16 +13,13 @@ pub struct Macro {
     /// Its stacks of blocks, in the order they were placed.
     pub stacks: Vec<BlockStack>,
     /// The symbol shown with its name, to find it quickly (ADR-0014).
-    #[serde(default)]
     pub symbol: MacroSymbol,
     /// Pinned: shown in the Show tab's Macros area (ADR-0014).
-    #[serde(default)]
     pub pinned: bool,
     /// The key that runs it, even while another app is in front
     /// (ADR-0015), as the `global-hotkey` crate writes it: modifiers, then
     /// a W3C key code, such as `control+alt+Digit1` or `F5`. `None` for
     /// none.
-    #[serde(default)]
     pub hotkey: Option<String>,
 }
 

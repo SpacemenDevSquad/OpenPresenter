@@ -25,8 +25,8 @@ fn decks_round_trip_and_are_not_confused_with_other_files() {
 }
 
 #[test]
-fn opens_the_version_4_deck_fixture() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v4.opd");
+fn opens_the_version_1_deck_fixture() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v1.opd");
     let bytes = std::fs::read(path).expect("fixture is committed");
     assert_eq!(
         decode_deck(&bytes).expect("decodes").0,
@@ -36,8 +36,8 @@ fn opens_the_version_4_deck_fixture() {
 
 #[test]
 #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-fn write_version_4_deck_fixture() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v4.opd");
+fn write_version_1_deck_fixture() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v1.opd");
     assert!(!path.exists(), "fixtures must never be overwritten");
     std::fs::write(
         path,

@@ -27,14 +27,11 @@ pub struct ImageBox {
     /// Corner radius in slide pixels: rounds the picture's corners too.
     pub corner_radius: u32,
     /// The element's class name, for macros (ADR-0010). Empty for none.
-    #[serde(default)]
     pub class: String,
     /// How much of each side is cut off (ADR-0006); none to start.
-    #[serde(default)]
     pub crop: Crop,
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
-    #[serde(default)]
     pub hidden: bool,
 }
 

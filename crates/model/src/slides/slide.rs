@@ -17,15 +17,12 @@ pub struct Slide {
     pub elements: Vec<Element>,
     /// The section label the slide belongs to (Verse 1, Chorus…), shown
     /// only in the operator window, never on screen (ADR-0005).
-    #[serde(default)]
     pub label: Option<SlideLabel>,
     /// Disabled (ADR-0005): it never goes live; Next and Previous skip it.
     /// It can still be edited, and shows dimmed in the operator window.
-    #[serde(default)]
     pub disabled: bool,
     /// The slide's own transition into it, instead of its deck's
     /// (ADR-0005). `None` uses the deck's.
-    #[serde(default)]
     pub transition: Option<Transition>,
 }
 

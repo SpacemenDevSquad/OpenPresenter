@@ -63,7 +63,6 @@ pub struct Frame {
     pub height: u32,
     /// How far the element is turned clockwise about its center, in whole
     /// degrees (0 to 359). Sounds are never turned.
-    #[serde(default)]
     pub rotation: i32,
 }
 

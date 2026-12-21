@@ -233,7 +233,7 @@ pub(crate) fn with_images(images: Vec<StoredImage>) -> crate::Attachments {
     }
 }
 
-/// The library stored in `tests/fixtures/library-v4.oplib`.
+/// The library stored in `tests/fixtures/library-v1.oplib`.
 pub(crate) fn sample_library() -> Library {
     Library {
         categories: vec!["Hymns".into(), "Empty".into()],

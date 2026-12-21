@@ -47,10 +47,6 @@ pub(crate) fn read_container<T: DeserializeOwned>(
     if version == 0 {
         return Err(damaged("format version 0".into()));
     }
-    // Nothing saved before 1.0 is converted (ADR-0004).
-    if version < FORMAT_VERSION {
-        return Err(FileError::OlderVersion { found: version });
-    }
     let section_count = usize::from(read_u16(&header, 10));
     let table_size = (section_count * SECTION_ENTRY_SIZE) as u64;
     if length < HEADER_SIZE as u64 + table_size {

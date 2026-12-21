@@ -38,16 +38,6 @@ fn rejects_newer_versions() {
 }
 
 #[test]
-fn refuses_files_from_before_this_format() {
-    let mut bytes = encode(&sample(), &Attachments::default()).expect("encodes");
-    bytes[8..10].copy_from_slice(&1u16.to_le_bytes());
-    assert!(matches!(
-        decode(&bytes),
-        Err(FileError::OlderVersion { found: 1 })
-    ));
-}
-
-#[test]
 fn version_0_is_damaged() {
     let mut bytes = encode(&sample(), &Attachments::default()).expect("encodes");
     bytes[8..10].copy_from_slice(&0u16.to_le_bytes());

@@ -41,10 +41,10 @@ fn compression_makes_text_much_smaller() {
 }
 
 /// Files saved by 1.0 must open in every later version. The fixture was
-/// written by format version 4 and is never regenerated.
+/// written by format version 1 and is never regenerated.
 #[test]
-fn opens_the_version_4_fixture() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v4.opp");
+fn opens_the_version_1_fixture() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v1.opp");
     let bytes = std::fs::read(path).expect("fixture is committed");
     assert_eq!(
         decode(&bytes).expect("decodes"),
@@ -118,8 +118,8 @@ fn sounds_travel_inside_files_like_pictures() {
 /// introduced (with a new file name); never overwrite an old fixture.
 #[test]
 #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-fn write_version_4_fixture() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v4.opp");
+fn write_version_1_fixture() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/amazing-grace-v1.opp");
     assert!(!path.exists(), "fixtures must never be overwritten");
     std::fs::write(
         path,

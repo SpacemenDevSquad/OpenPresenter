@@ -72,7 +72,6 @@ pub struct StoredMedia {
     /// (shown in the editor). Empty if unknown.
     pub name: String,
     /// A video, or a sound (ADR-0012).
-    #[serde(default)]
     pub kind: MediaKind,
 }
 

@@ -48,11 +48,9 @@ pub struct TextStyle {
     pub autosize: bool,
     /// With Autosize: never smaller than this (slide pixels), even if the
     /// text then doesn't fit (ADR-0005). `None`: no limit.
-    #[serde(default)]
     pub autosize_min: Option<u32>,
     /// With Autosize: never larger than this (slide pixels). `None`: no
     /// limit.
-    #[serde(default)]
     pub autosize_max: Option<u32>,
     /// Font weight, 100 (thin) to 900 (black); 400 is regular, 700 bold.
     pub weight: u16,
@@ -67,19 +65,14 @@ pub struct TextStyle {
     /// Line alignment across the box.
     pub alignment: TextAlignment,
     /// Show the text in capitals (what's typed is kept as typed).
-    #[serde(default)]
     pub all_caps: bool,
     /// Where the lines sit from top to bottom (ADR-0005).
-    #[serde(default)]
     pub vertical_alignment: VerticalAlignment,
     /// How far apart the lines are, in percent: 100 is the usual distance.
-    #[serde(default = "usual_line_spacing")]
     pub line_spacing: u32,
     /// The line around the letters (ADR-0005).
-    #[serde(default)]
     pub letter_outline: LetterOutline,
     /// The shadow behind the letters.
-    #[serde(default)]
     pub shadow: TextShadow,
 }
 

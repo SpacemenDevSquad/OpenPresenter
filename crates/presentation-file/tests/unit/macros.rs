@@ -52,8 +52,8 @@ fn a_macro_round_trips_without_its_pin_and_hotkey() {
 
 /// Macro files exported by 1.0 must import in every later version.
 #[test]
-fn opens_the_version_4_macro_fixture() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/walk-in-v4.opm");
+fn opens_the_version_1_macro_fixture() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/walk-in-v1.opm");
     let bytes = std::fs::read(path).expect("fixture is committed");
     assert_eq!(
         decode_macro(&bytes).expect("decodes").stacks,
@@ -63,8 +63,8 @@ fn opens_the_version_4_macro_fixture() {
 
 #[test]
 #[ignore = "writes tests/fixtures; run by hand for a new format version"]
-fn write_version_4_macro_fixture() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/walk-in-v4.opm");
+fn write_version_1_macro_fixture() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/walk-in-v1.opm");
     assert!(!path.exists(), "fixtures must never be overwritten");
     std::fs::write(path, encode_macro(&sample_macro()).expect("encodes")).expect("writes");
 }

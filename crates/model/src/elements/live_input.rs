@@ -57,7 +57,6 @@ pub struct LiveInputBox {
     /// The element's class name, for macros (ADR-0010). Empty for none.
     pub class: String,
     /// How much of each side is cut off (ADR-0006); none to start.
-    #[serde(default)]
     pub crop: Crop,
     /// Hidden with the element list's eye (ADR-0005).
     pub hidden: bool,
