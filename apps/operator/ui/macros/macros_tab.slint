@@ -277,6 +277,31 @@ export component MacrosView inherits Rectangle {
             }
         }
 
+        // Selected blocks' outlines, over every block.
+        for block in Macros.blocks: Rectangle {
+            z: 9999;
+            if block.selected && block.shown && !block.dragged: BlockShape {
+                x: block.x * 1px;
+                y: block.y * 1px;
+                outline-only: true;
+                selected: true;
+                kind: block.kind;
+                value: block.value;
+                value2: block.value2;
+                body-height: block.body-height * 1px;
+                else-height: block.else-height * 1px;
+                value-kind: block.value-kind;
+                value2-kind: block.value2-kind;
+                has-condition: block.has-condition;
+                condition-left: block.condition-left;
+                condition-left-kind: block.condition-left-kind;
+                condition-right: block.condition-right;
+                condition-right-kind: block.condition-right-kind;
+                condition-negated: block.condition-negated;
+                condition-timer: block.condition-timer;
+            }
+        }
+
         // Where the dragged blocks would snap on.
         if Macros.ghost-shown: BlockShape {
             // Over every block, however deep.

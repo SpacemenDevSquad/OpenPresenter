@@ -48,6 +48,9 @@ export component BlockShape inherits Rectangle {
     in property <bool> ghost;
     in property <bool> selected;
     in property <bool> interactive;
+    // Only a selected block's outline, laid out as the block is: drawn over
+    // every block, so a C's outline shows over the blocks inside it.
+    in property <bool> outline-only;
     // In the palette: menus aren't shown (they are chosen once the block
     // is on the grid), and nothing can be dropped in.
     in property <bool> in-palette;
@@ -117,7 +120,7 @@ export component BlockShape inherits Rectangle {
         // box less its stroke, and keeping the shape made a selected
         // block's thicker outline shrink the whole block and shift it in.
         fit: fill;
-        fill: root.ghost ? #FFFFFF30 : Macros.color(root.kind);
+        fill: root.outline-only ? transparent : root.ghost ? #FFFFFF30 : Macros.color(root.kind);
         stroke: root.ghost ? #FFFFFF50 : root.selected ? white : Macros.color(root.kind).brighter(0.3);
         stroke-width: root.selected ? 2.5px : 1px;
         commands: root.round
@@ -184,7 +187,7 @@ export component BlockShape inherits Rectangle {
         let-go(at) => { root.let-go(at); }
     }
     // "else", on its middle bar.
-    if root.two && !root.ghost: Text {
+    if root.two && !root.ghost && !root.outline-only: Text {
         x: 14px;
         y: root.y1 * 1px + (40px - self.height) / 2;
         text: "else";
@@ -200,7 +203,8 @@ export component BlockShape inherits Rectangle {
         width: self.preferred-width;
         height: self.preferred-height;
         spacing: 8px;
-        visible: !root.ghost;
+        // Kept for the width in an outline, but not drawn or clicked.
+        visible: !root.ghost && !root.outline-only;
         if Macros.words(root.kind, 0) != "": Text {
             text: Macros.words(root.kind, 0);
             color: white;
@@ -344,5 +348,5 @@ export component BlockShape inherits Rectangle {
             vertical-alignment: center;
         }
     }
-    if !root.ghost: Tooltip { text: @markdown("\{Macros.tooltip(root.kind)}"); }
+    if !root.ghost && !root.outline-only: Tooltip { text: @markdown("\{Macros.tooltip(root.kind)}"); }
 }

@@ -4,7 +4,7 @@ use super::support::{click_at, wait, window};
 use crate::ui::{self, MacroBlock, Macros};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::{Key, WindowEvent};
-use slint::{ComponentHandle, LogicalPosition, SharedString, VecModel};
+use slint::{ComponentHandle, LogicalPosition, Model, SharedString, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -132,4 +132,55 @@ fn scrolling_the_palette_neither_pans_the_canvas_nor_scrolls_sideways() {
     }
     assert_eq!((macros.get_pan_x(), macros.get_pan_y()), (400.0, 300.0));
     assert_eq!(first_block_x(), before, "no sideways scrolling");
+}
+
+/// A selected Repeat with a block inside: its outline is drawn again in a
+/// layer over every block, so the block inside doesn't hide it.
+#[test]
+fn a_selected_blocks_outline_is_drawn_over_the_blocks_inside() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_current_tab(4);
+    let macros = ui.global::<Macros>();
+    macros.set_has_macro(true);
+    let plain = MacroBlock {
+        shown: true,
+        value_kind: -1,
+        value2_kind: -1,
+        condition_timer: -1,
+        ..Default::default()
+    };
+    let repeat = MacroBlock {
+        kind: 8,
+        selected: true,
+        body_height: 48.0,
+        ..plain.clone()
+    };
+    let inside = MacroBlock {
+        kind: 3,
+        x: 16.0,
+        y: 48.0,
+        depth: 1,
+        ..plain
+    };
+    let blocks = Rc::new(VecModel::from(vec![repeat.clone(), inside]));
+    macros.set_blocks(blocks.clone().into());
+    ui.show().expect("shows");
+    wait(50);
+    let shapes_like_the_repeat = || {
+        let shapes: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "BlockShape")
+            .map(|shape| shape.size())
+            .collect();
+        let biggest = shapes.iter().map(|size| size.height).fold(0.0, f32::max);
+        shapes.iter().filter(|size| size.height == biggest).count()
+    };
+    assert_eq!(shapes_like_the_repeat(), 2, "the block and its outline");
+    blocks.set_row_data(
+        0,
+        MacroBlock {
+            selected: false,
+            ..repeat
+        },
+    );
+    wait(50);
+    assert_eq!(shapes_like_the_repeat(), 1, "no outline when not selected");
 }
