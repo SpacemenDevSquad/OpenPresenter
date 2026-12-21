@@ -177,13 +177,13 @@ impl OutputSurface {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame"),
             });
-        self.encode(gpu, &mut encoder, &target, true);
+        self.encode(gpu, &mut encoder, &target);
         gpu.queue.submit([encoder.finish()]);
         gpu.queue.present(frame);
         FrameOutcome::Presented { waited }
     }
 
-    pub(crate) fn write_crossfade_amount(&self, gpu: &Gpu, amount: f32) {
+    fn write_crossfade_amount(&self, gpu: &Gpu, amount: f32) {
         let (width, height) = self.size();
         let aspect = width as f32 / height.max(1) as f32;
         gpu.queue.write_buffer(
@@ -193,23 +193,15 @@ impl OutputSurface {
         );
     }
 
-    /// Records the crossfade (and optionally the badges) into `target`.
-    pub(crate) fn encode(
-        &self,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        target: &wgpu::TextureView,
-        with_badges: bool,
-    ) {
-        if with_badges {
-            for corner in [Corner::TopLeft, Corner::TopRight] {
-                if let Some(rect) = self.badge_rect(corner) {
-                    gpu.queue.write_buffer(
-                        &self.badges[corner as usize].params,
-                        0,
-                        bytemuck::bytes_of(&to_clip(rect, self.size())),
-                    );
-                }
+    /// Records the crossfade, props and badges into `target`.
+    fn encode(&self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
+        for corner in [Corner::TopLeft, Corner::TopRight] {
+            if let Some(rect) = self.badge_rect(corner) {
+                gpu.queue.write_buffer(
+                    &self.badges[corner as usize].params,
+                    0,
+                    bytemuck::bytes_of(&to_clip(rect, self.size())),
+                );
             }
         }
         let pipelines = gpu.pipelines(self.config.format);
@@ -236,23 +228,18 @@ impl OutputSurface {
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.draw(0..3, 0..1);
 
-        // Props over the picture (ADR-0014). Not in a frozen frame (for the
-        // start of a crossfade): they are drawn over it every frame anyway.
-        if with_badges {
-            for prop in &self.props {
-                pass.set_pipeline(&pipelines.layer);
-                pass.set_bind_group(0, &prop.bind_group, &[]);
-                pass.draw(0..6, 0..1);
-            }
+        // Props over the picture (ADR-0014).
+        for prop in &self.props {
+            pass.set_pipeline(&pipelines.layer);
+            pass.set_bind_group(0, &prop.bind_group, &[]);
+            pass.draw(0..6, 0..1);
         }
 
-        if with_badges {
-            for badge in &self.badges {
-                if let Some((bind_group, _, _)) = &badge.shown {
-                    pass.set_pipeline(&pipelines.overlay);
-                    pass.set_bind_group(0, bind_group, &[]);
-                    pass.draw(0..6, 0..1);
-                }
+        for badge in &self.badges {
+            if let Some((bind_group, _, _)) = &badge.shown {
+                pass.set_pipeline(&pipelines.overlay);
+                pass.set_bind_group(0, bind_group, &[]);
+                pass.draw(0..6, 0..1);
             }
         }
     }

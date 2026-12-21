@@ -105,7 +105,7 @@ impl Running {
 
     /// Loads a new presentation (nothing live), or with `keep_live` an
     /// edited version of the same one (the live slide stays if it still
-    /// exists; its image is redrawn and swapped in with an invisible fade).
+    /// exists; its image is redrawn and cut to, without a transition).
     pub(crate) fn set_presentation(
         &mut self,
         name: String,
@@ -130,6 +130,9 @@ impl Running {
             .map(|(_, deck)| deck.transition)
             .collect();
         self.presentation_version += 1;
+        if !keep_live {
+            self.loaded_version = self.presentation_version;
+        }
         // Images of the old presentation are useless now.
         self.textures.clear();
         self.pending.clear();

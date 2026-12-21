@@ -3,7 +3,7 @@
 use crate::app::content::image::Content;
 use crate::app::presentation::FADE;
 use crate::app::running::Running;
-use crate::app::transition::{Transition, shader_style};
+use crate::app::transition::{Transition, same_slide, shader_style};
 use crate::gpu::badge::Corner;
 use crate::gpu::frame_stats::FrameStats;
 use crate::slides::prerender;
@@ -34,7 +34,7 @@ impl Running {
         }
     }
 
-    /// Starts a crossfade on every output if what should be on screen
+    /// Starts a transition on every output if what should be on screen
     /// changed and its image is ready everywhere, brings new or resized
     /// outputs up to date, then asks for nearby slides to be drawn.
     pub(crate) fn update(&mut self, now: Instant) {
@@ -67,8 +67,6 @@ impl Running {
                 if self.outputs[index].showing == Some(wanted) {
                     continue;
                 }
-                let fading_amount = Some(self.fade_amount(&self.outputs[index], now))
-                    .filter(|amount| *amount < 1.0);
                 let Some(image) = self.output_image(wanted, index) else {
                     continue;
                 };
@@ -76,8 +74,10 @@ impl Running {
                     continue;
                 };
                 // The transition into a slide is its deck's; to black, a
-                // fade.
+                // fade. An edit of the slide on screen cuts.
+                let edited = same_slide(self.outputs[index].showing, wanted, self.loaded_version);
                 let (style, duration) = match wanted {
+                    Content::Slide { .. } if edited => (None, Duration::ZERO),
                     Content::Slide { index, .. } => {
                         let transition = self.transitions.get(index).copied().unwrap_or_default();
                         (
@@ -88,12 +88,10 @@ impl Running {
                     Content::Black => (Some((0, 0)), FADE),
                 };
                 let output = &mut self.outputs[index];
-                let from = match fading_amount {
-                    // Mid-transition: freeze what is on screen so the new
-                    // one starts exactly from it.
-                    Some(amount) if output.showing.is_some() => output.surface.capture(gpu, amount),
-                    _ => output.surface.to_image(),
-                };
+                // Mid-transition, the running one ends at once and the new
+                // one starts from its last image, so quick clicks never
+                // stack transitions.
+                let from = output.surface.to_image();
                 output.showing = Some(wanted);
                 match style {
                     Some((kind, direction)) => {

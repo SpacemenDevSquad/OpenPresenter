@@ -116,6 +116,7 @@ impl App {
             prop_images: HashMap::new(),
             pending_props: HashSet::new(),
             presentation_version: 0,
+            loaded_version: 0,
             show: Show::default(),
             prerenderer,
             generation: 0,

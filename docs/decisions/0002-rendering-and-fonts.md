@@ -9,7 +9,7 @@
 **Threads in the output engine.** The window thread handles events and the GPU. A `slide-render` thread draws the live, next and previous slides ahead of time. A `keep-awake` thread keeps the displays on.
 
 - Images are made at each window's exact pixel size and shared by windows of the same size. A resize starts a new *generation*, and older requests and results are dropped.
-- Fades blend in sRGB, like a video mixer. A transition interrupted by another captures the current mix and continues from it, so nothing jumps. None is a cut: no transition runs.
+- Fades blend in sRGB, like a video mixer. A new slide during a transition ends the running one at once and starts from there, so quick clicks never stack transitions. None is a cut, and so is an edit of the slide on screen.
 - Every window starts a fade at the same moment, once its image is ready everywhere.
 - Vsync paces fades. A low-power GPU is preferred.
 

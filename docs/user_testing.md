@@ -67,7 +67,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Next / Previous keys; the grid follows the live slide | | | |
 | Disabled slides are skipped | | | |
 | Each transition and direction on the output; None cuts | | | |
-| A transition interrupted by the next key continues without a jump | | | |
+| Clicking quickly through slides: each transition ends at once and the next starts, without glitches | | | |
+| Editing the live slide changes it on screen at once, with no transition | | | |
 | Clear text, clear all, black | | | |
 | Props on and off over the live slide | | | |
 | Whole service by keyboard only | | | |

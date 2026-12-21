@@ -111,6 +111,9 @@ pub(crate) struct Running {
     pub(crate) transitions: Vec<model::Transition>,
     /// Bumped on every new presentation.
     pub(crate) presentation_version: u64,
+    /// The version the presentation had when it was loaded: later versions
+    /// are edits of it, whose slides are the same slides.
+    pub(crate) loaded_version: u64,
     pub(crate) show: Show,
 
     pub(crate) prerenderer: Prerenderer,

@@ -1,6 +1,7 @@
 //! Going from one image to the next: a fade, or a deck's transition
 //! (ADR-0005).
 
+use crate::app::content::image::Content;
 use std::time::{Duration, Instant};
 
 /// A running transition on one output.
@@ -43,6 +44,20 @@ pub(crate) fn shader_style(transition: &model::Transition) -> Option<(u8, u8)> {
         Direction::Down => 3,
     };
     Some((kind, direction))
+}
+
+/// Whether going from `showing` to `wanted` keeps the same slide on
+/// screen: an edit of the live slide, which cuts instead of playing a
+/// transition. Versions from `loaded_version` on are edits of the same
+/// presentation.
+pub(crate) fn same_slide(showing: Option<Content>, wanted: Content, loaded_version: u64) -> bool {
+    matches!(
+        (showing, wanted),
+        (
+            Some(Content::Slide { presentation_version, index: shown }),
+            Content::Slide { index, .. },
+        ) if shown == index && presentation_version >= loaded_version
+    )
 }
 
 #[cfg(test)]
