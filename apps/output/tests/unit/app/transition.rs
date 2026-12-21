@@ -42,6 +42,7 @@ fn deck_transitions_become_the_shaders_numbers() {
     assert_eq!(of(TransitionKind::Wipe, Direction::Up), Some((2, 2)));
     assert_eq!(of(TransitionKind::Block, Direction::Down), Some((3, 3)));
     assert_eq!(of(TransitionKind::Push, Direction::Left), Some((4, 0)));
+    assert_eq!(of(TransitionKind::Confetti, Direction::Left), Some((5, 0)));
 }
 
 #[test]

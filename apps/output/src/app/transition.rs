@@ -36,6 +36,7 @@ pub(crate) fn shader_style(transition: &model::Transition) -> Option<(u8, u8)> {
         TransitionKind::Wipe => 2,
         TransitionKind::Block => 3,
         TransitionKind::Push => 4,
+        TransitionKind::Confetti => 5,
     };
     let direction = match transition.direction {
         Direction::Left => 0,

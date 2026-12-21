@@ -39,7 +39,8 @@ impl Transition {
     }
 }
 
-/// What a transition does, as PowerPoint's of the same name.
+/// What a transition does, as PowerPoint's (and, for Confetti, Keynote's)
+/// of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum TransitionKind {
     /// The next slide shows at once.
@@ -57,22 +58,26 @@ pub enum TransitionKind {
     Block,
     /// The next slide pushes the old one off.
     Push,
+    /// The old slide breaks into small pieces that tumble and fall away,
+    /// showing the next one behind it.
+    Confetti,
 }
 
 impl TransitionKind {
     /// Every kind, in the order the menus list them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::None,
         Self::Fade,
         Self::Card,
         Self::Wipe,
         Self::Block,
         Self::Push,
+        Self::Confetti,
     ];
 
     /// Whether it moves one way ([`Transition::direction`] is used).
     pub fn has_direction(self) -> bool {
-        !matches!(self, Self::None | Self::Fade)
+        !matches!(self, Self::None | Self::Fade | Self::Confetti)
     }
 }
 

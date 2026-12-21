@@ -139,4 +139,8 @@ fn deck_defaults_show_time_and_direction_only_when_they_apply() {
     let push = height();
     assert!(push > fade + 20.0, "{push} after {fade}");
     assert!((push - fade - (fade - none)).abs() < 0.5, "one row each");
+    // Confetti: a time, no direction.
+    deck.set_transition(6);
+    wait(50);
+    assert_eq!(height(), fade, "Confetti has no direction");
 }

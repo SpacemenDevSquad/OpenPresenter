@@ -19,7 +19,7 @@ export component SlideTransitionSection inherits VerticalLayout {
         if Editor.slide-transition-on: FieldRow {
             label: "Transition";
             DropDown {
-                model: ["None", "Fade", "Card", "Wipe", "Block", "Push"];
+                model: ["None", "Fade", "Card", "Wipe", "Block", "Push", "Confetti"];
                 current-index <=> Editor.slide-transition;
                 selected => { Editor.set-slide-transition(self.current-index); }
             }
@@ -34,7 +34,8 @@ export component SlideTransitionSection inherits VerticalLayout {
                 step(step) => { Editor.step-slide-transition-time(step); }
             }
         }
-        if Editor.slide-transition-on && Editor.slide-transition > 1: FieldRow {
+        // Card, Wipe, Block and Push have a direction.
+        if Editor.slide-transition-on && Editor.slide-transition > 1 && Editor.slide-transition < 6: FieldRow {
             label: "Direction";
             DropDown {
                 model: ["Left", "Right", "Up", "Down"];

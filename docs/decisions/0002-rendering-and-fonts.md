@@ -4,7 +4,7 @@
 
 ## Decision
 
-**Draw once, show many times.** `slide-render` draws a slide on the CPU (cosmic-text for text, tiny-skia for shapes) into an image, which is cached and uploaded once as a texture. Showing a slide is one quad; a transition is the same quad sampling two images, worked out per pixel in the shader, so every kind costs about the same. Nothing is redrawn while nothing changes.
+**Draw once, show many times.** `slide-render` draws a slide on the CPU (cosmic-text for text, tiny-skia for shapes) into an image, which is cached and uploaded once as a texture. Showing a slide is one quad; a transition is the same quad sampling two images, worked out per pixel in the shader, so every kind costs about the same. Confetti looks for the pieces over each pixel among the few that can reach it. Nothing is redrawn while nothing changes.
 
 **Threads in the output engine.** The window thread handles events and the GPU. A `slide-render` thread draws the live, next and previous slides ahead of time. A `keep-awake` thread keeps the displays on.
 

@@ -78,7 +78,7 @@ export component DeckOptions inherits VerticalLayout {
         }
         DropDown {
             width: 160px;
-            model: ["None", "Fade", "Card", "Wipe", "Block", "Push"];
+            model: ["None", "Fade", "Card", "Wipe", "Block", "Push", "Confetti"];
             current-index <=> DeckSettings.transition;
             selected => { DeckSettings.set-transition(self.current-index); }
         }
@@ -102,7 +102,8 @@ export component DeckOptions inherits VerticalLayout {
             step(step) => { DeckSettings.step-time(step); }
         }
     }
-    if DeckSettings.transition > 1: HorizontalLayout {
+    // Card, Wipe, Block and Push have a direction.
+    if DeckSettings.transition > 1 && DeckSettings.transition < 6: HorizontalLayout {
         spacing: 12px;
         alignment: start;
         Text {

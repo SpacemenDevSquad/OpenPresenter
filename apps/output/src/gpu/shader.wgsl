@@ -1,7 +1,7 @@
 // OpenPresenter output shaders.
 //
 // `crossfade`: draws a full-screen transition between two slide textures:
-//              a fade, card, wipe, block or push (ADR-0002).
+//              a fade, card, wipe, block, push or confetti (ADR-0002).
 // `overlay`: draws one premultiplied-alpha texture in a rectangle (debug overlay).
 // `layer`: draws one premultiplied-alpha texture in a rectangle as it is, at a
 //          brightness (a slide's layers and its video, ADR-0011).
@@ -17,7 +17,7 @@ struct VertexOutput {
 
 struct CrossfadeParams {
     // x: how far from `from_texture` (0.0) to `to_texture` (1.0). y: the
-    // kind (0 fade, 1 card, 2 wipe, 3 block, 4 push). z: the way the new
+    // kind (0 fade, 1 card, 2 wipe, 3 block, 4 push, 5 confetti). z: the way the new
     // slide travels (0 left, 1 right, 2 up, 3 down). w: the screen's width
     // / height.
     amount: vec4<f32>,
@@ -116,6 +116,80 @@ fn block(point: vec2<f32>, t: f32, direction: i32, width: f32) -> vec4<f32> {
     return color;
 }
 
+// A number from 0 to 1 that looks random: the same for the same piece and
+// `salt`, so each piece keeps its own way of falling.
+// Whole-number mixing, far cheaper on a GPU than the usual sine trick.
+fn scatter(piece: vec2<f32>, salt: f32) -> f32 {
+    var mixed = (u32(piece.x) * 73856093u) ^ (u32(piece.y) * 19349663u) ^ (u32(salt) * 83492791u);
+    mixed = (mixed ^ (mixed >> 16u)) * 0x7feb352du;
+    mixed = (mixed ^ (mixed >> 15u)) * 0x846ca68bu;
+    mixed = mixed ^ (mixed >> 16u);
+    return f32(mixed) / 4294967295.0;
+}
+
+// Confetti: the old slide breaks into small squares that start at
+// different moments, tumble and fall away, showing the new slide behind.
+// Worked out in squares (a piece is 1 x 1). A pixel looks only at the
+// pieces that can be over it: from rows that can have fallen this far by
+// now, in its column and the nearer one beside it (a piece drifts a
+// quarter of a square, and a turned square reaches 0.71 from its middle:
+// less than half a square into the next column); most are left at once,
+// by how far they have fallen.
+fn confetti(uv: vec2<f32>, t: f32, aspect: f32) -> vec4<f32> {
+    let rows = 14.0;
+    let columns = max(round(rows * aspect), 1.0);
+    let cell = vec2<f32>(1.0 / columns, 1.0 / rows);
+    let point = uv / cell;
+    let column = floor(point.x);
+    // The one column beside it a piece can reach from: the nearer side.
+    let beside = select(column + 1.0, column - 1.0, fract(point.x) < 0.5);
+    let latest = 0.45;
+    let longest = (rows + 2.0) * 2.0;
+    // How far the latest piece and the earliest have fallen by now: rows
+    // whose pieces can't be here are skipped.
+    let slowest = clamp((t - latest) / (1.0 - latest), 0.0, 1.0);
+    let fastest = clamp(t / (1.0 - latest), 0.0, 1.0);
+    let lowest = min(floor(point.y + 0.75 - slowest * slowest * (rows + 2.0)), rows - 1.0);
+    let highest = max(floor(point.y - 0.75 - fastest * fastest * longest), 0.0);
+    for (var side = 0; side < 2; side++) {
+        let c = select(beside, column, side == 0);
+        if (c < 0.0 || c >= columns) {
+            continue;
+        }
+        for (var r = lowest; r >= highest; r -= 1.0) {
+            let piece = vec2<f32>(c, r);
+            let u = clamp((t - scatter(piece, 0.0) * latest) / (1.0 - latest), 0.0, 1.0);
+            // Far enough by the end to be off the screen.
+            let fall = u * u * (rows + 2.0) * (1.0 + scatter(piece, 1.0));
+            let middle_y = r + 0.5 + fall;
+            if (abs(point.y - middle_y) > 0.75) {
+                continue;
+            }
+            let drift = sin(u * 6.2831853 * (0.5 + scatter(piece, 2.0))) * 0.25;
+            let spin = u * (scatter(piece, 3.0) * 2.0 - 1.0) * 6.2831853;
+            let flip = u * (1.0 + 2.0 * scatter(piece, 4.0)) * 3.1415927;
+            let offset = point - vec2<f32>(c + 0.5 + drift, middle_y);
+            let spin_cos = cos(spin);
+            let spin_sin = sin(spin);
+            // Flipping over shows it narrower, and darker edge-on.
+            let width = abs(cos(flip));
+            if (width < 0.02) {
+                continue;
+            }
+            let local = vec2<f32>(
+                (spin_cos * offset.x + spin_sin * offset.y) / width,
+                -spin_sin * offset.x + spin_cos * offset.y,
+            );
+            if (abs(local.x) <= 0.5 && abs(local.y) <= 0.5) {
+                let source = (piece + vec2<f32>(0.5, 0.5) + local) * cell;
+                let old = textureSampleLevel(from_texture, slide_sampler, source, 0.0);
+                return vec4<f32>(old.rgb * mix(0.6, 1.0, width), old.a);
+            }
+        }
+    }
+    return textureSampleLevel(to_texture, slide_sampler, uv, 0.0);
+}
+
 @fragment
 fn crossfade_fragment(input: VertexOutput) -> @location(0) vec4<f32> {
     let t = crossfade.amount.x;
@@ -125,6 +199,9 @@ fn crossfade_fragment(input: VertexOutput) -> @location(0) vec4<f32> {
         let from_color = textureSampleLevel(from_texture, slide_sampler, input.uv, 0.0);
         let to_color = textureSampleLevel(to_texture, slide_sampler, input.uv, 0.0);
         return mix(from_color, to_color, t);
+    }
+    if (kind == 5) {
+        return confetti(input.uv, t, crossfade.amount.w);
     }
     let point = to_moving(input.uv, direction);
     // Where the new slide's leading edge is.
