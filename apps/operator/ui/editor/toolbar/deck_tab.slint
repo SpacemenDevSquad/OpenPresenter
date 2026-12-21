@@ -48,11 +48,19 @@ export component DeckTab inherits VerticalLayout {
     Divider {}
     Section {
         title: "DECK OPTIONS";
-        Text {
-            text: Editor.current-slide < 0 ? "No deck is being edited." : Editor.deck-title;
-            color: Theme.text;
-            font-weight: 600;
-            wrap: word-wrap;
+        FieldRow {
+            label: "Name";
+            TextField {
+                enabled: Editor.current-slide >= 0;
+                text <=> Editor.deck-title;
+                // Applied on Enter or when the field is left.
+                accepted(text) => { Editor.rename-deck(text); }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        Editor.rename-deck(self.text);
+                    }
+                }
+            }
         }
         FieldRow {
             label: "Aspect ratio";

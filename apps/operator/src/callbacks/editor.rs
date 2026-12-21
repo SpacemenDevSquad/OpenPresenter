@@ -124,6 +124,7 @@ pub(super) fn connect(ui: &AppWindow) {
     editor.on_set_slide_direction(|index| {
         with_controller(|c| c.editor_change_slide_transition(TransitionChange::Direction(index)))
     });
+    editor.on_rename_deck(|title| with_controller(|c| c.editor_rename_deck(&title)));
     editor
         .on_set_deck_info(|field, text| with_controller(|c| c.editor_set_deck_info(field, &text)));
     editor.on_move_element(|element, x, y, free| {

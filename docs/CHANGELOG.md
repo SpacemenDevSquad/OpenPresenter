@@ -10,7 +10,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 - **Fonts travel with your files:** playlists, decks, libraries and bundles carry the fonts they use, so they look the same on another computer. Fonts whose makers don't allow sharing are left out, with a note. **Settings → Fonts** opens or purges the folder they are kept in.
 - **Timers** in the Show tab's quick menu: + makes one that counts down a length or to a time of day. Start, stop and reset each from the list. They are kept with the library.
-- **Transitions:** decks can use None, Fade, Card, Wipe, Block or Push, with a time and a direction, in Edit → Deck. Settings → Deck sets what new decks start with: None, unless changed. A slide can override its deck's transition in Edit → Slide.
+- **Transitions:** decks can use None, Fade, Card, Wipe, Block or Push, with a time and a direction, in Edit → Deck. Settings → Deck sets what new decks start with: None, unless changed. A slide can override its deck's transition in Edit → Slide. Edit → Deck can rename the deck.
 - **Share macros:** right-click a macro → Export Macro… saves it as a `.opm` file. Import it with File → Import Macro…, or drop or double-click it. Its prop, screen, timer and macro choices are cleared, to pick your own.
 
 ### Changed

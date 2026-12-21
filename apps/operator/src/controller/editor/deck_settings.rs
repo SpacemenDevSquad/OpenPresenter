@@ -63,6 +63,23 @@ impl Controller {
         self.show_editor_deck();
     }
 
+    /// A new name was typed for the edited deck: the playlist item's, or
+    /// the library deck's. An empty name keeps the old one.
+    pub fn editor_rename_deck(&mut self, title: &str) {
+        let title = title.trim();
+        if !title.is_empty() && !self.editor.overlays_mode {
+            match (&self.viewing, self.editor_deck_index()) {
+                (Some((id, deck)), _) if deck.title != title => {
+                    let id = *id;
+                    self.apply_deck_rename(id, title);
+                }
+                (None, Some(item)) => self.apply_item_rename(item, title),
+                _ => {}
+            }
+        }
+        self.show_editor_deck();
+    }
+
     /// A song detail was typed into the Deck tab: 0 author, 1 copyright,
     /// 2 CCLI number (anything that isn't a number clears it).
     pub fn editor_set_deck_info(&mut self, field: i32, text: &str) {

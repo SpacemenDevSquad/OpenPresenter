@@ -172,7 +172,7 @@ export global Editor {
     callback set-import-lines-text(string);
     callback step-import-lines(int);
     // The edited deck (the Deck tab).
-    in property <string> deck-title;
+    in-out property <string> deck-title;
     // Its transition (ADR-0005): the kind (0 None, 1 Fade, 2 Card,
     // 3 Wipe, 4 Block, 5 Push), the time in seconds as text, and the
     // direction (0 Left, 1 Right, 2 Up, 3 Down).
@@ -379,4 +379,5 @@ export global Editor {
     callback set-slide-direction(int);
     // A song detail was typed: 0 author, 1 copyright, 2 CCLI number.
     callback set-deck-info(int, string);
+    callback rename-deck(string);
 }
