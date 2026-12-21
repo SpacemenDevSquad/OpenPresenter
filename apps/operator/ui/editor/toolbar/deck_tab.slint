@@ -12,22 +12,7 @@ export component DeckTab inherits VerticalLayout {
     padding-right: 16px;
     alignment: start;
     Section {
-        title: "DECK";
-        Text {
-            text: Editor.current-slide < 0 ? "No deck is being edited." : Editor.deck-title;
-            color: Theme.text;
-            font-weight: 600;
-            wrap: word-wrap;
-        }
-        FieldRow {
-            label: "Aspect ratio";
-            DropDown {
-                model: ["16:9", "16:10", "4:3"];
-                current-index <=> Editor.slide-size-index;
-                enabled: Editor.current-slide >= 0;
-                selected => { Editor.set-slide-size(self.current-index); }
-            }
-        }
+        title: "TRANSITION";
         // The transition into each slide (ADR-0005); its time and
         // direction show only for the kinds that use them.
         FieldRow {
@@ -40,7 +25,7 @@ export component DeckTab inherits VerticalLayout {
             }
         }
         if Editor.deck-transition > 0: FieldRow {
-            label: "Time (s)";
+            label: "Time (sec)";
             // The arrows step by a tenth of a second.
             NumberField {
                 input-type: decimal;
@@ -57,6 +42,25 @@ export component DeckTab inherits VerticalLayout {
                 current-index <=> Editor.deck-direction;
                 enabled: Editor.current-slide >= 0;
                 selected => { Editor.set-deck-direction(self.current-index); }
+            }
+        }
+    }
+    Divider {}
+    Section {
+        title: "DECK OPTIONS";
+        Text {
+            text: Editor.current-slide < 0 ? "No deck is being edited." : Editor.deck-title;
+            color: Theme.text;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        FieldRow {
+            label: "Aspect ratio";
+            DropDown {
+                model: ["16:9", "16:10", "4:3"];
+                current-index <=> Editor.slide-size-index;
+                enabled: Editor.current-slide >= 0;
+                selected => { Editor.set-slide-size(self.current-index); }
             }
         }
     }

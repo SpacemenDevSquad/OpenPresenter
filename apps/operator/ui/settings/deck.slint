@@ -1,6 +1,6 @@
 import { CheckBox } from "../controls/check_box.slint";
 import { DropDown } from "../controls/drop_down.slint";
-import { TextField } from "../controls/text_field.slint";
+import { NumberField } from "../controls/fields.slint";
 import { Theme } from "../theme/theme.slint";
 
 // Settings → Deck: what new decks start with.
@@ -26,6 +26,7 @@ export global DeckSettings {
     // A kind or direction chosen, or the seconds typed.
     callback set-transition(int);
     callback set-time(string);
+    callback step-time(int);
     callback set-direction(int);
     callback set-title-slide(bool);
     callback set-powerpoint-engine(int);
@@ -87,27 +88,18 @@ export component DeckOptions inherits VerticalLayout {
         spacing: 12px;
         alignment: start;
         Text {
-            text: "Time";
+            text: "Time (sec)";
             color: Theme.text;
             vertical-alignment: center;
             width: 120px;
         }
-        TextField {
-            width: 100px;
+        // The arrows step by a tenth of a second, as in Edit → Deck.
+        NumberField {
+            width: 160px;
             input-type: decimal;
             text <=> DeckSettings.time;
-            // Applied on Enter or when the field is left.
-            accepted(text) => { DeckSettings.set-time(text); }
-            changed has-focus => {
-                if (!self.has-focus) {
-                    DeckSettings.set-time(self.text);
-                }
-            }
-        }
-        Text {
-            text: "seconds";
-            color: Theme.muted-text;
-            vertical-alignment: center;
+            apply(text) => { DeckSettings.set-time(text); }
+            step(step) => { DeckSettings.step-time(step); }
         }
     }
     if DeckSettings.transition > 1: HorizontalLayout {

@@ -18,6 +18,9 @@ pub(super) fn connect(ui: &AppWindow) {
     deck_settings.on_set_time(|text| {
         with_controller(|c| c.set_default_deck_transition(TransitionChange::Time(text.into())))
     });
+    deck_settings.on_step_time(|step| {
+        with_controller(|c| c.set_default_deck_transition(TransitionChange::Step(step)))
+    });
     deck_settings.on_set_direction(|index| {
         with_controller(|c| c.set_default_deck_transition(TransitionChange::Direction(index)))
     });
