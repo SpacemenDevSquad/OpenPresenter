@@ -3,13 +3,13 @@
 use crate::app::content::image::Content;
 use crate::app::presentation::FADE;
 use crate::app::running::Running;
-use crate::app::transition::Transition;
+use crate::app::transition::{Transition, shader_style};
 use crate::gpu::badge::Corner;
 use crate::gpu::frame_stats::FrameStats;
 use crate::slides::prerender;
 use slide_render::SlideRenderer;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Font size of the debug overlay, in logical pixels (scaled up on
 /// high-density displays such as Retina screens).
@@ -75,25 +75,41 @@ impl Running {
                 let Some(gpu) = &self.gpu else {
                     continue;
                 };
+                // The transition into a slide is its deck's; to black, a
+                // fade.
+                let (style, duration) = match wanted {
+                    Content::Slide { index, .. } => {
+                        let transition = self.transitions.get(index).copied().unwrap_or_default();
+                        (
+                            shader_style(&transition),
+                            Duration::from_millis(u64::from(transition.duration())),
+                        )
+                    }
+                    Content::Black => (Some((0, 0)), FADE),
+                };
                 let output = &mut self.outputs[index];
                 let from = match fading_amount {
-                    // Mid-fade: freeze the current mix so the new fade
-                    // starts exactly from what is on screen.
+                    // Mid-transition: freeze what is on screen so the new
+                    // one starts exactly from it.
                     Some(amount) if output.showing.is_some() => output.surface.capture(gpu, amount),
                     _ => output.surface.to_image(),
                 };
-                output.surface.set_images(gpu, from, image);
                 output.showing = Some(wanted);
-                // The fade into a slide is its deck's; to black, the default.
-                output.transition = Some(Transition {
-                    started: now,
-                    duration: match wanted {
-                        Content::Slide { index, .. } => {
-                            self.fades.get(index).copied().unwrap_or(FADE)
-                        }
-                        Content::Black => FADE,
-                    },
-                });
+                match style {
+                    Some((kind, direction)) => {
+                        output.surface.set_images(gpu, from, image);
+                        output.surface.set_style(kind, direction);
+                        output.transition = Some(Transition {
+                            started: now,
+                            duration,
+                        });
+                    }
+                    // None: a cut to the new image.
+                    None => {
+                        output.surface.set_images(gpu, image.clone(), image);
+                        output.transition = None;
+                    }
+                }
                 output.window().request_redraw();
             }
             self.shown = target;

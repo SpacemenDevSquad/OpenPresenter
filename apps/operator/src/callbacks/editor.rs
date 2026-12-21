@@ -1,6 +1,7 @@
 //! The slide editor on the Edit and Overlays tabs.
 
 use super::place;
+use crate::controller::settings::transitions::TransitionChange;
 use crate::controller::with_controller;
 use crate::controller::{ColorTarget, Reorder, SlideAction};
 use crate::ui::{self, AppWindow};
@@ -98,8 +99,18 @@ pub(super) fn connect(ui: &AppWindow) {
     editor.on_set_slide_label(|text| with_controller(|c| c.editor_set_label_name(&text)));
     editor.on_set_slide_label_color(|color| with_controller(|c| c.editor_set_label_color(color)));
     editor.on_set_slide_label_hex(|hex| with_controller(|c| c.editor_set_label_hex(&hex)));
-    editor.on_set_deck_fade(|text| with_controller(|c| c.editor_set_deck_fade(&text)));
-    editor.on_step_deck_fade(|step| with_controller(|c| c.editor_step_deck_fade(step)));
+    editor.on_set_deck_transition(|index| {
+        with_controller(|c| c.editor_change_transition(TransitionChange::Kind(index)))
+    });
+    editor.on_set_deck_transition_time(|text| {
+        with_controller(|c| c.editor_change_transition(TransitionChange::Time(text.into())))
+    });
+    editor.on_step_deck_transition_time(|step| {
+        with_controller(|c| c.editor_change_transition(TransitionChange::Step(step)))
+    });
+    editor.on_set_deck_direction(|index| {
+        with_controller(|c| c.editor_change_transition(TransitionChange::Direction(index)))
+    });
     editor
         .on_set_deck_info(|field, text| with_controller(|c| c.editor_set_deck_info(field, &text)));
     editor.on_move_element(|element, x, y, free| {

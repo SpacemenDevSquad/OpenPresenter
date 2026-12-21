@@ -54,7 +54,7 @@ impl Database {
                  modified     INTEGER NOT NULL,
                  slide_width  INTEGER NOT NULL DEFAULT 1920,
                  slide_height INTEGER NOT NULL DEFAULT 1080,
-                 fade_ms      INTEGER,
+                 transition   TEXT NOT NULL,
                  author       TEXT NOT NULL DEFAULT '',
                  copyright    TEXT NOT NULL DEFAULT '',
                  ccli_number  INTEGER

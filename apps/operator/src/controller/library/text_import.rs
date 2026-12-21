@@ -119,7 +119,7 @@ impl Controller {
                 Some(theme) => themed(theme, item.slides),
                 None => item.slides,
             },
-            fade_ms: Some(defaults.fade_ms),
+            transition: defaults.transition,
             info: item.info,
         })
     }

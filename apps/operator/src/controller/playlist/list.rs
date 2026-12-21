@@ -128,7 +128,7 @@ impl Controller {
             defaults.slide_size,
             vec![Slide::blank(defaults.slide_size)],
         );
-        deck.fade_ms = Some(defaults.fade_ms);
+        deck.transition = defaults.transition;
         self.insert_item(deck);
     }
 

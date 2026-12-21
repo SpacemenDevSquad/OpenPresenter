@@ -23,9 +23,9 @@ The heart of the program: the thread that owns the windows on the displays and k
 | [`src/app/client_commands.rs`](src/app/client_commands.rs) | Does what the operator, or a key on a display, asks. |
 | [`src/app/display_setup.rs`](src/app/display_setup.rs) | Keeps track of which displays are used, and adds, tries and removes them. |
 | [`src/app/output_windows.rs`](src/app/output_windows.rs) | Opens, closes and resizes the window on each display. |
-| [`src/app/presentation.rs`](src/app/presentation.rs) | Keeps the presentation, and the screens and fades it is shown with. |
+| [`src/app/presentation.rs`](src/app/presentation.rs) | Keeps the presentation, and the screens and transitions it is shown with. |
 | [`src/app/redraw.rs`](src/app/redraw.rs) | Decides when each display is drawn again, so nothing is drawn while nothing changes. |
-| [`src/app/transition.rs`](src/app/transition.rs) | Works out how far a fade from one image to the next has come. |
+| [`src/app/transition.rs`](src/app/transition.rs) | Works out how far a transition from one image to the next has come, and the shader's numbers for its kind. |
 | [`src/app/pointer.rs`](src/app/pointer.rs) | Shows the close button when the pointer moves over a display, and hides the pointer again. |
 | [`src/app/content/update.rs`](src/app/content/update.rs) | Brings every display up to date with what is live. |
 | [`src/app/content/image.rs`](src/app/content/image.rs) | Puts together what one display shows: slide, videos, live pictures and props. |
@@ -70,7 +70,7 @@ Everything that talks to the graphics card. Slides arrive as finished images, so
 | [`src/gpu/yuv.wgsl`](src/gpu/yuv.wgsl) | The shader that does it. |
 | [`src/gpu/composer.rs`](src/gpu/composer.rs) | Puts several images together into one. |
 | [`src/gpu/pipelines.rs`](src/gpu/pipelines.rs) | Sets up the shader programs and what they are given. |
-| [`src/gpu/shader.wgsl`](src/gpu/shader.wgsl) | The shader programs that place, fade and blend images. |
+| [`src/gpu/shader.wgsl`](src/gpu/shader.wgsl) | The shader programs that place and blend images, and draw each transition. |
 | [`src/gpu/badge.rs`](src/gpu/badge.rs) | Draws the small label in a corner of a display. |
 | [`src/gpu/frame_stats.rs`](src/gpu/frame_stats.rs) | Measures how long frames take, for the `--debug` overlay. |
 

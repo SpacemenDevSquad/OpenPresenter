@@ -7,8 +7,12 @@ import { Theme } from "../theme/theme.slint";
 export global DeckSettings {
     // 0 16:9, 1 16:10, 2 4:3.
     in-out property <int> size-index: 0;
-    // The fade time, in seconds, as text.
-    in-out property <string> fade: "0.5";
+    // The transition (ADR-0005): the kind (0 None, 1 Fade, 2 Card,
+    // 3 Wipe, 4 Block, 5 Push), the time in seconds as text, and the
+    // direction (0 Left, 1 Right, 2 Up, 3 Down).
+    in-out property <int> transition: 0;
+    in-out property <string> time: "0.5";
+    in-out property <int> direction: 0;
     // Text imports (ADR-0007): whether songs start with a Title slide.
     in-out property <bool> title-slide: true;
     // The app that draws PowerPoint slides (0 PowerPoint,
@@ -19,8 +23,10 @@ export global DeckSettings {
     in property <[string]> powerpoint-engines: ["PowerPoint", "LibreOffice"];
     in property <string> powerpoint-engine-note;
     callback set-size(int);
-    // The seconds typed.
-    callback set-fade(string);
+    // A kind or direction chosen, or the seconds typed.
+    callback set-transition(int);
+    callback set-time(string);
+    callback set-direction(int);
     callback set-title-slide(bool);
     callback set-powerpoint-engine(int);
     callback shown();
@@ -64,7 +70,24 @@ export component DeckOptions inherits VerticalLayout {
         spacing: 12px;
         alignment: start;
         Text {
-            text: "Fade time";
+            text: "Transition";
+            color: Theme.text;
+            vertical-alignment: center;
+            width: 120px;
+        }
+        DropDown {
+            width: 160px;
+            model: ["None", "Fade", "Card", "Wipe", "Block", "Push"];
+            current-index <=> DeckSettings.transition;
+            selected => { DeckSettings.set-transition(self.current-index); }
+        }
+    }
+    // Its time and direction show only for the kinds that use them.
+    if DeckSettings.transition > 0: HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: "Time";
             color: Theme.text;
             vertical-alignment: center;
             width: 120px;
@@ -72,19 +95,35 @@ export component DeckOptions inherits VerticalLayout {
         TextField {
             width: 100px;
             input-type: decimal;
-            text <=> DeckSettings.fade;
+            text <=> DeckSettings.time;
             // Applied on Enter or when the field is left.
-            accepted(text) => { DeckSettings.set-fade(text); }
+            accepted(text) => { DeckSettings.set-time(text); }
             changed has-focus => {
                 if (!self.has-focus) {
-                    DeckSettings.set-fade(self.text);
+                    DeckSettings.set-time(self.text);
                 }
             }
         }
         Text {
-            text: "seconds (0 is a cut, up to 10)";
+            text: "seconds";
             color: Theme.muted-text;
             vertical-alignment: center;
+        }
+    }
+    if DeckSettings.transition > 1: HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: "Direction";
+            color: Theme.text;
+            vertical-alignment: center;
+            width: 120px;
+        }
+        DropDown {
+            width: 160px;
+            model: ["Left", "Right", "Up", "Down"];
+            current-index <=> DeckSettings.direction;
+            selected => { DeckSettings.set-direction(self.current-index); }
         }
     }
     Rectangle { height: 10px; }

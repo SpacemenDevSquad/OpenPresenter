@@ -26,9 +26,9 @@ impl Controller {
     }
 
     /// The SCREEN section's Override fade time checkbox (ADR-0010): on, the
-    /// screen starts with the default fade time from Settings → Deck.
+    /// screen starts with the default transition time from Settings → Deck.
     pub fn set_design_fade_override(&mut self, on: bool) {
-        let fade_ms = on.then(|| self.deck_defaults().fade_ms);
+        let fade_ms = on.then(|| self.deck_defaults().transition.duration_ms);
         let Some(design) = self.current_design_mut() else {
             return;
         };

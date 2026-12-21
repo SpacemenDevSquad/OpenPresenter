@@ -122,7 +122,7 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/typing/words.rs`](src/controller/editor/typing/words.rs) | Finds the word or line at a place in the text. |
 | [`src/controller/editor/media.rs`](src/controller/editor/media.rs) | Adds and changes pictures, videos and sounds on a slide. |
 | [`src/controller/editor/stored_media.rs`](src/controller/editor/stored_media.rs) | Lists the pictures, videos or sounds already stored, for + Add Element, and filters them by name. |
-| [`src/controller/editor/deck_settings.rs`](src/controller/editor/deck_settings.rs) | Changes the size, fade and song details of the whole presentation. |
+| [`src/controller/editor/deck_settings.rs`](src/controller/editor/deck_settings.rs) | Changes the size, transition and song details of the whole presentation. |
 | [`src/controller/editor/live/mod.rs`](src/controller/editor/live/mod.rs) | The settings of a Live Input, with a preview of it. |
 | [`src/controller/editor/live/inputs.rs`](src/controller/editor/live/inputs.rs) | Lists the cameras, displays and sound inputs to choose from. |
 | [`src/controller/editor/live/wave.rs`](src/controller/editor/live/wave.rs) | Draws the line that shows how loud a sound input is. |
@@ -269,11 +269,12 @@ The Settings tab. Audio, video, library and macro settings are with their featur
 | [`src/controller/settings/backups/options.rs`](src/controller/settings/backups/options.rs) | When backups are made, where, and how many are kept. |
 | [`src/controller/settings/backups/restoring.rs`](src/controller/settings/backups/restoring.rs) | Restores a backup. |
 | [`src/controller/settings/commands.rs`](src/controller/settings/commands.rs) | The key of each command, in Settings → Hotkeys. |
-| [`src/controller/settings/deck_defaults.rs`](src/controller/settings/deck_defaults.rs) | The size, fade and other choices that new presentations start with. |
+| [`src/controller/settings/deck_defaults.rs`](src/controller/settings/deck_defaults.rs) | The size, transition and other choices that new presentations start with. |
 | [`src/controller/settings/logging.rs`](src/controller/settings/logging.rs) | The logs folder, detailed logs, and the notice after a crash. |
 | [`src/controller/settings/quick_menu.rs`](src/controller/settings/quick_menu.rs) | Whether macros, props and timers show as a grid or a list. |
 | [`src/controller/settings/saving.rs`](src/controller/settings/saving.rs) | Autosaving. |
 | [`src/controller/settings/sizes.rs`](src/controller/settings/sizes.rs) | Remembers the sizes people set by dragging. |
+| [`src/controller/settings/transitions.rs`](src/controller/settings/transitions.rs) | Changes a transition's kind, time or direction, for Edit and Settings → Deck alike. |
 | [`src/controller/settings/ui_theme.rs`](src/controller/settings/ui_theme.rs) | The colors of the window. |
 | [`src/controller/settings/updates/mod.rs`](src/controller/settings/updates/mod.rs) | Checks for updates, and shows what was found. |
 | [`src/controller/settings/updates/installing.rs`](src/controller/settings/updates/installing.rs) | Downloads and installs an update. |

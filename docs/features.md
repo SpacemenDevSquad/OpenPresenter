@@ -17,7 +17,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Show a text slide fullscreen on a chosen display |
 | ✅ | Auto-fit text: shrink to fit the slide, with min/max sizes (now the per-box Autosize option, ADR-0005) |
 | ✅ | Next / previous slide from the keyboard |
-| ✅ | Crossfade transition between slides (configurable length, can be set to cut) |
+| ✅ | Transitions between slides: None (a cut), Fade, Card, Wipe, Block and Push, with a time and, where it applies, a direction (ADR-0005) |
 | 🚧 | Steady 60 fps transitions on low-end hardware (smooth on Apple Silicon; reference hardware is checked before the first public release) |
 | ✅ | Clear text (keep background), clear all, and black screen, as macro blocks |
 | ✅ | Render on demand: near-zero CPU/GPU when nothing is changing |
@@ -29,8 +29,8 @@ The core of the app: content on screens, smoothly.
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0003) |
 | ✅ | Text styling per text box: font, size or Autosize (fill the box, with optional Min and Max sizes, ADR-0005), color with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0005) |
 | ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans |
-| ✅ | An aspect ratio (16:9, 16:10, 4:3) and fade time per deck; other screen shapes get black bars (ADR-0005) |
-| ✅ | Settings → Deck: the aspect ratio and fade time new decks start with |
+| ✅ | An aspect ratio (16:9, 16:10, 4:3) and transition per deck; other screen shapes get black bars (ADR-0005) |
+| ✅ | Settings → Deck: the aspect ratio and transition new decks start with |
 | ✅ | Fonts travel inside `.opp`, `.opd`, `.oplib` and `.opb` files, so a presentation looks the same on another computer; a computer without them keeps them in a Fonts folder (Settings → Fonts: open, purge unused) (ADR-0002) |
 | ⬜ | More transitions (slide, wipe, etc.) |
 | ✅ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0010); a screen can hide the slide, add its own elements, show the current, previous or next slide's text and use its own fade time |

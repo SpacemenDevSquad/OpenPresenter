@@ -3,6 +3,7 @@ use crate::frame::SlideSize;
 use crate::library::{DeckInfo, LibraryDeck, duplicate_title, title_key};
 use crate::presentation::Item;
 use crate::slides::slide::Slide;
+use crate::transitions::{Direction, Transition, TransitionKind};
 
 #[test]
 fn duplicates_are_numbered() {
@@ -23,14 +24,18 @@ fn title_keys_ignore_case_and_extra_spaces() {
 }
 
 #[test]
-fn a_library_deck_becomes_an_item_with_its_size_and_fade() {
+fn a_library_deck_becomes_an_item_with_its_size_and_transition() {
     let size = SlideSize::STANDARD;
     let deck = LibraryDeck {
         title: "Deck".into(),
         category: Some("Hymns".into()),
         slide_size: size,
         slides: vec![Slide::from_text("Line", size)],
-        fade_ms: Some(1200),
+        transition: Transition {
+            kind: TransitionKind::Wipe,
+            duration_ms: 1200,
+            direction: Direction::Down,
+        },
         info: DeckInfo {
             author: "Author".into(),
             copyright: String::new(),
@@ -39,12 +44,12 @@ fn a_library_deck_becomes_an_item_with_its_size_and_fade() {
     };
     let item = deck.to_item();
     assert_eq!(item.slide_size, size);
-    assert_eq!(item.fade(), 1200);
+    assert_eq!(item.transition, deck.transition);
     assert_eq!(item.title, "Deck");
     let back = LibraryDeck::from_item(&item).expect("a deck");
     assert_eq!(back.category, None);
     assert_eq!(back.slides, deck.slides);
-    assert_eq!(back.fade_ms, Some(1200));
+    assert_eq!(back.transition, deck.transition);
     assert_eq!(back.info, deck.info);
     assert!(LibraryDeck::from_item(&Item::divider("x", Color::WHITE)).is_none());
 }

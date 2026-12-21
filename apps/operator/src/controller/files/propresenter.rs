@@ -93,13 +93,13 @@ impl Controller {
     /// category and adds them.
     fn propresenter_songs_read(&mut self, items: Vec<Item>, problems: Vec<String>) {
         report_problems("Some things weren't imported", &problems);
-        let fade = self.deck_defaults().fade_ms;
+        let transition = self.deck_defaults().transition;
         let decks = items
             .iter()
             .filter_map(LibraryDeck::from_item)
             .map(|mut deck| {
-                // New decks start with the fade from Settings → Deck.
-                deck.fade_ms = Some(fade);
+                // New decks start with the transition from Settings → Deck.
+                deck.transition = transition;
                 deck
             })
             .collect();
@@ -134,7 +134,7 @@ impl Controller {
         };
         for item in &mut playlist.presentation.items {
             if !item.is_divider() {
-                item.fade_ms = Some(defaults.fade_ms);
+                item.transition = defaults.transition;
             }
         }
         tracing::info!(file = %path.display(), name = %playlist.name, "imported a ProPresenter playlist");

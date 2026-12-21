@@ -106,3 +106,37 @@ fn back_up_now_is_off_while_a_backup_is_made() {
         assert!((size.width - buttons[0].1.width).abs() < 0.5);
     }
 }
+
+#[test]
+fn deck_defaults_show_time_and_direction_only_when_they_apply() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_current_tab(3);
+    ui.global::<ui::Navigation>().set_settings_page(1);
+    ui.show().expect("shows");
+    // Each row shown makes the Deck section taller.
+    let height = || {
+        ElementHandle::find_by_element_type_name(&ui, "DeckOptions")
+            .next()
+            .expect("the Deck section")
+            .size()
+            .height
+    };
+    let deck = ui.global::<ui::DeckSettings>();
+    let start = height();
+    // None: neither.
+    deck.set_transition(0);
+    wait(50);
+    let none = height();
+    assert_eq!(start, none, "None is where it starts");
+    // Fade: a time, no direction.
+    deck.set_transition(1);
+    wait(50);
+    let fade = height();
+    assert!(fade > none + 20.0, "{fade} after {none}");
+    // Push: a direction too.
+    deck.set_transition(5);
+    wait(50);
+    let push = height();
+    assert!(push > fade + 20.0, "{push} after {fade}");
+    assert!((push - fade - (fade - none)).abs() < 0.5, "one row each");
+}

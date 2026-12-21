@@ -25,7 +25,9 @@
 
 **Hidden elements** (the eye in the element list) are drawn nowhere, never play, and can't be selected.
 
-**Each deck has its own** aspect ratio (16:9, 16:10 or 4:3), fade time (500 ms by default, 0 is a cut) and song details. A display of another shape shows black bars. The fade into a slide is its own deck's. Settings → Deck only sets what new decks start with.
+**Each deck has its own** aspect ratio (16:9, 16:10 or 4:3), transition and song details. A display of another shape shows black bars. The transition into a slide is its own deck's.
+
+**Transitions** are None (a cut, the default), Fade, Card (the new slide slides over the old one), Wipe (a soft edge), Block (the slide turns like a cube) and Push. All but None have a time; Card, Wipe, Block and Push have a direction, the way the new slide travels: Left comes in from the right. A deck stores the time and direction even while None or Fade hides them, so switching back keeps them. Settings → Deck only sets what new decks start with.
 
 **Labels** (Verse 1, Chorus…) are on every slide of a section, not just the first, so labeling some slides never changes others. Only the operator shows them. Set Label lists the last 10 the user set, one per name with its latest color, for all presentations (in `settings`); imported labels don't join, or one import would push out the rest. macOS 27 hides pictures in menus unless each item asks, so `menu_pictures.rs` asks, or the labels' colors wouldn't show.
 

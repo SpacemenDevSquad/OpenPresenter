@@ -66,7 +66,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Click a slide: it goes live; live indicator shows | | | |
 | Next / Previous keys; the grid follows the live slide | | | |
 | Disabled slides are skipped | | | |
-| Crossfade, and Cut with fade 0 | | | |
+| Each transition and direction on the output; None cuts | | | |
+| A transition interrupted by the next key continues without a jump | | | |
 | Clear text, clear all, black | | | |
 | Props on and off over the live slide | | | |
 | Whole service by keyboard only | | | |
@@ -169,7 +170,9 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Text fields: select, copy, paste, undo, long text scrolls, right-click menu | | | |
 | Drop-downs (Settings, Library, Edit) open, choose with a click or the arrow keys, and close | | | |
 | Reflow: Insert and Delete Slide Break, and the text size slider (kept at the next start) | | | |
-| Aspect ratio and fade per deck; black bars on other screen shapes | | | |
+| Aspect ratio and transition per deck; black bars on other screen shapes | | | |
+| Edit → Deck: Time shows for all but None, Direction only for Card, Wipe, Block and Push | | | |
+| Settings → Deck: a new deck starts with the chosen transition, time and direction | | | |
 | Song details (author, copyright, CCLI) | | | |
 | ⌘/Ctrl+Delete deletes; Backspace alone doesn't | | | |
 

@@ -1,7 +1,8 @@
-//! The size, fade and song details of the presentation being edited.
+//! The size, transition and song details of the presentation being edited.
 
 use crate::controller::Controller;
 use crate::controller::editor::opening::OVERLAYS_TAB;
+use crate::controller::settings::transitions::{ShownTransition, TransitionChange};
 use crate::ui;
 use crate::ui::Editor;
 use model::SlideSize;
@@ -51,36 +52,15 @@ impl Controller {
         }
     }
 
-    /// Seconds were typed into the Deck tab's fade time. Anything that
-    /// isn't a number puts the field back.
-    pub fn editor_set_deck_fade(&mut self, text: &str) {
-        let Some(fade_ms) = crate::controller::settings::deck_defaults::parse_seconds(text) else {
-            self.show_editor_deck();
+    /// The Deck tab's transition was changed (ADR-0005).
+    pub fn editor_change_transition(&mut self, change: TransitionChange) {
+        let Some((_, _, transition)) = self.editor_deck_mut() else {
             return;
         };
-        let Some((_, _, fade)) = self.editor_deck_mut() else {
-            return;
-        };
-        if *fade != Some(fade_ms) {
-            *fade = Some(fade_ms);
+        if change.apply(transition) {
             self.save_edits();
         }
         self.show_editor_deck();
-    }
-
-    /// The fade field's arrows: a tenth of a second down (-1) or up (1),
-    /// between 0 and the longest fade.
-    pub fn editor_step_deck_fade(&mut self, step: i32) {
-        let current = match (&self.viewing, self.editor_deck_index()) {
-            (Some((_, deck)), _) => deck.fade_ms,
-            (None, Some(item)) => self.presentation.items[item].fade_ms,
-            (None, None) => return,
-        }
-        .unwrap_or(model::DEFAULT_FADE_MS);
-        let fade = stepped_fade(current, step);
-        self.editor_set_deck_fade(&crate::controller::settings::deck_defaults::format_seconds(
-            fade,
-        ));
     }
 
     /// A song detail was typed into the Deck tab: 0 author, 1 copyright,
@@ -119,11 +99,11 @@ impl Controller {
             return;
         };
         let editor = ui.global::<Editor>();
-        let (title, size, fade, info) = match (&self.viewing, self.editor_deck_index()) {
+        let (title, size, transition, info) = match (&self.viewing, self.editor_deck_index()) {
             (Some((_, deck)), _) => (
                 deck.title.clone(),
                 deck.slide_size,
-                deck.fade_ms,
+                deck.transition,
                 deck.info.clone(),
             ),
             (None, Some(item)) => {
@@ -131,14 +111,14 @@ impl Controller {
                 (
                     item.title.clone(),
                     item.slide_size,
-                    item.fade_ms,
+                    item.transition,
                     item.info.clone(),
                 )
             }
             (None, None) => (
                 String::new(),
                 SlideSize::default(),
-                None,
+                model::Transition::default(),
                 model::DeckInfo::default(),
             ),
         };
@@ -154,16 +134,14 @@ impl Controller {
         editor.set_slide_size_index(crate::controller::settings::deck_defaults::preset_index(
             size,
         ));
-        let fade = fade
-            .unwrap_or(model::DEFAULT_FADE_MS)
-            .min(model::MAX_FADE_MS);
-        editor
-            .set_deck_fade(crate::controller::settings::deck_defaults::format_seconds(fade).into());
+        let shown = ShownTransition::of(&transition);
+        editor.set_deck_transition(shown.kind);
+        editor.set_deck_transition_time(shown.time.into());
+        editor.set_deck_direction(shown.direction);
     }
 }
 
-/// The value every item has, or `None` if they differ (or there are none).
-/// A fade of `milliseconds` stepped by `step` tenths of a second (from the
+/// A time of `milliseconds` stepped by `step` tenths of a second (from the
 /// nearest tenth), kept between none and the longest fade.
 pub(crate) fn stepped_fade(milliseconds: u32, step: i32) -> u32 {
     let tenths = i64::from((milliseconds + 50) / 100) + i64::from(step);

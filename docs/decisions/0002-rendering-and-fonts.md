@@ -4,12 +4,12 @@
 
 ## Decision
 
-**Draw once, show many times.** `slide-render` draws a slide on the CPU (cosmic-text for text, tiny-skia for shapes) into an image, which is cached and uploaded once as a texture. Showing a slide is one quad; a crossfade is two. Nothing is redrawn while nothing changes.
+**Draw once, show many times.** `slide-render` draws a slide on the CPU (cosmic-text for text, tiny-skia for shapes) into an image, which is cached and uploaded once as a texture. Showing a slide is one quad; a transition is the same quad sampling two images, worked out per pixel in the shader, so every kind costs about the same. Nothing is redrawn while nothing changes.
 
 **Threads in the output engine.** The window thread handles events and the GPU. A `slide-render` thread draws the live, next and previous slides ahead of time. A `keep-awake` thread keeps the displays on.
 
 - Images are made at each window's exact pixel size and shared by windows of the same size. A resize starts a new *generation*, and older requests and results are dropped.
-- Crossfades blend in sRGB, like a video mixer. A fade interrupted by another captures the current mix and continues from it, so nothing jumps.
+- Fades blend in sRGB, like a video mixer. A transition interrupted by another captures the current mix and continues from it, so nothing jumps. None is a cut: no transition runs.
 - Every window starts a fade at the same moment, once its image is ready everywhere.
 - Vsync paces fades. A low-power GPU is preferred.
 

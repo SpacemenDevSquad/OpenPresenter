@@ -19,7 +19,7 @@ use protocol::{DisplayInfo, ServerMessage};
 use slide_render::SlideRenderer;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use winit::event_loop::EventLoopProxy;
 use winit::window::Window;
 
@@ -31,8 +31,8 @@ pub(crate) struct Output {
     /// What this window's "to" image shows at its current size. `None` for
     /// a new or resized window still waiting for its image.
     pub(crate) showing: Option<Content>,
-    /// The fade into what it shows (each window has its own: one display
-    /// can be blacked out alone, ADR-0014).
+    /// The transition into what it shows (each window has its own: one
+    /// display can be blacked out alone, ADR-0014).
     pub(crate) transition: Option<Transition>,
     /// How far each prop is faded on (ADR-0014).
     pub(crate) prop_fades: Vec<crate::slides::props::PropFade>,
@@ -107,8 +107,8 @@ pub(crate) struct Running {
     pub(crate) slides: Arc<[Slide]>,
     /// The size each slide is designed at: its deck's (ADR-0005).
     pub(crate) slide_sizes: Vec<SlideSize>,
-    /// The fade into each slide: its deck's fade time.
-    pub(crate) fades: Vec<Duration>,
+    /// The transition into each slide: its deck's (ADR-0005).
+    pub(crate) transitions: Vec<model::Transition>,
     /// Bumped on every new presentation.
     pub(crate) presentation_version: u64,
     pub(crate) show: Show,

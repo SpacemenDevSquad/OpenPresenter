@@ -171,7 +171,11 @@ fn styled_slide(size: SlideSize) -> Slide {
 pub(crate) fn sample() -> Presentation {
     let size = SlideSize::STANDARD;
     let mut welcome = Item::deck("Welcome", size, vec![styled_slide(size)]);
-    welcome.fade_ms = Some(1500);
+    welcome.transition = model::Transition {
+        kind: model::TransitionKind::Fade,
+        duration_ms: 1500,
+        direction: model::Direction::Left,
+    };
     let mut amazing_grace = item_from_text("amazing-grace", AMAZING_GRACE, SlideSize::WIDESCREEN);
     amazing_grace.info = model::DeckInfo {
         author: "John Newton".into(),
@@ -224,7 +228,7 @@ pub(crate) fn with_images(images: Vec<StoredImage>) -> crate::Attachments {
     }
 }
 
-/// The library stored in `tests/fixtures/library-v3.oplib`.
+/// The library stored in `tests/fixtures/library-v4.oplib`.
 pub(crate) fn sample_library() -> Library {
     Library {
         categories: vec!["Hymns".into(), "Empty".into()],
@@ -234,7 +238,7 @@ pub(crate) fn sample_library() -> Library {
                 category: Some("Hymns".into()),
                 slide_size: SlideSize::WIDESCREEN,
                 slides: model::slides_from_text(AMAZING_GRACE, SlideSize::WIDESCREEN),
-                fade_ms: None,
+                transition: model::Transition::default(),
                 info: model::DeckInfo {
                     author: "John Newton".into(),
                     copyright: String::new(),
@@ -246,7 +250,11 @@ pub(crate) fn sample_library() -> Library {
                 category: None,
                 slide_size: SlideSize::WIDE,
                 slides: vec![styled_slide(SlideSize::WIDE)],
-                fade_ms: Some(0),
+                transition: model::Transition {
+                    kind: model::TransitionKind::Push,
+                    duration_ms: 700,
+                    direction: model::Direction::Right,
+                },
                 info: model::DeckInfo::default(),
             },
         ],

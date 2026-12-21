@@ -235,6 +235,7 @@ impl Gpu {
             from_view: self.black_view.clone(),
             to_view: self.black_view.clone(),
             blending: false,
+            style: [0.0, 0.0],
             badges,
             props: Vec::new(),
         })

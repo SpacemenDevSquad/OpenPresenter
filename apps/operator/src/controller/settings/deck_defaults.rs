@@ -1,4 +1,4 @@
-//! Settings → Deck: the slide size and fade time new decks start with
+//! Settings → Deck: the slide size and transition new decks start with
 //! (ADR-0005), and whether text imports start with a Title slide
 //! (ADR-0007). How many lines go on an imported slide is set by the theme
 //! chosen for the import (ADR-0010). They're copied
@@ -6,15 +6,20 @@
 //! later doesn't change existing decks.
 
 use crate::controller::Controller;
+use crate::controller::settings::transitions::{ShownTransition, TransitionChange};
 use crate::ui;
-use model::{DEFAULT_FADE_MS, MAX_FADE_MS, SlideSize};
+use model::{Direction, MAX_FADE_MS, SlideSize, Transition, TransitionKind};
 use slint::ComponentHandle;
 
 /// Settings key: the default slide size, as "WIDTHxHEIGHT".
 const SIZE_SETTING: &str = "deck.default_slide_size";
 
-/// Settings key: the default fade time in milliseconds.
-const FADE_SETTING: &str = "deck.default_fade_ms";
+/// Settings keys: the default transition's kind and direction (their
+/// places in [`TransitionKind::ALL`] and [`Direction::ALL`]) and time in
+/// milliseconds.
+const TRANSITION_SETTING: &str = "deck.default_transition";
+const DIRECTION_SETTING: &str = "deck.default_direction";
+const TRANSITION_TIME_SETTING: &str = "deck.default_transition_ms";
 
 /// Settings key: the app that draws PowerPoint slides ("powerpoint" or
 /// "libreoffice", ADR-0008).
@@ -35,8 +40,8 @@ pub(crate) const MAX_LINES_PER_SLIDE: usize = 8;
 pub(crate) struct DeckDefaults {
     /// Slide size.
     pub slide_size: SlideSize,
-    /// Fade time in milliseconds.
-    pub fade_ms: u32,
+    /// The transition into each slide (ADR-0005).
+    pub transition: Transition,
     /// Text imports: start songs with a Title slide.
     pub title_slide: bool,
     /// PowerPoint imports: the app preferred for drawing the slides.
@@ -47,7 +52,7 @@ impl Default for DeckDefaults {
     fn default() -> Self {
         Self {
             slide_size: SlideSize::default(),
-            fade_ms: DEFAULT_FADE_MS,
+            transition: Transition::default(),
             title_slide: true,
             powerpoint_engine: import_pptx::Engine::default(),
         }
@@ -65,9 +70,27 @@ impl Controller {
             slide_size: setting(SIZE_SETTING)
                 .and_then(|text| parse_size(&text))
                 .unwrap_or_default(),
-            fade_ms: setting(FADE_SETTING)
-                .and_then(|text| text.parse().ok())
-                .map_or(DEFAULT_FADE_MS, |fade: u32| fade.min(MAX_FADE_MS)),
+            transition: {
+                let place = |key| {
+                    setting(key)
+                        .and_then(|text: String| text.parse::<usize>().ok())
+                        .unwrap_or(0)
+                };
+                let built_in = Transition::default();
+                Transition {
+                    kind: TransitionKind::ALL
+                        .get(place(TRANSITION_SETTING))
+                        .copied()
+                        .unwrap_or(built_in.kind),
+                    duration_ms: setting(TRANSITION_TIME_SETTING)
+                        .and_then(|text| text.parse::<u32>().ok())
+                        .map_or(built_in.duration_ms, |time| time.min(MAX_FADE_MS)),
+                    direction: Direction::ALL
+                        .get(place(DIRECTION_SETTING))
+                        .copied()
+                        .unwrap_or(built_in.direction),
+                }
+            },
             title_slide: setting(TITLE_SLIDE_SETTING).is_none_or(|text| text != "false"),
             powerpoint_engine: match setting(POWERPOINT_ENGINE_SETTING).as_deref() {
                 Some("libreoffice") => import_pptx::Engine::LibreOffice,
@@ -85,11 +108,14 @@ impl Controller {
         self.show_deck_defaults();
     }
 
-    /// Settings → Deck: seconds were typed into the default fade time.
-    /// Anything that isn't a number puts the field back.
-    pub fn set_default_deck_fade(&mut self, text: &str) {
-        if let Some(fade_ms) = parse_seconds(text) {
-            self.save_setting(FADE_SETTING, &fade_ms.to_string());
+    /// Settings → Deck: the default transition was changed.
+    pub fn set_default_deck_transition(&mut self, change: TransitionChange) {
+        let mut transition = self.deck_defaults().transition;
+        if change.apply(&mut transition) {
+            let shown = ShownTransition::of(&transition);
+            self.save_setting(TRANSITION_SETTING, &shown.kind.to_string());
+            self.save_setting(DIRECTION_SETTING, &shown.direction.to_string());
+            self.save_setting(TRANSITION_TIME_SETTING, &transition.duration_ms.to_string());
         }
         self.show_deck_defaults();
     }
@@ -144,7 +170,10 @@ impl Controller {
         let defaults = self.deck_defaults();
         let deck_settings = ui.global::<ui::DeckSettings>();
         deck_settings.set_size_index(preset_index(defaults.slide_size));
-        deck_settings.set_fade(format_seconds(defaults.fade_ms).into());
+        let shown = ShownTransition::of(&defaults.transition);
+        deck_settings.set_transition(shown.kind);
+        deck_settings.set_time(shown.time.into());
+        deck_settings.set_direction(shown.direction);
         deck_settings.set_title_slide(defaults.title_slide);
     }
 
@@ -243,7 +272,7 @@ pub(crate) fn preset_index(size: SlideSize) -> i32 {
         .map_or(-1, |index| index as i32)
 }
 
-/// A fade time typed in seconds ("1.5", "1,5", "1.5 s") as whole
+/// A time typed in seconds ("1.5", "1,5", "1.5 s") as whole
 /// milliseconds, rounded to tenths of a second and kept between 0 and the
 /// maximum. `None` if it isn't a number.
 pub(crate) fn parse_seconds(text: &str) -> Option<u32> {

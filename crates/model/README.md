@@ -5,7 +5,7 @@ The plain data that everything else is built on: slides and what is on them, pre
 | File | What it does |
 |---|---|
 | [`src/lib.rs`](src/lib.rs) | The start of the crate: its rules, and what other crates can use. |
-| [`src/defaults.rs`](src/defaults.rs) | What a new slide starts with: the font, the fade and the margins. |
+| [`src/defaults.rs`](src/defaults.rs) | What a new slide starts with: the font, the fade time and the margins. |
 | [`src/frame.rs`](src/frame.rs) | The size of a slide, and the place, size and rotation of things on it. |
 | [`src/color.rs`](src/color.rs) | Colors, and writing them as hex codes. |
 | [`src/gradient.rs`](src/gradient.rs) | What turns a color into a gradient: its second color and its angle. |
@@ -32,6 +32,7 @@ The plain data that everything else is built on: slides and what is on them, pre
 | [`src/elements/live_input.rs`](src/elements/live_input.rs) | A camera, display or sound input on a slide. |
 | [`src/elements/crop.rs`](src/elements/crop.rs) | Cutting off the edges of a picture or video. |
 | [`src/elements/media.rs`](src/elements/media.rs) | Lists the pictures, videos and sounds that slides use. |
+| [`src/transitions.rs`](src/transitions.rs) | How a deck's slides give way to one another: None, Fade, Card, Wipe, Block or Push, its time and its direction. |
 | [`src/timers.rs`](src/timers.rs) | A timer in the Show tab's quick menu: its name, and the length or time of day it counts down to. |
 | [`src/macros/macro_definition.rs`](src/macros/macro_definition.rs) | A macro: its name, symbol, hotkey and blocks. |
 | [`src/macros/blocks.rs`](src/macros/blocks.rs) | The blocks a macro is built from, such as actions, conditions and timers. |

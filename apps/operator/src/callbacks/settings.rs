@@ -1,6 +1,7 @@
 //! The sections of Settings → Configuration, and the remembered sizes.
 
 use super::place;
+use crate::controller::settings::transitions::TransitionChange;
 use crate::controller::with_controller;
 use crate::ui::{self, AppWindow};
 use slint::ComponentHandle;
@@ -11,7 +12,15 @@ pub(super) fn connect(ui: &AppWindow) {
     deck_settings
         .on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));
     deck_settings.on_set_size(|preset| with_controller(|c| c.set_default_deck_size(place(preset))));
-    deck_settings.on_set_fade(|text| with_controller(|c| c.set_default_deck_fade(&text)));
+    deck_settings.on_set_transition(|index| {
+        with_controller(|c| c.set_default_deck_transition(TransitionChange::Kind(index)))
+    });
+    deck_settings.on_set_time(|text| {
+        with_controller(|c| c.set_default_deck_transition(TransitionChange::Time(text.into())))
+    });
+    deck_settings.on_set_direction(|index| {
+        with_controller(|c| c.set_default_deck_transition(TransitionChange::Direction(index)))
+    });
     deck_settings.on_set_title_slide(|on| with_controller(|c| c.set_default_title_slide(on)));
 
     let image_settings = ui.global::<ui::ImageSettings>();

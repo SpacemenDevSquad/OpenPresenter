@@ -173,8 +173,12 @@ export global Editor {
     callback step-import-lines(int);
     // The edited deck (the Deck tab).
     in property <string> deck-title;
-    // Its fade time in seconds, as text.
-    in-out property <string> deck-fade: "0.5";
+    // Its transition (ADR-0005): the kind (0 None, 1 Fade, 2 Card,
+    // 3 Wipe, 4 Block, 5 Push), the time in seconds as text, and the
+    // direction (0 Left, 1 Right, 2 Up, 3 Down).
+    in-out property <int> deck-transition: 0;
+    in-out property <string> deck-transition-time: "0.5";
+    in-out property <int> deck-direction: 0;
     // Its song details (ADR-0007); the CCLI number as text ("" for none).
     in-out property <string> deck-author;
     in-out property <string> deck-copyright;
@@ -349,7 +353,7 @@ export global Editor {
     callback set-stroke-style(int);
     callback set-corner-radius-text(string);
     callback step-corner-radius(int);
-    callback step-deck-fade(int);
+    callback step-deck-transition-time(int);
     callback set-slide-size(int);
     callback set-all-caps(bool);
     // The slide label field: its text (applied on Enter or when left), and
@@ -357,8 +361,11 @@ export global Editor {
     callback set-slide-label(string);
     callback set-slide-label-color(color);
     callback set-slide-label-hex(string);
-    // Seconds typed into the Deck tab's fade time.
-    callback set-deck-fade(string);
+    // The Deck tab's transition: a kind or direction chosen, or seconds
+    // typed into its time.
+    callback set-deck-transition(int);
+    callback set-deck-transition-time(string);
+    callback set-deck-direction(int);
     // A song detail was typed: 0 author, 1 copyright, 2 CCLI number.
     callback set-deck-info(int, string);
 }

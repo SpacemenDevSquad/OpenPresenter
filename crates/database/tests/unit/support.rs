@@ -13,7 +13,7 @@ pub(crate) fn deck(title: &str, category: Option<&str>, lyrics: &[&str]) -> Libr
             .iter()
             .map(|text| Slide::from_text(*text, SlideSize::default()))
             .collect(),
-        fade_ms: None,
+        transition: model::Transition::default(),
         info: DeckInfo::default(),
     }
 }

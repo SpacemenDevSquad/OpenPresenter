@@ -68,6 +68,7 @@ impl Database {
             _ => None,
         };
         let slides = serde_json::to_string(&deck.slides)?;
+        let transition = serde_json::to_string(&deck.transition)?;
         let lyrics = lyrics_of(&deck.slides);
         let now = unix_time();
 
@@ -79,7 +80,7 @@ impl Database {
                     self.connection.execute(
                         "UPDATE decks SET title = ?1, category_id = ?2, slides = ?3,
                                 lyrics = ?4, modified = ?5, slide_width = ?6,
-                                slide_height = ?7, fade_ms = ?8, author = ?9,
+                                slide_height = ?7, transition = ?8, author = ?9,
                                 copyright = ?10, ccli_number = ?11
                          WHERE id = ?12",
                         params![
@@ -90,7 +91,7 @@ impl Database {
                             now,
                             deck.slide_size.width,
                             deck.slide_size.height,
-                            deck.fade_ms,
+                            transition,
                             deck.info.author,
                             deck.info.copyright,
                             deck.info.ccli_number,
@@ -105,7 +106,7 @@ impl Database {
         }
         self.connection.execute(
             "INSERT INTO decks(title, title_key, category_id, slides, lyrics, modified,
-                               slide_width, slide_height, fade_ms, author, copyright,
+                               slide_width, slide_height, transition, author, copyright,
                                ccli_number)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
@@ -117,7 +118,7 @@ impl Database {
                 now,
                 deck.slide_size.width,
                 deck.slide_size.height,
-                deck.fade_ms,
+                transition,
                 deck.info.author,
                 deck.info.copyright,
                 deck.info.ccli_number
@@ -145,7 +146,7 @@ impl Database {
             .connection
             .query_row(
                 "SELECT decks.title, categories.name, decks.slides,
-                        decks.slide_width, decks.slide_height, decks.fade_ms,
+                        decks.slide_width, decks.slide_height, decks.transition,
                         decks.author, decks.copyright, decks.ccli_number
                  FROM decks LEFT JOIN categories ON categories.id = decks.category_id
                  WHERE decks.id = ?1",
@@ -159,7 +160,7 @@ impl Database {
                             width: row.get(3)?,
                             height: row.get(4)?,
                         },
-                        row.get::<_, Option<u32>>(5)?,
+                        row.get::<_, String>(5)?,
                         DeckInfo {
                             author: row.get(6)?,
                             copyright: row.get(7)?,
@@ -169,7 +170,7 @@ impl Database {
                 },
             )
             .optional()?;
-        let Some((title, category, slides, slide_size, fade_ms, info)) = row else {
+        let Some((title, category, slides, slide_size, transition, info)) = row else {
             return Ok(None);
         };
         Ok(Some(LibraryDeck {
@@ -177,18 +178,18 @@ impl Database {
             category,
             slide_size,
             slides: serde_json::from_str::<Vec<Slide>>(&slides)?,
-            fade_ms,
+            transition: serde_json::from_str(&transition)?,
             info,
         }))
     }
 
-    /// Saves an edited deck's slides, slide size, fade time and song details
+    /// Saves an edited deck's slides, slide size, transition and song details
     /// (the slide editor saves library decks directly, ADR-0006). Its title
     /// and category aren't changed.
     pub fn save_deck(&self, id: DeckId, deck: &LibraryDeck) -> Result<(), DbError> {
         self.connection.execute(
             "UPDATE decks SET slides = ?1, lyrics = ?2, slide_width = ?3, slide_height = ?4,
-                              fade_ms = ?5, modified = ?6, author = ?7, copyright = ?8,
+                              transition = ?5, modified = ?6, author = ?7, copyright = ?8,
                               ccli_number = ?9
              WHERE id = ?10",
             params![
@@ -196,7 +197,7 @@ impl Database {
                 lyrics_of(&deck.slides),
                 deck.slide_size.width,
                 deck.slide_size.height,
-                deck.fade_ms,
+                serde_json::to_string(&deck.transition)?,
                 unix_time(),
                 deck.info.author,
                 deck.info.copyright,

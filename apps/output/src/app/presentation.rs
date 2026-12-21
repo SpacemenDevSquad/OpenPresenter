@@ -6,8 +6,7 @@ use protocol::Event;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// Crossfade length when nothing else says (fading to black, or a deck
-/// without its own fade time).
+/// How long a fade to black (or back from it) takes.
 pub(crate) const FADE: Duration = Duration::from_millis(model::DEFAULT_FADE_MS as u64);
 
 /// The screen added displays go on (ADR-0003). Named screens with their own
@@ -126,9 +125,9 @@ impl Running {
             .slides_with_decks()
             .map(|(_, deck)| deck.slide_size)
             .collect();
-        self.fades = presentation
+        self.transitions = presentation
             .slides_with_decks()
-            .map(|(_, deck)| Duration::from_millis(u64::from(deck.fade())))
+            .map(|(_, deck)| deck.transition)
             .collect();
         self.presentation_version += 1;
         // Images of the old presentation are useless now.

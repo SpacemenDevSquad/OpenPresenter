@@ -5,7 +5,7 @@
 //! Everything here runs on the window thread, which never draws text and
 //! never waits on a socket: slides are drawn ahead of time by `prerender`
 //! (once per output size), and clients are served by `server` threads. This
-//! thread uploads finished images, starts crossfades and answers commands.
+//! thread uploads finished images, starts transitions and answers commands.
 //! Frames are drawn only while a crossfade runs (render on demand).
 //!
 //! - **Single source of truth:** the live state lives here. Commands from
@@ -111,7 +111,7 @@ impl App {
             presentation: Presentation::default(),
             slides: Arc::from(Vec::new()),
             slide_sizes: Vec::new(),
-            fades: Vec::new(),
+            transitions: Vec::new(),
             props: crate::slides::props::Props::default(),
             prop_images: HashMap::new(),
             pending_props: HashSet::new(),

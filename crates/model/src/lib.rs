@@ -41,6 +41,7 @@ mod slides;
 mod stored_media;
 mod text;
 mod timers;
+mod transitions;
 
 pub use color::Color;
 pub use defaults::{DEFAULT_FADE_MS, DEFAULT_FONT_FAMILY, MAX_FADE_MS};
@@ -72,6 +73,7 @@ pub use text::families::font_families_used;
 pub use text::style::{TextAlignment, TextSpan, TextStyle, VerticalAlignment};
 pub use text::text_box::{TextBox, TextSource};
 pub use timers::{Timer, TimerCount};
+pub use transitions::{Direction, Transition, TransitionKind};
 
 #[cfg(test)]
 #[path = "../tests/unit/support.rs"]

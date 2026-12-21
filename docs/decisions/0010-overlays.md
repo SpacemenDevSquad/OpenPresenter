@@ -18,7 +18,7 @@ The **Overlays tab** makes three kinds of **design**. Each is one slide with a n
 
 - A screen's elements are drawn over the live slide. **Hide slide content** leaves out the chosen kinds (text, shapes, images, videos).
 - A screen's text box can show the **current, previous or next slide's text**, skipping disabled slides.
-- A screen can have its own fade time.
+- A screen can have its own fade time. It replaces the deck transition's time; the kind and direction stay the deck's.
 - Its elements can have a **class** name, which macros use to change their text or hide them.
 
 Screens reach the output engine through the protocol (`SetScreens`). Images are cached per slide, size and screen, so displays that look the same share one, and Default costs nothing extra.

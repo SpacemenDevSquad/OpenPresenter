@@ -37,6 +37,9 @@ pub struct OutputSurface {
     pub(crate) to_view: wgpu::TextureView,
     /// True while `from_view` may differ from `to_view`.
     pub(crate) blending: bool,
+    /// How the two images give way (the shader's kind and direction
+    /// numbers, ADR-0002): a fade until [`OutputSurface::set_style`].
+    pub(crate) style: [f32; 2],
     /// Indexed by [`Corner`].
     pub(crate) badges: [Badge; 2],
     /// Props over the picture (ADR-0014), bottom to top: which (prop and
@@ -74,12 +77,21 @@ impl OutputSurface {
         true
     }
 
-    /// Chooses the two images to blend between.
+    /// Chooses the two images to blend between, with a fade (see
+    /// [`OutputSurface::set_style`]).
     pub fn set_images(&mut self, gpu: &Gpu, from: wgpu::TextureView, to: wgpu::TextureView) {
         self.bind_group = gpu.crossfade_bind_group(&self.crossfade_params, &from, &to);
         self.from_view = from;
         self.to_view = to;
         self.blending = true;
+        self.style = [0.0, 0.0];
+    }
+
+    /// How the images chosen give way: the shader's kind (0 fade, 1 card,
+    /// 2 wipe, 3 block, 4 push) and direction (0 left, 1 right, 2 up,
+    /// 3 down) numbers.
+    pub fn set_style(&mut self, kind: u8, direction: u8) {
+        self.style = [f32::from(kind), f32::from(direction)];
     }
 
     /// After a fade: blend the new image with itself, so the old one can be
@@ -133,7 +145,7 @@ impl OutputSurface {
         }
     }
 
-    /// Draws one frame: the crossfade at `amount` (0 = from, 1 = to), plus
+    /// Draws one frame: the transition at `amount` (0 = from, 1 = to), plus
     /// the overlay if set, then presents it.
     pub fn draw(&mut self, gpu: &Gpu, amount: f32) -> FrameOutcome {
         let acquire_started = Instant::now();
@@ -172,10 +184,12 @@ impl OutputSurface {
     }
 
     pub(crate) fn write_crossfade_amount(&self, gpu: &Gpu, amount: f32) {
+        let (width, height) = self.size();
+        let aspect = width as f32 / height.max(1) as f32;
         gpu.queue.write_buffer(
             &self.crossfade_params,
             0,
-            bytemuck::bytes_of(&[amount.clamp(0.0, 1.0), 0.0, 0.0, 0.0]),
+            bytemuck::bytes_of(&[amount.clamp(0.0, 1.0), self.style[0], self.style[1], aspect]),
         );
     }
 
