@@ -22,6 +22,14 @@
 - **The computer's own fonts** are scanned only when a slide first names one, on the drawing thread. Startup never scans fonts.
 - A missing font shows in Noto Sans, and the editor says so.
 
+**Fonts inside files.** So that a playlist looks the same on another computer, saving it carries the fonts its slides use that don't ship with OpenPresenter: every face of each family, in a fonts section of the file (0004). `.opp`, `.opd`, `.oplib` and `.opb` all carry them.
+
+- A font whose maker forbids sharing it (the OS/2 `fsType` says *restricted*, or bitmap-only) is left out, and so are fonts that came with macOS (`/System/Library/`): their licenses allow use only on that Mac. Saving still succeeds; a note names the fonts left out, once per run. Other computers show Noto Sans for them.
+- Opening a file puts each carried font this computer lacks in the library's **fonts folder** (`media/fonts`, beside `media/images`). Fonts it has already (bundled, installed or in the folder) are skipped. Both programs read the folder like the computer's own fonts: when a slide names a family they haven't found, they load the folder's new files first. The editor hands the folder's files to Slint with the bundled ones.
+- Fonts are never cleaned up on their own. **Settings → Fonts** opens the folder or purges it: a purge keeps the fonts that a library deck, prop, theme or screen uses, or the open playlist (with its undo history and clipboard), and runs on a background thread.
+- Which fonts are where comes from one shared list of every font (bundled, system and folder), made the first time a file is saved or opened with a font that isn't bundled, or when the Edit tab opens. Making it takes 12 to 37 ms on an M1 Pro; after that, a question takes under 0.2 ms.
+- Backups don't name fonts one by one, so restoring an older backup keeps the folder as it is. Moving the library copies the whole media folder, fonts included.
+
 ## Why not
 
 - **Vello:** GPU-heavy; wrong for weak integrated graphics.
@@ -36,3 +44,4 @@
 - Each prepared slide holds about 8 MB of GPU memory at 1080p and 42 MB at 4K.
 - All output windows draw from one thread, so fades run at the slowest display's rate. Drawing each on its own thread is listed in `features.md`.
 - `unstable-fontique-012` may change in a minor Slint release.
+- Slint can't forget a font, so a purged font stays in the editor's font list until OpenPresenter restarts.

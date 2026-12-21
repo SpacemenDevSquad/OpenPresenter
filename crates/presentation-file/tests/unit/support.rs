@@ -200,7 +200,31 @@ pub(crate) fn sample_image() -> StoredImage {
     }
 }
 
-/// The library stored in `tests/fixtures/library-v1.oplib`.
+/// What the fixtures carry: the sample picture, and a font.
+pub(crate) fn fixture_attachments() -> crate::Attachments {
+    crate::Attachments {
+        fonts: vec![sample_font()],
+        ..with_images(vec![sample_image()])
+    }
+}
+
+/// A font file to carry; its bytes aren't read as a font here.
+pub(crate) fn sample_font() -> crate::PackedFont {
+    crate::PackedFont {
+        name: "Made Up Sans.ttf".into(),
+        bytes: b"stands in for a font file".to_vec(),
+    }
+}
+
+/// Attachments with these pictures only.
+pub(crate) fn with_images(images: Vec<StoredImage>) -> crate::Attachments {
+    crate::Attachments {
+        images,
+        ..crate::Attachments::default()
+    }
+}
+
+/// The library stored in `tests/fixtures/library-v3.oplib`.
 pub(crate) fn sample_library() -> Library {
     Library {
         categories: vec!["Hymns".into(), "Empty".into()],

@@ -37,6 +37,11 @@ pub(crate) fn run(
     crate::window::title_bar::make_room(&ui);
     // Before anything is drawn (ADR-0002).
     crate::window::fonts::register_window_font();
+    // Fonts that came inside files (ADR-0002); read only when a slide
+    // needs a font that isn't bundled.
+    if let Ok(folder) = database::fonts_folder() {
+        slide_render::set_added_fonts_folder(folder);
+    }
     // Files opened from the system (ADR-0019): from Finder (macOS), from
     // later copies, and the ones this copy was started with. They wait
     // until the controller exists.

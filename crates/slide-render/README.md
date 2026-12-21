@@ -9,7 +9,12 @@ Draws a slide as an image. Each slide is drawn once, and the image is then shown
 | [`src/element_alone.rs`](src/element_alone.rs) | Draws one element on its own, and turns it. |
 | [`src/moving_layers.rs`](src/moving_layers.rs) | Splits a slide with videos into the images below, between and above them. |
 | [`src/placement.rs`](src/placement.rs) | Fits the slide into the image, with black bars if the shapes differ. |
-| [`src/fonts.rs`](src/fonts.rs) | The fonts that come with OpenPresenter, and where they are. |
+| [`src/fonts.rs`](src/fonts.rs) | The fonts that come with OpenPresenter, and where they and the library's fonts folder are. |
+| [`src/added_fonts.rs`](src/added_fonts.rs) | Loads the library's fonts folder (fonts that came inside files), and new files put in it later. |
+| [`src/carried_fonts/index.rs`](src/carried_fonts/index.rs) | One shared list of every font on the computer, to tell which fonts a file needs to carry or install. |
+| [`src/carried_fonts/carry.rs`](src/carried_fonts/carry.rs) | The font files to put inside a saved file, and the families left out. |
+| [`src/carried_fonts/permission.rs`](src/carried_fonts/permission.rs) | Whether a font's maker allows sharing it (OS/2 `fsType`). |
+| [`src/carried_fonts/system.rs`](src/carried_fonts/system.rs) | Whether a font came with the operating system, whose license keeps it there. |
 | [`src/images.rs`](src/images.rs) | Decodes the pictures on slides, keeps the last ones, and draws them. |
 | [`src/text/layout.rs`](src/text/layout.rs) | Lays text out in its box: font, lines, alignment and spacing. |
 | [`src/text/autosize.rs`](src/text/autosize.rs) | Finds the largest size at which text fits its box. |

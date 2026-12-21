@@ -193,7 +193,9 @@ Pictures, videos and sounds: storing them, converting videos, and the Playback w
 |---|---|
 | [`src/controller/media/images.rs`](src/controller/media/images.rs) | Stores pictures in the library, and lists the ones the operator has open. |
 | [`src/controller/media/image_settings.rs`](src/controller/media/image_settings.rs) | Settings → Images: the pictures' folder's size, opening it, and purging unused pictures. |
-| [`src/controller/media/folders.rs`](src/controller/media/folders.rs) | What the Images and Video settings share: a folder's size, opening it, and asking before a purge. |
+| [`src/controller/media/fonts.rs`](src/controller/media/fonts.rs) | Fonts carried in files: which to carry when saving, the note about fonts left out, and putting carried fonts this computer lacks in the fonts folder. |
+| [`src/controller/media/font_settings.rs`](src/controller/media/font_settings.rs) | Settings → Fonts: the fonts folder's size, opening it, and purging unused fonts on a background thread. |
+| [`src/controller/media/folders.rs`](src/controller/media/folders.rs) | What the Images, Video and Fonts settings share: a folder's size, opening it, and asking before a purge. |
 | [`src/controller/media/sounds.rs`](src/controller/media/sounds.rs) | Stores sounds, and removes those no longer used. |
 | [`src/controller/media/audio.rs`](src/controller/media/audio.rs) | Settings → Audio: the devices for output and for monitoring. |
 | [`src/controller/media/videos/mod.rs`](src/controller/media/videos/mod.rs) | The start of the videos: what happens to one that is added. |
@@ -507,6 +509,7 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/commands.slint`](ui/settings/commands.slint) | The commands and their keys, for every screen. |
 | [`ui/settings/audio.slint`](ui/settings/audio.slint) | Sound devices. |
 | [`ui/settings/images.slint`](ui/settings/images.slint) | Settings → Images: the pictures' folder. |
+| [`ui/settings/fonts.slint`](ui/settings/fonts.slint) | Settings → Fonts: the folder of fonts that came inside files. |
 | [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos, and the video folder. |
 | [`ui/settings/deck.slint`](ui/settings/deck.slint) | What new presentations start with. |
 | [`ui/settings/library.slint`](ui/settings/library.slint) | Categories, and moving a library. |

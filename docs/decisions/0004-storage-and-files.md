@@ -47,13 +47,13 @@ Off until turned on in Settings → Library; **Back Up Now** makes one at any ti
 All four share one container (`crates/presentation-file`): 8 bytes naming the type, a format version, a section table, then the sections.
 
 - The data is `postcard`, compressed with Brotli. Pictures, sounds and videos are sections of their own, stored as they are, because they are compressed already (Brotli gains 1–2% on video).
-- Pictures and sounds are inside every file. Videos are only in `.oplib` and `.opb`: a playlist is saved often, and copying gigabytes each time would be too slow.
+- Pictures, sounds and fonts (0002) are inside every file. Videos are only in `.oplib` and `.opb`: a playlist is saved often, and copying gigabytes each time would be too slow.
 - Videos are copied in and out a piece at a time, on a background thread.
 - Every file is written under a temporary name, then renamed, so a crash never leaves half a file.
 
 ### Versions
 
-For 1.0 the database is at **version 1**, and the files and the protocol at **version 2**. Nothing from the pre-releases is converted. A pre-release database is renamed aside at startup and the library starts empty, and so is one at version 1 whose tables differ from the ones this build makes (version 1 still changes in place before 1.0; checking takes about 2 ms), and files at version 1 are refused with a message. (Gradients, lines and text effects came after version 1. The files needed a new version for them; the database didn't, because JSON lets new fields default.) **From 1.0 on, everything a released version saved must keep opening**: a new format or schema comes with code that reads or upgrades the older ones, and its fixtures are added beside the old ones, never in place of them.
+For 1.0 the database is at **version 1**, and the files at **version 3** and the protocol at **version 2**. Nothing from the pre-releases is converted. A pre-release database is renamed aside at startup and the library starts empty, and so is one at version 1 whose tables differ from the ones this build makes (version 1 still changes in place before 1.0; checking takes about 2 ms), and files at earlier versions are refused with a message. (Gradients, lines and text effects came after version 1, and fonts inside files after version 2. The files needed a new version for them; the database didn't, because JSON lets new fields default.) **From 1.0 on, everything a released version saved must keep opening**: a new format or schema comes with code that reads or upgrades the older ones, and its fixtures are added beside the old ones, never in place of them.
 
 ### Autosave and recent files
 

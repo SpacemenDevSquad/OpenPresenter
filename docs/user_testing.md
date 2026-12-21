@@ -187,6 +187,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Audio Output device and volume; Audio Monitoring in Playback window | | | |
 | Crop a picture and a video, by number and by dragging | | | |
 | Settings → Video: folder size, open; Purge Videos… keeps videos the library and the open playlist use | | | |
+| A playlist using a font installed on this computer (not bundled, not from macOS): save it, open it on a computer without the font; the slides look the same and the font is in Settings → Fonts → Open Fonts Folder, and in the editor's font list | | | |
+| Settings → Fonts (below Video): folder size, Open Fonts Folder; Purge Fonts… keeps fonts the library and the open playlist use | | | |
 | Settings → Images (above Video): folder size, Open Images Folder; Purge Images… keeps pictures the library and the open playlist use; a playlist closed and opened again still shows its pictures | | | |
 
 ## Live Input

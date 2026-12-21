@@ -1,4 +1,5 @@
 pub(crate) mod effects;
+pub(crate) mod families;
 pub(crate) mod import_lines;
 pub(crate) mod spans;
 pub(crate) mod style;

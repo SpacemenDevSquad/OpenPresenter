@@ -2,12 +2,11 @@
 
 use crate::container::compression::compress;
 use crate::container::format::{
-    ENCODING_BROTLI, ENCODING_STORED, FORMAT_VERSION, HEADER_SIZE, KIND_DATA, KIND_IMAGES,
-    KIND_SOUNDS, KIND_VIDEOS, SECTION_ENTRY_SIZE,
+    ENCODING_BROTLI, ENCODING_STORED, FORMAT_VERSION, HEADER_SIZE, KIND_DATA, KIND_FONTS,
+    KIND_IMAGES, KIND_SOUNDS, KIND_VIDEOS, SECTION_ENTRY_SIZE,
 };
 use crate::error::FileError;
-use crate::packed::{PackedSound, PackedVideo};
-use model::StoredImage;
+use crate::packed::{Attachments, PackedVideo};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -15,14 +14,18 @@ use std::path::{Path, PathBuf};
 type Section = (u16, u16, Vec<u8>);
 
 /// The sections every container has: the data (postcard, then Brotli), the
-/// pictures if any (stored: WebP and GIF are compressed already,
+/// pictures, sounds and fonts if any (stored: they are compressed already,
 /// ADR-0009), and the list of videos if any (ADR-0004).
 pub(crate) fn memory_sections<T: Serialize>(
     value: &T,
-    images: &[StoredImage],
-    sounds: &[PackedSound],
+    attachments: &Attachments,
     videos: &[PackedVideo],
 ) -> Result<Vec<Section>, FileError> {
+    let Attachments {
+        images,
+        sounds,
+        fonts,
+    } = attachments;
     let encode_error = |error: &dyn std::fmt::Display| FileError::Encode(error.to_string());
     let data = postcard::to_stdvec(value).map_err(|error| encode_error(&error))?;
     let mut sections = vec![(
@@ -37,6 +40,10 @@ pub(crate) fn memory_sections<T: Serialize>(
     if !sounds.is_empty() {
         let sounds = postcard::to_stdvec(sounds).map_err(|error| encode_error(&error))?;
         sections.push((KIND_SOUNDS, ENCODING_STORED, sounds));
+    }
+    if !fonts.is_empty() {
+        let fonts = postcard::to_stdvec(fonts).map_err(|error| encode_error(&error))?;
+        sections.push((KIND_FONTS, ENCODING_STORED, fonts));
     }
     if !videos.is_empty() {
         let videos = postcard::to_stdvec(videos).map_err(|error| encode_error(&error))?;
@@ -66,14 +73,13 @@ pub(crate) fn container_header(magic: &[u8; 8], entries: &[(u16, u16, u64)]) -> 
 }
 
 /// Writes the container from ADR-0004 into memory: header, data section,
-/// pictures.
+/// pictures, sounds and fonts.
 pub(crate) fn encode_container<T: Serialize>(
     magic: &[u8; 8],
     value: &T,
-    images: &[StoredImage],
-    sounds: &[PackedSound],
+    attachments: &Attachments,
 ) -> Result<Vec<u8>, FileError> {
-    let sections = memory_sections(value, images, sounds, &[])?;
+    let sections = memory_sections(value, attachments, &[])?;
     let entries: Vec<(u16, u16, u64)> = sections
         .iter()
         .map(|(kind, encoding, bytes)| (*kind, *encoding, bytes.len() as u64))

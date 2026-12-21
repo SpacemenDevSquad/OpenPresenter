@@ -1,12 +1,13 @@
 use crate::container::format::{ENCODING_BROTLI, FORMAT_VERSION, KIND_DATA};
 use crate::container::reading::{read_u16, read_u64};
 use crate::error::FileError;
+use crate::packed::Attachments;
 use crate::presentations::{decode, encode};
 use crate::test_support::sample;
 
 #[test]
 fn header_matches_adr_0006() {
-    let bytes = encode(&sample(), &[], &[]).expect("encodes");
+    let bytes = encode(&sample(), &Attachments::default()).expect("encodes");
     assert_eq!(&bytes[..8], b"OPENPRES");
     assert_eq!(read_u16(&bytes, 8), FORMAT_VERSION, "format version");
     assert_eq!(read_u16(&bytes, 10), 1, "one section");
@@ -27,7 +28,7 @@ fn rejects_other_files() {
 
 #[test]
 fn rejects_newer_versions() {
-    let mut bytes = encode(&sample(), &[], &[]).expect("encodes");
+    let mut bytes = encode(&sample(), &Attachments::default()).expect("encodes");
     let newer = FORMAT_VERSION + 1;
     bytes[8..10].copy_from_slice(&newer.to_le_bytes());
     assert!(matches!(
@@ -38,7 +39,7 @@ fn rejects_newer_versions() {
 
 #[test]
 fn refuses_files_from_before_this_format() {
-    let mut bytes = encode(&sample(), &[], &[]).expect("encodes");
+    let mut bytes = encode(&sample(), &Attachments::default()).expect("encodes");
     bytes[8..10].copy_from_slice(&1u16.to_le_bytes());
     assert!(matches!(
         decode(&bytes),
@@ -48,14 +49,14 @@ fn refuses_files_from_before_this_format() {
 
 #[test]
 fn version_0_is_damaged() {
-    let mut bytes = encode(&sample(), &[], &[]).expect("encodes");
+    let mut bytes = encode(&sample(), &Attachments::default()).expect("encodes");
     bytes[8..10].copy_from_slice(&0u16.to_le_bytes());
     assert!(matches!(decode(&bytes), Err(FileError::Damaged(_))));
 }
 
 #[test]
 fn rejects_damaged_files() {
-    let good = encode(&sample(), &[], &[]).expect("encodes");
+    let good = encode(&sample(), &Attachments::default()).expect("encodes");
 
     let truncated = &good[..good.len() - 10];
     assert!(matches!(decode(truncated), Err(FileError::Damaged(_))));

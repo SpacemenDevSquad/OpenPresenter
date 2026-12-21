@@ -1,5 +1,6 @@
 use crate::error::FileError;
 use crate::libraries::{load_bundle, load_library, save_bundle, save_library};
+use crate::packed::Attachments;
 use crate::packed::PackedVideo;
 use crate::test_support::{sample, sample_library};
 use model::StoredMedia;
@@ -28,7 +29,13 @@ fn a_library_carries_its_videos() {
     };
     let path = folder.join("Library.oplib");
     let library = sample_library();
-    save_library(&path, &library, &[], &[], &[(packed.clone(), source)]).expect("saves");
+    save_library(
+        &path,
+        &library,
+        &Attachments::default(),
+        &[(packed.clone(), source)],
+    )
+    .expect("saves");
     assert!(!folder.join("Library.oplib.saving").exists());
 
     let opened = load_library(&path).expect("opens");
@@ -45,8 +52,7 @@ fn a_library_carries_its_videos() {
     save_bundle(
         &bundle,
         &presentation,
-        &[],
-        &[],
+        &Attachments::default(),
         &[(opened.videos[0].clone(), copy.clone())],
     )
     .expect("saves");

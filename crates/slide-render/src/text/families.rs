@@ -1,6 +1,6 @@
 //! The fonts there are, and the weights they have.
 
-use crate::fonts;
+use crate::added_fonts;
 use crate::fonts::{BUNDLED_FAMILIES, DEFAULT_FAMILY};
 use crate::renderer::SlideRenderer;
 use cosmic_text::{FontSystem, fontdb};
@@ -18,6 +18,15 @@ impl SlideRenderer {
     pub(crate) fn resolve_family(&mut self, family: &str) -> String {
         if let Some(found) = find_family(self.font_system.db(), family) {
             return found;
+        }
+        // Fonts that came inside files since the last look (ADR-0002).
+        let added = self.added_fonts.new_files();
+        if !added.is_empty() {
+            // `db_mut` also forgets cosmic-text's cached font matches.
+            added_fonts::load_files(self.font_system.db_mut(), &added);
+            if let Some(found) = find_family(self.font_system.db(), family) {
+                return found;
+            }
         }
         if !self.system_fonts_loaded {
             self.system_fonts_loaded = true;
@@ -49,13 +58,13 @@ pub struct FontFamily {
 }
 
 /// Every font family: the bundled ones first (in [`BUNDLED_FAMILIES`]
-/// order), then the ones installed on this computer, sorted. Scans the
+/// order), then the ones installed on this computer or in the library's
+/// fonts folder, sorted. Scans the
 /// system fonts and reads each family's weights, which takes a moment:
 /// call it off the UI thread.
 pub fn font_families() -> Vec<FontFamily> {
-    let mut database = fontdb::Database::new();
-    fonts::load_bundled(&mut database);
-    database.load_system_fonts();
+    // The shared list, which saving and opening files use too (ADR-0002).
+    let database = crate::carried_fonts::index::with_index(fontdb::Database::clone);
     let faces: Vec<(String, fontdb::ID, fontdb::Weight)> = database
         .faces()
         .filter_map(|face| {

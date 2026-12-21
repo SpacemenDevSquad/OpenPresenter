@@ -6,11 +6,15 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ## [Unreleased]
 
+### Added
+
+- **Fonts travel with your files:** playlists, decks, libraries and bundles carry the fonts they use, so they look the same on another computer. Fonts whose makers don't allow sharing are left out, with a note. **Settings → Fonts** opens or purges the folder they are kept in.
+
 ### Changed
 
 - OpenPresenter's file icons are filled with its blue-to-violet gradient.
 - Pictures are kept in an Images folder until purged in **Settings → Images**, instead of going once nothing used them. Purging pictures or videos keeps the ones the library or the open playlist uses.
-- Libraries from earlier builds are set aside, as their pictures were inside the database.
+- Libraries from earlier builds are set aside, as their pictures were inside the database. Files saved by earlier builds no longer open.
 
 ### Fixed
 

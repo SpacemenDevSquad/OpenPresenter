@@ -66,6 +66,9 @@ pub struct Controller {
     slide_models: Vec<Rc<VecModel<SlideData>>>,
     /// The display on trial and when this window first saw it (ADR-0003).
     trial: Option<(String, std::time::Instant)>,
+    /// Fonts already said to be left out of saved files (ADR-0002), so
+    /// each is said once per run.
+    fonts_left_out: std::collections::HashSet<String>,
     /// Updates the trial countdown while a display is on trial.
     trial_timer: slint::Timer,
     /// Updates found, ignored, downloading or ready this session (ADR-0018).
@@ -194,6 +197,7 @@ impl Controller {
             file_to_open: None,
             slide_models: Vec::new(),
             trial: None,
+            fonts_left_out: std::collections::HashSet::new(),
             trial_timer: slint::Timer::default(),
             update_state: crate::controller::settings::updates::state::UpdateState::default(),
             shown_items: Vec::new(),

@@ -8,7 +8,7 @@ Reads and writes OpenPresenter's own files: playlists (`.opp`), single presentat
 | [`src/presentations.rs`](src/presentations.rs) | Reads and writes `.opp` files. |
 | [`src/decks.rs`](src/decks.rs) | Reads and writes `.opd` files: one presentation from the library. |
 | [`src/libraries.rs`](src/libraries.rs) | Reads and writes `.oplib` and `.opb` files. |
-| [`src/packed.rs`](src/packed.rs) | Writes libraries and bundles with their videos and sounds inside, and reads them back without holding those in memory. |
+| [`src/packed.rs`](src/packed.rs) | What travels beside a file's data (pictures, sounds and fonts). Writes libraries and bundles with their videos and sounds inside, and reads them back without holding those in memory. |
 | [`src/plain_text.rs`](src/plain_text.rs) | Makes a presentation from plain text. |
 | [`src/error.rs`](src/error.rs) | What can go wrong, in words the user can read. |
 | [`src/container/format.rs`](src/container/format.rs) | The version and the numbers that the file format is made of. |

@@ -18,6 +18,10 @@ pub(super) fn connect(ui: &AppWindow) {
     image_settings.on_shown(|| with_controller(|c| c.show_image_settings()));
     image_settings.on_open_folder(|| with_controller(|c| c.open_image_folder()));
     image_settings.on_purge(|| with_controller(|c| c.purge_images()));
+    let font_settings = ui.global::<ui::FontSettings>();
+    font_settings.on_shown(|| with_controller(|c| c.show_font_settings()));
+    font_settings.on_open_folder(|| with_controller(|c| c.open_font_folder()));
+    font_settings.on_purge(|| with_controller(|c| c.purge_fonts()));
 
     let video_settings = ui.global::<ui::VideoSettings>();
     video_settings.on_open_folder(|| with_controller(|c| c.open_video_folder()));

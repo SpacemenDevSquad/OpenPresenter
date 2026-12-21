@@ -67,6 +67,7 @@ pub use stored_media::{
     ImageId, ImageKind, MediaHasher, MediaId, MediaKind, MediaState, StoredImage, StoredMedia,
 };
 pub use text::effects::{LetterOutline, TextShadow};
+pub use text::families::font_families_used;
 pub use text::style::{TextAlignment, TextSpan, TextStyle, VerticalAlignment};
 pub use text::text_box::{TextBox, TextSource};
 

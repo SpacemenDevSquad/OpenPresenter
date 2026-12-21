@@ -38,13 +38,18 @@ impl Controller {
                     // shared fonts folder here, off the UI thread (ADR-0002).
                     // The window's own font is there since startup.
                     let window_font = crate::window::fonts::window_font_file();
+                    // With the fonts that came inside files (ADR-0002).
+                    let added = slide_render::added_fonts_folder()
+                        .map(|folder| slide_render::font_files_in(&folder))
+                        .unwrap_or_default();
                     let bundled: Vec<Vec<u8>> = slide_render::bundled_font_files()
                         .iter()
+                        .chain(&added)
                         .filter(|path| Some(*path) != window_font.as_ref())
                         .filter_map(|path| match std::fs::read(path) {
                             Ok(bytes) => Some(bytes),
                             Err(error) => {
-                                tracing::warn!(file = %path.display(), %error, "couldn't read a bundled font");
+                                tracing::warn!(file = %path.display(), %error, "couldn't read a font");
                                 None
                             }
                         })

@@ -68,7 +68,7 @@ pub use library::categories::{Category, CategoryFilter, CategoryId};
 pub use library::decks::{Added, DeckId, DeckSummary, OnSameTitle};
 pub use macros::MacroId;
 pub use media::pictures::PictureInfo;
-pub use paths::{FILE_NAME, images_folder, library_path, media_folder};
+pub use paths::{FILE_NAME, fonts_folder, images_folder, library_path, media_folder};
 pub use place::backups::{Backup, backup_folder_in, backups_in, make_backup};
 pub use place::change::LibraryChange;
 pub use place::location::Place;

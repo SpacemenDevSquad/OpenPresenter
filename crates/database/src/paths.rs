@@ -13,6 +13,10 @@ pub(crate) const MEDIA_FOLDER: &str = "media";
 /// The folder inside the media folder with the pictures (ADR-0009).
 pub(crate) const IMAGES_FOLDER: &str = "images";
 
+/// The folder inside the media folder with fonts that came inside files
+/// (ADR-0002).
+pub(crate) const FONTS_FOLDER: &str = "fonts";
+
 /// The library database of this user: in the settings folder, or in the
 /// folder chosen in Settings → Library (`place/location.rs`).
 pub fn library_path() -> Result<PathBuf, DbError> {
@@ -31,6 +35,13 @@ pub fn media_folder() -> Result<PathBuf, DbError> {
 /// writes it.
 pub fn images_folder() -> Result<PathBuf, DbError> {
     Ok(media_folder()?.join(IMAGES_FOLDER))
+}
+
+/// The fonts' folder (ADR-0002): fonts that came inside playlists, decks
+/// and libraries and that this computer didn't have, under their own file
+/// names. Both apps read it; the operator writes it.
+pub fn fonts_folder() -> Result<PathBuf, DbError> {
+    Ok(media_folder()?.join(FONTS_FOLDER))
 }
 
 #[cfg(target_os = "macos")]

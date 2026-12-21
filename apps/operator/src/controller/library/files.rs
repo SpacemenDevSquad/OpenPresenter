@@ -33,9 +33,16 @@ impl Controller {
             path.set_extension(presentation_file::DECK_EXTENSION);
         }
         let images = self.images_of(&deck.slides);
-        // Its sounds go in too, like its pictures (ADR-0012).
+        // Its sounds go in too, like its pictures (ADR-0012), and its fonts
+        // that aren't bundled (ADR-0002).
         let sounds = self.packed_sounds(&deck.slides);
-        match presentation_file::save_deck(&path, &deck, &images, &sounds) {
+        let fonts = self.fonts_of(&model::font_families_used(&deck.slides));
+        let attachments = presentation_file::Attachments {
+            images,
+            sounds,
+            fonts,
+        };
+        match presentation_file::save_deck(&path, &deck, &attachments) {
             Ok(()) => {
                 tracing::info!(file = %path.display(), title = %deck.title, "exported a deck")
             }
@@ -62,11 +69,12 @@ impl Controller {
         let mut decks = Vec::new();
         for path in paths {
             match presentation_file::load_deck(&path) {
-                Ok((deck, images, sounds)) => {
-                    // Pictures and sounds a skipped deck brought are
-                    // removed once adding ends (ADR-0009, ADR-0012).
-                    self.store_images(&images);
-                    self.store_sounds(sounds);
+                Ok((deck, attachments)) => {
+                    // Sounds a skipped deck brought are removed once adding
+                    // ends (ADR-0012); pictures and fonts stay until purged.
+                    self.store_images(&attachments.images);
+                    self.store_sounds(attachments.sounds);
+                    self.store_fonts(&attachments.fonts);
                     decks.push(deck);
                 }
                 Err(error) => show_error(
@@ -113,20 +121,34 @@ impl Controller {
         let videos = self.library_videos(library.decks.iter().flat_map(|deck| &deck.slides));
         // Sounds go inside, like pictures (ADR-0012); read on the thread.
         let sound_files = self.sound_files(library.decks.iter().flat_map(|deck| &deck.slides));
+        // And their fonts (ADR-0002), found on the thread.
+        let families =
+            model::font_families_used(library.decks.iter().flat_map(|deck| &deck.slides));
         let spawned = std::thread::Builder::new()
             .name("export-library".into())
             .spawn(move || {
                 let sounds = crate::controller::media::sounds::read_sounds(sound_files);
+                let (fonts, left_out) = crate::controller::media::fonts::fonts_to_carry(&families);
+                let attachments = presentation_file::Attachments {
+                    images,
+                    sounds,
+                    fonts,
+                };
                 let result =
-                    presentation_file::save_library(&path, &library, &images, &sounds, &videos);
+                    presentation_file::save_library(&path, &library, &attachments, &videos);
                 let decks = library.decks.len();
                 let _ = slint::invoke_from_event_loop(move || match result {
-                    Ok(()) => tracing::info!(
-                        file = %path.display(),
-                        decks,
-                        videos = videos.len(),
-                        "exported the library"
-                    ),
+                    Ok(()) => {
+                        tracing::info!(
+                            file = %path.display(),
+                            decks,
+                            videos = videos.len(),
+                            "exported the library"
+                        );
+                        crate::controller::with_controller(|controller| {
+                            controller.say_fonts_left_out(left_out);
+                        });
+                    }
                     Err(error) => show_error("Couldn't export the library", &error.to_string()),
                 });
             });
@@ -168,8 +190,9 @@ impl Controller {
                 return;
             }
         };
-        self.store_images(&file.images);
-        self.store_sounds(std::mem::take(&mut file.sounds));
+        self.store_images(&file.attachments.images);
+        self.store_sounds(std::mem::take(&mut file.attachments.sounds));
+        self.store_fonts(&std::mem::take(&mut file.attachments.fonts));
         let library = std::mem::take(&mut file.data);
         // Its videos are copied into the video folder in the background
         // (ADR-0004); slides using one show it once it is there.

@@ -19,8 +19,9 @@ impl Controller {
             }
         };
         tracing::info!(file = %path.display(), videos = bundle.videos.len(), "opened a bundle");
-        self.store_images(&bundle.images);
-        self.store_sounds(std::mem::take(&mut bundle.sounds));
+        self.store_images(&bundle.attachments.images);
+        self.store_sounds(std::mem::take(&mut bundle.attachments.sounds));
+        self.store_fonts(&std::mem::take(&mut bundle.attachments.fonts));
         let presentation = std::mem::take(&mut bundle.data);
         self.file = None;
         self.replace_presentation(presentation);
@@ -137,19 +138,32 @@ impl Controller {
         let videos = self.library_videos(presentation.slides());
         // Its sounds travel inside, as in a playlist file (ADR-0012).
         let sound_files = self.sound_files(presentation.slides());
+        // And its fonts (ADR-0002), found on the thread.
+        let families = model::font_families_used(presentation.slides());
         // Copying the videos in can take a while: in the background.
         let spawned = std::thread::Builder::new()
             .name("export-bundle".into())
             .spawn(move || {
                 let sounds = sounds::read_sounds(sound_files);
+                let (fonts, left_out) = crate::controller::media::fonts::fonts_to_carry(&families);
+                let attachments = presentation_file::Attachments {
+                    images,
+                    sounds,
+                    fonts,
+                };
                 let result =
-                    presentation_file::save_bundle(&path, &presentation, &images, &sounds, &videos);
+                    presentation_file::save_bundle(&path, &presentation, &attachments, &videos);
                 let _ = slint::invoke_from_event_loop(move || match result {
-                    Ok(()) => tracing::info!(
-                        file = %path.display(),
-                        videos = videos.len(),
-                        "exported a bundle"
-                    ),
+                    Ok(()) => {
+                        tracing::info!(
+                            file = %path.display(),
+                            videos = videos.len(),
+                            "exported a bundle"
+                        );
+                        crate::controller::with_controller(|controller| {
+                            controller.say_fonts_left_out(left_out);
+                        });
+                    }
                     Err(error) => show_error("Couldn't export the bundle", &error.to_string()),
                 });
             });
