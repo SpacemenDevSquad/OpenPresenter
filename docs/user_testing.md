@@ -137,6 +137,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
+| Edit and Overlays with nothing open, window made narrow: "Nothing to edit yet" wraps and stays between the sidebars | | | |
 | Add text box, rectangle, circle, triangle, star, heart, line | | | |
 | Type on the slide; style selected characters (font, size, bold, italic, underline, color) | | | |
 | Double-click a text box: typing starts with that word selected; a third click selects the line | | | |

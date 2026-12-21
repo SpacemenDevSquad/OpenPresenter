@@ -26,7 +26,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Fixed
 
-- In a small window, the empty slide grid's text ran over the sidebars.
+- In a small window, the empty slide grid's text ran over the sidebars, and so did the Edit and Overlays tabs' "Nothing to edit yet".
 - **Macros:** scrolling the blocks on the right moved the canvas a little, and could scroll them sideways.
 - **Macros:** a selected block's outline could be hidden: under the Repeat or If it was in, or under the blocks inside it.
 - **Linux:** listing sound and camera devices on two threads at once could crash OpenPresenter.

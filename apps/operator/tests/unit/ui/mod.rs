@@ -7,6 +7,7 @@ mod add_song;
 mod canvas;
 mod controls;
 mod deck_tab;
+mod editor_placeholder;
 mod gradients;
 mod keys;
 mod labels;
