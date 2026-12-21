@@ -29,6 +29,9 @@ pub(crate) struct Place {
     /// An "if"'s condition: whether one is dropped in, its sides (shown,
     /// and their kinds), and whether it is "is not".
     pub condition: Option<ShownCondition>,
+    /// How many blocks it is inside: drawn over them, so its outline
+    /// shows when selected.
+    pub depth: i32,
 }
 
 /// An "if"'s condition as it shows.
@@ -105,6 +108,7 @@ impl Canvas {
         name_of: &dyn Fn(Choice, i64) -> String,
         display_name: &dyn Fn(&str) -> String,
     ) -> Vec<Place> {
+        let depths = self.depths();
         self.corners()
             .into_iter()
             .enumerate()
@@ -160,9 +164,26 @@ impl Canvas {
                         }),
                         _ => None,
                     },
+                    depth: depths[id],
                 }
             })
             .collect()
+    }
+
+    /// How many blocks each block is inside (by id).
+    fn depths(&self) -> Vec<i32> {
+        fn mark(canvas: &Canvas, blocks: &[usize], depth: i32, depths: &mut [i32]) {
+            for &id in blocks {
+                depths[id] = depth;
+                mark(canvas, &canvas.bodies[id], depth + 1, depths);
+                mark(canvas, &canvas.else_bodies[id], depth + 1, depths);
+            }
+        }
+        let mut depths = vec![0; self.kinds.len()];
+        for stack in self.stacks.iter().chain(&self.dragging) {
+            mark(self, &stack.blocks, 0, &mut depths);
+        }
+        depths
     }
 
     /// The kind of variable in block `id`'s place `slot` (-1 for none).

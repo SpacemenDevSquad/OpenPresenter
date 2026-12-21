@@ -212,6 +212,8 @@ export component MacrosView inherits Rectangle {
         // dragged block is drawn again on top (below), so it shows over
         // the others.
         for block[id] in Macros.blocks: Rectangle {
+            // Over the blocks it is inside, made before or after it.
+            z: block.depth;
             x: block.x * 1px;
             y: block.y * 1px;
             width: shape.width;
@@ -277,6 +279,8 @@ export component MacrosView inherits Rectangle {
 
         // Where the dragged blocks would snap on.
         if Macros.ghost-shown: BlockShape {
+            // Over every block, however deep.
+            z: 10000;
             x: Macros.ghost-x * 1px;
             y: Macros.ghost-y * 1px;
             kind: Macros.ghost-kind;
@@ -285,6 +289,7 @@ export component MacrosView inherits Rectangle {
 
         // The dragged blocks, over everything else.
         for block in Macros.blocks: Rectangle {
+            z: 10001 + block.depth;
             if block.dragged && block.shown: BlockShape {
                 x: block.x * 1px;
                 y: block.y * 1px;

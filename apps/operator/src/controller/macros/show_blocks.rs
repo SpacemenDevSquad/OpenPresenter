@@ -96,6 +96,7 @@ impl Controller {
                 value: place.value.as_str().into(),
                 value2: place.value2.as_str().into(),
                 body_height: place.body_height,
+                depth: place.depth,
                 else_height: place.else_height,
                 value_kind: place.value_kind,
                 value2_kind: place.value2_kind,

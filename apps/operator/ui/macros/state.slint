@@ -29,6 +29,8 @@ export struct MacroBlock {
     body-height: float,
     // An "if … else" block's room for its second stack.
     else-height: float,
+    // How many blocks it is inside: drawn over them.
+    depth: int,
     // The kinds of variable in its two places (sides of "is"; -1: none).
     value-kind: int,
     value2-kind: int,
