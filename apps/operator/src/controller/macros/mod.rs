@@ -19,4 +19,4 @@ pub(crate) mod running;
 mod sharing;
 pub(crate) mod show_blocks;
 pub(crate) mod state;
-mod timers;
+pub(crate) mod timers;

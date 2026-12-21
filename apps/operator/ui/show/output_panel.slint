@@ -10,6 +10,7 @@ import { Navigation } from "../window/navigation.slint";
 import { LiveMediaBar, LiveMedia } from "live_media.slint";
 import { OutputPreview } from "output_preview.slint";
 import { PropsMenu } from "quick_menu.slint";
+import { TimersMenu } from "timers.slint";
 
 export component OutputPanel inherits Panel {
     in property <length> window-width;
@@ -81,12 +82,9 @@ export component OutputPanel inherits Panel {
             // The arrow keys go back to the slides.
             used => { root.focus-keys(); }
         }
-        if Navigation.side-tab == 2: Text {
+        if Navigation.side-tab == 2: TimersMenu {
             vertical-stretch: 1;
-            text: "Coming soon";
-            color: Theme.muted-text;
-            horizontal-alignment: center;
-            vertical-alignment: center;
+            used => { root.focus-keys(); }
         }
     }
 }

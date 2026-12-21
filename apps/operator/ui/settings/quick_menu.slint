@@ -2,7 +2,7 @@ import { DropDown } from "../controls/drop_down.slint";
 import { QuickMenu } from "../show/quick_menu.slint";
 import { Theme } from "../theme/theme.slint";
 
-// Settings → Quick Menu: each kind as a grid or a list.
+// Settings → Quick Menu: macros and props each as a grid or a list.
 export component QuickMenuOptions inherits VerticalLayout {
     padding: 22px;
     spacing: 10px;
@@ -47,25 +47,6 @@ export component QuickMenuOptions inherits VerticalLayout {
             current-index: QuickMenu.props-grid ? 0 : 1;
             selected(choice) => {
                 QuickMenu.props-grid = choice == "Grid";
-                QuickMenu.changed();
-            }
-        }
-    }
-    HorizontalLayout {
-        spacing: 8px;
-        alignment: start;
-        Text {
-            width: 120px;
-            text: "Show timers as";
-            color: Theme.text;
-            vertical-alignment: center;
-        }
-        DropDown {
-            width: 120px;
-            model: ["Grid", "List"];
-            current-index: QuickMenu.timers-grid ? 0 : 1;
-            selected(choice) => {
-                QuickMenu.timers-grid = choice == "Grid";
                 QuickMenu.changed();
             }
         }

@@ -204,7 +204,8 @@ The protocol is ready for these, but none is built yet.
 | ✅ | A slider for how many slides go in a row on Show, 2 to 5; they fill the row (ADR-0020) |
 | ✅ | UI themes for the operator window: Violet, Dark (grays, no haze) and Orange (ADR-0020) |
 | ✅ | Props beside Macros in the Show sidebar, as a grid with pictures or a list (Settings → Quick Menu) |
-| ⬜ | Timers beside them (it says "Coming soon"). Settings → Quick Menu already has the grid or list choice |
+| ✅ | Timers beside them, always a list: + adds one (a name, "For a length" or "Until a time of day", and Keep counting past zero); Start / Stop and Reset on each; right-click to edit or delete. Kept in the library, reset at each start |
+| ⬜ | Show the quick menu's timers on screens, and use them in macros |
 | ✅ | Redesign openpresenter.org to describe the features and help sell the app |
 
 ---

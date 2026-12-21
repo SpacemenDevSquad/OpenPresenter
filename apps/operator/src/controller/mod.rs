@@ -18,6 +18,7 @@ pub(crate) mod media;
 pub(crate) mod output;
 pub(crate) mod overlays;
 pub(crate) mod playlist;
+pub(crate) mod quick_timers;
 pub(crate) mod settings;
 mod shared;
 pub(crate) mod show;
@@ -121,6 +122,8 @@ pub struct Controller {
     props: crate::controller::overlays::props::PropsState,
     /// The Macros tab's block canvas (ADR-0014).
     macros: macros::state::MacrosState,
+    /// The Show tab's Timers.
+    quick_timers: quick_timers::QuickTimersState,
     /// Each command's chosen key (ADR-0015), in the order of
     /// `crate::commands::COMMANDS`.
     command_choices: Vec<crate::commands::Choice>,
@@ -228,6 +231,7 @@ impl Controller {
             stored_choices: editor::stored_media::StoredChoices::default(),
             props: crate::controller::overlays::props::PropsState::default(),
             macros: macros::state::MacrosState::default(),
+            quick_timers: quick_timers::QuickTimersState::default(),
             command_choices: Vec::new(),
             autosave_timer: slint::Timer::default(),
             autosaving: false,

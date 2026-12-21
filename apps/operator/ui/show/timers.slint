@@ -1,0 +1,171 @@
+// The Show tab's Timers: each timer's name and time, with Start / Stop and
+// Reset; the + below adds one. Right-click to edit or delete one.
+
+import { IconButton, LineIcon } from "../controls/buttons.slint";
+import { Theme } from "../theme/theme.slint";
+
+export struct TimerEntry {
+    name: string,
+    // The time left ("4:59", "-0:12"), or the time of day it counts to
+    // ("10:30 AM") before it starts.
+    time: string,
+    running: bool,
+}
+
+export global QuickTimers {
+    in property <[TimerEntry]> entries;
+    // They came into view.
+    callback opened();
+    callback start-stop(int);
+    callback reset(int);
+    callback add();
+    callback edit(int);
+    callback delete(int);
+
+    // The window that makes or changes a timer.
+    in-out property <bool> dialog-open;
+    in property <string> dialog-title;
+    in property <string> dialog-button;
+    in-out property <string> dialog-name;
+    // 0: for a length; 1: until a time of day.
+    in-out property <int> dialog-kind;
+    in-out property <string> dialog-length;
+    in-out property <string> dialog-clock;
+    in-out property <bool> dialog-pm;
+    in-out property <bool> dialog-keep-counting;
+    // What to fix before it can be kept ("" for nothing).
+    in property <string> dialog-problem;
+    callback dialog-done();
+    callback dialog-cancel();
+}
+
+// A small button with a drawn symbol.
+component TimerButton inherits Rectangle {
+    in property <string> commands;
+    in property <string> label;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    width: 28px;
+    height: 28px;
+    border-radius: Theme.radius;
+    background: touch.pressed ? Theme.accent-soft : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    LineIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        stroke-width: 1.8px;
+        commands: root.commands;
+        tint: touch.has-hover ? Theme.text : Theme.muted-text;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component TimerRow inherits Rectangle {
+    in property <TimerEntry> entry;
+    callback start-stop();
+    callback reset();
+    callback edit();
+    callback delete();
+    height: 40px;
+    border-radius: Theme.radius;
+    background: root.entry.running ? Theme.highlight : hover.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    ContextMenuArea {
+        Menu {
+            MenuItem {
+                title: "Edit…";
+                activated => { root.edit(); }
+            }
+            MenuItem {
+                title: "Delete";
+                activated => { root.delete(); }
+            }
+        }
+        // Only to light the row under the pointer.
+        hover := TouchArea {}
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 4px;
+            spacing: 4px;
+            Text {
+                horizontal-stretch: 1;
+                text: root.entry.name;
+                color: Theme.text;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                text: root.entry.time;
+                color: Theme.text;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                alignment: center;
+                TimerButton {
+                    label: root.entry.running ? "Stop" : "Start";
+                    commands: root.entry.running ? "M 9 6 L 9 18 M 15 6 L 15 18" : "M 8 5 L 18 12 L 8 19 Z";
+                    clicked => { root.start-stop(); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                TimerButton {
+                    label: "Reset";
+                    commands: "M 5 12 A 7 7 0 1 0 7.05 7.05 M 7 3 L 7 7.05 L 11 7.05";
+                    clicked => { root.reset(); }
+                }
+            }
+        }
+    }
+}
+
+export component TimersMenu inherits VerticalLayout {
+    // The arrow keys go back to the slides.
+    callback used();
+    spacing: 4px;
+    init => { QuickTimers.opened(); }
+    Rectangle {
+        vertical-stretch: 1;
+        clip: true;
+        if QuickTimers.entries.length == 0: Text {
+            text: "No timers";
+            color: Theme.muted-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if QuickTimers.entries.length > 0: Flickable {
+            content-height: QuickTimers.entries.length * 42px;
+            for entry[index] in QuickTimers.entries: TimerRow {
+                y: index * 42px;
+                width: parent.width;
+                entry: entry;
+                start-stop => {
+                    QuickTimers.start-stop(index);
+                    root.used();
+                }
+                reset => {
+                    QuickTimers.reset(index);
+                    root.used();
+                }
+                edit => { QuickTimers.edit(index); }
+                delete => { QuickTimers.delete(index); }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        IconButton {
+            icon: "+";
+            tooltip: "New Timer";
+            clicked => { QuickTimers.add(); }
+        }
+    }
+}

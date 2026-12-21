@@ -9,12 +9,14 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 ### Added
 
 - **Fonts travel with your files:** playlists, decks, libraries and bundles carry the fonts they use, so they look the same on another computer. Fonts whose makers don't allow sharing are left out, with a note. **Settings → Fonts** opens or purges the folder they are kept in.
+- **Timers** in the Show tab's quick menu: + makes one that counts down a length or to a time of day. Start, stop and reset each from the list. They are kept with the library.
 - **Share macros:** right-click a macro → Export Macro… saves it as a `.opm` file. Import it with File → Import Macro…, or drop or double-click it. Its prop, screen and macro choices are cleared, to pick your own.
 
 ### Changed
 
 - OpenPresenter's file icons are filled with its blue-to-violet gradient.
 - Pictures are kept in an Images folder until purged in **Settings → Images**, instead of going once nothing used them. Purging pictures or videos keeps the ones the library or the open playlist uses.
+- Settings → Quick Menu no longer offers a grid for timers: they are always a list.
 - Libraries from earlier builds are set aside, as their pictures were inside the database. Files saved by earlier builds no longer open.
 
 ### Fixed

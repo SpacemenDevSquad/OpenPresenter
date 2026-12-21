@@ -159,6 +159,13 @@ impl Database {
                  pinned   INTEGER NOT NULL DEFAULT 0,
                  hotkey   TEXT
              );
+             CREATE TABLE timers (
+                 id            INTEGER PRIMARY KEY,
+                 position      INTEGER NOT NULL,
+                 name          TEXT NOT NULL,
+                 counts        TEXT NOT NULL,
+                 keep_counting INTEGER NOT NULL DEFAULT 0
+             );
              PRAGMA application_id = {APPLICATION_ID};
              PRAGMA user_version = {SCHEMA_VERSION};
              COMMIT;"

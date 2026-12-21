@@ -47,6 +47,8 @@
 //!   can be removed.
 //! - `macros` (ADR-0014): each with its name, place in the list, symbol,
 //!   pin, hotkey and blocks (JSON).
+//! - `timers`: the quick menu's timers, each with its name, place in the
+//!   list, what it counts down (JSON) and whether it counts past zero.
 
 mod connection;
 mod designs;
@@ -60,6 +62,7 @@ mod place;
 mod prerelease;
 mod schema;
 mod settings;
+mod timers;
 
 pub use designs::{DesignId, DesignKind};
 pub use displays::DisplaySetup;
@@ -75,6 +78,7 @@ pub use place::location::Place;
 pub use prerelease::set_aside_prerelease;
 use rusqlite::Connection;
 pub use schema::{APPLICATION_ID, SCHEMA_VERSION};
+pub use timers::TimerId;
 
 /// An open connection to the database.
 pub struct Database {

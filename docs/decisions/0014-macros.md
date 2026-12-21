@@ -30,7 +30,7 @@ People build their own shortcuts by snapping blocks together, as in Scratch, on 
 - "is" says what it checks from its two sides: a prop on a display is "is currently overlaying", a display and a screen "is set to". The output engine reports which props are on screen, so conditions follow what is really there. An empty side never holds.
 - Macros, props and screens are referred to by id, so renaming breaks nothing.
 
-**Timers** belong to their macro and count in the operator by the computer's clock. They show on a screen through a class ("set class X text boxes to…"). Only the screens that change are redrawn, once a second.
+**Timers** belong to their macro and count in the operator by the computer's clock. (The Show tab's Timers are separate for now: kept in the library, run by hand. Joining the two is listed in `features.md`.) They show on a screen through a class ("set class X text boxes to…"). Only the screens that change are redrawn, once a second.
 
 **Temporary changes:** class changes last until restart, and "this slide's volume" until another slide goes live. Screen choices and device volumes are saved, like the same settings.
 

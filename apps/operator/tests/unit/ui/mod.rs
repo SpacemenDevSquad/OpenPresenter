@@ -16,5 +16,6 @@ mod menu_bar;
 mod settings;
 mod show;
 mod support;
+mod timers;
 mod update;
 mod window;

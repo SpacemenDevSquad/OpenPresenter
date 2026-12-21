@@ -1,7 +1,6 @@
-// The quick menu: the Show sidebar's macros, props and timers, each as a
-// grid or a list (Settings → Quick Menu), and how its props look. Its
-// macros are in macros.slint; timers aren't listed yet (docs/features.md),
-// so their choice is only kept for when they are.
+// The quick menu: the Show sidebar's macros and props, each as a grid or
+// a list (Settings → Quick Menu), and how its props look. Its macros are
+// in macros/pinned.slint, its timers (always a list) in timers.slint.
 
 import { ThemeButton } from "../controls/buttons.slint";
 import { Theme } from "../theme/theme.slint";
@@ -9,7 +8,6 @@ import { Theme } from "../theme/theme.slint";
 export global QuickMenu {
     in-out property <bool> macros-grid;
     in-out property <bool> props-grid;
-    in-out property <bool> timers-grid;
     // One was chosen: to be kept.
     callback changed();
 }

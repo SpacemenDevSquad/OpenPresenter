@@ -213,7 +213,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Pinned macros run from the Show sidebar | | | |
 | Settings → UI Theme: Violet, Dark and Orange change every screen and the Playback window at once; kept at the next start | | | |
 | Settings' sidebar scrolls in a low window | | | |
-| Timers beside Macros say "Coming soon" | | | |
+| Show → Timers: + makes a timer for a length and one until a time of day (AM/PM); Start, Stop, Start goes on where it stopped; Reset; at zero it stops, or counts on with Keep counting past zero; right-click Edit… / Delete; after restarting, the timers are there, reset | | | |
+| Settings → Quick Menu has no timers choice | | | |
 | If / condition blocks, props, classes, volumes | | | |
 | Countdown timer shown on a screen | | | |
 

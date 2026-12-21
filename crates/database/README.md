@@ -1,6 +1,6 @@
 # Database
 
-The one local SQLite file, `openpresenter.db`, that keeps the library of presentations, its pictures, videos and sounds, the themes, props and screens, the macros, the displays and the settings. Both programs open it, but each table has only one program that writes it. It never draws anything, and it is storage only: the two programs talk to each other through `protocol`, not through here.
+The one local SQLite file, `openpresenter.db`, that keeps the library of presentations, its pictures, videos and sounds, the themes, props and screens, the macros and timers, the displays and the settings. Both programs open it, but each table has only one program that writes it. It never draws anything, and it is storage only: the two programs talk to each other through `protocol`, not through here.
 
 | File | What it does |
 |---|---|
@@ -17,6 +17,7 @@ The one local SQLite file, `openpresenter.db`, that keeps the library of present
 | [`src/displays.rs`](src/displays.rs) | Remembers how each display is set up, and which screen it uses. |
 | [`src/designs.rs`](src/designs.rs) | Keeps the themes, props and screens, in order. |
 | [`src/macros.rs`](src/macros.rs) | Keeps the macros, in order, with their symbols, hotkeys and blocks. |
+| [`src/timers.rs`](src/timers.rs) | Keeps the quick menu's timers, in order. |
 | [`src/library/categories.rs`](src/library/categories.rs) | Lists, adds, renames and deletes categories. Deleting one keeps its presentations. |
 | [`src/library/decks.rs`](src/library/decks.rs) | Adds, reads, saves, renames, copies and deletes presentations, and decides what happens when a title is already taken. |
 | [`src/library/search.rs`](src/library/search.rs) | Searches titles and lyrics, and collects the whole library to export it. |

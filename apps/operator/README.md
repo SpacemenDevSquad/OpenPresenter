@@ -25,6 +25,7 @@ Connects the window to the controller: each file takes the clicks and typing of 
 | [`src/callbacks/window.rs`](src/callbacks/window.rs) | Undo, the Edit and Window menus, links and quitting. |
 | [`src/callbacks/files.rs`](src/callbacks/files.rs) | The File menu. |
 | [`src/callbacks/show.rs`](src/callbacks/show.rs) | The slide grid and the picture of the output beside it. |
+| [`src/callbacks/timers.rs`](src/callbacks/timers.rs) | The Show tab's Timers, and the window that makes one. |
 | [`src/callbacks/playlist.rs`](src/callbacks/playlist.rs) | The sidebar's Playlist and Reflow tabs. |
 | [`src/callbacks/library.rs`](src/callbacks/library.rs) | The sidebar's Library tab, and Settings → Library. |
 | [`src/callbacks/editor.rs`](src/callbacks/editor.rs) | The slide editor on the Edit and Overlays tabs. |
@@ -184,7 +185,17 @@ Making macros out of blocks, and running them. `canvas/` works with the blocks a
 | [`src/controller/macros/runner/actions.rs`](src/controller/macros/runner/actions.rs) | Lists what a running macro can ask for. |
 | [`src/controller/macros/runner/conditions.rs`](src/controller/macros/runner/conditions.rs) | Tells whether a condition is true right now. |
 | [`src/controller/macros/timers/mod.rs`](src/controller/macros/timers/mod.rs) | Runs the timers in macros, and updates the text that shows them. |
-| [`src/controller/macros/timers/times.rs`](src/controller/macros/timers/times.rs) | Reads and writes lengths and times of day. |
+| [`src/controller/macros/timers/times.rs`](src/controller/macros/timers/times.rs) | Reads and writes lengths and times of day (the Show tab's timers use it too). |
+
+## `src/controller/quick_timers/`
+
+The Show tab's Timers: kept in the library, started, stopped and reset from the list. Separate from the timers macro blocks make.
+
+| File | What it does |
+|---|---|
+| [`src/controller/quick_timers/mod.rs`](src/controller/quick_timers/mod.rs) | Reads the timers when the list first shows, starts, stops and resets them, and shows their times while one runs. |
+| [`src/controller/quick_timers/counting.rs`](src/controller/quick_timers/counting.rs) | How a timer counts by the clock: the time left, stopping at zero, and the time of day it counts to. |
+| [`src/controller/quick_timers/dialog.rs`](src/controller/quick_timers/dialog.rs) | The window that makes or changes a timer, and deleting one. |
 
 ## `src/controller/media/`
 
@@ -369,7 +380,9 @@ The Show tab.
 | [`ui/show/new_label.slint`](ui/show/new_label.slint) | The New Label pop-out, and the labels used last. |
 | [`ui/show/output_preview.slint`](ui/show/output_preview.slint) | The picture of a display's output. |
 | [`ui/show/live_media.slint`](ui/show/live_media.slint) | The play button, bar and times under it. |
-| [`ui/show/quick_menu.slint`](ui/show/quick_menu.slint) | The macros, props and timers under it. |
+| [`ui/show/quick_menu.slint`](ui/show/quick_menu.slint) | The props under it, and grid or list for the macros and props. |
+| [`ui/show/timers.slint`](ui/show/timers.slint) | The timers under it: each with its time, Start / Stop and Reset, and + for a new one. |
+| [`ui/show/timer_dialog.slint`](ui/show/timer_dialog.slint) | The window that makes or changes a timer. |
 | [`ui/show/live_keys.slint`](ui/show/live_keys.slint) | The keys that run the show. |
 
 ## `ui/playlist/`
@@ -516,7 +529,7 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/library.slint`](ui/settings/library.slint) | Categories, and moving a library. |
 | [`ui/settings/backups.slint`](ui/settings/backups.slint) | Backups of the library, in the same section. |
 | [`ui/settings/saving.slint`](ui/settings/saving.slint) | Autosaving. |
-| [`ui/settings/quick_menu.slint`](ui/settings/quick_menu.slint) | Grid or list for the quick menu. |
+| [`ui/settings/quick_menu.slint`](ui/settings/quick_menu.slint) | Grid or list for the quick menu's macros and props. |
 | [`ui/settings/ui_theme.slint`](ui/settings/ui_theme.slint) | The window's colors. |
 | [`ui/settings/updates.slint`](ui/settings/updates.slint) | Looking for updates. |
 | [`ui/settings/developer.slint`](ui/settings/developer.slint) | Logs. |
