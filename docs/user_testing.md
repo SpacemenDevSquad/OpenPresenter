@@ -227,6 +227,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | If / condition blocks, props, classes, volumes | | | |
 | Countdown timer shown on a screen | | | |
 | Macros → Timers: a timer block's menu lists the Show tab's timers ("No timers yet" with none); start / stop / reset / add time move the same timer the Show tab shows; "When timer ends" runs when it reaches zero, even started from the Show tab; "is done" / "is running" in an if; a timer in "set class text" counts on screen; no Create timer block | | | |
+| Macros → Variables (orange): the palette's set block's kind menu changes it; dragged out, each new one is "my variable", "my variable 2"…; click the name to rename it, every copy follows; drag the name for a copy; a number copy fits forward / wait / repeat / volumes, a text copy only text; "is" takes typed values ("(count) is 3"); "When it changes" runs once per change; values start blank each run | | | |
 
 ## Settings
 

@@ -22,7 +22,9 @@ fn sample_macro() -> Macro {
                         )),
                     },
                 },
-                Block::ShowProp { prop: Some(3) },
+                Block::ShowProp {
+                    prop: Some(3).into(),
+                },
             ],
         }],
         pinned: true,

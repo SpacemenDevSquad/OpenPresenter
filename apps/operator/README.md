@@ -170,13 +170,15 @@ Making macros out of blocks, and running them. `canvas/` works with the blocks a
 | [`src/controller/macros/blocks.rs`](src/controller/macros/blocks.rs) | Does what is done with the blocks of the open macro, and saves it. |
 | [`src/controller/macros/show_blocks.rs`](src/controller/macros/show_blocks.rs) | Shows the blocks, and fills the menus in them. |
 | [`src/controller/macros/hotkeys.rs`](src/controller/macros/hotkeys.rs) | Sets a hotkey for each macro. |
-| [`src/controller/macros/running.rs`](src/controller/macros/running.rs) | Runs macros, and carries out what they ask for. |
+| [`src/controller/macros/running.rs`](src/controller/macros/running.rs) | Runs macros, with their variables and "When it changes" stacks. |
+| [`src/controller/macros/performing.rs`](src/controller/macros/performing.rs) | Carries out what a running macro asks for. |
 | [`src/controller/macros/canvas/mod.rs`](src/controller/macros/canvas/mod.rs) | The blocks on the canvas, as plain data. |
 | [`src/controller/macros/canvas/kinds.rs`](src/controller/macros/canvas/kinds.rs) | Lists the kinds of blocks and what each can do. |
 | [`src/controller/macros/canvas/lists.rs`](src/controller/macros/canvas/lists.rs) | Keeps the stacks of blocks, and the ones inside others. |
 | [`src/controller/macros/canvas/palette.rs`](src/controller/macros/canvas/palette.rs) | What the palette's blocks' menus chose, for the blocks dragged out. |
 | [`src/controller/macros/canvas/values.rs`](src/controller/macros/canvas/values.rs) | Reads and changes the values in a block. |
 | [`src/controller/macros/canvas/embedding.rs`](src/controller/macros/canvas/embedding.rs) | Puts blocks inside the fields of other blocks. |
+| [`src/controller/macros/canvas/variables.rs`](src/controller/macros/canvas/variables.rs) | The macro's variables on the canvas: where they fit, renaming them, and changing their kind. |
 | [`src/controller/macros/canvas/dragging.rs`](src/controller/macros/canvas/dragging.rs) | Drags blocks and snaps them together. |
 | [`src/controller/macros/canvas/selection.rs`](src/controller/macros/canvas/selection.rs) | Selects, copies and deletes blocks. |
 | [`src/controller/macros/canvas/places.rs`](src/controller/macros/canvas/places.rs) | Works out where every block is. |
@@ -186,6 +188,7 @@ Making macros out of blocks, and running them. `canvas/` works with the blocks a
 | [`src/controller/macros/runner/mod.rs`](src/controller/macros/runner/mod.rs) | Steps through a macro, one action at a time. |
 | [`src/controller/macros/runner/actions.rs`](src/controller/macros/runner/actions.rs) | Lists what a running macro can ask for. |
 | [`src/controller/macros/runner/conditions.rs`](src/controller/macros/runner/conditions.rs) | Tells whether a condition is true right now. |
+| [`src/controller/macros/runner/variables.rs`](src/controller/macros/runner/variables.rs) | A run's variables, and the values blocks take from them. |
 | [`src/controller/macros/timers/mod.rs`](src/controller/macros/timers/mod.rs) | What timer blocks do to the Show tab's timers, their "When timer ends" stacks, and the text boxes showing a timer. |
 | [`src/controller/macros/timers/times.rs`](src/controller/macros/timers/times.rs) | Reads and writes lengths and times of day (the Show tab's timers use it too). |
 
@@ -487,6 +490,9 @@ The Macros tab, and the pinned macros on the Show tab.
 | [`ui/macros/palette.slint`](ui/macros/palette.slint) | The blocks to drag out, with their menus. |
 | [`ui/macros/block.slint`](ui/macros/block.slint) | One block. |
 | [`ui/macros/slots.slint`](ui/macros/slots.slint) | The places in a block that take a value or another block. |
+| [`ui/macros/place.slint`](ui/macros/place.slint) | One place in a block, drawn as what it holds. |
+| [`ui/macros/name_oval.slint`](ui/macros/name_oval.slint) | A set block's variable: its kind menu, and its name to rename or drag out. |
+| [`ui/macros/tooltips.slint`](ui/macros/tooltips.slint) | What each block does, for its tooltip. |
 | [`ui/macros/block_menus.slint`](ui/macros/block_menus.slint) | The menus of those values, on the canvas and in the palette. |
 | [`ui/macros/canvas_keys.slint`](ui/macros/canvas_keys.slint) | The keys that work on selected blocks. |
 | [`ui/macros/zoom_buttons.slint`](ui/macros/zoom_buttons.slint) | Zoom in, zoom out and center. |

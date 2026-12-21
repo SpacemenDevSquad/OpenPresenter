@@ -12,6 +12,7 @@ mod keys;
 mod labels;
 mod library;
 mod lines;
+mod macro_variables;
 mod macros;
 mod menu_bar;
 mod settings;

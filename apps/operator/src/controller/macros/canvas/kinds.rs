@@ -86,8 +86,61 @@ pub(crate) const TIMER_RUNNING: i32 = 40;
 
 pub(crate) const JOIN: i32 = 41;
 
+// Variables of the macro (ADR-0014): a "set" block for each kind of
+// variable, in the order of `model::VariableKind::ALL`, then "When it
+// changes", then a round block for each kind.
+pub(crate) const SET_TEXT: i32 = 42;
+
+pub(crate) const SET_TIMER: i32 = 47;
+
+pub(crate) const WHEN_CHANGES: i32 = 48;
+
+pub(crate) const TEXT_OVAL: i32 = 49;
+
+pub(crate) const TIMER_OVAL: i32 = 54;
+
 /// The last kind of block: kinds run from 0 to this.
-pub(crate) const LAST_KIND: i32 = JOIN;
+pub(crate) const LAST_KIND: i32 = TIMER_OVAL;
+
+/// "set" blocks, one kind for each kind of variable.
+pub(crate) fn is_set(kind: i32) -> bool {
+    (SET_TEXT..=SET_TIMER).contains(&kind)
+}
+
+/// A macro variable's round block (a copy out of a "set" block).
+pub(crate) fn is_named(kind: i32) -> bool {
+    (TEXT_OVAL..=TIMER_OVAL).contains(&kind)
+}
+
+/// The kind of variable a "set" block or round block of `kind` is for.
+pub(crate) fn variable_kind_of(kind: i32) -> Option<model::VariableKind> {
+    let index = if is_set(kind) {
+        kind - SET_TEXT
+    } else if is_named(kind) {
+        kind - TEXT_OVAL
+    } else {
+        return None;
+    };
+    model::VariableKind::ALL.get(index as usize).copied()
+}
+
+/// Where `kind` is in `model::VariableKind::ALL`.
+fn place_of(kind: model::VariableKind) -> i32 {
+    model::VariableKind::ALL
+        .iter()
+        .position(|each| *each == kind)
+        .map_or(0, |index| index as i32)
+}
+
+/// The "set" block for variables of `kind`.
+pub(crate) fn set_kind(kind: model::VariableKind) -> i32 {
+    SET_TEXT + place_of(kind)
+}
+
+/// The round block for variables of `kind`.
+pub(crate) fn named_kind(kind: model::VariableKind) -> i32 {
+    TEXT_OVAL + place_of(kind)
+}
 
 /// Variables (ADR-0014): round blocks that go into other blocks.
 pub(crate) fn is_variable(kind: i32) -> bool {
@@ -102,7 +155,7 @@ fn is_compare(kind: i32) -> bool {
 /// Round blocks that go into other blocks' places: variables, timers and
 /// "join" (ADR-0014).
 pub(crate) fn is_reporter(kind: i32) -> bool {
-    is_variable(kind) || kind == TIMER || kind == JOIN
+    is_variable(kind) || kind == TIMER || kind == JOIN || is_named(kind)
 }
 
 /// Pointed blocks that go into an "if": "is" and the timer checks.
@@ -130,5 +183,5 @@ pub(crate) fn variable_kind(variable: &model::Variable) -> i32 {
 }
 
 pub(crate) fn is_hat(kind: i32) -> bool {
-    kind == WHEN_MACRO_RUNS || kind == WHEN_TIMER_ENDS
+    kind == WHEN_MACRO_RUNS || kind == WHEN_TIMER_ENDS || kind == WHEN_CHANGES
 }

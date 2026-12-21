@@ -11,7 +11,10 @@ export component BlockMenus inherits Rectangle {
     // canvas).
     property <int> palette-kind: -1;
     function pick(index: int) {
-        if (root.palette-kind >= 0) {
+        // The palette's set block shows the kind chosen (ADR-0014).
+        if (root.palette-kind >= 0 && Macros.input(root.palette-kind, root.menu-slot) == 11) {
+            Macros.palette-set-kind = 42 + index;
+        } else if (root.palette-kind >= 0) {
             Macros.choose-in-palette(root.palette-kind, root.menu-slot, index);
         } else {
             Macros.choose(root.menu-block, root.menu-slot, index);
@@ -36,6 +39,8 @@ export component BlockMenus inherits Rectangle {
             screen-menu.show(at);
         } else if (Macros.input(kind, slot) == 9) {
             timer-menu.show(at);
+        } else if (Macros.input(kind, slot) == 11) {
+            kind-menu.show(at);
         } else {
             prop-menu.show(at);
         }
@@ -109,6 +114,19 @@ export component BlockMenus inherits Rectangle {
             if Macros.timer-names.length == 0: MenuItem {
                 title: "No timers yet";
                 enabled: false;
+            }
+        }
+    }
+    // The kinds a variable can be (ADR-0014).
+    kind-menu := ContextMenuArea {
+        x: 0;
+        y: 0;
+        width: 0px;
+        height: 0px;
+        Menu {
+            for name[index] in ["Text", "Number", "Display", "Prop", "Screen", "Timer"]: MenuItem {
+                title: name;
+                activated => { root.pick(index); }
             }
         }
     }

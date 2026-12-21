@@ -1,0 +1,71 @@
+// One place in a block (ADR-0014): a value typed or chosen, a block dropped
+// in (a variable, timer, "join" or macro variable), or a "set" block's
+// variable.
+
+import { NameOval } from "name_oval.slint";
+import { SidePill, ValueSlot } from "slots.slint";
+import { Macros } from "state.slint";
+
+export component BlockPlace inherits HorizontalLayout {
+    // Its block's kind, and the place's type (see `Macros.input`).
+    in property <int> kind;
+    in property <int> input;
+    in property <string> value;
+    // The kind of block dropped in (-1: none).
+    in property <int> value-kind: -1;
+    in property <bool> interactive;
+    in property <bool> in-palette;
+    // Its top-left corner on the canvas.
+    in property <length> canvas-x;
+    in property <length> canvas-y;
+    callback typed(string);
+    // Its menu was clicked, this far across the place.
+    callback opened(length);
+    callback hovered(bool);
+    // What is in it is pulled out, starting at this canvas corner.
+    callback pull-started(length, length);
+    callback pulled(length, length);
+    callback let-go(length);
+    property <bool> takes-drops: !root.in-palette && root.interactive;
+    // Holding a block: drawn as that block, to drag back out.
+    property <bool> holding: root.value-kind >= 0 && root.input != 11;
+    if root.input == 11: NameOval {
+        kind: root.kind;
+        name: root.value;
+        interactive: root.interactive;
+        opens: root.interactive || root.in-palette;
+        canvas-x: root.canvas-x;
+        renamed(text) => { root.typed(text); }
+        opened(at) => { root.opened(at); }
+        pull-started => { root.pull-started(root.canvas-x + self.name-x, root.canvas-y); }
+        pulled(dx, dy) => { root.pulled(dx, dy); }
+        let-go(at) => { root.let-go(at); }
+    }
+    // Holding a block, or a place only a block goes into.
+    if root.holding || root.input == 12: SidePill {
+        accepts: root.input;
+        variable-kind: root.value-kind;
+        value: root.value;
+        interactive: root.interactive;
+        canvas-x: root.canvas-x;
+        canvas-y: root.canvas-y;
+        takes-drops: root.takes-drops;
+        hovered(over) => { root.hovered(over); }
+        pull-started => { root.pull-started(root.canvas-x, root.canvas-y); }
+        pulled(dx, dy) => { root.pulled(dx, dy); }
+        let-go(at) => { root.let-go(at); }
+    }
+    if !root.holding && root.input != 11 && root.input != 12: ValueSlot {
+        input: root.input;
+        value: root.value;
+        interactive: root.interactive;
+        opens: root.interactive || root.in-palette;
+        tint: Macros.color(root.kind);
+        canvas-x: root.canvas-x;
+        canvas-y: root.canvas-y;
+        takes-drops: root.takes-drops;
+        typed(text) => { root.typed(text); }
+        opened(at) => { root.opened(at); }
+        hovered(over) => { root.hovered(over); }
+    }
+}

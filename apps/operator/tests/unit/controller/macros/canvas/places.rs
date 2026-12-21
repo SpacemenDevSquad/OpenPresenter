@@ -18,11 +18,11 @@ fn a_block_inside_another_is_drawn_over_it() {
         x: 0,
         y: 0,
         blocks: vec![Block::Repeat {
-            times: 2,
+            times: 2.into(),
             body: vec![
                 Block::Clear,
                 Block::Repeat {
-                    times: 3,
+                    times: 3.into(),
                     body: vec![Block::Clear],
                 },
             ],

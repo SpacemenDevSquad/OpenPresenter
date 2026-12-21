@@ -1,0 +1,121 @@
+import { Macros } from "state.slint";
+
+// A "set" block's variable (ADR-0014): its kind, chosen from a menu, and its
+// name in an orange oval. Click the name to rename it (every copy follows);
+// drag it out for a copy to drop into other blocks.
+export component NameOval inherits HorizontalLayout {
+    in property <int> kind;
+    in property <string> name;
+    in property <bool> interactive;
+    // Its menu opens (on the canvas, and in the palette).
+    in property <bool> opens;
+    callback renamed(string);
+    // The kind's oval was clicked, this far across the layout.
+    callback opened(length);
+    callback pull-started();
+    callback pulled(length, length);
+    callback let-go(length);
+    in property <length> canvas-x;
+    // Where the name's oval starts, across the layout.
+    out property <length> name-x: name-box.x;
+    spacing: 6px;
+    property <bool> editing;
+    kind-box := Rectangle {
+        width: kind-text.preferred-width + 34px;
+        height: 26px;
+        border-radius: 13px;
+        background: Macros.color(root.kind).darker(0.35);
+        border-width: 1px;
+        border-color: Macros.color(root.kind).brighter(0.3);
+        kind-text := Text {
+            x: 11px;
+            text: Macros.variable-kind-name(root.kind);
+            color: white;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+        Text {
+            x: parent.width - 18px;
+            text: "▾";
+            color: white;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+        TouchArea {
+            enabled: root.opens;
+            mouse-cursor: pointer;
+            clicked => { root.opened(self.mouse-x); }
+        }
+    }
+    name-box := Rectangle {
+        width: Math.max(40px, (root.editing ? field.preferred-width : label.preferred-width) + 24px);
+        height: 28px;
+        border-radius: 14px;
+        background: root.editing ? white : Macros.color(root.kind).brighter(0.15);
+        border-width: 1px;
+        border-color: Macros.color(root.kind).brighter(0.45);
+        label := Text {
+            x: 12px;
+            visible: !root.editing;
+            text: root.name;
+            color: white;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        field := TextInput {
+            x: 12px;
+            width: parent.width - 24px;
+            visible: root.editing;
+            enabled: root.editing;
+            text: root.name;
+            color: #1D1D28;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+            single-line: true;
+            accepted => {
+                root.editing = false;
+                root.renamed(self.text);
+            }
+            changed has-focus => {
+                if (!self.has-focus && root.editing) {
+                    root.editing = false;
+                    root.renamed(self.text);
+                }
+            }
+        }
+        // A click renames; a drag takes a copy out.
+        TouchArea {
+            enabled: root.interactive && !root.editing;
+            mouse-cursor: MouseCursor.grab;
+            property <bool> far;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    self.far = false;
+                }
+                if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                    if (self.far) {
+                        self.far = false;
+                        root.let-go(root.canvas-x + name-box.x + self.mouse-x);
+                    } else {
+                        root.editing = true;
+                        field.text = root.name;
+                        field.focus();
+                        field.select-all();
+                    }
+                }
+            }
+            moved => {
+                if (self.pressed && !self.far
+                        && (Math.abs(self.mouse-x - self.pressed-x) >= 4px || Math.abs(self.mouse-y - self.pressed-y) >= 4px)) {
+                    self.far = true;
+                    root.pull-started();
+                }
+                if (self.pressed && self.far) {
+                    root.pulled(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+                }
+            }
+        }
+    }
+}

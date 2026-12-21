@@ -173,7 +173,10 @@ export global Macros {
     // stop timer, 36 reset timer, 37 add time, 38 When timer ends, 39
     // timer is done, 40 timer is running, 41 join (ADR-0014). Places 9 and
     // 10 (ADR-0014): 9 a timer, chosen from a menu (a timer block also
-    // goes in), 10 text that also takes a timer or "join".
+    // goes in), 10 text that also takes a timer or "join". Variables
+    // (ADR-0014): 42-47 set a text, number, display, prop, screen or timer
+    // variable, 48 When it changes, 49-54 a variable of each kind; places
+    // 11 its kind and name, 12 a place for any variable.
     public pure function words(kind: int, part: int) -> string {
         return [
             ["When this macro runs", "", ""],
@@ -218,6 +221,19 @@ export global Macros {
             ["timer", "is done", ""],
             ["timer", "is running", ""],
             ["join", "", ""],
+            ["set", "to", ""],
+            ["set", "to", ""],
+            ["set", "to", ""],
+            ["set", "to", ""],
+            ["set", "to", ""],
+            ["set", "to", ""],
+            ["When", "changes", ""],
+            ["", "", ""],
+            ["", "", ""],
+            ["", "", ""],
+            ["", "", ""],
+            ["", "", ""],
+            ["", "", ""],
         ][kind][part];
     }
     public pure function input(kind: int, slot: int) -> int {
@@ -226,58 +242,16 @@ export global Macros {
             [1, 0], [1, 0], [2, 6], [5, 5], [5, 0], [5, 0],
             [2, 0], [4, 0], [6, 0], [7, 7], [7, 7], [8, 0], [8, 0],
             [1, 0], [1, 0], [1, 0],
-            [9, 0], [9, 0], [9, 0], [9, 0], [5, 9], [9, 0], [9, 0], [9, 0], [10, 10]][kind][slot];
-    }
-    // What the block does, for its tooltip.
-    public pure function tooltip(kind: int) -> string {
-        return ["Starts the macro: the blocks under it run in order when the macro runs.",
-            "Moves the live slide forward this many slides.",
-            "Moves the live slide back this many slides.",
-            "Blacks out the chosen display. The other displays keep showing.",
-            "Blacks out every display.",
-            "Brings the chosen display back from black.",
-            "Brings every display back from black.",
-            "Pauses for this many seconds before the next block.",
-            "Runs the blocks inside it this many times, then carries on.",
-            "Stops this macro at once, everything it is doing.",
-            "Starts another macro, which runs on its own while this one carries on.",
-            "Starts another macro and waits until it is done before carrying on.",
-            "Lays the chosen prop over the chosen display.",
-            "Lays the chosen prop over every display.",
-            "Takes the chosen prop off the chosen display.",
-            "Takes the chosen prop off every display.",
-            "Takes every prop off every display.",
-            "Goes to the first slide of the deck this many decks ahead in the playlist.",
-            "Goes to the first slide of the deck this many decks back in the playlist.",
-            "Gives the chosen display the chosen screen, as Settings → Displays does.",
-            "Screens' text boxes with this class name show this text, until OpenPresenter restarts.",
-            "Hides screens' elements with this class name, until shown again or OpenPresenter restarts.",
-            "Shows screens' elements with this class name again.",
-            "A display. Drop it into an \"is\" block, or into a block's display menu.",
-            "A prop. Drop it into an \"is\" block, or into a block's prop menu.",
-            "A screen. Drop it into an \"is\" block, or into a block's screen menu.",
-            "Compares two variables: what it checks depends on what they are. Drop it into an \"if\".",
-            "The opposite of \"is\". Drop it into an \"if\".",
-            "Runs the blocks inside it only when its condition holds.",
-            "Runs the first blocks inside it when its condition holds, and the others when it doesn't.",
-            "Sets Audio Output's volume (Settings → Audio), from 0 to 100%. It is kept.",
-            "Sets Audio Monitoring's volume (Settings → Audio), from 0 to 100%. It is kept.",
-            "Sets the live slide's volume, from 0 to 100%, until another slide goes live.",
-            "One of the Show tab's timers. Drop it into a timer block, or into text to show its time.",
-            "Starts the timer from where it stopped, as Start in the Show tab's Timers does.",
-            "Stops the timer where it is.",
-            "Sets the timer back to its full time, not counting.",
-            "Adds this much time to the timer (a minus takes time off), such as 5:00 or -1:00.",
-            "Starts the blocks under it when the timer reaches zero, however it was started.",
-            "Holds when the timer has reached zero. Drop it into an \"if\".",
-            "Holds while the timer is counting. Drop it into an \"if\".",
-            "Text and timers one after the other, such as \"Starts in \" and a timer. Drop it into text."][kind];
+            [9, 0], [9, 0], [9, 0], [9, 0], [5, 9], [9, 0], [9, 0], [9, 0], [10, 10],
+            [11, 10], [11, 1], [11, 2], [11, 4], [11, 6], [11, 9], [12, 0],
+            [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]][kind][slot];
     }
     // Its category's color: Events the app's violet, Slides dark blue,
     // Props dark green, Screens dark purple, Audio dark yellow, Timers dark
-    // teal, Logic dark red.
+    // teal, Logic dark red, Variables orange.
     public pure function color(kind: int) -> color {
-        return kind >= 30 && kind <= 32 ? #8A6A0A
+        return kind >= 42 ? #C2410C
+            : kind >= 30 && kind <= 32 ? #8A6A0A
             : kind >= 33 && kind <= 41 ? #0E6E7A
             : kind == 0 || (kind >= 9 && kind <= 11) ? #8B5CF6
             : kind <= 2 || kind == 17 || kind == 18 || kind == 23 ? #1F4E9E
@@ -291,15 +265,22 @@ export global Macros {
     // display and a screen, "is set to" (reversed, "overlaid by", "set
     // on"); otherwise (two of a kind, or a side empty) "is".
     public pure function relation(left: int, right: int, negated: bool) -> string {
+        return root.relation-of(root.like(left), root.like(right), negated);
+    }
+    pure function relation-of(left: int, right: int, negated: bool) -> string {
         return (left == 24 && (right == 23 || right == 25)) ? (negated ? "is not currently overlaying" : "is currently overlaying")
             : ((left == 23 || left == 25) && right == 24) ? (negated ? "is not currently overlaid by" : "is currently overlaid by")
             : (left == 23 && right == 25) ? (negated ? "is not set to" : "is set to")
             : (left == 25 && right == 23) ? (negated ? "is not set on" : "is set on")
             : (negated ? "is not" : "is");
     }
+    // A display, prop or screen variable (ADR-0014) reads as one of those.
+    public pure function like(kind: int) -> int {
+        return kind >= 51 && kind <= 53 ? kind - 28 : kind;
+    }
     // Hat blocks start a macro: a dome on top, nothing above them.
     public pure function is-hat(kind: int) -> bool {
-        return kind == 0 || kind == 38;
+        return kind == 0 || kind == 38 || kind == 48;
     }
     // "repeat", "if" and "if … else" are shaped like a C, with blocks
     // inside ("if … else" has two).
@@ -312,8 +293,18 @@ export global Macros {
     }
     // Round blocks: variables, timers and "join" (ADR-0014).
     public pure function is-round(kind: int) -> bool {
-        return (kind >= 23 && kind <= 25) || kind == 33 || kind == 41;
+        return (kind >= 23 && kind <= 25) || kind == 33 || kind == 41 || root.is-named(kind);
     }
+    // A macro variable's round block, showing its name (ADR-0014).
+    public pure function is-named(kind: int) -> bool {
+        return kind >= 49 && kind <= 54;
+    }
+    // The kinds a variable can be, as the set block's menu lists them.
+    public pure function variable-kind-name(kind: int) -> string {
+        return ["Text", "Number", "Display", "Prop", "Screen", "Timer"][kind - 42];
+    }
+    // The set block the palette shows: its kind, as chosen in its menu.
+    in-out property <int> palette-set-kind: 42;
     // Pointed blocks: "is" and the timer checks.
     public pure function is-pointed(kind: int) -> bool {
         return kind == 26 || kind == 27 || kind == 39 || kind == 40;

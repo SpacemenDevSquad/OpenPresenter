@@ -20,8 +20,7 @@ const MACRO_MAGIC: &[u8; 8] = b"OPENPMAC";
 struct SharedMacro {
     name: String,
     symbol: MacroSymbol,
-    /// The blocks as JSON, as the database keeps them: `postcard` can't
-    /// read back the untagged [`model::TextValue`].
+    /// The blocks as JSON, as the database keeps them.
     stacks: String,
 }
 

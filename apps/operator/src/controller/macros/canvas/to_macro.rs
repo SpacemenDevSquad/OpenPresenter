@@ -7,10 +7,10 @@ use crate::controller::macros::canvas::kinds::{
     JOIN, REPEAT, RESET_TIMER, SET_CLASS_TEXT, SET_MONITOR_VOLUME, SET_OUTPUT_VOLUME, SET_SCREEN,
     SET_SLIDE_VOLUME, SHOW_CLASS, SHOW_PROP, SHOW_PROP_ON, START_MACRO, START_MACRO_AND_WAIT,
     START_TIMER, STOP_TIMER, TIMER, TIMER_DONE, TIMER_RUNNING, VARIABLE_DISPLAY, VARIABLE_PROP,
-    VARIABLE_SCREEN, WAIT, WHEN_TIMER_ENDS,
+    VARIABLE_SCREEN, WAIT, WHEN_CHANGES, WHEN_TIMER_ENDS, is_named, is_set, variable_kind_of,
 };
 use crate::controller::macros::canvas::values::{Value, variable_of};
-use model::Block;
+use model::{Block, Input};
 
 impl Canvas {
     /// The blocks as a macro keeps them (not the ones being dragged).
@@ -25,33 +25,93 @@ impl Canvas {
             .collect()
     }
 
+    /// Place `slot` of block `id` as a macro keeps it: the macro variable
+    /// dropped over it, or `value`, its own.
+    fn input<T>(&self, id: usize, slot: usize, value: T) -> Input<T> {
+        match &self.named[id][slot] {
+            Some(name) => Input::Variable(name.clone()),
+            None => Input::Set(value),
+        }
+    }
+
     /// Block `id` (and its body) as a macro keeps it.
     pub(crate) fn to_block(&self, id: usize) -> Block {
-        let count = || match self.values[id][0] {
-            Value::Count(count) => count,
-            _ => 1,
+        let count = || {
+            self.input(
+                id,
+                0,
+                match self.values[id][0] {
+                    Value::Count(count) => count,
+                    _ => 1,
+                },
+            )
         };
-        let display_in = |slot: usize| match &self.values[id][slot] {
-            Value::Display(display) => display.clone(),
-            _ => String::new(),
+        let display_in = |slot: usize| {
+            self.input(
+                id,
+                slot,
+                match &self.values[id][slot] {
+                    Value::Display(display) => display.clone(),
+                    _ => String::new(),
+                },
+            )
         };
         let display = || display_in(0);
         let chosen = || match self.values[id][0] {
-            Value::Macro(chosen) | Value::Prop(chosen) => chosen,
+            Value::Macro(chosen) => chosen,
             _ => None,
         };
-        let text_in = |slot: usize| match &self.values[id][slot] {
-            Value::Text(text) => text.clone(),
-            _ => String::new(),
+        let prop = || {
+            self.input(
+                id,
+                0,
+                match self.values[id][0] {
+                    Value::Prop(chosen) => chosen,
+                    _ => None,
+                },
+            )
         };
-        let rich_in = |slot: usize| match &self.values[id][slot] {
-            Value::Rich(text) => text.clone(),
-            Value::Text(text) => model::TextValue::Text(text.clone()),
+        let text_in = |slot: usize| {
+            self.input(
+                id,
+                slot,
+                match &self.values[id][slot] {
+                    Value::Text(text) | Value::Number(text) => text.clone(),
+                    _ => String::new(),
+                },
+            )
+        };
+        let rich_in = |slot: usize| match (&self.named[id][slot], &self.values[id][slot]) {
+            (Some(name), _) => model::TextValue::Variable {
+                variable: name.clone(),
+            },
+            (None, Value::Rich(text)) => text.clone(),
+            (None, Value::Text(text)) => model::TextValue::Text(text.clone()),
             _ => model::TextValue::default(),
         };
-        let timer_in = |slot: usize| match &self.values[id][slot] {
+        let timer_in = |slot: usize| {
+            self.input(
+                id,
+                slot,
+                match &self.values[id][slot] {
+                    Value::Timer(timer) => *timer,
+                    _ => None,
+                },
+            )
+        };
+        let own_timer = || match &self.values[id][0] {
             Value::Timer(timer) => *timer,
             _ => None,
+        };
+        let screen_in = |slot: usize| {
+            self.input(
+                id,
+                slot,
+                match self.values[id][slot] {
+                    Value::Screen(screen) => screen,
+                    _ => None,
+                },
+            )
         };
         match self.kinds[id] {
             FORWARD => Block::Forward { slides: count() },
@@ -61,10 +121,14 @@ impl Canvas {
             CLEAR_DISPLAY => Block::ClearDisplay { display: display() },
             CLEAR => Block::Clear,
             WAIT => Block::Wait {
-                tenths: match self.values[id][0] {
-                    Value::Tenths(tenths) => tenths,
-                    _ => 10,
-                },
+                tenths: self.input(
+                    id,
+                    0,
+                    match self.values[id][0] {
+                        Value::Tenths(tenths) => tenths,
+                        _ => 10,
+                    },
+                ),
             },
             REPEAT => Block::Repeat {
                 times: count(),
@@ -77,30 +141,27 @@ impl Canvas {
             START_MACRO => Block::StartMacro { macro_id: chosen() },
             START_MACRO_AND_WAIT => Block::StartMacroAndWait { macro_id: chosen() },
             SHOW_PROP_ON => Block::ShowPropOn {
-                prop: chosen(),
+                prop: prop(),
                 display: display_in(1),
             },
-            SHOW_PROP => Block::ShowProp { prop: chosen() },
+            SHOW_PROP => Block::ShowProp { prop: prop() },
             HIDE_PROP_FROM => Block::HidePropFrom {
-                prop: chosen(),
+                prop: prop(),
                 display: display_in(1),
             },
-            HIDE_PROP => Block::HideProp { prop: chosen() },
+            HIDE_PROP => Block::HideProp { prop: prop() },
             HIDE_ALL_PROPS => Block::HideAllProps,
             FORWARD_DECKS => Block::ForwardDecks { decks: count() },
             BACK_DECKS => Block::BackDecks { decks: count() },
             SET_SCREEN => Block::SetScreen {
                 display: display(),
-                screen: match self.values[id][1] {
-                    Value::Screen(screen) => screen,
-                    _ => None,
-                },
+                screen: screen_in(1),
             },
             SET_CLASS_TEXT => Block::SetClassText {
                 class: text_in(0),
                 text: rich_in(1),
             },
-            TIMER => Block::Timer { timer: timer_in(0) },
+            TIMER => Block::Timer { timer: own_timer() },
             JOIN => Block::Join {
                 left: rich_in(0),
                 right: rich_in(1),
@@ -112,7 +173,7 @@ impl Canvas {
                 time: text_in(0),
                 timer: timer_in(1),
             },
-            WHEN_TIMER_ENDS => Block::WhenTimerEnds { timer: timer_in(0) },
+            WHEN_TIMER_ENDS => Block::WhenTimerEnds { timer: own_timer() },
             TIMER_DONE | TIMER_RUNNING => Block::TimerCheck(model::TimerCondition {
                 timer: timer_in(0),
                 running: self.kinds[id] == TIMER_RUNNING,
@@ -155,14 +216,48 @@ impl Canvas {
                 }
             }
             SET_OUTPUT_VOLUME | SET_MONITOR_VOLUME | SET_SLIDE_VOLUME => {
-                let percent = match self.values[id][0] {
-                    Value::Percent(percent) => percent,
-                    _ => 100,
-                };
+                let percent = self.input(
+                    id,
+                    0,
+                    match self.values[id][0] {
+                        Value::Percent(percent) => percent,
+                        _ => 100,
+                    },
+                );
                 match self.kinds[id] {
                     SET_OUTPUT_VOLUME => Block::SetOutputVolume { percent },
                     SET_MONITOR_VOLUME => Block::SetMonitorVolume { percent },
                     _ => Block::SetSlideVolume { percent },
+                }
+            }
+            WHEN_CHANGES => Block::WhenVariableChanges {
+                variable: self.named[id][0].clone(),
+            },
+            kind if is_named(kind) => Block::Named {
+                name: self.variable_name(id).unwrap_or_default().to_string(),
+                kind: variable_kind_of(kind).unwrap_or(model::VariableKind::Text),
+            },
+            kind if is_set(kind) => {
+                let value = match variable_kind_of(kind) {
+                    Some(model::VariableKind::Number) => model::VariableValue::Number(text_in(1)),
+                    Some(model::VariableKind::Display) => {
+                        model::VariableValue::Display(display_in(1))
+                    }
+                    Some(model::VariableKind::Prop) => model::VariableValue::Prop(self.input(
+                        id,
+                        1,
+                        match self.values[id][1] {
+                            Value::Prop(chosen) => chosen,
+                            _ => None,
+                        },
+                    )),
+                    Some(model::VariableKind::Screen) => model::VariableValue::Screen(screen_in(1)),
+                    Some(model::VariableKind::Timer) => model::VariableValue::Timer(timer_in(1)),
+                    _ => model::VariableValue::Text(rich_in(1)),
+                };
+                Block::SetVariable {
+                    name: self.variable_name(id).unwrap_or_default().to_string(),
+                    value,
                 }
             }
             _ => Block::WhenMacroRuns,

@@ -39,8 +39,7 @@
 //!
 //! Macro files (`.opm`, ADR-0014) hold one macro to share: magic
 //! `OPENPMAC`, its name, symbol and blocks as the data. The blocks are
-//! kept as JSON text, as in the database, since `postcard` can't read
-//! back the untagged [`model::TextValue`].
+//! kept as JSON text, as in the database.
 //!
 //! (Text imports are in the `import-text` crate, ADR-0007.)
 //!

@@ -4,14 +4,19 @@ import { Macros } from "state.slint";
 
 // Whether a dragged block of `drag-kind` fits a place of type `input`
 // (ADR-0014): a variable into a matching menu or a side of "is", an "is"
-// block into an "if".
+// block into an "if", a macro variable into a place of its kind.
 global Fits {
     public pure function fits(input: int, drag-kind: int) -> bool {
-        return (input == 2 && drag-kind == 23) || (input == 4 && drag-kind == 24) || (input == 6 && drag-kind == 25)
-            || (input == 7 && drag-kind >= 23 && drag-kind <= 25)
+        return (input == 1 && drag-kind == 50)
+            || (input == 2 && (drag-kind == 23 || drag-kind == 51))
+            || (input == 4 && (drag-kind == 24 || drag-kind == 52))
+            || (input == 5 && (drag-kind == 49 || drag-kind == 50))
+            || (input == 6 && (drag-kind == 25 || drag-kind == 53))
+            || (input == 7 && ((drag-kind >= 23 && drag-kind <= 25) || drag-kind == 33 || Macros.is-named(drag-kind)))
             || (input == 8 && (drag-kind == 26 || drag-kind == 27 || drag-kind == 39 || drag-kind == 40))
-            || (input == 9 && drag-kind == 33)
-            || (input == 10 && (drag-kind == 33 || drag-kind == 41));
+            || (input == 9 && (drag-kind == 33 || drag-kind == 54))
+            || (input == 10 && (drag-kind == 33 || drag-kind == 41 || drag-kind == 49 || drag-kind == 50))
+            || (input == 12 && Macros.is-named(drag-kind));
     }
     // Whether the dragged block is near a place whose top-left corner is
     // at (x, y) on the canvas.
@@ -26,7 +31,7 @@ global Fits {
 export component SidePill inherits Rectangle {
     in property <int> variable-kind: -1;
     // What it takes (a place of `Fits`): 7 a variable, 9 a timer, 10 a
-    // timer or "join".
+    // timer or "join", or any other place holding a macro variable.
     in property <int> accepts: 7;
     in property <string> value;
     in property <bool> interactive;
@@ -53,7 +58,8 @@ export component SidePill inherits Rectangle {
         x: 12px;
         visible: root.filled;
         text: root.value != "" ? root.value
-            : root.filled && root.variable-kind >= 23 && root.variable-kind <= 25 ? ["display", "prop", "screen"][root.variable-kind - 23] : "";
+            : root.filled && root.variable-kind >= 23 && root.variable-kind <= 25 ? ["display", "prop", "screen"][root.variable-kind - 23]
+            : root.variable-kind == 33 ? "timer" : "";
         color: white;
         font-size: 13px;
         font-weight: 600;
@@ -88,6 +94,85 @@ export component SidePill inherits Rectangle {
     }
 }
 
+// A value in a block: a number in a white oval to type into, or a display,
+// macro, prop, screen or timer in a darker oval with an arrow, chosen from
+// a menu. A
+// variable dragged near a menu it fits lights it up (ADR-0014).
+export component ValueSlot inherits Rectangle {
+    in property <int> input;
+    in property <string> value;
+    in property <bool> interactive;
+    // Its menu opens (on the canvas, and in the palette).
+    in property <bool> opens: root.interactive;
+    in property <color> tint;
+    in property <length> canvas-x;
+    in property <length> canvas-y;
+    in property <bool> takes-drops;
+    callback typed(string);
+    // The menu's oval was clicked, this far across the oval.
+    callback opened(length);
+    callback hovered(bool);
+    property <bool> over: root.takes-drops && Fits.fits(root.input, Macros.drag-kind)
+        && Fits.near(root.canvas-x, root.canvas-y);
+    changed over => { root.hovered(self.over); }
+    // Typed in: a number (1), text (5, 10) or a side of "is" (7); the
+    // others are chosen from a menu.
+    property <bool> typed-in: root.input == 1 || root.input == 5 || root.input == 7 || root.input == 10;
+    width: root.typed-in ? Math.max(root.input == 1 ? 32px : 48px, number.preferred-width + 18px) : chosen.preferred-width + 34px;
+    height: 26px;
+    border-radius: 13px;
+    background: root.typed-in ? white : root.tint.darker(0.35);
+    border-width: root.over ? 2px : root.typed-in ? 0px : 1px;
+    border-color: root.over ? white : root.tint.brighter(0.3);
+    number := TextInput {
+        x: 9px;
+        width: parent.width - 18px;
+        height: parent.height;
+        visible: root.typed-in;
+        // Not in the palette: a press there drags the block out.
+        enabled: root.typed-in && root.interactive;
+        text: root.value;
+        read-only: !root.interactive;
+        color: #1D1D28;
+        font-size: 14px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        single-line: true;
+        accepted => {
+            root.typed(self.text);
+            self.clear-focus();
+        }
+        changed has-focus => {
+            if (!self.has-focus && root.typed-in) {
+                root.typed(self.text);
+            }
+        }
+    }
+    chosen := Text {
+        x: 11px;
+        visible: !root.typed-in;
+        text: root.value == "" ? "choose" : root.value;
+        color: white;
+        font-size: 14px;
+        font-italic: root.value == "";
+        vertical-alignment: center;
+    }
+    Text {
+        x: parent.width - 18px;
+        visible: !root.typed-in;
+        text: "▾";
+        color: white;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        enabled: root.opens && !root.typed-in;
+        mouse-cursor: pointer;
+        clicked => { root.opened(self.mouse-x); }
+    }
+}
+
 // An "if"'s condition (ADR-0014): a pointed "is" block with its two sides,
 // or an empty pointed hole for one. An "is" block dragged near lights it;
 // it, or a variable in it, can be dragged back out.
@@ -109,6 +194,8 @@ export component ConditionSlot inherits Rectangle {
     callback hovered(int, bool);
     // Pulled out of place `place`, starting at this canvas corner.
     callback pull-started(int, length, length);
+    // Text typed into side 10 or 11.
+    callback typed(int, string);
     callback pulled(length, length);
     callback let-go(length);
     property <bool> over: root.takes-drops && Fits.fits(8, Macros.drag-kind)
@@ -171,7 +258,9 @@ export component ConditionSlot inherits Rectangle {
             font-weight: 600;
             vertical-alignment: center;
         }
-        left-side := SidePill {
+        // A side holds a block, or takes text typed in (ADR-0014); a timer
+        // check's place only takes a timer.
+        if root.timer-check >= 0 || root.left-kind >= 0: SidePill {
             accepts: root.timer-check >= 0 ? 9 : 7;
             variable-kind: root.left-kind;
             value: root.left;
@@ -184,6 +273,17 @@ export component ConditionSlot inherits Rectangle {
             pulled(dx, dy) => { root.pulled(dx, dy); }
             let-go(at) => { root.let-go(at); }
         }
+        if root.timer-check < 0 && root.left-kind < 0: ValueSlot {
+            input: 7;
+            value: root.left;
+            interactive: root.interactive && root.filled;
+            tint: Macros.color(26);
+            canvas-x: root.canvas-x + inside.x + self.x;
+            canvas-y: root.canvas-y + inside.y + self.y;
+            takes-drops: root.takes-drops && root.filled;
+            typed(text) => { root.typed(10, text); }
+            hovered(over) => { root.hovered(10, over); }
+        }
         Text {
             text: root.timer-check == 0 ? "is done" : root.timer-check == 1 ? "is running"
                 : Macros.relation(root.left-kind, root.right-kind, root.negated);
@@ -192,7 +292,7 @@ export component ConditionSlot inherits Rectangle {
             font-weight: 600;
             vertical-alignment: center;
         }
-        if root.timer-check < 0: SidePill {
+        if root.timer-check < 0 && root.right-kind >= 0: SidePill {
             variable-kind: root.right-kind;
             value: root.right;
             interactive: root.interactive && root.filled;
@@ -204,83 +304,16 @@ export component ConditionSlot inherits Rectangle {
             pulled(dx, dy) => { root.pulled(dx, dy); }
             let-go(at) => { root.let-go(at); }
         }
-    }
-}
-
-// A value in a block: a number in a white oval to type into, or a display,
-// macro, prop, screen or timer in a darker oval with an arrow, chosen from
-// a menu. A
-// variable dragged near a menu it fits lights it up (ADR-0014).
-export component ValueSlot inherits Rectangle {
-    in property <int> input;
-    in property <string> value;
-    in property <bool> interactive;
-    // Its menu opens (on the canvas, and in the palette).
-    in property <bool> opens: root.interactive;
-    in property <color> tint;
-    in property <length> canvas-x;
-    in property <length> canvas-y;
-    in property <bool> takes-drops;
-    callback typed(string);
-    // The menu's oval was clicked, this far across the oval.
-    callback opened(length);
-    callback hovered(bool);
-    property <bool> over: root.takes-drops && Fits.fits(root.input, Macros.drag-kind)
-        && Fits.near(root.canvas-x, root.canvas-y);
-    changed over => { root.hovered(self.over); }
-    // Typed in: a number (1) or text (5); the others are chosen from a menu.
-    property <bool> typed-in: root.input == 1 || root.input == 5 || root.input == 10;
-    width: root.typed-in ? Math.max(root.input == 1 ? 32px : 48px, number.preferred-width + 18px) : chosen.preferred-width + 34px;
-    height: 26px;
-    border-radius: 13px;
-    background: root.typed-in ? white : root.tint.darker(0.35);
-    border-width: root.over ? 2px : root.typed-in ? 0px : 1px;
-    border-color: root.over ? white : root.tint.brighter(0.3);
-    number := TextInput {
-        x: 9px;
-        width: parent.width - 18px;
-        height: parent.height;
-        visible: root.typed-in;
-        // Not in the palette: a press there drags the block out.
-        enabled: root.typed-in && root.interactive;
-        text: root.value;
-        read-only: !root.interactive;
-        color: #1D1D28;
-        font-size: 14px;
-        font-weight: 600;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        single-line: true;
-        accepted => {
-            root.typed(self.text);
-            self.clear-focus();
+        if root.timer-check < 0 && root.right-kind < 0: ValueSlot {
+            input: 7;
+            value: root.right;
+            interactive: root.interactive && root.filled;
+            tint: Macros.color(26);
+            canvas-x: root.canvas-x + inside.x + self.x;
+            canvas-y: root.canvas-y + inside.y + self.y;
+            takes-drops: root.takes-drops && root.filled;
+            typed(text) => { root.typed(11, text); }
+            hovered(over) => { root.hovered(11, over); }
         }
-        changed has-focus => {
-            if (!self.has-focus && root.typed-in) {
-                root.typed(self.text);
-            }
-        }
-    }
-    chosen := Text {
-        x: 11px;
-        visible: !root.typed-in;
-        text: root.value == "" ? "choose" : root.value;
-        color: white;
-        font-size: 14px;
-        font-italic: root.value == "";
-        vertical-alignment: center;
-    }
-    Text {
-        x: parent.width - 18px;
-        visible: !root.typed-in;
-        text: "▾";
-        color: white;
-        font-size: 12px;
-        vertical-alignment: center;
-    }
-    TouchArea {
-        enabled: root.opens && !root.typed-in;
-        mouse-cursor: pointer;
-        clicked => { root.opened(self.mouse-x); }
     }
 }

@@ -12,6 +12,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Timers** in the Show tab's quick menu: + makes one that counts down a length or to a time of day. Start, stop and reset each from the list. They are kept with the library.
 - **Transitions:** decks can use None, Fade, Card, Wipe, Block, Push or Confetti, with a time and, for some, a direction, in Edit → Deck. Settings → Deck sets what new decks start with: None, unless changed. A slide can override its deck's transition in Edit → Slide. Edit → Deck can rename the deck.
 - **Macros:** the blocks on the right have working menus; a block dragged out keeps what they chose.
+- **Macro variables:** the orange Variables blocks set a named text, number, display, prop, screen or timer. Drag the name out to use it in other blocks or in "is"; "When it changes" runs when it does. "is" also takes typed values.
 - **Settings → Timers:** make, change and delete the Show tab's timers.
 - **Share macros:** right-click a macro → Export Macro… saves it as a `.opm` file. Import it with File → Import Macro…, or drop or double-click it. Its prop, screen, timer and macro choices are cleared, to pick your own.
 

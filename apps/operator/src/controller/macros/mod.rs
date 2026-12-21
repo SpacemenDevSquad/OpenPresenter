@@ -14,6 +14,7 @@ pub(crate) mod blocks;
 mod canvas;
 mod hotkeys;
 pub(crate) mod list;
+mod performing;
 pub(crate) mod runner;
 pub(crate) mod running;
 mod sharing;

@@ -54,6 +54,9 @@ pub(crate) enum Action {
     ClassHidden { class: String, hidden: bool },
     /// Sets a volume, in percent (ADR-0014).
     Volume { which: VolumeOf, percent: u32 },
+    /// A "set" block gave this variable a different value (ADR-0014): its
+    /// "When it changes" stacks start.
+    Changed(String),
 }
 
 /// What a timer block does to its timer (ADR-0014), as the Timers list's

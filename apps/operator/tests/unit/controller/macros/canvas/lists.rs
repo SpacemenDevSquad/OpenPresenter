@@ -38,7 +38,7 @@ fn blocks_go_inside_a_repeat_block_and_it_grows() {
         saved[1].blocks,
         vec![
             Block::Repeat {
-                times: 3,
+                times: 3.into(),
                 body: vec![Block::Black]
             },
             Block::Clear

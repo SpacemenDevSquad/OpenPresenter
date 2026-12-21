@@ -2,14 +2,15 @@
 
 use crate::controller::macros::canvas::Canvas;
 use crate::controller::macros::canvas::kinds::{
-    JOIN, TIMER, VARIABLE_DISPLAY, VARIABLE_PROP, VARIABLE_SCREEN, is_check, is_variable,
+    JOIN, TIMER, VARIABLE_DISPLAY, VARIABLE_PROP, VARIABLE_SCREEN, is_check,
 };
 use crate::controller::macros::canvas::lists::Stack;
 use crate::controller::macros::canvas::sizes::CONDITION_LEFT;
 use crate::controller::macros::canvas::values::{
     Value, text_value_of, variable_of, variable_value,
 };
-use model::Block;
+use crate::controller::macros::canvas::variables::fits;
+use model::{Block, Input, Side, VariableKind};
 
 impl Canvas {
     /// Puts block `id` (a variable or "is" block) into place `place` of
@@ -31,28 +32,51 @@ impl Canvas {
             _ => None,
         };
         let dropped = self.to_block(id);
+        // What it is as a side of "is": a variable, a timer or a macro
+        // variable (ADR-0014).
+        let as_side = match &dropped {
+            Block::Variable(variable) => Some(Side::Variable(variable.clone())),
+            Block::Timer { timer } => Some(Side::Timer(*timer)),
+            Block::Named { name, .. } => Some(Side::Named(name.clone())),
+            _ => None,
+        };
         if place >= CONDITION_LEFT {
             let side = place - CONDITION_LEFT;
-            // A timer into a timer check's place.
-            if let (Value::Condition(Some(held)), Block::Timer { timer }) =
-                (&mut self.values[into][0], &dropped)
-                && let Some(check) = &mut held.timer
-            {
-                check.timer = *timer;
+            let Value::Condition(Some(held)) = &mut self.values[into][0] else {
+                return false;
+            };
+            // A timer, or a timer variable, into a timer check's place.
+            if let Some(check) = &mut held.timer {
+                check.timer = match dropped {
+                    Block::Timer { timer } => Input::Set(timer),
+                    Block::Named {
+                        name,
+                        kind: VariableKind::Timer,
+                    } => Input::Variable(name),
+                    _ => return false,
+                };
                 return true;
             }
-            if let (Value::Condition(Some(held)), Some(variable)) =
-                (&mut self.values[into][0], variable)
-                && held.timer.is_none()
-            {
-                *(if side == 0 {
-                    &mut held.left
-                } else {
-                    &mut held.right
-                }) = Some(variable);
-                return true;
+            if as_side.is_none() {
+                return false;
             }
-            return false;
+            *(if side == 0 {
+                &mut held.left
+            } else {
+                &mut held.right
+            }) = as_side;
+            return true;
+        }
+        // A macro variable goes over a place it fits (ADR-0014).
+        if let Block::Named { name, kind } = &dropped
+            && let Some(slot) = self.values[into].get(place)
+            && !matches!(slot, Value::Side(_))
+        {
+            if !fits(slot, *kind) {
+                return false;
+            }
+            self.named[into][place] = Some(name.clone());
+            return true;
         }
         let Some(slot) = self.values[into].get_mut(place) else {
             return false;
@@ -61,7 +85,7 @@ impl Canvas {
             (Value::Display(_), VARIABLE_DISPLAY)
             | (Value::Prop(_), VARIABLE_PROP)
             | (Value::Screen(_), VARIABLE_SCREEN) => variable.as_ref().map(variable_value),
-            (Value::Side(_), _) if is_variable(kind) => Some(Value::Side(variable)),
+            (Value::Side(_), _) => as_side.map(|side| Value::Side(Some(side))),
             (Value::Condition(_), _) if is_check(kind) => Some(Value::Condition(condition)),
             // Timers (ADR-0014): into a timer's place, or a text place.
             (Value::Timer(_), TIMER) => match &dropped {
@@ -74,6 +98,8 @@ impl Canvas {
         match new {
             Some(new) => {
                 *slot = new;
+                // It takes the place of a macro variable there.
+                self.named[into][place] = None;
                 true
             }
             None => false,
@@ -84,53 +110,18 @@ impl Canvas {
     /// pulled out: it becomes a block of its own, dragged with its top-left
     /// corner at (`x`, `y`). Returns whether there was one.
     pub(crate) fn detach(&mut self, from: usize, place: usize, x: f32, y: f32) -> bool {
-        let Some(values) = self.values.get_mut(from) else {
+        if from >= self.values.len() {
             return false;
-        };
-        let block = if place >= CONDITION_LEFT {
-            let Value::Condition(Some(held)) = &mut values[0] else {
-                return false;
-            };
-            // A timer check's timer (ADR-0014).
-            if let Some(check) = &mut held.timer {
-                check
-                    .timer
-                    .take()
-                    .map(|timer| Block::Timer { timer: Some(timer) })
-            } else {
-                let side = if place == CONDITION_LEFT {
-                    &mut held.left
-                } else {
-                    &mut held.right
-                };
-                side.take().map(Block::Variable)
-            }
+        }
+        // A macro variable over the place comes out first (ADR-0014); a
+        // "set" block's own name gives a copy.
+        let block = if let Some(name) = self.named[from].get_mut(place).and_then(Option::take) {
+            Some(self.named_block(name, self.values[from].get(place)))
+        } else if let (Value::Name(name), true) = (&self.values[from][0], place == 0) {
+            let name = name.clone();
+            Some(self.named_block(name, None))
         } else {
-            match values.get_mut(place) {
-                Some(Value::Side(side)) => side.take().map(Block::Variable),
-                Some(Value::Condition(condition)) => {
-                    condition.take().map(|condition| match condition.timer {
-                        Some(check) => Block::TimerCheck(check),
-                        None => Block::Compare(condition),
-                    })
-                }
-                // Timers (ADR-0014): out of a timer's place or a text place.
-                Some(Value::Timer(timer)) => timer
-                    .take()
-                    .map(|timer| Block::Timer { timer: Some(timer) }),
-                Some(Value::Rich(text)) => match std::mem::take(text) {
-                    model::TextValue::Timer { timer } => Some(Block::Timer { timer }),
-                    model::TextValue::Join { join } => {
-                        let (left, right) = *join;
-                        Some(Block::Join { left, right })
-                    }
-                    typed @ model::TextValue::Text(_) => {
-                        *text = typed;
-                        None
-                    }
-                },
-                _ => None,
-            }
+            self.take_out(from, place)
         };
         let Some(block) = block else {
             return false;
@@ -145,6 +136,79 @@ impl Canvas {
         self.selected = vec![id];
         self.snap = None;
         true
+    }
+
+    /// What is in place `place` of block `from`, taken out as a block of
+    /// its own.
+    fn take_out(&mut self, from: usize, place: usize) -> Option<Block> {
+        let side_block = |canvas: &Canvas, side: Side| match side {
+            Side::Variable(variable) => Some(Block::Variable(variable)),
+            Side::Timer(timer) => Some(Block::Timer { timer }),
+            Side::Named(name) => Some(canvas.named_block(name, None)),
+            Side::Typed(_) => None,
+        };
+        let values = &mut self.values[from];
+        if place >= CONDITION_LEFT {
+            let Value::Condition(Some(held)) = &mut values[0] else {
+                return None;
+            };
+            // A timer check's timer (ADR-0014).
+            if let Some(check) = &mut held.timer {
+                return match std::mem::replace(&mut check.timer, Input::Set(None)) {
+                    Input::Set(timer) => timer.map(|timer| Block::Timer { timer: Some(timer) }),
+                    Input::Variable(name) => Some(Block::Named {
+                        name,
+                        kind: VariableKind::Timer,
+                    }),
+                };
+            }
+            let side = if place == CONDITION_LEFT {
+                &mut held.left
+            } else {
+                &mut held.right
+            };
+            if matches!(side, Some(Side::Typed(_))) {
+                return None;
+            }
+            let taken = side.take()?;
+            side_block(self, taken)
+        } else {
+            match values.get_mut(place) {
+                Some(Value::Side(side)) => {
+                    if matches!(side, Some(Side::Typed(_))) {
+                        return None;
+                    }
+                    let taken = side.take()?;
+                    side_block(self, taken)
+                }
+                Some(Value::Condition(condition)) => {
+                    condition.take().map(|condition| match condition.timer {
+                        Some(check) => Block::TimerCheck(check),
+                        None => Block::Compare(condition),
+                    })
+                }
+                // Timers (ADR-0014): out of a timer's place or a text place.
+                Some(Value::Timer(timer)) => timer
+                    .take()
+                    .map(|timer| Block::Timer { timer: Some(timer) }),
+                Some(Value::Rich(text)) => match std::mem::take(text) {
+                    model::TextValue::Timer { timer } => Some(Block::Timer { timer }),
+                    model::TextValue::Variable { variable } => Some(Block::Named {
+                        name: variable,
+                        kind: VariableKind::Text,
+                    }),
+                    model::TextValue::Join { join } => {
+                        let (left, right) = *join;
+                        Some(Block::Join { left, right })
+                    }
+                    typed @ model::TextValue::Text(_) => {
+                        *text = typed;
+                        None
+                    }
+                },
+                _ => None,
+            }
+        }
     }
 }
 

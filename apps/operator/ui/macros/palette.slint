@@ -182,6 +182,11 @@ export component BlockPalette inherits Panel {
                 dot: Macros.color(7);
                 clicked => { blocks.content-y = -logic.y; }
             }
+            CategoryButton {
+                text: "Variables";
+                dot: Macros.color(42);
+                clicked => { blocks.content-y = -variables.y; }
+            }
         }
         Rectangle { width: 1px; background: Theme.line; }
         // The blocks. Scrolled with the wheel only: a drag takes a block.
@@ -275,6 +280,21 @@ export component BlockPalette inherits Panel {
                 }
                 logic := SectionTitle { text: "LOGIC"; }
                 for kind in [7, 8, 28, 29, 26, 27]: HorizontalLayout {
+                    // Lined up on the left, a little in, so their notches line up.
+                    alignment: start;
+                    padding-left: 10px;
+                    PaletteBlock {
+                        kind: kind;
+                        dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
+                        dragged-to(x, y) => { root.dragged-to(x, y); }
+                        released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
+                    }
+                }
+                // ADR-0014: "When it changes", and the set block of the
+                // kind chosen in its menu.
+                variables := SectionTitle { text: "VARIABLES"; }
+                for kind in [48, Macros.palette-set-kind]: HorizontalLayout {
                     // Lined up on the left, a little in, so their notches line up.
                     alignment: start;
                     padding-left: 10px;

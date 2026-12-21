@@ -124,6 +124,8 @@ impl Controller {
     fn shown_text(&self, text: &TextValue, now: SystemTime) -> String {
         match text {
             TextValue::Text(text) => text.clone(),
+            // Filled in when the block ran (ADR-0014).
+            TextValue::Variable { .. } => String::new(),
             TextValue::Timer { timer } => self
                 .quick_timers
                 .list
@@ -164,7 +166,7 @@ impl Controller {
 /// Whether `text` shows a timer.
 fn shows_timer(text: &TextValue) -> bool {
     match text {
-        TextValue::Text(_) => false,
+        TextValue::Text(_) | TextValue::Variable { .. } => false,
         TextValue::Timer { .. } => true,
         TextValue::Join { join } => shows_timer(&join.0) || shows_timer(&join.1),
     }

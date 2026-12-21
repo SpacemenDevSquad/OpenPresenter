@@ -42,8 +42,10 @@ fn volume_blocks_take_0_to_100_percent_and_are_kept() {
         y: 0,
         blocks: vec![
             Block::WhenMacroRuns,
-            Block::SetOutputVolume { percent: 70 },
-            Block::SetSlideVolume { percent: 100 },
+            Block::SetOutputVolume { percent: 70.into() },
+            Block::SetSlideVolume {
+                percent: 100.into(),
+            },
         ],
     }];
     let mut canvas = Canvas::from_stacks(&stacks, Vec::new());
@@ -55,8 +57,10 @@ fn volume_blocks_take_0_to_100_percent_and_are_kept() {
     assert_eq!(
         canvas.to_stacks()[0].blocks[1..],
         [
-            Block::SetOutputVolume { percent: 0 },
-            Block::SetSlideVolume { percent: 100 }
+            Block::SetOutputVolume { percent: 0.into() },
+            Block::SetSlideVolume {
+                percent: 100.into()
+            }
         ]
     );
     let new = canvas.add(SET_MONITOR_VOLUME);
@@ -76,7 +80,7 @@ fn prop_and_macro_blocks_keep_what_was_chosen() {
     assert_eq!(
         canvas.to_block(overlay),
         Block::ShowPropOn {
-            prop: Some(7),
+            prop: Some(7).into(),
             display: "Front".into()
         }
     );
@@ -110,7 +114,7 @@ fn screen_and_class_blocks_keep_what_was_set() {
         canvas.to_block(screen),
         Block::SetScreen {
             display: "Front".into(),
-            screen: Some(model::ScreenChoice::Default)
+            screen: Some(model::ScreenChoice::Default).into()
         }
     );
     assert_eq!(
@@ -123,7 +127,7 @@ fn screen_and_class_blocks_keep_what_was_set() {
     assert_eq!(canvas.places()[screen].value2, "Default");
     let decks = canvas.add(BACK_DECKS);
     canvas.set_value(decks, 0, "2");
-    assert_eq!(canvas.to_block(decks), Block::BackDecks { decks: 2 });
+    assert_eq!(canvas.to_block(decks), Block::BackDecks { decks: 2.into() });
 }
 
 #[test]
@@ -144,7 +148,7 @@ fn a_variable_fills_a_matching_menu() {
     assert_eq!(
         canvas.to_block(0),
         Block::ShowPropOn {
-            prop: None,
+            prop: None.into(),
             display: "Front".into()
         }
     );

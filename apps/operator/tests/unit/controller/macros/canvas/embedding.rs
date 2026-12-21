@@ -28,8 +28,10 @@ fn variables_go_into_is_blocks_and_is_blocks_into_ifs() {
     canvas.hover(0, CONDITION_LEFT + 1, true);
     canvas.drop(false);
     let condition = model::Condition {
-        left: Some(model::Variable::Prop(Some(7))),
-        right: Some(model::Variable::Display("Front".into())),
+        left: Some(model::Side::Variable(model::Variable::Prop(Some(7)))),
+        right: Some(model::Side::Variable(model::Variable::Display(
+            "Front".into(),
+        ))),
         negated: true,
         timer: None,
     };
@@ -86,7 +88,7 @@ fn timers_are_chosen_from_a_menu_or_dropped_into_blocks() {
         canvas.to_block(add),
         Block::AddTime {
             time: "1:00".into(),
-            timer: Some(7)
+            timer: Some(7).into()
         }
     );
     // Pulled back out, it is a timer block again.
@@ -155,7 +157,7 @@ fn timer_checks_go_into_ifs_and_timers_stand_alone() {
     assert_eq!(
         condition.timer,
         Some(model::TimerCondition {
-            timer: Some(2),
+            timer: Some(2).into(),
             running: false
         })
     );

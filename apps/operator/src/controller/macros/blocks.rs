@@ -2,6 +2,7 @@
 
 use crate::controller::Controller;
 use crate::controller::macros::canvas::Canvas;
+use crate::controller::macros::canvas::kinds::is_set;
 use crate::controller::macros::canvas::values::{Choice, Value};
 
 /// How far (canvas units) pasted blocks go from the copied ones.
@@ -17,6 +18,10 @@ impl Controller {
         let id = self.macros.canvas.start_new(kind, x, y);
         let values = self.macros.palette.values(kind);
         self.macros.canvas.set_values(id, values);
+        // A new variable (ADR-0014), not one already on the canvas.
+        if is_set(kind) {
+            self.macros.canvas.give_fresh_name(id);
+        }
         self.show_macro_canvas();
     }
 
@@ -140,6 +145,17 @@ impl Controller {
     /// Something was chosen from block `id`'s menu in place `slot`: entry
     /// `index` of the displays, macros, props, screens or timers it offers.
     pub fn macros_choose(&mut self, id: usize, slot: usize, index: usize) {
+        // A "set" block's first menu chooses its variable's kind
+        // (ADR-0014).
+        if slot == 0 && self.macros.canvas.variable_name(id).is_some() {
+            if let Some(kind) = model::VariableKind::ALL.get(index)
+                && self.macros.canvas.set_variable_kind(id, *kind)
+            {
+                self.show_macro_canvas();
+                self.save_canvas();
+            }
+            return;
+        }
         let menu = self.macros.canvas.menu_of(id, slot);
         if let Some(chosen) = self.menu_entry(menu, index)
             && self.macros.canvas.set_choice(id, slot, chosen)

@@ -4,8 +4,8 @@ use crate::controller::Controller;
 use crate::controller::macros::runner;
 use crate::controller::macros::runner::Runner;
 use crate::controller::macros::runner::actions::Action;
-use database::{DesignKind, MacroId};
-use protocol::Command;
+use crate::controller::macros::runner::variables::Variables;
+use database::MacroId;
 use std::time::{Duration, Instant};
 
 /// The shortest time a clicked macro stays lit, so even one that is done
@@ -28,6 +28,11 @@ pub(crate) struct Running {
     /// A run's stack waiting for this one to finish ("start macro X and
     /// wait for finish").
     notify: Option<(u64, usize)>,
+    /// Its variables (ADR-0014), blank when it starts.
+    variables: Variables,
+    /// Its stacks started by "When (variable) changes": each one's place
+    /// among the macro's stacks, and among `stacks`.
+    started_by_change: Vec<(usize, usize)>,
 }
 
 /// The most macro runs at once: a macro that starts itself stops here
@@ -114,6 +119,8 @@ impl Controller {
                 .collect(),
             linger: slint::Timer::default(),
             notify,
+            variables: Variables::default(),
+            started_by_change: Vec::new(),
         });
         self.show_macro_list();
         let count = self
@@ -142,10 +149,15 @@ impl Controller {
             else {
                 return;
             };
-            let Some((Some(runner), timer)) = running.stacks.get_mut(stack) else {
+            let Running {
+                stacks, variables, ..
+            } = running;
+            let Some((Some(runner), timer)) = stacks.get_mut(stack) else {
                 return;
             };
-            let Some(action) = runner.next_action(&|condition| facts.holds(condition)) else {
+            let Some(action) = runner.next_action(variables, &|condition, variables| {
+                facts.holds(condition, variables)
+            }) else {
                 running.stacks[stack].0 = None;
                 self.finish_macro_if_done(run);
                 return;
@@ -181,8 +193,59 @@ impl Controller {
                         return;
                     }
                 }
+                Action::Changed(name) => self.start_when_changed(run, &name),
                 other => self.perform(other),
             }
+        }
+    }
+
+    /// Variable `name` of run `run` changed (ADR-0014): the macro's stacks
+    /// under "When (it) changes" start, in the same run, except one still
+    /// running from before (so stacks that set each other's variables
+    /// can't go round forever).
+    fn start_when_changed(&mut self, run: u64, name: &str) {
+        let Some(macro_id) = self
+            .macros
+            .running
+            .iter()
+            .find(|found| found.run == run)
+            .map(|found| found.macro_id)
+        else {
+            return;
+        };
+        let Some(found) = self.read_macro(macro_id) else {
+            return;
+        };
+        for (place, blocks) in runner::runnable_when_changed(&found.stacks, name) {
+            let Some(running) = self
+                .macros
+                .running
+                .iter_mut()
+                .find(|found| found.run == run)
+            else {
+                return;
+            };
+            let earlier = running
+                .started_by_change
+                .iter()
+                .find(|(started, _)| *started == place)
+                .map(|(_, stack)| *stack);
+            let stack = match earlier {
+                Some(stack) if running.stacks[stack].0.is_some() => continue,
+                Some(stack) => {
+                    running.stacks[stack].0 = Some(Runner::new(blocks));
+                    stack
+                }
+                None => {
+                    running
+                        .stacks
+                        .push((Some(Runner::new(blocks)), slint::Timer::default()));
+                    let stack = running.stacks.len() - 1;
+                    running.started_by_change.push((place, stack));
+                    stack
+                }
+            };
+            self.continue_macro(run, stack);
         }
     }
 
@@ -201,107 +264,6 @@ impl Controller {
                 .database()
                 .and_then(|database| database.display_screens().ok())
                 .unwrap_or_default(),
-        }
-    }
-
-    /// Does what a running macro says.
-    fn perform(&mut self, action: Action) {
-        match action {
-            Action::Forward(slides) => {
-                for _ in 0..slides {
-                    self.next();
-                }
-            }
-            Action::Back(slides) => {
-                for _ in 0..slides {
-                    self.previous();
-                }
-            }
-            Action::Black(None) => self.link.send(Command::SetBlack { on: true }),
-            Action::Clear(None) => self.link.send(Command::SetBlack { on: false }),
-            Action::Black(Some(display)) | Action::Clear(Some(display)) if display.is_empty() => {
-                tracing::warn!("a display block has no display chosen");
-            }
-            Action::Black(Some(display)) => {
-                self.link
-                    .send(Command::SetDisplayBlack { display, on: true });
-            }
-            Action::Clear(Some(display)) => {
-                self.link
-                    .send(Command::SetDisplayBlack { display, on: false });
-            }
-            Action::ShowProp { prop: None, .. } | Action::HideProp { prop: None, .. } => {
-                tracing::warn!("a prop block has no prop chosen");
-            }
-            Action::ShowProp { display, .. } | Action::HideProp { display, .. }
-                if display.as_deref() == Some("") =>
-            {
-                tracing::warn!("a prop block has no display chosen");
-            }
-            Action::ShowProp {
-                prop: Some(prop),
-                display,
-            } => {
-                let design = self.database().and_then(|database| {
-                    database
-                        .designs(DesignKind::Prop)
-                        .ok()?
-                        .into_iter()
-                        .find(|(id, _)| *id == prop)
-                        .map(|(_, design)| design)
-                });
-                match design {
-                    Some(design) => self.link.send(Command::ShowProp {
-                        prop,
-                        design: Box::new(design),
-                        display,
-                    }),
-                    None => tracing::warn!(prop, "a prop to show isn't there"),
-                }
-            }
-            Action::HideProp {
-                prop: Some(prop),
-                display,
-            } => self.link.send(Command::HideProp { prop, display }),
-            Action::HideAllProps => self.link.send(Command::HideAllProps),
-            Action::Decks(decks) => {
-                let target = runner::deck_target(&self.presentation.items, self.live.slide, decks);
-                if let Some(index) = target {
-                    self.follow_live = true;
-                    self.link.send(Command::GoToSlide { index });
-                }
-            }
-            Action::SetScreen { display, screen } => match screen {
-                _ if display.is_empty() => {
-                    tracing::warn!("a screen block has no display chosen");
-                }
-                None => tracing::warn!("a screen block has no screen chosen"),
-                Some(model::ScreenChoice::Default) => self.set_screen_of(&display, None),
-                Some(model::ScreenChoice::Screen(screen)) => {
-                    self.set_screen_of(&display, Some(screen));
-                }
-            },
-            Action::ClassText { class, .. } | Action::ClassHidden { class, .. }
-                if class.is_empty() =>
-            {
-                tracing::warn!("a class block has no class name");
-            }
-            // The library's timers (ADR-0014).
-            Action::ClassText { class, text } => self.set_class_text(class, text),
-            Action::Timer { timer, does } => self.timer_action(timer, does),
-            Action::ClassHidden { class, hidden } => {
-                self.link.send(Command::SetClassHidden { class, hidden });
-            }
-            // Volumes (ADR-0014): the two in Settings are kept, as their
-            // sliders do; the slide's lasts until another slide goes live.
-            Action::Volume { which, percent } => match which {
-                runner::actions::VolumeOf::Output => self.set_audio_level(true, percent as i32),
-                runner::actions::VolumeOf::Monitor => self.set_audio_level(false, percent as i32),
-                runner::actions::VolumeOf::Slide => self.link.send(Command::SetSlideLevel {
-                    percent: percent.min(100),
-                }),
-            },
-            Action::Wait(_) | Action::End | Action::StartMacro { .. } => {}
         }
     }
 

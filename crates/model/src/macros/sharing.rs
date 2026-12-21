@@ -2,6 +2,7 @@
 
 use crate::macros::blocks::{Block, Condition, ScreenChoice, TextValue, Variable};
 use crate::macros::macro_definition::Macro;
+use crate::macros::variables::{Input, Side, VariableValue};
 
 impl Macro {
     /// This macro as it arrives in another library: its choices of prop,
@@ -28,15 +29,22 @@ fn clear_choices(blocks: &mut [Block]) {
             Block::ShowPropOn { prop, .. }
             | Block::ShowProp { prop }
             | Block::HidePropFrom { prop, .. }
-            | Block::HideProp { prop } => *prop = None,
-            Block::SetScreen { screen, .. } => clear_screen(screen),
-            Block::Timer { timer }
-            | Block::StartTimer { timer }
+            | Block::HideProp { prop } => clear_id(prop),
+            Block::SetScreen { screen, .. } => clear_input_screen(screen),
+            Block::Timer { timer } | Block::WhenTimerEnds { timer } => *timer = None,
+            Block::StartTimer { timer }
             | Block::StopTimer { timer }
             | Block::ResetTimer { timer }
-            | Block::AddTime { timer, .. }
-            | Block::WhenTimerEnds { timer } => *timer = None,
-            Block::TimerCheck(check) => check.timer = None,
+            | Block::AddTime { timer, .. } => clear_id(timer),
+            Block::TimerCheck(check) => clear_id(&mut check.timer),
+            // A variable's name is a plain word: kept.
+            Block::SetVariable { value, .. } => match value {
+                VariableValue::Text(text) => clear_text(text),
+                VariableValue::Prop(prop) => clear_id(prop),
+                VariableValue::Timer(timer) => clear_id(timer),
+                VariableValue::Screen(screen) => clear_input_screen(screen),
+                VariableValue::Number(_) | VariableValue::Display(_) => {}
+            },
             Block::SetClassText { text, .. } => clear_text(text),
             Block::Join { left, right } => {
                 clear_text(left);
@@ -69,13 +77,30 @@ fn clear_choices(blocks: &mut [Block]) {
 
 fn clear_condition(condition: &mut Condition) {
     if let Some(check) = &mut condition.timer {
-        check.timer = None;
+        clear_id(&mut check.timer);
     }
     for side in [&mut condition.left, &mut condition.right]
         .into_iter()
         .flatten()
     {
-        clear_variable(side);
+        match side {
+            Side::Variable(variable) => clear_variable(variable),
+            Side::Timer(timer) => *timer = None,
+            Side::Named(_) | Side::Typed(_) => {}
+        }
+    }
+}
+
+/// A prop or timer chosen in a place; a variable there is kept.
+fn clear_id(input: &mut Input<Option<i64>>) {
+    if let Input::Set(chosen) = input {
+        *chosen = None;
+    }
+}
+
+fn clear_input_screen(input: &mut Input<Option<ScreenChoice>>) {
+    if let Input::Set(screen) = input {
+        clear_screen(screen);
     }
 }
 
@@ -89,7 +114,7 @@ fn clear_variable(variable: &mut Variable) {
 
 fn clear_text(text: &mut TextValue) {
     match text {
-        TextValue::Text(_) => {}
+        TextValue::Text(_) | TextValue::Variable { .. } => {}
         TextValue::Timer { timer } => *timer = None,
         TextValue::Join { join } => {
             clear_text(&mut join.0);

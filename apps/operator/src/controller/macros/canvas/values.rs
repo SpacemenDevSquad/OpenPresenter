@@ -6,10 +6,13 @@ use crate::controller::macros::canvas::kinds::{
     HIDE_PROP, HIDE_PROP_FROM, IF, IF_ELSE, IS, IS_NOT, JOIN, REPEAT, RESET_TIMER, SET_CLASS_TEXT,
     SET_MONITOR_VOLUME, SET_OUTPUT_VOLUME, SET_SCREEN, SET_SLIDE_VOLUME, SHOW_CLASS, SHOW_PROP,
     SHOW_PROP_ON, START_MACRO, START_MACRO_AND_WAIT, START_TIMER, STOP_TIMER, TIMER, TIMER_DONE,
-    TIMER_RUNNING, VARIABLE_DISPLAY, VARIABLE_PROP, VARIABLE_SCREEN, WAIT, WHEN_TIMER_ENDS,
-    is_check, is_reporter,
+    TIMER_RUNNING, VARIABLE_DISPLAY, VARIABLE_PROP, VARIABLE_SCREEN, WAIT, WHEN_CHANGES,
+    WHEN_TIMER_ENDS, is_check, is_named, is_reporter, is_set,
 };
 use crate::controller::macros::canvas::lists::Stack;
+use crate::controller::macros::canvas::sizes::CONDITION_LEFT;
+use crate::controller::macros::canvas::variables::variable_values;
+use crate::controller::macros::runner::variables::{number_text, parse_number};
 use model::Block;
 
 /// What a block holds in one of its two places besides its words: a
@@ -38,8 +41,16 @@ pub(crate) enum Value {
     Screen(Option<model::ScreenChoice>),
     /// Text typed in: a class name, or what text boxes show (ADR-0014).
     Text(String),
-    /// A side of "is": a variable dropped in, if any (ADR-0014).
-    Side(Option<model::Variable>),
+    /// A side of "is": a variable or timer dropped in, or text typed, if
+    /// any (ADR-0014).
+    Side(Option<model::Side>),
+    /// A macro variable's name: in its "set" block, or its round block
+    /// (ADR-0014).
+    Name(String),
+    /// A number typed into a "set" block ("2.5", "-1").
+    Number(String),
+    /// A place that only takes a macro variable ("When it changes").
+    Hole,
     /// An "if"'s condition: an "is" block dropped in, if any.
     Condition(Option<model::Condition>),
 }
@@ -83,12 +94,17 @@ pub(crate) fn default_value(kind: i32) -> [Value; 2] {
         VARIABLE_SCREEN => [Value::Screen(None), Value::None],
         IS | IS_NOT => [Value::Side(None), Value::Side(None)],
         IF | IF_ELSE => [Value::Condition(None), Value::None],
+        WHEN_CHANGES => [Value::Hole, Value::None],
+        kind if is_set(kind) || is_named(kind) => variable_values(kind),
         SET_OUTPUT_VOLUME | SET_MONITOR_VOLUME | SET_SLIDE_VOLUME => {
             [Value::Percent(100), Value::None]
         }
         _ => [Value::None, Value::None],
     }
 }
+
+/// The name a new "set" block's variable starts with (ADR-0014).
+pub(crate) const FIRST_NAME: &str = "my variable";
 
 /// The most slides, times or seconds a block takes.
 const MOST_COUNT: u32 = 999;
@@ -106,6 +122,10 @@ impl Canvas {
         name_of: &dyn Fn(Choice, i64) -> String,
         display_name: &dyn Fn(&str) -> String,
     ) -> String {
+        // A macro variable dropped in shows its name (ADR-0014).
+        if let Some(Some(name)) = self.named.get(id).and_then(|named| named.get(slot)) {
+            return name.clone();
+        }
         value_label(&self.values[id][slot], name_of, display_name)
     }
 
@@ -135,6 +155,9 @@ impl Canvas {
     /// 999), or seconds to one decimal (0.1 to 3600). Something that isn't
     /// a number keeps the old value. Returns whether it changed.
     pub(crate) fn set_value(&mut self, id: usize, slot: usize, text: &str) -> bool {
+        if slot >= CONDITION_LEFT {
+            return self.type_into_condition(id, slot - CONDITION_LEFT, text);
+        }
         let Some(old) = self
             .values
             .get(id)
@@ -167,7 +190,22 @@ impl Canvas {
                 Value::Rich(model::TextValue::Text(text.trim().to_string()))
             }
             Value::Rich(_) | Value::Timer(_) => old.clone(),
-            Value::Side(_) | Value::Condition(_) => old.clone(),
+            Value::Side(None | Some(model::Side::Typed(_))) => Value::Side(typed_side(text)),
+            Value::Number(_) => match parse_number(text) {
+                Some(number) => Value::Number(number_text(number)),
+                None => old.clone(),
+            },
+            // Renaming a variable renames every copy of it (ADR-0014).
+            Value::Name(ref name) => {
+                let new = text.trim();
+                if new.is_empty() || new == name {
+                    return false;
+                }
+                let name = name.clone();
+                self.rename(&name, new);
+                return true;
+            }
+            Value::Side(_) | Value::Condition(_) | Value::Hole => old.clone(),
             Value::None
             | Value::Display(_)
             | Value::Macro(_)
@@ -227,8 +265,9 @@ pub(crate) fn value_label(
             name_of(Choice::Screen, *chosen)
         }
         Value::Text(text) => text.clone(),
-        Value::Side(Some(side)) => variable_text(side, name_of, display_name),
-        Value::Side(None) | Value::Condition(_) => String::new(),
+        Value::Side(Some(side)) => side_text(side, name_of, display_name),
+        Value::Name(text) | Value::Number(text) => text.clone(),
+        Value::Side(None) | Value::Condition(_) | Value::Hole => String::new(),
     }
 }
 
@@ -262,6 +301,7 @@ pub(crate) fn text_value_of(block: &Block) -> Option<model::TextValue> {
 fn rich_text(text: &model::TextValue, name_of: &dyn Fn(Choice, i64) -> String) -> String {
     match text {
         model::TextValue::Text(text) => text.clone(),
+        model::TextValue::Variable { variable } => variable.clone(),
         model::TextValue::Timer { timer: None } => "timer".into(),
         model::TextValue::Timer {
             timer: Some(chosen),
@@ -272,6 +312,26 @@ fn rich_text(text: &model::TextValue, name_of: &dyn Fn(Choice, i64) -> String) -
             rich_text(&join.1, name_of)
         ),
     }
+}
+
+/// A side of "is" as it shows: its variable, timer, name or text.
+pub(crate) fn side_text(
+    side: &model::Side,
+    name_of: &dyn Fn(Choice, i64) -> String,
+    display_name: &dyn Fn(&str) -> String,
+) -> String {
+    match side {
+        model::Side::Variable(variable) => variable_text(variable, name_of, display_name),
+        model::Side::Timer(Some(timer)) => name_of(Choice::Timer, *timer),
+        model::Side::Timer(None) => String::new(),
+        model::Side::Named(text) | model::Side::Typed(text) => text.clone(),
+    }
+}
+
+/// A side of "is" typed into: the text, or empty.
+pub(crate) fn typed_side(text: &str) -> Option<model::Side> {
+    let text = text.trim();
+    (!text.is_empty()).then(|| model::Side::Typed(text.to_string()))
 }
 
 /// A variable block's place holding `variable`.
