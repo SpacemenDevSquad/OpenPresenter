@@ -104,7 +104,11 @@ export component BlockPalette inherits Panel {
     callback released(length);
     // Blocks pass under it: nearly solid.
     background: Theme.surface.with-alpha(0.92);
-    TouchArea {}
+    // Clicks and the wheel stay here: what the list doesn't scroll (past
+    // its ends, or sideways) mustn't pan the canvas under it.
+    TouchArea {
+        scroll-event(event) => { return accept; }
+    }
     // Folded: a strip with the button that opens it.
     if !Macros.palette-open: VerticalLayout {
         padding-top: 8px;
@@ -176,6 +180,8 @@ export component BlockPalette inherits Panel {
         blocks := Flickable {
             interactive: false;
             content-height: list.preferred-height;
+            // Up and down only.
+            viewport-width: self.width;
             // Every block starts at the same place, as in Scratch.
             list := VerticalLayout {
                 padding: 14px;

@@ -65,3 +65,71 @@ fn the_canvas_keeps_its_keys_after_choosing_from_a_blocks_menu() {
     press("z".into());
     assert_eq!(heard.take(), ["display 1 in 0", "display 1 in 0", "undo"]);
 }
+
+#[test]
+fn every_palette_block_fits_inside_the_palette() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_current_tab(4);
+    ui.global::<Macros>().set_palette_open(true);
+    ui.show().expect("shows");
+    wait(50);
+    let palette = ElementHandle::find_by_element_type_name(&ui, "BlockPalette")
+        .next()
+        .expect("the palette");
+    let right_edge = palette.absolute_position().x + palette.size().width;
+    let widest = ElementHandle::find_by_element_type_name(&ui, "PaletteBlock")
+        .map(|block| block.absolute_position().x + block.size().width)
+        .fold(0.0_f32, f32::max);
+    assert!(
+        widest <= right_edge,
+        "a block ends at {widest}, the palette at {right_edge}"
+    );
+}
+
+/// A trackpad's first wheel event of a swipe is passed on by the list
+/// (Slint ignores it there); the testing backend can't send those phases,
+/// so this sends what it can.
+#[test]
+fn scrolling_the_palette_neither_pans_the_canvas_nor_scrolls_sideways() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_current_tab(4);
+    let macros = ui.global::<Macros>();
+    macros.set_palette_open(true);
+    ui.show().expect("shows");
+    macros.set_pan_x(400.0);
+    macros.set_pan_y(300.0);
+    wait(50);
+    let first_block_x = || {
+        ElementHandle::find_by_element_type_name(&ui, "PaletteBlock")
+            .next()
+            .expect("a block")
+            .absolute_position()
+            .x
+    };
+    let before = first_block_x();
+    let palette = ElementHandle::find_by_element_type_name(&ui, "BlockPalette")
+        .next()
+        .expect("the palette");
+    let position = LogicalPosition::new(
+        palette.absolute_position().x + palette.size().width - 60.0,
+        palette.absolute_position().y + 300.0,
+    );
+    // Up past the top, sideways as a trackpad does, and down past the end.
+    for (delta_x, delta_y) in [
+        (0.0, 200.0),
+        (-120.0, 0.0),
+        (-40.0, -30.0),
+        (0.0, -5000.0),
+        (0.0, -200.0),
+        (-10.0, -200.0),
+    ] {
+        ui.window().dispatch_event(WindowEvent::PointerScrolled {
+            position,
+            delta_x,
+            delta_y,
+        });
+        wait(50);
+    }
+    assert_eq!((macros.get_pan_x(), macros.get_pan_y()), (400.0, 300.0));
+    assert_eq!(first_block_x(), before, "no sideways scrolling");
+}

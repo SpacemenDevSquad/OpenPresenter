@@ -22,6 +22,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 ### Fixed
 
 - In a small window, the empty slide grid's text ran over the sidebars.
+- **Macros:** scrolling the blocks on the right moved the canvas a little, and could scroll them sideways.
 - **Linux:** listing sound and camera devices on two threads at once could crash OpenPresenter.
 - **macOS:** the app icon is the same size and shape as other apps' icons, and follows the dark and tinted icon styles of macOS 26 and later.
 
