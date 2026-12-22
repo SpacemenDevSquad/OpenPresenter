@@ -17,6 +17,7 @@ mod macro_variables;
 mod macros;
 mod menu_bar;
 mod prop_transition;
+mod section_order;
 mod settings;
 mod settings_timers;
 mod show;

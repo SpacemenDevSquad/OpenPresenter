@@ -17,9 +17,12 @@ The **Overlays tab** makes three kinds of **design**. Each is one slide with a n
 **Screens** give a display its own view, such as a confidence monitor. Settings → Displays picks one per display, or Default.
 
 - A screen's elements are drawn over the live slide. **Hide slide content** leaves out the chosen kinds (text, shapes, images, videos).
-- A screen's text box can show the **current, previous or next slide's text**, skipping disabled slides.
 - A screen uses the deck's transition, at the deck's time: displays change together.
 - Its elements can have a **class** name, which macros use to change their text or hide them.
+
+Every element's sections in the editor end with **Config**, on slides, props, themes and screens alike: its class, and what a text box shows.
+
+- Any text box can show the **current, previous or next slide's text**, skipping disabled slides. The output engine fills it in when drawing. A prop showing one is drawn again only when those words change.
 
 Screens reach the output engine through the protocol (`SetScreens`). Images are cached per slide, size and screen, so displays that look the same share one, and Default costs nothing extra.
 

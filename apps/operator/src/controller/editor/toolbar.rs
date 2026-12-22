@@ -61,13 +61,18 @@ impl Controller {
                     .into(),
             );
         }
-        // A screen's element: its text source (text boxes) and class.
-        let screen_element = match selected.as_slice() {
-            [(_, element)] if self.editor.overlays_mode && self.editing_screen() => Some(*element),
+        // One element: the Config section, with its class (ADR-0014) and
+        // a text box's text source (ADR-0010). On a screen, a live input
+        // chooses its kind there.
+        let single = match selected.as_slice() {
+            [(_, element)] => Some(*element),
             _ => None,
         };
-        editor.set_screen_config_shown(screen_element.is_some());
-        if let Some(element) = screen_element {
+        editor.set_config_shown(single.is_some());
+        editor.set_screen_config_shown(
+            single.is_some() && self.editor.overlays_mode && self.editing_screen(),
+        );
+        if let Some(element) = single {
             editor.set_element_class(element.class().into());
             let source = match element {
                 Element::Text(text_box) => Some(text_box.text_source),

@@ -1,0 +1,57 @@
+// CONFIG, at the bottom of every element's sections: its class for
+// macros (ADR-0014), and what a text box shows (ADR-0010). A screen's
+// live input chooses its kind here, and a theme's text box whether
+// imported text goes in.
+
+import { CheckBox } from "../../controls/check_box.slint";
+import { DropDown } from "../../controls/drop_down.slint";
+import { LabelField, NumberField } from "../../controls/fields.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+
+export component ConfigSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "CONFIG";
+        if Editor.live-shown && Editor.screen-config-shown: FieldRow {
+            label: "Input";
+            DropDown {
+                model: ["None", "Video", "Audio", "Display Capture"];
+                current-index <=> Editor.live-kind;
+                selected => { Editor.set-live-kind(self.current-index); }
+            }
+        }
+        if Editor.text-source-shown: FieldRow {
+            label: "Content";
+            DropDown {
+                model: ["Standard text", "Current slide", "Previous slide", "Next slide"];
+                current-index <=> Editor.text-source;
+                selected => { Editor.set-text-source(self.current-index); }
+            }
+        }
+        // A theme's text box.
+        if Editor.import-config-shown: CheckBox {
+            text: "Receive text input from import";
+            checked <=> Editor.import-box;
+            toggled => { Editor.set-import-box(self.checked); }
+        }
+        if Editor.import-config-shown && Editor.import-box: FieldRow {
+            label: "Lines";
+            NumberField {
+                text <=> Editor.import-lines-text;
+                apply(text) => { Editor.set-import-lines-text(text); }
+                step(step) => { Editor.step-import-lines(step); }
+            }
+        }
+        FieldRow {
+            label: "Class";
+            LabelField {
+                text <=> Editor.element-class;
+                // Applied on Enter or when the field is left.
+                accepted(text) => { Editor.set-element-class(text); }
+                left(text) => { Editor.set-element-class(text); }
+            }
+        }
+    }
+}

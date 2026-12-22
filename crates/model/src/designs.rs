@@ -4,7 +4,6 @@ use crate::elements::element::Element;
 use crate::elements::live_input::LiveKind;
 use crate::frame::SlideSize;
 use crate::slides::slide::Slide;
-use crate::text::text_box::TextSource;
 use crate::transitions::{Direction, Transition, TransitionKind};
 use serde::{Deserialize, Serialize};
 
@@ -190,7 +189,7 @@ impl Design {
     /// (with [`hide_slide`](Self::hide_slide), without the kinds of
     /// elements it hides), with the screen's
     /// elements on top, scaled to `size`. A text box with a
-    /// [`TextSource`] shows that slide's text in its own style (empty if
+    /// [`TextSource`](crate::TextSource) shows that slide's text in its own style (empty if
     /// there is no such slide).
     pub fn screen_view(&self, slides: &[Slide], index: usize, size: SlideSize) -> Slide {
         let mut view = match slides.get(index) {
@@ -208,33 +207,10 @@ impl Design {
         } else {
             self.slide.scaled(self.slide_size, size)
         };
-        for mut element in screen.elements {
-            if let Element::Text(text_box) = &mut element
-                && let Some(source) = text_box.text_source
-            {
-                text_box.text = source_text(slides, index, source);
-                text_box.spans.clear();
-                text_box.text_source = None;
-            }
-            view.elements.push(element);
-        }
-        view
+        view.elements.extend(screen.elements);
+        // The live slide's own boxes may show other text too.
+        view.with_text_sources(slides, index).unwrap_or(view)
     }
-}
-
-/// All the text of the slide `source` names, relative to slide `index`.
-/// Previous and next skip disabled slides, as the show does.
-fn source_text(slides: &[Slide], index: usize, source: TextSource) -> String {
-    let enabled = |position: &usize| slides.get(*position).is_some_and(|slide| !slide.disabled);
-    let found = match source {
-        TextSource::CurrentSlide => Some(index),
-        TextSource::PreviousSlide => (0..index).rev().find(enabled),
-        TextSource::NextSlide => (index + 1..slides.len()).find(enabled),
-    };
-    found
-        .and_then(|position| slides.get(position))
-        .map(Slide::text)
-        .unwrap_or_default()
 }
 
 #[cfg(test)]

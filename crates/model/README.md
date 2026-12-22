@@ -21,6 +21,7 @@ The plain data that everything else is built on: slides and what is on them, pre
 | [`src/text/spans.rs`](src/text/spans.rs) | Parts of a text box that look different from the rest. |
 | [`src/text/families.rs`](src/text/families.rs) | The font families slides use, to carry them in files and purge unused ones. |
 | [`src/text/import_lines.rs`](src/text/import_lines.rs) | The text box of a theme that imported text goes into. |
+| [`src/text/sources.rs`](src/text/sources.rs) | Text boxes that show a slide's words instead of their own. |
 | [`src/elements/element.rs`](src/elements/element.rs) | Anything that can be on a slide, and what all of it has in common. |
 | [`src/elements/shapes.rs`](src/elements/shapes.rs) | Rectangles, ellipses, triangles, stars and hearts, and what an outline is. |
 | [`src/elements/line.rs`](src/elements/line.rs) | A line: its points, its arrowheads, and adding and removing points. |

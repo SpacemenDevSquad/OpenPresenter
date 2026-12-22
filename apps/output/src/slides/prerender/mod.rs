@@ -161,9 +161,16 @@ impl Prerenderer {
                         });
                         continue;
                     }
-                    let view = request.screen.as_ref().map(|screen| {
-                        screen.screen_view(&request.slides, request.slide_index, request.slide_size)
-                    });
+                    // With a screen, or with its own boxes showing a
+                    // slide's words (ADR-0010).
+                    let view = match &request.screen {
+                        Some(screen) => Some(screen.screen_view(
+                            &request.slides,
+                            request.slide_index,
+                            request.slide_size,
+                        )),
+                        None => slide.with_text_sources(&request.slides, request.slide_index),
+                    };
                     let shown = view.as_ref().unwrap_or(slide);
                     let (size, width, height) = (request.slide_size, request.width, request.height);
                     // A slide with videos is always drawn as layers, so

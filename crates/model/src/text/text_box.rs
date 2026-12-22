@@ -37,8 +37,8 @@ pub struct TextBox {
     /// songs, this many lines per slide. `None` on every other box. At
     /// most one box of a theme has it.
     pub import_lines: Option<u32>,
-    /// On a screen (ADR-0010): this box shows the text of a slide (the
-    /// live one, or the one before or after it) instead of its own.
+    /// This box shows the text of a slide (the live one, or the one before
+    /// or after it) instead of its own (ADR-0010).
     pub text_source: Option<TextSource>,
     /// The element's class name, for macros to find it (ADR-0010). Empty
     /// for none.
@@ -48,8 +48,8 @@ pub struct TextBox {
     pub hidden: bool,
 }
 
-/// Which slide's text a screen's text box shows (ADR-0010): all the text
-/// on that slide, from every text box, one after another.
+/// Which slide's text a text box shows (ADR-0010): all the text on that
+/// slide, from every text box, one after another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TextSource {
     /// The live slide.

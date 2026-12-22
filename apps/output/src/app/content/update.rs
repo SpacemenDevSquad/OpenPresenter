@@ -151,25 +151,34 @@ impl Running {
     /// as it should show there (not while that display is black), once its
     /// image is drawn at the output's size.
     fn update_props(&mut self, now: Instant) {
+        // Each prop as it looks now: one showing a slide's words changes
+        // with the live slide (ADR-0010).
+        let live = self.show.live().visible_slide();
+        let views: Vec<(Option<model::Slide>, u64)> = self
+            .props
+            .iter()
+            .map(|prop| prop.view(&self.slides, live))
+            .collect();
         for index in 0..self.outputs.len() {
             let label = self.outputs[index].label.clone();
             let size = self.outputs[index].surface.size();
             let black = self.show.display_black(&label);
             let mut changed = false;
-            for prop in self.props.iter() {
+            for (prop, (shown, version)) in self.props.iter().zip(&views) {
                 let wanted = prop.on(&label) && !black;
                 let drawn = self
                     .prop_images
                     .get(&(prop.id, size))
                     .map(|(version, _)| *version);
                 if wanted
-                    && drawn != Some(prop.version)
-                    && self.pending_props.insert((prop.id, prop.version, size))
+                    && drawn != Some(*version)
+                    && self.pending_props.insert((prop.id, *version, size))
                 {
+                    let slide = shown.clone().unwrap_or_else(|| prop.design.slide.clone());
                     self.prerenderer.request(prerender::Request {
-                        slides: Arc::from(vec![prop.design.slide.clone()]),
+                        slides: Arc::from(vec![slide]),
                         slide_size: prop.design.slide_size,
-                        presentation_version: prop.version,
+                        presentation_version: *version,
                         slide_index: 0,
                         screen: None,
                         look: None,

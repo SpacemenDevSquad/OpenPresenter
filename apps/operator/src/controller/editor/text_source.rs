@@ -5,7 +5,7 @@ use crate::controller::editor::deck_settings::parse_count;
 use model::Element;
 
 impl Controller {
-    /// A screen's Config section → Text (ADR-0010): 0 the box's own text,
+    /// The Config section → Content (ADR-0010): 0 the box's own text,
     /// 1 the current slide's, 2 the previous slide's, 3 the next slide's.
     /// A box showing a slide's text says which in the editor and can't be
     /// typed into.
@@ -34,7 +34,7 @@ impl Controller {
         self.show_editor_toolbar();
     }
 
-    /// A screen's Config section → Class (ADR-0010): the selected element's
+    /// The Config section → Class (ADR-0014): the selected element's
     /// class name, for macros. Spaces around it are dropped.
     pub fn editor_set_element_class(&mut self, class: &str) {
         let [index] = self.editor.selected[..] else {

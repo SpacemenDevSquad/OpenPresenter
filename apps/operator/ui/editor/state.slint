@@ -17,8 +17,7 @@ export global Editor {
     // What they are: -1 nothing, 0 text boxes, 1 rectangles or pictures,
     // 2 both.
     in property <int> selected-kind: -1;
-    // Every selected element is a picture or a rectangle: the Size section
-    // shows, with their width and height in slide pixels ("" for
+    // No selected element is a line: the Size section shows, with their width and height in slide pixels ("" for
     // "Multiple") and the lock that keeps each one's shape (on until
     // turned off).
     in property <bool> size-shown;
@@ -157,17 +156,19 @@ export global Editor {
     callback set-prop-transition-time(string);
     callback step-prop-transition-time(int);
     callback set-prop-direction(int);
-    // A screen's element (ADR-0010): the Config section with its class and,
-    // for a text box, which slide's text it shows (0 its own, 1 current,
-    // 2 previous, 3 next).
+    // One element selected: the Config section, with its class (ADR-0014)
+    // and, for a text box, what it shows (0 its own text, 1 the current
+    // slide's, 2 the previous slide's, 3 the next slide's; ADR-0010). On a
+    // screen, a live input's kind is chosen there too.
+    in property <bool> config-shown;
     in property <bool> screen-config-shown;
     in property <bool> text-source-shown;
     in-out property <int> text-source;
     in-out property <string> element-class;
     callback set-text-source(int);
     callback set-element-class(string);
-    // A theme's text box: the Config section (ADR-0010), shown with one
-    // text box selected while editing a theme.
+    // A theme's text box, alone: the Config section's import settings
+    // (ADR-0010).
     in property <bool> import-config-shown;
     // The box receives imported text, and how many lines it holds.
     in-out property <bool> import-box;

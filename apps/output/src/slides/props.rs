@@ -33,6 +33,32 @@ impl ShownProp {
     pub fn transition(&self) -> model::Transition {
         self.design.prop_transition()
     }
+
+    /// The prop as it looks while slide `live` of `slides` is on screen
+    /// (`None`: no slide's words are), and a number for that look: the
+    /// same look, the same number. Text boxes showing a slide's words
+    /// (ADR-0010) show them; a prop without any always looks the same
+    /// (`None`: its own slide), so it is drawn again only when it changes.
+    pub fn view(
+        &self,
+        slides: &[model::Slide],
+        live: Option<usize>,
+    ) -> (Option<model::Slide>, u64) {
+        use std::hash::{Hash, Hasher};
+        let shown = match live {
+            Some(index) => self.design.slide.with_text_sources(slides, index),
+            None => self.design.slide.with_text_sources(&[], 0),
+        };
+        let Some(shown) = shown else {
+            return (None, self.version);
+        };
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        self.version.hash(&mut hasher);
+        for text_box in shown.text_boxes() {
+            text_box.text.hash(&mut hasher);
+        }
+        (Some(shown), hasher.finish())
+    }
 }
 
 /// The props put on screen, in the order they were first shown (later

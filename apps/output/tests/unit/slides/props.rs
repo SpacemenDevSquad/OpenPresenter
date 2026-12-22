@@ -86,3 +86,48 @@ fn a_prop_with_no_transition_cuts_on_and_off() {
     prop.turn(false, none, start);
     assert_eq!(prop.amount(start), 0.0);
 }
+
+#[test]
+fn a_prop_showing_a_slides_words_is_drawn_again_only_when_they_change() {
+    use model::{Element, Slide, SlideSize, TextBox, TextSource};
+    let size = SlideSize::default();
+    let slides: Vec<Slide> = ["One", "Two", "Two"]
+        .iter()
+        .map(|text| Slide::from_text(*text, size))
+        .collect();
+    let mut props = Props::default();
+    props.apply(&show(1, None));
+    let plain = props.iter().next().expect("shown").clone();
+    assert_eq!(plain.view(&slides, Some(0)), (None, plain.version));
+    // A lower third with the live slide's words.
+    let mut design = model::Design::new("Lyrics");
+    let mut text_box = TextBox::filling(size, "Current slide");
+    text_box.text_source = Some(TextSource::CurrentSlide);
+    design.slide.elements.push(Element::Text(text_box));
+    props.apply(&Command::ShowProp {
+        prop: 1,
+        design: Box::new(design),
+        display: None,
+    });
+    let lyrics = props.iter().next().expect("shown").clone();
+    let (shown, first) = lyrics.view(&slides, Some(0));
+    let words: Vec<String> = shown
+        .expect("its own look")
+        .text_boxes()
+        .map(|text_box| text_box.text.clone())
+        .collect();
+    assert_eq!(words, ["One"]);
+    let (_, second) = lyrics.view(&slides, Some(1));
+    let (_, third) = lyrics.view(&slides, Some(2));
+    assert_ne!(first, second, "new words, new image");
+    assert_eq!(second, third, "the same words, the same image");
+    let (shown, _) = lyrics.view(&slides, None);
+    assert_eq!(
+        shown
+            .expect("its own look")
+            .text_boxes()
+            .next()
+            .map(|text_box| text_box.text.as_str()),
+        Some("")
+    );
+}
