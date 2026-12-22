@@ -56,7 +56,7 @@ pub fn parse_catalog(json: &[u8]) -> Result<Vec<Listing>, ScriptureError> {
     let mut listings: Vec<Listing> = catalog
         .translations
         .into_iter()
-        .filter(|listing| crate::bible::folder_name(&listing.id).is_some())
+        .filter(|listing| crate::bible::plain_id(&listing.id).is_some())
         .collect();
     listings.sort_by_cached_key(|listing| {
         (

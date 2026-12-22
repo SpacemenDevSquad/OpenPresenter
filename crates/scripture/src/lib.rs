@@ -2,7 +2,7 @@
 //!
 //! Bible translations (ADR-0022): the list the Free Use Bible API
 //! (bible.helloao.org) offers, downloading one, and the compact file each
-//! is kept in, `media/scripture/<id>/bible.bin`. Nothing is bundled with
+//! is kept in, `media/scripture/<id>.bin`. Nothing is bundled with
 //! OpenPresenter: a translation is downloaded only when the user asks.
 //!
 //! ## Boundaries
@@ -20,8 +20,8 @@ mod error;
 mod source;
 
 pub use bible::{
-    BIBLE_FILE, Bible, Book, Chapter, FORMAT_VERSION, Translation, Verse, downloaded, folder_name,
-    read_bible, read_translation, write_bible,
+    BIBLE_EXTENSION, Bible, Book, Chapter, FORMAT_VERSION, Translation, Verse, bible_file,
+    downloaded, plain_id, read_bible, read_translation, write_bible,
 };
 pub use catalog::{Listing, fetch_catalog, parse_catalog};
 pub use convert::convert;

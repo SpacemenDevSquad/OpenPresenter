@@ -5,7 +5,7 @@ Bible translations: downloading them from the [Free Use Bible API](https://bible
 | File | What it does |
 |---|---|
 | [`src/lib.rs`](src/lib.rs) | The start of the crate: what it does, and what other crates can use. |
-| [`src/bible.rs`](src/bible.rs) | A translation's books, chapters and verses, and the `bible.bin` file they are kept in. |
+| [`src/bible.rs`](src/bible.rs) | A translation's books, chapters and verses, and the `<id>.bin` file each is kept in. |
 | [`src/catalog.rs`](src/catalog.rs) | The list of translations the API offers. |
 | [`src/convert.rs`](src/convert.rs) | Turns a downloaded translation into the kept form. |
 | [`src/download.rs`](src/download.rs) | Downloads a translation, with its progress, and keeps it. |

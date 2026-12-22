@@ -10,19 +10,20 @@
 - A whole translation is one file, `/api/{id}/complete.simple.json`. The BSB is 8 MB and downloads in about a second.
 - Downloads run **one at a time**, on a thread of their own. Another one chosen meanwhile waits its turn. The top bar shows them in **a bar of their own**, beside the videos' one (0011). A bar not shown leaves no gap.
 
-**Each translation is a folder** in the media folder's `scripture` folder, named by its id, holding `bible.bin`:
+**Each translation is one file** in the media folder's `scripture` folder, named by its id: `BSB.bin`, `eng_kjv.bin`. Ids are unique and safe in file names; full names aren't. The app shows the name kept inside the file. Each file holds:
 
 - `OPBIBLE\0`, then the format version (a little-endian `u32`, 1), then the translation's details and then its books, both `postcard`.
 - The details come first so the list of translations reads only the start of each file.
 - The BSB is 3.9 MB, read whole in 4 ms (release build, M1 Pro). Headings, footnotes and line breaks are left out: only the verses are kept.
-- It is written to `bible.bin.partial` and then renamed, so a cut-short download never looks finished.
-- Folders stay until **Purge Scripture…**, which asks, then deletes them all. Moving the library takes them along. Backups leave them out: they can be downloaded again.
+- It is written to `<id>.bin.partial` and then renamed, so a cut-short download never looks finished.
+- Files stay until **Purge Scripture…**, which asks, then deletes them all. Moving the library takes them along. Backups leave them out: they can be downloaded again.
 
 **YouVersion Platform** isn't used yet. Its developer agreement says the app key must be kept "confidential and not share[d] with any third-party", so it can never go in this public repository. Its caching guide says "Don't download Bibles in bulk, and don't store Bible text permanently", so its translations can't be downloaded like these: they would be fetched a passage at a time while online, kept only as long as each response's `Cache-Control` allows.
 
 ## Why not
 
 - **Bundled Bibles:** megabytes most churches would never use.
+- **A folder per translation:** it would only ever hold the one file.
 - **The JSON as downloaded:** twice the size, and slower to read.
 - **A SQLite file per translation:** heavier to write. Search will build its own index when it comes.
 
@@ -30,4 +31,4 @@
 
 - Licenses vary: about half the translations don't allow commercial use. Each keeps its website and license link.
 - The catalog's checksums don't match the simple file, so they can't be checked. The download is HTTPS only, and its id must match the one asked for.
-- An id becomes a folder name, so only 1–64 letters, digits, `_` or `-` are accepted.
+- An id becomes a file name, so only 1–64 letters, digits, `_` or `-` are accepted.

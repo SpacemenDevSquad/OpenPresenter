@@ -1,4 +1,4 @@
-use crate::bible::{BIBLE_FILE, read_bible};
+use crate::bible::read_bible;
 use crate::download::download_translation;
 use std::time::Instant;
 
@@ -21,7 +21,7 @@ fn a_real_translation_downloads_and_reads_back_quickly() {
     let downloaded = started.elapsed();
     assert_eq!(translation.short_name, "BSB");
     assert!(heard > 10, "progress as it came");
-    let file = folder.join("BSB").join(BIBLE_FILE);
+    let file = folder.join("BSB.bin");
     let size = std::fs::metadata(&file).expect("there").len();
     let started = Instant::now();
     let bible = read_bible(&file).expect("reads");

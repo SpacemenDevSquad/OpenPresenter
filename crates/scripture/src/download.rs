@@ -1,13 +1,13 @@
 //! Downloading a whole translation.
 
-use crate::bible::{Translation, folder_name, write_bible};
+use crate::bible::{Translation, plain_id, write_bible};
 use crate::error::ScriptureError;
 use crate::source::{API, MAX_TRANSLATION_BYTES, agent, network};
 use std::io::Read;
 use std::path::Path;
 
 /// Downloads translation `id` (one file, about 8 MB) and keeps it as
-/// `<scripture_folder>/<id>/bible.bin` (ADR-0022). `progress` hears the
+/// `<scripture_folder>/<id>.bin` (ADR-0022). `progress` hears the
 /// bytes so far and the total, if the website gave one. Blocking: as long
 /// as the download takes.
 pub fn download_translation(
@@ -15,7 +15,7 @@ pub fn download_translation(
     scripture_folder: &Path,
     mut progress: impl FnMut(u64, Option<u64>),
 ) -> Result<Translation, ScriptureError> {
-    let id = folder_name(id).ok_or_else(|| ScriptureError::BadId(id.to_string()))?;
+    let id = plain_id(id).ok_or_else(|| ScriptureError::BadId(id.to_string()))?;
     let response = agent()
         .get(format!("{API}/{id}/complete.simple.json"))
         .call()

@@ -54,8 +54,8 @@ pub fn sounds_folder() -> Result<PathBuf, DbError> {
 /// one folder each (ADR-0022).
 const SCRIPTURE_FOLDER: &str = "scripture";
 
-/// The Bible translations' folder (ADR-0022): one folder per translation,
-/// each with its `bible.bin`. Only the operator uses it.
+/// The Bible translations' folder (ADR-0022): a `<id>.bin` file per
+/// translation. Only the operator uses it.
 pub fn scripture_folder() -> Result<PathBuf, DbError> {
     Ok(media_folder()?.join(SCRIPTURE_FOLDER))
 }

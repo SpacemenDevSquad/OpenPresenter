@@ -111,7 +111,7 @@ impl Controller {
         }
     }
 
-    /// The translations downloaded (their folders), downloading or
+    /// The translations downloaded (their files' names), downloading or
     /// waiting to.
     fn translations_had(&self) -> Vec<String> {
         let mut had: Vec<String> = database::scripture_folder()
@@ -120,8 +120,12 @@ impl Controller {
             .into_iter()
             .flatten()
             .flatten()
-            .filter(|entry| entry.path().join(scripture::BIBLE_FILE).is_file())
-            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .map(|entry| entry.path())
+            .filter(|path| {
+                path.extension()
+                    .is_some_and(|extension| extension == scripture::BIBLE_EXTENSION)
+            })
+            .filter_map(|path| Some(path.file_stem()?.to_string_lossy().into_owned()))
             .collect();
         had.extend(
             self.scripture
