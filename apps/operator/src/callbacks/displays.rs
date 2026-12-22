@@ -11,8 +11,8 @@ pub(super) fn connect(ui: &AppWindow) {
     displays.on_add(|label| with_controller(|c| c.add_display(&label)));
     displays.on_remove(|label| with_controller(|c| c.remove_display(&label)));
     displays.on_open_edit(|label| with_controller(|c| c.open_display_edit(&label)));
-    displays.on_select_output(|index| {
-        with_controller(|c| c.select_edit_output(index.max(0) as usize));
+    displays.on_select_output(|index, range, toggle| {
+        with_controller(|c| c.select_edit_output(index.max(0) as usize, range, toggle));
     });
     displays.on_output_toggled(|| with_controller(|c| c.edit_output_toggled()));
     let split = |change| move || with_controller(|c| c.change_edit_split(change));

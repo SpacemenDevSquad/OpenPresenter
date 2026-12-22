@@ -15,7 +15,8 @@ export component FieldLabel inherits Text {
 }
 
 // The display as a box, with a numbered box for each output. Click one
-// to choose it; outputs turned off are dimmed.
+// to choose it, Shift-click or ⌘-click to choose several; outputs
+// turned off are dimmed.
 component OutputsPicture inherits Rectangle {
     property <bool> split: Displays.edit-columns * Displays.edit-rows > 1;
     property <length> picture-width: Math.min(250px, 160px * Displays.edit-aspect);
@@ -33,7 +34,7 @@ component OutputsPicture inherits Rectangle {
         height: root.cell-height - 6px;
         accessible-role: button;
         accessible-label: "Output " + (index + 1);
-        accessible-action-default => { Displays.select-output(index); }
+        accessible-action-default => { Displays.select-output(index, false, false); }
         border-radius: 4px;
         background: root.split && output.selected ? Theme.accent-soft
             : touch.has-hover && root.split ? Theme.hover : Theme.control;
@@ -50,7 +51,11 @@ component OutputsPicture inherits Rectangle {
         }
         touch := TouchArea {
             enabled: root.split;
-            clicked => { Displays.select-output(index); }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left && self.has-hover) {
+                    Displays.select-output(index, event.modifiers.shift, event.modifiers.control);
+                }
+            }
         }
     }
 }
@@ -95,7 +100,10 @@ export component OutputsSection inherits VerticalLayout {
     if root.split: VerticalLayout {
         spacing: 14px;
         FieldLabel { text: "Output name"; }
-        TextField { text <=> Displays.edit-output-name; }
+        TextField {
+            text <=> Displays.edit-output-name;
+            enabled: !Displays.edit-several;
+        }
         FieldLabel { text: "Screen"; }
         DropDown {
             model: Displays.screen-names;

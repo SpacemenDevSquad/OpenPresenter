@@ -54,11 +54,15 @@ export global Displays {
     in property <float> edit-aspect: 16 / 9;
     // Left to right, then top to bottom.
     in property <[EditOutput]> edit-outputs;
-    // The selected output's name, screen and whether it is on.
+    // The chosen outputs' name (of one alone), screen (-1 if theirs
+    // differ) and whether they are on.
+    in property <bool> edit-several;
     in-out property <string> edit-output-name;
     in-out property <int> edit-output-screen;
     in-out property <bool> edit-output-on: true;
-    callback select-output(int);
+    // An output clicked: with Shift (a range), with ⌘ or Ctrl (add or
+    // take out).
+    callback select-output(int, bool, bool);
     callback output-toggled();
     callback split-horizontally();
     callback split-vertically();

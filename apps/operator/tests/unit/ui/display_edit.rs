@@ -81,7 +81,10 @@ fn the_edit_dialog_splits_a_display_and_picks_an_output() {
     let note = heard.clone();
     displays.on_split_vertically(move || note.borrow_mut().push("rows".to_string()));
     let note = heard.clone();
-    displays.on_select_output(move |index| note.borrow_mut().push(format!("pick {index}")));
+    displays.on_select_output(move |index, range, toggle| {
+        note.borrow_mut()
+            .push(format!("pick {index} {range} {toggle}"));
+    });
     displays.set_edit_title("Splitter".into());
     displays.set_edit_label("SPLITTER".into());
     ui.show().expect("shows");
@@ -117,5 +120,5 @@ fn the_edit_dialog_splits_a_display_and_picks_an_output() {
     assert!(ElementHandle::find_by_accessible_label(&ui, "Output name").count() > 0);
     click_named(&ui, "Output 4");
     assert!(ElementHandle::find_by_accessible_label(&ui, "On").count() > 0);
-    assert_eq!(*heard.borrow(), ["columns", "rows", "pick 3"]);
+    assert_eq!(*heard.borrow(), ["columns", "rows", "pick 3 false false"]);
 }
