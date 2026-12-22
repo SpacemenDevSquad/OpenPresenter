@@ -72,16 +72,10 @@ export component DisplaysPage inherits VerticalLayout {
                 }
             }
             Rectangle { horizontal-stretch: 1; }
-            // Its look (ADR-0010), then its buttons. The icons sit 6px inside
-            // their buttons, so these gaps leave 12px between all three.
+            // Its buttons. The icons sit 6px inside their buttons, so no
+            // gap leaves 12px between them.
             HorizontalLayout {
                 spacing: 0px;
-                Text {
-                    text: Displays.screen-names[display.screen];
-                    color: Theme.muted-text;
-                    vertical-alignment: center;
-                }
-                Rectangle { width: 6px; }
                 VerticalLayout {
                     alignment: center;
                     TimerButton {
