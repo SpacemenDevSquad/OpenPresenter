@@ -42,23 +42,48 @@ fn boxes(ui: &ui::AppWindow, element_type: &str) -> Vec<(LogicalPosition, Logica
 }
 
 #[test]
-fn the_library_buttons_share_one_row_and_one_width() {
+fn the_library_buttons_wrap_in_a_small_window_rather_than_squeeze() {
     let ui = window(1400.0, 900.0);
     ui.global::<ui::Navigation>().set_current_tab(3);
     ui.global::<ui::Navigation>().set_settings_page(1);
     ui.show().expect("shows");
-    for (window_width, narrowest) in [(1400.0, 149.0), (820.0, 90.0)] {
+    for (window_width, one_row) in [(1400.0, true), (820.0, false)] {
         ui.window().set_size(LogicalSize::new(window_width, 900.0));
-        let buttons = boxes(&ui, "LibraryButton");
-        assert_eq!(buttons.len(), 5);
-        let (first_corner, first_size) = buttons[0];
-        assert!(first_size.width >= narrowest, "{}", first_size.width);
-        for (corner, size) in &buttons {
-            assert_eq!(corner.y, first_corner.y);
-            assert!((size.width - first_size.width).abs() < 0.5);
-            assert!(corner.x + size.width < window_width - 20.0, "in the window");
+        wait(50);
+        for (element_type, count, width) in
+            [("LibraryButton", 5, 150.0), ("BackupButton", 4, 180.0)]
+        {
+            let buttons = boxes(&ui, element_type);
+            assert_eq!(buttons.len(), count);
+            let first_y = buttons[0].0.y;
+            for (corner, size) in &buttons {
+                assert_eq!(size.width, width, "{element_type} at {window_width}");
+                assert!(corner.x + size.width < window_width, "in the window");
+            }
+            let rows = buttons
+                .iter()
+                .filter(|(corner, _)| corner.y != first_y)
+                .count();
+            assert_eq!(rows == 0, one_row, "{element_type} at {window_width}");
         }
     }
+}
+
+#[test]
+fn no_categories_yet_is_in_the_middle_of_its_box() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_current_tab(3);
+    ui.global::<ui::Navigation>().set_settings_page(1);
+    ui.show().expect("shows");
+    wait(50);
+    let text = ElementHandle::find_by_accessible_label(&ui, "No categories yet.")
+        .next()
+        .expect("the placeholder");
+    let (corner, size) = (text.absolute_position(), text.size());
+    // The box is 240 high and as wide as the page.
+    assert_eq!(size.height, 240.0);
+    assert!(size.width > 600.0, "{}", size.width);
+    assert!(corner.x < 300.0 + 30.0, "{}", corner.x);
 }
 
 #[test]
@@ -98,13 +123,6 @@ fn back_up_now_is_off_while_a_backup_is_made() {
     backups.set_running(true);
     click_named(&ui, "Back Up Now");
     assert_eq!(asked.get(), 1);
-
-    let buttons = boxes(&ui, "BackupButton");
-    assert_eq!(buttons.len(), 4);
-    for (corner, size) in &buttons {
-        assert_eq!(corner.y, buttons[0].0.y);
-        assert!((size.width - buttons[0].1.width).abs() < 0.5);
-    }
 }
 
 #[test]
