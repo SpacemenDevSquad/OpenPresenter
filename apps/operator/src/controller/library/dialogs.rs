@@ -32,8 +32,6 @@ pub(crate) enum Pending {
     DeleteCategory(CategoryId),
     /// Typing a new name for a category.
     RenameCategory(CategoryId),
-    /// Typing a new name for the display with this label.
-    RenameDisplay(String),
     /// Typing a new title for a library deck.
     RenameDeck(DeckId),
     /// Typing a new title for a presentation item.
@@ -131,10 +129,6 @@ impl Controller {
         }
         if let Some(Pending::RenameItem(item_index)) = pending {
             self.apply_item_rename(item_index, &name_dialog.get_value());
-            return;
-        }
-        if let Some(Pending::RenameDisplay(label)) = &pending {
-            self.apply_display_rename(label, &name_dialog.get_value());
             return;
         }
         if let Some(Pending::RenameDeck(id)) = pending {

@@ -54,7 +54,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Several displays show the same slide in sync | | | |
 | Unplugging and replugging a display restores it | | | |
 | Displays are remembered at the next start | | | |
-| Rename and remove a display | | | |
+| Settings → Displays: a display's pencil opens Edit, to rename it and choose its screen (Save keeps both, Cancel neither); its trash removes it | | | |
 | Screen (look) per display: confidence screen shows its own view | | | |
 | Overlays → Screens: Hide slide content by type leaves out live inputs only with Live input ticked; Hide slide content by class: add a class (Enter or Add), the slide's elements of that class leave the display while the rest shows; delete it and they return; the list scrolls in its box | | | |
 | Screen saver and sleep stay off during a show | | | |

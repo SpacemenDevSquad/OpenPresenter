@@ -30,10 +30,16 @@ export global Displays {
     callback highlight(string);
     callback add(string);
     callback remove(string);
-    // Asks for a display's name (what the operator shows for it).
-    callback rename(string);
     // A display's screen was chosen (an index into `screen-names`).
     callback set-screen(string, int);
+    // The edit dialog: the display being edited (empty when closed), its
+    // name as shown in the title, and its name and screen as changed.
+    in-out property <string> edit-label;
+    in-out property <string> edit-title;
+    in-out property <string> edit-name;
+    in-out property <int> edit-screen;
+    // Save: the name (what the operator shows for it) and the screen.
+    callback save-edit();
     // The Settings → Displays page opened.
     callback settings-shown();
     callback keep-trial();

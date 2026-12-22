@@ -18,6 +18,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Changed
 
+- **Settings → Displays:** each display has an edit and a trash button. Edit renames it and chooses its screen.
 - OpenPresenter's file icons are filled with its blue-to-violet gradient.
 - Pictures are kept in an Images folder until purged in **Settings → Images**, instead of going once nothing used them. Purging pictures or videos keeps the ones the library or the open playlist uses.
 - **Macros tab:** Run (▶) beside the zoom buttons runs the open macro. The macro list resizes by dragging beside it. Arrows at the canvas corners hide the list and the blocks entirely. "When this macro runs" shines green as the open macro starts. Class blocks are under Slides, and "join" under Logic.

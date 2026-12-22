@@ -15,7 +15,7 @@ import { ProgressDialog, ShowProgress } from "dialogs/progress.slint";
 import { ChooseBackup, RestoreDialog } from "dialogs/restore.slint";
 import { ChooseTheme, ThemeDialog } from "dialogs/theme.slint";
 import { UpdateDialog, UpdateNotice } from "dialogs/update.slint";
-import { AddDisplayDialog, KeepDisplayDialog } from "displays/dialogs.slint";
+import { AddDisplayDialog, EditDisplayDialog, KeepDisplayDialog } from "displays/dialogs.slint";
 import { DisplayData, Displays } from "displays/displays.slint";
 import { SlideEditor } from "editor/slide_editor.slint";
 import { Looks } from "editor/looks.slint";
@@ -346,6 +346,7 @@ export component AppWindow inherits Window {
 
         // Only one of these is open at a time.
         if Displays.add-dialog-open: AddDisplayDialog {}
+        if Displays.edit-label != "": EditDisplayDialog {}
         if Displays.trial-display != "": KeepDisplayDialog {}
         if AddSong.import-open: ChooseImport {}
         if AddSong.paste-open: PasteLyrics {}

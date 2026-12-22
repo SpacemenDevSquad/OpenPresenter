@@ -82,9 +82,9 @@ impl Controller {
         self.show_displays();
     }
 
-    /// A display's screen was chosen in Settings → Displays: `index` 0 is
+    /// A display's screen was chosen in its edit dialog: `index` 0 is
     /// the default look, then the screens in Overlays order (ADR-0010).
-    pub fn set_display_screen(&mut self, label: &str, index: usize) {
+    pub(crate) fn set_display_screen(&mut self, label: &str, index: usize) {
         let (screens, _) = self.display_screens();
         let screen = index
             .checked_sub(1)

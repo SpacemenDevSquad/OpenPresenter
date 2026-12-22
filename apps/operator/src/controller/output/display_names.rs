@@ -1,4 +1,4 @@
-//! Names the user gives displays (Settings → Displays → Rename), so they
+//! Names the user gives displays (Settings → Displays → Edit), so they
 //! are easy to tell apart in the live preview, macros and display capture.
 //!
 //! A display's label stays what finds it (ADR-0003): macros, screens and
@@ -7,7 +7,6 @@
 //! and nothing goes through the protocol.
 
 use crate::controller::Controller;
-use crate::controller::library::dialogs::Pending;
 use crate::ui;
 use slint::ComponentHandle;
 
@@ -36,21 +35,26 @@ impl Controller {
         saved.unwrap_or_else(|| label.to_string())
     }
 
-    /// A display's Rename button: asks for its new name.
-    pub fn rename_display(&mut self, label: &str) {
-        let name = self.display_name(label);
-        self.dialog = Some(Pending::RenameDisplay(label.to_string()));
-        if let Some(ui) = self.ui.upgrade() {
-            let name_dialog = ui.global::<ui::NameDialog>();
-            name_dialog.set_title(format!("Rename “{name}”").into());
-            name_dialog.set_value(name.into());
-            name_dialog.set_open(true);
+    /// The edit dialog's Save (Settings → Displays): the display's name
+    /// and its screen, as typed and chosen there.
+    pub fn save_display_edit(&mut self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let displays = ui.global::<ui::Displays>();
+        let label = displays.get_edit_label().to_string();
+        if label.is_empty() {
+            return;
         }
+        displays.set_edit_label("".into());
+        let screen = displays.get_edit_screen().max(0) as usize;
+        self.apply_display_rename(&label, &displays.get_edit_name());
+        self.set_display_screen(&label, screen);
     }
 
-    /// The rename dialog's Save for display `label`: its new name (its
-    /// label again for no name), shown everywhere displays are.
-    pub(crate) fn apply_display_rename(&mut self, label: &str, name: &str) {
+    /// Display `label`'s new name (its label again for no name), shown
+    /// everywhere displays are.
+    fn apply_display_rename(&mut self, label: &str, name: &str) {
         let name = name.trim();
         let kept = (!name.is_empty() && name != label).then(|| name.to_string());
         if let Some(database) = self.database()

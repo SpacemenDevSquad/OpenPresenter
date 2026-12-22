@@ -8,6 +8,7 @@ mod canvas;
 mod config_content;
 mod controls;
 mod deck_tab;
+mod display_edit;
 mod editor_placeholder;
 mod gradients;
 mod hidden_classes;

@@ -523,7 +523,7 @@ The displays, as data and as questions.
 | File | What it does |
 |---|---|
 | [`ui/displays/displays.slint`](ui/displays/displays.slint) | The displays that are used, and what is done with them. |
-| [`ui/displays/dialogs.slint`](ui/displays/dialogs.slint) | Adding a display, and keeping it after trying it. |
+| [`ui/displays/dialogs.slint`](ui/displays/dialogs.slint) | Adding a display, keeping it after trying it, and editing its name and screen. |
 
 ## `ui/settings/`
 
