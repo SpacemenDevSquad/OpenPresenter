@@ -1,5 +1,6 @@
 //! Opening, closing and resizing the window on each display.
 
+use crate::app::UserEvent;
 use crate::app::display_setup::{
     DisplaySummary, OutputChanges, display_infos, plan_output_changes, screen_of,
 };
@@ -191,14 +192,19 @@ impl Running {
         event_loop: &ActiveEventLoop,
         window: Arc<Window>,
     ) -> anyhow::Result<OutputSurface> {
+        let proxy = self.proxy.clone();
+        let window_id = window.id();
+        let frame_ready = move || {
+            let _ = proxy.send_event(UserEvent::FrameReady(window_id));
+        };
         if let Some(gpu) = &mut self.gpu {
-            return gpu.create_surface(window);
+            return gpu.create_surface(window, frame_ready);
         }
         let instance =
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(
                 Box::new(event_loop.owned_display_handle()),
             ));
-        let (gpu, surface) = Gpu::new(instance, window)?;
+        let (gpu, surface) = Gpu::new(instance, window, frame_ready)?;
         tracing::info!(
             adapter = gpu.adapter_summary(),
             elapsed_ms = self.launched.elapsed().as_millis(),

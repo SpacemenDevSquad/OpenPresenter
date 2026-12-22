@@ -2,7 +2,8 @@
 
 use crate::gpu::badge::Badge;
 use crate::gpu::pipelines::{PARAMS_SIZE, Pipelines};
-use crate::gpu::surface::OutputSurface;
+use crate::gpu::presenter::FrameGate;
+use crate::gpu::surface::{Frame, OutputSurface};
 use crate::gpu::textures::upload_texture;
 use anyhow::{Context, anyhow};
 use slide_render::RenderedSlide;
@@ -38,6 +39,7 @@ impl Gpu {
     pub fn new(
         instance: wgpu::Instance,
         window: Arc<Window>,
+        frame_ready: impl Fn() + Send + 'static,
     ) -> anyhow::Result<(Self, OutputSurface)> {
         let started = Instant::now();
         let surface = instance
@@ -159,13 +161,19 @@ impl Gpu {
             black_view,
             yuv,
         };
-        let output = gpu.configure_surface(surface, window)?;
+        let output = gpu.configure_surface(surface, window, frame_ready)?;
         tracing::debug!(elapsed_ms = started.elapsed().as_millis(), "graphics ready");
         Ok((gpu, output))
     }
 
     /// Creates the surface for another output window on the same device.
-    pub fn create_surface(&mut self, window: Arc<Window>) -> anyhow::Result<OutputSurface> {
+    /// `frame_ready` is called, on another thread, each time a frame buffer
+    /// asked for with [`OutputSurface::want_frame`] has arrived.
+    pub fn create_surface(
+        &mut self,
+        window: Arc<Window>,
+        frame_ready: impl Fn() + Send + 'static,
+    ) -> anyhow::Result<OutputSurface> {
         let surface = self
             .instance
             .create_surface(window.clone())
@@ -176,13 +184,14 @@ impl Gpu {
                 self.adapter_summary
             );
         }
-        self.configure_surface(surface, window)
+        self.configure_surface(surface, window, frame_ready)
     }
 
     fn configure_surface(
         &mut self,
         surface: wgpu::Surface<'static>,
         window: Arc<Window>,
+        frame_ready: impl Fn() + Send + 'static,
     ) -> anyhow::Result<OutputSurface> {
         let capabilities = surface.get_capabilities(&self.adapter);
         let format = choose_format(&capabilities, Some(self.slide_format.is_srgb()))?;
@@ -209,6 +218,10 @@ impl Gpu {
         };
         surface.configure(&self.device, &config);
         self.ensure_pipelines(format);
+        let surface = Arc::new(surface);
+        let fetching = surface.clone();
+        let frames = FrameGate::spawn(move || Frame(fetching.get_current_texture()), frame_ready)
+            .context("could not start a display's frame thread")?;
 
         let make_params = |label| {
             self.device.create_buffer(&wgpu::BufferDescriptor {
@@ -236,6 +249,7 @@ impl Gpu {
             window,
             surface,
             config,
+            frames,
             crossfade_params,
             bind_group,
             from_view: self.black_view.clone(),

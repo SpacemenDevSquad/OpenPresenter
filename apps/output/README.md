@@ -66,6 +66,7 @@ Everything that talks to the graphics card. Slides arrive as finished images, so
 |---|---|
 | [`src/gpu/device.rs`](src/gpu/device.rs) | Opens the graphics card, and connects it to each window. |
 | [`src/gpu/surface.rs`](src/gpu/surface.rs) | Draws one display. |
+| [`src/gpu/presenter.rs`](src/gpu/presenter.rs) | Waits for each display's next frame on a thread of its own, so each keeps its refresh rate. |
 | [`src/gpu/textures.rs`](src/gpu/textures.rs) | Keeps images on the graphics card. |
 | [`src/gpu/yuv.rs`](src/gpu/yuv.rs) | Turns videos' YUV frames into RGB on the graphics card. |
 | [`src/gpu/yuv.wgsl`](src/gpu/yuv.wgsl) | The shader that does it. |

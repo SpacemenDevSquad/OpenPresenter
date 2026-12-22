@@ -4,20 +4,15 @@ use crate::gpu::badge::{Badge, Corner};
 use crate::gpu::composer::to_clip;
 use crate::gpu::device::Gpu;
 use crate::gpu::pipelines::PARAMS_SIZE;
+use crate::gpu::presenter::FrameGate;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 use winit::window::Window;
 
 /// What happened when a frame was requested.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameOutcome {
     /// The frame was drawn and handed to the display.
-    Presented {
-        /// Time spent waiting for the display to hand over a frame buffer.
-        /// With vsync this is mostly waiting for the next refresh, not
-        /// work, so frame-time measurements leave it out.
-        waited: Duration,
-    },
+    Presented,
     /// The surface had to be rebuilt; draw again right away.
     Retry,
     /// No frame could be drawn now (window hidden, or the GPU timed out).
@@ -28,8 +23,12 @@ pub enum FrameOutcome {
 /// One output window's surface and what it is blending.
 pub struct OutputSurface {
     pub(crate) window: Arc<Window>,
-    pub(crate) surface: wgpu::Surface<'static>,
+    /// Shared with the thread that waits for its frames.
+    pub(crate) surface: Arc<wgpu::Surface<'static>>,
     pub(crate) config: wgpu::SurfaceConfiguration,
+    /// Fetches the next frame buffer off the window thread, so each display
+    /// keeps its own refresh rate (ADR-0002).
+    pub(crate) frames: FrameGate<Frame>,
     pub(crate) crossfade_params: wgpu::Buffer,
     pub(crate) bind_group: wgpu::BindGroup,
     /// The two images currently being blended.
@@ -46,6 +45,9 @@ pub struct OutputSurface {
     /// version), drawn with what.
     pub(crate) props: Vec<PropLayer>,
 }
+
+/// A frame buffer fetched for an output window, to draw into.
+pub struct Frame(pub(crate) wgpu::CurrentSurfaceTexture);
 
 /// A prop to draw over an output's picture this frame (ADR-0014).
 pub struct PropDraw<'a> {
@@ -86,8 +88,26 @@ impl OutputSurface {
         }
         self.config.width = width;
         self.config.height = height;
-        self.surface.configure(&gpu.device, &self.config);
+        self.reconfigure(gpu);
         true
+    }
+
+    /// Applies the configuration, with no frame out.
+    fn reconfigure(&self, gpu: &Gpu) {
+        self.frames
+            .pause(|| self.surface.configure(&gpu.device, &self.config));
+    }
+
+    /// Asks for a frame buffer. [`OutputSurface::take_frame`] has it once
+    /// the display is ready for another frame.
+    pub fn want_frame(&self) {
+        self.frames.want();
+    }
+
+    /// The frame buffer fetched after [`OutputSurface::want_frame`], if it
+    /// has arrived.
+    pub fn take_frame(&self) -> Option<Frame> {
+        self.frames.take()
     }
 
     /// Chooses the two images to blend between, with a fade (see
@@ -165,21 +185,15 @@ impl OutputSurface {
         }
     }
 
-    /// Draws one frame: the transition at `amount` (0 = from, 1 = to), plus
-    /// the overlay if set, then presents it.
-    pub fn draw(&mut self, gpu: &Gpu, amount: f32) -> FrameOutcome {
-        let acquire_started = Instant::now();
-        let acquired = self.surface.get_current_texture();
-        let waited = acquire_started.elapsed();
-        let frame = match acquired {
-            wgpu::CurrentSurfaceTexture::Success(frame) => frame,
-            wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
-                // Still usable; reconfigure afterwards for the next frame.
-                self.surface.configure(&gpu.device, &self.config);
-                frame
-            }
+    /// Draws one frame into `frame`: the transition at `amount` (0 = from,
+    /// 1 = to), plus the overlay if set, then presents it.
+    pub fn draw(&mut self, gpu: &Gpu, frame: Frame, amount: f32) -> FrameOutcome {
+        let (frame, suboptimal) = match frame.0 {
+            wgpu::CurrentSurfaceTexture::Success(frame) => (frame, false),
+            // Still usable; reconfigured afterwards for the next frame.
+            wgpu::CurrentSurfaceTexture::Suboptimal(frame) => (frame, true),
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                self.surface.configure(&gpu.device, &self.config);
+                self.reconfigure(gpu);
                 return FrameOutcome::Retry;
             }
             other => {
@@ -200,7 +214,10 @@ impl OutputSurface {
         self.encode(gpu, &mut encoder, &target);
         gpu.queue.submit([encoder.finish()]);
         gpu.queue.present(frame);
-        FrameOutcome::Presented { waited }
+        if suboptimal {
+            self.reconfigure(gpu);
+        }
+        FrameOutcome::Presented
     }
 
     fn write_crossfade_amount(&self, gpu: &Gpu, amount: f32) {

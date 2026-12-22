@@ -30,8 +30,8 @@ fn next_redraw(outcome: FrameOutcome, animating: bool) -> NextRedraw {
     match outcome {
         FrameOutcome::Retry => NextRedraw::Now,
         FrameOutcome::Skipped => NextRedraw::WhenVisible,
-        FrameOutcome::Presented { .. } if animating => NextRedraw::Now,
-        FrameOutcome::Presented { .. } => NextRedraw::Done,
+        FrameOutcome::Presented if animating => NextRedraw::Now,
+        FrameOutcome::Presented => NextRedraw::Done,
     }
 }
 
@@ -52,6 +52,21 @@ impl Running {
             .fold(self.next_check, Instant::min)
     }
 
+    /// Asks for a window's next frame buffer; [`Running::redraw`] draws
+    /// into it when it arrives.
+    pub(crate) fn want_frame(&self, window_id: WindowId) {
+        let surface = self
+            .outputs
+            .iter()
+            .map(|output| &output.surface)
+            .chain(self.ring.iter().flat_map(|ring| &ring.strips))
+            .find(|surface| surface.window().id() == window_id);
+        if let Some(surface) = surface {
+            surface.want_frame();
+        }
+    }
+
+    /// Draws a window's frame, once its frame buffer has arrived.
     pub(crate) fn redraw(&mut self, window_id: WindowId) {
         let now = Instant::now();
         // Each display fades at its screen's pace, if it has its own.
@@ -72,8 +87,13 @@ impl Running {
         {
             // Solid red: one frame is enough.
             let size = strip.window().inner_size();
-            strip.resize(gpu, size.width, size.height);
-            let _ = strip.draw(gpu, 1.0);
+            if strip.resize(gpu, size.width, size.height) {
+                // The frame fetched before the resize was dropped.
+                return;
+            }
+            if let Some(frame) = strip.take_frame() {
+                let _ = strip.draw(gpu, frame, 1.0);
+            }
             return;
         }
         let Some(output) = self
@@ -81,6 +101,9 @@ impl Running {
             .iter_mut()
             .find(|output| output.window().id() == window_id)
         else {
+            return;
+        };
+        let Some(frame) = output.surface.take_frame() else {
             return;
         };
 
@@ -122,17 +145,18 @@ impl Running {
         }
         output.surface.set_props(gpu, &props);
 
-        let outcome = output.surface.draw(gpu, amount);
+        let outcome = output.surface.draw(gpu, frame, amount);
         let finished = Instant::now();
         let animating = amount < 1.0 || props_moving;
         // A playing video draws frame after frame too: they count towards
         // the overlay's frames per second like a fade's.
         let moving = animating || output.composer.is_some();
 
-        if let FrameOutcome::Presented { waited } = outcome {
+        if outcome == FrameOutcome::Presented {
             if let Some(stats) = &mut output.stats {
-                let work = (finished - now).saturating_sub(waited);
-                stats.record(finished, work, output.moving);
+                // The wait for the display's refresh happened before `now`,
+                // on its frame thread: this is all work.
+                stats.record(finished, finished - now, output.moving);
             }
             if !self.startup_logged && matches!(output.showing, Some(Content::Slide { .. })) {
                 self.startup_logged = true;
@@ -145,7 +169,7 @@ impl Running {
 
         output.missed_frame = false;
         match next_redraw(outcome, animating) {
-            NextRedraw::Now => output.window().request_redraw(),
+            NextRedraw::Now => output.surface.want_frame(),
             NextRedraw::WhenVisible => output.missed_frame = true,
             NextRedraw::Done => {
                 // Fade done on this output: release the old image.

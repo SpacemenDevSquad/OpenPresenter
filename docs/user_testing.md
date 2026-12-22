@@ -52,6 +52,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Add a display: red ring, 15-second confirmation, reverts if not confirmed | | | |
 | Output covers the whole display, above the menu bar / taskbar | | | |
 | Several displays show the same slide in sync | | | |
+| A 120 Hz and a 60 Hz display: with `--debug`, a fade runs at about 120 fps on one and 60 on the other | | | |
 | Unplugging and replugging a display restores it | | | |
 | Displays are remembered at the next start | | | |
 | Settings → Displays: a display's pencil opens Edit, to rename it and choose its screen (Save keeps both, Cancel neither); its trash removes it | | | |

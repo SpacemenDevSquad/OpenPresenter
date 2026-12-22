@@ -19,6 +19,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Changed
 
+- Each display fades at its own refresh rate, instead of all at the slowest one's.
 - **Settings → Displays:** each display has an edit and a trash button. Edit renames it and chooses its screen.
 - OpenPresenter's file icons are filled with its blue-to-violet gradient.
 - Pictures are kept in an Images folder until purged in **Settings → Images**, instead of going once nothing used them. Purging pictures or videos keeps the ones the library or the open playlist uses.

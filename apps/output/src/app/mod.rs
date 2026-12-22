@@ -66,6 +66,8 @@ pub enum UserEvent {
     AudioLost,
     /// A client connected, sent a command or left.
     Client(ClientEvent),
+    /// A window's display is ready for its next frame (ADR-0002).
+    FrameReady(WindowId),
 }
 
 /// The application before and after the event loop starts.
@@ -210,6 +212,7 @@ impl ApplicationHandler<UserEvent> for App {
         };
         match event {
             UserEvent::SlideFinished(finished) => running.slide_finished(*finished),
+            UserEvent::FrameReady(window_id) => running.redraw(window_id),
             UserEvent::VideoFrame => running.video_frame(),
             UserEvent::VideoFailed(player) => running.video_failed(player),
             UserEvent::AudioDevicesChanged => running.move_sound(false),
@@ -247,7 +250,8 @@ impl ApplicationHandler<UserEvent> for App {
             }
             WindowEvent::Moved(_) => running.next_check = Instant::now(),
             WindowEvent::Occluded(false) => running.window_visible(window_id),
-            WindowEvent::RedrawRequested => running.redraw(window_id),
+            // Drawn once its display has a frame buffer free (ADR-0002).
+            WindowEvent::RedrawRequested => running.want_frame(window_id),
             WindowEvent::KeyboardInput { event, .. } => running.key_pressed(&event),
             WindowEvent::CursorMoved { position, .. } => {
                 running.pointer_moved(window_id, (position.x as f32, position.y as f32));
