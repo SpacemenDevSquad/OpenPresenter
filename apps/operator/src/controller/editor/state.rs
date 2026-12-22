@@ -77,6 +77,8 @@ pub(crate) struct EditorState {
     pub(crate) loading_fonts: bool,
     /// What's typed in the font search box.
     pub(crate) font_query: String,
+    /// What's typed in the time zone search box.
+    pub(crate) zone_query: String,
     /// Video and sound names for the element list, looked up once each
     /// (the rows are rebuilt while dragging).
     pub(crate) media_names: std::cell::RefCell<std::collections::HashMap<model::MediaId, String>>,
@@ -154,6 +156,7 @@ impl Default for EditorState {
             listing_time_zones: std::cell::Cell::new(false),
             loading_fonts: false,
             font_query: String::new(),
+            zone_query: String::new(),
             media_names: Default::default(),
             live_inputs: live::inputs::LiveInputs::default(),
             live_choices: Default::default(),

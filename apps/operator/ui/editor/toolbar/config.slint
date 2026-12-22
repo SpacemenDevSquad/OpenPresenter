@@ -10,6 +10,7 @@ import { LabelField, NumberField } from "../../controls/fields.slint";
 import { ElementConfig } from "../config_state.slint";
 import { Editor } from "../state.slint";
 import { Divider, FieldRow, Section } from "sections.slint";
+import { ZonePicker } from "zone_picker.slint";
 
 export component ConfigSection inherits VerticalLayout {
     Divider { }
@@ -57,11 +58,7 @@ export component ConfigSection inherits VerticalLayout {
         // The time.
         if ElementConfig.source-shown && ElementConfig.source == 5: FieldRow {
             label: "Time zone";
-            DropDown {
-                model: ElementConfig.zones;
-                current-index <=> ElementConfig.zone;
-                selected => { ElementConfig.set-zone(self.current-index); }
-            }
+            ZonePicker { }
         }
         if ElementConfig.source-shown && ElementConfig.source == 5: FieldRow {
             label: "Format";

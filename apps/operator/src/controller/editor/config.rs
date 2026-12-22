@@ -6,7 +6,7 @@ use crate::controller::Controller;
 use crate::controller::editor::colors::show_color;
 use crate::ui::{AppWindow, ElementConfig};
 use model::{Clock, Element, TextSource};
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 /// The world's time zones by name, and the computer's (if it has a name),
 /// listed once on a background thread the first time a text box shows
@@ -119,10 +119,28 @@ impl Controller {
             Some(zones) => names.extend(zones.names.iter().map(|name| name.as_str().into())),
             None => self.list_time_zones(),
         }
+        config.set_zone_matches(ModelRc::new(VecModel::from(zone_matches(
+            &names,
+            &self.editor.zone_query,
+        ))));
         config.set_zones(ModelRc::new(VecModel::from(names)));
         config.set_zone(zone);
         config.set_hours(i32::from(clock.twenty_four_hours));
         config.set_seconds(clock.seconds);
+    }
+
+    /// Typing in the time zone search box.
+    pub fn editor_search_zones(&mut self, query: &str) {
+        query.trim().clone_into(&mut self.editor.zone_query);
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let config = ui.global::<ElementConfig>();
+        let names: Vec<slint::SharedString> = config.get_zones().iter().collect();
+        config.set_zone_matches(ModelRc::new(VecModel::from(zone_matches(
+            &names,
+            &self.editor.zone_query,
+        ))));
     }
 
     /// Lists the world's time zones on a background thread (it reads the
@@ -152,3 +170,25 @@ impl Controller {
         }
     }
 }
+
+/// The places in `names` of the zones matching `query`: every word in it,
+/// in any case, with "New York" finding "America/New_York".
+fn zone_matches(names: &[slint::SharedString], query: &str) -> Vec<i32> {
+    let words: Vec<String> = query
+        .split_whitespace()
+        .map(|word| word.to_lowercase())
+        .collect();
+    names
+        .iter()
+        .enumerate()
+        .filter(|(_, name)| {
+            let name = name.to_lowercase().replace('_', " ");
+            words.iter().all(|word| name.contains(word.as_str()))
+        })
+        .map(|(place, _)| place as i32)
+        .collect()
+}
+
+#[cfg(test)]
+#[path = "../../../tests/unit/controller/editor/config.rs"]
+mod tests;

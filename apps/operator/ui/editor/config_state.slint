@@ -29,6 +29,10 @@ export global ElementConfig {
     in property <[string]> zones;
     in-out property <int> zone;
     callback set-zone(int);
+    // The search box: what's typed, and the places in `zones` it finds.
+    in-out property <string> zone-search;
+    in property <[int]> zone-matches;
+    callback search-zones(string);
     in-out property <int> hours;
     callback set-hours(int);
     in-out property <bool> seconds;

@@ -225,6 +225,7 @@ fn connect_config(ui: &AppWindow) {
     config.on_set_timer(|index| with_controller(|c| c.editor_set_source_timer(index)));
     config.on_set_overtime_on(|on| with_controller(|c| c.editor_set_overtime_on(on)));
     config.on_set_zone(|index| with_controller(|c| c.editor_set_time_zone(index)));
+    config.on_search_zones(|query| with_controller(|c| c.editor_search_zones(&query)));
     config.on_set_hours(|index| with_controller(|c| c.editor_set_clock_hours(index)));
     config.on_set_seconds(|on| with_controller(|c| c.editor_set_clock_seconds(on)));
     config.on_set_import_box(|on| with_controller(|c| c.editor_set_import_box(on)));
