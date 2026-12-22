@@ -5,7 +5,8 @@
 //! is kept in, `media/scripture/<id>.bin`; and the translations a
 //! YouVersion Platform key can use, which are internet only. Nothing is
 //! bundled with OpenPresenter: a translation is downloaded only when the
-//! user asks.
+//! user asks. A downloaded translation can be looked up by a typed
+//! reference ("John 3:16") and searched by its words.
 //!
 //! ## Boundaries
 //!
@@ -15,10 +16,13 @@
 //! - Used by the operator only.
 
 mod bible;
+mod books;
 mod catalog;
 mod convert;
 mod download;
 mod error;
+mod reference;
+mod search;
 mod source;
 mod youversion;
 
@@ -30,6 +34,12 @@ pub use catalog::{Listing, fetch_catalog, parse_catalog};
 pub use convert::convert;
 pub use download::download_translation;
 pub use error::ScriptureError;
+pub use reference::{Reference, VerseAt, look_up, parse_reference};
+pub use search::WordIndex;
 pub use youversion::{
     YouVersionBible, fetch_youversion_bibles, parse_youversion_page, sort_bibles,
 };
+
+#[cfg(test)]
+#[path = "../tests/unit/support.rs"]
+mod test_support;

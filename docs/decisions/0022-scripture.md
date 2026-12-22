@@ -18,6 +18,11 @@
 - It is written to `<id>.bin.partial` and then renamed, so a cut-short download never looks finished.
 - Files stay until **Purge Scripture…**, which asks, then deletes them all. Moving the library takes them along. Backups leave them out: they can be downloaded again.
 
+**Finding verses.** A typed reference is read as book, chapter and verses: "John", "John 3", "John 3:16", "John 3:16-18", and "3:16" or "3" within the book shown. Books are found by the translation's own names, then English names and abbreviations through their USFM codes; the start of a name picks the first book it fits ("Jo" is Joshua). A range stays in one chapter, as YouVersion's passages do. Anything else is searched as words, in downloaded translations only:
+
+- Each verse is kept once more in a plain form (lowercase, no punctuation) when the translation is opened: 19 ms for the BSB. A search scans that text: 2.6 ms (release build, M1 Pro).
+- Verses with the words together come first, then those with every word anywhere.
+
 **YouVersion Platform translations are internet only**: never downloaded, only searched and fetched online. The Download pop-up offers only the Free Bible API, and Settings → Media labels its button so.
 
 - Each church uses **its own key**, typed in Settings → Media, where it shows as typed. **Get a Key…** opens YouVersion's apps page. The developer agreement says a key must be kept "confidential and not share[d] with any third-party", so none ever goes in this public repository. The key is kept in the library's settings as plain text, so backups have it.
@@ -28,7 +33,8 @@
 - **Bundled Bibles:** megabytes most churches would never use.
 - **A folder per translation:** it would only ever hold the one file.
 - **The JSON as downloaded:** twice the size, and slower to read.
-- **A SQLite file per translation:** heavier to write. Search will build its own index when it comes.
+- **A SQLite file per translation:** heavier to write.
+- **A full-text index (SQLite FTS, tantivy):** a new dependency, and a scan of 4 MB of plain text is already fast enough.
 - **Downloading YouVersion translations:** about 1,189 chapter requests each, which their terms forbid and their rate limits would stop.
 - **Shipping one key for everyone:** the agreement says keys stay confidential, and every church would share one rate limit.
 

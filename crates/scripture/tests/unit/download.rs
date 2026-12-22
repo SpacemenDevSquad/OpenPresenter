@@ -1,5 +1,7 @@
 use crate::bible::read_bible;
 use crate::download::download_translation;
+use crate::reference::{look_up, parse_reference};
+use crate::search::WordIndex;
 use std::time::Instant;
 
 /// Downloads the Berean Standard Bible for real. Set
@@ -35,5 +37,17 @@ fn a_real_translation_downloads_and_reads_back_quickly() {
     println!("downloaded in {downloaded:?}; {size} bytes; read in {read:?}; {verses} verses");
     assert_eq!(bible.books.len(), 66);
     assert!(verses > 31_000);
+    let started = Instant::now();
+    let index = WordIndex::new(&bible);
+    let indexed = started.elapsed();
+    let started = Instant::now();
+    let found = index.search("for god so loved the world", 500);
+    let searched = started.elapsed();
+    let john_3_16 = parse_reference("John 3:16", &[]).expect("a reference");
+    let started = Instant::now();
+    let looked_up = look_up(&bible, &john_3_16);
+    let looked = started.elapsed();
+    println!("indexed in {indexed:?}; searched in {searched:?}; looked up in {looked:?}");
+    assert_eq!(found.first(), looked_up.first(), "John 3:16 has the phrase");
     let _ = std::fs::remove_dir_all(&folder);
 }
