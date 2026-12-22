@@ -176,6 +176,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Drop-downs (Settings, Library, Edit) open, choose with a click or the arrow keys, and close | | | |
 | Reflow: Insert and Delete Slide Break, and the text size slider (kept at the next start) | | | |
 | Aspect ratio and transition per deck; black bars on other screen shapes | | | |
+| Create New Ratio → Output: pointing at a display or output in the list rings it in red (just its part, for a split display's output) over the slide it shows; the chosen one stays ringed; Ratio, Cancel or Create take the ring away | | | |
 | Settings → Deck → Custom aspect ratios, below the transition defaults: Create New Ratio opens a dialog; Ratio 16 : 8 makes 2:1, Resolution 1920 × 1200 makes 1.6:1, Output takes a display's shape; 5 : 1 or empty fields say so in the dialog, and a shape already there names it; they list with lines between, in a box like the timers', and show in Edit → Deck's, the Overlays' and Settings' Aspect ratio menus; a deck on one fills a display of that shape; deleting one leaves its decks' size alone (the menu shows blank) | | | |
 | Edit → Deck: Time shows for all but None, Direction only for Card, Wipe, Block and Push | | | |
 | Confetti: the old slide breaks into pieces that tumble and fall away, the new one behind; smooth at 60 fps | | | |

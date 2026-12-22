@@ -38,3 +38,29 @@ fn a_window_without_a_size_has_no_outputs_yet() {
     assert_eq!(place_outputs("Splitter", &split, (2, 1)).len(), 2);
     assert!(place_outputs("Splitter", &split, (0, 0)).is_empty());
 }
+
+#[test]
+fn an_outputs_ring_goes_around_its_part_of_the_display() {
+    use crate::app::split::place_of;
+    use crate::displays::ring::WHOLE;
+    let mut split = DisplaySplit {
+        columns: 2,
+        rows: 2,
+        off: Vec::new(),
+    };
+    split.set_on((0, 1), false);
+    let splits = std::collections::HashMap::from([("Splitter".to_string(), split)]);
+    assert_eq!(
+        place_of(&splits, "Splitter (2,1)"),
+        ("Splitter".to_string(), [0.5, 0.0, 0.5, 0.5])
+    );
+    // A display's own label, split or not, is all of it.
+    assert_eq!(
+        place_of(&splits, "Splitter"),
+        ("Splitter".to_string(), WHOLE)
+    );
+    assert_eq!(
+        place_of(&splits, "Projector"),
+        ("Projector".to_string(), WHOLE)
+    );
+}

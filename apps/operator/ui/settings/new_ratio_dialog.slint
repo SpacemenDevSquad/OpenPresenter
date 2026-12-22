@@ -21,6 +21,7 @@ export component NewRatioDialog inherits Dialog {
         chosen(index) => {
             SlideSizes.dialog-mode = index;
             SlideSizes.dialog-error = "";
+            SlideSizes.highlight(index == 2 ? SlideSizes.dialog-output : -1);
         }
     }
     // Two numbers: 16 : 9, or 1920 × 1080.
@@ -44,9 +45,13 @@ export component NewRatioDialog inherits Dialog {
             accepted => { root.create(); }
         }
     }
+    // The output pointed at in the list is ringed in red on its display,
+    // else the one chosen, as when adding a display.
     if !root.typed && SlideSizes.displays.length > 0: DropDown {
         model: SlideSizes.displays;
         current-index <=> SlideSizes.dialog-output;
+        hovered(index) => { SlideSizes.highlight(index >= 0 ? index : SlideSizes.dialog-output); }
+        selected => { SlideSizes.highlight(SlideSizes.dialog-output); }
     }
     if !root.typed && SlideSizes.displays.length == 0: DialogText {
         text: "No displays added";
@@ -61,7 +66,10 @@ export component NewRatioDialog inherits Dialog {
         alignment: end;
         ThemeButton {
             text: "Cancel";
-            clicked => { SlideSizes.dialog-open = false; }
+            clicked => {
+                SlideSizes.dialog-open = false;
+                SlideSizes.highlight(-1);
+            }
         }
         ThemeButton {
             text: "Create";

@@ -128,10 +128,11 @@ pub enum Command {
         /// Display label.
         display: String,
     },
-    /// Draw a red ring along the edges of a display, so the user can see
-    /// which one they're choosing, or remove the ring with `None`.
+    /// Draw a red ring along the edges of a display, or of one output of a
+    /// split display, over whatever it shows, so the user can see which
+    /// one they're choosing; or remove the ring with `None`.
     HighlightDisplay {
-        /// Display label, or `None` for no ring.
+        /// Display or output label, or `None` for no ring.
         display: Option<String>,
     },
     /// The screen each display uses (ADR-0010): displays not listed show

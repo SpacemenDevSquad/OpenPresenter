@@ -13,7 +13,7 @@
 **Adding is safe** (`AddDisplay`, `ConfirmDisplay`, `RemoveDisplay`, `HighlightDisplay`). The owner once covered their only usable screen and had to restart the computer. So:
 
 - A new display is **on trial for 15 seconds** and removed unless confirmed. The timer is in the output engine, because the operator may be the thing that is covered. Only confirmed displays are saved.
-- The display being pointed at gets a **red ring**: four thin click-through windows along its edges.
+- The display being pointed at gets a **red ring**: four thin click-through windows along its edges, above its output window. An output of a split display (as when Create New Ratio takes an output's shape) gets one around its part.
 - Moving the mouse over an output shows a **✕** for 3 seconds, which removes that display.
 
 **Split displays** (`SetDisplaySplits`). A laptop with too few display ports can feed a video splitter, which the computer sees as one display. Settings → Displays → Edit splits a display into a grid of equal outputs, up to 4 × 4. Each output is labeled `<display> (<column>,<row>)` and stands for a display everywhere: its own name, screen, live preview, props and macro blocks. An unsplit display keeps its own label. An output turned off is black and costs nothing. The output engine keeps one window per display and draws all its outputs into it in one pass, each in its own viewport. How a display is split is the operator's setting (`display.split.<label>`), not a database table, and is sent after connecting and on every change; removing an output clears its name and screen.

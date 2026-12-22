@@ -17,7 +17,8 @@ use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowId};
 
 impl Running {
-    /// Draws the red ring on the highlighted display, or removes it.
+    /// Draws the red ring on the highlighted display or output, or removes
+    /// it.
     pub(crate) fn refresh_ring(
         &mut self,
         event_loop: &ActiveEventLoop,
@@ -30,7 +31,12 @@ impl Running {
         let Some(label) = self.highlight.clone() else {
             return;
         };
-        let Some(display) = connected.iter().find(|display| display.label == label) else {
+        // An output of a split display: the ring goes around its part.
+        let (display_label, area) = self.place_of(&label);
+        let Some(display) = connected
+            .iter()
+            .find(|display| display.label == display_label)
+        else {
             return;
         };
         if !ring::supported(event_loop) {
@@ -40,11 +46,11 @@ impl Running {
         let mut strips = Vec::new();
         for edge in ring::EDGES {
             let result = event_loop
-                .create_window(ring::window_attributes(&display.monitor, edge))
+                .create_window(ring::window_attributes(&display.monitor, edge, area))
                 .map_err(anyhow::Error::from)
                 .and_then(|window| {
                     let window = Arc::new(window);
-                    ring::place(&window, &display.monitor, edge)?;
+                    ring::place(&window, &display.monitor, edge, area)?;
                     let surface = self.surface_for(event_loop, window.clone())?;
                     window.request_redraw();
                     Ok((window, surface))

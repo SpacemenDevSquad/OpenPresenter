@@ -36,6 +36,9 @@ export component DropDown inherits Rectangle {
     in property <bool> enabled: true;
     // Another was chosen: its text.
     callback selected(string);
+    // The pointer moved onto an entry of the open list (its place), or off
+    // them all (-1), as when the list closes.
+    callback hovered(int);
 
     property <length> row-height: 28px;
     property <int> rows: Math.min(8, root.model.length);
@@ -147,6 +150,9 @@ export component DropDown inherits Rectangle {
                             clicked => {
                                 root.choose(index);
                                 popup.close();
+                            }
+                            changed has-hover => {
+                                root.hovered(self.has-hover ? index : -1);
                             }
                         }
                     }

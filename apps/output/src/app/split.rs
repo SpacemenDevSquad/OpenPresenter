@@ -2,6 +2,7 @@
 //! window has, and where they are in it.
 
 use crate::app::running::{Output, Running};
+use crate::displays::ring;
 use crate::gpu::frame_stats::FrameStats;
 use model::DisplaySplit;
 use protocol::SplitDisplay;
@@ -30,7 +31,43 @@ pub(crate) fn place_outputs(display: &str, split: &DisplaySplit, size: (u32, u32
         .collect()
 }
 
+/// Where output `part` of a display with `split` is, as fractions of the
+/// display (see [`ring::Area`]).
+pub(crate) fn part_area(split: &DisplaySplit, part: (u8, u8)) -> ring::Area {
+    let columns = f64::from(split.columns.max(1));
+    let rows = f64::from(split.rows.max(1));
+    [
+        f64::from(part.0) / columns,
+        f64::from(part.1) / rows,
+        1.0 / columns,
+        1.0 / rows,
+    ]
+}
+
+/// The display `label` is on with `splits`, and its part of it (see
+/// [`Running::place_of`]).
+pub(crate) fn place_of(
+    splits: &HashMap<String, DisplaySplit>,
+    label: &str,
+) -> (String, ring::Area) {
+    splits
+        .iter()
+        .find_map(|(display, split)| {
+            let part = split
+                .parts()
+                .find(|part| split.part_label(display, *part) == label)?;
+            Some((display.clone(), part_area(split, part)))
+        })
+        .unwrap_or_else(|| (label.to_string(), ring::WHOLE))
+}
+
 impl Running {
+    /// The display `label` is on, and its part of it: a display's own
+    /// label is all of it, an output's label its part of its display.
+    pub(crate) fn place_of(&self, label: &str) -> (String, ring::Area) {
+        place_of(&self.splits, label)
+    }
+
     /// The operator changed how displays are split.
     pub(crate) fn set_display_splits(&mut self, splits: Vec<SplitDisplay>) {
         let splits: HashMap<String, DisplaySplit> = splits

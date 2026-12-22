@@ -110,10 +110,22 @@ impl Controller {
                 sizes.push(size);
                 self.save_setting(SETTING, &sizes_to_setting(&sizes));
                 slide_sizes.set_dialog_open(false);
+                self.highlight_display("");
                 self.slide_sizes_changed();
             }
             Err(problem) => slide_sizes.set_dialog_error(problem.into()),
         }
+    }
+
+    /// The dialog's Output list points at output `index` (-1: none): it
+    /// is ringed in red on its display (ADR-0003).
+    pub fn highlight_ratio_output(&self, index: i32) {
+        let label = usize::try_from(index)
+            .ok()
+            .and_then(|index| self.measured_outputs().into_iter().nth(index))
+            .map(|output| output.label)
+            .unwrap_or_default();
+        self.highlight_display(&label);
     }
 
     /// A user slide size's bin (its place among the user's own).

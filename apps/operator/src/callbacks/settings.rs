@@ -22,6 +22,7 @@ pub(super) fn connect(ui: &AppWindow) {
         };
         with_controller(|c| c.create_slide_size(source, &first, &second));
     });
+    slide_sizes.on_highlight(|index| with_controller(|c| c.highlight_ratio_output(index)));
     slide_sizes.on_delete(|index| with_controller(|c| c.delete_slide_size(place(index))));
     deck_settings.on_set_transition(|index| {
         with_controller(|c| c.set_default_deck_transition(TransitionChange::Kind(index)))

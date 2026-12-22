@@ -28,6 +28,9 @@ export global SlideSizes {
     in-out property <string> dialog-error;
     // Create: with the dialog's mode, numbers and output.
     callback create(int, string, string, int);
+    // Ring an output in red on its display (its place in `displays`), or
+    // none (-1).
+    callback highlight(int);
     // A size's place in `custom`.
     callback delete(int);
 }
