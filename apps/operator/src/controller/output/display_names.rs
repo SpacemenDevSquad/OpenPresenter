@@ -8,6 +8,7 @@
 //! and nothing goes through the protocol.
 
 use crate::controller::Controller;
+use crate::controller::output::splits::output_name;
 
 /// Settings key prefix of a display's name; an empty value is no name.
 const SETTING_PREFIX: &str = "display.name.";
@@ -15,13 +16,13 @@ const SETTING_PREFIX: &str = "display.name.";
 impl Controller {
     /// What the operator calls the display or output labeled `label`: the
     /// user's name for it, or else its label (an output of a split display:
-    /// that display's name and its number).
+    /// "<display> [Output 2]").
     pub(crate) fn display_name(&self, label: &str) -> String {
         if let Some(name) = self.saved_display_name(label) {
             return name;
         }
         match self.output_parent(label) {
-            Some((display, number)) => format!("{} {number}", self.display_name(&display)),
+            Some((display, number)) => output_name(&self.display_name(&display), number),
             None => label.to_string(),
         }
     }

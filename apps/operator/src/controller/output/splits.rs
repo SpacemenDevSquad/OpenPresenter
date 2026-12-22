@@ -109,6 +109,12 @@ impl Controller {
     }
 }
 
+/// What output `number` (from 1, in reading order) of display
+/// `display_name` is called until the user names it.
+pub(crate) fn output_name(display_name: &str, number: usize) -> String {
+    format!("{display_name} [Output {number}]")
+}
+
 /// `display`'s outputs that are on, as displays: each with its own label
 /// and size. An unsplit display is its own one output.
 fn outputs_of_display(display: &DisplayInfo, split: &DisplaySplit) -> Vec<DisplayInfo> {

@@ -6,6 +6,7 @@
 //! so a column removed and added back has its names and screens again.
 
 use crate::controller::Controller;
+use crate::controller::output::splits::output_name;
 use crate::controller::window::show_error;
 use crate::ui::{self, EditOutput};
 use model::DisplaySplit;
@@ -211,11 +212,11 @@ impl Controller {
         displays.set_edit_output_on(split.is_on(edit.selected));
     }
 
-    /// What an output is called until the user names it: its display's
-    /// name and its number, from 1 in reading order.
+    /// What an output is called until the user names it (see
+    /// [`output_name`]).
     fn default_output_name(&self, display: &str, split: &DisplaySplit, part: (u8, u8)) -> String {
         let number = split.parts().position(|other| other == part).unwrap_or(0) + 1;
-        format!("{} {number}", self.display_name(display))
+        output_name(&self.display_name(display), number)
     }
 
     /// Gives display or output `label` screen `index` (0 Default, then the

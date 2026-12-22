@@ -1,4 +1,4 @@
-use super::{outputs_of_display, split_from_setting, split_to_setting};
+use super::{output_name, outputs_of_display, split_from_setting, split_to_setting};
 use model::DisplaySplit;
 use protocol::DisplayInfo;
 
@@ -71,4 +71,9 @@ fn a_split_display_becomes_its_outputs_that_are_on() {
         && output.height == 1080
         && output.has_output
         && !output.primary));
+}
+
+#[test]
+fn an_unnamed_output_is_its_display_and_number() {
+    assert_eq!(output_name("Splitter", 3), "Splitter [Output 3]");
 }

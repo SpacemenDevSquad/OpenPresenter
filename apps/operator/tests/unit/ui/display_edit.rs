@@ -99,7 +99,7 @@ fn the_edit_dialog_splits_a_display_and_picks_an_output() {
     let output = |column, row, on| EditOutput {
         column,
         row,
-        name: format!("Splitter {}", row * 2 + column + 1).into(),
+        name: format!("Splitter [Output {}]", row * 2 + column + 1).into(),
         on,
         selected: column == 0 && row == 0,
     };
