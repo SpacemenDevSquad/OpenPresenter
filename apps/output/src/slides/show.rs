@@ -126,6 +126,7 @@ impl Show {
             | Command::SetScreens { .. }
             | Command::MediaChanged { .. }
             | Command::SetDebugOverlay { .. }
+            | Command::SetCcliLicense { .. }
             | Command::SetAudioOutput { .. }
             | Command::SetVideoDecoder { .. }
             | Command::PopOutPreview { .. }

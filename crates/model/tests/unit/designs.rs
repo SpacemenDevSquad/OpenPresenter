@@ -69,7 +69,7 @@ fn a_screen_shows_the_live_slide_with_its_own_elements_on_top() {
         screen.slide.elements.push(Element::Text(text_box));
     }
     // Shown: the live slide's two elements, then the screen's three.
-    let view = screen.screen_view(&slides, 1, size);
+    let view = screen.screen_view(&slides, 1, size, "");
     assert_eq!(view.elements.len(), 5);
     let texts: Vec<&str> = view
         .text_boxes()
@@ -82,7 +82,7 @@ fn a_screen_shows_the_live_slide_with_its_own_elements_on_top() {
     );
     // Hidden: only the screen's elements; no slide before the first.
     screen.hide_slide = true;
-    let view = screen.screen_view(&slides, 0, size);
+    let view = screen.screen_view(&slides, 0, size, "");
     let texts: Vec<&str> = view
         .text_boxes()
         .map(|text_box| text_box.text.as_str())
@@ -97,7 +97,7 @@ fn a_screen_shows_the_live_slide_with_its_own_elements_on_top() {
         text: false,
         ..HiddenKinds::ALL
     };
-    let view = screen.screen_view(&slides, 0, size);
+    let view = screen.screen_view(&slides, 0, size, "");
     let texts: Vec<&str> = view
         .text_boxes()
         .map(|text_box| text_box.text.as_str())
@@ -143,7 +143,7 @@ fn a_screen_hides_the_slides_elements_by_class_or_by_kind() {
     let mut screen = Design::new("Stage");
     let kept = |screen: &Design| {
         screen
-            .screen_view(std::slice::from_ref(&slide), 0, size)
+            .screen_view(std::slice::from_ref(&slide), 0, size, "")
             .elements
             .len()
     };

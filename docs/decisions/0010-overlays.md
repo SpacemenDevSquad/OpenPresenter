@@ -25,6 +25,7 @@ Every element's sections in the editor end with **Config**, on slides, props, th
 
 - Any text box can show the **current, previous or next slide's text**, skipping disabled slides. The output engine fills it in when drawing. A prop showing one is drawn again only when those words change.
 - A text box can show a **timer** (ADR-0014), optionally in another color once a timer that keeps counting is past zero. The operator sends every timer's text when any changes, about once a second while one runs.
+- Or **Song info**: the live slide's song details, one to a line: the author, "© " and the copyright, "CCLI Song # " and the number, and "CCLI License # " and the church's license number from Settings → Deck. Missing ones are left out, and a deck without details shows nothing. The decks' details reach the output engine with the playlist; the license number comes in its own message (`SetCcliLicense`), and changing it redraws the slides.
 - Or the **current time**, in the computer's time zone or a chosen one (searched by any part of its name), as AM/PM or 24HR, with or without seconds. The output engine reads its own clock, so this needs no messages. It wakes each second only while something shown has a clock, and redraws only what changed: about 0.1 ms per tick for a 300-slide presentation on an M1 Pro, plus drawing that one slide.
 
 Screens reach the output engine through the protocol (`SetScreens`). Images are cached per slide, size and screen, so displays that look the same share one, and Default costs nothing extra.

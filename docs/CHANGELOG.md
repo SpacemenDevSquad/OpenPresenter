@@ -8,6 +8,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - **Custom aspect ratios:** Settings → Deck → Create New Ratio adds them by ratio (16:8), resolution (1920 × 1080) or a display's shape; decks, props, themes and screens can then use them.
 - **Screen transitions:** a screen's Override slide transitions box gives every slide change on its displays the screen's own transition.
 - **Split displays:** Settings → Displays → Edit splits a display into up to 4 × 4 outputs, for a video splitter. Each output has its own name and screen, shows in the live preview, props and macros like a display, and can be turned off.
@@ -51,6 +52,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - **Downloads for macOS, Windows and Linux:** a signed `.dmg` for Apple Silicon Macs and one for Intel Macs, a Windows setup program, and a Linux AppImage.
 - **Updates**, off until turned on in Settings → Updates. Each one is checked against the developer's signature. Install it when it is found, or automatically when OpenPresenter quits. A bar shows how far the download is, with a Cancel button. Pre-releases are offered only with Include pre-releases on.
 - **File icons and double-clicking:** playlists, bundles, libraries and decks open in OpenPresenter (on Linux, with a tool such as AppImageLauncher).
@@ -104,6 +106,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - **Macros:** snap blocks together on the new Macros tab to build your own shortcuts. They move through slides and decks, black out or clear displays, put props on and off, change screens and volumes, wait, repeat, and decide with "if" blocks. Pin one to the Show tab and click to run it.
 - **Timers** in macros: count down for a length or until a time, shown on any screen.
 - **Hotkeys** that run macros even while another app is in front, and Settings → Hotkeys to change the key of every command.
@@ -122,6 +125,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - **Reflow:** edit the words on every slide from one list, split slides and join them.
 - **Snapping** with guide lines while moving and resizing, and arrow keys for small moves.
 - **Rotation** for every element but sounds.
@@ -141,6 +145,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - **Videos on slides**, any number, also behind lyrics. They play at once and convert in the background. Set the start, end, skipped parts, loop, brightness and volume of each.
 - **Sounds on slides**, and **animated GIFs** that play.
 - **Settings → Audio:** choose the device for the audience, and another for previews.
@@ -154,6 +159,7 @@ On an M1 Pro, 25 videos on one slide stayed smooth at 4K, using about 1.3 proces
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - **Pictures on slides**, made small, with personal details removed.
 - **The Overlays tab:** props (ready-made overlays), themes (how imported songs look) and screens (a view of its own for each display).
 - **PowerPoint import:** each slide becomes a picture, drawn by PowerPoint or LibreOffice.
@@ -164,12 +170,14 @@ On an M1 Pro, 25 videos on one slide stayed smooth at 4K, using about 1.3 proces
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - **Lyrics import:** a SongSelect download becomes a deck with labeled sections and CCLI details.
 
 ## [0.6.0] — 2026-11-24 — ProPresenter import (pre-release)
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - **ProPresenter 7 import:** songs, library folders and playlists, with their layout and styling. Anything that couldn't come over is listed.
 - **Styled text:** type on the slide as it will look, and style single words.
 - **Disabled slides**, deck files (`.opd`), song details and vertical alignment.
@@ -179,6 +187,7 @@ On an M1 Pro, 25 videos on one slide stayed smooth at 4K, using about 1.3 proces
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - Reorder slides by dragging.
 - **Slide labels and colors** for sections.
 - The Show grid follows the live slide.
@@ -193,6 +202,7 @@ On an M1 Pro, 25 videos on one slide stayed smooth at 4K, using about 1.3 proces
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - **The library:** every deck in one place, with categories, search, and whole-library export and import.
 - **The slide editor:** text boxes and rectangles, 11 included fonts, a color wheel, and several elements at once.
 - Undo, redo, copy, paste and duplicate.
@@ -206,6 +216,7 @@ On an M1 Pro, 25 videos on one slide stayed smooth at 4K, using about 1.3 proces
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - **The operator window:** slide previews, live control and settings.
 - **Playlist files** (`.opp`).
 - **Crash safety:** the projector keeps showing if the operator crashes, and the output restarts on the same slide if it does.
@@ -215,16 +226,19 @@ On an M1 Pro, 25 videos on one slide stayed smooth at 4K, using about 1.3 proces
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - Any number of displays at once, fading together, restored when plugged back in.
 
 ## [0.1.0] — 2026-11-22 — Words on a screen (pre-release)
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - Lyrics from a text file on a projector, with smooth crossfades, keyboard and clicker control.
 
 ## [0.0.1] — 2026-11-22 — Foundation
 
 ### Added
 
+- **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - The project's structure, checks, license and documentation.

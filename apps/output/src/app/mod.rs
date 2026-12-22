@@ -119,6 +119,7 @@ impl App {
             preview_look: previews::default_look(),
             presentation_name: String::new(),
             presentation: Presentation::default(),
+            ccli_license: None,
             slides: Arc::from(Vec::new()),
             slide_sizes: Vec::new(),
             transitions: Vec::new(),

@@ -181,6 +181,7 @@ impl Controller {
     /// Drawn by box, and which are installed. Looked up only then, never
     /// at startup (on Windows it runs a program).
     pub fn deck_settings_shown(&mut self) {
+        self.show_ccli_license();
         let Some(ui) = self.ui.upgrade() else {
             return;
         };

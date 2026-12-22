@@ -97,6 +97,8 @@ impl Controller {
         }
         // The overlay is the operator's setting (ADR-0011).
         self.send_debug_overlay();
+        // So is the church's CCLI license number (ADR-0010).
+        self.send_ccli_license();
         // So is the sound device slides play through (ADR-0012).
         self.send_audio_output();
         // And the video decoder (ADR-0011).

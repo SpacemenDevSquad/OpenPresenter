@@ -6,8 +6,8 @@ use crate::slides::slide::Slide;
 use serde::{Deserialize, Serialize};
 
 /// Song details kept with a deck (ADR-0007): who wrote it, its copyright
-/// line and its CCLI song number. Never shown on the projector yet; CCLI
-/// reporting and lyric footers can use them later.
+/// line and its CCLI song number. A Song info text box shows them
+/// (ADR-0010).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct DeckInfo {
     /// Author(s), as one line, e.g. "John Newton".

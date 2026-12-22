@@ -108,6 +108,7 @@ impl Running {
             Command::SetScreens { screens } => self.set_screens(screens),
             Command::MediaChanged { media } => self.media_changed(&media),
             Command::SetDebugOverlay { on } => self.set_debug_overlay(on),
+            Command::SetCcliLicense { number } => self.set_ccli_license(number),
             Command::SetAudioOutput { device } => self.set_audio_output(device),
             Command::SetOutputLevel { percent } => self.set_output_level(percent),
             Command::SetSlideLevel { percent } => self.set_slide_level(percent),

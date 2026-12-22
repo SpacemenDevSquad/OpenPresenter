@@ -61,6 +61,7 @@ impl Controller {
             Some(TextSource::NextSlide) => 3,
             Some(TextSource::Timer { .. }) => 4,
             Some(TextSource::CurrentTime(_)) => 5,
+            Some(TextSource::SongInfo) => 6,
         });
         match source {
             Some(TextSource::Timer {

@@ -139,6 +139,9 @@ pub(crate) struct Running {
 
     pub(crate) presentation_name: String,
     pub(crate) presentation: Presentation,
+    /// The church's CCLI license number (ADR-0010), for Song info text
+    /// boxes.
+    pub(crate) ccli_license: Option<u32>,
     /// The presentation's slides in running order, with what macros
     /// changed by class (ADR-0014), shared with the drawing thread.
     pub(crate) slides: Arc<[Slide]>,

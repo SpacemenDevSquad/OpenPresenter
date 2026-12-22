@@ -225,6 +225,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Make a theme, prop and screen in the Overlays tab | | | |
 | Select one element of each kind, in Edit and Overlays: Config is the last section, with Class; a text box's sections are Layer, Size, Font, Layout, Letter Outline, Text Shadow, Rotation, Background, Outline, Config; a theme's text box has its import settings in Config | | | |
 | A slide's text box set to Next slide shows the next slide's words on the output; a prop's set to Current slide follows the live slide | | | |
+| A prop or screen text box set to Song info shows the live song's author, © copyright, CCLI Song # and, once typed in Settings → Deck → CCLI license #, CCLI License #; a deck without details shows nothing; changing the license number updates the output | | | |
 | Config → Content → Timer: the box counts with the timer on the output; with Keep counting on, Overtime color turns it that color past zero. Current Time: the time now, in the chosen zone (typing in the menu's search box narrows it; "new york" finds America/New_York), AM/PM or 24HR, seconds ticking when chosen; idle CPU stays near zero without one | | | |
 | Give a slide's text box and a prop's a class; a macro's set class text and hide class change them on the output, and a timer in set class text counts on them | | | |
 | Screen hides chosen element kinds | | | |

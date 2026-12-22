@@ -38,8 +38,8 @@ pub struct TextBox {
     /// most one box of a theme has it.
     pub import_lines: Option<u32>,
     /// This box shows other text instead of its own (ADR-0010): a slide's
-    /// (the live one, or the one before or after it), a timer, or the
-    /// time of day.
+    /// (the live one, or the one before or after it), the live song's CCLI
+    /// details, a timer, or the time of day.
     pub text_source: Option<TextSource>,
     /// The element's class name, for macros to find it (ADR-0010). Empty
     /// for none.
@@ -72,6 +72,10 @@ pub enum TextSource {
     },
     /// The time of day.
     CurrentTime(Clock),
+    /// The live slide's song details: author, copyright, CCLI song number
+    /// and the church's CCLI license number, one to a line
+    /// ([`DeckInfo::shown_lines`](crate::DeckInfo::shown_lines)).
+    SongInfo,
 }
 
 /// How a text box shows the time of day (ADR-0010).
@@ -87,11 +91,12 @@ pub struct Clock {
 }
 
 impl TextSource {
-    /// Whether it shows a slide's text, which depends on the live slide.
+    /// Whether it shows a slide's text or its song's details, which
+    /// depend on the live slide.
     pub fn follows_slides(&self) -> bool {
         matches!(
             self,
-            Self::CurrentSlide | Self::PreviousSlide | Self::NextSlide
+            Self::CurrentSlide | Self::PreviousSlide | Self::NextSlide | Self::SongInfo
         )
     }
 
@@ -103,6 +108,9 @@ impl TextSource {
             Self::PreviousSlide => "Previous slide".into(),
             Self::NextSlide => "Next slide".into(),
             Self::Timer { .. } => "0:00".into(),
+            Self::SongInfo => {
+                "Author\n© Copyright\nCCLI Song # 1234567\nCCLI License # 1234567".into()
+            }
             Self::CurrentTime(clock) => match (clock.twenty_four_hours, clock.seconds) {
                 (false, false) => "12:00 PM",
                 (false, true) => "12:00:00 PM",

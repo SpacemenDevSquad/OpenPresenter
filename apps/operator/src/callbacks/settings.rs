@@ -10,6 +10,7 @@ use slint::ComponentHandle;
 pub(super) fn connect(ui: &AppWindow) {
     let deck_settings = ui.global::<ui::DeckSettings>();
     deck_settings.on_shown(|| with_controller(|c| c.deck_settings_shown()));
+    deck_settings.on_set_ccli_license(|text| with_controller(|c| c.set_ccli_license_text(&text)));
     deck_settings
         .on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));
     deck_settings.on_set_size(|preset| with_controller(|c| c.set_default_deck_size(place(preset))));
