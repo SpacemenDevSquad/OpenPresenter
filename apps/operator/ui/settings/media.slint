@@ -20,8 +20,14 @@ export global MediaSettings {
     callback purge-fonts();
 }
 
+// One of a folder's buttons: all the same width, so the rows' buttons
+// line up whatever their words.
+component FolderButton inherits ThemeButton {
+    width: 170px;
+}
+
 // One folder: its name and size, and its buttons. The name and size have
-// fixed widths, so the rows' buttons line up.
+// fixed widths too.
 component FolderRow inherits HorizontalLayout {
     in property <string> name;
     in property <string> size;
@@ -42,11 +48,11 @@ component FolderRow inherits HorizontalLayout {
         color: Theme.muted-text;
         vertical-alignment: center;
     }
-    ThemeButton {
+    FolderButton {
         text: "Open " + root.name + " Folder";
         clicked => { root.open(); }
     }
-    ThemeButton {
+    FolderButton {
         text: "Purge " + root.name + "…";
         danger: true;
         clicked => { root.purge(); }

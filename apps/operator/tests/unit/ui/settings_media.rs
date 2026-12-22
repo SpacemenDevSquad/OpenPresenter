@@ -70,3 +70,25 @@ fn the_sidebar_jumps_to_media_and_each_folder_has_its_buttons() {
         ]
     );
 }
+
+#[test]
+fn the_folder_buttons_are_one_width_and_line_up() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_current_tab(3);
+    ui.global::<ui::Navigation>().invoke_jump_to_settings(4);
+    ui.show().expect("shows");
+    wait(100);
+    let buttons: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "FolderButton")
+        .map(|button| (button.absolute_position(), button.size()))
+        .collect();
+    assert_eq!(buttons.len(), 8, "Open and Purge for four folders");
+    let width = buttons[0].1.width;
+    assert!(buttons.iter().all(|(_, size)| size.width == width));
+    // Every Open button starts at one place, and every Purge button too.
+    for column in [0, 1] {
+        let x = buttons[column].0.x;
+        for (corner, _) in buttons.iter().skip(column).step_by(2) {
+            assert_eq!(corner.x, x);
+        }
+    }
+}
