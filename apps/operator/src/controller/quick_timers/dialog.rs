@@ -45,6 +45,16 @@ pub(crate) fn read_form(form: &Form) -> Result<Timer, &'static str> {
     })
 }
 
+/// Whether `name` is already another timer's: names are compared without
+/// the spaces around them or capitals, so each timer reads differently
+/// in menus and macros.
+pub(crate) fn name_taken<'a>(name: &str, others: impl IntoIterator<Item = &'a str>) -> bool {
+    let name = name.trim().to_lowercase();
+    others
+        .into_iter()
+        .any(|other| other.trim().to_lowercase() == name)
+}
+
 /// "10:30" or "10" on a 12-hour clock, with AM or PM, as hour (0 to 23)
 /// and minute.
 fn parse_clock(text: &str, pm: bool) -> Option<(u8, u8)> {
@@ -93,11 +103,23 @@ impl Controller {
     /// The + under the list: the window, for a new timer.
     pub fn timers_add(&mut self) {
         self.quick_timers.editing = None;
+        // A name no timer has yet: "Timer", else "Timer [1]" and so on.
+        let names: Vec<String> = self
+            .listed_timers()
+            .iter()
+            .map(|listed| listed.timer.name.clone())
+            .collect();
+        let taken = |name: &str| name_taken(name, names.iter().map(String::as_str));
+        let name = if taken("Timer") {
+            model::duplicate_title("Timer", taken)
+        } else {
+            "Timer".to_string()
+        };
         self.open_timer_dialog(
             "New Timer",
             "Create",
             &form_of(&Timer {
-                name: "Timer".into(),
+                name,
                 ..Timer::default()
             }),
         );
@@ -157,6 +179,17 @@ impl Controller {
                 return;
             }
         };
+        let editing = self.quick_timers.editing;
+        let others: Vec<String> = self
+            .listed_timers()
+            .iter()
+            .filter(|listed| Some(listed.id) != editing)
+            .map(|listed| listed.timer.name.clone())
+            .collect();
+        if name_taken(&timer.name, others.iter().map(String::as_str)) {
+            window.set_dialog_problem("Another timer has that name.".into());
+            return;
+        }
         window.set_dialog_open(false);
         let Some(database) = self.database() else {
             return;
