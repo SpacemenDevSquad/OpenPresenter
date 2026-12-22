@@ -5,12 +5,10 @@ import { Library } from "../library/library.slint";
 import { Theme } from "../theme/theme.slint";
 import { BackupOptions } from "backups.slint";
 
-// One of the Library's buttons: all the same width, narrower together in a
-// small window.
+// One of the Library's buttons: all the same width. In a small window they
+// wrap onto more rows rather than squeeze their words.
 component LibraryButton inherits ThemeButton {
-    min-width: 80px;
-    preferred-width: 150px;
-    max-width: 150px;
+    width: 150px;
 }
 
 // Settings → Library: its folder and backups, importing, exporting and clearing it, and the
@@ -30,9 +28,8 @@ export component LibraryOptions inherits VerticalLayout {
         color: Theme.muted-text;
         wrap: word-wrap;
     }
-    HorizontalLayout {
+    FlexboxLayout {
         spacing: 10px;
-        alignment: start;
         LibraryButton {
             text: "Choose Folder…";
             clicked => { Library.choose-folder(); }
@@ -96,14 +93,19 @@ export component LibraryOptions inherits VerticalLayout {
         border-width: 1px;
         border-color: Theme.line;
         border-radius: Theme.radius;
-        ScrollView {
+        // In the middle of the box until there are some.
+        if Library.categories.length == 0: Text {
+            width: parent.width;
+            height: parent.height;
+            text: "No categories yet.";
+            color: Theme.muted-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if Library.categories.length > 0: ScrollView {
             category-list := VerticalLayout {
                 padding-left: 10px;
                 padding-right: 10px;
-                if Library.categories.length == 0: Text {
-                    text: "No categories yet.";
-                    color: Theme.muted-text;
-                }
                 for category in Library.categories: VerticalLayout {
                     HorizontalLayout {
                         spacing: 10px;

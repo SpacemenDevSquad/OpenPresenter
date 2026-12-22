@@ -17,7 +17,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Show a text slide fullscreen on a chosen display |
 | ✅ | Auto-fit text: shrink to fit the slide, with min/max sizes (now the per-box Autosize option, ADR-0005) |
 | ✅ | Next / previous slide from the keyboard |
-| ✅ | Crossfade transition between slides (configurable length, can be set to cut) |
+| ✅ | Transitions between slides: None (a cut, the default) or Fade, with a time; a quick click ends the running one at once; an edit of the live slide cuts (ADR-0002, ADR-0005) |
 | 🚧 | Steady 60 fps transitions on low-end hardware (smooth on Apple Silicon; reference hardware is checked before the first public release) |
 | ✅ | Clear text (keep background), clear all, and black screen, as macro blocks |
 | ✅ | Render on demand: near-zero CPU/GPU when nothing is changing |
@@ -29,13 +29,14 @@ The core of the app: content on screens, smoothly.
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0003) |
 | ✅ | Text styling per text box: font, size or Autosize (fill the box, with optional Min and Max sizes, ADR-0005), color with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0005) |
 | ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans |
-| ✅ | An aspect ratio (16:9, 16:10, 4:3) and fade time per deck; other screen shapes get black bars (ADR-0005) |
-| ✅ | Settings → Deck: the aspect ratio and fade time new decks start with |
-| ⬜ | Embed system fonts in `.opp` files, so a presentation looks the same on another computer |
-| ⬜ | More transitions (slide, wipe, etc.) |
-| ✅ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0010); a screen can hide the slide, add its own elements, show the current, previous or next slide's text and use its own fade time |
-| ✅ | Macros: user-programmed actions in the Show sidebar, including clear and black. The Macros tab (⌘4) is built: a zoomable dotted grid where sample blocks snap together as in Scratch (ADR-0014); macros can be added, renamed, duplicated and deleted, and keep their blocks in the library; blocks can be selected with a box, moved together, copied and deleted; each macro has a symbol, and pinned macros show in the Show tab's Macros area as a grid or list; clicking a pinned macro runs it, with blocks to move slides, black out or clear one or every display, wait, and repeat, put props on screen and take them off, and start or end macros, move by decks, change a display's screen, and change or hide screens' elements by class; display, prop and screen variables, "is" / "is not" conditions, and if / if … else blocks; undo and redo; hotkeys that run macros, even from other apps (ADR-0015); every command's key can be changed on Settings → Hotkeys. Audio blocks set Audio Output's, Audio Monitoring's or the live slide's volume. Timers count down for a length or to a time of day and show on screens through classes |
-| ⬜ | Export macros, to use them on another computer |
+| ✅ | An aspect ratio (16:9, 16:10, 4:3) and transition per deck; other screen shapes get black bars (ADR-0005) |
+| ✅ | Settings → Deck: the aspect ratio and transition new decks start with |
+| ✅ | Fonts travel inside `.opp`, `.opd`, `.oplib` and `.opb` files, so a presentation looks the same on another computer; a computer without them keeps them in a Fonts folder (Settings → Fonts: open, purge unused) (ADR-0002) |
+| ✅ | More transitions: Card, Wipe, Block and Push, each Left, Right, Up or Down, and Confetti; a slide can override its deck's transition (ADR-0005) |
+| ✅ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0010); a screen can hide the slide's content by type or by class and add its own elements |
+| ✅ | Any text box (on a slide, prop or screen) can show the current, previous or next slide's text, a timer (with an overtime color), or the current time in any time zone (the zones searched by name), from Config, which every element's sections end with (ADR-0010) |
+| ✅ | Macros: user-programmed actions in the Show sidebar, including clear and black. The Macros tab (⌘4) is built: a zoomable dotted grid where sample blocks snap together as in Scratch (ADR-0014); macros can be added, renamed, duplicated and deleted, and keep their blocks in the library; blocks can be selected with a box, moved together, copied and deleted; each macro has a symbol, and pinned macros show in the Show tab's Macros area as a grid or list; clicking a pinned macro, or Run (▶) on the Macros tab, runs it (its "When this macro runs" blocks shine green as it starts; the macro list resizes, and arrows hide it and the palette), with blocks to move slides, black out or clear one or every display, wait, and repeat, put props on screen and take them off, and start or end macros, move by decks, change a display's screen, and change or hide elements by class (on slides, props and screens); display, prop and screen variables, "is" / "is not" conditions, and if / if … else blocks; undo and redo; hotkeys that run macros, even from other apps (ADR-0015); every command's key can be changed on Settings → Hotkeys. Audio blocks set Audio Output's, Audio Monitoring's or the live slide's volume. Timer blocks start, stop, reset and add time to the Show tab's timers, start stacks when one ends, and show one through classes. Each macro has its own variables (text, number, display, prop, screen or timer): "set" blocks name and set them, round copies go into any place of their kind or "is", and "When (variable) changes" stacks run when one changes |
+| ✅ | Export macros as `.opm` files and import them on another computer (File → Import Macro…, dropping or double-clicking); prop, screen, timer and macro choices are cleared on import (ADR-0014) |
 | ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) |
 | ⬜ | Alpha-keyed output for livestream lower thirds |
 | ⬜ | NDI output |
@@ -47,7 +48,7 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature |
 |---|---|
-| ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; unused ones removed (ADR-0009) |
+| ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; kept in an Images folder until purged in Settings → Images, which keeps those the library or the open playlist uses (ADR-0009) |
 | ✅ | Animated GIFs play on screen, any number on a slide with videos; copies of one GIF share one player (ADR-0009) |
 | ✅ | Sounds on slides: an Audio element (an icon only the operator sees), converted to AAC, played through Audio Output while its slide is live, with trim, skips, Loop and volume (ADR-0012); kept like pictures, inside playlist files |
 | ✅ | Drop pictures, videos and sounds into a slide of the Show grid: they fill it (keeping their shape) or, for sounds, sit at its top-right corner (ADR-0006; the selected slide on Linux) |
@@ -102,7 +103,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Undo / redo of every change to the playlist or opened deck (⌘Z / ⌘⇧Z, ADR-0006) |
 | ✅ | Copy, paste and duplicate elements and slides (⌘C / ⌘V / ⌘D); add and delete slides |
 | ✅ | Import themes: the user designs how imported text slides look. Themes are made in the Overlays tab (ADR-0010), and `.txt` song imports can use one: its import box receives the lyrics. Existing slides can be given a theme with Apply Theme… PowerPoint imports don't use themes (ADR-0008) |
-| ✅ | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Overlays tab (ADR-0010), with their own fade time; put on every display with a click in the quick menu on Show, or by macros on one display or all (ADR-0014) |
+| ✅ | Props: ready-made overlays put on and taken off screen quickly, over the live slide (like ProPresenter's props). Made and edited in the Overlays tab (ADR-0010), with their own transition (None, Fade, Card, Wipe, Push or Confetti, on and off); put on every display with a click in the quick menu on Show, or by macros on one display or all (ADR-0014) |
 | ✅ | PowerPoint (`.pptx`, `.ppt`) import: each slide becomes a picture, drawn by Microsoft PowerPoint or LibreOffice (chosen in Settings → Deck), and the file becomes a library deck (ADR-0008) |
 | ✅ | Lines: width, color, solid, dashed or dotted, and arrowheads; a click on the line adds a point to drag, which curves it; points are selected (several with ⌘/Ctrl), moved and deleted (ADR-0005, ADR-0006) |
 | ✅ | Reorder slides by dragging, in the Show grid and the editor's slide list, within a deck or into another; a selection moves together |
@@ -132,7 +133,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Autosaving: the open playlist is saved to its file every few seconds (Settings → Saving; on, every 15 s, by default), unless it has never been saved or its drive isn't connected (ADR-0004) |
 | ✅ | Move through a whole service with the keyboard alone; the Show grid follows the live slide |
 | ⬜ | Live pop-out windows that show what each screen is showing, to preview screens on the computer's own display |
-| ✅ | Countdown timers: made with macro blocks, shown on screens through classes (ADR-0014) |
+| ✅ | Countdown timers: the Show tab's, used by macro blocks and shown through classes (ADR-0014) |
 
 ## 6. Import
 
@@ -203,8 +204,11 @@ The protocol is ready for these, but none is built yet.
 | ✅ | Redesign the operator window: more professional, still sleek and modern (ADR-0020). Built: the top bar, glass-like panels, the playlist's heading, boxed switches, font and colors on every screen. Left: polishing from the owner's notes |
 | ✅ | A slider for how many slides go in a row on Show, 2 to 5; they fill the row (ADR-0020) |
 | ✅ | UI themes for the operator window: Violet, Dark (grays, no haze) and Orange (ADR-0020) |
-| ✅ | Props beside Macros in the Show sidebar, as a grid with pictures or a list (Settings → Quick Menu) |
-| ⬜ | Timers beside them (it says "Coming soon"). Settings → Quick Menu already has the grid or list choice |
+| ✅ | Props beside Macros in the Show sidebar, as a grid with pictures or a list (Settings → User Interface) |
+| ✅ | Timers beside them, always a list: + adds one (a name, "For a length" or "Until a time of day", and Keep counting past zero); Start / Stop and Reset on each; right-click to edit or delete. Kept in the library, reset at each start |
+| ✅ | Macros use the quick menu's timers, and show them through classes (ADR-0014) |
+| ✅ | Settings → Timers: the timers in a box that scrolls, to make, change and delete them |
+| ✅ | Show the quick menu's timers on screens, or any slide or prop, without a macro: a text box's Config → Content → Timer (ADR-0010) |
 | ✅ | Redesign openpresenter.org to describe the features and help sell the app |
 
 ---

@@ -128,12 +128,23 @@ impl Controller {
         let images = self.images_of(presentation.slides());
         // Sounds go inside (ADR-0012), read on the thread.
         let sound_files = self.sound_files(presentation.slides());
+        // Its fonts too (ADR-0002), found on the thread.
+        let families = model::font_families_used(presentation.slides());
         self.autosaving = true;
         let spawned = std::thread::Builder::new()
             .name("autosave".into())
             .spawn(move || {
                 let sounds = crate::controller::media::sounds::read_sounds(sound_files);
-                let result = presentation_file::save(&path, &presentation, &images, &sounds)
+                let (fonts, left_out) = crate::controller::media::fonts::fonts_to_carry(&families);
+                if !left_out.is_empty() {
+                    tracing::info!(fonts = ?left_out, "autosaved without fonts that can't be shared");
+                }
+                let attachments = presentation_file::Attachments {
+                    images,
+                    sounds,
+                    fonts,
+                };
+                let result = presentation_file::save(&path, &presentation, &attachments)
                     .map_err(|error| error.to_string());
                 let _ = slint::invoke_from_event_loop(move || {
                     crate::controller::with_controller(|controller| {

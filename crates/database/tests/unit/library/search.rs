@@ -172,7 +172,7 @@ fn benchmark_a_thousand_decks() {
                         category: Some(categories[number % categories.len()].to_string()),
                         slide_size: SlideSize::default(),
                         slides,
-                        fade_ms: None,
+                        transition: model::Transition::default(),
                         info: DeckInfo::default(),
                     },
                     OnSameTitle::KeepBoth,
@@ -220,7 +220,11 @@ fn edited_slides_are_saved_and_searchable() {
                 category: None,
                 slide_size: SlideSize::STANDARD,
                 slides: vec![slide.clone()],
-                fade_ms: Some(800),
+                transition: model::Transition {
+                    kind: model::TransitionKind::Card,
+                    duration_ms: 800,
+                    direction: model::Direction::Up,
+                },
                 info: DeckInfo {
                     author: "John Newton".into(),
                     copyright: "Public Domain".into(),
@@ -231,7 +235,9 @@ fn edited_slides_are_saved_and_searchable() {
         .expect("saves");
     let stored = database.deck(id).expect("reads").expect("exists");
     assert_eq!(stored.slide_size, SlideSize::STANDARD);
-    assert_eq!(stored.fade_ms, Some(800));
+    assert_eq!(stored.transition.kind, model::TransitionKind::Card);
+    assert_eq!(stored.transition.duration_ms, 800);
+    assert_eq!(stored.transition.direction, model::Direction::Up);
     assert_eq!(stored.info.author, "John Newton");
     assert_eq!(stored.info.ccli_number, Some(22025));
     assert_eq!(stored.title, "Deck", "the title isn't changed");

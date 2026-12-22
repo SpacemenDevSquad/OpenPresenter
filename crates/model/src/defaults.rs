@@ -4,11 +4,10 @@
 /// always available (ADR-0005).
 pub const DEFAULT_FONT_FAMILY: &str = "Noto Sans";
 
-/// How long the fade into a slide takes when its deck doesn't set one,
-/// in milliseconds.
+/// How long a fade to black takes, and a new transition, in milliseconds.
 pub const DEFAULT_FADE_MS: u32 = 500;
 
-/// The longest fade a deck can set, in milliseconds.
+/// The longest transition a deck can set, in milliseconds.
 pub const MAX_FADE_MS: u32 = 10_000;
 
 /// Empty space kept around a new full-slide text box, as a fraction of the

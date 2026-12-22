@@ -111,12 +111,11 @@ make_icns() {
     rm -rf "$iconset"
 }
 
-# The pictures, made once for both apps: the app's icon, the disk image's
-# icon, and its window's background (for normal and Retina screens).
+# The pictures, made once for both apps: the disk image's icon, and its
+# window's background (for normal and Retina screens). The app's icon is
+# compiled already (make-app-icon.sh).
 ART="$DIST/art"
 rm -rf "$ART" && mkdir -p "$ART"
-ICON="$ART/AppIcon.icns"
-make_icns docs/assets/logo.svg "$ICON"
 make_icns packaging/macos/dmg/volume-icon.svg "$ART/VolumeIcon.icns"
 rsvg-convert -w 720 -h 440 packaging/macos/dmg/background.svg -o "$ART/background.png"
 rsvg-convert -w 1440 -h 880 packaging/macos/dmg/background.svg -o "$ART/background@2x.png"
@@ -159,9 +158,10 @@ build_for() {
         packaging/macos/Info.plist > "$app/Contents/Info.plist"
     cp -R crates/slide-render/fonts "$app/Contents/Resources/fonts"
     cp LICENSE "$app/Contents/Resources/LICENSE"
-    cp "$ICON" "$app/Contents/Resources/AppIcon.icns"
+    # The app's icon: Assets.car from macOS 11, AppIcon.icns before.
+    cp packaging/macos/app-icon/{Assets.car,AppIcon.icns} "$app/Contents/Resources/"
     # Its own files' icons (ADR-0019), named in Info.plist.
-    cp packaging/file-icons/{opp,opb,oplib,opd}.icns "$app/Contents/Resources/"
+    cp packaging/file-icons/{opp,opb,oplib,opd,opm}.icns "$app/Contents/Resources/"
 
     # Only the GStreamer it uses, and only the code for this kind of Mac
     # (the official framework has both).

@@ -1,0 +1,100 @@
+// CONFIG, at the bottom of every element's sections: its class for
+// macros (ADR-0014), and what a text box shows (ADR-0010). A screen's
+// live input chooses its kind here, and a theme's text box whether
+// imported text goes in.
+
+import { CheckBox } from "../../controls/check_box.slint";
+import { ColorField } from "../../controls/color_field.slint";
+import { DropDown } from "../../controls/drop_down.slint";
+import { LabelField, NumberField } from "../../controls/fields.slint";
+import { ElementConfig } from "../config_state.slint";
+import { Editor } from "../state.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+import { ZonePicker } from "zone_picker.slint";
+
+export component ConfigSection inherits VerticalLayout {
+    Divider { }
+    Section {
+        title: "CONFIG";
+        if Editor.live-shown && ElementConfig.on-screen: FieldRow {
+            label: "Input";
+            DropDown {
+                model: ["None", "Video", "Audio", "Display Capture"];
+                current-index <=> Editor.live-kind;
+                selected => { Editor.set-live-kind(self.current-index); }
+            }
+        }
+        if ElementConfig.source-shown: FieldRow {
+            label: "Content";
+            DropDown {
+                model: ["Standard text", "Current slide", "Previous slide", "Next slide", "Timer", "Current Time"];
+                current-index <=> ElementConfig.source;
+                selected => { ElementConfig.set-source(self.current-index); }
+            }
+        }
+        // A timer.
+        if ElementConfig.source-shown && ElementConfig.source == 4: FieldRow {
+            label: "Timer";
+            DropDown {
+                model: ElementConfig.timers;
+                current-index <=> ElementConfig.timer;
+                selected => { ElementConfig.set-timer(self.current-index); }
+            }
+        }
+        if ElementConfig.source-shown && ElementConfig.source == 4 && ElementConfig.overtime-shown: CheckBox {
+            text: "Overtime color";
+            checked <=> ElementConfig.overtime-on;
+            toggled => { ElementConfig.set-overtime-on(self.checked); }
+        }
+        if ElementConfig.source-shown && ElementConfig.source == 4 && ElementConfig.overtime-shown && ElementConfig.overtime-on: FieldRow {
+            label: "Color";
+            ColorField {
+                color: ElementConfig.overtime-color;
+                hex <=> ElementConfig.overtime-hex;
+                picked(color) => { Editor.set-color(5, color); }
+                hex-typed(text) => { Editor.set-color-hex(5, text); }
+            }
+        }
+        // The time.
+        if ElementConfig.source-shown && ElementConfig.source == 5: FieldRow {
+            label: "Time zone";
+            ZonePicker { }
+        }
+        if ElementConfig.source-shown && ElementConfig.source == 5: FieldRow {
+            label: "Format";
+            DropDown {
+                model: ["AM/PM", "24HR"];
+                current-index <=> ElementConfig.hours;
+                selected => { ElementConfig.set-hours(self.current-index); }
+            }
+        }
+        if ElementConfig.source-shown && ElementConfig.source == 5: CheckBox {
+            text: "Show seconds";
+            checked <=> ElementConfig.seconds;
+            toggled => { ElementConfig.set-seconds(self.checked); }
+        }
+        // A theme's text box.
+        if ElementConfig.import-shown: CheckBox {
+            text: "Receive text input from import";
+            checked <=> ElementConfig.import-box;
+            toggled => { ElementConfig.set-import-box(self.checked); }
+        }
+        if ElementConfig.import-shown && ElementConfig.import-box: FieldRow {
+            label: "Lines";
+            NumberField {
+                text <=> ElementConfig.import-lines-text;
+                apply(text) => { ElementConfig.set-import-lines-text(text); }
+                step(step) => { ElementConfig.step-import-lines(step); }
+            }
+        }
+        FieldRow {
+            label: "Class";
+            LabelField {
+                text <=> ElementConfig.class;
+                // Applied on Enter or when the field is left.
+                accepted(text) => { ElementConfig.set-class(text); }
+                left(text) => { ElementConfig.set-class(text); }
+            }
+        }
+    }
+}

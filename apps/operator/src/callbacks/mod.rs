@@ -14,6 +14,7 @@ mod overlays;
 mod playlist;
 mod settings;
 mod show;
+mod timers;
 mod window;
 
 use crate::ui::AppWindow;
@@ -33,6 +34,7 @@ pub(crate) fn connect(ui: &AppWindow) {
     playlist::connect(ui);
     settings::connect(ui);
     show::connect(ui);
+    timers::connect(ui);
     window::connect(ui);
 }
 

@@ -1,13 +1,10 @@
-//! Pictures in the library database (ADR-0009). (Videos aren't removed
-//! automatically: a saved playlist may still need one, ADR-0011.)
+//! Pictures in the library (ADR-0009).
 //!
-//! The operator stores every picture it adds or opens in the database's
-//! `images` table; slides refer to them by name, and the output engine
-//! reads them from there. A picture is kept only while something uses it:
-//! a library deck, the open playlist, the library deck being viewed, undo
-//! history or the clipboard. [`Controller::clean_up_images`] removes the
-//! rest, so a playlist's pictures leave the database once it is closed
-//! (unless its decks were added to the library).
+//! The operator stores every picture it adds or opens in the pictures'
+//! folder, with a record in the database; slides refer to them by name,
+//! and the output engine reads them from there. Pictures stay until purged
+//! in Settings → Images (`image_settings.rs`), since a saved playlist may
+//! still use one.
 
 use crate::controller::Controller;
 use crate::controller::show::slides::clipboard::Clipboard;
@@ -63,25 +60,10 @@ impl Controller {
             .collect()
     }
 
-    /// Removes the pictures nothing uses any more: run when a playlist is
-    /// closed or replaced, library decks are deleted, and on quit.
-    pub(crate) fn clean_up_images(&self) {
-        let Some(database) = self.database() else {
-            return;
-        };
-        match database.remove_unused_images(&self.images_in_use()) {
-            Ok(0) => {}
-            Ok(removed) => tracing::info!(removed, "removed pictures nothing uses"),
-            Err(error) => tracing::warn!(%error, "couldn't remove unused pictures"),
-        }
-        // Sounds go the same way (ADR-0012).
-        self.clean_up_sounds();
-    }
-
     /// Every picture the operator has open: the playlist, the viewed
     /// library deck, their undo history, the props', themes' and screens'
     /// undo history, and the clipboards.
-    fn images_in_use(&self) -> Vec<ImageId> {
+    pub(crate) fn images_in_use(&self) -> Vec<ImageId> {
         self.with_slides_in_use(|slides| model::images_used(slides.iter().copied()))
     }
 

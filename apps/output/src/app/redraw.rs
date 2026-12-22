@@ -3,8 +3,9 @@
 use crate::app::content::image::Content;
 use crate::app::content::update::OVERLAY_FONT_SIZE;
 use crate::app::running::Running;
+use crate::app::transition::shader_style;
 use crate::gpu::badge::Corner;
-use crate::gpu::surface::FrameOutcome;
+use crate::gpu::surface::{FrameOutcome, PropDraw};
 use std::sync::mpsc;
 use std::time::Instant;
 use winit::window::WindowId;
@@ -47,6 +48,7 @@ impl Running {
                     .filter_map(|output| output.pointer_until),
             )
             .chain(self.playback_wake())
+            .chain(self.next_clock)
             .fold(self.next_check, Instant::min)
     }
 
@@ -92,27 +94,37 @@ impl Running {
             }
         }
 
-        // Props over the picture, at how far each has faded (ADR-0014).
+        // Props over the picture, as far on as each is (ADR-0014).
         let size = output.surface.size();
         let mut props = Vec::new();
-        let mut props_fading = false;
+        let mut props_moving = false;
         for prop in self.props.iter() {
-            let Some(fade) = output.prop_fades.iter().find(|fade| fade.id == prop.id) else {
+            let Some(turn) = output
+                .prop_transitions
+                .iter()
+                .find(|turn| turn.id == prop.id)
+            else {
                 continue;
             };
-            props_fading |= fade.fading(now);
-            let opacity = fade.opacity(now);
-            if opacity > 0.001
+            props_moving |= turn.running(now);
+            let on = turn.amount(now);
+            if on > 0.001
                 && let Some((version, view)) = self.prop_images.get(&(prop.id, size))
             {
-                props.push(((prop.id, *version), view, opacity));
+                props.push(PropDraw {
+                    key: (prop.id, *version),
+                    view,
+                    amount: on,
+                    // None cuts: the amount is only ever 0 or 1.
+                    style: shader_style(&turn.transition).unwrap_or((0, 0)),
+                });
             }
         }
         output.surface.set_props(gpu, &props);
 
         let outcome = output.surface.draw(gpu, amount);
         let finished = Instant::now();
-        let animating = amount < 1.0 || props_fading;
+        let animating = amount < 1.0 || props_moving;
         // A playing video draws frame after frame too: they count towards
         // the overlay's frames per second like a fade's.
         let moving = animating || output.composer.is_some();

@@ -49,7 +49,7 @@ impl Controller {
             offer_converters();
             return;
         }
-        let fade = defaults.fade_ms;
+        let transition = defaults.transition;
         let cancel = Arc::new(AtomicBool::new(false));
         self.powerpoint_import = Some(cancel.clone());
         if let Some(ui) = self.ui.upgrade() {
@@ -68,7 +68,7 @@ impl Controller {
                     if cancel.load(Ordering::Relaxed) {
                         break;
                     }
-                    match powerpoint_deck(&path, engine, fade, &cancel) {
+                    match powerpoint_deck(&path, engine, transition, &cancel) {
                         Ok((deck, deck_images)) => {
                             decks.push(deck);
                             images.extend(deck_images);
@@ -141,7 +141,7 @@ impl Controller {
 fn powerpoint_deck(
     path: &std::path::Path,
     engine: import_pptx::Engine,
-    fade_ms: u32,
+    transition: model::Transition,
     cancel: &AtomicBool,
 ) -> Result<(LibraryDeck, Vec<StoredImage>), import_pptx::PptxError> {
     let drawn = import_pptx::import_file(path, engine, cancel)?;
@@ -172,7 +172,7 @@ fn powerpoint_deck(
             category: None,
             slide_size: size,
             slides,
-            fade_ms: Some(fade_ms),
+            transition,
             info: model::DeckInfo::default(),
         },
         images,

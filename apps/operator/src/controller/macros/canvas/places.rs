@@ -3,7 +3,8 @@
 use crate::controller::macros::canvas::Canvas;
 use crate::controller::macros::canvas::kinds::{IF_ELSE, JOIN, TIMER, holds_blocks, variable_kind};
 use crate::controller::macros::canvas::sizes::{BLOCK_HEIGHT, ELSE_BAR, INDENT};
-use crate::controller::macros::canvas::values::{Choice, Value, variable_text};
+use crate::controller::macros::canvas::values::{Choice, Value, side_text};
+use model::Input;
 
 /// Where a block is drawn, and what it shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +30,9 @@ pub(crate) struct Place {
     /// An "if"'s condition: whether one is dropped in, its sides (shown,
     /// and their kinds), and whether it is "is not".
     pub condition: Option<ShownCondition>,
+    /// How many blocks it is inside: drawn over them, so its outline
+    /// shows when selected.
+    pub depth: i32,
 }
 
 /// An "if"'s condition as it shows.
@@ -105,6 +109,7 @@ impl Canvas {
         name_of: &dyn Fn(Choice, i64) -> String,
         display_name: &dyn Fn(&str) -> String,
     ) -> Vec<Place> {
+        let depths = self.depths();
         self.corners()
             .into_iter()
             .enumerate()
@@ -131,48 +136,98 @@ impl Canvas {
                     },
                     value_kind: self.side_kind(id, 0),
                     value2_kind: self.side_kind(id, 1),
-                    condition: match &self.values[id][0] {
-                        Value::Condition(Some(model::Condition {
-                            timer: Some(check), ..
-                        })) => Some(ShownCondition {
-                            left: check.timer.clone().unwrap_or_default(),
-                            left_kind: if check.timer.is_some() { TIMER } else { -1 },
-                            right: String::new(),
-                            right_kind: -1,
-                            negated: false,
-                            timer_check: i32::from(check.running),
-                        }),
-                        Value::Condition(Some(condition)) => Some(ShownCondition {
-                            left: condition
-                                .left
-                                .as_ref()
-                                .map(|side| variable_text(side, name_of, display_name))
-                                .unwrap_or_default(),
-                            left_kind: condition.left.as_ref().map_or(-1, variable_kind),
-                            right: condition
-                                .right
-                                .as_ref()
-                                .map(|side| variable_text(side, name_of, display_name))
-                                .unwrap_or_default(),
-                            right_kind: condition.right.as_ref().map_or(-1, variable_kind),
-                            negated: condition.negated,
-                            timer_check: -1,
-                        }),
-                        _ => None,
-                    },
+                    condition: self.shown_condition(id, name_of, display_name),
+                    depth: depths[id],
                 }
             })
             .collect()
     }
 
-    /// The kind of variable in block `id`'s place `slot` (-1 for none).
+    /// How many blocks each block is inside (by id).
+    fn depths(&self) -> Vec<i32> {
+        fn mark(canvas: &Canvas, blocks: &[usize], depth: i32, depths: &mut [i32]) {
+            for &id in blocks {
+                depths[id] = depth;
+                mark(canvas, &canvas.bodies[id], depth + 1, depths);
+                mark(canvas, &canvas.else_bodies[id], depth + 1, depths);
+            }
+        }
+        let mut depths = vec![0; self.kinds.len()];
+        for stack in self.stacks.iter().chain(&self.dragging) {
+            mark(self, &stack.blocks, 0, &mut depths);
+        }
+        depths
+    }
+
+    /// An "if"'s condition as block `id` shows it.
+    fn shown_condition(
+        &self,
+        id: usize,
+        name_of: &dyn Fn(Choice, i64) -> String,
+        display_name: &dyn Fn(&str) -> String,
+    ) -> Option<ShownCondition> {
+        let Value::Condition(Some(condition)) = &self.values[id][0] else {
+            return None;
+        };
+        let side = |side: &Option<model::Side>| {
+            side.as_ref().map_or((String::new(), -1), |side| {
+                (
+                    side_text(side, name_of, display_name),
+                    self.kind_of_side(side),
+                )
+            })
+        };
+        Some(match &condition.timer {
+            Some(check) => {
+                let (left, left_kind) = match &check.timer {
+                    Input::Set(Some(timer)) => (name_of(Choice::Timer, *timer), TIMER),
+                    Input::Set(None) => (String::new(), -1),
+                    Input::Variable(name) => (name.clone(), self.named_kind_of(name, None)),
+                };
+                ShownCondition {
+                    left,
+                    left_kind,
+                    right: String::new(),
+                    right_kind: -1,
+                    negated: false,
+                    timer_check: i32::from(check.running),
+                }
+            }
+            None => {
+                let (left, left_kind) = side(&condition.left);
+                let (right, right_kind) = side(&condition.right);
+                ShownCondition {
+                    left,
+                    left_kind,
+                    right,
+                    right_kind,
+                    negated: condition.negated,
+                    timer_check: -1,
+                }
+            }
+        })
+    }
+
+    /// The kind of block a side of "is" shows (-1: typed, a white box).
+    fn kind_of_side(&self, side: &model::Side) -> i32 {
+        match side {
+            model::Side::Variable(variable) => variable_kind(variable),
+            model::Side::Timer(_) => TIMER,
+            model::Side::Named(name) => self.named_kind_of(name, None),
+            model::Side::Typed(_) => -1,
+        }
+    }
+
+    /// The kind of block in block `id`'s place `slot` (-1 for none): a
+    /// side of "is", what a text place holds, or a macro variable.
     fn side_kind(&self, id: usize, slot: usize) -> i32 {
+        if let Some(name) = &self.named[id][slot] {
+            return self.named_kind_of(name, self.values[id].get(slot));
+        }
         match &self.values[id][slot] {
-            Value::Side(Some(side)) => variable_kind(side),
-            // What a timer or text place holds (ADR-0014).
-            Value::Timer(Some(_))
-            | Value::TimerSource
-            | Value::Rich(model::TextValue::Timer { .. }) => TIMER,
+            Value::Side(Some(side)) => self.kind_of_side(side),
+            // What a text place holds (ADR-0014).
+            Value::Rich(model::TextValue::Timer { .. }) => TIMER,
             Value::Rich(model::TextValue::Join { .. }) => JOIN,
             _ => -1,
         }

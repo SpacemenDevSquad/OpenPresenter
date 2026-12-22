@@ -19,22 +19,17 @@ pub struct AudioBox {
     /// Start again at the end.
     pub looping: bool,
     /// Where it starts playing, in milliseconds (ADR-0011).
-    #[serde(default)]
     pub start_ms: u64,
     /// Where it stops; `None` at the end (ADR-0011).
-    #[serde(default)]
     pub end_ms: Option<u64>,
     /// Parts left out (ADR-0011).
-    #[serde(default)]
     pub skips: Vec<VideoSkip>,
     /// How loud, in percent: 50 is as recorded (ADR-0011).
-    #[serde(default = "VideoBox::natural_volume")]
     pub volume: u32,
     /// The element's class name, for macros (ADR-0010). Empty for none.
     pub class: String,
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
-    #[serde(default)]
     pub hidden: bool,
 }
 

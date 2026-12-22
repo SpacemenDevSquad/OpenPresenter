@@ -6,8 +6,7 @@ use protocol::Event;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// Crossfade length when nothing else says (fading to black, or a deck
-/// without its own fade time).
+/// How long a fade to black (or back from it) takes.
 pub(crate) const FADE: Duration = Duration::from_millis(model::DEFAULT_FADE_MS as u64);
 
 /// The screen added displays go on (ADR-0003). Named screens with their own
@@ -28,7 +27,10 @@ impl Running {
         let old_looks = std::mem::take(&mut self.looks);
         let old_look_of = std::mem::take(&mut self.look_of);
         for protocol::DisplayScreen { display, screen } in &self.sent_screens {
-            let screen = self.class_changes.apply(screen);
+            let mut screen = self.class_changes.apply(screen);
+            if let Some(slide) = self.with_live_texts(&screen.slide) {
+                screen.slide = slide;
+            }
             let display = display.clone();
             let look = match self.looks.iter().position(|look| **look == screen) {
                 Some(look) => look,
@@ -78,22 +80,12 @@ impl Running {
         self.update(Instant::now());
     }
 
-    /// How far the running fade is on display `label`: at its screen's own
-    /// fade time if it has one (ADR-0010), else the deck's. 1.0 when no
-    /// fade is running.
+    /// How far the running transition is on display `label`, at the
+    /// slide's time. 1.0 when none is running.
     pub(crate) fn fade_amount(&self, output: &Output, now: Instant) -> f32 {
-        let Some(transition) = output.transition else {
-            return 1.0;
-        };
-        let duration = self
-            .look_of
-            .get(&output.label)
-            .and_then(|look| self.looks.get(*look))
-            .and_then(|screen| screen.fade_ms)
-            .map_or(transition.duration, |fade_ms| {
-                Duration::from_millis(u64::from(fade_ms))
-            });
-        transition.amount_over(now, duration)
+        output
+            .transition
+            .map_or(1.0, |transition| transition.amount(now))
     }
 
     /// The size and look an output's images are drawn at.
@@ -106,7 +98,7 @@ impl Running {
 
     /// Loads a new presentation (nothing live), or with `keep_live` an
     /// edited version of the same one (the live slide stays if it still
-    /// exists; its image is redrawn and swapped in with an invisible fade).
+    /// exists; its image is redrawn and cut to, without a transition).
     pub(crate) fn set_presentation(
         &mut self,
         name: String,
@@ -121,21 +113,26 @@ impl Running {
         } else {
             self.show.load(enabled);
         }
-        self.slides = Arc::from(slides);
         self.slide_sizes = presentation
             .slides_with_decks()
             .map(|(_, deck)| deck.slide_size)
             .collect();
-        self.fades = presentation
+        self.transitions = presentation
             .slides_with_decks()
-            .map(|(_, deck)| Duration::from_millis(u64::from(deck.fade())))
+            .map(|(slide, deck)| slide.transition_into(deck.transition))
             .collect();
         self.presentation_version += 1;
+        if !keep_live {
+            self.loaded_version = self.presentation_version;
+        }
         // Images of the old presentation are useless now.
         self.textures.clear();
         self.pending.clear();
         self.presentation_name = name.clone();
         self.presentation = presentation.clone();
+        // With what macros changed by class (ADR-0014), and timers and the
+        // time filled in (ADR-0010).
+        self.slides = self.shown_slides();
         self.refresh_live_pool();
         self.broadcast(Event::PresentationChanged { name, presentation });
         self.broadcast(Event::LiveChanged(self.show.live()));

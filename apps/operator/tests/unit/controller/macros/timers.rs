@@ -6,9 +6,7 @@ fn joined_text_and_timers_show_one_after_the_other() {
     let text = TextValue::Join {
         join: Box::new((
             TextValue::Text("Starts in ".into()),
-            TextValue::Timer {
-                timer: "service".into(),
-            },
+            TextValue::Timer { timer: Some(3) },
         )),
     };
     assert!(shows_timer(&text));

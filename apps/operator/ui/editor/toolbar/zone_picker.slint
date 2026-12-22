@@ -1,0 +1,86 @@
+// Choosing a text box's time zone: a dropdown with a search box, like the
+// font's.
+
+import { ListView } from "std-widgets.slint";
+import { DropDownArrow, DropDownCard } from "../../controls/drop_down.slint";
+import { TextField } from "../../controls/text_field.slint";
+import { Theme } from "../../theme/theme.slint";
+import { ElementConfig } from "../config_state.slint";
+
+export component ZonePicker inherits Rectangle {
+    height: 32px;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : Theme.control;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    border-width: 1px;
+    border-color: Theme.line;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Text {
+            text: ElementConfig.zones[ElementConfig.zone];
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        DropDownArrow { }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        // Each time it opens, every zone shows.
+        clicked => {
+            ElementConfig.zone-search = "";
+            ElementConfig.search-zones("");
+            popup.show();
+        }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: parent.height + 4px;
+        width: Math.max(root.width, 240px);
+        height: 320px;
+        close-policy: close-on-click-outside;
+        DropDownCard { }
+        VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+            TextField {
+                placeholder-text: "Search time zones";
+                text <=> ElementConfig.zone-search;
+                edited(text) => { ElementConfig.search-zones(text); }
+                init => { self.focus(); }
+            }
+            ListView {
+                vertical-stretch: 1;
+                for place in ElementConfig.zone-matches: Rectangle {
+                    height: 28px;
+                    border-radius: 4px;
+                    background: place == ElementConfig.zone ? Theme.accent-soft
+                        : row-touch.has-hover ? Theme.hover : transparent;
+                    animate background { duration: Theme.fade; easing: ease-out; }
+                    Text {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        text: ElementConfig.zones[place];
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    accessible-role: button;
+                    accessible-label: ElementConfig.zones[place];
+                    accessible-action-default => { self.choose(); }
+                    function choose() {
+                        ElementConfig.zone = place;
+                        ElementConfig.set-zone(place);
+                        popup.close();
+                    }
+                    row-touch := TouchArea {
+                        clicked => { parent.choose(); }
+                    }
+                }
+            }
+        }
+    }
+}

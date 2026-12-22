@@ -1,5 +1,6 @@
 //! What a macro does.
 
+use crate::macros::variables::{Input, Side, VariableKind, VariableValue};
 use serde::{Deserialize, Serialize};
 
 /// A column of blocks on the Macros canvas: each block's top sits on the
@@ -24,38 +25,38 @@ pub enum Block {
     /// → key does.
     Forward {
         /// How many slides (at least 1).
-        slides: u32,
+        slides: Input<u32>,
     },
     /// "back X slides": moves the live slide back `slides` times.
     Back {
         /// How many slides (at least 1).
-        slides: u32,
+        slides: Input<u32>,
     },
     /// "black screen on display X": blacks out one display.
     BlackDisplay {
         /// The display's label (as Settings → Displays lists it); empty
         /// until one is chosen.
-        display: String,
+        display: Input<String>,
     },
     /// "black screen": blacks out every display.
     Black,
     /// "clear screen on display X": brings one display back from black.
     ClearDisplay {
         /// The display's label; empty until one is chosen.
-        display: String,
+        display: Input<String>,
     },
     /// "clear screen": brings every display back from black.
     Clear,
     /// "Wait X seconds": waits before the next block.
     Wait {
         /// How long, in tenths of a second (1 to 36000).
-        tenths: u32,
+        tenths: Input<u32>,
     },
     /// "repeat X times": runs the blocks inside it `times` times, then
     /// carries on.
     Repeat {
         /// How many times (at least 1).
-        times: u32,
+        times: Input<u32>,
         /// The blocks inside, top to bottom.
         body: Vec<Block>,
     },
@@ -77,26 +78,26 @@ pub enum Block {
     /// "overlay prop X on display X": lays a prop over one display.
     ShowPropOn {
         /// Which prop (its id in the library); `None` until chosen.
-        prop: Option<i64>,
+        prop: Input<Option<i64>>,
         /// The display's label; empty until chosen.
-        display: String,
+        display: Input<String>,
     },
     /// "overlay prop X": lays a prop over every display.
     ShowProp {
         /// Which prop; `None` until chosen.
-        prop: Option<i64>,
+        prop: Input<Option<i64>>,
     },
     /// "remove prop X from display X": takes a prop off one display.
     HidePropFrom {
         /// Which prop; `None` until chosen.
-        prop: Option<i64>,
+        prop: Input<Option<i64>>,
         /// The display's label; empty until chosen.
-        display: String,
+        display: Input<String>,
     },
     /// "remove prop X": takes a prop off every display.
     HideProp {
         /// Which prop; `None` until chosen.
-        prop: Option<i64>,
+        prop: Input<Option<i64>>,
     },
     /// "remove all props": takes every prop off every display.
     HideAllProps,
@@ -104,27 +105,27 @@ pub enum Block {
     /// `decks` decks on from the live one in the playlist.
     ForwardDecks {
         /// How many decks (at least 1).
-        decks: u32,
+        decks: Input<u32>,
     },
     /// "back X decks": goes to the first slide of the deck `decks` decks
     /// before the live one.
     BackDecks {
         /// How many decks (at least 1).
-        decks: u32,
+        decks: Input<u32>,
     },
     /// "set display X to screen X": gives a display a screen, as Settings →
     /// Displays does (remembered).
     SetScreen {
         /// The display's label; empty until chosen.
-        display: String,
+        display: Input<String>,
         /// The screen; `None` until chosen.
-        screen: Option<ScreenChoice>,
+        screen: Input<Option<ScreenChoice>>,
     },
     /// "set class X text boxes to Y": screens' text boxes of class `class`
     /// show `text` (until the output engine restarts).
     SetClassText {
         /// The class name.
-        class: String,
+        class: Input<String>,
         /// What they show: text, a timer, or both joined (ADR-0014).
         text: TextValue,
     },
@@ -132,12 +133,12 @@ pub enum Block {
     /// (until the output engine restarts).
     HideClass {
         /// The class name.
-        class: String,
+        class: Input<String>,
     },
     /// "show class X elements": shows them again.
     ShowClass {
         /// The class name.
-        class: String,
+        class: Input<String>,
     },
     /// A variable on its own on the canvas (ADR-0014): a display, prop or
     /// screen, waiting to be dropped into a block. It doesn't run.
@@ -167,30 +168,24 @@ pub enum Block {
     /// Audio Output's volume, kept.
     SetOutputVolume {
         /// From 0 to 100 (normal).
-        percent: u32,
+        percent: Input<u32>,
     },
     /// "set monitoring volume to X %": Audio Monitoring's volume, kept.
     SetMonitorVolume {
         /// From 0 to 100 (normal).
-        percent: u32,
+        percent: Input<u32>,
     },
     /// "set this slide's volume to X %": the live slide's sound (videos,
     /// sounds, live sound inputs) until another slide goes live.
     SetSlideVolume {
         /// From 0 to 100 (normal).
-        percent: u32,
+        percent: Input<u32>,
     },
-    /// "create timer NAME (NAME)" (ADR-0014): names a timer of this macro.
-    /// It does nothing when the macro runs; its timer's block is dragged
-    /// out of it.
-    CreateTimer {
-        /// The timer's name.
-        name: String,
-    },
-    /// A timer (round), by name, before it is dropped into a block.
-    TimerName {
-        /// The timer's name.
-        name: String,
+    /// A timer of the library (round, ADR-0014): one of the Show tab's
+    /// Timers, chosen from a menu, before it is dropped into a block.
+    Timer {
+        /// The timer's id in the library; `None` until one is chosen.
+        timer: Option<i64>,
     },
     /// "join A B" (round): two texts (or timers) one after the other,
     /// before it is dropped into a block.
@@ -200,69 +195,85 @@ pub enum Block {
         /// The second part.
         right: TextValue,
     },
-    /// "T count down for LENGTH" or "T count down until TIME", and with
-    /// `keep_going`, "… and keep going" (past zero, as overtime).
-    CountDown {
-        /// The timer; `None` until one is dropped in.
-        timer: Option<String>,
-        /// As typed: a length ("1:00:00", "5:00", or minutes), or with
-        /// `until` a time of day ("11:00 AM", "23:00").
-        time: String,
-        /// Counts down to a time of day, not for a length.
-        until: bool,
-        /// Keeps going past zero.
-        keep_going: bool,
+    /// "start timer T": counts it down, from where it stopped, as Start in
+    /// the Timers list does.
+    StartTimer {
+        /// The timer's id; `None` until one is chosen.
+        timer: Input<Option<i64>>,
     },
-    /// "stop timer T": back to the start, not counting.
+    /// "stop timer T": holds it where it is.
     StopTimer {
-        /// The timer.
-        timer: Option<String>,
+        /// The timer's id.
+        timer: Input<Option<i64>>,
     },
-    /// "pause timer T".
-    PauseTimer {
-        /// The timer.
-        timer: Option<String>,
-    },
-    /// "resume timer T".
-    ResumeTimer {
-        /// The timer.
-        timer: Option<String>,
+    /// "reset timer T": back to its full time, not counting.
+    ResetTimer {
+        /// The timer's id.
+        timer: Input<Option<i64>>,
     },
     /// "add LENGTH to timer T" (a negative length takes time off).
     AddTime {
-        /// As typed, like a countdown's length ("5:00", "-1:00").
-        time: String,
-        /// The timer.
-        timer: Option<String>,
+        /// As typed: "5:00", "-1:00", or minutes.
+        time: Input<String>,
+        /// The timer's id.
+        timer: Input<Option<i64>>,
     },
     /// "When timer T ends" (a hat block): starts the stack under it when
-    /// the timer reaches zero.
+    /// the timer reaches zero, however it was started.
     WhenTimerEnds {
-        /// The timer.
-        timer: Option<String>,
+        /// The timer's id.
+        timer: Option<i64>,
     },
     /// "timer T is done" or "timer T is running" (pointed), before it is
     /// dropped into an "if".
     TimerCheck(TimerCondition),
+    /// "set (name) to X" (ADR-0014): gives one of the macro's variables a
+    /// value, of the kind chosen in the block. Every "set" block with the
+    /// same name sets the same variable.
+    SetVariable {
+        /// The variable's name.
+        name: String,
+        /// The value, which also says the variable's kind.
+        value: VariableValue,
+    },
+    /// A macro variable's round block on its own (a copy dragged out of a
+    /// "set" block), before it is dropped into a place. It doesn't run.
+    Named {
+        /// The variable's name.
+        name: String,
+        /// Its kind, which says which places it fits.
+        kind: VariableKind,
+    },
+    /// "When (variable) changes" (a hat block): in a run of the macro,
+    /// starts the stack under it when a "set" block gives the variable a
+    /// different value.
+    WhenVariableChanges {
+        /// The variable's name; `None` until one is dropped in.
+        variable: Option<String>,
+    },
 }
 
 /// What a text place of a macro block holds (ADR-0014): typed text, a
-/// timer (its time, as it counts), or two of these joined. Typed text is
-/// kept as a plain string, as text was before timers.
+/// timer (its time, as it counts), a macro variable, or two of these
+/// joined.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(untagged)]
 pub enum TextValue {
     /// Typed text.
     Text(String),
-    /// A timer, by name.
-    Timer {
-        /// The timer's name.
-        timer: String,
-    },
     /// Two parts, one after the other.
     Join {
         /// The two parts.
         join: Box<(TextValue, TextValue)>,
+    },
+    /// A timer of the library: its time as it counts.
+    Timer {
+        /// The timer's id; `None` until one is chosen.
+        timer: Option<i64>,
+    },
+    /// A macro variable: its value when the block runs.
+    Variable {
+        /// The variable's name.
+        variable: String,
     },
 }
 
@@ -281,10 +292,10 @@ impl Default for TextValue {
 /// "timer T is done" or "timer T is running" (ADR-0014).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TimerCondition {
-    /// The timer; `None` until one is dropped in.
-    pub timer: Option<String>,
-    /// "is running" (counting, not paused); otherwise "is done" (it
-    /// reached zero).
+    /// The timer's id in the library; `None` until one is chosen.
+    pub timer: Input<Option<i64>>,
+    /// "is running" (counting); otherwise "is done" (it reached zero
+    /// since it was last started or reset).
     pub running: bool,
 }
 
@@ -304,15 +315,14 @@ pub enum Variable {
 /// and a screen: "is set to"; two of a kind: the same one).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Condition {
-    /// The left side; `None` until a variable is dropped in.
-    pub left: Option<Variable>,
+    /// The left side; `None` until something is dropped or typed in.
+    pub left: Option<Side>,
     /// The right side.
-    pub right: Option<Variable>,
+    pub right: Option<Side>,
     /// "is not".
     pub negated: bool,
     /// A timer check in place of "is" (ADR-0014): then the sides are
     /// unused.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timer: Option<TimerCondition>,
 }
 

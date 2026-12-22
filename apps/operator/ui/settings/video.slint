@@ -65,7 +65,7 @@ export component VideoOptions inherits VerticalLayout {
         color: Theme.text;
     }
     Text {
-        text: "Videos take " + VideoSettings.folder-size + ". They are never deleted on their own, since a saved playlist may still use one; purge them here when they are no longer needed.";
+        text: "Videos take " + VideoSettings.folder-size + ". They stay until purged, since a saved playlist may still use one. Purging keeps those the library or the open playlist uses.";
         color: Theme.muted-text;
         wrap: word-wrap;
     }

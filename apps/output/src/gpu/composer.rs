@@ -62,35 +62,6 @@ impl OutputSurface {
         self.to_view.clone()
     }
 
-    /// Freezes the current blend (at `amount`) into a new image, so a new
-    /// crossfade can start smoothly from the middle of a running one.
-    pub fn capture(&self, gpu: &Gpu, amount: f32) -> wgpu::TextureView {
-        let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("captured blend"),
-            size: wgpu::Extent3d {
-                width: self.config.width,
-                height: self.config.height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: self.config.format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        });
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        self.write_crossfade_amount(gpu, amount);
-        let mut encoder = gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("capture"),
-            });
-        self.encode(gpu, &mut encoder, &view, false);
-        gpu.queue.submit([encoder.finish()]);
-        view
-    }
-
     /// Makes a composer for this window: draws `layers` (an image, where it
     /// goes in pixels, `None` for the whole window, how bright, how far
     /// it is turned clockwise in degrees, ADR-0005, and how much of it is

@@ -57,10 +57,8 @@ pub struct OutputState {
     /// The displays.
     pub displays: Vec<DisplayInfo>,
     /// The props put on screen (ADR-0014).
-    #[serde(default)]
     pub props: Vec<PropShown>,
     /// Where the live slide's only video or sound is, if it has one.
-    #[serde(default)]
     pub playback: Option<Playback>,
 }
 

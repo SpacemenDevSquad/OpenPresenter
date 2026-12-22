@@ -5,7 +5,7 @@
 //! Everything here runs on the window thread, which never draws text and
 //! never waits on a socket: slides are drawn ahead of time by `prerender`
 //! (once per output size), and clients are served by `server` threads. This
-//! thread uploads finished images, starts crossfades and answers commands.
+//! thread uploads finished images, starts transitions and answers commands.
 //! Frames are drawn only while a crossfade runs (render on demand).
 //!
 //! - **Single source of truth:** the live state lives here. Commands from
@@ -27,6 +27,7 @@ pub(crate) mod pointer;
 pub(crate) mod presentation;
 pub(crate) mod redraw;
 pub(crate) mod running;
+pub(crate) mod shown_text;
 pub(crate) mod transition;
 
 use crate::app::client_commands::Outcome;
@@ -111,11 +112,12 @@ impl App {
             presentation: Presentation::default(),
             slides: Arc::from(Vec::new()),
             slide_sizes: Vec::new(),
-            fades: Vec::new(),
+            transitions: Vec::new(),
             props: crate::slides::props::Props::default(),
             prop_images: HashMap::new(),
             pending_props: HashSet::new(),
             presentation_version: 0,
+            loaded_version: 0,
             show: Show::default(),
             prerenderer,
             generation: 0,
@@ -123,6 +125,8 @@ impl App {
             look_of: HashMap::new(),
             sent_screens: Vec::new(),
             class_changes: crate::slides::classes::ClassChanges::default(),
+            live_texts: crate::slides::live_texts::LiveTexts::default(),
+            next_clock: None,
             textures: HashMap::new(),
             playing: Vec::new(),
             piece_players: Vec::new(),
@@ -189,6 +193,11 @@ impl ApplicationHandler<UserEvent> for App {
         if now >= running.next_check {
             running.check_for_changes(event_loop);
             running.next_check = Instant::now() + CHECK_INTERVAL;
+        }
+        // A text box showing the time of day: its next second.
+        if running.next_clock.is_some_and(|tick| tick <= now) {
+            running.next_clock = None;
+            running.shown_text_changed();
         }
         running.hide_idle_pointers(now);
         running.report_playback(now);

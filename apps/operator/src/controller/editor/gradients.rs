@@ -66,7 +66,10 @@ impl Controller {
                 change(style.shadow.color, &mut style.shadow.gradient);
             }),
             // Letters and outlines have one color.
-            ColorTarget::Text | ColorTarget::Stroke | ColorTarget::LetterOutline => {}
+            ColorTarget::Text
+            | ColorTarget::Stroke
+            | ColorTarget::LetterOutline
+            | ColorTarget::Overtime => {}
         }
     }
 

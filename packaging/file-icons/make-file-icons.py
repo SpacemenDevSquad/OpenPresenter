@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Makes the icons of OpenPresenter's own file types (ADR-0019): a white
-page with a folded corner, the logo, and a colored band naming the type.
-One template, four colors, so they stay alike. Also the app's own icon on
-Windows and Linux (ADR-0017): app.ico, built into the programs and the
-installer, and app-256.png, the window's icon.
+"""Makes the icons of OpenPresenter's own file types (ADR-0019): a page
+with a folded corner, filled with the logo's blue-to-violet gradient, the
+logo's screen in white, and the type's name in white under it. One
+template, so they stay alike. Also the app's own icon on Windows and Linux
+(ADR-0017): app.ico, built into the programs and the installer, and
+app-256.png, the window's icon.
 
     packaging/file-icons/make-file-icons.py
 
@@ -23,45 +24,30 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LOGO = (HERE / "../../docs/assets/logo.svg").resolve()
 
-# Each type: its label, and its band's colors (from the logo's blue and
-# violet).
+# Each type and its label.
 TYPES = {
-    "opp": ("OPP", "#8B5CF6", "#7646EC"),    # playlists: the logo's violet
-    "opb": ("OPB", "#6366F1", "#4F46E5"),    # playlist bundles: indigo
-    "oplib": ("OPLIB", "#3B6BFF", "#2E57E0"),  # libraries: the logo's blue
-    "opd": ("OPD", "#A855F7", "#9333EA"),    # decks: purple
+    "opp": "OPP",      # playlists
+    "opb": "OPB",      # playlist bundles
+    "oplib": "OPLIB",  # libraries
+    "opd": "OPD",      # decks
+    "opm": "OPM",      # macros
 }
 
 LINUX_SIZES = [16, 24, 32, 48, 64, 128, 256, 512]
 WINDOWS_SIZES = [16, 24, 32, 48, 64, 128, 256]
 
 
-def logo_contents():
-    """The logo's drawing, without its <svg> wrapper."""
-    text = LOGO.read_text()
-    start = text.index(">", text.index("<svg")) + 1
-    end = text.rindex("</svg>")
-    return text[start:end]
-
-
-def design(label, color, deep):
-    # 1024 × 1024, the page like macOS's own document icons: 704 wide, 900
-    # tall, the corner folded 176 in.
-    size = 60 if len(label) > 3 else 76
+def design(label):
+    # 1024 x 1024, the page like macOS's own document icons: 692 wide, 900
+    # tall, the corner folded 184 in. The screen and stand are the logo's
+    # (128 units), drawn 4.4 times as large.
+    size = 150 if len(label) > 3 else 190
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- Made by make-file-icons.py from docs/assets/logo.svg; edit that script, not this file. -->
+  <!-- Made by make-file-icons.py; edit that script, not this file. -->
   <defs>
-    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#F3F1FB"/>
-    </linearGradient>
-    <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="{color}"/>
-      <stop offset="1" stop-color="{deep}"/>
-    </linearGradient>
-    <linearGradient id="fold" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#DCD7F0"/>
-      <stop offset="1" stop-color="#FFFFFF"/>
+    <linearGradient id="page" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3B6BFF"/>
+      <stop offset="1" stop-color="#8B5CF6"/>
     </linearGradient>
     <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
       <feGaussianBlur in="SourceAlpha" stdDeviation="14"/>
@@ -72,16 +58,19 @@ def design(label, color, deep):
   </defs>
   <g filter="url(#shadow)">
     <path d="M196 62 H676 L860 246 V934 Q860 962 832 962 H196 Q168 962 168 934 V90 Q168 62 196 62 Z"
-          fill="url(#paper)" stroke="#D9D4EC" stroke-width="6"/>
-    <path d="M676 62 V218 Q676 246 704 246 H860 Z" fill="url(#fold)" stroke="#D9D4EC" stroke-width="6"
-          stroke-linejoin="round"/>
+          fill="url(#page)"/>
+    <path d="M676 62 V218 Q676 246 704 246 H860 Z" fill="#FFFFFF" fill-opacity="0.45"/>
   </g>
-  <!-- The logo, 128 units drawn 352 wide. -->
-  <g transform="translate(338 250) scale(2.75)">{logo_contents()}</g>
-  <rect x="168" y="694" width="692" height="150" fill="url(#band)"/>
-  <text x="514" y="769" text-anchor="middle" dominant-baseline="central"
+  <g transform="translate(232 150) scale(4.4)">
+    <rect x="22" y="28" width="84" height="54" rx="7" fill="#FFFFFF"/>
+    <rect x="34" y="42" width="60" height="7" rx="3.5" fill="#3B6BFF"/>
+    <rect x="42" y="56" width="44" height="7" rx="3.5" fill="#8B5CF6"/>
+    <rect x="60" y="82" width="8" height="14" fill="#FFFFFF"/>
+    <rect x="42" y="94" width="44" height="7" rx="3.5" fill="#FFFFFF"/>
+  </g>
+  <text x="514" y="790" text-anchor="middle" dominant-baseline="central"
         font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="700"
-        font-size="{size * 1.55:.0f}" letter-spacing="6" fill="#FFFFFF">{label}</text>
+        font-size="{size}" letter-spacing="4" fill="#FFFFFF">{label}</text>
 </svg>
 """
 
@@ -106,9 +95,9 @@ def write_ico(pngs, out):
 
 
 def main():
-    for name, (label, color, deep) in TYPES.items():
+    for name, label in TYPES.items():
         svg = HERE / f"{name}.svg"
-        svg.write_text(design(label, color, deep))
+        svg.write_text(design(label))
         with tempfile.TemporaryDirectory() as temporary:
             temporary = Path(temporary)
             iconset = temporary / f"{name}.iconset"

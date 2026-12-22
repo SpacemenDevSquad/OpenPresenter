@@ -50,11 +50,13 @@ fn displays_remember_their_screen_until_it_is_deleted() {
     // Back to the default look.
     database.set_display_screen("TV", None).expect("clears");
     assert_eq!(database.display_screens().expect("reads").get("TV"), None);
-    // A screen keeps its Hide slide setting.
+    // A screen keeps its Hide slide settings, by kind and by class.
     let mut back = Design::new("Back");
     back.hide_slide = true;
-    back.fade_ms = Some(250);
     back.hidden_kinds.text = false;
+    back.hidden_kinds.live_inputs = false;
+    back.hide_by_class = true;
+    back.hidden_classes = vec!["lower third".into()];
     let back_id = database
         .add_design(DesignKind::Screen, &back)
         .expect("adds");
@@ -65,9 +67,11 @@ fn displays_remember_their_screen_until_it_is_deleted() {
             .iter()
             .any(|(id, design)| *id == back_id
                 && design.hide_slide
-                && design.fade_ms == Some(250)
                 && !design.hidden_kinds.text
-                && design.hidden_kinds.images)
+                && !design.hidden_kinds.live_inputs
+                && design.hidden_kinds.images
+                && design.hide_by_class
+                && design.hidden_classes == ["lower third"])
     );
     // Deleting a screen puts its displays back on the default look.
     database

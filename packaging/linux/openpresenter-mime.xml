@@ -28,4 +28,10 @@
     <glob pattern="*.opd"/>
     <magic priority="80"><match type="string" offset="0" value="OPENPDCK"/></magic>
   </mime-type>
+  <mime-type type="application/x-openpresenter-macro">
+    <comment>OpenPresenter macro</comment>
+    <icon name="application-x-openpresenter-macro"/>
+    <glob pattern="*.opm"/>
+    <magic priority="80"><match type="string" offset="0" value="OPENPMAC"/></magic>
+  </mime-type>
 </mime-info>

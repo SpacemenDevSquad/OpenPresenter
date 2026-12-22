@@ -6,4 +6,4 @@ Exec=openpresenter %F
 Icon=openpresenter
 Categories=AudioVideo;Presentation;
 Terminal=false
-MimeType=application/x-openpresenter-playlist;application/x-openpresenter-bundle;application/x-openpresenter-library;application/x-openpresenter-deck;
+MimeType=application/x-openpresenter-playlist;application/x-openpresenter-bundle;application/x-openpresenter-library;application/x-openpresenter-deck;application/x-openpresenter-macro;

@@ -4,6 +4,7 @@ use crate::elements::element::Element;
 use crate::frame::SlideSize;
 use crate::slides::labels::SlideLabel;
 use crate::text::text_box::TextBox;
+use crate::transitions::Transition;
 use serde::{Deserialize, Serialize};
 
 /// One slide: what is shown on screen at a time.
@@ -16,12 +17,13 @@ pub struct Slide {
     pub elements: Vec<Element>,
     /// The section label the slide belongs to (Verse 1, Chorus…), shown
     /// only in the operator window, never on screen (ADR-0005).
-    #[serde(default)]
     pub label: Option<SlideLabel>,
     /// Disabled (ADR-0005): it never goes live; Next and Previous skip it.
     /// It can still be edited, and shows dimmed in the operator window.
-    #[serde(default)]
     pub disabled: bool,
+    /// The slide's own transition into it, instead of its deck's
+    /// (ADR-0005). `None` uses the deck's.
+    pub transition: Option<Transition>,
 }
 
 impl Slide {
@@ -37,7 +39,14 @@ impl Slide {
             elements: vec![Element::Text(TextBox::filling(size, text))],
             label: None,
             disabled: false,
+            transition: None,
         }
+    }
+
+    /// The transition into this slide in a deck whose transition is
+    /// `deck_transition`: the slide's own if it has one (ADR-0005).
+    pub fn transition_into(&self, deck_transition: Transition) -> Transition {
+        self.transition.unwrap_or(deck_transition)
     }
 
     /// The slide's text boxes, back to front.
@@ -144,6 +153,7 @@ impl Slide {
                 .collect(),
             label: self.label.clone(),
             disabled: self.disabled,
+            transition: self.transition,
         }
     }
 }

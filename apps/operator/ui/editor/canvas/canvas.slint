@@ -157,8 +157,16 @@ export component EditorCanvas inherits FocusScope {
             }
         }
 
+        // Kept inside the canvas, wrapped, however narrow it gets: it
+        // must never run under the sidebars.
         if Editor.current-slide < 0: Text {
+            x: canvas.pad;
+            y: canvas.pad;
+            width: Math.max(0px, parent.width - 2 * canvas.pad);
+            height: Math.max(0px, parent.height - 2 * canvas.pad);
             text: "Nothing to edit yet.\nOpen a presentation, add a deck from the library,\nor click a library deck to open it.";
+            wrap: word-wrap;
+            overflow: elide;
             horizontal-alignment: center;
             vertical-alignment: center;
             color: Theme.muted-text;

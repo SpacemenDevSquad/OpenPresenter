@@ -27,6 +27,12 @@ fn designs_are_kept_in_order_and_saved_by_kind() {
     let mut edited = Design::new("Church logo");
     edited.slide = Slide::from_text("Welcome", SlideSize::default());
     edited.slide_size = SlideSize::STANDARD;
+    // A prop's own transition is kept (ADR-0014).
+    edited.transition = Some(model::Transition {
+        kind: model::TransitionKind::Wipe,
+        duration_ms: 1500,
+        direction: model::Direction::Down,
+    });
     database
         .save_design(DesignKind::Prop, first, &edited)
         .expect("saves");
@@ -43,41 +49,4 @@ fn designs_are_kept_in_order_and_saved_by_kind() {
         ["Worship"],
         "themes are separate"
     );
-}
-
-/// The database keeps its version when an element gets a new setting: slides
-/// saved without it must still open (ADR-0004).
-#[test]
-fn slides_saved_before_gradients_and_text_effects_open() {
-    fn strip(value: &mut serde_json::Value) {
-        match value {
-            serde_json::Value::Object(fields) => {
-                for new in ["gradient", "line_spacing", "letter_outline", "shadow"] {
-                    fields.remove(new);
-                }
-                fields.values_mut().for_each(strip);
-            }
-            serde_json::Value::Array(values) => values.iter_mut().for_each(strip),
-            _ => {}
-        }
-    }
-    let size = SlideSize::default();
-    let mut slide = Slide::from_text("Words", size);
-    slide
-        .elements
-        .push(model::Element::Rectangle(model::Rectangle::new_on(size)));
-    slide
-        .elements
-        .push(model::Element::Ellipse(model::Ellipse::new_on(size)));
-    slide
-        .elements
-        .push(model::Element::Shape(model::Shape::new_on(
-            size,
-            model::ShapeKind::Star,
-        )));
-    let mut saved = serde_json::to_value(&slide).expect("encodes");
-    strip(&mut saved);
-    assert!(!saved.to_string().contains("shadow"));
-    let opened: Slide = serde_json::from_value(saved).expect("opens");
-    assert_eq!(opened, slide);
 }

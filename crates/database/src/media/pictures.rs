@@ -4,9 +4,11 @@ use crate::Database;
 use crate::designs::{DesignId, DesignKind};
 use crate::error::DbError;
 use crate::library::decks::DeckId;
-use crate::media::files::{kind_name, kind_of, media_row_with_id};
-use model::{ImageId, ImageKind, MediaId, Slide, StoredImage, StoredMedia};
+use crate::media::files::{kind_name, kind_of};
+use crate::paths::IMAGES_FOLDER;
+use model::{ImageId, ImageKind, Slide, StoredImage};
 use rusqlite::{OptionalExtension, params};
+use std::path::{Path, PathBuf};
 
 /// A stored picture, without its bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,20 +58,32 @@ impl Database {
         Ok(())
     }
 
-    /// Stores a picture (ADR-0009). A picture already stored (same name)
-    /// is left as it is.
+    /// Stores a picture (ADR-0009): its file in the pictures' folder,
+    /// and its record. A picture already stored (same name) is left as it
+    /// is, unless its file has gone missing.
     pub fn put_image(&self, image: &StoredImage) -> Result<(), DbError> {
+        let file = self.image_file(&image.id, image.kind);
+        if !file.is_file() {
+            write_whole(&file, &image.bytes)?;
+        }
         self.connection.execute(
-            "INSERT OR IGNORE INTO images (id, kind, width, height, data) VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT OR IGNORE INTO images (id, kind, width, height) VALUES (?1, ?2, ?3, ?4)",
             params![
                 image.id.as_str(),
                 kind_name(image.kind),
                 image.width,
-                image.height,
-                image.bytes
+                image.height
             ],
         )?;
         Ok(())
+    }
+
+    /// Where picture `id` of `kind` is kept: `<fingerprint>.webp` (or
+    /// `.gif`, `.svg`) in the pictures' folder.
+    pub(crate) fn image_file(&self, id: &ImageId, kind: ImageKind) -> PathBuf {
+        self.media_folder
+            .join(IMAGES_FOLDER)
+            .join(format!("{}.{}", id.as_str(), kind_name(kind)))
     }
 
     /// Gives a stored picture the name of the file it came from, such as
@@ -134,98 +148,42 @@ impl Database {
         Ok(pictures)
     }
 
-    /// A stored picture, if it is there.
+    /// A stored picture, if it is there. A record whose file has gone
+    /// (deleted by hand) counts as missing.
     pub fn image(&self, id: &ImageId) -> Result<Option<StoredImage>, DbError> {
-        let row = self
-            .connection
-            .query_row(
-                "SELECT kind, width, height, data FROM images WHERE id = ?1",
-                [id.as_str()],
-                |row| {
-                    Ok((
-                        row.get::<_, String>(0)?,
-                        row.get::<_, u32>(1)?,
-                        row.get::<_, u32>(2)?,
-                        row.get::<_, Vec<u8>>(3)?,
-                    ))
-                },
-            )
-            .optional()?;
-        Ok(row.and_then(|(kind, width, height, bytes)| {
-            Some(StoredImage {
+        let Some((kind, width, height)) = self.image_info(id)? else {
+            return Ok(None);
+        };
+        let file = self.image_file(id, kind);
+        match std::fs::read(&file) {
+            Ok(bytes) => Ok(Some(StoredImage {
                 id: id.clone(),
-                kind: kind_of(&kind)?,
+                kind,
                 width,
                 height,
                 bytes,
-            })
-        }))
-    }
-
-    /// Removes every stored picture that no library deck, prop, theme or
-    /// screen uses, that isn't a video's poster, and that
-    /// isn't in `in_use` (what the operator has open: the playlist, undo
-    /// history, the clipboard). Returns how many were removed. This is how
-    /// a playlist's pictures leave the database once it is closed, unless
-    /// its decks were added to the library (ADR-0009).
-    pub fn remove_unused_images(&self, in_use: &[ImageId]) -> Result<usize, DbError> {
-        let stored: Vec<String> = self
-            .connection
-            .prepare(
-                "SELECT id FROM images
-                 WHERE id NOT IN (SELECT image_id FROM deck_images)
-                   AND id NOT IN (SELECT image_id FROM prop_images)
-                   AND id NOT IN (SELECT image_id FROM theme_images)
-                   AND id NOT IN (SELECT image_id FROM screen_images)
-                   AND id NOT IN (SELECT poster FROM media WHERE poster IS NOT NULL)",
-            )?
-            .query_map([], |row| row.get(0))?
-            .collect::<Result<_, _>>()?;
-        let mut removed = 0;
-        for id in stored {
-            if !in_use.iter().any(|used| used.as_str() == id) {
-                removed += self
-                    .connection
-                    .execute("DELETE FROM images WHERE id = ?1", [&id])?;
-            }
+            })),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(source) => Err(DbError::File { path: file, source }),
         }
-        Ok(removed)
     }
+}
 
-    /// Forgets every sound (ADR-0012) that no library deck, prop, theme or
-    /// screen uses and that isn't in `in_use` (what the operator has open),
-    /// and returns their records, for the caller to delete their files.
-    /// Sounds are cleaned up like pictures, since files carry them;
-    /// videos aren't (a saved playlist only refers to them, ADR-0011).
-    pub fn remove_unused_sounds(&self, in_use: &[MediaId]) -> Result<Vec<StoredMedia>, DbError> {
-        let unused: Vec<StoredMedia> = self
-            .connection
-            .prepare(
-                "SELECT width, height, duration_ms, file, state, name, kind, id FROM media
-                 WHERE kind = 'audio'
-                   AND id NOT IN (SELECT image_id FROM deck_images)
-                   AND id NOT IN (SELECT image_id FROM prop_images)
-                   AND id NOT IN (SELECT image_id FROM theme_images)
-                   AND id NOT IN (SELECT image_id FROM screen_images)",
-            )?
-            .query_map([], media_row_with_id)?
-            .collect::<Result<Vec<_>, _>>()?
-            .into_iter()
-            .filter(|sound| !in_use.contains(&sound.id))
-            .collect();
-        for sound in &unused {
-            self.connection
-                .execute("DELETE FROM media WHERE id = ?1", [sound.id.as_str()])?;
-        }
-        Ok(unused)
+/// Writes `bytes` to `file` under a temporary name first, so a crash
+/// never leaves half a picture under its real name.
+fn write_whole(file: &Path, bytes: &[u8]) -> Result<(), DbError> {
+    let error = |source| DbError::File {
+        path: file.to_path_buf(),
+        source,
+    };
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder).map_err(error)?;
     }
-
-    /// How many pictures are stored.
-    pub fn image_count(&self) -> Result<u32, DbError> {
-        Ok(self
-            .connection
-            .query_row("SELECT COUNT(*) FROM images", [], |row| row.get(0))?)
-    }
+    let mut partial = file.as_os_str().to_owned();
+    partial.push(".partial");
+    let partial = PathBuf::from(partial);
+    std::fs::write(&partial, bytes).map_err(error)?;
+    std::fs::rename(&partial, file).map_err(error)
 }
 
 /// The names of every picture and video `slides` use, as the `*_images`

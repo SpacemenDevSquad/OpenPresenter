@@ -35,11 +35,15 @@
 //!   preferring to keep typed lines unwrapped (ADR-0005).
 //! - **Fonts:** a set of OFL fonts ([`BUNDLED_FAMILIES`]) is read from one
 //!   fonts folder shared with the other program ([`bundled_fonts_dir`]).
-//!   System fonts are loaded only when a slide asks for a family that isn't
-//!   bundled, once per renderer. A family that can't be found is drawn in
+//!   System fonts, and the library's fonts folder (fonts that came inside
+//!   files, [`set_added_fonts_folder`]), are loaded only when a slide asks
+//!   for a family that isn't bundled; the folder is looked at again when it
+//!   changes. A family that can't be found is drawn in
 //!   [`DEFAULT_FAMILY`]. Slides that only use bundled fonts look identical
 //!   on every machine.
 
+mod added_fonts;
+mod carried_fonts;
 mod element_alone;
 mod moving_layers;
 mod placeholders;
@@ -48,8 +52,14 @@ mod renderer;
 mod shapes;
 mod text;
 
+pub use added_fonts::font_files_in;
+pub use carried_fonts::carry::{FontsToCarry, fonts_to_carry};
+pub use carried_fonts::index::{
+    font_file_families, forget_removed_fonts, missing_families, warm_font_index,
+};
 pub use fonts::{
-    BUNDLED_FAMILIES, DEFAULT_FAMILY, bundled_font_files, bundled_fonts_dir, is_bundled,
+    BUNDLED_FAMILIES, DEFAULT_FAMILY, added_fonts_folder, bundled_font_files, bundled_fonts_dir,
+    is_bundled, set_added_fonts_folder,
 };
 pub use images::ImageSource;
 pub use moving_layers::{LayerDraw, MovingLayers};

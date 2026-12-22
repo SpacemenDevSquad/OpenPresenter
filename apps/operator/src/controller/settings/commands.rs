@@ -66,6 +66,7 @@ impl Controller {
                         global.set_import_propresenter_playlist(shortcut)
                     }
                     "export-bundle" => global.set_export_bundle(shortcut),
+                    "import-macro" => global.set_import_macro(shortcut),
                     "tab-show" => global.set_tab_show(shortcut),
                     "tab-edit" => global.set_tab_edit(shortcut),
                     "tab-overlays" => global.set_tab_overlays(shortcut),

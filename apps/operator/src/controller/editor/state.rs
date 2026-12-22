@@ -70,9 +70,15 @@ pub(crate) struct EditorState {
     /// weights it has, once listed on a background thread the first time
     /// the Edit tab opens.
     pub(crate) font_families: Option<Vec<slide_render::FontFamily>>,
+    /// The world's time zones, for text boxes showing the time (ADR-0010),
+    /// once listed; and whether they are being listed.
+    pub(crate) time_zones: Option<crate::controller::editor::config::TimeZones>,
+    pub(crate) listing_time_zones: std::cell::Cell<bool>,
     pub(crate) loading_fonts: bool,
     /// What's typed in the font search box.
     pub(crate) font_query: String,
+    /// What's typed in the time zone search box.
+    pub(crate) zone_query: String,
     /// Video and sound names for the element list, looked up once each
     /// (the rows are rebuilt while dragging).
     pub(crate) media_names: std::cell::RefCell<std::collections::HashMap<model::MediaId, String>>,
@@ -146,8 +152,11 @@ impl Default for EditorState {
             fitted: Vec::new(),
             elements: Rc::new(VecModel::default()),
             font_families: None,
+            time_zones: None,
+            listing_time_zones: std::cell::Cell::new(false),
             loading_fonts: false,
             font_query: String::new(),
+            zone_query: String::new(),
             media_names: Default::default(),
             live_inputs: live::inputs::LiveInputs::default(),
             live_choices: Default::default(),

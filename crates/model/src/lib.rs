@@ -24,9 +24,9 @@
 //! [`Presentation`], [`Item`] and [`Slide`] are saved in `.opp` files, and
 //! [`Library`] and [`LibraryDeck`] in `.oplib` files, with `postcard`, which
 //! stores no field names (ADR-0004). Adding, removing or
-//! reordering a field changes the format: bump the `.opp` format version and
-//! add code that converts older files. They are also sent over the protocol
-//! (ADR-0001), so the protocol version must be bumped too.
+//! reordering a field changes the format. Before 1.0 the format stays at
+//! version 1 and older files simply don't open; from 1.0 on, bump the
+//! format version and add code that converts older files (ADR-0004).
 
 mod color;
 mod defaults;
@@ -40,10 +40,12 @@ mod presentation;
 mod slides;
 mod stored_media;
 mod text;
+mod timers;
+mod transitions;
 
 pub use color::Color;
 pub use defaults::{DEFAULT_FADE_MS, DEFAULT_FONT_FAMILY, MAX_FADE_MS};
-pub use designs::{Design, HiddenKinds, PROP_FADE_MS, Prop, Screen, Theme};
+pub use designs::{Design, HiddenKinds, PROP_TRANSITION, Prop, Screen, Theme};
 pub use elements::audio::AudioBox;
 pub use elements::crop::Crop;
 pub use elements::element::Element;
@@ -60,6 +62,7 @@ pub use macros::blocks::{
     Block, BlockStack, Condition, ScreenChoice, TextValue, TimerCondition, Variable,
 };
 pub use macros::macro_definition::{Macro, MacroSymbol};
+pub use macros::variables::{Input, Side, VariableKind, VariableValue};
 pub use presentation::{Item, ItemKind, Presentation};
 pub use slides::labels::{SlideLabel, assign_preset_colors, section_starts};
 pub use slides::slide::{Slide, slides_from_text};
@@ -67,8 +70,11 @@ pub use stored_media::{
     ImageId, ImageKind, MediaHasher, MediaId, MediaKind, MediaState, StoredImage, StoredMedia,
 };
 pub use text::effects::{LetterOutline, TextShadow};
+pub use text::families::font_families_used;
 pub use text::style::{TextAlignment, TextSpan, TextStyle, VerticalAlignment};
-pub use text::text_box::{TextBox, TextSource};
+pub use text::text_box::{Clock, TextBox, TextSource};
+pub use timers::{Timer, TimerCount};
+pub use transitions::{Direction, Transition, TransitionKind};
 
 #[cfg(test)]
 #[path = "../tests/unit/support.rs"]

@@ -52,6 +52,9 @@ pub(crate) struct MacrosState {
     /// The name-and-symbol dialog, while open.
     pub(crate) dialog: Option<Dialog>,
     pub(crate) canvas: Canvas,
+    /// What the palette's blocks' menus chose, for the blocks dragged out
+    /// of it.
+    pub(crate) palette: crate::controller::macros::canvas::palette::PaletteChoices,
     /// The window's rows, one per block id, changed in place so the block
     /// being dragged keeps the mouse.
     pub(crate) rows: Rc<VecModel<MacroBlock>>,
@@ -74,10 +77,13 @@ pub(crate) struct MacrosState {
     /// opens.
     pub(crate) props: Vec<(database::DesignId, String)>,
     pub(crate) screens: Vec<(database::DesignId, String)>,
+    /// The timers the timer blocks offer (ADR-0014): the Show tab's, id
+    /// and name, read when the tab opens.
+    pub(crate) timer_names: Vec<(database::TimerId, String)>,
     /// Settings → Hotkeys (ADR-0015): the macro or command whose
     /// key is being recorded, and the macros whose hotkey another app has.
     pub(crate) recording: Option<Recording>,
-    /// The macros' timers, and the classes showing them (ADR-0014).
+    /// The classes whose text boxes show a timer (ADR-0014).
     pub(crate) timers: timers::Timers,
     pub(crate) refused: Vec<MacroId>,
 }

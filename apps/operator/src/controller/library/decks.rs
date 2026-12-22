@@ -73,7 +73,7 @@ impl Controller {
             category,
             slide_size: defaults.slide_size,
             slides: vec![model::Slide::blank(defaults.slide_size)],
-            fade_ms: Some(defaults.fade_ms),
+            transition: defaults.transition,
             info: model::DeckInfo::default(),
         };
         let Some(database) = self.database() else {

@@ -185,11 +185,6 @@ impl VideoPreview {
             .map(gst::ClockTime::mseconds)
     }
 
-    /// Turns the sound off or on.
-    pub fn set_muted(&self, muted: bool) {
-        self.pipeline.set_property("mute", muted);
-    }
-
     /// How loud it plays (ADR-0011): 1.0 as recorded, 0.0 silent, 2.0
     /// twice as loud.
     pub fn set_volume(&self, volume: f64) {

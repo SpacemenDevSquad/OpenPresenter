@@ -61,6 +61,8 @@ pub struct SlideRenderer {
     /// True once system fonts have been loaded (they are loaded at most
     /// once, the first time a slide needs one).
     pub(crate) system_fonts_loaded: bool,
+    /// The library's fonts folder's files it has (ADR-0002).
+    pub(crate) added_fonts: crate::added_fonts::AddedFonts,
     /// Pictures (ADR-0009): where they come from, and the ones already
     /// decoded.
     pub(crate) images: images::Images,
@@ -92,6 +94,7 @@ impl SlideRenderer {
         Self {
             font_system,
             system_fonts_loaded: !bundled,
+            added_fonts: crate::added_fonts::AddedFonts::default(),
             images: images::Images::default(),
             show_audio: false,
         }

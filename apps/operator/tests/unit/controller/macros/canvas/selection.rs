@@ -45,7 +45,7 @@ fn copied_blocks_paste_beside_the_originals() {
         vec![(
             100.0,
             100.0,
-            vec![Block::WhenMacroRuns, Block::Forward { slides: 1 }]
+            vec![Block::WhenMacroRuns, Block::Forward { slides: 1.into() }]
         )]
     );
     canvas.paste(&copied, 24.0);

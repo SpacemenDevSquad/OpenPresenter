@@ -33,9 +33,8 @@ impl Controller {
                 .is_some_and(|value| value == "true");
             let developer_settings = ui.global::<ui::DeveloperSettings>();
             developer_settings.set_detailed_logs(detailed);
-            developer_settings.set_logs_size(
-                crate::controller::media::videos::settings::format_size(logs::size()).into(),
-            );
+            developer_settings
+                .set_logs_size(crate::controller::media::folders::format_size(logs::size()).into());
         }
     }
 

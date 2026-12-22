@@ -12,7 +12,7 @@
 //! `postcard` and compressed with Brotli at its highest quality. Pictures
 //! and sounds travel in sections of their own, stored as they are.
 //!
-//! Format 1 is OpenPresenter 1.0's (ADR-0004). Files from the pre-release
+//! Format 3 is the current one (ADR-0004). Files from the pre-release
 //! versions aren't read. From 1.0 on, a file saved by any released version
 //! keeps opening: a new format version comes with code that reads the
 //! older ones.
@@ -26,8 +26,9 @@
 //! gigabytes of video never has to fit in memory.
 //!
 //! Sounds travel inside `.opp`, `.opd` and `.oplib` files as pictures do
-//! (ADR-0012): each with its record and bytes, in one section. Videos never
-//! do: they go in bundles and libraries only.
+//! (ADR-0012): each with its record and bytes, in one section. So do the
+//! font files the slides use that aren't bundled (ADR-0002), each with its
+//! name. Videos never do: they go in bundles and libraries only.
 //!
 //! Playlist bundles (`.opb`, ADR-0004) are a presentation with its pictures
 //! and videos, packed like a library (magic `OPENPBND`), to take a whole
@@ -35,6 +36,10 @@
 //!
 //! Deck files (`.opd`, ADR-0004) hold one library deck to share: magic
 //! `OPENPDCK`, a [`model::LibraryDeck`] as the data.
+//!
+//! Macro files (`.opm`, ADR-0014) hold one macro to share: magic
+//! `OPENPMAC`, its name, symbol and blocks as the data. The blocks are
+//! kept as JSON text, as in the database.
 //!
 //! (Text imports are in the `import-text` crate, ADR-0007.)
 //!
@@ -48,19 +53,20 @@ mod container;
 mod decks;
 mod error;
 mod libraries;
+mod macros;
 mod packed;
 mod plain_text;
 mod presentations;
 
 pub use container::format::FORMAT_VERSION;
-pub use container::reading::Attachments;
 pub use decks::{DECK_EXTENSION, decode_deck, encode_deck, load_deck, save_deck};
 pub use error::FileError;
 pub use libraries::{
     BUNDLE_EXTENSION, BundleFile, LIBRARY_EXTENSION, LibraryFile, decode_library, encode_library,
     load_bundle, load_library, save_bundle, save_library,
 };
-pub use packed::{PackedFile, PackedSound, PackedVideo};
+pub use macros::{MACRO_EXTENSION, decode_macro, encode_macro, load_macro, save_macro};
+pub use packed::{Attachments, PackedFile, PackedFont, PackedSound, PackedVideo};
 pub use plain_text::item_from_text;
 pub use presentations::{EXTENSION, decode, encode, load, save};
 

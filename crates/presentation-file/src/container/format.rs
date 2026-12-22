@@ -2,7 +2,7 @@
 
 /// The format version this build reads and writes, for both `.opp` and
 /// `.oplib` files.
-pub const FORMAT_VERSION: u16 = 2;
+pub const FORMAT_VERSION: u16 = 1;
 
 /// Size of the fixed header before the section table.
 pub(crate) const HEADER_SIZE: usize = 12;
@@ -22,6 +22,11 @@ pub(crate) const KIND_VIDEO: u16 = 4;
 /// stored as they are (AAC is compressed already). Sounds travel inside
 /// files like pictures; videos only in bundles and libraries.
 pub(crate) const KIND_SOUNDS: u16 = 5;
+
+/// Section kind: the font files the data uses that aren't bundled
+/// (ADR-0002), each with its name and bytes, stored as they are (fonts
+/// are mostly compressed already, and small beside pictures).
+pub(crate) const KIND_FONTS: u16 = 6;
 
 /// Size of one section table entry.
 pub(crate) const SECTION_ENTRY_SIZE: usize = 24;

@@ -6,9 +6,38 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ## [Unreleased]
 
+### Added
+
+- **Fonts travel with your files:** playlists, decks, libraries and bundles carry the fonts they use, so they look the same on another computer. Fonts whose makers don't allow sharing are left out, with a note. **Settings → Fonts** opens or purges the folder they are kept in.
+- **Timers** in the Show tab's quick menu: + makes one that counts down a length or to a time of day. Start, stop and reset each from the list. They are kept with the library.
+- **Transitions:** decks can use None, Fade, Card, Wipe, Block, Push or Confetti, with a time and, for some, a direction, in Edit → Deck. Settings → Deck sets what new decks start with: None, unless changed. A slide can override its deck's transition in Edit → Slide. Edit → Deck can rename the deck.
+- **Macros:** the blocks on the right have working menus; a block dragged out keeps what they chose.
+- **Macro variables:** the orange Variables blocks set a named text, number, display, prop, screen or timer. Drag the name out to use it in other blocks or in "is"; "When it changes" runs when it does. "is" also takes typed values.
+- **Settings → Timers:** make, change and delete the Show tab's timers.
+- **Share macros:** right-click a macro → Export Macro… saves it as a `.opm` file. Import it with File → Import Macro…, or drop or double-click it. Its prop, screen, timer and macro choices are cleared, to pick your own.
+
+### Changed
+
+- OpenPresenter's file icons are filled with its blue-to-violet gradient.
+- Pictures are kept in an Images folder until purged in **Settings → Images**, instead of going once nothing used them. Purging pictures or videos keeps the ones the library or the open playlist uses.
+- **Macros tab:** Run (▶) beside the zoom buttons runs the open macro. The macro list resizes by dragging beside it. Arrows at the canvas corners hide the list and the blocks entirely. "When this macro runs" shines green as the open macro starts. Class blocks are under Slides, and "join" under Logic.
+- Settings → Library: its buttons wrap onto more rows in a small window instead of squeezing, and "No categories yet." is in the middle of its box.
+- **Screens:** Hide slide content by type has Live input, apart from Videos. Hide slide content by class leaves out the slide's elements of the classes listed.
+- Screens no longer have their own fade time: they change with the deck's transition.
+- **Timers and the time in text boxes:** Config → Content shows a timer, with a color for when it runs past zero, or the current time, in any time zone (searched as fonts are), as AM/PM or 24HR, with or without seconds.
+- **Config for every element:** each element's sections end with Config, with its class. Macros' class blocks now change slides and props too, not just screens. Any text box, not just a screen's, can show the current, previous or next slide's text. A text box's sections come in the order Layer, Size, Font, Layout, Letter Outline, Text Shadow, Rotation, Background, Outline, Config, and text boxes have Size.
+- **Props come on with a transition:** None, Fade, Card, Wipe, Push or Confetti, with a time and a direction, in the Overlays tab. They go off the same way, backwards. It replaces their fade time.
+- **Settings → User Interface** holds what were UI Theme and Quick Menu. It no longer offers a grid for timers: they are always a list.
+- **Macros use the Show tab's timers:** timer blocks choose one of them, or take the new timer block. Start, stop, reset and add time; "When timer ends" runs however the timer was started. Create timer, count down, pause and resume are gone.
+- Libraries from earlier builds are set aside, as their pictures were inside the database. Files saved by earlier builds no longer open.
+
 ### Fixed
 
+- In a small window, the empty slide grid's text ran over the sidebars, and so did the Edit and Overlays tabs' "Nothing to edit yet".
+- **Macros:** scrolling the blocks on the right moved the canvas a little, and could scroll them sideways.
+- **Macros:** a selected block's outline could be hidden: under the Repeat or If it was in, or under the blocks inside it.
 - **Linux:** listing sound and camera devices on two threads at once could crash OpenPresenter.
+- **macOS:** the app icon is the same size and shape as other apps' icons, and follows the dark and tinted icon styles of macOS 26 and later.
 
 ## [0.12.0] — 2026-12-15 — Downloads, updates and a new look (pre-release)
 

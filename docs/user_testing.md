@@ -56,6 +56,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Displays are remembered at the next start | | | |
 | Rename and remove a display | | | |
 | Screen (look) per display: confidence screen shows its own view | | | |
+| Overlays → Screens: Hide slide content by type leaves out live inputs only with Live input ticked; Hide slide content by class: add a class (Enter or Add), the slide's elements of that class leave the display while the rest shows; delete it and they return; the list scrolls in its box | | | |
 | Screen saver and sleep stay off during a show | | | |
 | ✕ on an output window removes that display | | | |
 
@@ -66,9 +67,12 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Click a slide: it goes live; live indicator shows | | | |
 | Next / Previous keys; the grid follows the live slide | | | |
 | Disabled slides are skipped | | | |
-| Crossfade, and Cut with fade 0 | | | |
+| Each transition and direction on the output; None cuts | | | |
+| Clicking quickly through slides: each transition ends at once and the next starts, without glitches | | | |
+| Editing the live slide changes it on screen at once, with no transition | | | |
 | Clear text, clear all, black | | | |
 | Props on and off over the live slide | | | |
+| A prop with each transition (Fade, Card, Wipe, Push, Confetti; each direction): comes on that way, goes off the same way backwards; None cuts; taking it off halfway turns it back from there | | | |
 | Whole service by keyboard only | | | |
 | Command keys changed in Settings → Hotkeys work | | | |
 | Macro hotkeys work while another app is in front | | | |
@@ -86,10 +90,11 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Divider color: Change Color… opens a small picker; the divider changes while dragging, typing or pasting a hex code; a click outside closes it; one undo takes it back | | | |
 | Undo / redo in the playlist and in an opened deck | | | |
 | Export Playlist → Bundle (`.opb`), open it on another computer with its media | | | |
-| `.opp`, `.opb`, `.oplib`, `.opd` files show their own icons | | | |
+| `.opp`, `.opb`, `.oplib`, `.opd`, `.opm` files show their own icons | | | |
 | Double-click `.opp` / `.opb` with the app closed: opens it | | | |
 | Double-click `.opp` with the app open: opens in the running window | | | |
 | Double-click `.opd` / `.oplib`: imported into the library | | | |
+| Double-click `.opm`: added to the macros, the Macros tab opens on it | | | |
 | *(Linux)* File icons and double-click work with AppImageLauncher | – | – | |
 
 ## Library
@@ -134,6 +139,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
+| Edit and Overlays with nothing open, window made narrow: "Nothing to edit yet" wraps and stays between the sidebars | | | |
 | Add text box, rectangle, circle, triangle, star, heart, line | | | |
 | Type on the slide; style selected characters (font, size, bold, italic, underline, color) | | | |
 | Double-click a text box: typing starts with that word selected; a third click selects the line | | | |
@@ -168,7 +174,12 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Text fields: select, copy, paste, undo, long text scrolls, right-click menu | | | |
 | Drop-downs (Settings, Library, Edit) open, choose with a click or the arrow keys, and close | | | |
 | Reflow: Insert and Delete Slide Break, and the text size slider (kept at the next start) | | | |
-| Aspect ratio and fade per deck; black bars on other screen shapes | | | |
+| Aspect ratio and transition per deck; black bars on other screen shapes | | | |
+| Edit → Deck: Time shows for all but None, Direction only for Card, Wipe, Block and Push | | | |
+| Confetti: the old slide breaks into pieces that tumble and fall away, the new one behind; smooth at 60 fps | | | |
+| Edit → Deck → Deck Options: typing a Name renames the deck (in the playlist, or the library deck); empty keeps the old name | | | |
+| Settings → Deck: a new deck starts with the chosen transition, time and direction; Time's arrows step by 0.1 s | | | |
+| Edit → Slide → Transition: ticking Override shows the slide's own settings; it plays into that slide, forward and back; clearing it goes back to the deck's | | | |
 | Song details (author, copyright, CCLI) | | | |
 | ⌘/Ctrl+Delete deletes; Backspace alone doesn't | | | |
 
@@ -186,7 +197,10 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | A live slide with one video (or one sound): Play/Pause and the bar under the output preview; drag it and the output follows live, then plays on from there (a paused one stays paused); the time doesn't jump to 0:00; at the end, Play starts over. Two videos: no bar | | | |
 | Audio Output device and volume; Audio Monitoring in Playback window | | | |
 | Crop a picture and a video, by number and by dragging | | | |
-| Settings → Video: folder size, open, purge | | | |
+| Settings → Video: folder size, open; Purge Videos… keeps videos the library and the open playlist use | | | |
+| A playlist using a font installed on this computer (not bundled, not from macOS): save it, open it on a computer without the font; the slides look the same and the font is in Settings → Fonts → Open Fonts Folder, and in the editor's font list | | | |
+| Settings → Fonts (below Video): folder size, Open Fonts Folder; Purge Fonts… keeps fonts the library and the open playlist use | | | |
+| Settings → Images (above Video): folder size, Open Images Folder; Purge Images… keeps pictures the library and the open playlist use; a playlist closed and opened again still shows its pictures | | | |
 
 ## Live Input
 
@@ -203,14 +217,26 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 |---|---|---|---|
 | Empty parts of a slide show dark squares in Edit and Overlays, never on a display | | | |
 | Make a theme, prop and screen in the Overlays tab | | | |
+| Select one element of each kind, in Edit and Overlays: Config is the last section, with Class; a text box's sections are Layer, Size, Font, Layout, Letter Outline, Text Shadow, Rotation, Background, Outline, Config; a theme's text box has its import settings in Config | | | |
+| A slide's text box set to Next slide shows the next slide's words on the output; a prop's set to Current slide follows the live slide | | | |
+| Config → Content → Timer: the box counts with the timer on the output; with Keep counting on, Overtime color turns it that color past zero. Current Time: the time now, in the chosen zone (typing in the menu's search box narrows it; "new york" finds America/New_York), AM/PM or 24HR, seconds ticking when chosen; idle CPU stays near zero without one | | | |
+| Give a slide's text box and a prop's a class; a macro's set class text and hide class change them on the output, and a timer in set class text counts on them | | | |
 | Screen hides chosen element kinds | | | |
 | Macros tab: blocks snap together; save, symbol, pin | | | |
+| Right-click a macro → Export Macro…; import it (File → Import Macro…, or drop it): same blocks and symbol, prop/screen/timer/macro choices empty, displays and classes kept, a taken name gets a number | | | |
 | Pinned macros run from the Show sidebar | | | |
-| Settings → UI Theme: Violet, Dark and Orange change every screen and the Playback window at once; kept at the next start | | | |
+| Macros tab: ▶ under the zoom buttons runs the open macro, not twice at once; drag beside the macro list to resize it, kept after restart; set/hide/show class under Slides, "join" under Logic; the arrows at the canvas's top corners hide each sidebar, leaving only the arrow, and show it again; starting the open macro (▶, its pin or hotkey) makes "When this macro runs" shine green for a second | | | |
+| Settings → Library, window narrowed: the library and backup buttons wrap onto more rows, words never squeezed; with no categories, "No categories yet." is centered in its box | | | |
+| Settings → User Interface → Theme: Violet, Dark and Orange change every screen and the Playback window at once; kept at the next start | | | |
 | Settings' sidebar scrolls in a low window | | | |
-| Timers beside Macros say "Coming soon" | | | |
+| Show → Timers: + makes a timer for a length and one until a time of day (AM/PM); Start, Stop, Start goes on where it stopped; Reset; at zero it stops, or counts on with Keep counting past zero; right-click Edit… / Delete; after restarting, the timers are there, reset | | | |
+| Settings → User Interface: a Quick Menu heading over the macros and props choices; no timers choice; macros and props as grid or list still work | | | |
+| Macros palette: choose a display, prop, screen, macro or timer in a block on the right, drag it out: it has that choice, and the palette keeps it; the canvas block's menu still changes it | | | |
+| Settings → Timers: Create New Timer (above the list) and the pencil open the timer window; the time, pencil and bin are evenly spaced; the bin deletes; many timers scroll inside the box; changes show on Show at once | | | |
 | If / condition blocks, props, classes, volumes | | | |
 | Countdown timer shown on a screen | | | |
+| Macros → Timers: a timer block's menu lists the Show tab's timers ("No timers yet" with none); start / stop / reset / add time move the same timer the Show tab shows; "When timer ends" runs when it reaches zero, even started from the Show tab; "is done" / "is running" in an if; a timer in "set class text" counts on screen; no Create timer block | | | |
+| Macros → Variables (orange): the palette's set block's kind menu changes it; dragged out, each new one is "my variable", "my variable 2"…; click the name to rename it, every copy follows; drag the name for a copy; a number copy fits forward / wait / repeat / volumes, a text copy only text; "is" takes typed values ("(count) is 3"); "When it changes" runs once per change; values start blank each run | | | |
 
 ## Settings
 

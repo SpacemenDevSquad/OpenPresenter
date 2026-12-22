@@ -7,7 +7,7 @@
 **Sounds on slides** (walk-in music, effects) are an element shown as a fixed-size icon that only the operator sees. A sound plays while its slide is live, carries on if the next slide has it too, and has the same Playback window as videos.
 
 - Converted to **AAC in `.m4a`** in the same queue as videos: about 1 MB a minute, against 10 for WAV.
-- Files are in the media folder, but sounds are **kept like pictures** (0009): inside `.opp`, `.opd` and `.oplib` files, and deleted once nothing uses them.
+- Files are in the media folder, and sounds **travel like pictures** (0009), inside `.opp`, `.opd` and `.oplib` files, but are deleted once nothing uses them.
 
 **Settings → Audio** chooses two devices: **Audio Output** for slides, and **Audio Monitoring** for the Playback window.
 
@@ -22,5 +22,5 @@
 
 ## Watch out
 
-- GStreamer's device monitor doesn't report every device coming back (AirPlay on macOS), so devices are listed again every 2 seconds, but only while one is missing or a video plays.
+- Devices coming and going are watched through GStreamer's device providers, started directly: stopping a device monitor while its own thread starts them could free memory twice (a crash on Linux with no sound server). They don't report every device coming back (AirPlay on macOS), so devices are listed again every 2 seconds, but only while one is missing or a video plays.
 - Listing devices takes 40 to 150 ms: never on the window thread.

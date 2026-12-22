@@ -108,20 +108,20 @@ impl Controller {
         .map(|(item, _)| item)
     }
 
-    /// The edited deck's slides, slide size and fade time, to change them.
+    /// The edited deck's slides, slide size and transition, to change them.
     pub(crate) fn editor_deck_mut(
         &mut self,
-    ) -> Option<(&mut Vec<Slide>, &mut SlideSize, &mut Option<u32>)> {
+    ) -> Option<(&mut Vec<Slide>, &mut SlideSize, &mut model::Transition)> {
         // A prop or theme has no deck (its toolbar has no Deck tab).
         if self.editor.overlays_mode {
             return None;
         }
         let item = self.editor_deck_index();
         match &mut self.viewing {
-            Some((_, deck)) => Some((&mut deck.slides, &mut deck.slide_size, &mut deck.fade_ms)),
+            Some((_, deck)) => Some((&mut deck.slides, &mut deck.slide_size, &mut deck.transition)),
             None => {
                 let item = self.presentation.items.get_mut(item?)?;
-                Some((&mut item.slides, &mut item.slide_size, &mut item.fade_ms))
+                Some((&mut item.slides, &mut item.slide_size, &mut item.transition))
             }
         }
     }

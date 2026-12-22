@@ -10,9 +10,9 @@ fn macros_are_kept_in_order_with_their_blocks() {
             y: -20,
             blocks: vec![
                 model::Block::WhenMacroRuns,
-                model::Block::Forward { slides: 2 },
+                model::Block::Forward { slides: 2.into() },
                 model::Block::Repeat {
-                    times: 3,
+                    times: 3.into(),
                     body: vec![model::Block::BlackDisplay {
                         display: "SHARP DLP PJ".into(),
                     }],
@@ -35,7 +35,7 @@ fn macros_are_kept_in_order_with_their_blocks() {
     first.name = "Walk-in music".into();
     first.stacks[0]
         .blocks
-        .push(model::Block::Wait { tenths: 15 });
+        .push(model::Block::Wait { tenths: 15.into() });
     first.symbol = model::MacroSymbol::Music;
     first.pinned = true;
     first.hotkey = Some("control+alt+Digit1".into());

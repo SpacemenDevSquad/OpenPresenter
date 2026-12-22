@@ -242,6 +242,12 @@ pub const CREDITS: &[(&str, &[Credit])] = &[
                 "https://github.com/chronotope/chrono",
             ),
             credit(
+                "jiff",
+                "The time in the world's time zones, for text boxes showing it",
+                "MIT or Unlicense",
+                "https://github.com/BurntSushi/jiff",
+            ),
+            credit(
                 "keepawake",
                 "Keeping the screen awake",
                 "MIT",

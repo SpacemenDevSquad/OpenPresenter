@@ -1,10 +1,10 @@
 use crate::controller::macros::canvas::Canvas;
 use crate::controller::macros::canvas::kinds::{
-    BLACK, COUNT_UNTIL_KEEP, CREATE_TIMER, IF, IS_NOT, JOIN, SET_CLASS_TEXT, TIMER_DONE,
-    VARIABLE_DISPLAY, VARIABLE_PROP, VARIABLE_SCREEN,
+    ADD_TIME, BLACK, IF, IS_NOT, JOIN, SET_CLASS_TEXT, TIMER, TIMER_DONE, VARIABLE_DISPLAY,
+    VARIABLE_PROP, VARIABLE_SCREEN,
 };
 use crate::controller::macros::canvas::sizes::CONDITION_LEFT;
-use crate::controller::macros::canvas::values::Value;
+use crate::controller::macros::canvas::values::{Choice, Value};
 use model::Block;
 
 #[test]
@@ -28,8 +28,10 @@ fn variables_go_into_is_blocks_and_is_blocks_into_ifs() {
     canvas.hover(0, CONDITION_LEFT + 1, true);
     canvas.drop(false);
     let condition = model::Condition {
-        left: Some(model::Variable::Prop(Some(7))),
-        right: Some(model::Variable::Display("Front".into())),
+        left: Some(model::Side::Variable(model::Variable::Prop(Some(7)))),
+        right: Some(model::Side::Variable(model::Variable::Display(
+            "Front".into(),
+        ))),
         negated: true,
         timer: None,
     };
@@ -60,51 +62,49 @@ fn variables_go_into_is_blocks_and_is_blocks_into_ifs() {
     assert!(!canvas.deleted[other], "left on the canvas");
 }
 
+/// A timer block dragged out of the palette, with the library's timer
+/// `timer` chosen.
+fn timer_block(canvas: &mut Canvas, timer: i64) -> usize {
+    let id = canvas.start_new(TIMER, 0.0, 0.0);
+    assert_eq!(canvas.menu_of(id, 0), Some(Some(Choice::Timer)));
+    assert!(canvas.set_choice(id, 0, Value::Timer(Some(timer))));
+    id
+}
+
 #[test]
-fn timers_are_dragged_out_of_create_timer_and_dropped_into_blocks() {
+fn timers_are_chosen_from_a_menu_or_dropped_into_blocks() {
     let mut canvas = Canvas::default();
-    let create = canvas.add(CREATE_TIMER);
-    canvas.set_value(create, 0, "service");
-    // Dragging the timer out of "create timer" makes a copy; it stays.
-    assert!(canvas.detach(create, 1, 0.0, 0.0));
-    let copy = *canvas.dragging[0].blocks.first().expect("a copy");
-    assert_eq!(
-        canvas.to_block(copy),
-        Block::TimerName {
-            name: "service".into()
-        }
-    );
-    assert_eq!(canvas.values[create][1], Value::TimerSource);
-    // Into a countdown's timer place.
-    let count = canvas.add(COUNT_UNTIL_KEEP);
-    canvas.hover(count, 0, true);
+    // A timer block's own menu, and one in a block's timer place.
+    let add = canvas.add(ADD_TIME);
+    assert_eq!(canvas.menu_of(add, 1), Some(Some(Choice::Timer)));
+    assert!(canvas.set_choice(add, 1, Value::Timer(Some(4))));
+    assert_eq!(canvas.places()[add].value2, "4");
+    // A timer block dropped in takes its place.
+    let timer = timer_block(&mut canvas, 7);
+    canvas.hover(add, 1, true);
     canvas.drop(false);
+    assert!(canvas.deleted[timer]);
     assert_eq!(
-        canvas.to_block(count),
-        Block::CountDown {
-            timer: Some("service".into()),
-            time: "11:00 AM".into(),
-            until: true,
-            keep_going: true
+        canvas.to_block(add),
+        Block::AddTime {
+            time: "1:00".into(),
+            timer: Some(7).into()
         }
     );
-    // Renaming the timer renames it where it is used.
-    canvas.set_value(create, 0, "doors");
-    assert_eq!(canvas.values[count][0], Value::Timer(Some("doors".into())));
-    // Pulled back out of the countdown.
-    assert!(canvas.detach(count, 0, 0.0, 0.0));
-    assert_eq!(canvas.values[count][0], Value::Timer(None));
+    // Pulled back out, it is a timer block again.
+    assert!(canvas.detach(add, 1, 0.0, 0.0));
+    assert_eq!(canvas.values[add][1], Value::Timer(None));
+    let pulled = *canvas.dragging[0].blocks.first().expect("pulled out");
+    assert_eq!(canvas.to_block(pulled), Block::Timer { timer: Some(7) });
 }
 
 #[test]
 fn text_takes_typed_words_a_timer_or_a_join() {
     let mut canvas = Canvas::default();
-    let create = canvas.add(CREATE_TIMER);
-    canvas.set_value(create, 0, "service");
     let join = canvas.start_new(JOIN, 300.0, 300.0);
     canvas.drop(false);
     canvas.set_value(join, 0, "Starts in");
-    assert!(canvas.detach(create, 1, 0.0, 0.0));
+    timer_block(&mut canvas, 3);
     canvas.hover(join, 1, true);
     canvas.drop(false);
     let text = canvas.add(SET_CLASS_TEXT);
@@ -121,14 +121,12 @@ fn text_takes_typed_words_a_timer_or_a_join() {
             text: model::TextValue::Join {
                 join: Box::new((
                     "Starts in".into(),
-                    model::TextValue::Timer {
-                        timer: "service".into()
-                    }
+                    model::TextValue::Timer { timer: Some(3) }
                 ))
             }
         }
     );
-    assert_eq!(canvas.places()[text].value2, "join Starts in service");
+    assert_eq!(canvas.places()[text].value2, "join Starts in 3");
     assert_eq!(canvas.places()[text].value2_kind, JOIN);
     // Typed text is still typed.
     let plain = canvas.add(SET_CLASS_TEXT);
@@ -137,7 +135,7 @@ fn text_takes_typed_words_a_timer_or_a_join() {
 }
 
 #[test]
-fn timer_checks_go_into_ifs_and_create_timer_stands_alone() {
+fn timer_checks_go_into_ifs_and_timers_stand_alone() {
     let mut canvas = Canvas::default();
     canvas.start_new(IF, 100.0, 100.0);
     canvas.drop(false);
@@ -146,9 +144,7 @@ fn timer_checks_go_into_ifs_and_create_timer_stands_alone() {
     canvas.drop(false);
     assert!(canvas.deleted[check]);
     // A timer into the check, now in the "if".
-    let create = canvas.add(CREATE_TIMER);
-    canvas.set_value(create, 0, "service");
-    assert!(canvas.detach(create, 1, 0.0, 0.0));
+    timer_block(&mut canvas, 2);
     canvas.hover(0, CONDITION_LEFT, true);
     canvas.drop(false);
     let Block::If {
@@ -161,22 +157,17 @@ fn timer_checks_go_into_ifs_and_create_timer_stands_alone() {
     assert_eq!(
         condition.timer,
         Some(model::TimerCondition {
-            timer: Some("service".into()),
+            timer: Some(2).into(),
             running: false
         })
     );
-    assert_eq!(
-        canvas.places()[0]
-            .condition
-            .as_ref()
-            .map(|shown| shown.timer_check),
-        Some(0)
-    );
-    // Nothing snaps under "create timer".
+    let shown = canvas.places()[0].condition.clone().expect("shown");
+    assert_eq!((shown.timer_check, shown.left.as_str()), (0, "2"));
+    // Nothing snaps under a timer block, nor it under anything.
     let mut canvas = Canvas::default();
-    canvas.start_new(CREATE_TIMER, 100.0, 100.0);
+    canvas.start_new(BLACK, 100.0, 100.0);
     canvas.drop(false);
-    canvas.start_new(BLACK, 100.0, 164.0);
+    canvas.start_new(TIMER, 100.0, 148.0);
     canvas.drop(false);
     assert_eq!(canvas.stacks.len(), 2);
 }

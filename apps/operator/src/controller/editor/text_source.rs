@@ -2,39 +2,48 @@
 
 use crate::controller::Controller;
 use crate::controller::editor::deck_settings::parse_count;
-use model::Element;
+use model::{Element, TextSource};
 
 impl Controller {
-    /// A screen's Config section → Text (ADR-0010): 0 the box's own text,
-    /// 1 the current slide's, 2 the previous slide's, 3 the next slide's.
-    /// A box showing a slide's text says which in the editor and can't be
+    /// The Config section → Content (ADR-0010): 0 the box's own text,
+    /// 1 the current slide's, 2 the previous slide's, 3 the next slide's,
+    /// 4 a timer (the first, until another is chosen), 5 the time. A box
+    /// showing other text shows a stand-in in the editor and can't be
     /// typed into.
     pub fn editor_set_text_source(&mut self, choice: i32) {
         let [index] = self.editor.selected[..] else {
             return;
         };
         let source = match choice {
-            1 => Some(model::TextSource::CurrentSlide),
-            2 => Some(model::TextSource::PreviousSlide),
-            3 => Some(model::TextSource::NextSlide),
+            1 => Some(TextSource::CurrentSlide),
+            2 => Some(TextSource::PreviousSlide),
+            3 => Some(TextSource::NextSlide),
+            4 => Some(TextSource::Timer {
+                timer: self.listed_timers().first().map(|listed| listed.id),
+                overtime_color: None,
+            }),
+            5 => Some(TextSource::CurrentTime(model::Clock::default())),
             _ => None,
         };
         self.end_typing();
-        if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
-            if text_box.text_source == source {
-                return;
-            }
+        let Some(Element::Text(text_box)) = self.editor_element_mut(index) else {
+            return;
+        };
+        // The same kind again keeps its settings.
+        let same = match (&text_box.text_source, &source) {
+            (Some(old), Some(new)) => std::mem::discriminant(old) == std::mem::discriminant(new),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same {
             text_box.text_source = source;
-            if let Some(source) = source {
-                text_box.text = source.placeholder().to_string();
-                text_box.spans.clear();
-            }
+            self.refresh_stand_in(index);
             self.editor_slide_changed(true);
         }
         self.show_editor_toolbar();
     }
 
-    /// A screen's Config section → Class (ADR-0010): the selected element's
+    /// The Config section → Class (ADR-0014): the selected element's
     /// class name, for macros. Spaces around it are dropped.
     pub fn editor_set_element_class(&mut self, class: &str) {
         let [index] = self.editor.selected[..] else {

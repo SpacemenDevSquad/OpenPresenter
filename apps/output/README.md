@@ -10,7 +10,7 @@ The program that puts slides, videos and sounds on the displays, and keeps them 
 | [`src/cli.rs`](src/cli.rs) | Reads the few command-line options, which are for troubleshooting. |
 | [`src/server.rs`](src/server.rs) | Listens for the operator and passes messages both ways, on threads of its own so the displays never wait. |
 | [`src/server/log_throttle.rs`](src/server/log_throttle.rs) | One log line a minute for clients that keep reconnecting. |
-| [`src/gstreamer_setup.rs`](src/gstreamer_setup.rs) | Starts GStreamer, using the plugins that come with an installed copy, and lists devices one monitor at a time. |
+| [`src/gstreamer_setup.rs`](src/gstreamer_setup.rs) | Starts GStreamer, using the plugins that come with an installed copy, and lists devices one list at a time, starting the device providers itself. |
 
 ## `src/app/`
 
@@ -20,12 +20,13 @@ The heart of the program: the thread that owns the windows on the displays and k
 |---|---|
 | [`src/app/mod.rs`](src/app/mod.rs) | The window thread itself: what it does when it starts, when a message arrives and when the system sends an event. |
 | [`src/app/running.rs`](src/app/running.rs) | Everything the program keeps while it runs. |
+| [`src/app/shown_text.rs`](src/app/shown_text.rs) | Fills in what macros change by class, timers and the time on the live slides, props and screens, redrawing only what changed; ticks each second while the time shows. |
 | [`src/app/client_commands.rs`](src/app/client_commands.rs) | Does what the operator, or a key on a display, asks. |
 | [`src/app/display_setup.rs`](src/app/display_setup.rs) | Keeps track of which displays are used, and adds, tries and removes them. |
 | [`src/app/output_windows.rs`](src/app/output_windows.rs) | Opens, closes and resizes the window on each display. |
-| [`src/app/presentation.rs`](src/app/presentation.rs) | Keeps the presentation, and the screens and fades it is shown with. |
+| [`src/app/presentation.rs`](src/app/presentation.rs) | Keeps the presentation, and the screens and transitions it is shown with. |
 | [`src/app/redraw.rs`](src/app/redraw.rs) | Decides when each display is drawn again, so nothing is drawn while nothing changes. |
-| [`src/app/transition.rs`](src/app/transition.rs) | Works out how far a fade from one image to the next has come. |
+| [`src/app/transition.rs`](src/app/transition.rs) | Works out how far a transition from one image to the next has come, and the shader's numbers for its kind. |
 | [`src/app/pointer.rs`](src/app/pointer.rs) | Shows the close button when the pointer moves over a display, and hides the pointer again. |
 | [`src/app/content/update.rs`](src/app/content/update.rs) | Brings every display up to date with what is live. |
 | [`src/app/content/image.rs`](src/app/content/image.rs) | Puts together what one display shows: slide, videos, live pictures and props. |
@@ -70,7 +71,8 @@ Everything that talks to the graphics card. Slides arrive as finished images, so
 | [`src/gpu/yuv.wgsl`](src/gpu/yuv.wgsl) | The shader that does it. |
 | [`src/gpu/composer.rs`](src/gpu/composer.rs) | Puts several images together into one. |
 | [`src/gpu/pipelines.rs`](src/gpu/pipelines.rs) | Sets up the shader programs and what they are given. |
-| [`src/gpu/shader.wgsl`](src/gpu/shader.wgsl) | The shader programs that place, fade and blend images. |
+| [`src/gpu/shader.wgsl`](src/gpu/shader.wgsl) | The shader programs that place and blend images, and draw each transition. |
+| [`src/gpu/prop.wgsl`](src/gpu/prop.wgsl) | The shader program that brings a prop on and takes it off with its transition. |
 | [`src/gpu/badge.rs`](src/gpu/badge.rs) | Draws the small label in a corner of a display. |
 | [`src/gpu/frame_stats.rs`](src/gpu/frame_stats.rs) | Measures how long frames take, for the `--debug` overlay. |
 
@@ -92,8 +94,9 @@ Which slide is live, what is laid over it, and drawing slides ahead of time.
 | File | What it does |
 |---|---|
 | [`src/slides/show.rs`](src/slides/show.rs) | Knows which slide is live and whether the displays are cleared or black. |
-| [`src/slides/props.rs`](src/slides/props.rs) | Knows which props are on which displays, and how far each has faded in or out. |
+| [`src/slides/props.rs`](src/slides/props.rs) | Knows which props are on which displays, and how far each has come on or gone off. |
 | [`src/slides/classes.rs`](src/slides/classes.rs) | Keeps the changes that macros make to text boxes and elements by their class name. |
+| [`src/slides/live_texts.rs`](src/slides/live_texts.rs) | Fills in text boxes showing a timer or the time of day, in any time zone. |
 | [`src/slides/prerender/mod.rs`](src/slides/prerender/mod.rs) | Draws slides on a background thread, so showing one never waits. |
 | [`src/slides/prerender/stored_media.rs`](src/slides/prerender/stored_media.rs) | Reads pictures, videos and sounds from the library. |
 

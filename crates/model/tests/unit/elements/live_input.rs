@@ -5,7 +5,7 @@ use crate::elements::live_input::{LiveInputBox, LiveKind};
 use crate::frame::SlideSize;
 
 #[test]
-fn live_input_counts_as_a_video_and_scales_like_one() {
+fn live_input_is_a_kind_of_its_own_and_scales_like_a_video() {
     let size = SlideSize::STANDARD;
     let mut live = LiveInputBox::new_on(size);
     live.stroke_width = 10;
@@ -21,10 +21,18 @@ fn live_input_counts_as_a_video_and_scales_like_one() {
     live.kind = LiveKind::Video;
     assert!(
         !HiddenKinds {
-            videos: false,
+            live_inputs: false,
             ..HiddenKinds::ALL
         }
         .hides(&element)
+    );
+    assert!(
+        HiddenKinds {
+            videos: false,
+            ..HiddenKinds::ALL
+        }
+        .hides(&element),
+        "videos alone don't cover it"
     );
     let scaled = element.scaled(0.5, 0.5, 0.5);
     assert_eq!(scaled.frame().width, live.frame.width / 2);

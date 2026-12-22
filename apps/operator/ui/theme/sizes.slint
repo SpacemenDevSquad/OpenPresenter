@@ -4,12 +4,12 @@ import { Theme } from "theme.slint";
 
 // How wide the sidebars are (ADR-0020). The Edit and Overlays screens share
 // theirs. Read and saved from Rust.
-// Sizes set by dragging, kept between runs.
 export global Sizes {
     in-out property <length> show-left: 300px;
     in-out property <length> show-right: 320px;
     in-out property <length> edit-left: 220px;
     in-out property <length> edit-right: 300px;
+    in-out property <length> macros-left: 220px;
     // Slides in a row of the Show grid: 2 to 5.
     in-out property <int> slides-in-row: 4;
     // The words in Reflow.

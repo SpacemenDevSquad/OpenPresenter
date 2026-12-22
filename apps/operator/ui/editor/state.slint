@@ -17,8 +17,7 @@ export global Editor {
     // What they are: -1 nothing, 0 text boxes, 1 rectangles or pictures,
     // 2 both.
     in property <int> selected-kind: -1;
-    // Every selected element is a picture or a rectangle: the Size section
-    // shows, with their width and height in slide pixels ("" for
+    // No selected element is a line: the Size section shows, with their width and height in slide pixels ("" for
     // "Multiple") and the lock that keeps each one's shape (on until
     // turned off).
     in property <bool> size-shown;
@@ -143,38 +142,41 @@ export global Editor {
     // With Hide slide content: which kinds of the slide's elements are
     // left out (ADR-0010), and "Select All" (a list of one, made new each
     // time so its box shows what is saved). Row 0 ("Select All") or 1 to
-    // 4 (the kinds) was ticked or unticked.
+    // 5 (the kinds) was ticked or unticked.
     in property <[KindRow]> design-hide-all;
     in property <[KindRow]> design-hidden-kinds;
     callback set-design-hidden-kind(int, bool);
-    // A screen's own fade time, in seconds (ADR-0010).
-    in-out property <bool> design-fade-override;
-    in-out property <string> design-fade-text;
-    callback set-design-fade-override(bool);
-    callback set-design-fade-text(string);
-    callback step-design-fade(int);
-    // A screen's element (ADR-0010): the Config section with its class and,
-    // for a text box, which slide's text it shows (0 its own, 1 current,
-    // 2 previous, 3 next).
-    in property <bool> screen-config-shown;
-    in property <bool> text-source-shown;
-    in-out property <int> text-source;
-    in-out property <string> element-class;
-    callback set-text-source(int);
-    callback set-element-class(string);
-    // A theme's text box: the Config section (ADR-0010), shown with one
-    // text box selected while editing a theme.
-    in property <bool> import-config-shown;
-    // The box receives imported text, and how many lines it holds.
-    in-out property <bool> import-box;
-    in-out property <string> import-lines-text;
-    callback set-import-box(bool);
-    callback set-import-lines-text(string);
-    callback step-import-lines(int);
+    // A screen's Hide slide content by class (ADR-0010): whether it is on,
+    // and the classes it hides, added by name and deleted by row.
+    in-out property <bool> design-hide-by-class;
+    callback set-design-hide-by-class(bool);
+    in property <[string]> design-hidden-classes;
+    callback add-design-hidden-class(string);
+    callback remove-design-hidden-class(int);
+    // How a prop comes on and goes off (ADR-0014): the kind (0 None,
+    // 1 Fade, 2 Card, 3 Wipe, 4 Push, 5 Confetti: no Block), the time in
+    // seconds as text, and the direction (0 Left, 1 Right, 2 Up, 3 Down).
+    in-out property <int> prop-transition: 1;
+    in-out property <string> prop-transition-time: "0.5";
+    in-out property <int> prop-direction: 0;
+    callback set-prop-transition(int);
+    callback set-prop-transition-time(string);
+    callback step-prop-transition-time(int);
+    callback set-prop-direction(int);
     // The edited deck (the Deck tab).
-    in property <string> deck-title;
-    // Its fade time in seconds, as text.
-    in-out property <string> deck-fade: "0.5";
+    in-out property <string> deck-title;
+    // Its transition (ADR-0005): the kind (0 None, 1 Fade, 2 Card,
+    // 3 Wipe, 4 Block, 5 Push), the time in seconds as text, and the
+    // direction (0 Left, 1 Right, 2 Up, 3 Down).
+    in-out property <int> deck-transition: 0;
+    in-out property <string> deck-transition-time: "0.5";
+    in-out property <int> deck-direction: 0;
+    // The edited slide's own transition, in the same numbers, and whether
+    // it has one (the Slide tab).
+    in-out property <bool> slide-transition-on;
+    in-out property <int> slide-transition: 0;
+    in-out property <string> slide-transition-time: "0.5";
+    in-out property <int> slide-direction: 0;
     // Its song details (ADR-0007); the CCLI number as text ("" for none).
     in-out property <string> deck-author;
     in-out property <string> deck-copyright;
@@ -329,7 +331,8 @@ export global Editor {
     callback set-strikethrough(bool);
     callback set-alignment(int);
     callback set-vertical-alignment(int);
-    // Colors: 0 text, 1 fill, 2 outline.
+    // Colors: 0 text, 1 fill, 2 outline, 3 letter outline, 4 shadow,
+    // 5 a timer's overtime color.
     callback set-color(int, color);
     callback set-color-hex(int, string);
     // Number fields: typed (applied on Enter or leaving), or stepped by
@@ -349,7 +352,7 @@ export global Editor {
     callback set-stroke-style(int);
     callback set-corner-radius-text(string);
     callback step-corner-radius(int);
-    callback step-deck-fade(int);
+    callback step-deck-transition-time(int);
     callback set-slide-size(int);
     callback set-all-caps(bool);
     // The slide label field: its text (applied on Enter or when left), and
@@ -357,8 +360,17 @@ export global Editor {
     callback set-slide-label(string);
     callback set-slide-label-color(color);
     callback set-slide-label-hex(string);
-    // Seconds typed into the Deck tab's fade time.
-    callback set-deck-fade(string);
+    // The Deck tab's transition: a kind or direction chosen, or seconds
+    // typed into its time.
+    callback set-deck-transition(int);
+    callback set-deck-transition-time(string);
+    callback set-deck-direction(int);
+    callback set-slide-transition-on(bool);
+    callback set-slide-transition(int);
+    callback set-slide-transition-time(string);
+    callback step-slide-transition-time(int);
+    callback set-slide-direction(int);
     // A song detail was typed: 0 author, 1 copyright, 2 CCLI number.
     callback set-deck-info(int, string);
+    callback rename-deck(string);
 }

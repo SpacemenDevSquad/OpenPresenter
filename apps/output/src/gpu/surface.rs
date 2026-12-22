@@ -37,11 +37,27 @@ pub struct OutputSurface {
     pub(crate) to_view: wgpu::TextureView,
     /// True while `from_view` may differ from `to_view`.
     pub(crate) blending: bool,
+    /// How the two images give way (the shader's kind and direction
+    /// numbers, ADR-0002): a fade until [`OutputSurface::set_style`].
+    pub(crate) style: [f32; 2],
     /// Indexed by [`Corner`].
     pub(crate) badges: [Badge; 2],
     /// Props over the picture (ADR-0014), bottom to top: which (prop and
     /// version), drawn with what.
     pub(crate) props: Vec<PropLayer>,
+}
+
+/// A prop to draw over an output's picture this frame (ADR-0014).
+pub struct PropDraw<'a> {
+    /// Which prop, and which version of its image.
+    pub key: (i64, u64),
+    /// Its image, the size of the screen.
+    pub view: &'a wgpu::TextureView,
+    /// How far on it is: 0.0 off, 1.0 on.
+    pub amount: f32,
+    /// How it comes on: the shader's kind and direction numbers (see
+    /// [`OutputSurface::set_style`]).
+    pub style: (u8, u8),
 }
 
 /// A prop over an output's picture (ADR-0014).
@@ -74,12 +90,21 @@ impl OutputSurface {
         true
     }
 
-    /// Chooses the two images to blend between.
+    /// Chooses the two images to blend between, with a fade (see
+    /// [`OutputSurface::set_style`]).
     pub fn set_images(&mut self, gpu: &Gpu, from: wgpu::TextureView, to: wgpu::TextureView) {
         self.bind_group = gpu.crossfade_bind_group(&self.crossfade_params, &from, &to);
         self.from_view = from;
         self.to_view = to;
         self.blending = true;
+        self.style = [0.0, 0.0];
+    }
+
+    /// How the images chosen give way: the shader's kind (0 fade, 1 card,
+    /// 2 wipe, 3 block, 4 push, 5 confetti) and direction (0 left, 1 right, 2 up,
+    /// 3 down) numbers.
+    pub fn set_style(&mut self, kind: u8, direction: u8) {
+        self.style = [f32::from(kind), f32::from(direction)];
     }
 
     /// After a fade: blend the new image with itself, so the old one can be
@@ -93,47 +118,54 @@ impl OutputSurface {
     }
 
     /// The props to draw over the picture (ADR-0014), bottom to top: each
-    /// with its key (prop and version), image and opacity. The layers are
-    /// rebuilt only when the props or their images change; the opacities
-    /// every frame.
-    pub fn set_props(&mut self, gpu: &Gpu, props: &[((i64, u64), &wgpu::TextureView, f32)]) {
+    /// with its key (prop and version), image, how far on it is (0.0 off,
+    /// 1.0 on) and the shader's kind and direction numbers for how it
+    /// comes on. The layers are rebuilt only when the props or their
+    /// images change; the rest every frame.
+    pub fn set_props(&mut self, gpu: &Gpu, props: &[PropDraw<'_>]) {
         let keys_match = self.props.len() == props.len()
             && self
                 .props
                 .iter()
                 .zip(props)
-                .all(|(layer, (key, _, _))| layer.key == *key);
+                .all(|(layer, prop)| layer.key == prop.key);
         if !keys_match {
             self.props = props
                 .iter()
-                .map(|(key, view, _)| {
+                .map(|prop| {
                     let params = gpu.device.create_buffer(&wgpu::BufferDescriptor {
                         label: Some("prop"),
                         size: PARAMS_SIZE,
                         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                         mapped_at_creation: false,
                     });
-                    let bind_group = gpu.overlay_bind_group(view, &params);
+                    let bind_group = gpu.overlay_bind_group(prop.view, &params);
                     PropLayer {
-                        key: *key,
+                        key: prop.key,
                         params,
                         bind_group,
                     }
                 })
                 .collect();
         }
-        let size = self.size();
-        let [left, top, right, bottom] = to_clip([0.0, 0.0, size.0 as f32, size.1 as f32], size);
-        for (layer, (_, _, opacity)) in self.props.iter().zip(props) {
+        let (width, height) = self.size();
+        let aspect = width as f32 / height.max(1) as f32;
+        for (layer, prop) in self.props.iter().zip(props) {
+            let (kind, direction) = prop.style;
             gpu.queue.write_buffer(
                 &layer.params,
                 0,
-                bytemuck::bytes_of(&[left, top, right, bottom, 1.0, 0.0, 1.0, *opacity]),
+                bytemuck::bytes_of(&[
+                    prop.amount.clamp(0.0, 1.0),
+                    f32::from(kind),
+                    f32::from(direction),
+                    aspect,
+                ]),
             );
         }
     }
 
-    /// Draws one frame: the crossfade at `amount` (0 = from, 1 = to), plus
+    /// Draws one frame: the transition at `amount` (0 = from, 1 = to), plus
     /// the overlay if set, then presents it.
     pub fn draw(&mut self, gpu: &Gpu, amount: f32) -> FrameOutcome {
         let acquire_started = Instant::now();
@@ -165,37 +197,31 @@ impl OutputSurface {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame"),
             });
-        self.encode(gpu, &mut encoder, &target, true);
+        self.encode(gpu, &mut encoder, &target);
         gpu.queue.submit([encoder.finish()]);
         gpu.queue.present(frame);
         FrameOutcome::Presented { waited }
     }
 
-    pub(crate) fn write_crossfade_amount(&self, gpu: &Gpu, amount: f32) {
+    fn write_crossfade_amount(&self, gpu: &Gpu, amount: f32) {
+        let (width, height) = self.size();
+        let aspect = width as f32 / height.max(1) as f32;
         gpu.queue.write_buffer(
             &self.crossfade_params,
             0,
-            bytemuck::bytes_of(&[amount.clamp(0.0, 1.0), 0.0, 0.0, 0.0]),
+            bytemuck::bytes_of(&[amount.clamp(0.0, 1.0), self.style[0], self.style[1], aspect]),
         );
     }
 
-    /// Records the crossfade (and optionally the badges) into `target`.
-    pub(crate) fn encode(
-        &self,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        target: &wgpu::TextureView,
-        with_badges: bool,
-    ) {
-        if with_badges {
-            for corner in [Corner::TopLeft, Corner::TopRight] {
-                if let Some(rect) = self.badge_rect(corner) {
-                    gpu.queue.write_buffer(
-                        &self.badges[corner as usize].params,
-                        0,
-                        bytemuck::bytes_of(&to_clip(rect, self.size())),
-                    );
-                }
+    /// Records the crossfade, props and badges into `target`.
+    fn encode(&self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
+        for corner in [Corner::TopLeft, Corner::TopRight] {
+            if let Some(rect) = self.badge_rect(corner) {
+                gpu.queue.write_buffer(
+                    &self.badges[corner as usize].params,
+                    0,
+                    bytemuck::bytes_of(&to_clip(rect, self.size())),
+                );
             }
         }
         let pipelines = gpu.pipelines(self.config.format);
@@ -222,23 +248,18 @@ impl OutputSurface {
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.draw(0..3, 0..1);
 
-        // Props over the picture (ADR-0014). Not in a frozen frame (for the
-        // start of a crossfade): they are drawn over it every frame anyway.
-        if with_badges {
-            for prop in &self.props {
-                pass.set_pipeline(&pipelines.layer);
-                pass.set_bind_group(0, &prop.bind_group, &[]);
-                pass.draw(0..6, 0..1);
-            }
+        // Props over the picture (ADR-0014).
+        for prop in &self.props {
+            pass.set_pipeline(&pipelines.prop);
+            pass.set_bind_group(0, &prop.bind_group, &[]);
+            pass.draw(0..6, 0..1);
         }
 
-        if with_badges {
-            for badge in &self.badges {
-                if let Some((bind_group, _, _)) = &badge.shown {
-                    pass.set_pipeline(&pipelines.overlay);
-                    pass.set_bind_group(0, bind_group, &[]);
-                    pass.draw(0..6, 0..1);
-                }
+        for badge in &self.badges {
+            if let Some((bind_group, _, _)) = &badge.shown {
+                pass.set_pipeline(&pipelines.overlay);
+                pass.set_bind_group(0, bind_group, &[]);
+                pass.draw(0..6, 0..1);
             }
         }
     }

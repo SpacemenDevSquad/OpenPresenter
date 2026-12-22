@@ -8,8 +8,8 @@ import { Macros } from "state.slint";
 import { MacroIcon } from "symbols.slint";
 
 // A row of the macro list: its symbol and name (and a pin when pinned).
-// Click to open; right-click to pin, change its symbol, rename, duplicate
-// or delete it; renamed in place.
+// Click to open; right-click to pin, change its symbol, rename, duplicate,
+// export or delete it; renamed in place.
 component MacroRow inherits Rectangle {
     in property <string> name;
     in property <int> symbol;
@@ -21,6 +21,7 @@ component MacroRow inherits Rectangle {
     callback change-symbol();
     callback rename-asked();
     callback duplicate();
+    callback export();
     callback delete();
     callback renamed(string);
     callback rename-cancelled();
@@ -46,6 +47,10 @@ component MacroRow inherits Rectangle {
             MenuItem {
                 title: "Duplicate";
                 activated => { root.duplicate(); }
+            }
+            MenuItem {
+                title: "Export Macro…";
+                activated => { root.export(); }
             }
             MenuSeparator {}
             MenuItem {
@@ -168,6 +173,7 @@ export component MacroList inherits Panel {
                 }
                 rename-asked => { Macros.renaming = index; }
                 duplicate => { Macros.duplicate(index); }
+                export => { Macros.export(index); }
                 delete => { Macros.delete(index); }
                 renamed(text) => {
                     Macros.renaming = -1;

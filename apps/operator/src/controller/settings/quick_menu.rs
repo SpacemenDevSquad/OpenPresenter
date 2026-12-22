@@ -1,5 +1,5 @@
-//! Settings → Quick Menu: whether the Show sidebar lists macros, props and
-//! timers each as a grid or a list, kept between runs.
+//! Settings → Quick Menu: whether the Show sidebar lists macros and props
+//! each as a grid or a list, kept between runs. Timers are always a list.
 
 use crate::controller::Controller;
 use crate::ui::QuickMenu;
@@ -9,7 +9,7 @@ use slint::ComponentHandle;
 type Layout = (&'static str, fn(&QuickMenu) -> bool, fn(&QuickMenu, bool));
 
 /// The settings hold "grid" or "list" (the default).
-const LAYOUTS: [Layout; 3] = [
+const LAYOUTS: [Layout; 2] = [
     (
         "macros.pinned_layout",
         |menu| menu.get_macros_grid(),
@@ -19,11 +19,6 @@ const LAYOUTS: [Layout; 3] = [
         "props.pinned_layout",
         |menu| menu.get_props_grid(),
         |menu, grid| menu.set_props_grid(grid),
-    ),
-    (
-        "timers.pinned_layout",
-        |menu| menu.get_timers_grid(),
-        |menu, grid| menu.set_timers_grid(grid),
     ),
 ];
 

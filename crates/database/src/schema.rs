@@ -54,7 +54,7 @@ impl Database {
                  modified     INTEGER NOT NULL,
                  slide_width  INTEGER NOT NULL DEFAULT 1920,
                  slide_height INTEGER NOT NULL DEFAULT 1080,
-                 fade_ms      INTEGER,
+                 transition   TEXT NOT NULL,
                  author       TEXT NOT NULL DEFAULT '',
                  copyright    TEXT NOT NULL DEFAULT '',
                  ccli_number  INTEGER
@@ -84,7 +84,6 @@ impl Database {
                  kind   TEXT NOT NULL,
                  width  INTEGER NOT NULL,
                  height INTEGER NOT NULL,
-                 data   BLOB NOT NULL,
                  name   TEXT NOT NULL DEFAULT ''
              );
              CREATE TABLE deck_images (
@@ -99,7 +98,7 @@ impl Database {
                  slide_width  INTEGER NOT NULL,
                  slide_height INTEGER NOT NULL,
                  slide        TEXT NOT NULL,
-                 fade_ms      INTEGER
+                 transition   TEXT
              );
              CREATE TABLE prop_images (
                  design_id INTEGER NOT NULL REFERENCES props(id) ON DELETE CASCADE,
@@ -126,9 +125,10 @@ impl Database {
                  slide_width  INTEGER NOT NULL,
                  slide_height INTEGER NOT NULL,
                  slide        TEXT NOT NULL,
-                 hide_slide   INTEGER NOT NULL DEFAULT 0,
-                 fade_ms      INTEGER,
-                 hidden_kinds INTEGER NOT NULL DEFAULT 15
+                 hide_slide     INTEGER NOT NULL DEFAULT 0,
+                 hidden_kinds   INTEGER NOT NULL DEFAULT 31,
+                 hide_by_class  INTEGER NOT NULL DEFAULT 0,
+                 hidden_classes TEXT NOT NULL DEFAULT '[]'
              );
              CREATE TABLE screen_images (
                  design_id INTEGER NOT NULL REFERENCES screens(id) ON DELETE CASCADE,
@@ -159,6 +159,13 @@ impl Database {
                  symbol   TEXT NOT NULL DEFAULT 'Star',
                  pinned   INTEGER NOT NULL DEFAULT 0,
                  hotkey   TEXT
+             );
+             CREATE TABLE timers (
+                 id            INTEGER PRIMARY KEY,
+                 position      INTEGER NOT NULL,
+                 name          TEXT NOT NULL,
+                 counts        TEXT NOT NULL,
+                 keep_counting INTEGER NOT NULL DEFAULT 0
              );
              PRAGMA application_id = {APPLICATION_ID};
              PRAGMA user_version = {SCHEMA_VERSION};

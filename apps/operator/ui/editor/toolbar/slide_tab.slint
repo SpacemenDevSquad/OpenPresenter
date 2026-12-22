@@ -5,17 +5,19 @@ import { ScrollView } from "std-widgets.slint";
 import { ThemeButton } from "../../controls/buttons.slint";
 import { Theme } from "../../theme/theme.slint";
 import { Looks } from "../looks.slint";
+import { ElementConfig } from "../config_state.slint";
 import { Editor } from "../state.slint";
 import { AddElementButton } from "add_element.slint";
 import { BackgroundSection, OutlineSection } from "appearance.slint";
 import { CropSection, LayerSection, RotationSection, SizeSection } from "arrange.slint";
+import { ConfigSection } from "config.slint";
 import { DesignSection } from "design.slint";
 import { ElementList } from "element_list.slint";
 import { LiveAudioSection, LiveInputSection, LiveScreenSection, LiveVideoSection } from "live_input.slint";
 import { MediaSection } from "media.slint";
-import { ImportConfigSection, ScreenConfigSection } from "overlay_config.slint";
 import { Divider } from "sections.slint";
 import { SlideLabelSection } from "slide_label.slint";
+import { SlideTransitionSection } from "slide_transition.slint";
 import { FontSection, LayoutSection } from "text.slint";
 import { LetterOutlineSection, ShadowSection } from "text_effects.slint";
 
@@ -35,6 +37,8 @@ export component SlideTab inherits ScrollView {
         if root.overlays-mode && Editor.current-design >= 0: DesignSection {}
         // ----- this slide's section label -----
         if Editor.current-slide >= 0 && !root.overlays-mode: SlideLabelSection {}
+        // ----- its own transition -----
+        if Editor.current-slide >= 0 && !root.overlays-mode: SlideTransitionSection {}
         if Editor.current-slide < 0: Rectangle { height: 16px; }
 
         if Editor.current-slide >= 0: ElementList {
@@ -73,38 +77,35 @@ export component SlideTab inherits ScrollView {
             }
         }
 
+        // The same order everywhere (a text box's is Layer, Size, Font,
+        // Layout, Letter Outline, Text Shadow, Rotation, Background,
+        // Outline, Config).
         // ----- layer -----
         if Editor.selected-kind >= 0: LayerSection {}
 
-        // ----- rotation (ADR-0005) -----
-        if Editor.rotation-shown: RotationSection {}
+        // ----- size (every element but lines) -----
+        if Editor.size-shown: SizeSection {}
 
-        // ----- a screen's element (ADR-0010) -----
-        if Editor.screen-config-shown: ScreenConfigSection {}
-        // ----- a theme's import box (ADR-0010) -----
-        if Editor.import-config-shown: ImportConfigSection {}
-        // ----- font (text boxes) -----
+        // ----- font and layout (text boxes) -----
         if Editor.selected-kind == 0: FontSection {}
-
-        // ----- layout (text boxes) -----
         if Editor.selected-kind == 0: LayoutSection {}
 
         // ----- around the letters (text boxes, ADR-0005) -----
         if Editor.selected-kind == 0: LetterOutlineSection {}
         if Editor.selected-kind == 0: ShadowSection {}
 
+        // ----- rotation (ADR-0005) -----
+        if Editor.rotation-shown: RotationSection {}
+
         // ----- video (ADR-0011) -----
         if Editor.video-shown: MediaSection {}
 
         // ----- live input (ADR-0013) -----
-        // On a screen, Input is in the screen's CONFIG.
-        if Editor.live-shown && !Editor.screen-config-shown: LiveInputSection {}
+        // On a screen, Input is in CONFIG.
+        if Editor.live-shown && !ElementConfig.on-screen: LiveInputSection {}
         if Editor.live-shown && Editor.live-kind == 1: LiveVideoSection {}
         if Editor.live-shown && Editor.live-kind == 2: LiveAudioSection {}
         if Editor.live-shown && Editor.live-kind == 3: LiveScreenSection {}
-
-        // ----- size (pictures and shapes) -----
-        if Editor.size-shown: SizeSection {}
 
         // ----- crop (pictures, videos, live pictures; ADR-0006) -----
         if Editor.crop-shown: CropSection {}
@@ -114,6 +115,9 @@ export component SlideTab inherits ScrollView {
 
         // ----- outline (every element) -----
         if Editor.selected-kind >= 0: OutlineSection {}
+
+        // ----- class, and what a text box shows (one element) -----
+        if ElementConfig.shown: ConfigSection {}
 
         if Editor.selected-kind >= 0: VerticalLayout {
             Divider { }

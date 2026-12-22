@@ -37,14 +37,15 @@ pub struct LibraryDeck {
     pub slide_size: SlideSize,
     /// The deck's slides, in order.
     pub slides: Vec<Slide>,
-    /// The deck's fade time in milliseconds, or `None` for the default.
-    pub fade_ms: Option<u32>,
+    /// The transition into each of its slides (ADR-0005).
+    pub transition: crate::transitions::Transition,
     /// Author, copyright and CCLI number.
     pub info: DeckInfo,
 }
 
 impl LibraryDeck {
-    /// The deck as a presentation item, with its own slide size and fade
+    /// The deck as a presentation item, with its own slide size and
+    /// transition
     /// (its category isn't part of it).
     pub fn to_item(&self) -> Item {
         Item {
@@ -52,7 +53,7 @@ impl LibraryDeck {
             kind: ItemKind::Deck,
             slides: self.slides.clone(),
             slide_size: self.slide_size,
-            fade_ms: self.fade_ms,
+            transition: self.transition,
             info: self.info.clone(),
         }
     }
@@ -65,7 +66,7 @@ impl LibraryDeck {
             category: None,
             slide_size: item.slide_size,
             slides: item.slides.clone(),
-            fade_ms: item.fade_ms,
+            transition: item.transition,
             info: item.info.clone(),
         })
     }

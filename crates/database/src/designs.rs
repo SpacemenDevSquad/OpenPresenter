@@ -43,16 +43,25 @@ impl DesignKind {
     fn hidden_kinds_column(self) -> &'static str {
         match self {
             Self::Screen => "hidden_kinds",
-            Self::Prop | Self::Theme => "15",
+            Self::Prop | Self::Theme => "31",
         }
     }
 
-    /// What to read for a design's fade time: a screen's override
-    /// (ADR-0010) or a prop's fade on and off (ADR-0014); themes have none.
-    fn fade_column(self) -> &'static str {
+    /// What to read for a screen's Hide slide content by class (ADR-0010):
+    /// whether it is on, and its classes as JSON. Only screens have it.
+    fn hidden_classes_columns(self) -> &'static str {
         match self {
-            Self::Screen | Self::Prop => "fade_ms",
-            Self::Theme => "NULL",
+            Self::Screen => "hide_by_class, hidden_classes",
+            Self::Prop | Self::Theme => "0, '[]'",
+        }
+    }
+
+    /// What to read for a design's transition: how a prop comes on and
+    /// goes off (ADR-0014); other designs have none.
+    fn transition_column(self) -> &'static str {
+        match self {
+            Self::Prop => "transition",
+            Self::Screen | Self::Theme => "NULL",
         }
     }
 
@@ -69,10 +78,11 @@ impl Database {
     /// Every design of `kind`, in the order they are listed.
     pub fn designs(&self, kind: DesignKind) -> Result<Vec<(DesignId, Design)>, DbError> {
         let mut statement = self.connection.prepare(&format!(
-            "SELECT id, name, slide_width, slide_height, slide, {}, {}, {} FROM {} ORDER BY position, id",
+            "SELECT id, name, slide_width, slide_height, slide, {}, {}, {}, {} FROM {} ORDER BY position, id",
             kind.hide_slide_column(),
-            kind.fade_column(),
+            kind.transition_column(),
             kind.hidden_kinds_column(),
+            kind.hidden_classes_columns(),
             kind.table()
         ))?;
         let rows = statement.query_map([], |row| {
@@ -83,13 +93,26 @@ impl Database {
                 row.get::<_, u32>(3)?,
                 row.get::<_, String>(4)?,
                 row.get::<_, bool>(5)?,
-                row.get::<_, Option<u32>>(6)?,
+                row.get::<_, Option<String>>(6)?,
                 row.get::<_, u8>(7)?,
+                row.get::<_, bool>(8)?,
+                row.get::<_, String>(9)?,
             ))
         })?;
         let mut designs = Vec::new();
         for row in rows {
-            let (id, name, width, height, slide, hide_slide, fade_ms, hidden_kinds) = row?;
+            let (
+                id,
+                name,
+                width,
+                height,
+                slide,
+                hide_slide,
+                transition,
+                hidden_kinds,
+                hide_by_class,
+                hidden_classes,
+            ) = row?;
             designs.push((
                 id,
                 Design {
@@ -98,7 +121,11 @@ impl Database {
                     slide: serde_json::from_str(&slide)?,
                     hide_slide,
                     hidden_kinds: model::HiddenKinds::from_bits(hidden_kinds),
-                    fade_ms,
+                    hide_by_class,
+                    hidden_classes: serde_json::from_str(&hidden_classes)?,
+                    transition: transition
+                        .map(|transition| serde_json::from_str(&transition))
+                        .transpose()?,
                 },
             ));
         }
@@ -163,8 +190,8 @@ impl Database {
         Ok(())
     }
 
-    /// Saves a screen's Hide slide and fade settings (other designs don't
-    /// have them).
+    /// Saves a screen's Hide slide settings and a prop's transition (other
+    /// designs don't have them).
     fn set_hide_slide(
         &self,
         kind: DesignKind,
@@ -173,27 +200,33 @@ impl Database {
     ) -> Result<(), DbError> {
         if kind == DesignKind::Screen {
             self.connection.execute(
-                "UPDATE screens SET hide_slide = ?1, fade_ms = ?2, hidden_kinds = ?3 WHERE id = ?4",
+                "UPDATE screens SET hide_slide = ?1, hidden_kinds = ?2, hide_by_class = ?3,
+                 hidden_classes = ?4 WHERE id = ?5",
                 params![
                     design.hide_slide,
-                    design.fade_ms,
                     design.hidden_kinds.bits(),
+                    design.hide_by_class,
+                    serde_json::to_string(&design.hidden_classes)?,
                     id
                 ],
             )?;
         }
-        // A prop's fade on and off (ADR-0014).
+        // How a prop comes on and goes off (ADR-0014), as JSON like its
+        // slide.
         if kind == DesignKind::Prop {
+            let transition = design
+                .transition
+                .map(|transition| serde_json::to_string(&transition))
+                .transpose()?;
             self.connection.execute(
-                "UPDATE props SET fade_ms = ?1 WHERE id = ?2",
-                params![design.fade_ms, id],
+                "UPDATE props SET transition = ?1 WHERE id = ?2",
+                params![transition, id],
             )?;
         }
         Ok(())
     }
 
-    /// Deletes a design. Its pictures are removed with the next
-    /// [`Database::remove_unused_images`] unless something else uses them.
+    /// Deletes a design. Its pictures stay until purged (ADR-0009).
     pub fn delete_design(&self, kind: DesignKind, id: DesignId) -> Result<(), DbError> {
         self.connection
             .execute(&format!("DELETE FROM {} WHERE id = ?1", kind.table()), [id])?;

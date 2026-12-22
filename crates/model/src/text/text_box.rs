@@ -18,66 +18,98 @@ pub struct TextBox {
     /// How the text looks.
     pub style: TextStyle,
     /// Background color (fully transparent for none).
-    #[serde(default = "Color::transparent")]
     pub fill: Color,
     /// Makes the background a gradient; `None` for one color.
-    #[serde(default)]
     pub gradient: Option<Gradient>,
     /// Outline width in slide pixels; 0 for no outline. Drawn inside the
     /// frame.
-    #[serde(default)]
     pub stroke_width: u32,
     /// Outline pattern.
-    #[serde(default)]
     pub stroke_style: StrokeStyle,
     /// Outline color.
-    #[serde(default = "Color::white")]
     pub stroke_color: Color,
     /// Corner radius of the background and outline, in slide pixels.
-    #[serde(default)]
     pub corner_radius: u32,
     /// Parts of the text styled differently from the box, in order
     /// (ADR-0005). Usually empty.
-    #[serde(default)]
     pub spans: Vec<TextSpan>,
     /// On a theme (ADR-0010): this box receives the text of imported
     /// songs, this many lines per slide. `None` on every other box. At
     /// most one box of a theme has it.
-    #[serde(default)]
     pub import_lines: Option<u32>,
-    /// On a screen (ADR-0010): this box shows the text of a slide (the
-    /// live one, or the one before or after it) instead of its own.
-    #[serde(default)]
+    /// This box shows other text instead of its own (ADR-0010): a slide's
+    /// (the live one, or the one before or after it), a timer, or the
+    /// time of day.
     pub text_source: Option<TextSource>,
     /// The element's class name, for macros to find it (ADR-0010). Empty
     /// for none.
-    #[serde(default)]
     pub class: String,
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
-    #[serde(default)]
     pub hidden: bool,
 }
 
-/// Which slide's text a screen's text box shows (ADR-0010): all the text
-/// on that slide, from every text box, one after another.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// What a text box shows instead of its own text (ADR-0010).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TextSource {
-    /// The live slide.
+    /// All the text of the live slide, from every text box, one after
+    /// another.
     CurrentSlide,
-    /// The slide before the live one (disabled slides are skipped).
+    /// The same of the slide before the live one (disabled slides are
+    /// skipped).
     PreviousSlide,
-    /// The slide after the live one (disabled slides are skipped).
+    /// The same of the slide after the live one (disabled slides are
+    /// skipped).
     NextSlide,
+    /// One of the library's timers, as the Show tab's Timers list shows it
+    /// (ADR-0014).
+    Timer {
+        /// The timer's id in the library; `None` until one is chosen.
+        timer: Option<i64>,
+        /// The text's color once a timer that keeps counting is past
+        /// zero; `None` keeps its color.
+        overtime_color: Option<Color>,
+    },
+    /// The time of day.
+    CurrentTime(Clock),
+}
+
+/// How a text box shows the time of day (ADR-0010).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct Clock {
+    /// The time zone's name, such as "Europe/London"; `None` is the
+    /// computer's.
+    pub zone: Option<String>,
+    /// "14:05" instead of "2:05 PM".
+    pub twenty_four_hours: bool,
+    /// With seconds: "2:05:09 PM".
+    pub seconds: bool,
 }
 
 impl TextSource {
-    /// What the box shows in the editor, where there is no live slide.
-    pub fn placeholder(self) -> &'static str {
+    /// Whether it shows a slide's text, which depends on the live slide.
+    pub fn follows_slides(&self) -> bool {
+        matches!(
+            self,
+            Self::CurrentSlide | Self::PreviousSlide | Self::NextSlide
+        )
+    }
+
+    /// What the box shows in the editor, where there is no live slide,
+    /// timer or clock.
+    pub fn placeholder(&self) -> String {
         match self {
-            Self::CurrentSlide => "Current slide",
-            Self::PreviousSlide => "Previous slide",
-            Self::NextSlide => "Next slide",
+            Self::CurrentSlide => "Current slide".into(),
+            Self::PreviousSlide => "Previous slide".into(),
+            Self::NextSlide => "Next slide".into(),
+            Self::Timer { .. } => "0:00".into(),
+            Self::CurrentTime(clock) => match (clock.twenty_four_hours, clock.seconds) {
+                (false, false) => "12:00 PM",
+                (false, true) => "12:00:00 PM",
+                (true, false) => "12:00",
+                (true, true) => "12:00:00",
+            }
+            .into(),
         }
     }
 }

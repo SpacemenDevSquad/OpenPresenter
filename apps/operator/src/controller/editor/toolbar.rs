@@ -44,43 +44,7 @@ impl Controller {
             2
         };
         editor.set_selected_kind(kind);
-        // A theme's text box: whether it receives imported text.
-        let import_box = match selected.as_slice() {
-            [(_, Element::Text(text_box))] if self.editor.overlays_mode && self.editing_theme() => {
-                Some(text_box.import_lines)
-            }
-            _ => None,
-        };
-        editor.set_import_config_shown(import_box.is_some());
-        if let Some(lines) = import_box {
-            editor.set_import_box(lines.is_some());
-            editor.set_import_lines_text(
-                lines
-                    .map(|lines| lines.to_string())
-                    .unwrap_or_default()
-                    .into(),
-            );
-        }
-        // A screen's element: its text source (text boxes) and class.
-        let screen_element = match selected.as_slice() {
-            [(_, element)] if self.editor.overlays_mode && self.editing_screen() => Some(*element),
-            _ => None,
-        };
-        editor.set_screen_config_shown(screen_element.is_some());
-        if let Some(element) = screen_element {
-            editor.set_element_class(element.class().into());
-            let source = match element {
-                Element::Text(text_box) => Some(text_box.text_source),
-                _ => None,
-            };
-            editor.set_text_source_shown(source.is_some());
-            editor.set_text_source(match source.flatten() {
-                None => 0,
-                Some(model::TextSource::CurrentSlide) => 1,
-                Some(model::TextSource::PreviousSlide) => 2,
-                Some(model::TextSource::NextSlide) => 3,
-            });
-        }
+        self.show_config(&ui, &selected);
         // Only videos: the VIDEO section; only sounds: the AUDIO section
         // (ADR-0012), the same without Brightness.
         let videos: Vec<&model::VideoBox> = selected

@@ -3,8 +3,8 @@
 use crate::container::reading::{decode_container, read_file};
 use crate::container::writing::{encode_container, write_atomically};
 use crate::error::FileError;
-use crate::packed::PackedSound;
-use model::{LibraryDeck, StoredImage};
+use crate::packed::Attachments;
+use model::LibraryDeck;
 use std::path::Path;
 
 /// File extension of deck files (one library deck, ADR-0004), without the
@@ -14,20 +14,14 @@ pub const DECK_EXTENSION: &str = "opd";
 /// First bytes of every `.opd` file (ADR-0004).
 const DECK_MAGIC: &[u8; 8] = b"OPENPDCK";
 
-/// Encodes one library deck and its pictures as the bytes of a `.opd` file
+/// Encodes one library deck and what it carries as the bytes of a `.opd` file
 /// (ADR-0004): its title, category, size, fade, song details and slides.
-pub fn encode_deck(
-    deck: &LibraryDeck,
-    images: &[StoredImage],
-    sounds: &[PackedSound],
-) -> Result<Vec<u8>, FileError> {
-    encode_container(DECK_MAGIC, deck, images, sounds)
+pub fn encode_deck(deck: &LibraryDeck, attachments: &Attachments) -> Result<Vec<u8>, FileError> {
+    encode_container(DECK_MAGIC, deck, attachments)
 }
 
-/// Reads a deck and its pictures from the bytes of a `.opd` file.
-pub fn decode_deck(
-    bytes: &[u8],
-) -> Result<(LibraryDeck, Vec<StoredImage>, Vec<PackedSound>), FileError> {
+/// Reads a deck and what it carries from the bytes of a `.opd` file.
+pub fn decode_deck(bytes: &[u8]) -> Result<(LibraryDeck, Attachments), FileError> {
     decode_container(DECK_MAGIC, bytes, FileError::NotADeck)
 }
 
@@ -35,16 +29,13 @@ pub fn decode_deck(
 pub fn save_deck(
     path: &Path,
     deck: &LibraryDeck,
-    images: &[StoredImage],
-    sounds: &[PackedSound],
+    attachments: &Attachments,
 ) -> Result<(), FileError> {
-    write_atomically(path, &encode_deck(deck, images, sounds)?)
+    write_atomically(path, &encode_deck(deck, attachments)?)
 }
 
 /// Opens a `.opd` deck file.
-pub fn load_deck(
-    path: &Path,
-) -> Result<(LibraryDeck, Vec<StoredImage>, Vec<PackedSound>), FileError> {
+pub fn load_deck(path: &Path) -> Result<(LibraryDeck, Attachments), FileError> {
     decode_deck(&read_file(path)?)
 }
 

@@ -1,0 +1,26 @@
+// A block drawn again from its data, at its place on the canvas: its
+// outline over the others when selected, or itself on top while dragged.
+
+import { BlockShape } from "block.slint";
+import { MacroBlock } from "state.slint";
+
+export component BlockCopy inherits BlockShape {
+    in property <MacroBlock> block;
+    x: root.block.x * 1px;
+    y: root.block.y * 1px;
+    kind: root.block.kind;
+    selected: root.block.selected;
+    value: root.block.value;
+    value2: root.block.value2;
+    body-height: root.block.body-height * 1px;
+    else-height: root.block.else-height * 1px;
+    value-kind: root.block.value-kind;
+    value2-kind: root.block.value2-kind;
+    has-condition: root.block.has-condition;
+    condition-left: root.block.condition-left;
+    condition-left-kind: root.block.condition-left-kind;
+    condition-right: root.block.condition-right;
+    condition-right-kind: root.block.condition-right-kind;
+    condition-negated: root.block.condition-negated;
+    condition-timer: root.block.condition-timer;
+}

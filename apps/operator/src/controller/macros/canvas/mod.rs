@@ -13,11 +13,13 @@ pub(crate) mod embedding;
 pub(crate) mod from_macro;
 pub(crate) mod kinds;
 pub(crate) mod lists;
+pub(crate) mod palette;
 pub(crate) mod places;
 pub(crate) mod selection;
 pub(crate) mod sizes;
 pub(crate) mod to_macro;
 pub(crate) mod values;
+pub(crate) mod variables;
 
 use crate::controller::macros::canvas::dragging::Snap;
 use crate::controller::macros::canvas::lists::Stack;
@@ -31,6 +33,9 @@ pub(crate) struct Canvas {
     /// stay put while dragging.
     kinds: Vec<i32>,
     values: Vec<[Value; 2]>,
+    /// A macro variable dropped into a place (ADR-0014), by id and place:
+    /// over the place's own value, which comes back when it is taken out.
+    named: Vec<[Option<String>; 2]>,
     bodies: Vec<Vec<usize>>,
     /// An "if … else" block's second stack, by id.
     else_bodies: Vec<Vec<usize>>,

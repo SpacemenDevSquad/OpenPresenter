@@ -25,7 +25,6 @@ pub struct Rectangle {
     /// Fill color (fully transparent for no fill).
     pub fill: Color,
     /// Makes the fill a gradient; `None` for one color.
-    #[serde(default)]
     pub gradient: Option<Gradient>,
     /// Outline width in slide pixels; 0 for no outline. The outline is
     /// drawn inside the frame.
@@ -37,11 +36,9 @@ pub struct Rectangle {
     /// Corner radius in slide pixels; 0 for square corners.
     pub corner_radius: u32,
     /// The element's class name, for macros (ADR-0010). Empty for none.
-    #[serde(default)]
     pub class: String,
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
-    #[serde(default)]
     pub hidden: bool,
 }
 
@@ -72,7 +69,6 @@ pub struct Ellipse {
     /// Fill color (fully transparent for no fill).
     pub fill: Color,
     /// Makes the fill a gradient; `None` for one color.
-    #[serde(default)]
     pub gradient: Option<Gradient>,
     /// Outline width in slide pixels; 0 for no outline. The outline is
     /// drawn inside the frame.
@@ -82,11 +78,9 @@ pub struct Ellipse {
     /// Outline color.
     pub stroke_color: Color,
     /// The element's class name, for macros (ADR-0010). Empty for none.
-    #[serde(default)]
     pub class: String,
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
-    #[serde(default)]
     pub hidden: bool,
 }
 
@@ -131,7 +125,6 @@ pub struct Shape {
     /// Fill color (fully transparent for no fill).
     pub fill: Color,
     /// Makes the fill a gradient; `None` for one color.
-    #[serde(default)]
     pub gradient: Option<Gradient>,
     /// Outline width in slide pixels; 0 for no outline.
     pub stroke_width: u32,
@@ -140,11 +133,9 @@ pub struct Shape {
     /// Outline color.
     pub stroke_color: Color,
     /// The element's class name, for macros (ADR-0010). Empty for none.
-    #[serde(default)]
     pub class: String,
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
-    #[serde(default)]
     pub hidden: bool,
 }
 

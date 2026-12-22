@@ -5,8 +5,10 @@
 
 pub(crate) mod actions;
 pub(crate) mod conditions;
+pub(crate) mod variables;
 
 use crate::controller::macros::runner::actions::{Action, TimerDoes, VolumeOf};
+use crate::controller::macros::runner::variables::Variables;
 use model::Block;
 use std::time::Duration;
 
@@ -38,10 +40,12 @@ impl Runner {
     }
 
     /// What to do next, or `None` when the stack is done. `holds` says
-    /// whether an "if"'s condition holds now (ADR-0014).
+    /// whether an "if"'s condition holds now (ADR-0014); `variables` are
+    /// the run's, which "set" blocks change and places take values from.
     pub(crate) fn next_action(
         &mut self,
-        holds: &dyn Fn(&model::Condition) -> bool,
+        variables: &mut Variables,
+        holds: &dyn Fn(&model::Condition, &Variables) -> bool,
     ) -> Option<Action> {
         loop {
             let frame = self.frames.last_mut()?;
@@ -55,60 +59,51 @@ impl Runner {
                 continue;
             };
             frame.next += 1;
-            let action = match block {
-                // Variables and "is" blocks only matter inside other blocks;
-                // hats and "create timer" do nothing when run.
+            let count = |input: &model::Input<u32>| variables.whole(input, 1.0, MOST_COUNT);
+            let percent = |input: &model::Input<u32>| variables.whole(input, 1.0, 100);
+            let action = match &block {
+                // Variables, timers and "is" blocks only matter inside
+                // other blocks; hats do nothing when run.
                 Block::WhenMacroRuns
                 | Block::WhenTimerEnds { .. }
-                | Block::CreateTimer { .. }
-                | Block::TimerName { .. }
+                | Block::WhenVariableChanges { .. }
+                | Block::Timer { .. }
                 | Block::Join { .. }
                 | Block::TimerCheck(_)
                 | Block::Variable(_)
+                | Block::Named { .. }
                 | Block::Compare(_) => continue,
-                // A timer block with no timer dropped in does nothing.
-                Block::CountDown { timer: None, .. }
-                | Block::StopTimer { timer: None }
-                | Block::PauseTimer { timer: None }
-                | Block::ResumeTimer { timer: None }
-                | Block::AddTime { timer: None, .. } => continue,
-                Block::CountDown {
-                    timer: Some(timer),
-                    time,
-                    until,
-                    keep_going,
-                } => Action::Timer {
-                    timer,
-                    does: TimerDoes::CountDown {
-                        time,
-                        until,
-                        keep_going,
-                    },
-                },
-                Block::StopTimer { timer: Some(timer) } => Action::Timer {
-                    timer,
-                    does: TimerDoes::Stop,
-                },
-                Block::PauseTimer { timer: Some(timer) } => Action::Timer {
-                    timer,
-                    does: TimerDoes::Pause,
-                },
-                Block::ResumeTimer { timer: Some(timer) } => Action::Timer {
-                    timer,
-                    does: TimerDoes::Resume,
-                },
-                Block::AddTime {
-                    time,
-                    timer: Some(timer),
-                } => Action::Timer {
-                    timer,
-                    does: TimerDoes::Add(time),
-                },
+                Block::SetVariable { name, value } => {
+                    if variables.set(name, value) {
+                        Action::Changed(name.clone())
+                    } else {
+                        continue;
+                    }
+                }
+                Block::StartTimer { timer }
+                | Block::StopTimer { timer }
+                | Block::ResetTimer { timer }
+                | Block::AddTime { timer, .. } => {
+                    // A timer block with no timer chosen does nothing.
+                    let Some(timer) = variables.timer(timer) else {
+                        continue;
+                    };
+                    let does = match &block {
+                        Block::StartTimer { .. } => TimerDoes::Start,
+                        Block::StopTimer { .. } => TimerDoes::Stop,
+                        Block::AddTime { time, .. } => TimerDoes::Add(variables.plain(time)),
+                        _ => TimerDoes::Reset,
+                    };
+                    Action::Timer { timer, does }
+                }
                 Block::If { condition, body } => {
                     // An empty condition doesn't hold.
-                    if condition.as_ref().is_some_and(holds) && !body.is_empty() {
+                    let held = condition
+                        .as_ref()
+                        .is_some_and(|condition| holds(condition, variables));
+                    if held && !body.is_empty() {
                         self.frames.push(Frame {
-                            blocks: body,
+                            blocks: body.clone(),
                             next: 0,
                             again: 0,
                         });
@@ -120,14 +115,13 @@ impl Runner {
                     body,
                     else_body,
                 } => {
-                    let chosen = if condition.as_ref().is_some_and(holds) {
-                        body
-                    } else {
-                        else_body
-                    };
+                    let held = condition
+                        .as_ref()
+                        .is_some_and(|condition| holds(condition, variables));
+                    let chosen = if held { body } else { else_body };
                     if !chosen.is_empty() {
                         self.frames.push(Frame {
-                            blocks: chosen,
+                            blocks: chosen.clone(),
                             next: 0,
                             again: 0,
                         });
@@ -135,79 +129,110 @@ impl Runner {
                     continue;
                 }
                 Block::Repeat { times, body } => {
+                    let times = count(times).unwrap_or(0);
                     if times > 0 && !body.is_empty() {
                         self.frames.push(Frame {
-                            blocks: body,
+                            blocks: body.clone(),
                             next: 0,
                             again: times - 1,
                         });
                     }
                     continue;
                 }
-                Block::Forward { slides } => Action::Forward(slides),
-                Block::Back { slides } => Action::Back(slides),
-                Block::BlackDisplay { display } => Action::Black(Some(display)),
+                // A count from a blank variable does nothing.
+                Block::Forward { slides } => match count(slides) {
+                    Some(slides) => Action::Forward(slides),
+                    None => continue,
+                },
+                Block::Back { slides } => match count(slides) {
+                    Some(slides) => Action::Back(slides),
+                    None => continue,
+                },
+                Block::BlackDisplay { display } => Action::Black(Some(variables.display(display))),
                 Block::Black => Action::Black(None),
-                Block::ClearDisplay { display } => Action::Clear(Some(display)),
+                Block::ClearDisplay { display } => Action::Clear(Some(variables.display(display))),
                 Block::Clear => Action::Clear(None),
                 Block::EndMacro => Action::End,
                 Block::StartMacro { macro_id } => Action::StartMacro {
-                    macro_id,
+                    macro_id: *macro_id,
                     wait: false,
                 },
                 Block::StartMacroAndWait { macro_id } => Action::StartMacro {
-                    macro_id,
+                    macro_id: *macro_id,
                     wait: true,
                 },
                 Block::ShowPropOn { prop, display } => Action::ShowProp {
-                    prop,
-                    display: Some(display),
+                    prop: variables.prop(prop),
+                    display: Some(variables.display(display)),
                 },
                 Block::ShowProp { prop } => Action::ShowProp {
-                    prop,
+                    prop: variables.prop(prop),
                     display: None,
                 },
                 Block::HidePropFrom { prop, display } => Action::HideProp {
-                    prop,
-                    display: Some(display),
+                    prop: variables.prop(prop),
+                    display: Some(variables.display(display)),
                 },
                 Block::HideProp { prop } => Action::HideProp {
-                    prop,
+                    prop: variables.prop(prop),
                     display: None,
                 },
                 Block::HideAllProps => Action::HideAllProps,
-                Block::ForwardDecks { decks } => Action::Decks(i64::from(decks)),
-                Block::BackDecks { decks } => Action::Decks(-i64::from(decks)),
-                Block::SetScreen { display, screen } => Action::SetScreen { display, screen },
-                Block::SetClassText { class, text } => Action::ClassText { class, text },
+                Block::ForwardDecks { decks } => match count(decks) {
+                    Some(decks) => Action::Decks(i64::from(decks)),
+                    None => continue,
+                },
+                Block::BackDecks { decks } => match count(decks) {
+                    Some(decks) => Action::Decks(-i64::from(decks)),
+                    None => continue,
+                },
+                Block::SetScreen { display, screen } => Action::SetScreen {
+                    display: variables.display(display),
+                    screen: variables.screen(screen),
+                },
+                Block::SetClassText { class, text } => Action::ClassText {
+                    class: variables.plain(class),
+                    text: variables.text(text),
+                },
                 Block::HideClass { class } => Action::ClassHidden {
-                    class,
+                    class: variables.plain(class),
                     hidden: true,
                 },
                 Block::ShowClass { class } => Action::ClassHidden {
-                    class,
+                    class: variables.plain(class),
                     hidden: false,
                 },
-                Block::Wait { tenths } => {
-                    Action::Wait(Duration::from_millis(u64::from(tenths) * 100))
+                Block::Wait { tenths } => match variables.whole(tenths, 10.0, MOST_TENTHS) {
+                    Some(tenths) => Action::Wait(Duration::from_millis(u64::from(tenths) * 100)),
+                    None => continue,
+                },
+                Block::SetOutputVolume { percent: level }
+                | Block::SetMonitorVolume { percent: level }
+                | Block::SetSlideVolume { percent: level } => {
+                    let Some(level) = percent(level) else {
+                        continue;
+                    };
+                    let which = match &block {
+                        Block::SetOutputVolume { .. } => VolumeOf::Output,
+                        Block::SetMonitorVolume { .. } => VolumeOf::Monitor,
+                        _ => VolumeOf::Slide,
+                    };
+                    Action::Volume {
+                        which,
+                        percent: level,
+                    }
                 }
-                Block::SetOutputVolume { percent } => Action::Volume {
-                    which: VolumeOf::Output,
-                    percent,
-                },
-                Block::SetMonitorVolume { percent } => Action::Volume {
-                    which: VolumeOf::Monitor,
-                    percent,
-                },
-                Block::SetSlideVolume { percent } => Action::Volume {
-                    which: VolumeOf::Slide,
-                    percent,
-                },
             };
             return Some(action);
         }
     }
 }
+
+/// The most slides, decks or times a variable's number can be.
+const MOST_COUNT: u32 = 999;
+
+/// The longest wait a variable's number of seconds can make, in tenths.
+const MOST_TENTHS: u32 = 36_000;
 
 /// The stacks of `stacks` that run when a macro runs: those that start
 /// with "When this macro runs".
@@ -215,15 +240,27 @@ pub(crate) fn runnable(stacks: &[model::BlockStack]) -> Vec<Vec<Block>> {
     started_by(stacks, &Block::WhenMacroRuns)
 }
 
-/// The stacks of `stacks` that start when timer `timer` ends: those that
-/// start with "When timer `timer` ends" (ADR-0014).
-pub(crate) fn runnable_when_ended(stacks: &[model::BlockStack], timer: &str) -> Vec<Vec<Block>> {
-    started_by(
-        stacks,
-        &Block::WhenTimerEnds {
-            timer: Some(timer.to_string()),
-        },
-    )
+/// The stacks of `stacks` that start when the library's timer `timer`
+/// ends: those that start with "When timer `timer` ends" (ADR-0014).
+pub(crate) fn runnable_when_ended(stacks: &[model::BlockStack], timer: i64) -> Vec<Vec<Block>> {
+    started_by(stacks, &Block::WhenTimerEnds { timer: Some(timer) })
+}
+
+/// The stacks of `stacks` that start when variable `name` changes in a
+/// run (ADR-0014): their places among the stacks, and their blocks.
+pub(crate) fn runnable_when_changed(
+    stacks: &[model::BlockStack],
+    name: &str,
+) -> Vec<(usize, Vec<Block>)> {
+    stacks
+        .iter()
+        .enumerate()
+        .filter(|(_, stack)| {
+            matches!(stack.blocks.first(),
+                Some(Block::WhenVariableChanges { variable: Some(watched) }) if watched == name)
+        })
+        .map(|(place, stack)| (place, stack.blocks.clone()))
+        .collect()
 }
 
 fn started_by(stacks: &[model::BlockStack], hat: &Block) -> Vec<Vec<Block>> {

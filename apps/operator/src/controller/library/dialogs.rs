@@ -115,7 +115,7 @@ impl Controller {
         }
         self.refresh_library();
         // Pictures only deleted decks used go (ADR-0009).
-        self.clean_up_images();
+        self.clean_up_sounds();
     }
 
     /// The rename dialog's Save (true) or Cancel (false).

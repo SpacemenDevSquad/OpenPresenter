@@ -1,10 +1,10 @@
 //! What is in a show.
 
 use crate::color::Color;
-use crate::defaults::{DEFAULT_FADE_MS, MAX_FADE_MS};
 use crate::frame::SlideSize;
 use crate::library::DeckInfo;
 use crate::slides::slide::Slide;
+use crate::transitions::Transition;
 use serde::{Deserialize, Serialize};
 
 /// One entry of a presentation (playlist): a deck, or a divider.
@@ -19,9 +19,8 @@ pub struct Item {
     /// The size the deck's slides are designed at (ADR-0005). Each deck
     /// has its own; a screen of another shape shows black bars.
     pub slide_size: SlideSize,
-    /// How long the fade into one of this deck's slides takes, in
-    /// milliseconds; `None` for [`DEFAULT_FADE_MS`].
-    pub fade_ms: Option<u32>,
+    /// The transition into each of this deck's slides (ADR-0005).
+    pub transition: Transition,
     /// The song's author, copyright and CCLI number (empty for most decks
     /// that aren't songs).
     pub info: DeckInfo,
@@ -42,15 +41,15 @@ pub enum ItemKind {
 }
 
 impl Item {
-    /// A deck with these slides, made for slides of `slide_size`, with the
-    /// default fade.
+    /// A deck with these slides, made for slides of `slide_size`, with no
+    /// transition.
     pub fn deck(title: impl Into<String>, slide_size: SlideSize, slides: Vec<Slide>) -> Self {
         Self {
             title: title.into(),
             slides,
             kind: ItemKind::Deck,
             slide_size,
-            fade_ms: None,
+            transition: Transition::default(),
             info: DeckInfo::default(),
         }
     }
@@ -62,14 +61,9 @@ impl Item {
             slides: Vec::new(),
             kind: ItemKind::Divider { color },
             slide_size: SlideSize::default(),
-            fade_ms: None,
+            transition: Transition::default(),
             info: DeckInfo::default(),
         }
-    }
-
-    /// The fade into this deck's slides, in milliseconds.
-    pub fn fade(&self) -> u32 {
-        self.fade_ms.unwrap_or(DEFAULT_FADE_MS).min(MAX_FADE_MS)
     }
 
     /// True for a divider.

@@ -116,6 +116,11 @@ fn serve(debug: bool, launched: Instant) -> anyhow::Result<()> {
     };
     // The one output engine running: a crash from here on is this one's.
     logging.mark_running();
+    // Fonts that came inside files (ADR-0002); read only when a slide
+    // needs a font that isn't bundled.
+    if let Ok(folder) = database::fonts_folder() {
+        slide_render::set_added_fonts_folder(folder);
+    }
 
     let mut builder = EventLoop::<app::UserEvent>::with_user_event();
     #[cfg(target_os = "macos")]

@@ -4,6 +4,7 @@
 //! trimmed.
 
 use std::path::{Path, PathBuf};
+use std::sync::RwLock;
 
 /// The font used when none is chosen, and in place of a missing one.
 pub const DEFAULT_FAMILY: &str = "Noto Sans";
@@ -107,6 +108,28 @@ pub(crate) fn load_bundled(database: &mut cosmic_text::fontdb::Database) -> bool
         }
     }
     true
+}
+
+/// The library's fonts folder (ADR-0002): fonts that came inside files.
+/// Set once at startup by each program.
+static ADDED_FONTS_FOLDER: RwLock<Option<PathBuf>> = RwLock::new(None);
+
+/// Tells every renderer where the library's fonts folder is: the fonts
+/// that came inside playlists, decks and libraries, drawn like the
+/// computer's own. Call it once at startup; nothing is read until a slide
+/// needs a font that isn't bundled.
+pub fn set_added_fonts_folder(folder: PathBuf) {
+    *ADDED_FONTS_FOLDER
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(folder);
+}
+
+/// The library's fonts folder, if one was set.
+pub fn added_fonts_folder() -> Option<PathBuf> {
+    ADDED_FONTS_FOLDER
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
 }
 
 /// True if `family` is one of the bundled families (ignoring capitals).

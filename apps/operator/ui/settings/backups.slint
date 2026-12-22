@@ -25,12 +25,10 @@ export global BackupSettings {
     callback restore();
 }
 
-// One of the section's buttons: all the same width, narrower together in a
-// small window.
+// One of the section's buttons: all the same width. In a small window they
+// wrap onto more rows rather than squeeze their words.
 component BackupButton inherits ThemeButton {
-    min-width: 80px;
-    preferred-width: 180px;
-    max-width: 180px;
+    width: 180px;
 }
 
 // The part of the Library section.
@@ -85,9 +83,8 @@ export component BackupOptions inherits VerticalLayout {
         color: BackupSettings.failed ? Theme.live : Theme.muted-text;
         wrap: word-wrap;
     }
-    HorizontalLayout {
+    FlexboxLayout {
         spacing: 10px;
-        alignment: start;
         BackupButton {
             text: "Back Up Now";
             enabled: !BackupSettings.running;

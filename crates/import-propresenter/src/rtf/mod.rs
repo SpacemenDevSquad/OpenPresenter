@@ -14,12 +14,6 @@ pub(crate) mod reader;
 use crate::rtf::document::Document;
 use crate::rtf::reader::{Format, Reader};
 
-/// Just the text of an RTF document (see [`Document::text`]).
-#[cfg(test)]
-pub fn to_text(rtf: &[u8]) -> String {
-    parse(rtf).text
-}
-
 /// Reads an RTF document.
 pub fn parse(rtf: &[u8]) -> Document {
     let source = String::from_utf8_lossy(rtf);

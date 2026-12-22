@@ -32,31 +32,24 @@ pub struct VideoBox {
     /// The element's class name, for macros (ADR-0010). Empty for none.
     pub class: String,
     /// How much of each side is cut off (ADR-0006); none to start.
-    #[serde(default)]
     pub crop: Crop,
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
-    #[serde(default)]
     pub hidden: bool,
     /// How bright it plays, in percent (ADR-0011): 50 is as recorded, 0
     /// black, 100 twice as bright (for dim projectors).
-    #[serde(default = "VideoBox::natural_brightness")]
     pub brightness: u32,
     /// Where it starts playing, in milliseconds from the video's beginning
     /// (ADR-0011). 0 plays from the beginning.
-    #[serde(default)]
     pub start_ms: u64,
     /// Where it stops (or loops back to `start_ms`), in milliseconds from
     /// the video's beginning (ADR-0011). `None` plays to the end.
-    #[serde(default)]
     pub end_ms: Option<u64>,
     /// Parts left out while it plays (ADR-0011), in order, not
     /// overlapping.
-    #[serde(default)]
     pub skips: Vec<VideoSkip>,
     /// How loud its sound plays, in percent (ADR-0011): 50 is as recorded,
     /// 0 silent, 100 twice as loud.
-    #[serde(default = "VideoBox::natural_volume")]
     pub volume: u32,
 }
 
@@ -126,16 +119,8 @@ impl VideoBox {
     /// The brightness a video plays at as recorded: 50%.
     pub const NATURAL_BRIGHTNESS: u32 = 50;
 
-    fn natural_brightness() -> u32 {
-        Self::NATURAL_BRIGHTNESS
-    }
-
     /// The volume a video plays at as recorded: 50%.
     pub const NATURAL_VOLUME: u32 = 50;
-
-    pub(crate) fn natural_volume() -> u32 {
-        Self::NATURAL_VOLUME
-    }
 
     /// How much its sound is multiplied by: 1.0 at 50%, 0.0 at 0%, 2.0 at
     /// 100%.

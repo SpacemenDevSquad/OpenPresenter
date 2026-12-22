@@ -164,6 +164,11 @@ fn styled_slide(size: SlideSize) -> Slide {
         color: Color::rgb(0x2E, 0xA0, 0x43),
     });
     slide.disabled = true;
+    slide.transition = Some(model::Transition {
+        kind: model::TransitionKind::Block,
+        duration_ms: 900,
+        direction: model::Direction::Down,
+    });
     slide
 }
 
@@ -171,7 +176,11 @@ fn styled_slide(size: SlideSize) -> Slide {
 pub(crate) fn sample() -> Presentation {
     let size = SlideSize::STANDARD;
     let mut welcome = Item::deck("Welcome", size, vec![styled_slide(size)]);
-    welcome.fade_ms = Some(1500);
+    welcome.transition = model::Transition {
+        kind: model::TransitionKind::Fade,
+        duration_ms: 1500,
+        direction: model::Direction::Left,
+    };
     let mut amazing_grace = item_from_text("amazing-grace", AMAZING_GRACE, SlideSize::WIDESCREEN);
     amazing_grace.info = model::DeckInfo {
         author: "John Newton".into(),
@@ -200,6 +209,30 @@ pub(crate) fn sample_image() -> StoredImage {
     }
 }
 
+/// What the fixtures carry: the sample picture, and a font.
+pub(crate) fn fixture_attachments() -> crate::Attachments {
+    crate::Attachments {
+        fonts: vec![sample_font()],
+        ..with_images(vec![sample_image()])
+    }
+}
+
+/// A font file to carry; its bytes aren't read as a font here.
+pub(crate) fn sample_font() -> crate::PackedFont {
+    crate::PackedFont {
+        name: "Made Up Sans.ttf".into(),
+        bytes: b"stands in for a font file".to_vec(),
+    }
+}
+
+/// Attachments with these pictures only.
+pub(crate) fn with_images(images: Vec<StoredImage>) -> crate::Attachments {
+    crate::Attachments {
+        images,
+        ..crate::Attachments::default()
+    }
+}
+
 /// The library stored in `tests/fixtures/library-v1.oplib`.
 pub(crate) fn sample_library() -> Library {
     Library {
@@ -210,7 +243,7 @@ pub(crate) fn sample_library() -> Library {
                 category: Some("Hymns".into()),
                 slide_size: SlideSize::WIDESCREEN,
                 slides: model::slides_from_text(AMAZING_GRACE, SlideSize::WIDESCREEN),
-                fade_ms: None,
+                transition: model::Transition::default(),
                 info: model::DeckInfo {
                     author: "John Newton".into(),
                     copyright: String::new(),
@@ -222,7 +255,11 @@ pub(crate) fn sample_library() -> Library {
                 category: None,
                 slide_size: SlideSize::WIDE,
                 slides: vec![styled_slide(SlideSize::WIDE)],
-                fade_ms: Some(0),
+                transition: model::Transition {
+                    kind: model::TransitionKind::Push,
+                    duration_ms: 700,
+                    direction: model::Direction::Right,
+                },
                 info: model::DeckInfo::default(),
             },
         ],

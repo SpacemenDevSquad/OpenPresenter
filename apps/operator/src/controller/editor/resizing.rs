@@ -92,7 +92,8 @@ impl Controller {
         self.show_guides(&guides);
         if let Some(element) = self.editor_element_mut(index) {
             // The Size lock works like a held Shift for pictures and shapes
-            // (text boxes have no Size section, so no lock).
+            // (not text boxes, which are dragged to fit their words; the
+            // lock still applies to sizes typed for them).
             let keep_aspect = keep_aspect || (locked && !matches!(element, Element::Text(_)));
             let frame = element.frame_mut();
             let (x, y, width, height) = match start.filter(|_| keep_aspect) {
@@ -122,7 +123,7 @@ impl Controller {
         }
     }
 
-    /// A picture's or rectangle's width (`side` 0) or height (1) was typed
+    /// An element's width (`side` 0) or height (1) was typed
     /// (applied on Enter or when the field is left). Anything that isn't a
     /// size puts the field back.
     pub fn editor_set_element_size_text(&mut self, side: i32, text: &str) {
@@ -137,8 +138,8 @@ impl Controller {
         self.set_element_size(side, |current| (current + step).max(1));
     }
 
-    /// Sets the width (`side` 0) or height (1) of every selected picture,
-    /// rectangle and circle to `size(current)`. With the lock on, the
+    /// Sets the width (`side` 0) or height (1) of every selected element
+    /// but lines to `size(current)`. With the lock on, the
     /// other side follows, so each keeps its shape. The top-left corner
     /// stays put.
     fn set_element_size(&mut self, side: i32, size: impl Fn(i32) -> i32) {
@@ -154,7 +155,7 @@ impl Controller {
             let Some(element) = slide.elements.get_mut(index) else {
                 continue;
             };
-            if matches!(element, Element::Text(_) | Element::Line(_)) {
+            if matches!(element, Element::Line(_)) {
                 continue;
             }
             let frame = element.frame_mut();
@@ -186,9 +187,9 @@ impl Controller {
     }
 
     /// Shows the Size section and its Width and Height for the selection:
-    /// only for pictures and shapes (text boxes size themselves on the
-    /// slide, and lines have points). Also called on every step of a resize, so the fields follow
-    /// the mouse; it only reads the selected frames.
+    /// every element but lines, which have points. Also called on every
+    /// step of a resize, so the fields follow the mouse; it only reads the
+    /// selected frames.
     pub(crate) fn show_size_fields(&self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
@@ -198,7 +199,7 @@ impl Controller {
         let shapes: Vec<model::Frame> = selected
             .iter()
             .filter_map(|(_, element)| match element {
-                Element::Text(_) | Element::Line(_) => None,
+                Element::Line(_) => None,
                 _ => Some(*element.frame()),
             })
             .collect();

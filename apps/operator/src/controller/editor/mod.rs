@@ -13,6 +13,7 @@
 
 pub(crate) mod adding;
 pub(crate) mod colors;
+pub(crate) mod config;
 mod crop;
 pub(crate) mod deck_settings;
 mod dragging;
@@ -25,6 +26,7 @@ pub(crate) mod layers;
 pub(crate) mod line_points;
 pub(crate) mod lines;
 mod live;
+pub(crate) mod live_text;
 pub(crate) mod media;
 pub(crate) mod moving;
 pub(crate) mod opening;
@@ -32,6 +34,7 @@ pub(crate) mod outline;
 pub(crate) mod resizing;
 pub(crate) mod rotating;
 pub(crate) mod selection;
+mod slide_transition;
 mod snapping;
 pub(crate) mod state;
 pub(crate) mod stored_media;

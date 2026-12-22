@@ -175,3 +175,25 @@ fn slide_text_joins_boxes() {
         .push(Element::Text(TextBox::filling(size, "Two")));
     assert_eq!(slide.text(), "One\nTwo");
 }
+
+#[test]
+fn a_slide_uses_its_own_transition_over_its_decks() {
+    use crate::transitions::{Direction, Transition, TransitionKind};
+    let deck = Transition {
+        kind: TransitionKind::Fade,
+        duration_ms: 500,
+        direction: Direction::Left,
+    };
+    let mut slide = Slide::blank(SlideSize::default());
+    assert_eq!(slide.transition_into(deck), deck);
+    let own = Transition {
+        kind: TransitionKind::Push,
+        duration_ms: 800,
+        direction: Direction::Up,
+    };
+    slide.transition = Some(own);
+    assert_eq!(slide.transition_into(deck), own);
+    // Its own None is a cut, even in a deck that fades.
+    slide.transition = Some(Transition::default());
+    assert_eq!(slide.transition_into(deck).kind, TransitionKind::None);
+}

@@ -26,7 +26,6 @@ pub struct DisplayInfo {
     /// How this computer's display capture finds it (ADR-0013), for the
     /// editor's preview of a display capture; `None` if it isn't
     /// connected (or can't be captured).
-    #[serde(default)]
     pub capture: Option<CaptureSpot>,
 }
 

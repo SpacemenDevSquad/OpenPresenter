@@ -1,8 +1,10 @@
-//! Fading from one image to the next.
+//! Going from one image to the next: a fade, or a deck's transition
+//! (ADR-0005).
 
+use crate::app::content::image::Content;
 use std::time::{Duration, Instant};
 
-/// A running crossfade, shared by every output.
+/// A running transition on one output.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Transition {
     pub(crate) started: Instant,
@@ -10,17 +12,50 @@ pub(crate) struct Transition {
 }
 
 impl Transition {
-    /// Progress from 0.0 (old image) to 1.0 (new image) of this fade if it
-    /// lasts `duration`: the deck's [`Transition::duration`], or a
-    /// screen's own fade time (ADR-0010), so a display with its own starts
-    /// with the others and finishes at its own pace.
-    pub(crate) fn amount_over(&self, now: Instant, duration: Duration) -> f32 {
-        if duration.is_zero() {
+    /// Progress from 0.0 (old image) to 1.0 (new image) of this transition.
+    pub(crate) fn amount(&self, now: Instant) -> f32 {
+        if self.duration.is_zero() {
             return 1.0;
         }
-        (now.saturating_duration_since(self.started).as_secs_f32() / duration.as_secs_f32())
+        (now.saturating_duration_since(self.started).as_secs_f32() / self.duration.as_secs_f32())
             .min(1.0)
     }
+}
+
+/// The shader's numbers for `transition` (see `OutputSurface::set_style`):
+/// its kind and direction. `None` for no transition (a cut).
+pub(crate) fn shader_style(transition: &model::Transition) -> Option<(u8, u8)> {
+    use model::{Direction, TransitionKind};
+    let kind = match transition.kind {
+        TransitionKind::None => return None,
+        TransitionKind::Fade => 0,
+        TransitionKind::Card => 1,
+        TransitionKind::Wipe => 2,
+        TransitionKind::Block => 3,
+        TransitionKind::Push => 4,
+        TransitionKind::Confetti => 5,
+    };
+    let direction = match transition.direction {
+        Direction::Left => 0,
+        Direction::Right => 1,
+        Direction::Up => 2,
+        Direction::Down => 3,
+    };
+    Some((kind, direction))
+}
+
+/// Whether going from `showing` to `wanted` keeps the same slide on
+/// screen: an edit of the live slide, which cuts instead of playing a
+/// transition. Versions from `loaded_version` on are edits of the same
+/// presentation.
+pub(crate) fn same_slide(showing: Option<Content>, wanted: Content, loaded_version: u64) -> bool {
+    matches!(
+        (showing, wanted),
+        (
+            Some(Content::Slide { presentation_version, index: shown }),
+            Content::Slide { index, .. },
+        ) if shown == index && presentation_version >= loaded_version
+    )
 }
 
 #[cfg(test)]

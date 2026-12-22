@@ -1,12 +1,14 @@
 //! The slide editor on the Edit and Overlays tabs.
 
 use super::place;
+use crate::controller::settings::transitions::TransitionChange;
 use crate::controller::with_controller;
 use crate::controller::{ColorTarget, Reorder, SlideAction};
 use crate::ui::{self, AppWindow};
 use slint::ComponentHandle;
 
 pub(super) fn connect(ui: &AppWindow) {
+    connect_config(ui);
     let editor = ui.global::<ui::Editor>();
     editor.on_opened(|overlays| with_controller(|c| c.editor_opened(overlays)));
     editor.on_set_overlay_section(|section| {
@@ -25,14 +27,18 @@ pub(super) fn connect(ui: &AppWindow) {
     editor.on_step_autosize_limit(|side, step| {
         with_controller(|c| c.editor_step_autosize_limit(side, step))
     });
-    editor.on_set_import_box(|on| with_controller(|c| c.editor_set_import_box(on)));
-    editor.on_set_import_lines_text(|text| {
-        with_controller(|c| c.editor_set_import_lines_text(&text))
+    editor.on_set_prop_transition(|index| {
+        with_controller(|c| c.change_prop_transition(TransitionChange::Kind(index)))
     });
-    editor.on_step_import_lines(|step| with_controller(|c| c.editor_step_import_lines(step)));
-    editor.on_set_design_fade_override(|on| with_controller(|c| c.set_design_fade_override(on)));
-    editor.on_set_design_fade_text(|text| with_controller(|c| c.set_design_fade_text(&text)));
-    editor.on_step_design_fade(|step| with_controller(|c| c.step_design_fade(step)));
+    editor.on_set_prop_transition_time(|text| {
+        with_controller(|c| c.change_prop_transition(TransitionChange::Time(text.into())))
+    });
+    editor.on_step_prop_transition_time(|step| {
+        with_controller(|c| c.change_prop_transition(TransitionChange::Step(step)))
+    });
+    editor.on_set_prop_direction(|index| {
+        with_controller(|c| c.change_prop_transition(TransitionChange::Direction(index)))
+    });
     editor.on_set_video_brightness(|brightness| {
         with_controller(|c| c.editor_set_video_brightness(brightness))
     });
@@ -62,11 +68,15 @@ pub(super) fn connect(ui: &AppWindow) {
     editor.on_set_live_volume(|volume| with_controller(|c| c.editor_set_live_volume(volume)));
     editor.on_set_live_pointer(|shown| with_controller(|c| c.editor_set_live_pointer(shown)));
     editor.on_set_design_hide_slide(|on| with_controller(|c| c.set_design_hide_slide(on)));
+    editor.on_set_design_hide_by_class(|on| with_controller(|c| c.set_design_hide_by_class(on)));
+    editor
+        .on_add_design_hidden_class(|class| with_controller(|c| c.add_design_hidden_class(&class)));
+    editor.on_remove_design_hidden_class(|row| {
+        with_controller(|c| c.remove_design_hidden_class(place(row)))
+    });
     editor.on_set_design_hidden_kind(|row, on| {
         with_controller(|c| c.set_design_hidden_kind(place(row), on))
     });
-    editor.on_set_text_source(|choice| with_controller(|c| c.editor_set_text_source(choice)));
-    editor.on_set_element_class(|class| with_controller(|c| c.editor_set_element_class(&class)));
     editor.on_set_design_size(|preset| with_controller(|c| c.set_design_size(place(preset))));
     editor.on_select_slide(|slide| with_controller(|c| c.editor_select_slide(place(slide))));
     editor.on_cut(|| with_controller(|c| c.editor_cut()));
@@ -98,8 +108,32 @@ pub(super) fn connect(ui: &AppWindow) {
     editor.on_set_slide_label(|text| with_controller(|c| c.editor_set_label_name(&text)));
     editor.on_set_slide_label_color(|color| with_controller(|c| c.editor_set_label_color(color)));
     editor.on_set_slide_label_hex(|hex| with_controller(|c| c.editor_set_label_hex(&hex)));
-    editor.on_set_deck_fade(|text| with_controller(|c| c.editor_set_deck_fade(&text)));
-    editor.on_step_deck_fade(|step| with_controller(|c| c.editor_step_deck_fade(step)));
+    editor.on_set_deck_transition(|index| {
+        with_controller(|c| c.editor_change_transition(TransitionChange::Kind(index)))
+    });
+    editor.on_set_deck_transition_time(|text| {
+        with_controller(|c| c.editor_change_transition(TransitionChange::Time(text.into())))
+    });
+    editor.on_step_deck_transition_time(|step| {
+        with_controller(|c| c.editor_change_transition(TransitionChange::Step(step)))
+    });
+    editor.on_set_deck_direction(|index| {
+        with_controller(|c| c.editor_change_transition(TransitionChange::Direction(index)))
+    });
+    editor.on_set_slide_transition_on(|on| with_controller(|c| c.editor_override_transition(on)));
+    editor.on_set_slide_transition(|index| {
+        with_controller(|c| c.editor_change_slide_transition(TransitionChange::Kind(index)))
+    });
+    editor.on_set_slide_transition_time(|text| {
+        with_controller(|c| c.editor_change_slide_transition(TransitionChange::Time(text.into())))
+    });
+    editor.on_step_slide_transition_time(|step| {
+        with_controller(|c| c.editor_change_slide_transition(TransitionChange::Step(step)))
+    });
+    editor.on_set_slide_direction(|index| {
+        with_controller(|c| c.editor_change_slide_transition(TransitionChange::Direction(index)))
+    });
+    editor.on_rename_deck(|title| with_controller(|c| c.editor_rename_deck(&title)));
     editor
         .on_set_deck_info(|field, text| with_controller(|c| c.editor_set_deck_info(field, &text)));
     editor.on_move_element(|element, x, y, free| {
@@ -187,4 +221,22 @@ pub(super) fn connect(ui: &AppWindow) {
     });
     editor.on_step_corner_radius(|step| with_controller(|c| c.editor_step_corner_radius(step)));
     editor.on_set_slide_size(|preset| with_controller(|c| c.editor_set_slide_size(place(preset))));
+}
+
+/// The Config section (ADR-0010).
+fn connect_config(ui: &AppWindow) {
+    let config = ui.global::<ui::ElementConfig>();
+    config.on_set_class(|class| with_controller(|c| c.editor_set_element_class(&class)));
+    config.on_set_source(|choice| with_controller(|c| c.editor_set_text_source(choice)));
+    config.on_set_timer(|index| with_controller(|c| c.editor_set_source_timer(index)));
+    config.on_set_overtime_on(|on| with_controller(|c| c.editor_set_overtime_on(on)));
+    config.on_set_zone(|index| with_controller(|c| c.editor_set_time_zone(index)));
+    config.on_search_zones(|query| with_controller(|c| c.editor_search_zones(&query)));
+    config.on_set_hours(|index| with_controller(|c| c.editor_set_clock_hours(index)));
+    config.on_set_seconds(|on| with_controller(|c| c.editor_set_clock_seconds(on)));
+    config.on_set_import_box(|on| with_controller(|c| c.editor_set_import_box(on)));
+    config.on_set_import_lines_text(|text| {
+        with_controller(|c| c.editor_set_import_lines_text(&text))
+    });
+    config.on_step_import_lines(|step| with_controller(|c| c.editor_step_import_lines(step)));
 }

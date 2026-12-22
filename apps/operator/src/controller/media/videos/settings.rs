@@ -1,6 +1,7 @@
 //! Settings → Video.
 
 use crate::controller::Controller;
+use crate::controller::media::folders::{ask_to_purge, format_size, open_folder};
 use crate::ui;
 use protocol::Command;
 use slint::ComponentHandle;
@@ -102,7 +103,7 @@ impl Controller {
                 .unwrap_or(0);
             video_settings.set_max_index(index as i32);
             let bytes = database::media_folder()
-                .map(|folder| folder_size(&folder))
+                .map(|folder| video_folder_size(&folder))
                 .unwrap_or(0);
             video_settings.set_folder_size(format_size(bytes).into());
         }
@@ -111,22 +112,14 @@ impl Controller {
     /// Settings → Video → Open Video Folder: shows it in Finder (or the
     /// file manager).
     pub fn open_video_folder(&mut self) {
-        let opened = database::media_folder()
-            .map_err(|error| error.to_string())
-            .and_then(|folder| {
-                std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
-                crate::controller::files::powerpoint::open_link(&folder.to_string_lossy())
-                    .map_err(|error| error.to_string())
-            });
-        if let Err(error) = opened {
-            crate::controller::window::show_error("Couldn't open the video folder", &error);
-        }
+        open_folder(database::media_folder(), "video");
     }
 
     /// Settings → Video → Purge Videos… (ADR-0011): after asking, deletes
-    /// every video. Videos aren't removed automatically, since a saved
-    /// playlist may still need one; slides that used a purged video show a
-    /// placeholder until it is added again.
+    /// the videos no library deck, prop, theme or screen uses and the
+    /// operator doesn't have open. Videos aren't removed automatically,
+    /// since a saved playlist may still need one; slides that used a
+    /// purged video show a placeholder until it is added again.
     pub fn purge_videos(&mut self) {
         if self.conversions.current.is_some() || !self.conversions.queue.is_empty() {
             crate::controller::window::show_error(
@@ -135,50 +128,43 @@ impl Controller {
             );
             return;
         }
-        let answer = rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Warning)
-            .set_title("Purge all videos?")
-            .set_description(
-                "Every video in OpenPresenter's video folder is deleted. Slides, decks and saved \
-                 playlists that use one show a placeholder until it is added again.",
-            )
-            .set_buttons(rfd::MessageButtons::OkCancelCustom(
-                "Purge".into(),
-                "Cancel".into(),
-            ))
-            .show();
-        if !matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == "Purge") {
+        if !ask_to_purge(
+            "Purge unused videos?",
+            "Videos that no library deck and not the open playlist use are deleted. Saved \
+             playlists that use one show a placeholder until it is added again.",
+        ) {
             return;
         }
-        let removed = match self.database().map(database::Database::clear_media) {
-            Some(Ok(removed)) => removed,
-            Some(Err(error)) => {
+        let old_copies = std::mem::take(&mut self.conversions.old_copies);
+        let Some(database) = self.database() else {
+            return;
+        };
+        let in_use = self.with_slides_in_use(|slides| model::media_used(slides.iter().copied()));
+        let removed = match database.purge_videos(&in_use) {
+            Ok(removed) => removed,
+            Err(error) => {
                 crate::controller::window::show_error(
                     "Couldn't purge the videos",
                     &error.to_string(),
                 );
                 return;
             }
-            None => return,
         };
         if let Ok(folder) = database::media_folder() {
-            // Everything in the folder: recorded videos, waiting copies and
-            // leftovers alike.
-            if let Ok(entries) = std::fs::read_dir(&folder) {
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    let _ = if path.is_dir() {
-                        std::fs::remove_dir_all(&path)
-                    } else {
-                        std::fs::remove_file(&path)
-                    };
-                }
+            for video in &removed {
+                let _ = std::fs::remove_file(folder.join(&video.file));
             }
+            // Copies of converted videos kept for the screen, and leftovers.
+            for (_, file) in old_copies {
+                media::remove_waiting_copy(&folder, &file);
+            }
+            media::tidy_media_folder(&folder, |id| {
+                database.media(id).ok().flatten().map(|media| media.file)
+            });
         }
-        self.conversions.old_copies.clear();
-        tracing::info!(videos = removed.len(), "purged the video folder");
-        for (id, _) in removed {
-            self.link.send(Command::MediaChanged { media: id });
+        tracing::info!(videos = removed.len(), "purged unused videos");
+        for video in removed {
+            self.link.send(Command::MediaChanged { media: video.id });
         }
         self.show_video_settings();
     }
@@ -213,36 +199,21 @@ impl Controller {
     }
 }
 
-/// How many bytes the files in `folder` (and its folders) take.
-fn folder_size(folder: &std::path::Path) -> u64 {
+/// How many bytes the videos and sounds take: the media folder's own
+/// files and its `converting` folder, without the pictures' and fonts'
+/// folders.
+fn video_folder_size(folder: &std::path::Path) -> u64 {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return 0;
     };
     entries
         .flatten()
         .map(|entry| match entry.metadata() {
-            Ok(metadata) if metadata.is_dir() => folder_size(&entry.path()),
-            Ok(metadata) => metadata.len(),
-            Err(_) => 0,
+            Ok(metadata) if metadata.is_file() => metadata.len(),
+            Ok(_) if entry.file_name() == media::CONVERTING_FOLDER => {
+                crate::controller::media::folders::folder_size(&entry.path())
+            }
+            _ => 0,
         })
         .sum()
-}
-
-/// A size for people: "0 bytes", "820 KB", "1.4 GB".
-pub(crate) fn format_size(bytes: u64) -> String {
-    const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
-    if bytes < 1000 {
-        return format!("{bytes} bytes");
-    }
-    let mut size = bytes as f64 / 1000.0;
-    let mut unit = 0;
-    while size >= 1000.0 && unit < UNITS.len() - 1 {
-        size /= 1000.0;
-        unit += 1;
-    }
-    if size < 10.0 {
-        format!("{size:.1} {}", UNITS[unit])
-    } else {
-        format!("{size:.0} {}", UNITS[unit])
-    }
 }

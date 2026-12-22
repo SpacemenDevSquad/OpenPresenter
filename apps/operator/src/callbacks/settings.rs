@@ -1,6 +1,7 @@
 //! The sections of Settings → Configuration, and the remembered sizes.
 
 use super::place;
+use crate::controller::settings::transitions::TransitionChange;
 use crate::controller::with_controller;
 use crate::ui::{self, AppWindow};
 use slint::ComponentHandle;
@@ -11,8 +12,28 @@ pub(super) fn connect(ui: &AppWindow) {
     deck_settings
         .on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));
     deck_settings.on_set_size(|preset| with_controller(|c| c.set_default_deck_size(place(preset))));
-    deck_settings.on_set_fade(|text| with_controller(|c| c.set_default_deck_fade(&text)));
+    deck_settings.on_set_transition(|index| {
+        with_controller(|c| c.set_default_deck_transition(TransitionChange::Kind(index)))
+    });
+    deck_settings.on_set_time(|text| {
+        with_controller(|c| c.set_default_deck_transition(TransitionChange::Time(text.into())))
+    });
+    deck_settings.on_step_time(|step| {
+        with_controller(|c| c.set_default_deck_transition(TransitionChange::Step(step)))
+    });
+    deck_settings.on_set_direction(|index| {
+        with_controller(|c| c.set_default_deck_transition(TransitionChange::Direction(index)))
+    });
     deck_settings.on_set_title_slide(|on| with_controller(|c| c.set_default_title_slide(on)));
+
+    let image_settings = ui.global::<ui::ImageSettings>();
+    image_settings.on_shown(|| with_controller(|c| c.show_image_settings()));
+    image_settings.on_open_folder(|| with_controller(|c| c.open_image_folder()));
+    image_settings.on_purge(|| with_controller(|c| c.purge_images()));
+    let font_settings = ui.global::<ui::FontSettings>();
+    font_settings.on_shown(|| with_controller(|c| c.show_font_settings()));
+    font_settings.on_open_folder(|| with_controller(|c| c.open_font_folder()));
+    font_settings.on_purge(|| with_controller(|c| c.purge_fonts()));
 
     let video_settings = ui.global::<ui::VideoSettings>();
     video_settings.on_open_folder(|| with_controller(|c| c.open_video_folder()));

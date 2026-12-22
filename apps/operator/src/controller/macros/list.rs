@@ -209,7 +209,6 @@ impl Controller {
             return;
         };
         list.remove(index);
-        self.forget_timers(id);
         // Its hotkey is free again.
         self.register_hotkeys();
         let list = &mut self.macros.list;
@@ -224,7 +223,7 @@ impl Controller {
     }
 
     /// `wanted`, or `wanted [1]` (and so on) if a macro has that name.
-    fn free_macro_name(&self, wanted: &str) -> String {
+    pub(crate) fn free_macro_name(&self, wanted: &str) -> String {
         let taken = |name: &str| self.macros.list.iter().any(|entry| entry.name == name);
         if taken(wanted) {
             model::duplicate_title(wanted, taken)
@@ -234,7 +233,7 @@ impl Controller {
     }
 
     /// Stores `added` at the end of the list and opens it.
-    fn add_macro(&mut self, added: Macro) {
+    pub(crate) fn add_macro(&mut self, added: Macro) {
         let Some(database) = self.database() else {
             return;
         };

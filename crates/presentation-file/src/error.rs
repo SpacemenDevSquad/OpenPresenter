@@ -26,21 +26,15 @@ pub enum FileError {
     /// The file doesn't start like an `.opd` file.
     #[error("this is not an OpenPresenter deck (.opd) file")]
     NotADeck,
+    /// The file doesn't start like an `.opm` file.
+    #[error("this is not an OpenPresenter macro (.opm) file")]
+    NotAMacro,
     /// The file was saved by a newer OpenPresenter.
     #[error(
         "this file was saved by a newer OpenPresenter (file format {found}); \
          this version reads format {FORMAT_VERSION}. Please update OpenPresenter"
     )]
     NewerVersion {
-        /// The file's format version.
-        found: u16,
-    },
-    /// The file was saved by a pre-release whose files aren't read.
-    #[error(
-        "this file was saved by an older pre-release of OpenPresenter \
-         (file format {found}), which this version can't open"
-    )]
-    OlderVersion {
         /// The file's format version.
         found: u16,
     },

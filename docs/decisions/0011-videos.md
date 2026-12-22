@@ -8,7 +8,7 @@
 
 - **H.264 with AAC in MP4**, up to 4K: every computer of the last decade decodes it in hardware. Files already in H.264 are only rewritten, without metadata. Others are converted with **the computer's own encoder** (VideoToolbox, Media Foundation, VA-API…). x264 is never used, since it doesn't ship. Settings can set a smaller maximum, or turn conversion off.
 - Videos live in a **`media` folder** beside the database, named by the fingerprint of the file they were **added** from. That name never changes, so slides needn't be rewritten when converting ends. (Hardware encoders don't make the same bytes twice, so the result can't be the name.)
-- **Videos are never deleted on their own:** a saved playlist may refer to one. Settings → Video shows the folder's size and can purge it.
+- **Videos are never deleted on their own:** a saved playlist may refer to one. Settings → Video shows the folder's size and can purge it. A purge keeps the videos a library deck, prop, theme or screen uses and those the operator has open.
 
 ### Adding
 

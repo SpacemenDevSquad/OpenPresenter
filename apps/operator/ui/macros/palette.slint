@@ -1,16 +1,18 @@
 // The palette at the right of the canvas: every kind of block, to drag out.
 
-import { IconButton } from "../controls/buttons.slint";
 import { SectionTitle } from "../controls/choices.slint";
 import { Panel, Theme } from "../theme/theme.slint";
 import { BlockShape } from "block.slint";
 import { Macros } from "state.slint";
 
-// A block in the palette. Dragging it out makes a new block on the canvas.
+// A block in the palette. Dragging it out makes a new block on the canvas,
+// with what its menus chose.
 // Reports window positions: where the new block's top-left corner goes,
 // and where the pointer is when it is let go.
 component PaletteBlock inherits Rectangle {
     in property <int> kind;
+    // A menu of its was clicked: which place, and where (window position).
+    callback menu-opened(int, length, length);
     callback dragged-out(length, length);
     callback dragged-to(length, length);
     callback released(length, length);
@@ -24,15 +26,6 @@ component PaletteBlock inherits Rectangle {
     init => { Macros.block-width(root.kind, shape.width / 1px); }
     // Placed at the corner: unplaced, it would be centered at full size
     // in the 80% space, shifting each block left by a tenth of its width.
-    shape := BlockShape {
-        x: 0;
-        y: 0;
-        kind: root.kind;
-        in-palette: true;
-        value: Macros.default-value(root.kind);
-        transform-scale: root.scale;
-        transform-origin: { x: 0px, y: 0px };
-    }
     TouchArea {
         mouse-cursor: grab;
         // Moved far enough to be a drag, not a click's wobble.
@@ -58,9 +51,21 @@ component PaletteBlock inherits Rectangle {
             }
         }
     }
-    // The tooltip on top: the palette's own touch area would hide the
-    // block's.
-    Tooltip { text: @markdown("\{Macros.tooltip(root.kind)}"); }
+    // Over the touch area: its menus open, and the rest of it is dragged.
+    shape := BlockShape {
+        x: 0;
+        y: 0;
+        kind: root.kind;
+        in-palette: true;
+        value: Macros.palette-value(root.kind, 0);
+        value2: Macros.palette-value(root.kind, 1);
+        transform-scale: root.scale;
+        transform-origin: { x: 0px, y: 0px };
+        menu-clicked(slot, at-x, at-y) => {
+            root.menu-opened(slot, root.absolute-position.x + at-x * root.scale,
+                root.absolute-position.y + at-y * root.scale);
+        }
+    }
 }
 
 // A palette category: its color and name, to jump to its blocks.
@@ -95,46 +100,30 @@ component CategoryButton inherits Rectangle {
     touch := TouchArea { clicked => { root.clicked(); } }
 }
 
-// The blocks by category, folded to a strip when it isn't needed.
+// The blocks by category.
 export component BlockPalette inherits Panel {
     // A block dragged out of it, where it goes, and where it is let go
     // (window coordinates).
     callback dragged-out(int, length, length);
     callback dragged-to(length, length);
     callback released(length);
+    // A block's menu was clicked: its kind, the place, and where.
+    callback menu-opened(int, int, length, length);
     // Blocks pass under it: nearly solid.
     background: Theme.surface.with-alpha(0.92);
-    TouchArea {}
-    // Folded: a strip with the button that opens it.
-    if !Macros.palette-open: VerticalLayout {
-        padding-top: 8px;
-        alignment: start;
-        HorizontalLayout {
-            alignment: center;
-            IconButton {
-                icon: "‹";
-                tooltip: "Show Blocks";
-                clicked => { Macros.palette-open = true; }
-            }
-        }
+    // Clicks and the wheel stay here: what the list doesn't scroll (past
+    // its ends, or sideways) mustn't pan the canvas under it.
+    TouchArea {
+        scroll-event(event) => { return accept; }
     }
-    if Macros.palette-open: HorizontalLayout {
+    HorizontalLayout {
         // Inside the panel's edge.
         padding: 1px;
-        // Categories, to jump to their blocks, under the button that
-        // folds the palette.
+        // Categories, to jump to their blocks.
         VerticalLayout {
             width: 64px;
             alignment: start;
             padding-top: 8px;
-            HorizontalLayout {
-                alignment: center;
-                IconButton {
-                    icon: "›";
-                    tooltip: "Hide Blocks";
-                    clicked => { Macros.palette-open = false; }
-                }
-            }
             CategoryButton {
                 text: "Events";
                 dot: Macros.color(0);
@@ -170,12 +159,19 @@ export component BlockPalette inherits Panel {
                 dot: Macros.color(7);
                 clicked => { blocks.content-y = -logic.y; }
             }
+            CategoryButton {
+                text: "Variables";
+                dot: Macros.color(42);
+                clicked => { blocks.content-y = -variables.y; }
+            }
         }
         Rectangle { width: 1px; background: Theme.line; }
         // The blocks. Scrolled with the wheel only: a drag takes a block.
         blocks := Flickable {
             interactive: false;
             content-height: list.preferred-height;
+            // Up and down only.
+            content-width: self.width;
             // Every block starts at the same place, as in Scratch.
             list := VerticalLayout {
                 padding: 14px;
@@ -191,10 +187,11 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
                 slides := SectionTitle { text: "SLIDES"; }
-                for kind in [23, 1, 2, 17, 18]: HorizontalLayout {
+                for kind in [23, 1, 2, 17, 18, 20, 21, 22]: HorizontalLayout {
                     // Lined up on the left, a little in, so their notches line up.
                     alignment: start;
                     padding-left: 10px;
@@ -203,6 +200,7 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
                 props := SectionTitle { text: "PROPS"; }
@@ -215,10 +213,11 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
                 screens := SectionTitle { text: "SCREENS"; }
-                for kind in [25, 19, 20, 21, 22]: HorizontalLayout {
+                for kind in [25, 19]: HorizontalLayout {
                     // Lined up on the left, a little in, so their notches line up.
                     alignment: start;
                     padding-left: 10px;
@@ -227,6 +226,7 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
                 audio := SectionTitle { text: "AUDIO"; }
@@ -239,10 +239,11 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
                 timers := SectionTitle { text: "TIMERS"; }
-                for kind in [33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46]: HorizontalLayout {
+                for kind in [38, 34, 35, 36, 37, 33, 39, 40]: HorizontalLayout {
                     // Lined up on the left, a little in, so their notches line up.
                     alignment: start;
                     padding-left: 10px;
@@ -251,10 +252,11 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
                 logic := SectionTitle { text: "LOGIC"; }
-                for kind in [7, 8, 28, 29, 26, 27]: HorizontalLayout {
+                for kind in [7, 8, 28, 29, 26, 27, 41]: HorizontalLayout {
                     // Lined up on the left, a little in, so their notches line up.
                     alignment: start;
                     padding-left: 10px;
@@ -263,6 +265,22 @@ export component BlockPalette inherits Panel {
                         dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
                         dragged-to(x, y) => { root.dragged-to(x, y); }
                         released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
+                    }
+                }
+                // ADR-0014: "When it changes", and the set block of the
+                // kind chosen in its menu.
+                variables := SectionTitle { text: "VARIABLES"; }
+                for kind in [48, Macros.palette-set-kind]: HorizontalLayout {
+                    // Lined up on the left, a little in, so their notches line up.
+                    alignment: start;
+                    padding-left: 10px;
+                    PaletteBlock {
+                        kind: kind;
+                        dragged-out(x, y) => { root.dragged-out(self.kind, x, y); }
+                        dragged-to(x, y) => { root.dragged-to(x, y); }
+                        released(x, y) => { root.released(x); }
+                        menu-opened(slot, x, y) => { root.menu-opened(self.kind, slot, x, y); }
                     }
                 }
             }

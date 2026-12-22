@@ -25,6 +25,7 @@ Connects the window to the controller: each file takes the clicks and typing of 
 | [`src/callbacks/window.rs`](src/callbacks/window.rs) | Undo, the Edit and Window menus, links and quitting. |
 | [`src/callbacks/files.rs`](src/callbacks/files.rs) | The File menu. |
 | [`src/callbacks/show.rs`](src/callbacks/show.rs) | The slide grid and the picture of the output beside it. |
+| [`src/callbacks/timers.rs`](src/callbacks/timers.rs) | The Show tab's Timers, and the window that makes one. |
 | [`src/callbacks/playlist.rs`](src/callbacks/playlist.rs) | The sidebar's Playlist and Reflow tabs. |
 | [`src/callbacks/library.rs`](src/callbacks/library.rs) | The sidebar's Library tab, and Settings → Library. |
 | [`src/callbacks/editor.rs`](src/callbacks/editor.rs) | The slide editor on the Edit and Overlays tabs. |
@@ -98,6 +99,7 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/toolbar.rs`](src/controller/editor/toolbar.rs) | Fills the toolbar with the settings of what is selected. |
 | [`src/controller/editor/adding.rs`](src/controller/editor/adding.rs) | Adds elements to a slide. |
 | [`src/controller/editor/selection.rs`](src/controller/editor/selection.rs) | Selects elements, one or several. |
+| [`src/controller/editor/slide_transition.rs`](src/controller/editor/slide_transition.rs) | A slide's own transition, instead of its deck's. |
 | [`src/controller/editor/moving.rs`](src/controller/editor/moving.rs) | Moves elements, by dragging or with the keys. |
 | [`src/controller/editor/resizing.rs`](src/controller/editor/resizing.rs) | Resizes elements, by their handles or by typing a size. |
 | [`src/controller/editor/rotating.rs`](src/controller/editor/rotating.rs) | Turns elements. |
@@ -115,13 +117,15 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/text_style.rs`](src/controller/editor/text_style.rs) | Changes how text looks: bold, italic, alignment and so on. |
 | [`src/controller/editor/text_effects.rs`](src/controller/editor/text_effects.rs) | Changes line spacing, and the outline and shadow of letters. |
 | [`src/controller/editor/text_source.rs`](src/controller/editor/text_source.rs) | Sets where a text box gets its text, and the class name that macros use. |
+| [`src/controller/editor/config.rs`](src/controller/editor/config.rs) | Shows the Config section for the selected element, and lists the time zones. |
+| [`src/controller/editor/live_text.rs`](src/controller/editor/live_text.rs) | A text box showing a timer or the time: which timer, its overtime color, and the time's zone and format. |
 | [`src/controller/editor/text_editing.rs`](src/controller/editor/text_editing.rs) | Starts and ends typing on a slide. |
 | [`src/controller/editor/typing/mod.rs`](src/controller/editor/typing/mod.rs) | Typing on the slide: the caret, the selection and the changed text. |
 | [`src/controller/editor/typing/presses.rs`](src/controller/editor/typing/presses.rs) | Tells clicks, double-clicks and drags on text apart. |
 | [`src/controller/editor/typing/words.rs`](src/controller/editor/typing/words.rs) | Finds the word or line at a place in the text. |
 | [`src/controller/editor/media.rs`](src/controller/editor/media.rs) | Adds and changes pictures, videos and sounds on a slide. |
 | [`src/controller/editor/stored_media.rs`](src/controller/editor/stored_media.rs) | Lists the pictures, videos or sounds already stored, for + Add Element, and filters them by name. |
-| [`src/controller/editor/deck_settings.rs`](src/controller/editor/deck_settings.rs) | Changes the size, fade and song details of the whole presentation. |
+| [`src/controller/editor/deck_settings.rs`](src/controller/editor/deck_settings.rs) | Changes the size, transition and song details of the whole presentation. |
 | [`src/controller/editor/live/mod.rs`](src/controller/editor/live/mod.rs) | The settings of a Live Input, with a preview of it. |
 | [`src/controller/editor/live/inputs.rs`](src/controller/editor/live/inputs.rs) | Lists the cameras, displays and sound inputs to choose from. |
 | [`src/controller/editor/live/wave.rs`](src/controller/editor/live/wave.rs) | Draws the line that shows how loud a sound input is. |
@@ -164,15 +168,19 @@ Making macros out of blocks, and running them. `canvas/` works with the blocks a
 | [`src/controller/macros/mod.rs`](src/controller/macros/mod.rs) | The start of the macros: how their parts fit together. |
 | [`src/controller/macros/state.rs`](src/controller/macros/state.rs) | What the Macros tab remembers. |
 | [`src/controller/macros/list.rs`](src/controller/macros/list.rs) | The list of macros: adding, renaming, sorting, pinning and deleting. |
+| [`src/controller/macros/sharing.rs`](src/controller/macros/sharing.rs) | Exports a macro as a `.opm` file, and imports them. |
 | [`src/controller/macros/blocks.rs`](src/controller/macros/blocks.rs) | Does what is done with the blocks of the open macro, and saves it. |
 | [`src/controller/macros/show_blocks.rs`](src/controller/macros/show_blocks.rs) | Shows the blocks, and fills the menus in them. |
 | [`src/controller/macros/hotkeys.rs`](src/controller/macros/hotkeys.rs) | Sets a hotkey for each macro. |
-| [`src/controller/macros/running.rs`](src/controller/macros/running.rs) | Runs macros, and carries out what they ask for. |
+| [`src/controller/macros/running.rs`](src/controller/macros/running.rs) | Runs macros, with their variables and "When it changes" stacks. |
+| [`src/controller/macros/performing.rs`](src/controller/macros/performing.rs) | Carries out what a running macro asks for. |
 | [`src/controller/macros/canvas/mod.rs`](src/controller/macros/canvas/mod.rs) | The blocks on the canvas, as plain data. |
 | [`src/controller/macros/canvas/kinds.rs`](src/controller/macros/canvas/kinds.rs) | Lists the kinds of blocks and what each can do. |
 | [`src/controller/macros/canvas/lists.rs`](src/controller/macros/canvas/lists.rs) | Keeps the stacks of blocks, and the ones inside others. |
+| [`src/controller/macros/canvas/palette.rs`](src/controller/macros/canvas/palette.rs) | What the palette's blocks' menus chose, for the blocks dragged out. |
 | [`src/controller/macros/canvas/values.rs`](src/controller/macros/canvas/values.rs) | Reads and changes the values in a block. |
 | [`src/controller/macros/canvas/embedding.rs`](src/controller/macros/canvas/embedding.rs) | Puts blocks inside the fields of other blocks. |
+| [`src/controller/macros/canvas/variables.rs`](src/controller/macros/canvas/variables.rs) | The macro's variables on the canvas: where they fit, renaming them, and changing their kind. |
 | [`src/controller/macros/canvas/dragging.rs`](src/controller/macros/canvas/dragging.rs) | Drags blocks and snaps them together. |
 | [`src/controller/macros/canvas/selection.rs`](src/controller/macros/canvas/selection.rs) | Selects, copies and deletes blocks. |
 | [`src/controller/macros/canvas/places.rs`](src/controller/macros/canvas/places.rs) | Works out where every block is. |
@@ -182,8 +190,19 @@ Making macros out of blocks, and running them. `canvas/` works with the blocks a
 | [`src/controller/macros/runner/mod.rs`](src/controller/macros/runner/mod.rs) | Steps through a macro, one action at a time. |
 | [`src/controller/macros/runner/actions.rs`](src/controller/macros/runner/actions.rs) | Lists what a running macro can ask for. |
 | [`src/controller/macros/runner/conditions.rs`](src/controller/macros/runner/conditions.rs) | Tells whether a condition is true right now. |
-| [`src/controller/macros/timers/mod.rs`](src/controller/macros/timers/mod.rs) | Runs the timers in macros, and updates the text that shows them. |
-| [`src/controller/macros/timers/times.rs`](src/controller/macros/timers/times.rs) | Reads and writes lengths and times of day. |
+| [`src/controller/macros/runner/variables.rs`](src/controller/macros/runner/variables.rs) | A run's variables, and the values blocks take from them. |
+| [`src/controller/macros/timers/mod.rs`](src/controller/macros/timers/mod.rs) | What timer blocks do to the Show tab's timers, their "When timer ends" stacks, and the text boxes showing a timer. |
+| [`src/controller/macros/timers/times.rs`](src/controller/macros/timers/times.rs) | Reads and writes lengths and times of day (the Show tab's timers use it too). |
+
+## `src/controller/quick_timers/`
+
+The Show tab's Timers: kept in the library, started, stopped and reset from the list. Separate from the timers macro blocks make.
+
+| File | What it does |
+|---|---|
+| [`src/controller/quick_timers/mod.rs`](src/controller/quick_timers/mod.rs) | Reads the timers when first needed, starts, stops and resets them, and shows their times while one runs; notices timers ending. |
+| [`src/controller/quick_timers/counting.rs`](src/controller/quick_timers/counting.rs) | How a timer counts by the clock: the time left, stopping at zero, and the time of day it counts to. |
+| [`src/controller/quick_timers/dialog.rs`](src/controller/quick_timers/dialog.rs) | The window that makes or changes a timer, and deleting one. |
 
 ## `src/controller/media/`
 
@@ -191,7 +210,11 @@ Pictures, videos and sounds: storing them, converting videos, and the Playback w
 
 | File | What it does |
 |---|---|
-| [`src/controller/media/images.rs`](src/controller/media/images.rs) | Stores pictures in the library, and removes those no longer used. |
+| [`src/controller/media/images.rs`](src/controller/media/images.rs) | Stores pictures in the library, and lists the ones the operator has open. |
+| [`src/controller/media/image_settings.rs`](src/controller/media/image_settings.rs) | Settings → Images: the pictures' folder's size, opening it, and purging unused pictures. |
+| [`src/controller/media/fonts.rs`](src/controller/media/fonts.rs) | Fonts carried in files: which to carry when saving, the note about fonts left out, and putting carried fonts this computer lacks in the fonts folder. |
+| [`src/controller/media/font_settings.rs`](src/controller/media/font_settings.rs) | Settings → Fonts: the fonts folder's size, opening it, and purging unused fonts on a background thread. |
+| [`src/controller/media/folders.rs`](src/controller/media/folders.rs) | What the Images, Video and Fonts settings share: a folder's size, opening it, and asking before a purge. |
 | [`src/controller/media/sounds.rs`](src/controller/media/sounds.rs) | Stores sounds, and removes those no longer used. |
 | [`src/controller/media/audio.rs`](src/controller/media/audio.rs) | Settings → Audio: the devices for output and for monitoring. |
 | [`src/controller/media/videos/mod.rs`](src/controller/media/videos/mod.rs) | The start of the videos: what happens to one that is added. |
@@ -253,11 +276,12 @@ The Settings tab. Audio, video, library and macro settings are with their featur
 | [`src/controller/settings/backups/options.rs`](src/controller/settings/backups/options.rs) | When backups are made, where, and how many are kept. |
 | [`src/controller/settings/backups/restoring.rs`](src/controller/settings/backups/restoring.rs) | Restores a backup. |
 | [`src/controller/settings/commands.rs`](src/controller/settings/commands.rs) | The key of each command, in Settings → Hotkeys. |
-| [`src/controller/settings/deck_defaults.rs`](src/controller/settings/deck_defaults.rs) | The size, fade and other choices that new presentations start with. |
+| [`src/controller/settings/deck_defaults.rs`](src/controller/settings/deck_defaults.rs) | The size, transition and other choices that new presentations start with. |
 | [`src/controller/settings/logging.rs`](src/controller/settings/logging.rs) | The logs folder, detailed logs, and the notice after a crash. |
 | [`src/controller/settings/quick_menu.rs`](src/controller/settings/quick_menu.rs) | Whether macros, props and timers show as a grid or a list. |
 | [`src/controller/settings/saving.rs`](src/controller/settings/saving.rs) | Autosaving. |
 | [`src/controller/settings/sizes.rs`](src/controller/settings/sizes.rs) | Remembers the sizes people set by dragging. |
+| [`src/controller/settings/transitions.rs`](src/controller/settings/transitions.rs) | Changes a transition's kind, time or direction, for Edit and Settings → Deck alike, and turns a slide's own on or off. |
 | [`src/controller/settings/ui_theme.rs`](src/controller/settings/ui_theme.rs) | The colors of the window. |
 | [`src/controller/settings/updates/mod.rs`](src/controller/settings/updates/mod.rs) | Checks for updates, and shows what was found. |
 | [`src/controller/settings/updates/installing.rs`](src/controller/settings/updates/installing.rs) | Downloads and installs an update. |
@@ -364,7 +388,9 @@ The Show tab.
 | [`ui/show/new_label.slint`](ui/show/new_label.slint) | The New Label pop-out, and the labels used last. |
 | [`ui/show/output_preview.slint`](ui/show/output_preview.slint) | The picture of a display's output. |
 | [`ui/show/live_media.slint`](ui/show/live_media.slint) | The play button, bar and times under it. |
-| [`ui/show/quick_menu.slint`](ui/show/quick_menu.slint) | The macros, props and timers under it. |
+| [`ui/show/quick_menu.slint`](ui/show/quick_menu.slint) | The props under it, and grid or list for the macros and props. |
+| [`ui/show/timers.slint`](ui/show/timers.slint) | The timers under it: each with its time, Start / Stop and Reset, and + for a new one. |
+| [`ui/show/timer_dialog.slint`](ui/show/timer_dialog.slint) | The window that makes or changes a timer. |
 | [`ui/show/live_keys.slint`](ui/show/live_keys.slint) | The keys that run the show. |
 
 ## `ui/playlist/`
@@ -408,6 +434,7 @@ The slide editor, on the Edit and Overlays tabs.
 |---|---|
 | [`ui/editor/slide_editor.slint`](ui/editor/slide_editor.slint) | The whole editor: the list, the slide and the toolbar. |
 | [`ui/editor/state.slint`](ui/editor/state.slint) | What the editor shows, and what is done in it. |
+| [`ui/editor/config_state.slint`](ui/editor/config_state.slint) | What the Config section shows of the selected element, and what is done in it. |
 | [`ui/editor/looks.slint`](ui/editor/looks.slint) | What the toolbar shows about gradients, letter outlines, shadows and lines, and what is done to them. |
 | [`ui/editor/types.slint`](ui/editor/types.slint) | What the editor is told about a slide and its elements. |
 | [`ui/editor/slide_list.slint`](ui/editor/slide_list.slint) | The slides at the left of the Edit tab. |
@@ -435,7 +462,7 @@ The settings at the right of the editor.
 | File | What it does |
 |---|---|
 | [`ui/editor/toolbar/toolbar.slint`](ui/editor/toolbar/toolbar.slint) | The toolbar, with its Deck and Slide tabs. |
-| [`ui/editor/toolbar/deck_tab.slint`](ui/editor/toolbar/deck_tab.slint) | The Deck tab: settings for the whole presentation. |
+| [`ui/editor/toolbar/deck_tab.slint`](ui/editor/toolbar/deck_tab.slint) | The Deck tab: the transition, size and song details of the whole deck. |
 | [`ui/editor/toolbar/slide_tab.slint`](ui/editor/toolbar/slide_tab.slint) | The Slide tab: only the sections that fit what is selected. |
 | [`ui/editor/toolbar/sections.slint`](ui/editor/toolbar/sections.slint) | The frame and rows every section is made of. |
 | [`ui/editor/toolbar/buttons.slint`](ui/editor/toolbar/buttons.slint) | Small picture buttons for alignment, layers and locking. |
@@ -443,6 +470,7 @@ The settings at the right of the editor.
 | [`ui/editor/toolbar/element_icon.slint`](ui/editor/toolbar/element_icon.slint) | The symbols of the elements. |
 | [`ui/editor/toolbar/element_list.slint`](ui/editor/toolbar/element_list.slint) | The list of elements, front first. |
 | [`ui/editor/toolbar/slide_label.slint`](ui/editor/toolbar/slide_label.slint) | The slide's section label. |
+| [`ui/editor/toolbar/slide_transition.slint`](ui/editor/toolbar/slide_transition.slint) | The slide's own transition, when it overrides the deck's. |
 | [`ui/editor/toolbar/text.slint`](ui/editor/toolbar/text.slint) | The settings of a text box. |
 | [`ui/editor/toolbar/text_effects.slint`](ui/editor/toolbar/text_effects.slint) | The outline and shadow of letters. |
 | [`ui/editor/toolbar/font_pickers.slint`](ui/editor/toolbar/font_pickers.slint) | Chooses a font and its weight. |
@@ -450,8 +478,10 @@ The settings at the right of the editor.
 | [`ui/editor/toolbar/arrange.slint`](ui/editor/toolbar/arrange.slint) | Layer, angle, size and crop. |
 | [`ui/editor/toolbar/media.slint`](ui/editor/toolbar/media.slint) | The settings of a video or sound. |
 | [`ui/editor/toolbar/live_input.slint`](ui/editor/toolbar/live_input.slint) | The settings of a Live Input. |
-| [`ui/editor/toolbar/design.slint`](ui/editor/toolbar/design.slint) | The name, size and fade of a prop, theme or screen. |
-| [`ui/editor/toolbar/overlay_config.slint`](ui/editor/toolbar/overlay_config.slint) | The settings that only screens and themes have. |
+| [`ui/editor/toolbar/design.slint`](ui/editor/toolbar/design.slint) | The name, size and transition of a prop, theme or screen, and what a screen hides. |
+| [`ui/editor/toolbar/hidden_classes.slint`](ui/editor/toolbar/hidden_classes.slint) | The classes a screen hides: add by name, delete from the list. |
+| [`ui/editor/toolbar/config.slint`](ui/editor/toolbar/config.slint) | CONFIG at the bottom of every element: its class, what a text box shows, and a theme box's imported text. |
+| [`ui/editor/toolbar/zone_picker.slint`](ui/editor/toolbar/zone_picker.slint) | Chooses a text box's time zone, with a search box. |
 
 ## `ui/macros/`
 
@@ -462,12 +492,16 @@ The Macros tab, and the pinned macros on the Show tab.
 | [`ui/macros/macros_tab.slint`](ui/macros/macros_tab.slint) | The whole tab, and the canvas that pans and zooms. |
 | [`ui/macros/state.slint`](ui/macros/state.slint) | What the tab shows, and what is done on it. |
 | [`ui/macros/list.slint`](ui/macros/list.slint) | The list of macros. |
-| [`ui/macros/palette.slint`](ui/macros/palette.slint) | The blocks to drag out. |
+| [`ui/macros/palette.slint`](ui/macros/palette.slint) | The blocks to drag out, with their menus. |
 | [`ui/macros/block.slint`](ui/macros/block.slint) | One block. |
+| [`ui/macros/block_copy.slint`](ui/macros/block_copy.slint) | A block drawn again from its data: a selected outline, or one being dragged. |
 | [`ui/macros/slots.slint`](ui/macros/slots.slint) | The places in a block that take a value or another block. |
-| [`ui/macros/block_menus.slint`](ui/macros/block_menus.slint) | The menus of those values. |
+| [`ui/macros/place.slint`](ui/macros/place.slint) | One place in a block, drawn as what it holds. |
+| [`ui/macros/name_oval.slint`](ui/macros/name_oval.slint) | A set block's variable: its kind menu, and its name to rename or drag out. |
+| [`ui/macros/tooltips.slint`](ui/macros/tooltips.slint) | What each block does, for its tooltip. |
+| [`ui/macros/block_menus.slint`](ui/macros/block_menus.slint) | The menus of those values, on the canvas and in the palette. |
 | [`ui/macros/canvas_keys.slint`](ui/macros/canvas_keys.slint) | The keys that work on selected blocks. |
-| [`ui/macros/zoom_buttons.slint`](ui/macros/zoom_buttons.slint) | Zoom in, zoom out and center. |
+| [`ui/macros/zoom_buttons.slint`](ui/macros/zoom_buttons.slint) | Round buttons over the canvas: zoom, center, run, and hide or show the sidebars. |
 | [`ui/macros/dialog.slint`](ui/macros/dialog.slint) | Names a macro and chooses its symbol. |
 | [`ui/macros/symbols.slint`](ui/macros/symbols.slint) | The symbols. |
 | [`ui/macros/pinned.slint`](ui/macros/pinned.slint) | The pinned macros, beside the slides. |
@@ -504,13 +538,15 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/credits.slint`](ui/settings/credits.slint) | The Credits page. |
 | [`ui/settings/commands.slint`](ui/settings/commands.slint) | The commands and their keys, for every screen. |
 | [`ui/settings/audio.slint`](ui/settings/audio.slint) | Sound devices. |
-| [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos. |
+| [`ui/settings/images.slint`](ui/settings/images.slint) | Settings → Images: the pictures' folder. |
+| [`ui/settings/fonts.slint`](ui/settings/fonts.slint) | Settings → Fonts: the folder of fonts that came inside files. |
+| [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos, and the video folder. |
 | [`ui/settings/deck.slint`](ui/settings/deck.slint) | What new presentations start with. |
 | [`ui/settings/library.slint`](ui/settings/library.slint) | Categories, and moving a library. |
 | [`ui/settings/backups.slint`](ui/settings/backups.slint) | Backups of the library, in the same section. |
 | [`ui/settings/saving.slint`](ui/settings/saving.slint) | Autosaving. |
-| [`ui/settings/quick_menu.slint`](ui/settings/quick_menu.slint) | Grid or list for the quick menu. |
-| [`ui/settings/ui_theme.slint`](ui/settings/ui_theme.slint) | The window's colors. |
+| [`ui/settings/timers.slint`](ui/settings/timers.slint) | The timers, to make, change and delete them. |
+| [`ui/settings/user_interface.slint`](ui/settings/user_interface.slint) | The window's colors, and grid or list for the quick menu's macros and props. |
 | [`ui/settings/updates.slint`](ui/settings/updates.slint) | Looking for updates. |
 | [`ui/settings/developer.slint`](ui/settings/developer.slint) | Logs. |
 

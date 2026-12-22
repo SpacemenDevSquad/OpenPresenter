@@ -69,6 +69,13 @@ fn every_message_round_trips_on_one_line() {
             class: "logo".into(),
             hidden: true,
         },
+        Command::SetTimerTexts {
+            timers: vec![crate::TimerText {
+                timer: 4,
+                text: "-0:12".into(),
+                overtime: true,
+            }],
+        },
         Command::AddDisplay {
             display: "SHARP DLP PJ".into(),
         },
@@ -87,6 +94,8 @@ fn every_message_round_trips_on_one_line() {
                 display: "SHARP DLP PJ".into(),
                 screen: model::Screen {
                     hide_slide: true,
+                    hide_by_class: true,
+                    hidden_classes: vec!["lower third".into()],
                     ..model::Screen::new("Back")
                 },
             }],

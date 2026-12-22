@@ -1,6 +1,7 @@
-//! The size, fade and hidden kinds of a design.
+//! The size, transition, and hidden kinds and classes of a design.
 
 use crate::controller::Controller;
+use crate::controller::settings::transitions::TransitionChange;
 use database::DesignKind;
 use model::SlideSize;
 
@@ -25,65 +26,30 @@ impl Controller {
         self.show_current_design();
     }
 
-    /// The SCREEN section's Override fade time checkbox (ADR-0010): on, the
-    /// screen starts with the default fade time from Settings → Deck.
-    pub fn set_design_fade_override(&mut self, on: bool) {
-        let fade_ms = on.then(|| self.deck_defaults().fade_ms);
+    /// The PROP section's transition was changed (ADR-0014), in its
+    /// menu's numbers (no Block).
+    pub fn change_prop_transition(&mut self, change: TransitionChange) {
+        if self.design_kind() != Some(DesignKind::Prop) {
+            return;
+        }
         let Some(design) = self.current_design_mut() else {
             return;
         };
-        if design.fade_ms.is_some() == on {
-            return;
+        let mut transition = design.prop_transition();
+        if change.made_in_prop_menu().apply(&mut transition) {
+            design.transition = Some(transition);
+            self.save_design();
         }
-        design.fade_ms = fade_ms;
-        self.save_design();
         self.show_current_design();
     }
 
-    /// Seconds were typed into the screen's fade time. Anything that isn't
-    /// a number puts the field back.
-    pub fn set_design_fade_text(&mut self, text: &str) {
-        match crate::controller::settings::deck_defaults::parse_seconds(text) {
-            Some(fade_ms) => self.set_design_fade(fade_ms),
-            None => self.show_current_design(),
+    /// The transition the PROP section shows: the prop's (ADR-0014);
+    /// other designs have none.
+    pub(crate) fn current_prop_transition(&self) -> Option<model::Transition> {
+        if self.design_kind() != Some(DesignKind::Prop) {
+            return None;
         }
-    }
-
-    /// The screen's (or prop's) fade time arrows: a tenth of a second.
-    pub fn step_design_fade(&mut self, step: i32) {
-        if let Some(fade_ms) = self.current_fade_ms() {
-            self.set_design_fade(crate::controller::editor::deck_settings::stepped_fade(
-                fade_ms, step,
-            ));
-        }
-    }
-
-    /// The fade time the field shows: a screen's override (`None` when it
-    /// has none), or a prop's fade on and off (its default if not set,
-    /// ADR-0014).
-    pub(crate) fn current_fade_ms(&self) -> Option<u32> {
-        let prop = self.design_kind() == Some(DesignKind::Prop);
-        let design = self.current_design()?;
-        if prop {
-            Some(design.fade_ms.unwrap_or(model::PROP_FADE_MS))
-        } else {
-            design.fade_ms
-        }
-    }
-
-    fn set_design_fade(&mut self, fade_ms: u32) {
-        let prop = self.design_kind() == Some(DesignKind::Prop);
-        let Some(design) = self.current_design_mut() else {
-            return;
-        };
-        // A screen's override must be on first; a prop always has one.
-        if (design.fade_ms.is_none() && !prop) || design.fade_ms == Some(fade_ms) {
-            self.show_current_design();
-            return;
-        }
-        design.fade_ms = Some(fade_ms);
-        self.save_design();
-        self.show_current_design();
+        Some(self.current_design()?.prop_transition())
     }
 
     /// The SCREEN section's Hide slide checkbox (ADR-0010).
@@ -101,7 +67,7 @@ impl Controller {
 
     /// A row of the screen's list of kinds to hide was ticked or unticked
     /// (ADR-0010): 0 "Select All" (every kind), then text boxes, shapes,
-    /// images and videos.
+    /// images, videos and live inputs.
     pub fn set_design_hidden_kind(&mut self, row: usize, on: bool) {
         let Some(design) = self.current_design_mut() else {
             return;
@@ -119,9 +85,63 @@ impl Controller {
             2 => kinds.shapes = on,
             3 => kinds.images = on,
             4 => kinds.videos = on,
+            5 => kinds.live_inputs = on,
             _ => return,
         }
         self.save_design();
         self.show_current_design();
     }
+
+    /// The SCREEN section's Hide slide content by class checkbox
+    /// (ADR-0010).
+    pub fn set_design_hide_by_class(&mut self, on: bool) {
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        if design.hide_by_class == on {
+            return;
+        }
+        design.hide_by_class = on;
+        self.save_design();
+        self.show_current_design();
+    }
+
+    /// A class was typed into the screen's list of classes to hide.
+    pub fn add_design_hidden_class(&mut self, class: &str) {
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        if add_class(&mut design.hidden_classes, class) {
+            self.save_design();
+        }
+        self.show_current_design();
+    }
+
+    /// A class was deleted from the screen's list of classes to hide.
+    pub fn remove_design_hidden_class(&mut self, row: usize) {
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        if row >= design.hidden_classes.len() {
+            return;
+        }
+        design.hidden_classes.remove(row);
+        self.save_design();
+        self.show_current_design();
+    }
 }
+
+/// Adds `class` (without spaces at its ends) to `classes`, unless it is
+/// blank or already there. Returns whether it was added.
+fn add_class(classes: &mut Vec<String>, class: &str) -> bool {
+    let class = class.trim();
+    if class.is_empty() || classes.iter().any(|known| known == class) {
+        return false;
+    }
+    classes.push(class.to_string());
+    true
+}
+
+#[cfg(test)]
+#[path = "../../../../tests/unit/controller/overlays/designs/options.rs"]
+mod tests;

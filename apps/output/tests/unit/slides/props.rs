@@ -1,4 +1,4 @@
-use crate::slides::props::{PropFade, Props};
+use crate::slides::props::{PropTransition, Props};
 use protocol::Command;
 use std::time::{Duration, Instant};
 
@@ -51,16 +51,117 @@ fn remove_all_props_takes_every_one_off() {
 }
 
 #[test]
-fn a_prop_fades_on_and_off_from_where_it_is() {
+fn a_prop_comes_on_and_goes_off_from_where_it_is() {
     let start = Instant::now();
-    let mut fade = PropFade::new(1, start);
-    assert_eq!(fade.opacity(start), 0.0);
-    fade.turn(true, Duration::from_millis(500), start);
+    let card = model::Transition {
+        kind: model::TransitionKind::Card,
+        duration_ms: 500,
+        direction: model::Direction::Up,
+    };
+    let mut prop = PropTransition::new(1, start);
+    assert_eq!(prop.amount(start), 0.0);
+    prop.turn(true, card, start);
+    assert_eq!(prop.transition, card);
     let half = start + Duration::from_millis(250);
-    assert!((fade.opacity(half) - 0.5).abs() < 0.01);
-    assert!(fade.fading(half));
-    // Taken off halfway: it fades out from there.
-    fade.turn(false, Duration::from_millis(500), half);
-    assert!((fade.opacity(half) - 0.5).abs() < 0.01);
-    assert_eq!(fade.opacity(half + Duration::from_secs(1)), 0.0);
+    assert!((prop.amount(half) - 0.5).abs() < 0.01);
+    assert!(prop.running(half));
+    // Taken off halfway: it goes back from there.
+    prop.turn(false, card, half);
+    assert!((prop.amount(half) - 0.5).abs() < 0.01);
+    assert_eq!(prop.amount(half + Duration::from_secs(1)), 0.0);
+    assert!(!prop.running(half + Duration::from_secs(1)));
+}
+
+#[test]
+fn a_prop_with_no_transition_cuts_on_and_off() {
+    let start = Instant::now();
+    let none = model::Transition {
+        kind: model::TransitionKind::None,
+        ..model::PROP_TRANSITION
+    };
+    let mut prop = PropTransition::new(1, start);
+    prop.turn(true, none, start);
+    assert_eq!(prop.amount(start), 1.0);
+    assert!(!prop.running(start));
+    prop.turn(false, none, start);
+    assert_eq!(prop.amount(start), 0.0);
+}
+
+#[test]
+fn a_prop_showing_a_slides_words_is_drawn_again_only_when_they_change() {
+    use model::{Element, Slide, SlideSize, TextBox, TextSource};
+    let size = SlideSize::default();
+    let slides: Vec<Slide> = ["One", "Two", "Two"]
+        .iter()
+        .map(|text| Slide::from_text(*text, size))
+        .collect();
+    let mut props = Props::default();
+    props.apply(&show(1, None));
+    let plain = props.iter().next().expect("shown").clone();
+    let classes = |_: &Slide| None;
+    assert_eq!(plain.view(&slides, Some(0), classes), (None, plain.version));
+    // A lower third with the live slide's words.
+    let mut design = model::Design::new("Lyrics");
+    let mut text_box = TextBox::filling(size, "Current slide");
+    text_box.text_source = Some(TextSource::CurrentSlide);
+    design.slide.elements.push(Element::Text(text_box));
+    props.apply(&Command::ShowProp {
+        prop: 1,
+        design: Box::new(design),
+        display: None,
+    });
+    let lyrics = props.iter().next().expect("shown").clone();
+    let (shown, first) = lyrics.view(&slides, Some(0), classes);
+    let words: Vec<String> = shown
+        .expect("its own look")
+        .text_boxes()
+        .map(|text_box| text_box.text.clone())
+        .collect();
+    assert_eq!(words, ["One"]);
+    let (_, second) = lyrics.view(&slides, Some(1), classes);
+    let (_, third) = lyrics.view(&slides, Some(2), classes);
+    assert_ne!(first, second, "new words, new image");
+    assert_eq!(second, third, "the same words, the same image");
+    let (shown, _) = lyrics.view(&slides, None, classes);
+    assert_eq!(
+        shown
+            .expect("its own look")
+            .text_boxes()
+            .next()
+            .map(|text_box| text_box.text.as_str()),
+        Some("")
+    );
+}
+
+#[test]
+fn a_prop_changed_by_class_gets_a_new_look() {
+    use model::{Element, SlideSize, TextBox};
+    let mut design = model::Design::new("Lower third");
+    let mut text_box = TextBox::filling(SlideSize::default(), "Name");
+    text_box.class = "name".into();
+    design.slide.elements.push(Element::Text(text_box));
+    let mut props = Props::default();
+    props.apply(&Command::ShowProp {
+        prop: 1,
+        design: Box::new(design),
+        display: None,
+    });
+    let prop = props.iter().next().expect("shown").clone();
+    let mut classes = crate::slides::classes::ClassChanges::default();
+    let (_, before) = prop.view(&[], None, |slide| classes.apply_to(slide));
+    assert_eq!(before, prop.version);
+    classes.set_text("name", "Pastor Sam");
+    let (shown, after) = prop.view(&[], None, |slide| classes.apply_to(slide));
+    assert_ne!(after, before);
+    assert_eq!(
+        shown
+            .expect("changed")
+            .text_boxes()
+            .next()
+            .map(|text_box| text_box.text.as_str()),
+        Some("Pastor Sam")
+    );
+    classes.set_hidden("name", true);
+    let (_, hidden) = prop.view(&[], None, |slide| classes.apply_to(slide));
+    assert_ne!(hidden, after, "hiding it changes its look too");
 }

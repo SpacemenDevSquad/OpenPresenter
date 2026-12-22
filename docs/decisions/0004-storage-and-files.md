@@ -6,7 +6,7 @@
 
 ### The database
 
-One SQLite file, `openpresenter.db`, in the system's settings folder unless the user chose another, holds the library, designs, macros, displays and settings (`crates/database`; SQLite is compiled in, with full-text search).
+One SQLite file, `openpresenter.db`, in the system's settings folder unless the user chose another, holds the library, designs, macros, the quick menu's timers, displays and settings (`crates/database`; SQLite is compiled in, with full-text search).
 
 - **Storage, not a channel.** Both programs open it, but each table has one writer: the output engine writes `displays`, the operator everything else. To make the other program do something, use the protocol.
 - Write-ahead logging with a 2-second wait. The engine notices outside changes through `PRAGMA data_version`.
@@ -32,8 +32,8 @@ Off until turned on in Settings → Library; **Back Up Now** makes one at any ti
 - They go in `Backups` in the settings folder, wherever the library is, or in a folder the user chose.
 - The database is copied with SQLite's `VACUUM INTO`, which is safe while it is in use. A library that didn't change isn't backed up again: first the files' dates are compared, then the copies.
 - They are made on a background thread. Only the one made when quitting is waited for, behind a progress bar with a Skip button. An update, or a change to the library, quits without one.
-- Only the newest 10 are kept (or another number), then the media files none of them use are deleted.
-- Restoring works like a move: the present library is backed up, OpenPresenter reopens, and the backup takes its place before anything opens it. The backup is checked first, while OpenPresenter still runs, and again before it takes the library's place: it must be a library of this version with this build's tables, and whole (SQLite's quick check reads every page). A damaged one, or one from an earlier build, is refused with a message, and nothing changes. A damaged library is renamed aside. Everything in the database goes back with it: decks, themes, macros, displays and settings.
+- Only the newest 10 are kept (or another number), then the media files none of them use are deleted. The media folder holds the pictures too (`images`, 0009), so backups keep them.
+- Restoring works like a move: the present library is backed up, OpenPresenter reopens, and the backup takes its place before anything opens it. The backup is checked first, while OpenPresenter still runs, and again before it takes the library's place: it must be a library of this version with this build's tables, and whole (SQLite's quick check reads every page). A damaged one, or one from an earlier build, is refused with a message, and nothing changes. A damaged library is renamed aside. Everything in the database goes back with it: decks, themes, macros, timers, displays and settings.
 
 ### Files
 
@@ -41,19 +41,20 @@ Off until turned on in Settings → Library; **Back Up Now** makes one at any ti
 |---|---|
 | `.opp` | A playlist |
 | `.opd` | One deck |
+| `.opm` | One macro (0014) |
 | `.oplib` | A whole library, with its videos |
 | `.opb` | A playlist with its videos, to take to another computer (read-only: opening one makes a new, unsaved playlist) |
 
 All four share one container (`crates/presentation-file`): 8 bytes naming the type, a format version, a section table, then the sections.
 
 - The data is `postcard`, compressed with Brotli. Pictures, sounds and videos are sections of their own, stored as they are, because they are compressed already (Brotli gains 1–2% on video).
-- Pictures and sounds are inside every file. Videos are only in `.oplib` and `.opb`: a playlist is saved often, and copying gigabytes each time would be too slow.
+- Pictures, sounds and fonts (0002) are inside every file. Videos are only in `.oplib` and `.opb`: a playlist is saved often, and copying gigabytes each time would be too slow.
 - Videos are copied in and out a piece at a time, on a background thread.
 - Every file is written under a temporary name, then renamed, so a crash never leaves half a file.
 
 ### Versions
 
-For 1.0 the database is at **version 1**, and the files and the protocol at **version 2**. Nothing from the pre-releases is converted. A pre-release database is renamed aside at startup and the library starts empty, and so is one at version 1 whose tables differ from the ones this build makes (version 1 still changes in place before 1.0; checking takes about 2 ms), and files at version 1 are refused with a message. (Gradients, lines and text effects came after version 1. The files needed a new version for them; the database didn't, because JSON lets new fields default.) **From 1.0 on, everything a released version saved must keep opening**: a new format or schema comes with code that reads or upgrades the older ones, and its fixtures are added beside the old ones, never in place of them.
+**Before 1.0 the database and the files stay at version 1** and change in place; nothing from the pre-releases is converted or read with filled-in defaults. A database whose tables differ from the ones this build makes is renamed aside at startup and the library starts empty (checking takes about 2 ms). A file that doesn't match fails to open with a message, and so does library data whose fields changed: delete the library then. **From 1.0 on, everything a released version saved must keep opening**: a new format or schema comes with code that reads or upgrades the older ones, and its fixtures are added beside the old ones, never in place of them.
 
 ### Autosave and recent files
 

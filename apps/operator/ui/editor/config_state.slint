@@ -1,0 +1,48 @@
+// What the Config section shows of the one selected element (ADR-0010):
+// its class (ADR-0014) and what a text box shows. Rust sets the values;
+// the controls change them too, and report it through the callbacks.
+
+export global ElementConfig {
+    // One element selected: the section shows. On a screen, a live input's
+    // kind is chosen there too.
+    in property <bool> shown;
+    in property <bool> on-screen;
+    in-out property <string> class;
+    callback set-class(string);
+    // A text box: what it shows (0 its own text, 1 the current slide's,
+    // 2 the previous slide's, 3 the next slide's, 4 a timer, 5 the time).
+    in property <bool> source-shown;
+    in-out property <int> source;
+    callback set-source(int);
+    // A timer: the library's timers by name, and which one. Past zero, the
+    // text can change color, if that timer keeps counting.
+    in property <[string]> timers;
+    in-out property <int> timer;
+    callback set-timer(int);
+    in property <bool> overtime-shown;
+    in-out property <bool> overtime-on;
+    callback set-overtime-on(bool);
+    in property <color> overtime-color;
+    in-out property <string> overtime-hex;
+    // The time: the zone (0 the computer's, then the world's by name), 12
+    // or 24 hours (0 AM/PM, 1 24HR), and seconds.
+    in property <[string]> zones;
+    in-out property <int> zone;
+    callback set-zone(int);
+    // The search box: what's typed, and the places in `zones` it finds.
+    in-out property <string> zone-search;
+    in property <[int]> zone-matches;
+    callback search-zones(string);
+    in-out property <int> hours;
+    callback set-hours(int);
+    in-out property <bool> seconds;
+    callback set-seconds(bool);
+    // A theme's text box, alone: whether it receives imported text, and
+    // how many lines it holds.
+    in property <bool> import-shown;
+    in-out property <bool> import-box;
+    in-out property <string> import-lines-text;
+    callback set-import-box(bool);
+    callback set-import-lines-text(string);
+    callback step-import-lines(int);
+}

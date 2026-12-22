@@ -42,7 +42,7 @@ rsvg-convert -w 256 -h 256 docs/assets/logo.svg -o "$DIST/openpresenter.png"
 # AppImages into the system.
 mkdir -p "$APPDIR/usr/share/mime/packages"
 cp packaging/linux/openpresenter-mime.xml "$APPDIR/usr/share/mime/packages/openpresenter.xml"
-for type in opp:playlist opb:bundle oplib:library opd:deck; do
+for type in opp:playlist opb:bundle oplib:library opd:deck opm:macro; do
     for size in 16 24 32 48 64 128 256 512; do
         folder="$APPDIR/usr/share/icons/hicolor/${size}x${size}/mimetypes"
         mkdir -p "$folder"

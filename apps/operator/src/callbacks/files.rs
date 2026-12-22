@@ -31,4 +31,5 @@ pub(super) fn connect(ui: &AppWindow) {
         with_controller(|c| c.file_import_propresenter_playlist())
     });
     files.on_import_deck(|| with_controller(|c| c.file_import_deck()));
+    files.on_import_macro(|| with_controller(|c| c.file_import_macro()));
 }

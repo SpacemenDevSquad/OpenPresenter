@@ -3,8 +3,8 @@
 use crate::container::reading::decode_container;
 use crate::container::writing::encode_container;
 use crate::error::FileError;
-use crate::packed::{PackedFile, PackedSound, PackedVideo, load_packed, save_packed};
-use model::{Library, Presentation, StoredImage};
+use crate::packed::{Attachments, PackedFile, PackedVideo, load_packed, save_packed};
+use model::{Library, Presentation};
 use std::path::{Path, PathBuf};
 
 /// File extension of library files, without the dot.
@@ -19,20 +19,14 @@ pub const BUNDLE_EXTENSION: &str = "opb";
 /// First bytes of every `.opb` bundle (ADR-0004).
 const BUNDLE_MAGIC: &[u8; 8] = b"OPENPBND";
 
-/// Encodes a whole library and its pictures as the bytes of a `.oplib`
+/// Encodes a whole library and what it carries as the bytes of a `.oplib`
 /// file (ADR-0004).
-pub fn encode_library(
-    library: &Library,
-    images: &[StoredImage],
-    sounds: &[PackedSound],
-) -> Result<Vec<u8>, FileError> {
-    encode_container(LIBRARY_MAGIC, library, images, sounds)
+pub fn encode_library(library: &Library, attachments: &Attachments) -> Result<Vec<u8>, FileError> {
+    encode_container(LIBRARY_MAGIC, library, attachments)
 }
 
-/// Reads a library and its pictures from the bytes of a `.oplib` file.
-pub fn decode_library(
-    bytes: &[u8],
-) -> Result<(Library, Vec<StoredImage>, Vec<PackedSound>), FileError> {
+/// Reads a library and what it carries from the bytes of a `.oplib` file.
+pub fn decode_library(bytes: &[u8]) -> Result<(Library, Attachments), FileError> {
     decode_container(LIBRARY_MAGIC, bytes, FileError::NotALibrary)
 }
 
@@ -45,11 +39,10 @@ pub fn decode_library(
 pub fn save_library(
     path: &Path,
     library: &Library,
-    images: &[StoredImage],
-    sounds: &[PackedSound],
+    attachments: &Attachments,
     videos: &[(PackedVideo, PathBuf)],
 ) -> Result<(), FileError> {
-    save_packed(path, LIBRARY_MAGIC, library, (images, sounds), videos)
+    save_packed(path, LIBRARY_MAGIC, library, attachments, videos)
 }
 
 /// Exports a playlist as a bundle (`.opb`, ADR-0004): the presentation,
@@ -59,11 +52,10 @@ pub fn save_library(
 pub fn save_bundle(
     path: &Path,
     presentation: &Presentation,
-    images: &[StoredImage],
-    sounds: &[PackedSound],
+    attachments: &Attachments,
     videos: &[(PackedVideo, PathBuf)],
 ) -> Result<(), FileError> {
-    save_packed(path, BUNDLE_MAGIC, presentation, (images, sounds), videos)
+    save_packed(path, BUNDLE_MAGIC, presentation, attachments, videos)
 }
 
 /// Opens a `.oplib` library file: reads its library, pictures and list of

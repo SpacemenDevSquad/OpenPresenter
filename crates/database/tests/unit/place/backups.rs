@@ -47,7 +47,7 @@ fn old_backups_go_and_their_videos_with_them() {
     make_library(&library, "1", &['a', 'b']);
     date(&back_up(&library, &folder, 2).expect("a backup"), 1);
     let database = Database::open(&library.join(FILE_NAME)).expect("opens");
-    database.clear_media().expect("clears");
+    database.purge_videos(&[]).expect("purges");
     add_video(&database, &library, 'b');
     date(&back_up(&library, &folder, 2).expect("a backup"), 2);
     assert!(has_video(&folder, 'a'), "the first backup uses it");
@@ -107,4 +107,20 @@ fn nothing_is_made_where_a_drive_is_missing() {
     });
     assert!(failed.is_err());
     assert!(!drive.exists());
+}
+
+#[test]
+fn backups_keep_the_pictures_too() {
+    let test = TestFolder::new("backup-pictures");
+    let (library, folder) = (test.0.join("library"), test.0.join("backups"));
+    make_library(&library, "one", &[]);
+    let picture = crate::test_support::picture(b"a picture");
+    let database = Database::open(&library.join(FILE_NAME)).expect("opens");
+    database.put_image(&picture).expect("stores");
+    back_up(&library, &folder, 10).expect("a backup");
+    let backed_up = folder
+        .join(MEDIA_FOLDER)
+        .join(crate::paths::IMAGES_FOLDER)
+        .join(format!("{}.webp", picture.id.as_str()));
+    assert_eq!(std::fs::read(backed_up).expect("is there"), picture.bytes);
 }

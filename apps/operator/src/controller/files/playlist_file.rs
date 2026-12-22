@@ -43,7 +43,7 @@ impl Controller {
         self.replace_presentation(Presentation::default());
         self.send_presentation(false);
         self.presentation_changed();
-        self.clean_up_images();
+        self.clean_up_sounds();
     }
 
     /// File → Open….
@@ -72,19 +72,21 @@ impl Controller {
             return;
         }
         match presentation_file::load(path) {
-            Ok((presentation, images, sounds)) => {
+            Ok((presentation, attachments)) => {
                 tracing::info!(file = %path.display(), "opened presentation");
-                // Its pictures go into the database first: the output reads
-                // them from there (ADR-0009). Its sounds too (ADR-0012).
-                self.store_images(&images);
-                self.store_sounds(sounds);
+                // Its pictures are stored first: the output reads them from
+                // the library (ADR-0009). Its sounds (ADR-0012) and the
+                // fonts this computer lacks (ADR-0002) too.
+                self.store_images(&attachments.images);
+                self.store_sounds(attachments.sounds);
+                self.store_fonts(&attachments.fonts);
                 self.file = Some(path.to_path_buf());
                 self.remember_recent(path);
                 self.replace_presentation(presentation);
                 self.send_presentation(false);
                 self.presentation_changed();
                 // The previous playlist's pictures go, unless still used.
-                self.clean_up_images();
+                self.clean_up_sounds();
             }
             Err(error) => show_error("Couldn't open the presentation", &error.to_string()),
         }
@@ -131,9 +133,16 @@ impl Controller {
 
     fn save_to(&mut self, path: &Path) -> bool {
         let images = self.images_of(self.presentation.slides());
-        // Its sounds go inside, like its pictures (ADR-0012).
+        // Its sounds go inside, like its pictures (ADR-0012), and the fonts
+        // it uses that aren't bundled (ADR-0002).
         let sounds = self.packed_sounds(self.presentation.slides());
-        match presentation_file::save(path, &self.presentation, &images, &sounds) {
+        let fonts = self.fonts_of(&model::font_families_used(self.presentation.slides()));
+        let attachments = presentation_file::Attachments {
+            images,
+            sounds,
+            fonts,
+        };
+        match presentation_file::save(path, &self.presentation, &attachments) {
             Ok(()) => {
                 tracing::info!(file = %path.display(), "saved presentation");
                 let renamed = self.file.as_deref() != Some(path);
@@ -193,7 +202,7 @@ impl Controller {
         self.presentation_history.reset(Presentation::default());
         self.viewing = None;
         self.clipboard = None;
-        self.clean_up_images();
+        self.clean_up_sounds();
     }
 
     /// Asks what to do with unsaved changes. Returns true if it's fine to

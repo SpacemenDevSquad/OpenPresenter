@@ -12,12 +12,56 @@ export component DeckTab inherits VerticalLayout {
     padding-right: 16px;
     alignment: start;
     Section {
-        title: "DECK";
-        Text {
-            text: Editor.current-slide < 0 ? "No deck is being edited." : Editor.deck-title;
-            color: Theme.text;
-            font-weight: 600;
-            wrap: word-wrap;
+        title: "TRANSITION";
+        // The transition into each slide (ADR-0005); its time and
+        // direction show only for the kinds that use them.
+        FieldRow {
+            label: "Transition";
+            DropDown {
+                model: ["None", "Fade", "Card", "Wipe", "Block", "Push", "Confetti"];
+                current-index <=> Editor.deck-transition;
+                enabled: Editor.current-slide >= 0;
+                selected => { Editor.set-deck-transition(self.current-index); }
+            }
+        }
+        if Editor.deck-transition > 0: FieldRow {
+            label: "Time (sec)";
+            // The arrows step by a tenth of a second.
+            NumberField {
+                input-type: decimal;
+                enabled: Editor.current-slide >= 0;
+                text <=> Editor.deck-transition-time;
+                apply(text) => { Editor.set-deck-transition-time(text); }
+                step(step) => { Editor.step-deck-transition-time(step); }
+            }
+        }
+        // Card, Wipe, Block and Push have a direction.
+        if Editor.deck-transition > 1 && Editor.deck-transition < 6: FieldRow {
+            label: "Direction";
+            DropDown {
+                model: ["Left", "Right", "Up", "Down"];
+                current-index <=> Editor.deck-direction;
+                enabled: Editor.current-slide >= 0;
+                selected => { Editor.set-deck-direction(self.current-index); }
+            }
+        }
+    }
+    Divider {}
+    Section {
+        title: "DECK OPTIONS";
+        FieldRow {
+            label: "Name";
+            TextField {
+                enabled: Editor.current-slide >= 0;
+                text <=> Editor.deck-title;
+                // Applied on Enter or when the field is left.
+                accepted(text) => { Editor.rename-deck(text); }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        Editor.rename-deck(self.text);
+                    }
+                }
+            }
         }
         FieldRow {
             label: "Aspect ratio";
@@ -27,23 +71,6 @@ export component DeckTab inherits VerticalLayout {
                 enabled: Editor.current-slide >= 0;
                 selected => { Editor.set-slide-size(self.current-index); }
             }
-        }
-        FieldRow {
-            label: "Fade (s)";
-            // The arrows step by a tenth of a second.
-            NumberField {
-                input-type: decimal;
-                enabled: Editor.current-slide >= 0;
-                text <=> Editor.deck-fade;
-                apply(text) => { Editor.set-deck-fade(text); }
-                step(step) => { Editor.step-deck-fade(step); }
-            }
-        }
-        Text {
-            text: "How long the fade into each of this deck's slides takes, in seconds (0 is a cut, up to 10). New decks start with the defaults from Settings → Deck.";
-            color: Theme.muted-text;
-            font-size: 12px;
-            wrap: word-wrap;
         }
     }
     Divider {}

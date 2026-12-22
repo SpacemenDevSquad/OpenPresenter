@@ -2,11 +2,11 @@
 
 use crate::container::compression::decompress;
 use crate::container::format::{
-    ENCODING_BROTLI, ENCODING_STORED, FORMAT_VERSION, HEADER_SIZE, KIND_DATA, KIND_IMAGES,
-    KIND_SOUNDS, KIND_VIDEO, KIND_VIDEOS, SECTION_ENTRY_SIZE,
+    ENCODING_BROTLI, ENCODING_STORED, FORMAT_VERSION, HEADER_SIZE, KIND_DATA, KIND_FONTS,
+    KIND_IMAGES, KIND_SOUNDS, KIND_VIDEO, KIND_VIDEOS, SECTION_ENTRY_SIZE,
 };
 use crate::error::FileError;
-use crate::packed::{PackedSound, PackedVideo};
+use crate::packed::{Attachments, PackedFont, PackedSound, PackedVideo};
 use model::{ImageId, StoredImage};
 use serde::de::DeserializeOwned;
 use std::io::{Read, Seek, SeekFrom};
@@ -15,8 +15,7 @@ use std::path::Path;
 /// What a container holds.
 pub(crate) struct Container<T> {
     pub(crate) value: T,
-    pub(crate) images: Vec<StoredImage>,
-    pub(crate) sounds: Vec<PackedSound>,
+    pub(crate) attachments: Attachments,
     pub(crate) videos: Vec<PackedVideo>,
     /// Where each video's bytes are in the file (offset, length), in the
     /// order of `videos`.
@@ -48,10 +47,6 @@ pub(crate) fn read_container<T: DeserializeOwned>(
     if version == 0 {
         return Err(damaged("format version 0".into()));
     }
-    // Nothing saved before 1.0 is converted (ADR-0004).
-    if version < FORMAT_VERSION {
-        return Err(FileError::OlderVersion { found: version });
-    }
     let section_count = usize::from(read_u16(&header, 10));
     let table_size = (section_count * SECTION_ENTRY_SIZE) as u64;
     if length < HEADER_SIZE as u64 + table_size {
@@ -63,6 +58,7 @@ pub(crate) fn read_container<T: DeserializeOwned>(
     let mut images: Option<Vec<StoredImage>> = None;
     let mut videos: Option<Vec<PackedVideo>> = None;
     let mut sounds: Option<Vec<PackedSound>> = None;
+    let mut fonts: Option<Vec<PackedFont>> = None;
     let mut video_ranges = Vec::new();
     for index in 0..section_count {
         let entry = index * SECTION_ENTRY_SIZE;
@@ -124,6 +120,14 @@ pub(crate) fn read_container<T: DeserializeOwned>(
                 );
             }
             KIND_SOUNDS => return Err(damaged("an unexpected sounds section".into())),
+            KIND_FONTS if fonts.is_none() && encoding == ENCODING_STORED => {
+                let section = read_at(reader, offset, size)?;
+                fonts = Some(
+                    postcard::from_bytes(&section)
+                        .map_err(|error| damaged(format!("the fonts can't be read ({error})")))?,
+                );
+            }
+            KIND_FONTS => return Err(damaged("an unexpected fonts section".into())),
             KIND_VIDEO if encoding == ENCODING_STORED => video_ranges.push((offset, size)),
             other => return Err(damaged(format!("unknown section kind {other}"))),
         }
@@ -135,8 +139,11 @@ pub(crate) fn read_container<T: DeserializeOwned>(
     }
     Ok(Container {
         value,
-        images: images.unwrap_or_default(),
-        sounds: sounds.unwrap_or_default(),
+        attachments: Attachments {
+            images: images.unwrap_or_default(),
+            sounds: sounds.unwrap_or_default(),
+            fonts: fonts.unwrap_or_default(),
+        },
         videos,
         video_ranges,
     })
@@ -154,24 +161,20 @@ fn read_at(reader: &mut (impl Read + Seek), offset: u64, size: u64) -> Result<Ve
     Ok(bytes)
 }
 
-/// What a file holds besides its data (ADR-0009, ADR-0012): the pictures
-/// and sounds it uses.
-pub type Attachments = (Vec<StoredImage>, Vec<PackedSound>);
-
-/// Reads the container from bytes in memory: the data, its pictures and
-/// its sounds.
+/// Reads the container from bytes in memory: the data, and its pictures,
+/// sounds and fonts.
 pub(crate) fn decode_container<T: DeserializeOwned>(
     magic: &[u8; 8],
     bytes: &[u8],
     wrong_file: FileError,
-) -> Result<(T, Vec<StoredImage>, Vec<PackedSound>), FileError> {
+) -> Result<(T, Attachments), FileError> {
     let container = read_container(
         &mut std::io::Cursor::new(bytes),
         bytes.len() as u64,
         magic,
         wrong_file,
     )?;
-    Ok((container.value, container.images, container.sounds))
+    Ok((container.value, container.attachments))
 }
 
 pub(crate) fn read_file(path: &Path) -> Result<Vec<u8>, FileError> {

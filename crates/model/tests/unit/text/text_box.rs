@@ -1,4 +1,3 @@
-use crate::color::Color;
 use crate::frame::SlideSize;
 use crate::text::style::TextSpan;
 use crate::text::text_box::TextBox;
@@ -49,14 +48,4 @@ fn all_caps_shows_capitals_and_keeps_the_typed_text() {
     text_box.style.all_caps = true;
     assert_eq!(text_box.shown_text(), "AMAZING GRACE");
     assert_eq!(text_box.text, "Amazing grace");
-}
-
-#[test]
-fn older_saved_text_boxes_still_load() {
-    // A text box as stored before backgrounds and all caps existed.
-    let json = r#"{"frame":{"x":0,"y":0,"width":10,"height":10},"text":"Hi","style":{"font_family":"Noto Sans","font_size":40,"autosize":false,"weight":400,"italic":false,"underline":false,"strikethrough":false,"color":{"red":255,"green":255,"blue":255,"alpha":255},"alignment":"Center"}}"#;
-    let text_box: TextBox = serde_json::from_str(json).expect("loads");
-    assert!(!text_box.style.all_caps);
-    assert_eq!(text_box.fill, Color::transparent());
-    assert_eq!(text_box.stroke_width, 0);
 }

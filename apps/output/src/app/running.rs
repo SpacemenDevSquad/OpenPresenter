@@ -19,7 +19,7 @@ use protocol::{DisplayInfo, ServerMessage};
 use slide_render::SlideRenderer;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use winit::event_loop::EventLoopProxy;
 use winit::window::Window;
 
@@ -31,11 +31,11 @@ pub(crate) struct Output {
     /// What this window's "to" image shows at its current size. `None` for
     /// a new or resized window still waiting for its image.
     pub(crate) showing: Option<Content>,
-    /// The fade into what it shows (each window has its own: one display
-    /// can be blacked out alone, ADR-0014).
+    /// The transition into what it shows (each window has its own: one
+    /// display can be blacked out alone, ADR-0014).
     pub(crate) transition: Option<Transition>,
-    /// How far each prop is faded on (ADR-0014).
-    pub(crate) prop_fades: Vec<crate::slides::props::PropFade>,
+    /// How far each prop has come on or gone off (ADR-0014).
+    pub(crate) prop_transitions: Vec<crate::slides::props::PropTransition>,
     /// True if the last frame drawn was part of a crossfade.
     pub(crate) animating: bool,
     /// True if the last frame drawn was part of a crossfade or a playing
@@ -102,15 +102,18 @@ pub(crate) struct Running {
 
     pub(crate) presentation_name: String,
     pub(crate) presentation: Presentation,
-    /// The presentation's slides in running order, shared with the drawing
-    /// thread.
+    /// The presentation's slides in running order, with what macros
+    /// changed by class (ADR-0014), shared with the drawing thread.
     pub(crate) slides: Arc<[Slide]>,
     /// The size each slide is designed at: its deck's (ADR-0005).
     pub(crate) slide_sizes: Vec<SlideSize>,
-    /// The fade into each slide: its deck's fade time.
-    pub(crate) fades: Vec<Duration>,
+    /// The transition into each slide: its own, or its deck's (ADR-0005).
+    pub(crate) transitions: Vec<model::Transition>,
     /// Bumped on every new presentation.
     pub(crate) presentation_version: u64,
+    /// The version the presentation had when it was loaded: later versions
+    /// are edits of it, whose slides are the same slides.
+    pub(crate) loaded_version: u64,
     pub(crate) show: Show,
 
     pub(crate) prerenderer: Prerenderer,
@@ -119,11 +122,15 @@ pub(crate) struct Running {
     pub(crate) generation: u64,
     /// The screens displays use (ADR-0010), each once.
     pub(crate) looks: Vec<Arc<model::Screen>>,
-    /// Each display's screen as the operator sent it, and the changes
-    /// macros made to screens' classes (ADR-0014): `looks` are these with
-    /// the changes made.
+    /// Each display's screen as the operator sent it, the changes macros
+    /// made by class (ADR-0014), and what the timers show (ADR-0010):
+    /// `looks` are the screens with these filled in, as are `slides`.
     pub(crate) sent_screens: Vec<protocol::DisplayScreen>,
     pub(crate) class_changes: crate::slides::classes::ClassChanges,
+    pub(crate) live_texts: crate::slides::live_texts::LiveTexts,
+    /// When the time of day next changes, while a slide, screen or prop
+    /// shows it (ADR-0010); otherwise nothing ticks.
+    pub(crate) next_clock: Option<Instant>,
     /// Which of `looks` each display (by label) uses; others show the
     /// default look.
     pub(crate) look_of: HashMap<String, usize>,

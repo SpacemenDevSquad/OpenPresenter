@@ -20,6 +20,29 @@ pub struct PackedSound {
     pub bytes: Vec<u8>,
 }
 
+/// A font file packed in a file (ADR-0002): its name, such as
+/// `Avenir.ttc`, and its bytes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackedFont {
+    /// The file's name where it came from, kept when it is added to the
+    /// library's fonts folder.
+    pub name: String,
+    /// The font file.
+    pub bytes: Vec<u8>,
+}
+
+/// What a file carries besides its data: the pictures (ADR-0009), sounds
+/// (ADR-0012) and fonts (ADR-0002) it uses.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Attachments {
+    /// Its pictures.
+    pub images: Vec<StoredImage>,
+    /// Its sounds.
+    pub sounds: Vec<PackedSound>,
+    /// Its fonts that aren't bundled.
+    pub fonts: Vec<PackedFont>,
+}
+
 /// A video packed in a library file (ADR-0004): what the database records
 /// about it, and its poster.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,7 +58,7 @@ pub(crate) fn save_packed<T: Serialize>(
     path: &Path,
     magic: &[u8; 8],
     value: &T,
-    (images, sounds): (&[StoredImage], &[PackedSound]),
+    attachments: &Attachments,
     videos: &[(PackedVideo, PathBuf)],
 ) -> Result<(), FileError> {
     let io_error = |file: &Path| {
@@ -43,7 +66,7 @@ pub(crate) fn save_packed<T: Serialize>(
         move |source| FileError::Io { path: file, source }
     };
     let packed: Vec<PackedVideo> = videos.iter().map(|(video, _)| video.clone()).collect();
-    let sections = memory_sections(value, images, sounds, &packed)?;
+    let sections = memory_sections(value, attachments, &packed)?;
     let mut entries: Vec<(u16, u16, u64)> = sections
         .iter()
         .map(|(kind, encoding, bytes)| (*kind, *encoding, bytes.len() as u64))
@@ -89,17 +112,15 @@ pub(crate) fn save_packed<T: Serialize>(
     written
 }
 
-/// An opened file with videos (`.oplib`, `.opb`): its data and pictures,
-/// and the videos packed in it, which are copied out one at a time with
-/// [`PackedFile::copy_video`].
+/// An opened file with videos (`.oplib`, `.opb`): its data, pictures,
+/// sounds and fonts, and the videos packed in it, which are copied out one
+/// at a time with [`PackedFile::copy_video`].
 #[derive(Debug)]
 pub struct PackedFile<T> {
     /// The library, or the presentation.
     pub data: T,
-    /// Its pictures.
-    pub images: Vec<StoredImage>,
-    /// Its sounds (ADR-0012).
-    pub sounds: Vec<PackedSound>,
+    /// Its pictures, sounds and fonts.
+    pub attachments: Attachments,
     /// The videos its slides use (ADR-0004).
     pub videos: Vec<PackedVideo>,
     pub(crate) path: PathBuf,
@@ -160,8 +181,7 @@ pub(crate) fn load_packed<T: DeserializeOwned>(
     let container: Container<T> = read_container(&mut file, length, magic, wrong_file)?;
     Ok(PackedFile {
         data: container.value,
-        images: container.images,
-        sounds: container.sounds,
+        attachments: container.attachments,
         videos: container.videos,
         path: path.to_path_buf(),
         video_ranges: container.video_ranges,

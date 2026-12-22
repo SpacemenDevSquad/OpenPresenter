@@ -1,0 +1,70 @@
+import { DropDown } from "../controls/drop_down.slint";
+import { QuickMenu } from "../show/quick_menu.slint";
+import { Theme } from "../theme/theme.slint";
+
+// A setting's name, then its drop-down.
+component Choice inherits HorizontalLayout {
+    in property <string> label;
+    spacing: 8px;
+    alignment: start;
+    Text {
+        width: 120px;
+        text: root.label;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    @children
+}
+
+// Settings → User Interface: the window's colors (ADR-0020), and whether
+// the quick menu shows macros and props as a grid or a list.
+export component UserInterfaceOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    Text {
+        text: "User Interface";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Choice {
+        label: "Theme";
+        DropDown {
+            width: 160px;
+            model: ["Violet", "Dark", "Orange"];
+            current-index <=> Theme.choice;
+            selected => { Theme.changed(); }
+        }
+    }
+    Rectangle { height: 6px; }
+    Text {
+        text: "Quick Menu";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Choice {
+        label: "Show macros as";
+        DropDown {
+            width: 160px;
+            model: ["Grid", "List"];
+            current-index: QuickMenu.macros-grid ? 0 : 1;
+            selected(choice) => {
+                QuickMenu.macros-grid = choice == "Grid";
+                QuickMenu.changed();
+            }
+        }
+    }
+    Choice {
+        label: "Show props as";
+        DropDown {
+            width: 160px;
+            model: ["Grid", "List"];
+            current-index: QuickMenu.props-grid ? 0 : 1;
+            selected(choice) => {
+                QuickMenu.props-grid = choice == "Grid";
+                QuickMenu.changed();
+            }
+        }
+    }
+}

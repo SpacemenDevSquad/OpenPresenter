@@ -19,6 +19,7 @@ import { AddDisplayDialog, KeepDisplayDialog } from "displays/dialogs.slint";
 import { DisplayData, Displays } from "displays/displays.slint";
 import { SlideEditor } from "editor/slide_editor.slint";
 import { Looks } from "editor/looks.slint";
+import { ElementConfig } from "editor/config_state.slint";
 import { Editor } from "editor/state.slint";
 import { DesignData, EditorElement, GuideLine, KindRow, LinePiece, PointPlace, SelectionRect } from "editor/types.slint";
 import { Files } from "files/files.slint";
@@ -41,6 +42,10 @@ import { DeveloperSettings } from "settings/developer.slint";
 import { SavingSettings } from "settings/saving.slint";
 import { SettingsTab } from "settings/settings_tab.slint";
 import { UpdateSettings } from "settings/updates.slint";
+import { FontSettings } from "settings/fonts.slint";
+import { ImageSettings } from "settings/images.slint";
+import { QuickTimers, TimerEntry } from "show/timers.slint";
+import { TimerDialog } from "show/timer_dialog.slint";
 import { VideoSettings } from "settings/video.slint";
 import { LiveKeys } from "show/live_keys.slint";
 import { NewLabel, RecentLabel, SlideLabels } from "show/new_label.slint";
@@ -58,7 +63,7 @@ import { ConnectionState, Status } from "window/status.slint";
 import { FileChoice, Submenus } from "window/submenus.slint";
 import { TopBar } from "window/top_bar.slint";
 
-export { Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, VideoSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
+export { Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, ImageSettings, VideoSettings, FontSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, ElementConfig, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
 
 export component AppWindow inherits Window {
     title: root.window-title;
@@ -178,6 +183,11 @@ export component AppWindow inherits Window {
                     shortcut: Commands.export-bundle;
                     activated => { submenus.choose(FileChoice.export-bundle, 0); }
                 }
+            }
+            MenuItem {
+                title: "Import Macro…";
+                shortcut: Commands.import-macro;
+                activated => { Files.import-macro(); }
             }
             MenuSeparator {}
             MenuItem {
@@ -346,6 +356,7 @@ export component AppWindow inherits Window {
         if UpdateDialog.open: UpdateNotice {}
         if ConfirmDialog.open: AreYouSure {}
         if NameDialog.open: TypeName {}
+        if QuickTimers.dialog-open: TimerDialog {}
         if RestoreDialog.open: ChooseBackup {}
         if MediaDialog.open: ChooseMedia {}
         if ProgressDialog.open: ShowProgress {}

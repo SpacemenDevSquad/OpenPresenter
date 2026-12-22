@@ -4,7 +4,7 @@ use crate::elements::element::Element;
 use crate::elements::live_input::LiveKind;
 use crate::frame::SlideSize;
 use crate::slides::slide::Slide;
-use crate::text::text_box::TextSource;
+use crate::transitions::{Direction, Transition, TransitionKind};
 use serde::{Deserialize, Serialize};
 
 /// A one-slide design made in the Overlays tab and kept in the library
@@ -22,23 +22,30 @@ pub struct Design {
     /// lyrics alone for a band's confidence monitor. Only the kinds of the
     /// slide's elements in [`hidden_kinds`](Self::hidden_kinds) are left
     /// out (ADR-0010).
-    #[serde(default)]
     pub hide_slide: bool,
     /// On a screen with [`hide_slide`](Self::hide_slide): which kinds of
     /// the live slide's elements are left out (all, unless changed).
-    #[serde(default)]
     pub hidden_kinds: HiddenKinds,
-    /// On a screen (ADR-0010): displays using it fade this long (in
-    /// milliseconds) instead of the deck's fade time. `None`: the deck's.
-    /// On a prop (ADR-0014): how long it takes to fade on and off a
-    /// display. `None`: [`PROP_FADE_MS`].
-    #[serde(default)]
-    pub fade_ms: Option<u32>,
+    /// On a screen (ADR-0010): the live slide's elements whose class is in
+    /// [`hidden_classes`](Self::hidden_classes) are left out; the rest of
+    /// it still shows.
+    pub hide_by_class: bool,
+    /// The classes [`hide_by_class`](Self::hide_by_class) leaves out, kept
+    /// while it is off.
+    pub hidden_classes: Vec<String>,
+    /// On a prop (ADR-0014): how it comes on a display, and goes off it
+    /// (the same, reversed). `None`: [`PROP_TRANSITION`]. Other designs
+    /// have none.
+    pub transition: Option<Transition>,
 }
 
-/// How long a prop takes to fade on and off a display unless it says
-/// otherwise (ADR-0014), in milliseconds.
-pub const PROP_FADE_MS: u32 = 500;
+/// How a prop comes on and goes off a display unless it says otherwise
+/// (ADR-0014): a half-second fade.
+pub const PROP_TRANSITION: Transition = Transition {
+    kind: TransitionKind::Fade,
+    duration_ms: 500,
+    direction: Direction::Left,
+};
 
 /// Which kinds of the live slide's elements a screen with Hide slide
 /// content leaves out (ADR-0010). Sounds aren't drawn anyway.
@@ -52,6 +59,8 @@ pub struct HiddenKinds {
     pub images: bool,
     /// Videos.
     pub videos: bool,
+    /// Cameras and display captures (a sound input isn't drawn anyway).
+    pub live_inputs: bool,
 }
 
 impl Default for HiddenKinds {
@@ -68,6 +77,7 @@ impl HiddenKinds {
         shapes: true,
         images: true,
         videos: true,
+        live_inputs: true,
     };
 
     /// Whether `element` is left out.
@@ -79,18 +89,19 @@ impl HiddenKinds {
             }
             Element::Image(_) => self.images,
             Element::Video(_) => self.videos,
-            Element::LiveInput(live) => live.kind != LiveKind::Audio && self.videos,
+            Element::LiveInput(live) => live.kind != LiveKind::Audio && self.live_inputs,
             Element::Audio(_) => false,
         }
     }
 
-    /// As a number for storing: one bit each for text, shapes, images and
-    /// videos.
+    /// As a number for storing: one bit each for text, shapes, images,
+    /// videos and live inputs.
     pub fn bits(&self) -> u8 {
         u8::from(self.text)
             | u8::from(self.shapes) << 1
             | u8::from(self.images) << 2
             | u8::from(self.videos) << 3
+            | u8::from(self.live_inputs) << 4
     }
 
     /// From [`HiddenKinds::bits`].
@@ -100,6 +111,7 @@ impl HiddenKinds {
             shapes: bits & 2 != 0,
             images: bits & 4 != 0,
             videos: bits & 8 != 0,
+            live_inputs: bits & 16 != 0,
         }
     }
 }
@@ -169,23 +181,46 @@ impl Design {
             slide: Slide::default(),
             hide_slide: false,
             hidden_kinds: HiddenKinds::default(),
-            fade_ms: None,
+            hide_by_class: false,
+            hidden_classes: Vec::new(),
+            transition: None,
         }
+    }
+
+    /// Whether a screen leaves the live slide's `element` out: by its kind
+    /// or by its class (either is enough).
+    pub fn hides(&self, element: &Element) -> bool {
+        let class = element.class();
+        (self.hide_slide && self.hidden_kinds.hides(element))
+            || (self.hide_by_class
+                && !class.is_empty()
+                && self.hidden_classes.iter().any(|hidden| hidden == class))
+    }
+
+    /// How this prop comes on and goes off a display (ADR-0014): its own
+    /// transition, or [`PROP_TRANSITION`]. Props can't turn as a block,
+    /// which needs a slide on both faces: one says Fade instead.
+    pub fn prop_transition(&self) -> Transition {
+        let mut transition = self.transition.unwrap_or(PROP_TRANSITION);
+        if transition.kind == TransitionKind::Block {
+            transition.kind = TransitionKind::Fade;
+        }
+        transition
     }
 
     /// What a display using this screen shows while slide `index` of
     /// `slides` is live, for slides of `size` (ADR-0010): the live slide
-    /// (with [`hide_slide`](Self::hide_slide), without the kinds of
-    /// elements it hides), with the screen's
+    /// (without the kinds of elements [`hide_slide`](Self::hide_slide)
+    /// hides, nor the classes [`hide_by_class`](Self::hide_by_class) hides),
+    /// with the screen's
     /// elements on top, scaled to `size`. A text box with a
-    /// [`TextSource`] shows that slide's text in its own style (empty if
+    /// [`TextSource`](crate::TextSource) shows that slide's text in its own style (empty if
     /// there is no such slide).
     pub fn screen_view(&self, slides: &[Slide], index: usize, size: SlideSize) -> Slide {
         let mut view = match slides.get(index) {
-            Some(live) if self.hide_slide => {
+            Some(live) if self.hide_slide || self.hide_by_class => {
                 let mut kept = live.clone();
-                kept.elements
-                    .retain(|element| !self.hidden_kinds.hides(element));
+                kept.elements.retain(|element| !self.hides(element));
                 kept
             }
             Some(live) => live.clone(),
@@ -196,33 +231,10 @@ impl Design {
         } else {
             self.slide.scaled(self.slide_size, size)
         };
-        for mut element in screen.elements {
-            if let Element::Text(text_box) = &mut element
-                && let Some(source) = text_box.text_source
-            {
-                text_box.text = source_text(slides, index, source);
-                text_box.spans.clear();
-                text_box.text_source = None;
-            }
-            view.elements.push(element);
-        }
-        view
+        view.elements.extend(screen.elements);
+        // The live slide's own boxes may show other text too.
+        view.with_text_sources(slides, index).unwrap_or(view)
     }
-}
-
-/// All the text of the slide `source` names, relative to slide `index`.
-/// Previous and next skip disabled slides, as the show does.
-fn source_text(slides: &[Slide], index: usize, source: TextSource) -> String {
-    let enabled = |position: &usize| slides.get(*position).is_some_and(|slide| !slide.disabled);
-    let found = match source {
-        TextSource::CurrentSlide => Some(index),
-        TextSource::PreviousSlide => (0..index).rev().find(enabled),
-        TextSource::NextSlide => (index + 1..slides.len()).find(enabled),
-    };
-    found
-        .and_then(|position| slides.get(position))
-        .map(Slide::text)
-        .unwrap_or_default()
 }
 
 #[cfg(test)]
