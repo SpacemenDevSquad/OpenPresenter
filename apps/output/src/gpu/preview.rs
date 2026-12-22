@@ -1,12 +1,14 @@
 //! A pop-out preview window: what a display shows, with rounded corners,
-//! on the operator's backdrop. The display draws its picture into this
+//! on the operator's backdrop, under a row with the display's name. The display draws its picture into this
 //! window's mirror texture in the same pass as its own frame, so the
 //! preview shows exactly what the screen does.
 
 use crate::gpu::device::Gpu;
+use crate::gpu::preview_header::{HEADER_HEIGHT, PreviewHeader};
 use crate::gpu::surface::FrameOutcome;
 use crate::gpu::window_surface::{Frame, WindowSurface};
-use protocol::Backdrop;
+use protocol::PreviewLook;
+use slide_render::RenderedSlide;
 use std::sync::Arc;
 use winit::window::Window;
 
@@ -30,7 +32,9 @@ pub(crate) struct PreviewSurface {
     bind_group: wgpu::BindGroup,
     /// The display's picture at the size shown here, once it has drawn.
     mirror: Option<Mirror>,
-    backdrop: Backdrop,
+    look: PreviewLook,
+    /// The display's name and frame times.
+    header: PreviewHeader,
 }
 
 struct Mirror {
@@ -45,7 +49,7 @@ impl PreviewSurface {
     pub(crate) fn new(
         gpu: &mut Gpu,
         window: Arc<Window>,
-        backdrop: Backdrop,
+        look: PreviewLook,
         frame_ready: impl Fn() + Send + 'static,
     ) -> anyhow::Result<Self> {
         let target = gpu.create_window_surface(window.clone(), frame_ready)?;
@@ -97,6 +101,8 @@ impl PreviewSurface {
             mapped_at_creation: false,
         });
         let bind_group = gpu.overlay_bind_group(&gpu.black_view, &params);
+        let mut header = PreviewHeader::new(gpu, target.config.format);
+        header.set_colors(look.text, look.muted_text);
         Ok(Self {
             window,
             target,
@@ -104,7 +110,8 @@ impl PreviewSurface {
             params,
             bind_group,
             mirror: None,
-            backdrop,
+            look,
+            header,
         })
     }
 
@@ -118,9 +125,20 @@ impl PreviewSurface {
         self.target.resize(gpu, width, height)
     }
 
-    /// Changes the colors behind the picture.
-    pub(crate) fn set_backdrop(&mut self, backdrop: Backdrop) {
-        self.backdrop = backdrop;
+    /// Changes the colors: the operator's theme.
+    pub(crate) fn set_look(&mut self, look: PreviewLook) {
+        self.header.set_colors(look.text, look.muted_text);
+        self.look = look;
+    }
+
+    /// The display's name at the top, drawn white by the label renderer.
+    pub(crate) fn set_title(&mut self, gpu: &Gpu, image: &RenderedSlide) {
+        self.header.set_title(gpu, image);
+    }
+
+    /// The frame times beside it, drawn white by the label renderer.
+    pub(crate) fn set_info(&mut self, gpu: &Gpu, image: &RenderedSlide) {
+        self.header.set_info(gpu, image);
     }
 
     /// Asks for a frame buffer, to draw once it arrives.
@@ -194,6 +212,13 @@ impl PreviewSurface {
         let params = self.params(display_size);
         gpu.queue
             .write_buffer(&self.params, 0, bytemuck::cast_slice(&params));
+        let scale = self.window.scale_factor() as f32;
+        self.header.prepare(
+            gpu,
+            self.target.size(),
+            scale,
+            self.target.config.format.is_srgb(),
+        );
         let mut encoder = gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -220,13 +245,19 @@ impl PreviewSurface {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
             pass.draw(0..3, 0..1);
+            self.header.draw(&mut pass);
         }
         self.target.present(gpu, frame, encoder)
     }
 
     fn picture_rect(&self, display_size: (u32, u32)) -> [f32; 4] {
-        let margin = MARGIN * self.window.scale_factor() as f32;
-        picture_rect(self.target.size(), display_size, margin)
+        let scale = self.window.scale_factor() as f32;
+        picture_rect(
+            self.target.size(),
+            display_size,
+            MARGIN * scale,
+            HEADER_HEIGHT * scale,
+        )
     }
 
     /// The shader's parameters (see `preview.wgsl`).
@@ -238,8 +269,9 @@ impl PreviewSurface {
         } else {
             0.0
         };
-        let stops = &self.backdrop.stops[..self.backdrop.stops.len().min(MAX_STOPS)];
-        let angle = f32::from(self.backdrop.angle).to_radians();
+        let backdrop = &self.look.backdrop;
+        let stops = &backdrop.stops[..backdrop.stops.len().min(MAX_STOPS)];
+        let angle = f32::from(backdrop.angle).to_radians();
         let mut params = [[0.0; 4]; 3 + MAX_STOPS];
         params[0] = [width as f32, height as f32, srgb, RADIUS * scale];
         params[1] = self.picture_rect(display_size);
@@ -258,11 +290,17 @@ impl PreviewSurface {
 }
 
 /// Where the picture goes in a window of `window` pixels: the display's
-/// shape, as big as fits inside `margin`, in the middle. Left, top, width
-/// and height, in pixels.
-pub(crate) fn picture_rect(window: (u32, u32), display: (u32, u32), margin: f32) -> [f32; 4] {
+/// shape, as big as fits below a row `top` pixels high and inside
+/// `margin` on the other sides, in the middle of that room. Left, top,
+/// width and height, in pixels.
+pub(crate) fn picture_rect(
+    window: (u32, u32),
+    display: (u32, u32),
+    margin: f32,
+    top: f32,
+) -> [f32; 4] {
     let room_width = (window.0 as f32 - 2.0 * margin).max(1.0);
-    let room_height = (window.1 as f32 - 2.0 * margin).max(1.0);
+    let room_height = (window.1 as f32 - top - margin).max(1.0);
     let aspect = display.0.max(1) as f32 / display.1.max(1) as f32;
     let (width, height) = if room_width / room_height > aspect {
         (room_height * aspect, room_height)
@@ -271,7 +309,7 @@ pub(crate) fn picture_rect(window: (u32, u32), display: (u32, u32), margin: f32)
     };
     [
         (window.0 as f32 - width) / 2.0,
-        (window.1 as f32 - height) / 2.0,
+        top + (room_height - height) / 2.0,
         width,
         height,
     ]

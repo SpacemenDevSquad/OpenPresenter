@@ -239,7 +239,7 @@ The output engine and its displays, as the operator sees them.
 | [`src/controller/output/link.rs`](src/controller/output/link.rs) | Takes in what the output engine reports, and tells it everything when it connects. |
 | [`src/controller/output/displays.rs`](src/controller/output/displays.rs) | Chooses which displays are used, and tries a new one before keeping it. |
 | [`src/controller/output/display_names.rs`](src/controller/output/display_names.rs) | Keeps the names people give displays. |
-| [`src/controller/output/preview.rs`](src/controller/output/preview.rs) | Shows the picture of what a display is showing, and asks for its pop-out window. |
+| [`src/controller/output/preview.rs`](src/controller/output/preview.rs) | Shows the picture of what a display is showing, asks for its pop-out window, and sends how pop-outs look. |
 | [`src/controller/output/playback.rs`](src/controller/output/playback.rs) | The play button and bar under that picture, for the live slide's video or sound. |
 
 ## `src/controller/overlays/`

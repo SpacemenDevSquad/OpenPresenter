@@ -8,7 +8,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Added
 
-- **Pop-out live preview:** point at the Show sidebar's output preview and click its share button to open a window showing exactly what that display shows.
+- **Pop-out live preview:** point at the Show sidebar's output preview and click its share button to open a window showing exactly what that display shows, with its name and frame times at the top, in the operator's theme.
 - **Settings → Video → Video decoder:** Auto, Hardware (VideoToolbox, Direct3D 11 or VA-API) or Software. A video the chosen decoders can't play says so.
 - **Fonts travel with your files:** playlists, decks, libraries and bundles carry the fonts they use, so they look the same on another computer. Fonts whose makers don't allow sharing are left out, with a note. **Settings → Fonts** opens or purges the folder they are kept in.
 - **Timers** in the Show tab's quick menu: + makes one that counts down a length or to a time of day. Start, stop and reset each from the list. They are kept with the library.

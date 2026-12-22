@@ -49,6 +49,7 @@ impl Running {
             )
             .chain(self.playback_wake())
             .chain(self.next_clock)
+            .chain(self.next_preview_retry())
             .fold(self.next_check, Instant::min)
     }
 
@@ -150,7 +151,7 @@ impl Running {
             .previews
             .iter_mut()
             .find(|preview| preview.display == output.label);
-        let mirror = match preview {
+        let mut mirror = match preview {
             Some(preview) => {
                 let view = preview.surface.mirror(gpu, size, output.surface.format());
                 Some((preview, view))
@@ -161,12 +162,16 @@ impl Running {
             output
                 .surface
                 .draw(gpu, frame, amount, mirror.as_ref().map(|(_, view)| view));
+        let finished = Instant::now();
         if outcome == FrameOutcome::Presented
-            && let Some((preview, _)) = &mirror
+            && let Some((preview, _)) = &mut mirror
         {
+            // Its frame times are shown at its top, even without --debug.
+            preview
+                .stats
+                .record(finished, finished - now, output.moving);
             preview.surface.want_frame();
         }
-        let finished = Instant::now();
         let animating = amount < 1.0 || props_moving;
         // A playing video draws frame after frame too: they count towards
         // the overlay's frames per second like a fade's.

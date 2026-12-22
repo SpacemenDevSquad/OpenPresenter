@@ -2,7 +2,7 @@ use crate::commands::{Command, DisplayScreen};
 use crate::displays::DisplayInfo;
 use crate::events::{Event, LiveState, OutputState, Playback};
 use crate::messages::{ClientMessage, ServerMessage, decode_line, encode_line};
-use crate::previews::{Backdrop, BackdropStop};
+use crate::previews::{Backdrop, BackdropStop, PreviewLook};
 use crate::props::{PropPlace, PropShown};
 use model::{Item, Presentation, Slide};
 use serde::Serialize;
@@ -118,18 +118,24 @@ fn every_message_round_trips_on_one_line() {
         Command::PopOutPreview {
             display: "DELL U2720Q".into(),
             title: "Stage".into(),
-            backdrop: Backdrop {
-                angle: 135,
-                stops: vec![
-                    BackdropStop {
-                        color: [10, 18, 48],
-                        percent: 0,
-                    },
-                    BackdropStop {
-                        color: [52, 18, 122],
-                        percent: 100,
-                    },
-                ],
+        },
+        Command::SetPreviewLook {
+            look: PreviewLook {
+                backdrop: Backdrop {
+                    angle: 135,
+                    stops: vec![
+                        BackdropStop {
+                            color: [10, 18, 48],
+                            percent: 0,
+                        },
+                        BackdropStop {
+                            color: [52, 18, 122],
+                            percent: 100,
+                        },
+                    ],
+                },
+                text: [240, 240, 245],
+                muted_text: [150, 150, 160],
             },
         },
         Command::Shutdown,

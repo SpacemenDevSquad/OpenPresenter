@@ -1,6 +1,6 @@
 //! What the operator asks the output engine to do.
 
-use crate::previews::Backdrop;
+use crate::previews::PreviewLook;
 use model::Presentation;
 use serde::{Deserialize, Serialize};
 
@@ -208,10 +208,14 @@ pub enum Command {
     PopOutPreview {
         /// Which display (its label).
         display: String,
-        /// The window's title: the display's name.
+        /// The display's name, shown at the top of the window.
         title: String,
-        /// The colors behind the picture.
-        backdrop: Backdrop,
+    },
+    /// How pop-out previews look: the operator's theme. Sent after
+    /// connecting and whenever the theme changes; open previews follow.
+    SetPreviewLook {
+        /// The colors.
+        look: PreviewLook,
     },
     /// Close the output engine. Sent when the operator quits normally.
     Shutdown,

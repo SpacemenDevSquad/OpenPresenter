@@ -113,6 +113,7 @@ impl App {
             ring: None,
             previews: Vec::new(),
             preview_requests: Vec::new(),
+            preview_look: previews::default_look(),
             presentation_name: String::new(),
             presentation: Presentation::default(),
             slides: Arc::from(Vec::new()),
@@ -207,6 +208,7 @@ impl ApplicationHandler<UserEvent> for App {
         if !running.preview_requests.is_empty() {
             running.open_previews(event_loop);
         }
+        running.retry_previews(now);
         running.hide_idle_pointers(now);
         running.report_playback(now);
         event_loop.set_control_flow(ControlFlow::WaitUntil(running.next_wake()));
@@ -264,6 +266,10 @@ impl ApplicationHandler<UserEvent> for App {
                 running.next_check = Instant::now();
             }
             WindowEvent::Moved(_) => running.next_check = Instant::now(),
+            // A preview just shown may have missed its first frame.
+            WindowEvent::Focused(true) => {
+                running.want_preview_frame(window_id);
+            }
             WindowEvent::Occluded(false) => {
                 if !running.want_preview_frame(window_id) {
                     running.window_visible(window_id);

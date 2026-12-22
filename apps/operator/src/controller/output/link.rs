@@ -99,6 +99,7 @@ impl Controller {
         self.send_audio_output();
         // And the video decoder (ADR-0011).
         self.send_video_decoder();
+        self.send_preview_look();
         // The output engine keeps no screens of its own (ADR-0010): send
         // them again even if they haven't changed here.
         self.display_screens.clear();

@@ -9,6 +9,6 @@ The messages the operator and the output engine send each other, and the only wa
 | [`src/commands.rs`](src/commands.rs) | Everything the operator can ask for, such as going to a slide or clearing the screen. |
 | [`src/events.rs`](src/events.rs) | What the output engine reports, such as which slide is live. |
 | [`src/displays.rs`](src/displays.rs) | What is known about a display: its name, size and place. |
-| [`src/previews.rs`](src/previews.rs) | The colors behind a pop-out preview window. |
+| [`src/previews.rs`](src/previews.rs) | How pop-out preview windows look: the operator's theme colors. |
 | [`src/props.rs`](src/props.rs) | Which props are showing, and where. |
 | [`tests/unit/`](tests/unit/) | The tests, laid out in the same folders as `src/`. |

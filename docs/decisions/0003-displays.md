@@ -16,7 +16,7 @@
 - The display being pointed at gets a **red ring**: four thin click-through windows along its edges.
 - Moving the mouse over an output shows a **✕** for 3 seconds, which removes that display.
 
-**Pop-out previews** (`PopOutPreview`). The button at the top-left of the Show sidebar's preview opens a normal window on the computer's own screen that shows what that display shows, on the operator's backdrop (its colors are sent with the command) with rounded corners. The output engine owns it, with wgpu only, no Slint: the display draws the same frame into the preview's texture in the same pass, so the preview is exactly what the screen shows and costs nothing while nothing moves. It closes with its close button or when the display goes. Asking again brings it forward.
+**Pop-out previews** (`PopOutPreview`, `SetPreviewLook`). The button at the top-left of the Show sidebar's preview opens a normal window on the computer's own screen that shows what that display shows, rounded, on the operator's backdrop. A row at its top has the display's name and its size and frame times, always, even without `--debug`; on macOS the window's buttons share that row. The operator sends its theme's colors after connecting and when the theme changes, and open previews follow. The output engine owns the window, with wgpu only, no Slint: the display draws the same frame into the preview's texture in the same pass, so the preview is exactly what the screen shows and costs nothing while nothing moves. It closes with its close button or when the display goes. Asking again brings it forward.
 
 **macOS windows.** Output windows are borderless and sit just above the menu bar's level, on their display in every Space. They do not use system fullscreen, where the menu bar and title bar sometimes appeared on the projector. Windows and Linux use winit's borderless fullscreen; on Wayland that is a fullscreen-on-output request.
 
@@ -31,5 +31,5 @@
 
 - On Windows and Linux, moving a display to another connector changes its label. Two identical displays are told apart only by the system's order.
 - Wayland has no red ring: apps can't place windows there.
-- A preview's backdrop is the theme's when it opened; it doesn't follow a theme changed later.
+- A new window may not take its first frame before it is on screen, so a preview tries a skipped frame again a few times, 250 ms apart.
 - `apps/output/src/displays/macos.rs` has one `unsafe` block to re-check whenever winit is upgraded.

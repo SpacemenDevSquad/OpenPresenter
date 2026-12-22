@@ -19,6 +19,7 @@ pub(crate) mod frame_stats;
 pub(crate) mod pipelines;
 pub(crate) mod presenter;
 pub(crate) mod preview;
+pub(crate) mod preview_header;
 pub(crate) mod surface;
 pub(crate) mod textures;
 pub(crate) mod window_surface;

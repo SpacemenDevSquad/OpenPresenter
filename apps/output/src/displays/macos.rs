@@ -140,3 +140,15 @@ fn cover(
     ns_window.setFrame_display(frame, true);
     Ok(())
 }
+
+/// A pop-out preview's window buttons in a row at the top of its own
+/// picture, as in the operator's window, instead of over a title bar.
+pub(crate) fn title_bar_in_window(
+    attributes: winit::window::WindowAttributes,
+) -> winit::window::WindowAttributes {
+    use winit::platform::macos::WindowAttributesExtMacOS;
+    attributes
+        .with_titlebar_transparent(true)
+        .with_title_hidden(true)
+        .with_fullsize_content_view(true)
+}

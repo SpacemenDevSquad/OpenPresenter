@@ -102,6 +102,8 @@ pub(crate) struct Running {
     /// Pop-out preview windows, and those asked for and not yet opened.
     pub(crate) previews: Vec<crate::app::previews::Preview>,
     pub(crate) preview_requests: Vec<crate::app::previews::PreviewRequest>,
+    /// How previews look: the operator's theme.
+    pub(crate) preview_look: protocol::PreviewLook,
 
     pub(crate) presentation_name: String,
     pub(crate) presentation: Presentation,

@@ -114,20 +114,13 @@ impl Running {
             Command::SetMediaPaused { paused } => self.set_media_paused(paused),
             Command::SeekMedia { position_ms } => self.seek_media(position_ms),
             Command::SetVideoDecoder { decoder } => crate::video::decoders::use_decoder(decoder),
-            Command::PopOutPreview {
-                display,
-                title,
-                backdrop,
-            } => {
+            Command::PopOutPreview { display, title } => {
                 // Opened before the window thread next waits: windows need
                 // the event loop.
                 self.preview_requests
-                    .push(crate::app::previews::PreviewRequest {
-                        display,
-                        title,
-                        backdrop,
-                    });
+                    .push(crate::app::previews::PreviewRequest { display, title });
             }
+            Command::SetPreviewLook { look } => self.set_preview_look(look),
             Command::HighlightDisplay { display } => {
                 self.highlight = display;
                 // The ring is drawn by the next check, which has the event

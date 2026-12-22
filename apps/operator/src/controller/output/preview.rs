@@ -4,7 +4,7 @@ use crate::controller::Controller;
 use crate::previews::{self, Purpose};
 use crate::ui;
 use model::Slide;
-use protocol::{Backdrop, BackdropStop, Command, DisplayInfo};
+use protocol::{Backdrop, BackdropStop, Command, DisplayInfo, PreviewLook};
 use slint::{Brush, ComponentHandle};
 
 /// Width of the sidebar's output preview image.
@@ -31,15 +31,31 @@ impl Controller {
     }
 
     /// The preview's pop-out button: a window on this computer's screen
-    /// showing what the display shows, on the window's own backdrop.
+    /// showing what the display shows.
     pub fn pop_out_preview(&self) {
-        let (Some(ui), Some(display)) = (self.ui.upgrade(), &self.preview_display) else {
+        let Some(display) = &self.preview_display else {
             return;
         };
         self.link.send(Command::PopOutPreview {
             display: display.clone(),
             title: self.display_name(display),
-            backdrop: backdrop_of(&ui.global::<ui::Theme>().get_backdrop()),
+        });
+    }
+
+    /// Tells the output engine how pop-out previews look: the window's
+    /// theme. Sent after connecting and when the theme changes.
+    pub(crate) fn send_preview_look(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let theme = ui.global::<ui::Theme>();
+        let rgb = |color: slint::Color| [color.red(), color.green(), color.blue()];
+        self.link.send(Command::SetPreviewLook {
+            look: PreviewLook {
+                backdrop: backdrop_of(&theme.get_backdrop()),
+                text: rgb(theme.get_text()),
+                muted_text: rgb(theme.get_muted_text()),
+            },
         });
     }
 
