@@ -14,6 +14,7 @@ mod keys;
 mod labels;
 mod library;
 mod lines;
+mod macro_controls;
 mod macro_variables;
 mod macros;
 mod menu_bar;

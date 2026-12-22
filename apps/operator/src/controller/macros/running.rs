@@ -55,6 +55,20 @@ impl Controller {
         else {
             return;
         };
+        self.run_from_button(id);
+    }
+
+    /// Run was clicked under the canvas: the macro open there runs, as if
+    /// its pinned button had been clicked.
+    pub fn macros_run_selected(&mut self) {
+        if let Some(id) = self.macros.selected {
+            self.run_from_button(id);
+        }
+    }
+
+    /// Runs macro `id` for a button (pinned, or Run), unless a run started
+    /// by a button is still going.
+    fn run_from_button(&mut self, id: MacroId) {
         if self
             .macros
             .running

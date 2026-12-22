@@ -9,7 +9,7 @@ use slint::ComponentHandle;
 type Size = (&'static str, fn(&Sizes) -> f32, fn(&Sizes, f32));
 
 /// Every size, in points (or slides).
-const SIZES: [Size; 6] = [
+const SIZES: [Size; 7] = [
     (
         "sidebars.show_left",
         |sizes| sizes.get_show_left(),
@@ -29,6 +29,11 @@ const SIZES: [Size; 6] = [
         "sidebars.edit_right",
         |sizes| sizes.get_edit_right(),
         |sizes, width| sizes.set_edit_right(width),
+    ),
+    (
+        "sidebars.macros_left",
+        |sizes| sizes.get_macros_left(),
+        |sizes, width| sizes.set_macros_left(width),
     ),
     (
         "show.slides_in_row",

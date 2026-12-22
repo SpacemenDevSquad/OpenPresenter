@@ -498,7 +498,7 @@ The Macros tab, and the pinned macros on the Show tab.
 | [`ui/macros/tooltips.slint`](ui/macros/tooltips.slint) | What each block does, for its tooltip. |
 | [`ui/macros/block_menus.slint`](ui/macros/block_menus.slint) | The menus of those values, on the canvas and in the palette. |
 | [`ui/macros/canvas_keys.slint`](ui/macros/canvas_keys.slint) | The keys that work on selected blocks. |
-| [`ui/macros/zoom_buttons.slint`](ui/macros/zoom_buttons.slint) | Zoom in, zoom out and center. |
+| [`ui/macros/zoom_buttons.slint`](ui/macros/zoom_buttons.slint) | Zoom in, zoom out, center and run. |
 | [`ui/macros/dialog.slint`](ui/macros/dialog.slint) | Names a macro and chooses its symbol. |
 | [`ui/macros/symbols.slint`](ui/macros/symbols.slint) | The symbols. |
 | [`ui/macros/pinned.slint`](ui/macros/pinned.slint) | The pinned macros, beside the slides. |
