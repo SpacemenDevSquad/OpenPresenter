@@ -59,3 +59,22 @@ fn without_a_display_there_is_no_pop_out_button() {
     point_at_preview(&ui);
     assert!(shown_buttons(&ui).is_empty());
 }
+
+#[test]
+fn the_pop_out_button_fades_out_instead_of_vanishing() {
+    let (ui, _) = show_tab(true);
+    point_at_preview(&ui);
+    // Nothing is drawn in tests, so a fade starts only once something
+    // looks at the button, as each drawn frame would.
+    assert_eq!(shown_buttons(&ui).len(), 1);
+    wait(400);
+    assert_eq!(shown_buttons(&ui).len(), 1);
+    let position = LogicalPosition::new(5.0, 5.0);
+    ui.window()
+        .dispatch_event(WindowEvent::PointerMoved { position });
+    assert_eq!(shown_buttons(&ui).len(), 1);
+    wait(100);
+    assert_eq!(shown_buttons(&ui).len(), 1, "still fading");
+    wait(400);
+    assert!(shown_buttons(&ui).is_empty(), "gone once faded");
+}

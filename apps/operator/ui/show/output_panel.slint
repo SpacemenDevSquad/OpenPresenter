@@ -64,7 +64,7 @@ export component OutputPanel inherits Panel {
             PopOutButton {
                 x: 8px;
                 y: 8px;
-                visible: OutputPreview.can-pop-out && (hover.has-hover || self.hovered);
+                shown: OutputPreview.can-pop-out && (hover.has-hover || self.hovered);
                 clicked => { OutputPreview.pop-out(); root.focus-keys(); }
             }
         }

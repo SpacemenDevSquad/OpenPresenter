@@ -5,6 +5,8 @@ import { LineIcon } from "../controls/buttons.slint";
 import { Theme } from "../theme/theme.slint";
 
 export component PopOutButton inherits Rectangle {
+    // Fades in while true, and out after.
+    in property <bool> shown;
     out property <bool> hovered: touch.has-hover;
     callback clicked();
     accessible-role: button;
@@ -16,6 +18,10 @@ export component PopOutButton inherits Rectangle {
     // Dark enough to see over any slide.
     background: touch.pressed ? #000000D0 : touch.has-hover ? #000000B0 : #00000080;
     animate background { duration: Theme.fade; easing: ease-out; }
+    opacity: root.shown ? 1 : 0;
+    animate opacity { duration: Theme.fade; easing: ease-in-out; }
+    // Clicks pass through once it has faded out.
+    visible: root.opacity > 0;
     LineIcon {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
