@@ -68,8 +68,6 @@ export component DeckOptions inherits VerticalLayout {
             selected => { DeckSettings.set-size(self.current-index); }
         }
     }
-    CustomSizeOptions {}
-    Rectangle { height: 4px; }
     HorizontalLayout {
         spacing: 12px;
         alignment: start;
@@ -122,6 +120,8 @@ export component DeckOptions inherits VerticalLayout {
             selected => { DeckSettings.set-direction(self.current-index); }
         }
     }
+    Rectangle { height: 10px; }
+    CustomSizeOptions {}
     Rectangle { height: 10px; }
     Text {
         text: "Text imports";

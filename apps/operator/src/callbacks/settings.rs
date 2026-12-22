@@ -1,6 +1,7 @@
 //! The sections of Settings → Configuration, and the remembered sizes.
 
 use super::place;
+use crate::controller::settings::slide_sizes::RatioSource;
 use crate::controller::settings::transitions::TransitionChange;
 use crate::controller::with_controller;
 use crate::ui::{self, AppWindow};
@@ -13,8 +14,14 @@ pub(super) fn connect(ui: &AppWindow) {
         .on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));
     deck_settings.on_set_size(|preset| with_controller(|c| c.set_default_deck_size(place(preset))));
     let slide_sizes = ui.global::<ui::SlideSizes>();
-    slide_sizes.on_add_typed(|text| with_controller(|c| c.add_typed_slide_size(&text)));
-    slide_sizes.on_add_display(|index| with_controller(|c| c.add_display_slide_size(place(index))));
+    slide_sizes.on_create(|mode, first, second, output| {
+        let source = match mode {
+            0 => RatioSource::Ratio,
+            1 => RatioSource::Resolution,
+            _ => RatioSource::Output(place(output)),
+        };
+        with_controller(|c| c.create_slide_size(source, &first, &second));
+    });
     slide_sizes.on_delete(|index| with_controller(|c| c.delete_slide_size(place(index))));
     deck_settings.on_set_transition(|index| {
         with_controller(|c| c.set_default_deck_transition(TransitionChange::Kind(index)))

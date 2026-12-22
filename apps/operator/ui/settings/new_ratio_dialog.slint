@@ -1,0 +1,75 @@
+// Settings → Deck → Create New Ratio: a custom aspect ratio by ratio,
+// resolution or an added display or output (ADR-0005).
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { Segments } from "../controls/choices.slint";
+import { DropDown } from "../controls/drop_down.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Dialog, DialogText, DialogTitle } from "../dialogs/dialog.slint";
+import { Theme } from "../theme/theme.slint";
+import { SlideSizes } from "slide_sizes.slint";
+
+export component NewRatioDialog inherits Dialog {
+    property <bool> typed: SlideSizes.dialog-mode < 2;
+    function create() {
+        SlideSizes.create(SlideSizes.dialog-mode, SlideSizes.dialog-first, SlideSizes.dialog-second, SlideSizes.dialog-output);
+    }
+    DialogTitle { text: "Create New Ratio"; }
+    Segments {
+        choices: ["Ratio", "Resolution", "Output"];
+        current: SlideSizes.dialog-mode;
+        chosen(index) => {
+            SlideSizes.dialog-mode = index;
+            SlideSizes.dialog-error = "";
+        }
+    }
+    // Two numbers: 16 : 9, or 1920 × 1080.
+    if root.typed: HorizontalLayout {
+        spacing: 10px;
+        TextField {
+            text <=> SlideSizes.dialog-first;
+            placeholder-text: SlideSizes.dialog-mode == 0 ? "16" : "1920";
+            input-type: decimal;
+            accepted => { root.create(); }
+        }
+        Text {
+            text: SlideSizes.dialog-mode == 0 ? ":" : "×";
+            color: Theme.muted-text;
+            vertical-alignment: center;
+        }
+        TextField {
+            text <=> SlideSizes.dialog-second;
+            placeholder-text: SlideSizes.dialog-mode == 0 ? "9" : "1080";
+            input-type: decimal;
+            accepted => { root.create(); }
+        }
+    }
+    if !root.typed && SlideSizes.displays.length > 0: DropDown {
+        model: SlideSizes.displays;
+        current-index <=> SlideSizes.dialog-output;
+    }
+    if !root.typed && SlideSizes.displays.length == 0: DialogText {
+        text: "No displays added";
+    }
+    if SlideSizes.dialog-error != "": Text {
+        text: SlideSizes.dialog-error;
+        color: Theme.live;
+        font-size: 12px;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        ThemeButton {
+            text: "Cancel";
+            clicked => { SlideSizes.dialog-open = false; }
+        }
+        ThemeButton {
+            text: "Create";
+            primary: true;
+            enabled: root.typed
+                ? SlideSizes.dialog-first != "" && SlideSizes.dialog-second != ""
+                : SlideSizes.dialog-output >= 0;
+            clicked => { root.create(); }
+        }
+    }
+}

@@ -39,6 +39,7 @@ import { CommandRow, Commands } from "settings/commands.slint";
 import { CreditRow, Credits } from "settings/credits.slint";
 import { DeckSettings } from "settings/deck.slint";
 import { CustomSize, SlideSizes } from "settings/slide_sizes.slint";
+import { NewRatioDialog } from "settings/new_ratio_dialog.slint";
 import { DeveloperSettings } from "settings/developer.slint";
 import { SavingSettings } from "settings/saving.slint";
 import { SettingsTab } from "settings/settings_tab.slint";
@@ -359,6 +360,7 @@ export component AppWindow inherits Window {
         if ConfirmDialog.open: AreYouSure {}
         if NameDialog.open: TypeName {}
         if QuickTimers.dialog-open: TimerDialog {}
+        if SlideSizes.dialog-open: NewRatioDialog {}
         if RestoreDialog.open: ChooseBackup {}
         if MediaDialog.open: ChooseMedia {}
         if ProgressDialog.open: ShowProgress {}

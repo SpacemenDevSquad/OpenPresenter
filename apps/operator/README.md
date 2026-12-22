@@ -548,7 +548,8 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/fonts.slint`](ui/settings/fonts.slint) | Settings → Fonts: the folder of fonts that came inside files. |
 | [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos, and the video folder. |
 | [`ui/settings/deck.slint`](ui/settings/deck.slint) | What new presentations start with. |
-| [`ui/settings/slide_sizes.slint`](ui/settings/slide_sizes.slint) | The Aspect ratio menus' sizes, and adding and deleting custom ones. |
+| [`ui/settings/slide_sizes.slint`](ui/settings/slide_sizes.slint) | The Aspect ratio menus' sizes, and the list of custom ones. |
+| [`ui/settings/new_ratio_dialog.slint`](ui/settings/new_ratio_dialog.slint) | Create New Ratio: a custom aspect ratio by ratio, resolution or output. |
 | [`ui/settings/library.slint`](ui/settings/library.slint) | Categories, and moving a library. |
 | [`ui/settings/backups.slint`](ui/settings/backups.slint) | Backups of the library, in the same section. |
 | [`ui/settings/saving.slint`](ui/settings/saving.slint) | Autosaving. |

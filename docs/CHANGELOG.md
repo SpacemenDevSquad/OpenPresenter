@@ -8,7 +8,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Added
 
-- **Custom aspect ratios:** Settings → Deck adds them by ratio (16:8), resolution (1920x1080) or a display's shape; decks, props, themes and screens can then use them.
+- **Custom aspect ratios:** Settings → Deck → Create New Ratio adds them by ratio (16:8), resolution (1920 × 1080) or a display's shape; decks, props, themes and screens can then use them.
 - **Screen transitions:** a screen's Override slide transitions box gives every slide change on its displays the screen's own transition.
 - **Split displays:** Settings → Displays → Edit splits a display into up to 4 × 4 outputs, for a video splitter. Each output has its own name and screen, shows in the live preview, props and macros like a display, and can be turned off.
 - **Pop-out live preview:** point at the Show sidebar's output preview and click its share button to open a window showing exactly what that display shows, with its name and frame times at the top, in the operator's theme.

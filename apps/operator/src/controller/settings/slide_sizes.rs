@@ -1,21 +1,20 @@
 //! The slide sizes every Aspect ratio menu offers (ADR-0005): the presets,
-//! then the user's own from Settings → Deck, made from a typed ratio
-//! ("16:8"), a typed resolution ("1920x1080"), or a display's or output's
+//! then the user's own from Settings → Deck's Create New Ratio, made from
+//! a ratio (16:8), a resolution (1920 × 1080), or a display's or output's
 //! resolution, copied once.
 //!
 //! They are kept in the operator's settings, one per line. Like the
 //! presets, each is 1080 slide pixels tall, so font sizes mean the same
-//! whatever the shape. Deleting one changes no deck: a deck keeps its
-//! size, and the menus show it blank.
+//! whatever the shape, and each is named by its shape to one ("2.35:1").
+//! Deleting one changes no deck: a deck keeps its size, and the menus
+//! show it blank.
 
 use crate::controller::Controller;
-use crate::controller::window::show_error;
 use crate::ui;
 use model::SlideSize;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-/// Settings key of the user's slide sizes: one per line, as
-/// "2160x1080 16:8" (the size, then its name).
+/// Settings key of the user's slide sizes: one per line, as "2160x1080".
 const SETTING: &str = "deck.custom_slide_sizes";
 
 /// How tall every user slide size is, in slide pixels.
@@ -23,6 +22,17 @@ const HEIGHT: u32 = 1080;
 
 /// The widest and the tallest a slide may be: 4 to 1.
 const MOST_STRETCH: f64 = 4.0;
+
+/// How a new ratio is given in its dialog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RatioSource {
+    /// Two numbers, as in 16:9.
+    Ratio,
+    /// A width and height in pixels.
+    Resolution,
+    /// An added display or output, by its place in the dialog's menu.
+    Output(usize),
+}
 
 impl Controller {
     /// Every slide size the Aspect ratio menus offer, with its name: the
@@ -32,7 +42,11 @@ impl Controller {
             .iter()
             .map(|(name, size)| (name.to_string(), *size))
             .collect();
-        sizes.extend(self.custom_slide_sizes());
+        sizes.extend(
+            self.custom_slide_sizes()
+                .into_iter()
+                .map(|size| (ratio_name(size), size)),
+        );
         sizes
     }
 
@@ -46,61 +60,60 @@ impl Controller {
         self.slide_sizes().get(index).map(|(_, size)| *size)
     }
 
-    fn custom_slide_sizes(&self) -> Vec<(String, SlideSize)> {
+    fn custom_slide_sizes(&self) -> Vec<SlideSize> {
         self.database()
             .and_then(|database| database.setting(SETTING).ok().flatten())
             .map(|saved| sizes_from_setting(&saved))
             .unwrap_or_default()
     }
 
-    /// Settings → Deck's Add: a typed ratio or resolution.
-    pub fn add_typed_slide_size(&mut self, text: &str) {
-        match typed_size(text) {
-            Some((name, size)) => self.add_slide_size(name, size),
-            None => show_error(
-                "Couldn't add the aspect ratio",
-                "Type a ratio like 16:9 or a resolution like 1920x1080.",
-            ),
-        }
-    }
-
-    /// Settings → Deck's From display: the shape of output `index` in its
-    /// menu, copied now.
-    pub fn add_display_slide_size(&mut self, index: usize) {
-        let Some(output) = self.measured_outputs().into_iter().nth(index) else {
+    /// The Create New Ratio dialog's Create: adds the size and closes it,
+    /// or says in the dialog what is wrong.
+    pub fn create_slide_size(&mut self, source: RatioSource, first: &str, second: &str) {
+        let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        let name = format!(
-            "{} ({}×{})",
-            self.display_name(&output.label),
-            output.width,
-            output.height
-        );
-        match scaled_size(f64::from(output.width), f64::from(output.height)) {
-            Some(size) => self.add_slide_size(name, size),
-            None => show_error(
-                "Couldn't add the aspect ratio",
-                "That display is too narrow.",
-            ),
+        let measured = match source {
+            RatioSource::Ratio | RatioSource::Resolution => {
+                (typed_number(first), typed_number(second))
+            }
+            RatioSource::Output(index) => self
+                .measured_outputs()
+                .get(index)
+                .map(|output| {
+                    (
+                        Some(f64::from(output.width)),
+                        Some(f64::from(output.height)),
+                    )
+                })
+                .unwrap_or_default(),
+        };
+        let added = match measured {
+            (Some(width), Some(height)) => scaled_size(width, height)
+                .ok_or_else(|| format!("At most {}:1 either way", MOST_STRETCH as u32)),
+            _ => Err("Type two numbers above 0".to_string()),
         }
-    }
-
-    fn add_slide_size(&mut self, name: String, size: SlideSize) {
-        if let Some((existing, _)) = self
-            .slide_sizes()
-            .into_iter()
-            .find(|(_, listed)| *listed == size)
-        {
-            show_error(
-                "Couldn't add the aspect ratio",
-                &format!("It's the same shape as {existing}."),
-            );
-            return;
+        .and_then(|size| {
+            match self
+                .slide_sizes()
+                .into_iter()
+                .find(|(_, listed)| *listed == size)
+            {
+                Some((existing, _)) => Err(format!("Same as {existing}")),
+                None => Ok(size),
+            }
+        });
+        let slide_sizes = ui.global::<ui::SlideSizes>();
+        match added {
+            Ok(size) => {
+                let mut sizes = self.custom_slide_sizes();
+                sizes.push(size);
+                self.save_setting(SETTING, &sizes_to_setting(&sizes));
+                slide_sizes.set_dialog_open(false);
+                self.slide_sizes_changed();
+            }
+            Err(problem) => slide_sizes.set_dialog_error(problem.into()),
         }
-        let mut sizes = self.custom_slide_sizes();
-        sizes.push((name, size));
-        self.save_setting(SETTING, &sizes_to_setting(&sizes));
-        self.slide_sizes_changed();
     }
 
     /// A user slide size's bin (its place among the user's own).
@@ -114,8 +127,8 @@ impl Controller {
         self.slide_sizes_changed();
     }
 
-    /// The added outputs whose size is known, as the From display menu
-    /// lists them.
+    /// The added outputs whose size is known, as the dialog's menu lists
+    /// them.
     fn measured_outputs(&self) -> Vec<protocol::DisplayInfo> {
         self.added_outputs()
             .into_iter()
@@ -132,8 +145,8 @@ impl Controller {
         self.show_current_design();
     }
 
-    /// Fills every Aspect ratio menu, the user's list and the From display
-    /// menu (with the added displays and outputs).
+    /// Fills every Aspect ratio menu, the user's list and the dialog's
+    /// menu of the added displays and outputs.
     pub(crate) fn show_slide_sizes(&self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
@@ -156,8 +169,8 @@ impl Controller {
         let rows: Vec<ui::CustomSize> = self
             .custom_slide_sizes()
             .into_iter()
-            .map(|(name, size)| ui::CustomSize {
-                name: name.into(),
+            .map(|size| ui::CustomSize {
+                name: ratio_name(size).into(),
                 details: format!("{}×{}", size.width, size.height).into(),
             })
             .collect();
@@ -186,27 +199,10 @@ fn index_of(sizes: &[(String, SlideSize)], size: SlideSize) -> i32 {
         .map_or(-1, |index| index as i32)
 }
 
-/// A typed ratio ("16:8") or resolution ("1920x1080", "1920 × 1080"): its
-/// name and slide size. `None` if it is neither, or stretched past 4 to 1.
-fn typed_size(text: &str) -> Option<(String, SlideSize)> {
-    let text = text.trim();
-    let (separator, shown) = if text.contains(':') {
-        (':', ":")
-    } else {
-        (if text.contains('×') { '×' } else { 'x' }, "×")
-    };
-    let (width, height) = text
-        .to_lowercase()
-        .split_once(separator)
-        .map(|(width, height)| {
-            (
-                width.trim().parse::<f64>().ok(),
-                height.trim().parse::<f64>().ok(),
-            )
-        })?;
-    let (width, height) = (width?, height?);
-    let size = scaled_size(width, height)?;
-    Some((format!("{}{shown}{}", number(width), number(height)), size))
+/// A number typed in the dialog ("16", "2.35", "2,35"); `None` if it
+/// isn't one.
+fn typed_number(text: &str) -> Option<f64> {
+    text.trim().replace(',', ".").parse().ok()
 }
 
 /// A slide size of shape `width` to `height`, [`HEIGHT`] tall. `None` if
@@ -225,37 +221,35 @@ fn scaled_size(width: f64, height: f64) -> Option<SlideSize> {
     })
 }
 
-/// `value` as typed, without a needless ".0".
-fn number(value: f64) -> String {
-    if value.fract() == 0.0 {
-        format!("{value:.0}")
-    } else {
-        value.to_string()
-    }
+/// A user size's name: its shape to one, to two decimals ("2:1",
+/// "2.35:1", "0.56:1").
+fn ratio_name(size: SlideSize) -> String {
+    let ratio = f64::from(size.width) / f64::from(size.height.max(1));
+    let text = format!("{ratio:.2}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    format!("{text}:1")
 }
 
-/// The user's slide sizes as saved: "2160x1080 16:8" per line.
-fn sizes_to_setting(sizes: &[(String, SlideSize)]) -> String {
+/// The user's slide sizes as saved: "2160x1080" per line.
+fn sizes_to_setting(sizes: &[SlideSize]) -> String {
     sizes
         .iter()
-        .map(|(name, size)| format!("{}x{} {name}", size.width, size.height))
+        .map(|size| format!("{}x{}", size.width, size.height))
         .collect::<Vec<_>>()
         .join("\n")
 }
 
 /// The user's slide sizes from [`sizes_to_setting`]; lines that aren't
 /// one are left out.
-fn sizes_from_setting(text: &str) -> Vec<(String, SlideSize)> {
+fn sizes_from_setting(text: &str) -> Vec<SlideSize> {
     text.lines()
         .filter_map(|line| {
-            let (size, name) = line.split_once(' ')?;
-            let (width, height) = size.split_once('x')?;
+            let (width, height) = line.split_once('x')?;
             let size = SlideSize {
                 width: width.parse().ok()?,
                 height: height.parse().ok()?,
             };
-            (size.width > 0 && size.height > 0 && !name.is_empty())
-                .then(|| (name.to_string(), size))
+            (size.width > 0 && size.height > 0).then_some(size)
         })
         .collect()
 }
