@@ -5,6 +5,7 @@
 use crate::controller::Controller;
 use crate::controller::library::dialogs::Pending;
 use crate::controller::library::text_import::Lyrics;
+use crate::controller::library::verses::VerseSlide;
 use crate::controller::window::show_error;
 use crate::previews::{Job, Purpose};
 use crate::ui;
@@ -159,6 +160,13 @@ impl Controller {
                 self.remember_theme(theme.as_ref());
                 self.import_lyrics_with(songs, theme);
             }
+            Some(Pending::ThemeForVerses(passage, themes)) => {
+                let theme = choice
+                    .checked_sub(1)
+                    .and_then(|index| themes.into_iter().nth(index));
+                self.remember_theme(theme.as_ref());
+                self.import_verses_with(passage, theme);
+            }
             Some(Pending::ThemeForSlides(targets, themes)) => {
                 if let Some(theme) = themes.get(choice) {
                     self.remember_theme(Some(theme));
@@ -182,7 +190,7 @@ impl Controller {
     }
 
     /// Themes that can be used: those with an import box.
-    fn usable_themes(&self) -> Vec<Theme> {
+    pub(crate) fn usable_themes(&self) -> Vec<Theme> {
         self.database()
             .and_then(|database| database.designs(database::DesignKind::Theme).ok())
             .unwrap_or_default()
@@ -193,7 +201,7 @@ impl Controller {
     }
 
     /// Where the theme chosen last time is among `themes`.
-    fn last_theme(&self, themes: &[Theme]) -> Option<usize> {
+    pub(crate) fn last_theme(&self, themes: &[Theme]) -> Option<usize> {
         let last = self
             .database()
             .and_then(|database| database.setting(LAST_THEME_SETTING).ok().flatten())?;
@@ -211,7 +219,7 @@ impl Controller {
         }
     }
 
-    fn open_theme_dialog(
+    pub(crate) fn open_theme_dialog(
         &self,
         title: &str,
         message: &str,
@@ -242,7 +250,7 @@ impl Controller {
     /// Draws the preview for dropdown choice `choice`: one of the middle
     /// slides of the first song being imported, or the first slide the
     /// theme is being applied to, as it will look.
-    fn show_theme_preview(&mut self, choice: usize) {
+    pub(crate) fn show_theme_preview(&mut self, choice: usize) {
         let preview: Result<(Slide, SlideSize, String), String> = match &self.dialog {
             Some(Pending::ThemeForImport(songs, themes)) => {
                 let theme = choice.checked_sub(1).and_then(|index| themes.get(index));
@@ -260,6 +268,14 @@ impl Controller {
                     Some(Ok(_)) => Err("There are no slides in it.".into()),
                     Some(Err(error)) => Err(error),
                     None => return,
+                }
+            }
+            Some(Pending::ThemeForVerses(passage, themes)) => {
+                let theme = choice.checked_sub(1).and_then(|index| themes.get(index));
+                let size = theme.map_or(self.deck_defaults().slide_size, |theme| theme.slide_size);
+                match VerseSlide::new(theme, size).and_then(|layout| layout.first_verse(passage)) {
+                    Some(slide) => Ok((slide, size, passage.title.clone())),
+                    None => Err("This theme has no import box.".into()),
                 }
             }
             Some(Pending::ThemeForSlides(targets, themes)) => {

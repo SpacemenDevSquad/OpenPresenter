@@ -103,6 +103,13 @@ pub const COMMANDS: &[Command] = &[
         None,
     ),
     command(
+        "import-bible-verses",
+        "Import Bible Verses…",
+        "File",
+        None,
+        None,
+    ),
+    command(
         "import-bundle",
         "Import OpenPresenter Bundle…",
         "File",

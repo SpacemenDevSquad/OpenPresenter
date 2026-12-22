@@ -289,6 +289,11 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Get a Key… opens YouVersion's apps page in the browser | | | |
 | The YouVersion API key shows as typed and is still there after a restart | | | |
 | "Free Bible API" sits left of Download Translation…, with room above it | | | |
+| Library + → Bible Verses… lists the translations downloaded, the last one used chosen; with none, it says to download one | | | |
+| Typing John, John 3, John 3:16, 3:16 and 3 lists those verses; words list the verses that have them | | | |
+| Clicking a verse found by words shows its chapter with the verse chosen | | | |
+| Click, then Shift-click: the run is chosen and named at the bottom; Import… asks for a theme, then a category | | | |
+| The deck's slides hold as many lines as the theme allows, with small raised verse numbers; Song info shows the translation | | | |
 
 ## Reference hardware
 

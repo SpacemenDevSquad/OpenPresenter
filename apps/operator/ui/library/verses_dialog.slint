@@ -1,0 +1,191 @@
+// Library + → Bible Verses… (ADR-0022): a downloaded translation, then a
+// reference ("John 3:16") or words typed, and the verses found. A click
+// chooses a verse, Shift-click a run of them; Import… makes them a deck.
+
+import { ListView } from "std-widgets.slint";
+import { ThemeButton } from "../controls/buttons.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Dialog, DialogTitle } from "../dialogs/dialog.slint";
+import { Theme } from "../theme/theme.slint";
+
+// A translation in the list.
+export struct VerseTranslationRow {
+    name: string,
+    // Its language and abbreviation.
+    detail: string,
+    chosen: bool,
+}
+
+// A verse found.
+export struct VerseRow {
+    // "3:16", or "John 3:16" among words found.
+    reference: string,
+    text: string,
+    selected: bool,
+}
+
+export global BibleVerses {
+    in-out property <bool> open;
+    in property <[VerseTranslationRow]> translations;
+    // Said instead of the translations, when there are none.
+    in property <string> translations-message;
+    in-out property <string> translation-search;
+    callback translation-searched(string);
+    callback translation-chosen(int);
+    in-out property <string> verse-search;
+    callback verse-searched(string);
+    in property <[VerseRow]> verses;
+    // Said instead of the verses, when there are none to show.
+    in property <string> verses-message;
+    // The verses chosen ("John 3:16–18"), or empty.
+    in property <string> chosen;
+    callback verse-clicked(int, bool);
+    callback import();
+    callback cancel();
+}
+
+component Message inherits Text {
+    color: Theme.muted-text;
+    wrap: word-wrap;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+}
+
+component TranslationItem inherits Rectangle {
+    in property <VerseTranslationRow> translation;
+    callback clicked();
+    height: 34px;
+    border-radius: Theme.radius;
+    background: root.translation.chosen ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: list-item;
+    accessible-label: root.translation.name;
+    accessible-item-selected: root.translation.chosen;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0;
+            text: root.translation.name;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            horizontal-stretch: 0;
+            text: root.translation.detail;
+            color: Theme.muted-text;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component VerseItem inherits Rectangle {
+    in property <VerseRow> verse;
+    callback clicked(bool);
+    border-radius: Theme.radius;
+    background: root.verse.selected ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: list-item;
+    accessible-label: root.verse.reference;
+    accessible-item-selected: root.verse.selected;
+    accessible-action-default => { root.clicked(false); }
+    HorizontalLayout {
+        padding: 6px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        Text {
+            width: 72px;
+            text: root.verse.reference;
+            color: Theme.muted-text;
+            overflow: elide;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.verse.text;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+    }
+    touch := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left && self.has-hover) {
+                root.clicked(event.modifiers.shift);
+            }
+        }
+    }
+}
+
+export component VersesDialogView inherits Dialog {
+    card-width: 860px;
+    property <length> list-height: Math.max(120px, Math.min(420px, root.height - 220px));
+    DialogTitle { text: "Bible Verses"; }
+    HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            width: 260px;
+            spacing: 8px;
+            TextField {
+                placeholder-text: "Search translations";
+                text <=> BibleVerses.translation-search;
+                edited(text) => { BibleVerses.translation-searched(text); }
+            }
+            if BibleVerses.translations-message != "": Message {
+                height: root.list-height;
+                text: BibleVerses.translations-message;
+            }
+            if BibleVerses.translations-message == "": ListView {
+                height: root.list-height;
+                for row[index] in BibleVerses.translations: TranslationItem {
+                    translation: row;
+                    clicked => { BibleVerses.translation-chosen(index); }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 8px;
+            search := TextField {
+                placeholder-text: "John 3:16, or words";
+                text <=> BibleVerses.verse-search;
+                edited(text) => { BibleVerses.verse-searched(text); }
+            }
+            if BibleVerses.verses-message != "": Message {
+                height: root.list-height;
+                text: BibleVerses.verses-message;
+            }
+            if BibleVerses.verses-message == "": ListView {
+                height: root.list-height;
+                for row[index] in BibleVerses.verses: VerseItem {
+                    verse: row;
+                    clicked(extend) => { BibleVerses.verse-clicked(index, extend); }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        Text {
+            horizontal-stretch: 1;
+            text: BibleVerses.chosen;
+            color: Theme.muted-text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        ThemeButton {
+            text: "Cancel";
+            clicked => { BibleVerses.cancel(); }
+        }
+        ThemeButton {
+            text: "Import…";
+            primary: true;
+            enabled: BibleVerses.chosen != "";
+            clicked => { BibleVerses.import(); }
+        }
+    }
+    init => { search.focus(); }
+}

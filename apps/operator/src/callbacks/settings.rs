@@ -55,6 +55,13 @@ pub(super) fn connect(ui: &AppWindow) {
         .on_set_youversion_key(|text| with_controller(|c| c.set_youversion_key_text(&text)));
     media_settings.on_get_youversion_key(|| with_controller(|c| c.open_youversion_key_page()));
     media_settings.on_download_translation(|| with_controller(|c| c.open_translation_dialog()));
+    let verses = ui.global::<ui::BibleVerses>();
+    verses.on_translation_searched(|text| with_controller(|c| c.search_verse_translations(&text)));
+    verses.on_translation_chosen(|row| with_controller(|c| c.choose_verse_translation(row)));
+    verses.on_verse_searched(|text| with_controller(|c| c.search_verses(&text)));
+    verses.on_verse_clicked(|row, extend| with_controller(|c| c.click_verse(row, extend)));
+    verses.on_import(|| with_controller(|c| c.import_chosen_verses()));
+    verses.on_cancel(|| with_controller(|c| c.close_verses_dialog()));
     let translation_dialog = ui.global::<ui::TranslationDialog>();
     translation_dialog.on_searched(|text| with_controller(|c| c.search_translations(&text)));
     translation_dialog.on_chosen(|row| with_controller(|c| c.choose_translation(row)));

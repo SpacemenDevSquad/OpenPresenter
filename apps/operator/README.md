@@ -11,7 +11,7 @@ The window people work in: it builds presentations and playlists, edits slides a
 | [`src/cli.rs`](src/cli.rs) | Reads the command-line options and the files to open. |
 | [`src/connection.rs`](src/connection.rs) | Keeps the link to the output engine up, on a thread of its own, and starts the engine if it isn't running. |
 | [`src/connection/version_check.rs`](src/connection/version_check.rs) | What a failed handshake means: an old engine making way, a broken install, or an engine too old to answer. |
-| [`src/previews.rs`](src/previews.rs) | Draws the small pictures of slides on a background thread. |
+| [`src/previews.rs`](src/previews.rs) | Draws the small pictures of slides on a background thread, and measures text there. |
 | [`src/hotkeys.rs`](src/hotkeys.rs) | Registers the keys that run macros, even while another app is in front. |
 | [`src/credits.rs`](src/credits.rs) | Lists the projects and fonts shown in Settings → Credits, with their licenses. |
 
@@ -158,6 +158,11 @@ The library of presentations.
 | [`src/controller/library/dialogs.rs`](src/controller/library/dialogs.rs) | Asks the library's questions and acts on the answers. |
 | [`src/controller/library/files.rs`](src/controller/library/files.rs) | Imports and exports presentations and whole libraries. |
 | [`src/controller/library/text_import.rs`](src/controller/library/text_import.rs) | Imports lyrics, from text files or pasted. |
+| [`src/controller/library/verses/mod.rs`](src/controller/library/verses/mod.rs) | Imports chosen Bible verses as a deck, after a theme and a category. |
+| [`src/controller/library/verses/dialog.rs`](src/controller/library/verses/dialog.rs) | The Bible Verses dialog: reading translations, searching and choosing verses. |
+| [`src/controller/library/verses/shown.rs`](src/controller/library/verses/shown.rs) | What the Bible Verses dialog shows: its rows and messages. |
+| [`src/controller/library/verses/filling.rs`](src/controller/library/verses/filling.rs) | Fills slides with verses like lyrics, with raised verse numbers. |
+| [`src/controller/library/verses/passage.rs`](src/controller/library/verses/passage.rs) | The verses chosen, with their title, notice and numbers. |
 
 ## `src/controller/macros/`
 
@@ -428,6 +433,7 @@ The sidebar's Library tab.
 | [`ui/library/library.slint`](ui/library/library.slint) | What the library shows, and what is done in it. |
 | [`ui/library/library_tab.slint`](ui/library/library_tab.slint) | The tab: search, categories and the presentations. |
 | [`ui/library/adding.slint`](ui/library/adding.slint) | The + menu's pop-ups: what to import, and pasting lyrics. |
+| [`ui/library/verses_dialog.slint`](ui/library/verses_dialog.slint) | Bible Verses: a translation, a search, and the verses to import. |
 
 ## `ui/files/`
 

@@ -24,6 +24,7 @@ fn library() -> (AppWindow, Rc<RefCell<Vec<String>>>) {
     files.on_import_propresenter_folder(note("folder"));
     files.on_import_propresenter_songs(note("songs"));
     files.on_import_powerpoint(note("powerpoint"));
+    files.on_import_bible_verses(note("verses"));
     ui.global::<AddSong>().on_paste(note("paste"));
     ui.global::<Show>().on_next(note("next slide"));
     ui.global::<Commands>()
@@ -76,14 +77,14 @@ fn blank_makes_a_deck_at_once() {
 #[test]
 fn import_offers_what_the_file_menu_does() {
     let (ui, heard) = library();
-    for place in 0..5 {
+    for place in 0..6 {
         choose(&ui, 1);
-        assert_eq!(rows(&ui).len(), 5);
+        assert_eq!(rows(&ui).len(), 6);
         click(&ui, &rows(&ui)[place]);
         wait(50);
         assert!(rows(&ui).is_empty(), "it closes first");
     }
-    let asked = ["text", "deck", "folder", "songs", "powerpoint"];
+    let asked = ["text", "deck", "folder", "songs", "powerpoint", "verses"];
     assert_eq!(heard.take(), asked);
     choose(&ui, 1);
     click_named(&ui, "Cancel");

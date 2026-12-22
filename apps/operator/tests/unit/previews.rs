@@ -80,3 +80,19 @@ fn newer_previews_replace_waiting_ones_and_the_editor_goes_first() {
     );
     assert!(queues.is_empty());
 }
+
+#[test]
+fn measuring_runs_on_the_drawing_thread_with_its_renderer() {
+    let previews = Previews::start(|_| {}).expect("thread starts");
+    let (sender, receiver) = mpsc::channel();
+    previews.measure(move |renderer| {
+        let model::Element::Text(text_box) =
+            &Slide::from_text("One\nTwo", SlideSize::default()).elements[0]
+        else {
+            panic!("a text box");
+        };
+        let lines = renderer.text_geometry(text_box).lines.len();
+        sender.send(lines).expect("test receiver alive");
+    });
+    assert_eq!(receiver.recv().expect("measured"), 2);
+}

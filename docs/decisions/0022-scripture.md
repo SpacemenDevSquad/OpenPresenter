@@ -23,6 +23,12 @@
 - Each verse is kept once more in a plain form (lowercase, no punctuation) when the translation is opened: 19 ms for the BSB. A search scans that text: 2.6 ms (release build, M1 Pro).
 - Verses with the words together come first, then those with every word anywhere.
 
+**Importing verses.** Library + → Bible Verses… and File → Import to Library → Bible Verses… open a dialog: the translations downloaded (the last one used chosen), a search for a reference or words, and the verses found. A click chooses a verse, Shift-click a run; a click on a verse found by words shows its chapter. Import… asks for a theme and a category, as a text file does (0010).
+
+- Verses run together and fill each slide up to the theme's line count (two without a theme), like lyrics. Each verse number is raised text (0005); a new chapter's first verse shows its chapter ("4:1"). A verse that doesn't fit starts the next slide; one too long for a slide alone is split between words.
+- Lines are counted as they will be drawn, on the drawing thread, which owns the fonts: 10 ms for 60 slides (release build, M1 Pro).
+- The deck is called by its reference and translation, "John 3:16–18 (BSB)". The translation's name is its copyright, so a Song info box shows it (0005).
+
 **YouVersion Platform translations are internet only**: never downloaded, only searched and fetched online. The Download pop-up offers only the Free Bible API, and Settings → Media labels its button so.
 
 - Each church uses **its own key**, typed in Settings → Media, where it shows as typed. **Get a Key…** opens YouVersion's apps page. The developer agreement says a key must be kept "confidential and not share[d] with any third-party", so none ever goes in this public repository. The key is kept in the library's settings as plain text, so backups have it.

@@ -4,6 +4,7 @@
 
 mod add_element;
 mod add_song;
+mod bible_verses;
 mod canvas;
 mod ccli_license;
 mod config_content;

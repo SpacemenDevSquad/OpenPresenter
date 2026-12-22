@@ -109,6 +109,8 @@ pub struct Controller {
     conversions: crate::controller::media::videos::converting::Conversions,
     /// Bible translations: the list offered and the downloads (ADR-0022).
     scripture: crate::controller::media::scripture::Scripture,
+    /// The Bible Verses dialog while it is open (ADR-0022).
+    verses: library::verses::dialog::VersesDialog,
     /// Saves the playlist every few seconds (ADR-0004).
     autosave_timer: slint::Timer,
     /// An autosave is being written.
@@ -232,6 +234,7 @@ impl Controller {
             display_screens: Vec::new(),
             conversions: crate::controller::media::videos::converting::Conversions::default(),
             scripture: crate::controller::media::scripture::Scripture::default(),
+            verses: library::verses::dialog::VersesDialog::default(),
             playback: None,
             audio_choices: crate::controller::media::audio::AudioChoices::default(),
             reflow: crate::controller::playlist::reflow::ReflowState::default(),

@@ -13,6 +13,7 @@ pub(crate) mod dialogs;
 pub(crate) mod files;
 pub(crate) mod sidebar;
 pub(crate) mod text_import;
+pub(crate) mod verses;
 
 use super::Controller;
 use database::Database;
