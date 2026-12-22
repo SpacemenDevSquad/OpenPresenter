@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
 
 /// GStreamer's device providers are shared by the whole program. Lists of
-/// devices, and the one long-lived monitor, start and stop them holding
+/// devices, and the watcher of sound devices, start and stop them holding
 /// this, so two never do at once.
 static DEVICE_MONITORS: Mutex<()> = Mutex::new(());
 
@@ -47,7 +47,7 @@ fn bundled_plugins() -> Option<PathBuf> {
     .find(|candidate| candidate.is_dir())
 }
 
-/// Held while a device monitor starts or stops (see [`DEVICE_MONITORS`]).
+/// Held while device providers start or stop (see [`DEVICE_MONITORS`]).
 pub(crate) fn monitor_lock() -> MutexGuard<'static, ()> {
     // Nothing is guarded but the order: a panic elsewhere changes nothing.
     DEVICE_MONITORS
@@ -66,6 +66,28 @@ pub(crate) fn monitor_lock() -> MutexGuard<'static, ()> {
 /// done, on every version.
 pub(crate) fn devices_of(class: &str) -> Result<Vec<gst::Device>, gst::glib::BoolError> {
     let _one_at_a_time = monitor_lock();
+    let started = start_providers(class)?;
+    let mut devices = Vec::new();
+    for provider in &started {
+        devices.extend(
+            provider
+                .devices()
+                .into_iter()
+                .filter(|device| device.has_classes(class)),
+        );
+        provider.stop();
+    }
+    Ok(devices)
+}
+
+/// Starts the device providers of `class`, as a `DeviceMonitor` would but
+/// waiting for each (see [`devices_of`]), and keeps those whose devices a
+/// monitor would show: one can stand in for others (PipeWire for
+/// PulseAudio and ALSA). Each must be stopped, holding [`monitor_lock`].
+/// Call it holding [`monitor_lock`].
+pub(crate) fn start_providers(
+    class: &str,
+) -> Result<Vec<gst::DeviceProvider>, gst::glib::BoolError> {
     let started: Vec<gst::DeviceProvider> = gst::DeviceProviderFactory::factories(gst::Rank::NONE)
         .into_iter()
         .filter(|factory| factory.has_classes(Some(class)))
@@ -77,28 +99,19 @@ pub(crate) fn devices_of(class: &str) -> Result<Vec<gst::Device>, gst::glib::Boo
             "no device provider for {class} started"
         ));
     }
-    // One provider can stand in for others (PipeWire for PulseAudio and
-    // ALSA): like a monitor, list only its devices.
     let hidden: Vec<gst::glib::GString> = started
         .iter()
         .flat_map(|provider| provider.hidden_providers())
         .collect();
-    let mut devices = Vec::new();
-    for provider in &started {
-        let shown = provider
+    let (shown, stand_ins): (Vec<_>, Vec<_>) = started.into_iter().partition(|provider| {
+        provider
             .factory()
-            .is_none_or(|factory| !hidden.iter().any(|name| *name == factory.name()));
-        if shown {
-            devices.extend(
-                provider
-                    .devices()
-                    .into_iter()
-                    .filter(|device| device.has_classes(class)),
-            );
-        }
+            .is_none_or(|factory| !hidden.iter().any(|name| *name == factory.name()))
+    });
+    for provider in stand_ins {
         provider.stop();
     }
-    Ok(devices)
+    Ok(shown)
 }
 
 #[cfg(test)]

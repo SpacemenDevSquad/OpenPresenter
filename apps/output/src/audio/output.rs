@@ -98,7 +98,7 @@ impl AudioOutput {
     }
 
     /// The chosen device failed while playing (unplugged): it counts as
-    /// gone until the device monitor sees it again.
+    /// gone until its device provider reports it again.
     pub fn lost(&mut self) {
         if let (Some(id), Ok(mut devices)) = (&self.chosen, self.devices.lock()) {
             devices.remove(id);
@@ -133,19 +133,28 @@ impl AudioOutput {
                 };
                 relist();
                 changed();
-                // Devices GStreamer does report coming and going.
-                let monitor = gst::DeviceMonitor::new();
-                monitor.add_filter(Some("Audio/Sink"), None);
-                // Only starting and stopping wait for other monitors.
-                let watching = {
+                // Devices GStreamer does report coming and going, from
+                // providers started directly: stopping a `DeviceMonitor`
+                // while its own thread starts them could free memory twice
+                // (see `devices_of`). Only starting and stopping wait for
+                // other listings.
+                let providers = {
                     let _one_at_a_time = crate::gstreamer_setup::monitor_lock();
-                    monitor.start().is_ok()
+                    crate::gstreamer_setup::start_providers("Audio/Sink").unwrap_or_default()
                 };
-                let bus = monitor.bus();
+                let buses: Vec<gst::Bus> =
+                    providers.iter().map(|provider| provider.bus()).collect();
                 let mut checked = std::time::Instant::now();
                 while !stopping.load(Ordering::Relaxed) {
                     let before = present();
-                    if let Some(message) = bus.timed_pop(gst::ClockTime::from_mseconds(200)) {
+                    let messages: Vec<gst::Message> = buses
+                        .iter()
+                        .flat_map(|bus| std::iter::from_fn(|| bus.pop()))
+                        .collect();
+                    if messages.is_empty() {
+                        std::thread::sleep(std::time::Duration::from_millis(200));
+                    }
+                    for message in messages {
                         match message.view() {
                             gst::MessageView::DeviceAdded(added) => {
                                 let device = added.device();
@@ -173,9 +182,9 @@ impl AudioOutput {
                         changed();
                     }
                 }
-                if watching {
-                    let _one_at_a_time = crate::gstreamer_setup::monitor_lock();
-                    monitor.stop();
+                let _one_at_a_time = crate::gstreamer_setup::monitor_lock();
+                for provider in providers {
+                    provider.stop();
                 }
             });
         match spawned {

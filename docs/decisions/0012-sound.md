@@ -22,5 +22,5 @@
 
 ## Watch out
 
-- GStreamer's device monitor doesn't report every device coming back (AirPlay on macOS), so devices are listed again every 2 seconds, but only while one is missing or a video plays.
+- Devices coming and going are watched through GStreamer's device providers, started directly: stopping a device monitor while its own thread starts them could free memory twice (a crash on Linux with no sound server). They don't report every device coming back (AirPlay on macOS), so devices are listed again every 2 seconds, but only while one is missing or a video plays.
 - Listing devices takes 40 to 150 ms: never on the window thread.
