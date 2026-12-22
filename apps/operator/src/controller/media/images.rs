@@ -3,7 +3,7 @@
 //! The operator stores every picture it adds or opens in the pictures'
 //! folder, with a record in the database; slides refer to them by name,
 //! and the output engine reads them from there. Pictures stay until purged
-//! in Settings → Images (`image_settings.rs`), since a saved playlist may
+//! in Settings → Media (`image_settings.rs`), since a saved playlist may
 //! still use one.
 
 use crate::controller::Controller;

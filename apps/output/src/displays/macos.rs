@@ -74,21 +74,27 @@ pub fn cover_display(window: &Window, monitor: &MonitorHandle) -> anyhow::Result
 }
 
 /// Like [`cover_display`], but covers only a strip `thickness` points wide
-/// along one edge of the display. Used for the red ring that shows which
-/// display is being chosen (ADR-0003).
+/// along one edge of `area` of the display, above its output window. Used
+/// for the red ring that shows which display or output is being chosen
+/// (ADR-0003).
 pub fn cover_display_edge(
     window: &Window,
     monitor: &MonitorHandle,
     edge: crate::displays::ring::Edge,
     thickness: f64,
+    area: crate::displays::ring::Area,
 ) -> anyhow::Result<()> {
-    cover(window, monitor, Some((edge, thickness)))
+    cover(window, monitor, Some((edge, thickness, area)))
 }
 
 fn cover(
     window: &Window,
     monitor: &MonitorHandle,
-    strip: Option<(crate::displays::ring::Edge, f64)>,
+    strip: Option<(
+        crate::displays::ring::Edge,
+        f64,
+        crate::displays::ring::Area,
+    )>,
 ) -> anyhow::Result<()> {
     let RawWindowHandle::AppKit(handle) = window
         .window_handle()
@@ -105,7 +111,10 @@ fn cover(
 
     // Just above the menu bar (and therefore the Dock). Higher levels, such as
     // the screen-saver level, would also cover system alerts for no benefit.
-    ns_window.setLevel(NSMainMenuWindowLevel + 1);
+    // The ring's strips one higher still, so they show over the output
+    // window on their display, whatever it shows.
+    let level = if strip.is_some() { 2 } else { 1 };
+    ns_window.setLevel(NSMainMenuWindowLevel + level);
     // SAFETY: a plain property setter with valid flag values. objc2 marks it
     // `unsafe` only because the binding has not been individually audited.
     unsafe {
@@ -122,8 +131,13 @@ fn cover(
     // one edge of it. AppKit's origin is the bottom-left corner.
     let screen = ns_screen(monitor).context("the display is no longer connected")?;
     let mut frame = screen.frame();
-    if let Some((edge, thickness)) = strip {
+    if let Some((edge, thickness, [left, top, width, height])) = strip {
         use crate::displays::ring::Edge;
+        // Its part of the display first; AppKit counts up from the bottom.
+        frame.origin.x += frame.size.width * left;
+        frame.origin.y += frame.size.height * (1.0 - top - height);
+        frame.size.width *= width;
+        frame.size.height *= height;
         match edge {
             Edge::Top => {
                 frame.origin.y += frame.size.height - thickness;
@@ -139,4 +153,16 @@ fn cover(
     }
     ns_window.setFrame_display(frame, true);
     Ok(())
+}
+
+/// A pop-out preview's window buttons in a row at the top of its own
+/// picture, as in the operator's window, instead of over a title bar.
+pub(crate) fn title_bar_in_window(
+    attributes: winit::window::WindowAttributes,
+) -> winit::window::WindowAttributes {
+    use winit::platform::macos::WindowAttributesExtMacOS;
+    attributes
+        .with_titlebar_transparent(true)
+        .with_title_hidden(true)
+        .with_fullsize_content_view(true)
 }

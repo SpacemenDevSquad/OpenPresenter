@@ -1,14 +1,14 @@
 //! Opening, closing and resizing the window on each display.
 
+use crate::app::UserEvent;
 use crate::app::display_setup::{
     DisplaySummary, OutputChanges, display_infos, plan_output_changes, screen_of,
 };
-use crate::app::running::{Output, Ring, Running};
+use crate::app::running::{OutputWindow, Ring, Running};
 use crate::displays::connected::{ConnectedDisplay, Geometry};
 use crate::displays::ring;
 use crate::gpu::device::Gpu;
-use crate::gpu::frame_stats::FrameStats;
-use crate::gpu::surface::OutputSurface;
+use crate::gpu::window_surface::WindowSurface;
 use protocol::Event;
 use std::sync::Arc;
 use std::time::Instant;
@@ -17,7 +17,8 @@ use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowId};
 
 impl Running {
-    /// Draws the red ring on the highlighted display, or removes it.
+    /// Draws the red ring on the highlighted display or output, or removes
+    /// it.
     pub(crate) fn refresh_ring(
         &mut self,
         event_loop: &ActiveEventLoop,
@@ -30,7 +31,12 @@ impl Running {
         let Some(label) = self.highlight.clone() else {
             return;
         };
-        let Some(display) = connected.iter().find(|display| display.label == label) else {
+        // An output of a split display: the ring goes around its part.
+        let (display_label, area) = self.place_of(&label);
+        let Some(display) = connected
+            .iter()
+            .find(|display| display.label == display_label)
+        else {
             return;
         };
         if !ring::supported(event_loop) {
@@ -40,18 +46,14 @@ impl Running {
         let mut strips = Vec::new();
         for edge in ring::EDGES {
             let result = event_loop
-                .create_window(ring::window_attributes(&display.monitor, edge))
+                .create_window(ring::window_attributes(&display.monitor, edge, area))
                 .map_err(anyhow::Error::from)
                 .and_then(|window| {
                     let window = Arc::new(window);
-                    ring::place(&window, &display.monitor, edge)?;
-                    let mut surface = self.surface_for(event_loop, window.clone())?;
-                    if let Some(gpu) = &self.gpu {
-                        let red = gpu.solid(ring::COLOR);
-                        surface.set_images(gpu, red.clone(), red);
-                    }
+                    ring::place(&window, &display.monitor, edge, area)?;
+                    let surface = self.surface_for(event_loop, window.clone())?;
                     window.request_redraw();
-                    Ok(surface)
+                    Ok((window, surface))
                 });
             match result {
                 Ok(surface) => strips.push(surface),
@@ -81,28 +83,29 @@ impl Running {
             .map(|display| (display.label.clone(), display.geometry()))
             .collect();
         let open_geometry: Vec<(String, Geometry)> = self
-            .outputs
+            .windows
             .iter()
-            .map(|output| (output.label.clone(), output.geometry))
+            .map(|window| (window.label.clone(), window.geometry))
             .collect();
         let changes = plan_output_changes(&wanted, &connected_geometry, &open_geometry);
         if changes != OutputChanges::default() {
             for label in &changes.close {
                 tracing::info!(display = %label, "closing output");
             }
-            self.outputs
-                .retain(|output| !changes.close.contains(&output.label));
+            self.windows
+                .retain(|window| !changes.close.contains(&window.label));
             for label in &changes.open {
                 let Some(display) = connected.iter().find(|display| &display.label == label) else {
                     continue;
                 };
-                match self.open_output(event_loop, display) {
-                    Ok(output) => self.outputs.push(output),
+                match self.open_window(event_loop, display) {
+                    Ok(window) => self.windows.push(window),
                     Err(error) => {
                         tracing::error!(display = %label, "could not open output: {error:#}")
                     }
                 }
             }
+            self.arrange_outputs();
             self.sizes_changed();
             self.update(Instant::now());
         }
@@ -131,9 +134,9 @@ impl Running {
             })
             .collect();
         let with_output: Vec<&str> = self
-            .outputs
+            .windows
             .iter()
-            .map(|output| output.label.as_str())
+            .map(|window| window.label.as_str())
             .collect();
         let trials: Vec<&str> = self
             .trials
@@ -150,11 +153,11 @@ impl Running {
         self.refresh_live_pool();
     }
 
-    fn open_output(
+    fn open_window(
         &mut self,
         event_loop: &ActiveEventLoop,
         target: &ConnectedDisplay,
-    ) -> anyhow::Result<Output> {
+    ) -> anyhow::Result<OutputWindow> {
         tracing::info!(display = %target.label, "opening output");
         let window = Arc::new(event_loop.create_window(output_window_attributes(&target.monitor))?);
         #[cfg(target_os = "macos")]
@@ -164,23 +167,12 @@ impl Running {
 
         let surface = self.surface_for(event_loop, window.clone())?;
         window.request_redraw();
-        Ok(Output {
+        Ok(OutputWindow {
             label: target.label.clone(),
             geometry: target.geometry(),
-            surface,
-            showing: None,
-            transition: None,
-            prop_transitions: Vec::new(),
-            animating: false,
-            moving: false,
+            window,
+            target: surface,
             missed_frame: false,
-            pointer_until: None,
-            pointer_position: None,
-            composer: None,
-            stats: self
-                .label_renderer
-                .is_some()
-                .then(|| FrameStats::new(Instant::now())),
         })
     }
 
@@ -190,15 +182,20 @@ impl Running {
         &mut self,
         event_loop: &ActiveEventLoop,
         window: Arc<Window>,
-    ) -> anyhow::Result<OutputSurface> {
+    ) -> anyhow::Result<WindowSurface> {
+        let proxy = self.proxy.clone();
+        let window_id = window.id();
+        let frame_ready = move || {
+            let _ = proxy.send_event(UserEvent::FrameReady(window_id));
+        };
         if let Some(gpu) = &mut self.gpu {
-            return gpu.create_surface(window);
+            return gpu.create_window_surface(window, frame_ready);
         }
         let instance =
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(
                 Box::new(event_loop.owned_display_handle()),
             ));
-        let (gpu, surface) = Gpu::new(instance, window)?;
+        let (gpu, surface) = Gpu::new(instance, window, frame_ready)?;
         tracing::info!(
             adapter = gpu.adapter_summary(),
             elapsed_ms = self.launched.elapsed().as_millis(),
@@ -212,28 +209,28 @@ impl Running {
         let Some(gpu) = &self.gpu else {
             return;
         };
-        let Some(output) = self
-            .outputs
+        let Some(window) = self
+            .windows
             .iter_mut()
-            .find(|output| output.window().id() == window_id)
+            .find(|window| window.window.id() == window_id)
         else {
             return;
         };
-        if !output.surface.resize(gpu, width, height) {
+        if !window.target.resize(gpu, width, height) {
             return;
         }
-        // Its image now has the wrong size. Until the redrawn one arrives,
-        // the old image stays up, stretched.
-        output.showing = None;
-        output.window().request_redraw();
-        tracing::debug!(display = %output.label, width, height, "output resized");
+        // Its outputs' images now have the wrong size. Until the redrawn
+        // ones arrive, the old images stay up, stretched.
+        window.window.request_redraw();
+        tracing::debug!(display = %window.label, width, height, "output resized");
+        self.arrange_outputs();
         self.sizes_changed();
         self.update(Instant::now());
     }
 
     /// Called when outputs open, close or change size: queued drawings for
     /// sizes no longer in use can be skipped, and missing ones requested.
-    fn sizes_changed(&mut self) {
+    pub(crate) fn sizes_changed(&mut self) {
         self.generation += 1;
         self.pending.clear();
     }

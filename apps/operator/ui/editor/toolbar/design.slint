@@ -1,5 +1,6 @@
 // A prop's, theme's or screen's name, shape and settings (ADR-0010).
 
+import { SlideSizes } from "../../settings/slide_sizes.slint";
 import { ScrollView } from "std-widgets.slint";
 import { CheckBox } from "../../controls/check_box.slint";
 import { DropDown } from "../../controls/drop_down.slint";
@@ -24,7 +25,7 @@ export component DesignSection inherits VerticalLayout {
         FieldRow {
             label: "Aspect ratio";
             DropDown {
-                model: ["16:9", "16:10", "4:3"];
+                model: SlideSizes.names;
                 current-index <=> Editor.design-size-index;
                 selected => { Editor.set-design-size(self.current-index); }
             }
@@ -58,7 +59,42 @@ export component DesignSection inherits VerticalLayout {
                 selected => { Editor.set-prop-direction(self.current-index); }
             }
         }
-        // Screens only (ADR-0010).
+        // Screens only (ADR-0010): their own transition for every
+        // slide change, instead of the slides' and decks'.
+        if Editor.overlay-section == 2: HorizontalLayout {
+            alignment: start;
+            CheckBox {
+                text: "Override slide transitions";
+                checked <=> Editor.screen-transition-on;
+                toggled => { Editor.set-screen-transition-on(self.checked); }
+            }
+        }
+        if Editor.overlay-section == 2 && Editor.screen-transition-on: FieldRow {
+            label: "Transition";
+            DropDown {
+                model: ["None", "Fade", "Card", "Wipe", "Block", "Push", "Confetti"];
+                current-index <=> Editor.screen-transition;
+                selected => { Editor.set-screen-transition(self.current-index); }
+            }
+        }
+        if Editor.overlay-section == 2 && Editor.screen-transition-on && Editor.screen-transition > 0: FieldRow {
+            label: "Time (sec)";
+            NumberField {
+                input-type: decimal;
+                text <=> Editor.screen-transition-time;
+                apply(text) => { Editor.set-screen-transition-time(text); }
+                step(step) => { Editor.step-screen-transition-time(step); }
+            }
+        }
+        // Card, Wipe, Block and Push have a direction.
+        if Editor.overlay-section == 2 && Editor.screen-transition-on && Editor.screen-transition > 1 && Editor.screen-transition < 6: FieldRow {
+            label: "Direction";
+            DropDown {
+                model: ["Left", "Right", "Up", "Down"];
+                current-index <=> Editor.screen-direction;
+                selected => { Editor.set-screen-direction(self.current-index); }
+            }
+        }
         // On the left edge, lined up with the labels.
         if Editor.overlay-section == 2: HorizontalLayout {
             alignment: start;

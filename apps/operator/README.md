@@ -211,17 +211,19 @@ Pictures, videos and sounds: storing them, converting videos, and the Playback w
 | File | What it does |
 |---|---|
 | [`src/controller/media/images.rs`](src/controller/media/images.rs) | Stores pictures in the library, and lists the ones the operator has open. |
-| [`src/controller/media/image_settings.rs`](src/controller/media/image_settings.rs) | Settings → Images: the pictures' folder's size, opening it, and purging unused pictures. |
+| [`src/controller/media/image_settings.rs`](src/controller/media/image_settings.rs) | Settings → Media: the pictures' folder's size, opening it, and purging unused pictures. |
 | [`src/controller/media/fonts.rs`](src/controller/media/fonts.rs) | Fonts carried in files: which to carry when saving, the note about fonts left out, and putting carried fonts this computer lacks in the fonts folder. |
-| [`src/controller/media/font_settings.rs`](src/controller/media/font_settings.rs) | Settings → Fonts: the fonts folder's size, opening it, and purging unused fonts on a background thread. |
-| [`src/controller/media/folders.rs`](src/controller/media/folders.rs) | What the Images, Video and Fonts settings share: a folder's size, opening it, and asking before a purge. |
-| [`src/controller/media/sounds.rs`](src/controller/media/sounds.rs) | Stores sounds, and removes those no longer used. |
+| [`src/controller/media/font_settings.rs`](src/controller/media/font_settings.rs) | Settings → Media: the fonts folder's size, opening it, and purging unused fonts on a background thread. |
+| [`src/controller/media/folders.rs`](src/controller/media/folders.rs) | What Settings → Media's folders share: showing them all, a folder's size, opening it, asking before a purge, and where a video or sound that came inside a file goes. |
+| [`src/controller/media/sounds.rs`](src/controller/media/sounds.rs) | Packs sounds into files being saved, and stores those of opened files. |
+| [`src/controller/media/sound_settings.rs`](src/controller/media/sound_settings.rs) | Settings → Media: the sounds' folder's size, opening it, and purging unused sounds. |
 | [`src/controller/media/audio.rs`](src/controller/media/audio.rs) | Settings → Audio: the devices for output and for monitoring. |
 | [`src/controller/media/videos/mod.rs`](src/controller/media/videos/mod.rs) | The start of the videos: what happens to one that is added. |
 | [`src/controller/media/videos/adding.rs`](src/controller/media/videos/adding.rs) | Adds videos, and makes the picture that stands for each. |
 | [`src/controller/media/videos/converting.rs`](src/controller/media/videos/converting.rs) | Converts videos in the background. |
+| [`src/controller/media/videos/decoder.rs`](src/controller/media/videos/decoder.rs) | Keeps Settings → Media → Video decoder, and sends it to the output engine. |
 | [`src/controller/media/videos/stored.rs`](src/controller/media/videos/stored.rs) | Finds the videos in the library, and deletes old copies. |
-| [`src/controller/media/videos/settings.rs`](src/controller/media/videos/settings.rs) | Settings → Video. |
+| [`src/controller/media/videos/settings.rs`](src/controller/media/videos/settings.rs) | Settings → Media: the video settings, and the videos' folder. |
 | [`src/controller/media/playback/mod.rs`](src/controller/media/playback/mod.rs) | The start of the Playback window, where a video's start, end and skips are chosen. |
 | [`src/controller/media/playback/window.rs`](src/controller/media/playback/window.rs) | Opens and closes the Playback window. |
 | [`src/controller/media/playback/session.rs`](src/controller/media/playback/session.rs) | Keeps the video that is open in it. |
@@ -235,10 +237,12 @@ The output engine and its displays, as the operator sees them.
 
 | File | What it does |
 |---|---|
+| [`src/controller/output/splits.rs`](src/controller/output/splits.rs) | How displays are split into outputs: kept, sent to the output engine, and listed as displays. |
 | [`src/controller/output/link.rs`](src/controller/output/link.rs) | Takes in what the output engine reports, and tells it everything when it connects. |
 | [`src/controller/output/displays.rs`](src/controller/output/displays.rs) | Chooses which displays are used, and tries a new one before keeping it. |
-| [`src/controller/output/display_names.rs`](src/controller/output/display_names.rs) | Keeps the names people give displays. |
-| [`src/controller/output/preview.rs`](src/controller/output/preview.rs) | Shows the picture of what a display is showing. |
+| [`src/controller/output/display_edit.rs`](src/controller/output/display_edit.rs) | The display edit dialog: its name, screen and outputs, kept on Save. |
+| [`src/controller/output/display_names.rs`](src/controller/output/display_names.rs) | Keeps the names people give displays and their outputs. |
+| [`src/controller/output/preview.rs`](src/controller/output/preview.rs) | Shows the picture of what a display is showing, asks for its pop-out window, and sends how pop-outs look. |
 | [`src/controller/output/playback.rs`](src/controller/output/playback.rs) | The play button and bar under that picture, for the live slide's video or sound. |
 
 ## `src/controller/overlays/`
@@ -277,6 +281,7 @@ The Settings tab. Audio, video, library and macro settings are with their featur
 | [`src/controller/settings/backups/restoring.rs`](src/controller/settings/backups/restoring.rs) | Restores a backup. |
 | [`src/controller/settings/commands.rs`](src/controller/settings/commands.rs) | The key of each command, in Settings → Hotkeys. |
 | [`src/controller/settings/deck_defaults.rs`](src/controller/settings/deck_defaults.rs) | The size, transition and other choices that new presentations start with. |
+| [`src/controller/settings/slide_sizes.rs`](src/controller/settings/slide_sizes.rs) | The slide sizes every Aspect ratio menu offers: the presets and the user's own. |
 | [`src/controller/settings/logging.rs`](src/controller/settings/logging.rs) | The logs folder, detailed logs, and the notice after a crash. |
 | [`src/controller/settings/quick_menu.rs`](src/controller/settings/quick_menu.rs) | Whether macros, props and timers show as a grid or a list. |
 | [`src/controller/settings/saving.rs`](src/controller/settings/saving.rs) | Autosaving. |
@@ -387,6 +392,7 @@ The Show tab.
 | [`ui/show/output_panel.slint`](ui/show/output_panel.slint) | The panel on the right: the output and the quick menu. |
 | [`ui/show/new_label.slint`](ui/show/new_label.slint) | The New Label pop-out, and the labels used last. |
 | [`ui/show/output_preview.slint`](ui/show/output_preview.slint) | The picture of a display's output. |
+| [`ui/show/pop_out_button.slint`](ui/show/pop_out_button.slint) | The button over that picture that opens a pop-out preview window. |
 | [`ui/show/live_media.slint`](ui/show/live_media.slint) | The play button, bar and times under it. |
 | [`ui/show/quick_menu.slint`](ui/show/quick_menu.slint) | The props under it, and grid or list for the macros and props. |
 | [`ui/show/timers.slint`](ui/show/timers.slint) | The timers under it: each with its time, Start / Stop and Reset, and + for a new one. |
@@ -523,7 +529,8 @@ The displays, as data and as questions.
 | File | What it does |
 |---|---|
 | [`ui/displays/displays.slint`](ui/displays/displays.slint) | The displays that are used, and what is done with them. |
-| [`ui/displays/dialogs.slint`](ui/displays/dialogs.slint) | Adding a display, and keeping it after trying it. |
+| [`ui/displays/dialogs.slint`](ui/displays/dialogs.slint) | Adding a display, keeping it after trying it, and editing its name and screen. |
+| [`ui/displays/outputs.slint`](ui/displays/outputs.slint) | The edit dialog's outputs: a picture of the split, its buttons, and each output's name, screen and On. |
 
 ## `ui/settings/`
 
@@ -538,10 +545,11 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/credits.slint`](ui/settings/credits.slint) | The Credits page. |
 | [`ui/settings/commands.slint`](ui/settings/commands.slint) | The commands and their keys, for every screen. |
 | [`ui/settings/audio.slint`](ui/settings/audio.slint) | Sound devices. |
-| [`ui/settings/images.slint`](ui/settings/images.slint) | Settings → Images: the pictures' folder. |
-| [`ui/settings/fonts.slint`](ui/settings/fonts.slint) | Settings → Fonts: the folder of fonts that came inside files. |
-| [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos, and the video folder. |
+| [`ui/settings/media.slint`](ui/settings/media.slint) | Settings → Media: the video settings, then the Images, Videos, Sounds and Fonts folders, each with Open and Purge. |
+| [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos, their largest size, and the video decoder (in Media). |
 | [`ui/settings/deck.slint`](ui/settings/deck.slint) | What new presentations start with. |
+| [`ui/settings/slide_sizes.slint`](ui/settings/slide_sizes.slint) | The Aspect ratio menus' sizes, and the list of custom ones. |
+| [`ui/settings/new_ratio_dialog.slint`](ui/settings/new_ratio_dialog.slint) | Create New Ratio: a custom aspect ratio by ratio, resolution or output. |
 | [`ui/settings/library.slint`](ui/settings/library.slint) | Categories, and moving a library. |
 | [`ui/settings/backups.slint`](ui/settings/backups.slint) | Backups of the library, in the same section. |
 | [`ui/settings/saving.slint`](ui/settings/saving.slint) | Autosaving. |

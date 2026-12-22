@@ -1,4 +1,4 @@
-use super::{Form, form_of, read_form};
+use super::{Form, form_of, name_taken, read_form};
 use model::{Timer, TimerCount};
 
 fn form(kind: i32, length: &str, clock: &str, pm: bool) -> Form {
@@ -89,4 +89,13 @@ fn a_timer_opens_in_the_form_as_it_was_made() {
         };
         assert_eq!(read_form(&form_of(&timer)), Ok(timer));
     }
+}
+
+#[test]
+fn a_name_another_timer_has_is_taken_whatever_its_capitals() {
+    let others = ["Sermon", "Walk-in"];
+    assert!(name_taken("Sermon", others));
+    assert!(name_taken(" sermon ", others));
+    assert!(!name_taken("Sermon 2", others));
+    assert!(!name_taken("Sermon", []));
 }

@@ -19,10 +19,10 @@ impl Controller {
                 .is_some_and(|ui| ui.global::<ui::Navigation>().get_current_tab() == OVERLAYS_TAB)
     }
 
-    /// The Deck tab's slide size ([`SlideSize::PRESETS`] index): the
+    /// The Deck tab's slide size (its place in the Aspect ratio menu): the
     /// edited deck's slides are scaled to it.
     pub fn editor_set_slide_size(&mut self, preset: usize) {
-        let Some((_, size)) = SlideSize::PRESETS.get(preset).copied() else {
+        let Some(size) = self.listed_slide_size(preset) else {
             return;
         };
         self.end_typing();
@@ -148,9 +148,7 @@ impl Controller {
                 .into(),
         );
         editor.set_deck_title(title.into());
-        editor.set_slide_size_index(crate::controller::settings::deck_defaults::preset_index(
-            size,
-        ));
+        editor.set_slide_size_index(self.slide_size_index(size));
         let shown = ShownTransition::of(&transition);
         editor.set_deck_transition(shown.kind);
         editor.set_deck_transition_time(shown.time.into());

@@ -17,7 +17,7 @@ fn check_sound(source: &Path, folder: &Path) {
     assert!(added.duration_ms > 500, "{}", added.duration_ms);
     let converted = convert_video(&added, &media, MaxResolution::UHD, |_| {}).expect("converts");
     assert_eq!(converted.kind, MediaKind::Audio);
-    assert_eq!(converted.file, format!("{}.m4a", added.id.as_str()));
+    assert_eq!(converted.file, format!("sounds/{}.m4a", added.id.as_str()));
     let stored = probe_audio(&media.join(&converted.file)).expect("reads back");
     assert!(stored.aac, "stored as AAC");
     assert!(

@@ -29,6 +29,8 @@ impl Controller {
         if let Some(playback) = &self.playback {
             playback.window.global::<Theme>().set_choice(choice);
         }
+        // Open pop-out previews follow.
+        self.send_preview_look();
         let name = usize::try_from(choice)
             .ok()
             .and_then(|place| THEMES.get(place));

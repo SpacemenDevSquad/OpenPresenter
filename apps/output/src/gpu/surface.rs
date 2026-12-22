@@ -1,23 +1,16 @@
-//! Drawing on one display.
+//! Drawing one output: a whole display, or one part of a split one
+//! (ADR-0003). Its window draws it into the output's rectangle.
 
 use crate::gpu::badge::{Badge, Corner};
 use crate::gpu::composer::to_clip;
 use crate::gpu::device::Gpu;
 use crate::gpu::pipelines::PARAMS_SIZE;
-use std::sync::Arc;
-use std::time::{Duration, Instant};
-use winit::window::Window;
 
 /// What happened when a frame was requested.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameOutcome {
     /// The frame was drawn and handed to the display.
-    Presented {
-        /// Time spent waiting for the display to hand over a frame buffer.
-        /// With vsync this is mostly waiting for the next refresh, not
-        /// work, so frame-time measurements leave it out.
-        waited: Duration,
-    },
+    Presented,
     /// The surface had to be rebuilt; draw again right away.
     Retry,
     /// No frame could be drawn now (window hidden, or the GPU timed out).
@@ -25,11 +18,12 @@ pub enum FrameOutcome {
     Skipped,
 }
 
-/// One output window's surface and what it is blending.
+/// What one output is blending, and how big it is.
 pub struct OutputSurface {
-    pub(crate) window: Arc<Window>,
-    pub(crate) surface: wgpu::Surface<'static>,
-    pub(crate) config: wgpu::SurfaceConfiguration,
+    /// Its size in pixels: its window's, or its part of it.
+    pub(crate) size: (u32, u32),
+    /// Its window's pixel format.
+    pub(crate) format: wgpu::TextureFormat,
     pub(crate) crossfade_params: wgpu::Buffer,
     pub(crate) bind_group: wgpu::BindGroup,
     /// The two images currently being blended.
@@ -68,25 +62,23 @@ pub(crate) struct PropLayer {
 }
 
 impl OutputSurface {
-    /// The window this surface draws into.
-    pub fn window(&self) -> &Arc<Window> {
-        &self.window
-    }
-
     /// Current drawing size in pixels.
     pub fn size(&self) -> (u32, u32) {
-        (self.config.width, self.config.height)
+        self.size
     }
 
-    /// Matches the surface to a new window size. Returns false if nothing
-    /// changed. Zero sizes (minimized) are ignored.
-    pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) -> bool {
-        if width == 0 || height == 0 || (width, height) == self.size() {
+    /// Its window's pixel format.
+    pub fn format(&self) -> wgpu::TextureFormat {
+        self.format
+    }
+
+    /// Takes a new size. Returns false if nothing changed. Zero sizes
+    /// (minimized) are ignored.
+    pub fn resize(&mut self, width: u32, height: u32) -> bool {
+        if width == 0 || height == 0 || (width, height) == self.size {
             return false;
         }
-        self.config.width = width;
-        self.config.height = height;
-        self.surface.configure(&gpu.device, &self.config);
+        self.size = (width, height);
         true
     }
 
@@ -165,42 +157,19 @@ impl OutputSurface {
         }
     }
 
-    /// Draws one frame: the transition at `amount` (0 = from, 1 = to), plus
-    /// the overlay if set, then presents it.
-    pub fn draw(&mut self, gpu: &Gpu, amount: f32) -> FrameOutcome {
-        let acquire_started = Instant::now();
-        let acquired = self.surface.get_current_texture();
-        let waited = acquire_started.elapsed();
-        let frame = match acquired {
-            wgpu::CurrentSurfaceTexture::Success(frame) => frame,
-            wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
-                // Still usable; reconfigure afterwards for the next frame.
-                self.surface.configure(&gpu.device, &self.config);
-                frame
-            }
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                self.surface.configure(&gpu.device, &self.config);
-                return FrameOutcome::Retry;
-            }
-            other => {
-                tracing::debug!(?other, "skipping frame");
-                return FrameOutcome::Skipped;
-            }
-        };
-        let target = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-
+    /// Writes this frame's numbers: the transition at `amount` (0 = from,
+    /// 1 = to), and where the badges go. Before [`OutputSurface::record`].
+    pub fn prepare(&self, gpu: &Gpu, amount: f32) {
         self.write_crossfade_amount(gpu, amount);
-        let mut encoder = gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("frame"),
-            });
-        self.encode(gpu, &mut encoder, &target);
-        gpu.queue.submit([encoder.finish()]);
-        gpu.queue.present(frame);
-        FrameOutcome::Presented { waited }
+        for corner in [Corner::TopLeft, Corner::TopRight] {
+            if let Some(rect) = self.badge_rect(corner) {
+                gpu.queue.write_buffer(
+                    &self.badges[corner as usize].params,
+                    0,
+                    bytemuck::bytes_of(&to_clip(rect, self.size())),
+                );
+            }
+        }
     }
 
     fn write_crossfade_amount(&self, gpu: &Gpu, amount: f32) {
@@ -213,20 +182,16 @@ impl OutputSurface {
         );
     }
 
-    /// Records the crossfade, props and badges into `target`.
-    fn encode(&self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
-        for corner in [Corner::TopLeft, Corner::TopRight] {
-            if let Some(rect) = self.badge_rect(corner) {
-                gpu.queue.write_buffer(
-                    &self.badges[corner as usize].params,
-                    0,
-                    bytemuck::bytes_of(&to_clip(rect, self.size())),
-                );
-            }
-        }
-        let pipelines = gpu.pipelines(self.config.format);
+    /// Draws the picture alone into `target`, as for a pop-out preview's
+    /// mirror. Call [`OutputSurface::prepare`] first.
+    pub fn encode(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+    ) {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("crossfade"),
+            label: Some("output"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: target,
                 depth_slice: None,
@@ -244,6 +209,13 @@ impl OutputSurface {
             occlusion_query_set: None,
             multiview_mask: None,
         });
+        self.record(gpu, &mut pass);
+    }
+
+    /// Records the crossfade, props and badges into `pass`, filling its
+    /// viewport. Call [`OutputSurface::prepare`] first.
+    pub fn record(&self, gpu: &Gpu, pass: &mut wgpu::RenderPass<'_>) {
+        let pipelines = gpu.pipelines(self.format);
         pass.set_pipeline(&pipelines.crossfade);
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.draw(0..3, 0..1);

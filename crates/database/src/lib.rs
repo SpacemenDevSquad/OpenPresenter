@@ -40,7 +40,9 @@
 //!   search index follows `decks` through triggers.
 //! - `images` (pictures, ADR-0009) and `media` (videos and sounds,
 //!   ADR-0011): their records. The files are in the media folder,
-//!   [`media_folder`]; pictures in its `images` folder, [`images_folder`].
+//!   [`media_folder`]: pictures in its `images` folder, [`images_folder`],
+//!   videos in `videos`, [`videos_folder`], and sounds in `sounds`,
+//!   [`sounds_folder`].
 //! - `props`, `themes` and `screens`, the designs (ADR-0010).
 //! - `deck_images`, `prop_images`, `theme_images` and `screen_images`: every
 //!   file a deck or design uses, pictures and videos alike, so unused ones
@@ -71,7 +73,10 @@ pub use library::categories::{Category, CategoryFilter, CategoryId};
 pub use library::decks::{Added, DeckId, DeckSummary, OnSameTitle};
 pub use macros::MacroId;
 pub use media::pictures::PictureInfo;
-pub use paths::{FILE_NAME, fonts_folder, images_folder, library_path, media_folder};
+pub use paths::{
+    FILE_NAME, fonts_folder, images_folder, library_path, media_folder, sounds_folder,
+    videos_folder,
+};
 pub use place::backups::{Backup, backup_folder_in, backups_in, make_backup};
 pub use place::change::LibraryChange;
 pub use place::location::Place;

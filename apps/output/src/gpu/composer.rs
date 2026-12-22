@@ -80,7 +80,7 @@ impl OutputSurface {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: self.config.format,
+            format: self.format(),
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         });
@@ -117,7 +117,7 @@ impl OutputSurface {
             .collect();
         Composer {
             view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
-            format: self.config.format,
+            format: self.format(),
             layers,
         }
     }

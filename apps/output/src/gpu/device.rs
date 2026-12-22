@@ -4,6 +4,7 @@ use crate::gpu::badge::Badge;
 use crate::gpu::pipelines::{PARAMS_SIZE, Pipelines};
 use crate::gpu::surface::OutputSurface;
 use crate::gpu::textures::upload_texture;
+use crate::gpu::window_surface::WindowSurface;
 use anyhow::{Context, anyhow};
 use slide_render::RenderedSlide;
 use std::sync::Arc;
@@ -33,12 +34,13 @@ pub struct Gpu {
 
 impl Gpu {
     /// Opens the GPU device, choosing an adapter that can draw to `window`,
-    /// and returns it with `window`'s surface. Blocks until the device is
-    /// ready.
+    /// and returns it with `window`'s surface (`frame_ready` as for
+    /// [`Gpu::create_window_surface`]). Blocks until the device is ready.
     pub fn new(
         instance: wgpu::Instance,
         window: Arc<Window>,
-    ) -> anyhow::Result<(Self, OutputSurface)> {
+        frame_ready: impl Fn() + Send + 'static,
+    ) -> anyhow::Result<(Self, WindowSurface)> {
         let started = Instant::now();
         let surface = instance
             .create_surface(window.clone())
@@ -159,13 +161,20 @@ impl Gpu {
             black_view,
             yuv,
         };
-        let output = gpu.configure_surface(surface, window)?;
+        let output = gpu.configure_surface(surface, &window, frame_ready)?;
         tracing::debug!(elapsed_ms = started.elapsed().as_millis(), "graphics ready");
         Ok((gpu, output))
     }
 
-    /// Creates the surface for another output window on the same device.
-    pub fn create_surface(&mut self, window: Arc<Window>) -> anyhow::Result<OutputSurface> {
+    /// A configured surface for another window on the same device: an
+    /// output window, a strip of the red ring or a pop-out preview.
+    /// `frame_ready` is called, on another thread, each time a frame buffer
+    /// asked for with [`WindowSurface::want_frame`] has arrived.
+    pub(crate) fn create_window_surface(
+        &mut self,
+        window: Arc<Window>,
+        frame_ready: impl Fn() + Send + 'static,
+    ) -> anyhow::Result<WindowSurface> {
         let surface = self
             .instance
             .create_surface(window.clone())
@@ -176,14 +185,15 @@ impl Gpu {
                 self.adapter_summary
             );
         }
-        self.configure_surface(surface, window)
+        self.configure_surface(surface, &window, frame_ready)
     }
 
     fn configure_surface(
         &mut self,
         surface: wgpu::Surface<'static>,
-        window: Arc<Window>,
-    ) -> anyhow::Result<OutputSurface> {
+        window: &Window,
+        frame_ready: impl Fn() + Send + 'static,
+    ) -> anyhow::Result<WindowSurface> {
         let capabilities = surface.get_capabilities(&self.adapter);
         let format = choose_format(&capabilities, Some(self.slide_format.is_srgb()))?;
         let alpha_mode = if capabilities
@@ -207,9 +217,16 @@ impl Gpu {
             view_formats: vec![],
             color_space: wgpu::SurfaceColorSpace::Auto,
         };
-        surface.configure(&self.device, &config);
         self.ensure_pipelines(format);
+        WindowSurface::new(self, surface, config, frame_ready)
+    }
 
+    /// An output of `size` pixels in a window of `format`, showing black.
+    pub(crate) fn output_surface(
+        &self,
+        size: (u32, u32),
+        format: wgpu::TextureFormat,
+    ) -> OutputSurface {
         let make_params = |label| {
             self.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
@@ -232,10 +249,9 @@ impl Gpu {
         let bind_group =
             self.crossfade_bind_group(&crossfade_params, &self.black_view, &self.black_view);
 
-        Ok(OutputSurface {
-            window,
-            surface,
-            config,
+        OutputSurface {
+            size,
+            format,
             crossfade_params,
             bind_group,
             from_view: self.black_view.clone(),
@@ -244,7 +260,7 @@ impl Gpu {
             style: [0.0, 0.0],
             badges,
             props: Vec::new(),
-        })
+        }
     }
 
     /// The graphics adapter and API in use, for logging.

@@ -22,12 +22,23 @@ impl Running {
         };
         let (width, height) = playing.texture.size();
         let missing = playing.file.as_ref().is_none_or(|file| !file.is_file());
+        let decoder = match crate::video::decoders::chosen() {
+            protocol::VideoDecoder::Auto => None,
+            protocol::VideoDecoder::Hardware => Some(
+                "This video can't play with hardware decoding.\nChoose Auto in Settings → Video → Video decoder.",
+            ),
+            protocol::VideoDecoder::Software => Some(
+                "This video can't play with software decoding.\nChoose Auto in Settings → Video → Video decoder.",
+            ),
+        };
         let text = match playing.state {
             // The most useful thing to say first.
             _ if missing => "Video File Missing\nPlease add video",
             model::MediaState::Converting => {
                 "This video is still converting.\nIt will play here once it's ready."
             }
+            // The decoder chosen may be why.
+            _ if decoder.is_some() => decoder.unwrap_or_default(),
             model::MediaState::Original => {
                 "This computer can't play this video.\nTurn on video conversion in Settings → Video to play it."
             }

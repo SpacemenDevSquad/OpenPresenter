@@ -1,5 +1,34 @@
-//! The folders OpenPresenter keeps files in, as Settings shows them:
-//! their size, opening them, and asking before a purge.
+//! The folders OpenPresenter keeps files in, as Settings → Media shows
+//! them: their size, opening them, and asking before a purge.
+
+use crate::controller::Controller;
+use model::{MediaState, StoredMedia};
+
+impl Controller {
+    /// Settings → Media is shown: the video settings and every folder's
+    /// size.
+    pub fn show_media_settings(&self) {
+        self.show_video_settings();
+        self.show_image_settings();
+        self.show_sound_settings();
+        self.show_font_settings();
+    }
+}
+
+/// Where a video or sound that came inside a file goes, relative to the
+/// media folder: in its kind's folder (`videos` or `sounds`), or that
+/// folder's `converting` folder while it waits, under its own file name.
+/// Only the file name is taken from the file, so it can't put one
+/// anywhere else. `None` without a file name.
+pub(crate) fn carried_file(media: &StoredMedia) -> Option<String> {
+    let name = std::path::Path::new(&media.file).file_name()?.to_str()?;
+    let folder = media.kind.folder();
+    Some(if media.state == MediaState::Converting {
+        format!("{folder}/{}/{name}", media::CONVERTING_FOLDER)
+    } else {
+        format!("{folder}/{name}")
+    })
+}
 
 /// How many bytes the files in `folder` (and its folders) take.
 pub(crate) fn folder_size(folder: &std::path::Path) -> u64 {

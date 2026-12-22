@@ -61,3 +61,44 @@ fn only_an_edit_of_the_slide_on_screen_is_the_same_slide() {
     );
     assert!(!same_slide(None, slide(4, 2), 3), "nothing shown yet");
 }
+
+#[test]
+fn a_screens_transition_replaces_the_slides_and_the_fade_to_black() {
+    use crate::app::transition::transition_into;
+    use model::{Direction, TransitionKind};
+    let slide = Content::Slide {
+        presentation_version: 1,
+        index: 2,
+    };
+    let push = model::Transition {
+        kind: TransitionKind::Push,
+        duration_ms: 800,
+        direction: Direction::Up,
+    };
+    let wipe = model::Transition {
+        kind: TransitionKind::Wipe,
+        duration_ms: 300,
+        direction: Direction::Left,
+    };
+    // Without a screen's: the slide's, and a fade to black.
+    assert_eq!(
+        transition_into(slide, false, push, None),
+        (Some((4, 2)), Duration::from_millis(800))
+    );
+    assert_eq!(
+        transition_into(Content::Black, false, push, None),
+        (Some((0, 0)), crate::app::presentation::FADE)
+    );
+    // With one: it, both ways.
+    let with_wipe = (Some((2, 0)), Duration::from_millis(300));
+    assert_eq!(transition_into(slide, false, push, Some(wipe)), with_wipe);
+    assert_eq!(
+        transition_into(Content::Black, false, push, Some(wipe)),
+        with_wipe
+    );
+    // An edit of the slide on screen still cuts.
+    assert_eq!(
+        transition_into(slide, true, push, Some(wipe)),
+        (None, Duration::ZERO)
+    );
+}

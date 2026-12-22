@@ -148,7 +148,6 @@ impl Controller {
         self.show_title();
         self.presentation_changed();
         report_problems("Some things weren't imported", &playlist.problems);
-        self.clean_up_sounds();
     }
 }
 

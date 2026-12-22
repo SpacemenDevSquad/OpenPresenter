@@ -1,5 +1,5 @@
 use crate::controller::settings::deck_defaults::{
-    engine_choices, engine_named, format_seconds, parse_seconds, parse_size, preset_index,
+    engine_choices, engine_named, format_seconds, parse_seconds, parse_size,
 };
 use model::{MAX_FADE_MS, SlideSize};
 
@@ -9,14 +9,6 @@ fn sizes_are_read_from_settings_text() {
     assert_eq!(parse_size(" 1920 x 1200 "), Some(SlideSize::WIDE));
     assert_eq!(parse_size("0x1080"), None);
     assert_eq!(parse_size("wide"), None);
-    assert_eq!(preset_index(SlideSize::STANDARD), 2);
-    assert_eq!(
-        preset_index(SlideSize {
-            width: 1,
-            height: 1
-        }),
-        -1
-    );
 }
 
 #[test]

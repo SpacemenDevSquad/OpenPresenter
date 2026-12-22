@@ -33,6 +33,7 @@ pub(super) fn connect(ui: &AppWindow) {
     let output_preview = ui.global::<ui::OutputPreview>();
     output_preview.on_previous(|| with_controller(|c| c.cycle_preview(-1)));
     output_preview.on_next(|| with_controller(|c| c.cycle_preview(1)));
+    output_preview.on_pop_out(|| with_controller(|c| c.pop_out_preview()));
 
     let live_media = ui.global::<ui::LiveMedia>();
     live_media.on_play_pause(|| with_controller(|c| c.toggle_media_paused()));

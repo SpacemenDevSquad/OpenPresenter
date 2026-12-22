@@ -8,6 +8,7 @@ The messages the operator and the output engine send each other, and the only wa
 | [`src/messages.rs`](src/messages.rs) | The messages each side can send, and turning them into lines of JSON and back. |
 | [`src/commands.rs`](src/commands.rs) | Everything the operator can ask for, such as going to a slide or clearing the screen. |
 | [`src/events.rs`](src/events.rs) | What the output engine reports, such as which slide is live. |
-| [`src/displays.rs`](src/displays.rs) | What is known about a display: its name, size and place. |
+| [`src/displays.rs`](src/displays.rs) | What is known about a display: its name, size and place, and how it is split into outputs. |
+| [`src/previews.rs`](src/previews.rs) | How pop-out preview windows look: the operator's theme colors. |
 | [`src/props.rs`](src/props.rs) | Which props are showing, and where. |
 | [`tests/unit/`](tests/unit/) | The tests, laid out in the same folders as `src/`. |

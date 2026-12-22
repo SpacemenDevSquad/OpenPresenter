@@ -6,7 +6,7 @@
 
 **Draw once, show many times.** `slide-render` draws a slide on the CPU (cosmic-text for text, tiny-skia for shapes) into an image, which is cached and uploaded once as a texture. Showing a slide is one quad; a transition is the same quad sampling two images, worked out per pixel in the shader, so every kind costs about the same. Confetti looks for the pieces over each pixel among the few that can reach it. Nothing is redrawn while nothing changes.
 
-**Threads in the output engine.** The window thread handles events and the GPU. A `slide-render` thread draws the live, next and previous slides ahead of time. A `keep-awake` thread keeps the displays on.
+**Threads in the output engine.** The window thread handles events and the GPU. A `slide-render` thread draws the live, next and previous slides ahead of time. A `keep-awake` thread keeps the displays on. Each output window has a `frames` thread that only waits for its display's next frame buffer (the wait for vsync), then tells the window thread, which draws into it at once. So each display fades at its own refresh rate, and the window thread never waits on a display. These threads sleep while nothing moves; the hand-off costs about 5 µs a frame.
 
 - Images are made at each window's exact pixel size and shared by windows of the same size. A resize starts a new *generation*, and older requests and results are dropped.
 - Fades blend in sRGB, like a video mixer. A new slide during a transition ends the running one at once and starts from there, so quick clicks never stack transitions. None is a cut, and so is an edit of the slide on screen.
@@ -26,7 +26,7 @@
 
 - A font whose maker forbids sharing it (the OS/2 `fsType` says *restricted*, or bitmap-only) is left out, and so are fonts that came with macOS (`/System/Library/`): their licenses allow use only on that Mac. Saving still succeeds; a note names the fonts left out, once per run. Other computers show Noto Sans for them.
 - Opening a file puts each carried font this computer lacks in the library's **fonts folder** (`media/fonts`, beside `media/images`). Fonts it has already (bundled, installed or in the folder) are skipped. Both programs read the folder like the computer's own fonts: when a slide names a family they haven't found, they load the folder's new files first. The editor hands the folder's files to Slint with the bundled ones.
-- Fonts are never cleaned up on their own. **Settings → Fonts** opens the folder or purges it: a purge keeps the fonts that a library deck, prop, theme or screen uses, or the open playlist (with its undo history and clipboard), and runs on a background thread.
+- Fonts are never cleaned up on their own. **Settings → Media** opens the folder or purges it: a purge keeps the fonts that a library deck, prop, theme or screen uses, or the open playlist (with its undo history and clipboard), and runs on a background thread.
 - Which fonts are where comes from one shared list of every font (bundled, system and folder), made the first time a file is saved or opened with a font that isn't bundled, or when the Edit tab opens. Making it takes 12 to 37 ms on an M1 Pro; after that, a question takes under 0.2 ms.
 - Backups don't name fonts one by one, so restoring an older backup keeps the folder as it is. Moving the library copies the whole media folder, fonts included.
 
@@ -42,6 +42,7 @@
 - Snapshot tests depend on exact glyphs. Changing a font, cosmic-text or Autosize means reviewing the PNGs.
 - cosmic-text ignores a color's opacity for letters but not for underlines, so text is laid out opaque and `slide-render` applies the opacity.
 - Each prepared slide holds about 8 MB of GPU memory at 1080p and 42 MB at 4K.
-- All output windows draw from one thread, so fades run at the slowest display's rate. Drawing each on its own thread is listed in `features.md`.
+- A surface can't be reconfigured while it has a frame buffer out. Resizing goes through `FrameGate::pause`, which waits for a fetch underway and drops a buffer not yet drawn.
+- On Metal and Direct3D 12 the vsync wait is in fetching the buffer, so it happens on the `frames` thread. Some Vulkan drivers wait when presenting instead, on the window thread.
 - `unstable-fontique-012` may change in a minor Slint release.
 - Slint can't forget a font, so a purged font stays in the editor's font list until OpenPresenter restarts.

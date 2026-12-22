@@ -278,10 +278,9 @@ impl Controller {
             timers: self.timer_facts(),
             props: self.props_on_screen.clone(),
             displays: self
-                .displays
-                .iter()
-                .filter(|display| display.added)
-                .map(|display| display.label.clone())
+                .added_outputs()
+                .into_iter()
+                .map(|display| display.label)
                 .collect(),
             screens: self
                 .database()

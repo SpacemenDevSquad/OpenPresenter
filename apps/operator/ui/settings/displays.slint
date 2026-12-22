@@ -1,7 +1,7 @@
 // Settings → Displays: the added displays and what each shows.
 
 import { ThemeButton } from "../controls/buttons.slint";
-import { DropDown } from "../controls/drop_down.slint";
+import { TimerButton } from "../show/timers.slint";
 import { Displays } from "../displays/displays.slint";
 import { Theme } from "../theme/theme.slint";
 import { ConnectionState, Status } from "../window/status.slint";
@@ -72,26 +72,32 @@ export component DisplaysPage inherits VerticalLayout {
                 }
             }
             Rectangle { horizontal-stretch: 1; }
-            // Its look: the default, or a screen (ADR-0010).
-            VerticalLayout {
-                alignment: center;
-                HorizontalLayout {
-                    spacing: 8px;
-                    DropDown {
-                        width: 170px;
-                        model: Displays.screen-names;
-                        current-index: display.screen;
-                        selected => { Displays.set-screen(display.label, self.current-index); }
+            // Its buttons. The icons sit 6px inside their buttons, so no
+            // gap leaves 12px between them.
+            HorizontalLayout {
+                spacing: 0px;
+                VerticalLayout {
+                    alignment: center;
+                    TimerButton {
+                        label: "Edit";
+                        commands: "M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z";
+                        clicked => {
+                            Displays.edit-title = display.name;
+                            Displays.edit-name = display.name;
+                            Displays.edit-screen = display.screen;
+                            Displays.edit-label = display.label;
+                            Displays.open-edit(display.label);
+                        }
                     }
                 }
-            }
-            ThemeButton {
-                text: "Rename";
-                clicked => { Displays.rename(display.label); }
-            }
-            ThemeButton {
-                text: "Remove";
-                clicked => { Displays.remove(display.label); }
+                VerticalLayout {
+                    alignment: center;
+                    TimerButton {
+                        label: "Remove";
+                        commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                        clicked => { Displays.remove(display.label); }
+                    }
+                }
             }
         }
         Rectangle { height: 1px; background: Theme.line; }

@@ -16,7 +16,7 @@ The **Overlays tab** makes three kinds of **design**. Each is one slide with a n
 
 **Screens** give a display its own view, such as a confidence monitor. Settings → Displays picks one per display, or Default.
 
-- A screen's elements are drawn over the live slide. **Hide slide content by type** leaves out the chosen kinds (text, shapes, images, videos, live inputs). **Hide slide content by class** leaves out the slide's elements whose class is in the screen's list, exactly as typed, as macros match classes; the rest of the slide still shows. An element is left out if either one hides it.
+- A screen's elements are drawn over the live slide. **Hide slide content by type** leaves out the chosen kinds (text, shapes, images, videos, live inputs). **Hide slide content by class** leaves out the slide's elements whose class is in the screen's list, exactly as typed, as macros match classes; the rest of the slide still shows. An element is left out if either one hides it. **Override slide transitions** gives the screen a transition of its own (any of the deck's kinds), used for every slide change on its displays, to black too, instead of the slides' and decks'; props keep theirs. It is the design's `transition`, which on a prop is how the prop comes and goes.
 - A screen uses the deck's transition, at the deck's time: displays change together.
 
 Every element's sections in the editor end with **Config**, on slides, props, themes and screens alike: its class, and what a text box shows.

@@ -56,6 +56,8 @@ cargo build --release
 ./target/release/openpresenter
 ```
 
+To try changes, `cargo build --workspace --profile fast-release` builds much faster (in `target/fast-release/`); `--release` is what ships.
+
 Nothing is shown on a projector until you add a display in **Settings → Connections → Displays**. `./target/release/openpresenter-output --list-displays` lists the displays; logs (and crash logs) are in **Settings → Configuration → Logging → Open Logs Folder**.
 
 To build the installers for macOS, Windows and Linux yourself, see [`packaging/README.md`](packaging/README.md).

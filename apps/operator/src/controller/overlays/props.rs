@@ -126,10 +126,9 @@ impl Controller {
 
     /// Whether a prop is on any display.
     fn prop_is_on(&self, id: DesignId) -> bool {
-        let displays: Vec<&str> = self
-            .displays
+        let outputs = self.added_outputs();
+        let displays: Vec<&str> = outputs
             .iter()
-            .filter(|display| display.added)
             .map(|display| display.label.as_str())
             .collect();
         self.props_on_screen

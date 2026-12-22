@@ -5,6 +5,7 @@ The plain data that everything else is built on: slides and what is on them, pre
 | File | What it does |
 |---|---|
 | [`src/lib.rs`](src/lib.rs) | The start of the crate: its rules, and what other crates can use. |
+| [`src/display_split.rs`](src/display_split.rs) | Splitting one display into a grid of outputs, for a video splitter. |
 | [`src/defaults.rs`](src/defaults.rs) | What a new slide starts with: the font, the fade time and the margins. |
 | [`src/frame.rs`](src/frame.rs) | The size of a slide, and the place, size and rotation of things on it. |
 | [`src/color.rs`](src/color.rs) | Colors, and writing them as hex codes. |

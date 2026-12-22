@@ -39,6 +39,19 @@ pub(super) fn connect(ui: &AppWindow) {
     editor.on_set_prop_direction(|index| {
         with_controller(|c| c.change_prop_transition(TransitionChange::Direction(index)))
     });
+    editor.on_set_screen_transition_on(|on| with_controller(|c| c.override_screen_transition(on)));
+    editor.on_set_screen_transition(|index| {
+        with_controller(|c| c.change_screen_transition(TransitionChange::Kind(index)))
+    });
+    editor.on_set_screen_transition_time(|text| {
+        with_controller(|c| c.change_screen_transition(TransitionChange::Time(text.into())))
+    });
+    editor.on_step_screen_transition_time(|step| {
+        with_controller(|c| c.change_screen_transition(TransitionChange::Step(step)))
+    });
+    editor.on_set_screen_direction(|index| {
+        with_controller(|c| c.change_screen_transition(TransitionChange::Direction(index)))
+    });
     editor.on_set_video_brightness(|brightness| {
         with_controller(|c| c.editor_set_video_brightness(brightness))
     });

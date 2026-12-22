@@ -15,7 +15,7 @@ import { ProgressDialog, ShowProgress } from "dialogs/progress.slint";
 import { ChooseBackup, RestoreDialog } from "dialogs/restore.slint";
 import { ChooseTheme, ThemeDialog } from "dialogs/theme.slint";
 import { UpdateDialog, UpdateNotice } from "dialogs/update.slint";
-import { AddDisplayDialog, KeepDisplayDialog } from "displays/dialogs.slint";
+import { AddDisplayDialog, EditDisplayDialog, KeepDisplayDialog } from "displays/dialogs.slint";
 import { DisplayData, Displays } from "displays/displays.slint";
 import { SlideEditor } from "editor/slide_editor.slint";
 import { Looks } from "editor/looks.slint";
@@ -38,15 +38,16 @@ import { BackupSettings } from "settings/backups.slint";
 import { CommandRow, Commands } from "settings/commands.slint";
 import { CreditRow, Credits } from "settings/credits.slint";
 import { DeckSettings } from "settings/deck.slint";
+import { CustomSize, SlideSizes } from "settings/slide_sizes.slint";
+import { NewRatioDialog } from "settings/new_ratio_dialog.slint";
 import { DeveloperSettings } from "settings/developer.slint";
 import { SavingSettings } from "settings/saving.slint";
 import { SettingsTab } from "settings/settings_tab.slint";
 import { UpdateSettings } from "settings/updates.slint";
-import { FontSettings } from "settings/fonts.slint";
-import { ImageSettings } from "settings/images.slint";
 import { QuickTimers, TimerEntry } from "show/timers.slint";
 import { TimerDialog } from "show/timer_dialog.slint";
 import { VideoSettings } from "settings/video.slint";
+import { MediaSettings } from "settings/media.slint";
 import { LiveKeys } from "show/live_keys.slint";
 import { NewLabel, RecentLabel, SlideLabels } from "show/new_label.slint";
 import { OutputPreview } from "show/output_preview.slint";
@@ -63,7 +64,7 @@ import { ConnectionState, Status } from "window/status.slint";
 import { FileChoice, Submenus } from "window/submenus.slint";
 import { TopBar } from "window/top_bar.slint";
 
-export { Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, ImageSettings, VideoSettings, FontSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, ElementConfig, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
+export { CustomSize, SlideSizes, Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, MediaSettings, VideoSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, ElementConfig, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
 
 export component AppWindow inherits Window {
     title: root.window-title;
@@ -346,6 +347,7 @@ export component AppWindow inherits Window {
 
         // Only one of these is open at a time.
         if Displays.add-dialog-open: AddDisplayDialog {}
+        if Displays.edit-label != "": EditDisplayDialog {}
         if Displays.trial-display != "": KeepDisplayDialog {}
         if AddSong.import-open: ChooseImport {}
         if AddSong.paste-open: PasteLyrics {}
@@ -357,6 +359,7 @@ export component AppWindow inherits Window {
         if ConfirmDialog.open: AreYouSure {}
         if NameDialog.open: TypeName {}
         if QuickTimers.dialog-open: TimerDialog {}
+        if SlideSizes.dialog-open: NewRatioDialog {}
         if RestoreDialog.open: ChooseBackup {}
         if MediaDialog.open: ChooseMedia {}
         if ProgressDialog.open: ShowProgress {}

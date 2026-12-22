@@ -1,0 +1,122 @@
+// The slide sizes the Aspect ratio menus offer (ADR-0005), and Settings →
+// Deck's list of the user's own.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { TimerButton } from "../show/timers.slint";
+import { Theme } from "../theme/theme.slint";
+
+// One of the user's slide sizes: its ratio and its size in slide pixels.
+export struct CustomSize {
+    name: string,
+    details: string,
+}
+
+export global SlideSizes {
+    // What every Aspect ratio menu lists: the presets, then the user's.
+    in property <[string]> names: ["16:9", "16:10", "4:3"];
+    in property <[CustomSize]> custom;
+    // The added displays and outputs, for the dialog's Output.
+    in property <[string]> displays;
+    // The Create New Ratio dialog: open, how the ratio is given (0 Ratio,
+    // 1 Resolution, 2 Output), the two numbers typed, the output chosen
+    // (-1 none), and what is wrong with them (empty if nothing).
+    in-out property <bool> dialog-open;
+    in-out property <int> dialog-mode;
+    in-out property <string> dialog-first;
+    in-out property <string> dialog-second;
+    in-out property <int> dialog-output: -1;
+    in-out property <string> dialog-error;
+    // Create: with the dialog's mode, numbers and output.
+    callback create(int, string, string, int);
+    // Ring an output in red on its display (its place in `displays`), or
+    // none (-1).
+    callback highlight(int);
+    // A size's place in `custom`.
+    callback delete(int);
+}
+
+// Settings → Deck: the user's sizes in a box like Settings → Timers', with
+// a button above it that opens the Create New Ratio dialog.
+export component CustomSizeOptions inherits VerticalLayout {
+    spacing: 10px;
+    Text {
+        text: "Custom aspect ratios";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    HorizontalLayout {
+        alignment: start;
+        ThemeButton {
+            text: "Create New Ratio";
+            clicked => {
+                SlideSizes.dialog-mode = 0;
+                SlideSizes.dialog-first = "";
+                SlideSizes.dialog-second = "";
+                SlideSizes.dialog-output = -1;
+                SlideSizes.dialog-error = "";
+                SlideSizes.dialog-open = true;
+            }
+        }
+    }
+    Rectangle {
+        width: 400px;
+        height: 200px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        if SlideSizes.custom.length == 0: Text {
+            width: parent.width;
+            height: parent.height;
+            text: "No custom aspect ratios";
+            color: Theme.muted-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if SlideSizes.custom.length > 0: Flickable {
+            content-height: SlideSizes.custom.length * 40px + 8px;
+            for size[index] in SlideSizes.custom: Rectangle {
+                y: 4px + index * 40px;
+                height: 40px;
+                width: parent.width;
+                // A thin line between rows.
+                if index > 0: Rectangle {
+                    x: 12px;
+                    y: 0px;
+                    width: parent.width - 24px;
+                    height: 1px;
+                    background: Theme.line;
+                }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 6px;
+                    spacing: 4px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: size.name;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    // The bin's symbol sits 6px inside it.
+                    HorizontalLayout {
+                        padding-right: 6px;
+                        Text {
+                            text: size.details;
+                            color: Theme.muted-text;
+                            vertical-alignment: center;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        TimerButton {
+                            label: "Delete";
+                            commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                            clicked => { SlideSizes.delete(index); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

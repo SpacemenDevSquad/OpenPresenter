@@ -67,7 +67,7 @@ fn a_webm_waits_then_becomes_h264_mp4_under_the_same_name() {
     // Added: a copy waits to be converted.
     let added = add_video(&webm, &media, true, |_| None).expect("adds");
     assert_eq!(added.state, MediaState::Converting);
-    assert!(added.file.starts_with("converting/") && added.file.ends_with(".webm"));
+    assert!(added.file.starts_with("videos/converting/") && added.file.ends_with(".webm"));
     assert!(media.join(&added.file).is_file());
     assert_eq!((added.width, added.height), (640, 360));
     assert_eq!(added.name, "test.webm");
@@ -86,7 +86,7 @@ fn a_webm_waits_then_becomes_h264_mp4_under_the_same_name() {
     .expect("converts");
     assert_eq!(converted.id, added.id);
     assert_eq!(converted.state, MediaState::Converted);
-    assert_eq!(converted.file, format!("{}.mp4", added.id.as_str()));
+    assert_eq!(converted.file, format!("videos/{}.mp4", added.id.as_str()));
     let kept = probe(&media.join(&converted.file)).expect("reads back");
     assert!(kept.h264, "the stored video is H.264");
     assert_eq!(kept.audio, Some(true), "its sound is AAC");
@@ -98,11 +98,13 @@ fn a_webm_waits_then_becomes_h264_mp4_under_the_same_name() {
     );
     remove_waiting_copy(&media, &added.file);
     assert!(
-        !media.join(CONVERTING_FOLDER).exists(),
+        !media.join("videos").join(CONVERTING_FOLDER).exists(),
         "the waiting folder is cleared"
     );
     assert_eq!(
-        std::fs::read_dir(&media).expect("reads").count(),
+        std::fs::read_dir(media.join("videos"))
+            .expect("reads")
+            .count(),
         1,
         "nothing else left"
     );
@@ -117,7 +119,10 @@ fn a_webm_waits_then_becomes_h264_mp4_under_the_same_name() {
     // Conversion off: copied as it is.
     let original = add_video(&webm, &folder.join("plain"), false, |_| None).expect("copies");
     assert_eq!(original.state, MediaState::Original);
-    assert_eq!(original.file, format!("{}.webm", original.id.as_str()));
+    assert_eq!(
+        original.file,
+        format!("videos/{}.webm", original.id.as_str())
+    );
     let _ = std::fs::remove_dir_all(&folder);
 }
 
@@ -125,9 +130,10 @@ fn a_webm_waits_then_becomes_h264_mp4_under_the_same_name() {
 fn a_video_that_cant_be_converted_is_kept_as_it_was() {
     let folder = std::env::temp_dir().join(format!("media-unconvertible-{}", std::process::id()));
     let media = folder.join("media");
-    std::fs::create_dir_all(media.join(CONVERTING_FOLDER)).expect("temp folder");
+    let converting = media.join("videos").join(CONVERTING_FOLDER);
+    std::fs::create_dir_all(&converting).expect("temp folder");
     let id = MediaId::from_hex(&"12".repeat(16)).expect("hex");
-    let file = format!("{CONVERTING_FOLDER}/{}.mov", id.as_str());
+    let file = format!("videos/{CONVERTING_FOLDER}/{}.mov", id.as_str());
     std::fs::write(media.join(&file), b"not a playable video").expect("writes");
     let waiting = StoredMedia {
         id: id.clone(),
@@ -144,10 +150,10 @@ fn a_video_that_cant_be_converted_is_kept_as_it_was() {
     assert_eq!(kept.state, MediaState::Unconvertible);
     assert_eq!(
         kept.file,
-        format!("{}.mov", id.as_str()),
+        format!("videos/{}.mov", id.as_str()),
         "moved out of the waiting folder"
     );
     assert!(media.join(&kept.file).is_file());
-    assert!(!media.join(CONVERTING_FOLDER).exists());
+    assert!(!converting.exists());
     let _ = std::fs::remove_dir_all(&folder);
 }

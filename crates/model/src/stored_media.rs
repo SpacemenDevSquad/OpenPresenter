@@ -62,9 +62,10 @@ pub struct StoredMedia {
     pub height: u32,
     /// Length in milliseconds (0 if unknown).
     pub duration_ms: u64,
-    /// The file, relative to the media folder: `<id>.mp4` once converted,
-    /// `converting/<id>.<extension>` while converting, `<id>.<extension>`
-    /// if kept as it was.
+    /// The file, relative to the media folder, in its kind's folder
+    /// ([`MediaKind::folder`]): `videos/<id>.mp4` once converted,
+    /// `videos/converting/<id>.<extension>` while converting,
+    /// `videos/<id>.<extension>` if kept as it was.
     pub file: String,
     /// Converted yet, or kept as it was.
     pub state: MediaState,
@@ -91,6 +92,14 @@ impl MediaKind {
         match self {
             Self::Video => "video",
             Self::Audio => "audio",
+        }
+    }
+
+    /// The media folder's folder for its files: `videos` or `sounds`.
+    pub fn folder(self) -> &'static str {
+        match self {
+            Self::Video => "videos",
+            Self::Audio => "sounds",
         }
     }
 

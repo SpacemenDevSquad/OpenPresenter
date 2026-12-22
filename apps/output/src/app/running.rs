@@ -10,6 +10,7 @@ use crate::displays::connected::{ConnectedDisplay, Geometry};
 use crate::gpu::device::Gpu;
 use crate::gpu::frame_stats::FrameStats;
 use crate::gpu::surface::OutputSurface;
+use crate::gpu::window_surface::WindowSurface;
 use crate::server::ClientId;
 use crate::slides::prerender::{self, Prerenderer};
 use crate::slides::show::Show;
@@ -23,10 +24,32 @@ use std::time::Instant;
 use winit::event_loop::EventLoopProxy;
 use winit::window::Window;
 
-/// One output window on one display.
-pub(crate) struct Output {
+/// The window covering one display. Its outputs draw into it: one, or one
+/// per part of a split display (ADR-0003).
+pub(crate) struct OutputWindow {
+    /// The display's label.
     pub(crate) label: String,
     pub(crate) geometry: Geometry,
+    pub(crate) window: Arc<Window>,
+    /// Its surface, and the thread that fetches its frame buffers so each
+    /// display keeps its own refresh rate (ADR-0002).
+    pub(crate) target: WindowSurface,
+    /// True if a frame was skipped because the window wasn't visible, so it
+    /// must be drawn when the window becomes visible.
+    pub(crate) missed_frame: bool,
+}
+
+/// One output: a whole display, or one part of a split one (ADR-0003).
+/// Everything shown goes to outputs, by label.
+pub(crate) struct Output {
+    /// Its own label: the display's, or its part's
+    /// (`DisplaySplit::part_label`).
+    pub(crate) label: String,
+    /// The display it is on (its window's label).
+    pub(crate) display: String,
+    pub(crate) window: Arc<Window>,
+    /// Its top-left corner in its window, in pixels.
+    pub(crate) origin: (u32, u32),
     pub(crate) surface: OutputSurface,
     /// What this window's "to" image shows at its current size. `None` for
     /// a new or resized window still waiting for its image.
@@ -41,12 +64,9 @@ pub(crate) struct Output {
     /// True if the last frame drawn was part of a crossfade or a playing
     /// video (for the overlay's frames per second).
     pub(crate) moving: bool,
-    /// True if a frame was skipped because the window wasn't visible, so it
-    /// must be drawn when the window becomes visible.
-    pub(crate) missed_frame: bool,
     /// While set, the mouse pointer and the ✕ are shown (until then).
     pub(crate) pointer_until: Option<Instant>,
-    /// Where the mouse pointer last was, in window pixels.
+    /// Where the mouse pointer last was, in this output's pixels.
     pub(crate) pointer_position: Option<(f32, f32)>,
     /// Frame-time statistics, only with `--debug`.
     pub(crate) stats: Option<FrameStats>,
@@ -59,13 +79,20 @@ pub(crate) struct Output {
 /// The red ring along a display's edges (see `ring`).
 pub(crate) struct Ring {
     pub(crate) label: String,
-    /// One surface per edge, each showing solid red.
-    pub(crate) strips: Vec<OutputSurface>,
+    /// One window per edge, each filled with red.
+    pub(crate) strips: Vec<(Arc<Window>, WindowSurface)>,
 }
 
 impl Output {
     pub(crate) fn window(&self) -> &Arc<Window> {
-        self.surface.window()
+        &self.window
+    }
+
+    /// Whether a point in its window, in pixels, is on this output.
+    pub(crate) fn contains(&self, (x, y): (f32, f32)) -> bool {
+        let (left, top) = (self.origin.0 as f32, self.origin.1 as f32);
+        let (width, height) = self.surface.size();
+        x >= left && y >= top && x < left + width as f32 && y < top + height as f32
     }
 }
 
@@ -74,7 +101,12 @@ impl Output {
 pub(crate) struct Running {
     /// Created with the first window, since there may be none at startup.
     pub(crate) gpu: Option<Gpu>,
+    /// A window on each display shown, and the outputs drawn into them, in
+    /// the windows' order.
+    pub(crate) windows: Vec<OutputWindow>,
     pub(crate) outputs: Vec<Output>,
+    /// Displays split into several outputs, by label (ADR-0003).
+    pub(crate) splits: HashMap<String, model::DisplaySplit>,
     /// The props put on screen (ADR-0014), their images (by prop and
     /// output size: the version drawn, and the image), and the images
     /// being drawn.
@@ -99,6 +131,11 @@ pub(crate) struct Running {
     pub(crate) highlight: Option<String>,
     /// The ring as drawn.
     pub(crate) ring: Option<Ring>,
+    /// Pop-out preview windows, and those asked for and not yet opened.
+    pub(crate) previews: Vec<crate::app::previews::Preview>,
+    pub(crate) preview_requests: Vec<crate::app::previews::PreviewRequest>,
+    /// How previews look: the operator's theme.
+    pub(crate) preview_look: protocol::PreviewLook,
 
     pub(crate) presentation_name: String,
     pub(crate) presentation: Presentation,

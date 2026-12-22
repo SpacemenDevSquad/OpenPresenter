@@ -123,7 +123,7 @@ export global Editor {
     // The one being edited (-1: none).
     in property <int> current-design: -1;
     in-out property <string> design-name;
-    // Its aspect ratio: 0 16:9, 1 16:10, 2 4:3.
+    // Its aspect ratio: its place in `SlideSizes.names`.
     in-out property <int> design-size-index;
     callback set-overlay-section(int);
     callback add-design();
@@ -163,6 +163,17 @@ export global Editor {
     callback set-prop-transition-time(string);
     callback step-prop-transition-time(int);
     callback set-prop-direction(int);
+    // A screen's own transition for every slide change on its displays
+    // (ADR-0010), in the Deck tab's numbers, and whether it has one.
+    in-out property <bool> screen-transition-on;
+    in-out property <int> screen-transition: 1;
+    in-out property <string> screen-transition-time: "0.5";
+    in-out property <int> screen-direction: 0;
+    callback set-screen-transition-on(bool);
+    callback set-screen-transition(int);
+    callback set-screen-transition-time(string);
+    callback step-screen-transition-time(int);
+    callback set-screen-direction(int);
     // The edited deck (the Deck tab).
     in-out property <string> deck-title;
     // Its transition (ADR-0005): the kind (0 None, 1 Fade, 2 Card,

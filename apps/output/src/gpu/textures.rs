@@ -9,15 +9,6 @@ impl Gpu {
         self.black_view.clone()
     }
 
-    /// A plain image of one color (premultiplied RGBA).
-    pub fn solid(&self, rgba: [u8; 4]) -> wgpu::TextureView {
-        self.upload(&RenderedSlide {
-            width: 1,
-            height: 1,
-            rgba: rgba.to_vec(),
-        })
-    }
-
     /// Copies a drawn slide to the GPU.
     pub fn upload(&self, image: &RenderedSlide) -> wgpu::TextureView {
         upload_texture(&self.device, &self.queue, self.slide_format, image)

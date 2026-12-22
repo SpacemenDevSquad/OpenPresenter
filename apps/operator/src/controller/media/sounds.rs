@@ -1,19 +1,18 @@
-//! Sounds stored like pictures (ADR-0012).
+//! Sounds carried in files (ADR-0012).
 //!
-//! A sound's file stays in the media folder (it is converted there like a
-//! video, ADR-0012), but it is kept only while something uses it, as
-//! pictures are: the open playlist and what the operator has open, or a
-//! library deck, prop, theme or screen. Otherwise it is deleted with the
-//! pictures nothing uses. It travels inside `.opp`, `.opd` and `.oplib`
-//! files (sounds are small), and comes back out when one is opened.
+//! A sound's file is in the media folder's `sounds` folder (it is
+//! converted there like a video, ADR-0012) and stays until purged in
+//! Settings → Media. It travels inside `.opp`, `.opd` and `.oplib` files
+//! (sounds are small), and comes back out when one is opened.
 
 use crate::controller::Controller;
+use crate::controller::media::folders::carried_file;
 use model::{MediaKind, MediaState, Slide, StoredMedia};
 use presentation_file::PackedSound;
 use std::path::PathBuf;
 
 impl Controller {
-    /// The sounds `slides` use whose file is in the media folder, each
+    /// The sounds `slides` use whose file is in the sounds' folder, each
     /// with that file, to pack into a file being saved.
     pub(crate) fn sound_files<'a>(
         &self,
@@ -47,7 +46,7 @@ impl Controller {
         read_sounds(self.sound_files(slides))
     }
 
-    /// Puts the sounds of an opened file into the media folder and the
+    /// Puts the sounds of an opened file into the sounds' folder and the
     /// database, unless they are there already. One still waiting to be
     /// converted when the file was saved is converted now.
     pub(crate) fn store_sounds(&mut self, sounds: Vec<PackedSound>) {
@@ -55,7 +54,12 @@ impl Controller {
             return;
         };
         let mut waiting = Vec::new();
-        for PackedSound { media, bytes } in sounds {
+        for PackedSound { mut media, bytes } in sounds {
+            let Some(file) = carried_file(&media) else {
+                tracing::warn!(file = media.file, "a carried sound has no file name");
+                continue;
+            };
+            media.file = file;
             let there = database
                 .media(&media.id)
                 .ok()
@@ -84,42 +88,6 @@ impl Controller {
         for media in waiting {
             self.convert_stored(media);
         }
-    }
-
-    /// Deletes the sounds nothing uses (ADR-0012): those no library deck,
-    /// prop, theme or screen uses, and that the operator doesn't have open,
-    /// isn't converting and isn't playing on screen. Run when a playlist is
-    /// closed or replaced, library decks or designs are deleted, and on
-    /// quit.
-    pub(crate) fn clean_up_sounds(&self) {
-        let Some(database) = self.database() else {
-            return;
-        };
-        let mut in_use =
-            self.with_slides_in_use(|slides| model::media_used(slides.iter().copied()));
-        in_use.extend(self.media_converting_now());
-        let removed = match database.remove_unused_sounds(&in_use) {
-            Ok(removed) => removed,
-            Err(error) => {
-                tracing::warn!(%error, "couldn't remove unused sounds");
-                return;
-            }
-        };
-        if removed.is_empty() {
-            return;
-        }
-        if let Ok(folder) = database::media_folder() {
-            for sound in &removed {
-                match std::fs::remove_file(folder.join(&sound.file)) {
-                    Ok(()) => {}
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(error) => {
-                        tracing::warn!(%error, file = sound.file, "couldn't delete a sound")
-                    }
-                }
-            }
-        }
-        tracing::info!(removed = removed.len(), "removed sounds nothing uses");
     }
 }
 

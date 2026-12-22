@@ -43,8 +43,8 @@ pub const AUDIO_EXTENSIONS: &[&str] = &[
 ];
 
 /// Adds the sound at `path` (ADR-0012), as [`add_video`] adds a video: named
-/// by a fingerprint and copied into `media_folder`, waiting in the
-/// `converting` folder for [`convert_video`](crate::video::convert::convert_video) with `convert`. Reads the
+/// by a fingerprint and copied into `media_folder`'s `sounds` folder,
+/// waiting in its `converting` folder for [`convert_video`](crate::video::convert::convert_video) with `convert`. Reads the
 /// whole file: call it off the UI thread.
 pub fn add_audio(
     path: &Path,
@@ -89,13 +89,17 @@ fn add_media(
         .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
         .filter(|extension| !extension.is_empty())
         .unwrap_or_else(|| "media".into());
+    let folder = kind.folder();
     let (file, state) = if convert {
         (
-            format!("{CONVERTING_FOLDER}/{}.{extension}", id.as_str()),
+            format!("{folder}/{CONVERTING_FOLDER}/{}.{extension}", id.as_str()),
             MediaState::Converting,
         )
     } else {
-        (format!("{}.{extension}", id.as_str()), MediaState::Original)
+        (
+            format!("{folder}/{}.{extension}", id.as_str()),
+            MediaState::Original,
+        )
     };
     copy_into(path, &media_folder.join(&file))?;
     Ok(StoredMedia {

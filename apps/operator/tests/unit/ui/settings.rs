@@ -76,14 +76,12 @@ fn no_categories_yet_is_in_the_middle_of_its_box() {
     ui.global::<ui::Navigation>().set_settings_page(1);
     ui.show().expect("shows");
     wait(50);
-    let text = ElementHandle::find_by_accessible_label(&ui, "No categories yet.")
+    let text = ElementHandle::find_by_accessible_label(&ui, "No categories")
         .next()
         .expect("the placeholder");
-    let (corner, size) = (text.absolute_position(), text.size());
-    // The box is 240 high and as wide as the page.
-    assert_eq!(size.height, 240.0);
-    assert!(size.width > 600.0, "{}", size.width);
-    assert!(corner.x < 300.0 + 30.0, "{}", corner.x);
+    // It fills its box, as big as the timers' (400 by 200).
+    let size = text.size();
+    assert_eq!((size.width, size.height), (400.0, 200.0));
 }
 
 #[test]

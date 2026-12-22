@@ -52,9 +52,10 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Add a display: red ring, 15-second confirmation, reverts if not confirmed | | | |
 | Output covers the whole display, above the menu bar / taskbar | | | |
 | Several displays show the same slide in sync | | | |
+| A 120 Hz and a 60 Hz display: with `--debug`, a fade runs at about 120 fps on one and 60 on the other | | | |
 | Unplugging and replugging a display restores it | | | |
 | Displays are remembered at the next start | | | |
-| Rename and remove a display | | | |
+| Settings → Displays: a display's pencil opens Edit, to rename it and choose its screen (Save keeps both, Cancel neither); its trash removes it | | | |
 | Screen (look) per display: confidence screen shows its own view | | | |
 | Overlays → Screens: Hide slide content by type leaves out live inputs only with Live input ticked; Hide slide content by class: add a class (Enter or Add), the slide's elements of that class leave the display while the rest shows; delete it and they return; the list scrolls in its box | | | |
 | Screen saver and sleep stay off during a show | | | |
@@ -105,7 +106,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Library tab + → Import…: each of the five opens its file chooser | | | |
 | Library tab + → Paste Lyrics…: paste with the keys and with a right-click; long lyrics scroll; a click beside the window keeps it open; Add makes a deck with slides and labels | | | |
 | Search titles and lyrics as you type | | | |
-| Category filter; add, rename, delete categories in Settings | | | |
+| Category filter; add, rename (pencil) and delete (bin) categories in Settings (adding one that exists, any capitals, says so), in a box as wide as the timers' that scrolls, with thin lines between rows | | | |
 | Open a deck, edit it, edits saved to the library | | | |
 | Rename, duplicate, change category, delete a deck | | | |
 | Add a playlist deck to the library; same title asks Overwrite / Keep both / Skip | | | |
@@ -175,6 +176,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Drop-downs (Settings, Library, Edit) open, choose with a click or the arrow keys, and close | | | |
 | Reflow: Insert and Delete Slide Break, and the text size slider (kept at the next start) | | | |
 | Aspect ratio and transition per deck; black bars on other screen shapes | | | |
+| Create New Ratio → Output: pointing at a display or output in the list rings it in red (just its part, for a split display's output) over the slide it shows; the chosen one stays ringed; Ratio, Cancel or Create take the ring away | | | |
+| Settings → Deck → Custom aspect ratios, below the transition defaults: Create New Ratio opens a dialog; Ratio 16 : 8 makes 2:1, Resolution 1920 × 1200 makes 1.6:1, Output takes a display's shape; 5 : 1 or empty fields say so in the dialog, and a shape already there names it; they list with lines between, in a box like the timers', and show in Edit → Deck's, the Overlays' and Settings' Aspect ratio menus; a deck on one fills a display of that shape; deleting one leaves its decks' size alone (the menu shows blank) | | | |
 | Edit → Deck: Time shows for all but None, Direction only for Card, Wipe, Block and Push | | | |
 | Confetti: the old slide breaks into pieces that tumble and fall away, the new one behind; smooth at 60 fps | | | |
 | Edit → Deck → Deck Options: typing a Name renames the deck (in the playlist, or the library deck); empty keeps the old name | | | |
@@ -191,16 +194,19 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Animated GIF plays on the output | | | |
 | Drop a picture / video / sound onto a slide in the Show grid | | | |
 | Video converts in the background; plays smoothly live | | | |
+| Settings → Media → Video decoder: Hardware plays an H.264 video smoothly with low CPU; Software plays it with more CPU; a video Hardware can't decode (e.g. VP9 on an older Mac) shows "can't play with hardware decoding"; Auto plays everything as before | | | |
 | Video loop (seamless), start/end, skips, brightness, volume | | | |
 | Looping video background behind lyrics | | | |
 | Sound on a slide plays while live; stops when the slide changes | | | |
 | A live slide with one video (or one sound): Play/Pause and the bar under the output preview; drag it and the output follows live, then plays on from there (a paused one stays paused); the time doesn't jump to 0:00; at the end, Play starts over. Two videos: no bar | | | |
 | Audio Output device and volume; Audio Monitoring in Playback window | | | |
 | Crop a picture and a video, by number and by dragging | | | |
-| Settings → Video: folder size, open; Purge Videos… keeps videos the library and the open playlist use | | | |
-| A playlist using a font installed on this computer (not bundled, not from macOS): save it, open it on a computer without the font; the slides look the same and the font is in Settings → Fonts → Open Fonts Folder, and in the editor's font list | | | |
-| Settings → Fonts (below Video): folder size, Open Fonts Folder; Purge Fonts… keeps fonts the library and the open playlist use | | | |
-| Settings → Images (above Video): folder size, Open Images Folder; Purge Images… keeps pictures the library and the open playlist use; a playlist closed and opened again still shows its pictures | | | |
+| Settings → Media: one section with the video settings first, then Images, Videos, Sounds and Fonts, each with its size, Open … Folder and Purge …; the sidebar's Media jumps to it | | | |
+| Settings → Media: Purge Videos… keeps videos the library and the open playlist use; added videos are in the media folder's `videos` folder | | | |
+| Sounds: added sounds are in the media folder's `sounds` folder and stay after the playlist using them is closed; Purge Sounds… deletes those the library and the open playlist don't use; a playlist carrying a sound puts it back there when opened | | | |
+| A playlist using a font installed on this computer (not bundled, not from macOS): save it, open it on a computer without the font; the slides look the same and the font is in Settings → Media → Open Fonts Folder, and in the editor's font list | | | |
+| Settings → Media → Fonts: folder size, Open Fonts Folder; Purge Fonts… keeps fonts the library and the open playlist use | | | |
+| Settings → Media → Images: folder size, Open Images Folder; Purge Images… keeps pictures the library and the open playlist use; a playlist closed and opened again still shows its pictures | | | |
 
 ## Live Input
 
@@ -222,9 +228,12 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Config → Content → Timer: the box counts with the timer on the output; with Keep counting on, Overtime color turns it that color past zero. Current Time: the time now, in the chosen zone (typing in the menu's search box narrows it; "new york" finds America/New_York), AM/PM or 24HR, seconds ticking when chosen; idle CPU stays near zero without one | | | |
 | Give a slide's text box and a prop's a class; a macro's set class text and hide class change them on the output, and a timer in set class text counts on them | | | |
 | Screen hides chosen element kinds | | | |
+| Overlays → Screens: tick Override slide transitions and pick Push: every slide change and black on displays using that screen pushes, while other displays use the deck's; untick and the deck's returns; props keep their own | | | |
 | Macros tab: blocks snap together; save, symbol, pin | | | |
 | Right-click a macro → Export Macro…; import it (File → Import Macro…, or drop it): same blocks and symbol, prop/screen/timer/macro choices empty, displays and classes kept, a taken name gets a number | | | |
 | Pinned macros run from the Show sidebar | | | |
+| Settings → Displays → Edit: Split horizontally and Split vertically grow the picture to 2 × 1, then 2 × 2, up to 4 × 4; Remove column and Remove row shrink it; clicking a box picks that output for its name, screen and On; Shift-click picks a range and ⌘-click (Ctrl) adds or takes out one, and then Screen and On change them all (Screen is blank if theirs differ, and the name is off); unnamed outputs are "Display [Output 2]"; after Save each output (with a splitter, or on one screen) shows its own screen, an output turned off is black, the details say how many outputs, and the outputs show in the live preview's ◀ ▶, props and macro display menus by name | | | |
+| Show sidebar preview: pointing at it shows a share button ("Pop-out live preview"); a click opens a window with that display's picture on the aurora, rounded, following fades and videos, at once without resizing; its top row has the display's name (beside the window buttons on macOS) and its size and frame times; changing the UI theme changes it too; it resizes, moves to any screen, and closes with its button or when the display is removed, without freezing the output | | | |
 | Macros tab: ▶ under the zoom buttons runs the open macro, not twice at once; drag beside the macro list to resize it, kept after restart; set/hide/show class under Slides, "join" under Logic; the arrows at the canvas's top corners hide each sidebar, leaving only the arrow, and show it again; starting the open macro (▶, its pin or hotkey) makes "When this macro runs" shine green for a second | | | |
 | Settings → Library, window narrowed: the library and backup buttons wrap onto more rows, words never squeezed; with no categories, "No categories yet." is centered in its box | | | |
 | Settings → User Interface → Theme: Violet, Dark and Orange change every screen and the Playback window at once; kept at the next start | | | |
@@ -232,7 +241,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Show → Timers: + makes a timer for a length and one until a time of day (AM/PM); Start, Stop, Start goes on where it stopped; Reset; at zero it stops, or counts on with Keep counting past zero; right-click Edit… / Delete; after restarting, the timers are there, reset | | | |
 | Settings → User Interface: a Quick Menu heading over the macros and props choices; no timers choice; macros and props as grid or list still work | | | |
 | Macros palette: choose a display, prop, screen, macro or timer in a block on the right, drag it out: it has that choice, and the palette keeps it; the canvas block's menu still changes it | | | |
-| Settings → Timers: Create New Timer (above the list) and the pencil open the timer window; the time, pencil and bin are evenly spaced; the bin deletes; many timers scroll inside the box; changes show on Show at once | | | |
+| Settings → Timers: Create New Timer (above the list) and the pencil open the timer window; a new one is named Timer, or Timer [1] if that is taken; a name another timer has (any capitals) says "Another timer has that name."; the time, pencil and bin are evenly spaced; the bin deletes; thin lines between rows; many timers scroll inside the box; changes show on Show at once | | | |
 | If / condition blocks, props, classes, volumes | | | |
 | Countdown timer shown on a screen | | | |
 | Macros → Timers: a timer block's menu lists the Show tab's timers ("No timers yet" with none); start / stop / reset / add time move the same timer the Show tab shows; "When timer ends" runs when it reaches zero, even started from the Show tab; "is done" / "is running" in an if; a timer in "set class text" counts on screen; no Create timer block | | | |

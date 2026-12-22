@@ -53,13 +53,12 @@ impl Controller {
     }
 
     /// The displays the display blocks offer: those added in Settings →
-    /// Displays.
+    /// Displays, each split one as its outputs (ADR-0003).
     pub(crate) fn show_macro_displays(&self) {
         if let Some(ui) = self.ui.upgrade() {
             let names: Vec<SharedString> = self
-                .displays
+                .added_outputs()
                 .iter()
-                .filter(|display| display.added)
                 .map(|display| self.display_name(&display.label).into())
                 .collect();
             ui.global::<Macros>()

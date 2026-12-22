@@ -1,5 +1,7 @@
 //! What the operator asks the output engine to do.
 
+use crate::displays::SplitDisplay;
+use crate::previews::PreviewLook;
 use model::Presentation;
 use serde::{Deserialize, Serialize};
 
@@ -126,10 +128,11 @@ pub enum Command {
         /// Display label.
         display: String,
     },
-    /// Draw a red ring along the edges of a display, so the user can see
-    /// which one they're choosing, or remove the ring with `None`.
+    /// Draw a red ring along the edges of a display, or of one output of a
+    /// split display, over whatever it shows, so the user can see which
+    /// one they're choosing; or remove the ring with `None`.
     HighlightDisplay {
-        /// Display label, or `None` for no ring.
+        /// Display or output label, or `None` for no ring.
         display: Option<String>,
     },
     /// The screen each display uses (ADR-0010): displays not listed show
@@ -194,8 +197,51 @@ pub enum Command {
         /// Milliseconds from the beginning of its file.
         position_ms: u64,
     },
+    /// Which video decoders the output engine uses (Settings → Video →
+    /// Video decoder, ADR-0011). Sent after connecting and whenever it
+    /// changes; videos already playing keep theirs.
+    SetVideoDecoder {
+        /// The choice.
+        decoder: VideoDecoder,
+    },
+    /// Open a window on the computer's own screen that shows what a
+    /// display shows, or bring it forward if it is open already. It closes
+    /// with its close button, or when the display goes.
+    PopOutPreview {
+        /// Which display (its label).
+        display: String,
+        /// The display's name, shown at the top of the window.
+        title: String,
+    },
+    /// The displays split into several outputs (ADR-0003); displays not
+    /// listed show one output. Replaces the previous list. The operator
+    /// sends it after connecting and whenever a split changes.
+    SetDisplaySplits {
+        /// Each split display.
+        splits: Vec<SplitDisplay>,
+    },
+    /// How pop-out previews look: the operator's theme. Sent after
+    /// connecting and whenever the theme changes; open previews follow.
+    SetPreviewLook {
+        /// The colors.
+        look: PreviewLook,
+    },
     /// Close the output engine. Sent when the operator quits normally.
     Shutdown,
+}
+
+/// Which video decoders play videos (ADR-0011).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum VideoDecoder {
+    /// Whichever GStreamer ranks best (usually the hardware's).
+    #[default]
+    Auto,
+    /// Only the system's hardware decoders: VideoToolbox on macOS,
+    /// Direct3D 11 on Windows, VA-API on Linux. A video they can't decode
+    /// shows a message instead.
+    Hardware,
+    /// Only software decoders.
+    Software,
 }
 
 /// A display and the screen it uses (ADR-0010).

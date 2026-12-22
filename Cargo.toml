@@ -170,6 +170,16 @@ codegen-units = 1
 # crash reports keep the symbols aside.
 strip = true
 
+# For trying changes by hand: optimized like release, but compiled on every
+# core and without link-time optimization, so it builds much faster. A bit
+# bigger and slower than `release`, which is what ships and what speed is
+# measured with. `cargo build --workspace --profile fast-release`.
+[profile.fast-release]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
 # Debug builds: other people's crates lightly optimized. Unoptimized, the
 # operator's unwind tables passed the macOS linker's 16 MB limit ("__eh_frame
 # section too large"); this keeps them at 12 MB, makes debug runs quicker,

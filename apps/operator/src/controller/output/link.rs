@@ -38,6 +38,8 @@ impl Controller {
             }
             LinkEvent::Event(Event::DisplaysChanged { displays }) => {
                 self.displays = displays;
+                // A display added again has its outputs back.
+                self.send_splits();
                 self.show_displays();
                 self.show_props_on();
                 // A display capture's Display menu lists them (ADR-0013).
@@ -97,6 +99,11 @@ impl Controller {
         self.send_debug_overlay();
         // So is the sound device slides play through (ADR-0012).
         self.send_audio_output();
+        // And the video decoder (ADR-0011).
+        self.send_video_decoder();
+        self.send_preview_look();
+        // And how displays are split into outputs (ADR-0003).
+        self.send_splits();
         // The output engine keeps no screens of its own (ADR-0010): send
         // them again even if they haven't changed here.
         self.display_screens.clear();
@@ -109,9 +116,6 @@ impl Controller {
         self.listed_timers();
         self.show_timers(false);
         if first_connection {
-            // Pictures left from a crash or forced quit go, now that what
-            // is on screen is known (ADR-0009).
-            self.clean_up_sounds();
             // Videos left converting carry on, in the background (ADR-0011).
             self.resume_conversions();
         }

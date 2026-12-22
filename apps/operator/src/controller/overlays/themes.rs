@@ -119,9 +119,6 @@ impl Controller {
                 self.presentation_changed();
             }
         }
-        // Pictures only the replaced elements used may go (ADR-0009);
-        // undo keeps them while it can bring them back.
-        self.clean_up_sounds();
     }
 
     /// The size of slide `index`'s deck in what the grid shows.

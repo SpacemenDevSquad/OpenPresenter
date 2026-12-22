@@ -29,31 +29,30 @@ The core of the app: content on screens, smoothly.
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0003) |
 | ✅ | Text styling per text box: font, size or Autosize (fill the box, with optional Min and Max sizes, ADR-0005), color with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0005) |
 | ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans |
-| ✅ | An aspect ratio (16:9, 16:10, 4:3) and transition per deck; other screen shapes get black bars (ADR-0005) |
+| ✅ | An aspect ratio (16:9, 16:10, 4:3, or custom ones added in Settings → Deck by ratio, resolution or display) and transition per deck; other screen shapes get black bars (ADR-0005) |
 | ✅ | Settings → Deck: the aspect ratio and transition new decks start with |
-| ✅ | Fonts travel inside `.opp`, `.opd`, `.oplib` and `.opb` files, so a presentation looks the same on another computer; a computer without them keeps them in a Fonts folder (Settings → Fonts: open, purge unused) (ADR-0002) |
+| ✅ | Fonts travel inside `.opp`, `.opd`, `.oplib` and `.opb` files, so a presentation looks the same on another computer; a computer without them keeps them in a Fonts folder (Settings → Media: open, purge unused) (ADR-0002) |
 | ✅ | More transitions: Card, Wipe, Block and Push, each Left, Right, Up or Down, and Confetti; a slide can override its deck's transition (ADR-0005) |
-| ✅ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0010); a screen can hide the slide's content by type or by class and add its own elements |
+| ✅ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0010); a screen can hide the slide's content by type or by class, add its own elements, and override the slides' transitions with its own |
 | ✅ | Any text box (on a slide, prop or screen) can show the current, previous or next slide's text, a timer (with an overtime color), or the current time in any time zone (the zones searched by name), from Config, which every element's sections end with (ADR-0010) |
 | ✅ | Macros: user-programmed actions in the Show sidebar, including clear and black. The Macros tab (⌘4) is built: a zoomable dotted grid where sample blocks snap together as in Scratch (ADR-0014); macros can be added, renamed, duplicated and deleted, and keep their blocks in the library; blocks can be selected with a box, moved together, copied and deleted; each macro has a symbol, and pinned macros show in the Show tab's Macros area as a grid or list; clicking a pinned macro, or Run (▶) on the Macros tab, runs it (its "When this macro runs" blocks shine green as it starts; the macro list resizes, and arrows hide it and the palette), with blocks to move slides, black out or clear one or every display, wait, and repeat, put props on screen and take them off, and start or end macros, move by decks, change a display's screen, and change or hide elements by class (on slides, props and screens); display, prop and screen variables, "is" / "is not" conditions, and if / if … else blocks; undo and redo; hotkeys that run macros, even from other apps (ADR-0015); every command's key can be changed on Settings → Hotkeys. Audio blocks set Audio Output's, Audio Monitoring's or the live slide's volume. Timer blocks start, stop, reset and add time to the Show tab's timers, start stacks when one ends, and show one through classes. Each macro has its own variables (text, number, display, prop, screen or timer): "set" blocks name and set them, round copies go into any place of their kind or "is", and "When (variable) changes" stacks run when one changes |
 | ✅ | Export macros as `.opm` files and import them on another computer (File → Import Macro…, dropping or double-clicking); prop, screen, timer and macro choices are cleared on import (ADR-0014) |
-| ⬜ | Each display fades at its own refresh rate (today all run at the slowest display's rate) |
-| ⬜ | Alpha-keyed output for livestream lower thirds |
+| ✅ | Each display fades at its own refresh rate (ADR-0002) |
 | ⬜ | NDI output |
 | ⬜ | Syphon (macOS) / Spout (Windows) output |
 | ⬜ | An OBS plugin that shows OpenPresenter's output in OBS, as if it were a display |
-| ⬜ | Split one display into several screens (4 on one display, 3 on another, and so on) |
+| ✅ | Split one display into several outputs, up to 4 × 4, for a video splitter |
 
 ## 2. Media
 
 | Status | Feature |
 |---|---|
-| ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; kept in an Images folder until purged in Settings → Images, which keeps those the library or the open playlist uses (ADR-0009) |
+| ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; kept in an Images folder until purged in Settings → Media, which keeps those the library or the open playlist uses (ADR-0009) |
 | ✅ | Animated GIFs play on screen, any number on a slide with videos; copies of one GIF share one player (ADR-0009) |
-| ✅ | Sounds on slides: an Audio element (an icon only the operator sees), converted to AAC, played through Audio Output while its slide is live, with trim, skips, Loop and volume (ADR-0012); kept like pictures, inside playlist files |
+| ✅ | Sounds on slides: an Audio element (an icon only the operator sees), converted to AAC, played through Audio Output while its slide is live, with trim, skips, Loop and volume (ADR-0012); carried inside playlist files, and kept in a Sounds folder until purged in Settings → Media |
 | ✅ | Drop pictures, videos and sounds into a slide of the Show grid: they fill it (keeping their shape) or, for sounds, sit at its top-right corner (ADR-0006; the selected slide on Linux) |
 | ✅ | Gradient backgrounds: the color pop-out turns a shape's or a text box's background into a gradient, with a second color and an angle (ADR-0005) |
-| ✅ | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output, any number per slide (ADR-0011) |
+| ✅ | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in the media folder's Videos folder, played by GStreamer on the output, any number per slide (ADR-0011) |
 | ✅ | Playlist bundles: File → Export Playlist → OpenPresenter Bundle (.opb) takes a playlist with its pictures and videos to another computer; it opens as a new playlist (ADR-0004) |
 | ✅ | Hardware video decoding (VideoToolbox / D3D11 / VA-API): GStreamer uses the computer's own decoder where it has one, and frames go to the GPU as YUV, converted to RGB there (ADR-0011) |
 | ✅ | Looping video backgrounds behind lyrics: Loop in the Playback window, seamless (ADR-0011) |
@@ -132,7 +131,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) |
 | ✅ | Autosaving: the open playlist is saved to its file every few seconds (Settings → Saving; on, every 15 s, by default), unless it has never been saved or its drive isn't connected (ADR-0004) |
 | ✅ | Move through a whole service with the keyboard alone; the Show grid follows the live slide |
-| ⬜ | Live pop-out windows that show what each screen is showing, to preview screens on the computer's own display |
+| ✅ | Live pop-out windows that show what each screen is showing, to preview screens on the computer's own display: the share button on the Show sidebar's preview (ADR-0003) |
 | ✅ | Countdown timers: the Show tab's, used by macro blocks and shown through classes (ADR-0014) |
 
 ## 6. Import
@@ -176,6 +175,7 @@ The protocol is ready for these, but none is built yet.
 |---|---|
 | ⬜ | Trigger lighting cues from slides (sACN / Art-Net) |
 | ⬜ | Send MIDI / OSC messages when a slide goes live |
+| ⬜ | Slide actions: a slide runs macros the user made when it goes live |
 
 ## 9. Scripture
 
@@ -193,7 +193,7 @@ The protocol is ready for these, but none is built yet.
 | ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Developer shows their size, opens and purges the folder, and turns on detailed logs (ADR-0016) |
 | ✅ | OpenPresenter's files (`.opp`, `.opb`, `.oplib`, `.opd`) have their own icons and open in OpenPresenter when double-clicked, on macOS and Windows, and on Linux with an AppImage integration tool; a running OpenPresenter opens them itself (ADR-0019); Windows and Linux still to be tried |
 | ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0018); Update Found offers Update Now (with a progress bar, and Cancel while downloading), Release Notes or Ignore, or updates install themselves when OpenPresenter quits; pre-releases only with Include pre-releases on; installing on Windows and Linux still to be tried |
-| ⬜ | Choose the video decoder explicitly (VideoToolbox / D3D11 / VA-API, or software) instead of GStreamer picking one |
+| ✅ | Choose the video decoder explicitly (VideoToolbox / D3D11 / VA-API, or software) instead of GStreamer picking one: Settings → Media → Video decoder (ADR-0011) |
 | ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list; the user guide and first-launch setup guide live there too. Planned in the openpresenter.org repository's `features.md` |
 | ⬜ | iPad version. Slint, wgpu and GStreamer run on iPadOS. Needed first: one program instead of two (iPad apps can't start others), output on the external display through UIKit scenes, a license the App Store accepts (or shipping outside it), a touch-friendly operator window, and replacements for the menu bar, file drops, double-click opening, the library folder choice and sound device choice. Not possible there: display capture, PowerPoint import, built-in updates, global hotkeys, and more than one external display |
 

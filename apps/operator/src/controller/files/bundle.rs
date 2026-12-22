@@ -31,7 +31,6 @@ impl Controller {
             .map(|name| name.to_string_lossy().into_owned());
         self.send_presentation(false);
         self.presentation_changed();
-        self.clean_up_sounds();
         self.unpack_videos(bundle);
     }
 
@@ -95,7 +94,7 @@ impl Controller {
                 .set_level(rfd::MessageLevel::Warning)
                 .set_title("Some videos are missing")
                 .set_description(format!(
-                    "These videos aren't in OpenPresenter's video folder, so they can't go in \
+                    "These videos aren't in OpenPresenter's videos folder, so they can't go in \
                      the bundle:\n\n{}\n\nExport without them? Their slides will show \
                      \"Video File Missing\".",
                     missing.join("\n")
