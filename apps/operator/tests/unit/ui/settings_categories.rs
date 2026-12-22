@@ -77,6 +77,14 @@ fn categories_are_renamed_and_deleted_in_a_box_as_wide_as_the_timers() {
                 .x,
     );
     assert!((left - right).abs() < 0.5, "{left} and {right}");
+    library.set_categories(categories(3));
+    wait(50);
+    // A thin line between each two rows, none above the first.
+    let lines = section()
+        .query_descendants()
+        .match_predicate(|element| element.size().height == 1.0 && element.size().width > 300.0)
+        .find_all();
+    assert_eq!(lines.len(), 2);
     // Many categories scroll inside the box: the section stays its height.
     let one = section().size().height;
     library.set_categories(categories(30));

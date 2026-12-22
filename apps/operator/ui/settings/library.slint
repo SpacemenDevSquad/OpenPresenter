@@ -107,44 +107,54 @@ export component LibraryOptions inherits VerticalLayout {
         }
         if Library.categories.length > 0: Flickable {
             content-height: Library.categories.length * 40px + 8px;
-            for category[index] in Library.categories: HorizontalLayout {
+            for category[index] in Library.categories: Rectangle {
                 y: 4px + index * 40px;
                 height: 40px;
                 width: parent.width;
-                padding-left: 12px;
-                padding-right: 6px;
-                spacing: 4px;
-                Text {
-                    horizontal-stretch: 1;
-                    text: category.name;
-                    color: Theme.text;
-                    vertical-alignment: center;
-                    overflow: elide;
+                // A thin line between rows.
+                if index > 0: Rectangle {
+                    x: 12px;
+                    y: 0px;
+                    width: parent.width - 24px;
+                    height: 1px;
+                    background: Theme.line;
                 }
-                // The buttons' symbols sit 6px inside them: the same gap
-                // after the deck count as between the symbols.
                 HorizontalLayout {
+                    padding-left: 12px;
                     padding-right: 6px;
+                    spacing: 4px;
                     Text {
-                        text: category.details;
-                        color: Theme.muted-text;
+                        horizontal-stretch: 1;
+                        text: category.name;
+                        color: Theme.text;
                         vertical-alignment: center;
+                        overflow: elide;
                     }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    TimerButton {
-                        label: "Rename";
-                        commands: "M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z";
-                        clicked => { Library.rename-category(category.id); }
+                    // The buttons' symbols sit 6px inside them: the same gap
+                    // after the deck count as between the symbols.
+                    HorizontalLayout {
+                        padding-right: 6px;
+                        Text {
+                            text: category.details;
+                            color: Theme.muted-text;
+                            vertical-alignment: center;
+                        }
                     }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    TimerButton {
-                        label: "Delete";
-                        commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
-                        clicked => { Library.delete-category(category.id); }
+                    VerticalLayout {
+                        alignment: center;
+                        TimerButton {
+                            label: "Rename";
+                            commands: "M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z";
+                            clicked => { Library.rename-category(category.id); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        TimerButton {
+                            label: "Delete";
+                            commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                            clicked => { Library.delete-category(category.id); }
+                        }
                     }
                 }
             }

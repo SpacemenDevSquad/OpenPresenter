@@ -77,6 +77,14 @@ fn timers_are_made_changed_and_deleted_in_a_box_of_fixed_height() {
     button("Create New Timer").invoke_accessible_default_action();
     wait(20);
     assert_eq!(*heard.borrow(), ["edit 0", "delete 0", "add"]);
+    quick_timers.set_entries(timers(3));
+    wait(50);
+    // A thin line between each two rows, none above the first.
+    let lines = section()
+        .query_descendants()
+        .match_predicate(|element| element.size().height == 1.0 && element.size().width > 300.0)
+        .find_all();
+    assert_eq!(lines.len(), 2);
     // Many timers scroll inside the box: the section stays its height.
     let one = section().size().height;
     quick_timers.set_entries(timers(30));
