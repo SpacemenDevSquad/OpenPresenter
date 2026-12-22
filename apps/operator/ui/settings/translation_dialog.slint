@@ -46,7 +46,11 @@ component Row inherits Rectangle {
         padding-left: 12px;
         padding-right: 12px;
         spacing: 12px;
+        // The name takes the room left, so the gray text sits at the
+        // right edge.
         Text {
+            horizontal-stretch: 1;
+            min-width: 0;
             text: root.translation.name;
             color: root.translation.downloaded ? Theme.muted-text : Theme.text;
             vertical-alignment: center;
@@ -56,6 +60,7 @@ component Row inherits Rectangle {
             horizontal-stretch: 0;
             text: root.translation.downloaded ? "Downloaded" : root.translation.detail;
             color: Theme.muted-text;
+            horizontal-alignment: right;
             vertical-alignment: center;
         }
     }

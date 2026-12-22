@@ -88,6 +88,20 @@ fn the_box_lists_translations_searches_and_skips_downloaded_ones() {
             .next()
             .is_some()
     );
+    // The gray text hugs the row's right edge, inside its padding: it
+    // doesn't start halfway along.
+    let test_row = &buttons("Test Version")[0];
+    let detail = ElementHandle::find_by_accessible_label(&ui, "English · TST")
+        .next()
+        .expect("the row's language and abbreviation");
+    let (row_start, row_width) = (test_row.absolute_position().x, test_row.size().width);
+    let detail_start = detail.absolute_position().x;
+    let detail_end = detail_start + detail.size().width;
+    assert!((row_start + row_width - 12.0 - detail_end).abs() < 1.0);
+    assert!(
+        detail_start > row_start + row_width * 0.7,
+        "starts at {detail_start}"
+    );
     click_named(&ui, "Test Version");
     assert_eq!(*chosen.borrow(), [1]);
     let search: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "TextField")
