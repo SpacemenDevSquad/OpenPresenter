@@ -175,6 +175,7 @@ The protocol is ready for these, but none is built yet.
 |---|---|
 | ⬜ | Trigger lighting cues from slides (sACN / Art-Net) |
 | ⬜ | Send MIDI / OSC messages when a slide goes live |
+| ⬜ | Slide actions: a slide runs macros the user made when it goes live |
 
 ## 9. Scripture
 
