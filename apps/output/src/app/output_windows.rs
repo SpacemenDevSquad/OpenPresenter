@@ -93,6 +93,7 @@ impl Running {
             }
             self.outputs
                 .retain(|output| !changes.close.contains(&output.label));
+            self.close_orphan_previews();
             for label in &changes.open {
                 let Some(display) = connected.iter().find(|display| &display.label == label) else {
                     continue;

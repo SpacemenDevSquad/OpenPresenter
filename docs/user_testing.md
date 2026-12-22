@@ -227,6 +227,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Macros tab: blocks snap together; save, symbol, pin | | | |
 | Right-click a macro → Export Macro…; import it (File → Import Macro…, or drop it): same blocks and symbol, prop/screen/timer/macro choices empty, displays and classes kept, a taken name gets a number | | | |
 | Pinned macros run from the Show sidebar | | | |
+| Show sidebar preview: pointing at it shows a share button ("Pop-out live preview"); a click opens a window with that display's picture on the aurora, rounded, following fades and videos; it resizes, moves to any screen, and closes with its button or when the display is removed | | | |
 | Macros tab: ▶ under the zoom buttons runs the open macro, not twice at once; drag beside the macro list to resize it, kept after restart; set/hide/show class under Slides, "join" under Logic; the arrows at the canvas's top corners hide each sidebar, leaving only the arrow, and show it again; starting the open macro (▶, its pin or hotkey) makes "When this macro runs" shine green for a second | | | |
 | Settings → Library, window narrowed: the library and backup buttons wrap onto more rows, words never squeezed; with no categories, "No categories yet." is centered in its box | | | |
 | Settings → User Interface → Theme: Violet, Dark and Orange change every screen and the Playback window at once; kept at the next start | | | |

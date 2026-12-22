@@ -4,7 +4,7 @@ use crate::gpu::badge::{Badge, Corner};
 use crate::gpu::composer::to_clip;
 use crate::gpu::device::Gpu;
 use crate::gpu::pipelines::PARAMS_SIZE;
-use crate::gpu::presenter::FrameGate;
+use crate::gpu::window_surface::{Frame, WindowSurface};
 use std::sync::Arc;
 use winit::window::Window;
 
@@ -23,12 +23,9 @@ pub enum FrameOutcome {
 /// One output window's surface and what it is blending.
 pub struct OutputSurface {
     pub(crate) window: Arc<Window>,
-    /// Shared with the thread that waits for its frames.
-    pub(crate) surface: Arc<wgpu::Surface<'static>>,
-    pub(crate) config: wgpu::SurfaceConfiguration,
-    /// Fetches the next frame buffer off the window thread, so each display
-    /// keeps its own refresh rate (ADR-0002).
-    pub(crate) frames: FrameGate<Frame>,
+    /// Its surface, and the thread that fetches its frame buffers so each
+    /// display keeps its own refresh rate (ADR-0002).
+    pub(crate) target: WindowSurface,
     pub(crate) crossfade_params: wgpu::Buffer,
     pub(crate) bind_group: wgpu::BindGroup,
     /// The two images currently being blended.
@@ -45,9 +42,6 @@ pub struct OutputSurface {
     /// version), drawn with what.
     pub(crate) props: Vec<PropLayer>,
 }
-
-/// A frame buffer fetched for an output window, to draw into.
-pub struct Frame(pub(crate) wgpu::CurrentSurfaceTexture);
 
 /// A prop to draw over an output's picture this frame (ADR-0014).
 pub struct PropDraw<'a> {
@@ -77,37 +71,30 @@ impl OutputSurface {
 
     /// Current drawing size in pixels.
     pub fn size(&self) -> (u32, u32) {
-        (self.config.width, self.config.height)
+        self.target.size()
+    }
+
+    /// The surface's pixel format.
+    pub fn format(&self) -> wgpu::TextureFormat {
+        self.target.config.format
     }
 
     /// Matches the surface to a new window size. Returns false if nothing
     /// changed. Zero sizes (minimized) are ignored.
     pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) -> bool {
-        if width == 0 || height == 0 || (width, height) == self.size() {
-            return false;
-        }
-        self.config.width = width;
-        self.config.height = height;
-        self.reconfigure(gpu);
-        true
-    }
-
-    /// Applies the configuration, with no frame out.
-    fn reconfigure(&self, gpu: &Gpu) {
-        self.frames
-            .pause(|| self.surface.configure(&gpu.device, &self.config));
+        self.target.resize(gpu, width, height)
     }
 
     /// Asks for a frame buffer. [`OutputSurface::take_frame`] has it once
     /// the display is ready for another frame.
     pub fn want_frame(&self) {
-        self.frames.want();
+        self.target.want_frame();
     }
 
     /// The frame buffer fetched after [`OutputSurface::want_frame`], if it
     /// has arrived.
     pub fn take_frame(&self) -> Option<Frame> {
-        self.frames.take()
+        self.target.take_frame()
     }
 
     /// Chooses the two images to blend between, with a fade (see
@@ -186,38 +173,30 @@ impl OutputSurface {
     }
 
     /// Draws one frame into `frame`: the transition at `amount` (0 = from,
-    /// 1 = to), plus the overlay if set, then presents it.
-    pub fn draw(&mut self, gpu: &Gpu, frame: Frame, amount: f32) -> FrameOutcome {
-        let (frame, suboptimal) = match frame.0 {
-            wgpu::CurrentSurfaceTexture::Success(frame) => (frame, false),
-            // Still usable; reconfigured afterwards for the next frame.
-            wgpu::CurrentSurfaceTexture::Suboptimal(frame) => (frame, true),
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                self.reconfigure(gpu);
-                return FrameOutcome::Retry;
-            }
-            other => {
-                tracing::debug!(?other, "skipping frame");
-                return FrameOutcome::Skipped;
-            }
+    /// 1 = to), plus the overlay if set, then presents it. With `mirror`,
+    /// draws the same picture into it too, for a pop-out preview.
+    pub fn draw(
+        &mut self,
+        gpu: &Gpu,
+        frame: Frame,
+        amount: f32,
+        mirror: Option<&wgpu::TextureView>,
+    ) -> FrameOutcome {
+        let frame = match self.target.open(gpu, frame) {
+            Ok(frame) => frame,
+            Err(outcome) => return outcome,
         };
-        let target = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-
         self.write_crossfade_amount(gpu, amount);
         let mut encoder = gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame"),
             });
-        self.encode(gpu, &mut encoder, &target);
-        gpu.queue.submit([encoder.finish()]);
-        gpu.queue.present(frame);
-        if suboptimal {
-            self.reconfigure(gpu);
+        self.encode(gpu, &mut encoder, &frame.view);
+        if let Some(mirror) = mirror {
+            self.encode(gpu, &mut encoder, mirror);
         }
-        FrameOutcome::Presented
+        self.target.present(gpu, frame, encoder)
     }
 
     fn write_crossfade_amount(&self, gpu: &Gpu, amount: f32) {
@@ -241,7 +220,7 @@ impl OutputSurface {
                 );
             }
         }
-        let pipelines = gpu.pipelines(self.config.format);
+        let pipelines = gpu.pipelines(self.target.config.format);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("crossfade"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {

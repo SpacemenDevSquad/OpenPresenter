@@ -25,6 +25,7 @@ pub(crate) mod output_windows;
 pub(crate) mod playing;
 pub(crate) mod pointer;
 pub(crate) mod presentation;
+pub(crate) mod previews;
 pub(crate) mod redraw;
 pub(crate) mod running;
 pub(crate) mod shown_text;
@@ -110,6 +111,8 @@ impl App {
             trials: Vec::new(),
             highlight: None,
             ring: None,
+            previews: Vec::new(),
+            preview_requests: Vec::new(),
             presentation_name: String::new(),
             presentation: Presentation::default(),
             slides: Arc::from(Vec::new()),
@@ -201,6 +204,9 @@ impl ApplicationHandler<UserEvent> for App {
             running.next_clock = None;
             running.shown_text_changed();
         }
+        if !running.preview_requests.is_empty() {
+            running.open_previews(event_loop);
+        }
         running.hide_idle_pointers(now);
         running.report_playback(now);
         event_loop.set_control_flow(ControlFlow::WaitUntil(running.next_wake()));
@@ -212,7 +218,11 @@ impl ApplicationHandler<UserEvent> for App {
         };
         match event {
             UserEvent::SlideFinished(finished) => running.slide_finished(*finished),
-            UserEvent::FrameReady(window_id) => running.redraw(window_id),
+            UserEvent::FrameReady(window_id) => {
+                if !running.redraw_preview(window_id) {
+                    running.redraw(window_id);
+                }
+            }
             UserEvent::VideoFrame => running.video_frame(),
             UserEvent::VideoFailed(player) => running.video_failed(player),
             UserEvent::AudioDevicesChanged => running.move_sound(false),
@@ -240,8 +250,13 @@ impl ApplicationHandler<UserEvent> for App {
         };
         match event {
             // Closing the output is the operator's job (ADR-0001), so a
-            // window close request (or a stray key) is ignored.
-            WindowEvent::CloseRequested => {}
+            // window close request (or a stray key) is ignored. A pop-out
+            // preview closes, though.
+            WindowEvent::CloseRequested => {
+                running.close_preview(window_id);
+            }
+            WindowEvent::Resized(size)
+                if running.preview_resized(window_id, size.width, size.height) => {}
             WindowEvent::Resized(size) => {
                 running.resized(window_id, size.width, size.height);
                 // The OS may have moved the window off a display that was
@@ -249,9 +264,17 @@ impl ApplicationHandler<UserEvent> for App {
                 running.next_check = Instant::now();
             }
             WindowEvent::Moved(_) => running.next_check = Instant::now(),
-            WindowEvent::Occluded(false) => running.window_visible(window_id),
+            WindowEvent::Occluded(false) => {
+                if !running.want_preview_frame(window_id) {
+                    running.window_visible(window_id);
+                }
+            }
             // Drawn once its display has a frame buffer free (ADR-0002).
-            WindowEvent::RedrawRequested => running.want_frame(window_id),
+            WindowEvent::RedrawRequested => {
+                if !running.want_preview_frame(window_id) {
+                    running.want_frame(window_id);
+                }
+            }
             WindowEvent::KeyboardInput { event, .. } => running.key_pressed(&event),
             WindowEvent::CursorMoved { position, .. } => {
                 running.pointer_moved(window_id, (position.x as f32, position.y as f32));

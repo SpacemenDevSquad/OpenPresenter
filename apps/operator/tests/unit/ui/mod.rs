@@ -20,6 +20,7 @@ mod macro_controls;
 mod macro_variables;
 mod macros;
 mod menu_bar;
+mod pop_out;
 mod prop_transition;
 mod section_order;
 mod settings;

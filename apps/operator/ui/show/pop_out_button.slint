@@ -1,0 +1,34 @@
+// The share-style button over the output preview that opens a pop-out
+// preview window.
+
+import { LineIcon } from "../controls/buttons.slint";
+import { Theme } from "../theme/theme.slint";
+
+export component PopOutButton inherits Rectangle {
+    out property <bool> hovered: touch.has-hover;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: "Pop-out live preview";
+    accessible-action-default => { root.clicked(); }
+    width: 26px;
+    height: 26px;
+    border-radius: Theme.radius;
+    // Dark enough to see over any slide.
+    background: touch.pressed ? #000000D0 : touch.has-hover ? #000000B0 : #00000080;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    LineIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        stroke-width: 1.8px;
+        // A box with an arrow rising out of it.
+        commands: "M 8.5 9.5 L 6 9.5 L 6 20 L 18 20 L 18 9.5 L 15.5 9.5 M 12 14.5 L 12 3.5 M 8.5 7 L 12 3.5 L 15.5 7";
+        tint: white;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    Tooltip { text: @markdown("Pop-out live preview"); }
+}

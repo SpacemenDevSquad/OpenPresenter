@@ -92,7 +92,7 @@ impl Running {
                 return;
             }
             if let Some(frame) = strip.take_frame() {
-                let _ = strip.draw(gpu, frame, 1.0);
+                let _ = strip.draw(gpu, frame, 1.0, None);
             }
             return;
         }
@@ -145,7 +145,27 @@ impl Running {
         }
         output.surface.set_props(gpu, &props);
 
-        let outcome = output.surface.draw(gpu, frame, amount);
+        // A pop-out preview of this display gets the same picture.
+        let preview = self
+            .previews
+            .iter_mut()
+            .find(|preview| preview.display == output.label);
+        let mirror = match preview {
+            Some(preview) => {
+                let view = preview.surface.mirror(gpu, size, output.surface.format());
+                Some((preview, view))
+            }
+            None => None,
+        };
+        let outcome =
+            output
+                .surface
+                .draw(gpu, frame, amount, mirror.as_ref().map(|(_, view)| view));
+        if outcome == FrameOutcome::Presented
+            && let Some((preview, _)) = &mirror
+        {
+            preview.surface.want_frame();
+        }
         let finished = Instant::now();
         let animating = amount < 1.0 || props_moving;
         // A playing video draws frame after frame too: they count towards

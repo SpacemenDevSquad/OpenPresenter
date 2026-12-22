@@ -9,6 +9,7 @@ import { Panel, Theme } from "../theme/theme.slint";
 import { Navigation } from "../window/navigation.slint";
 import { LiveMediaBar, LiveMedia } from "live_media.slint";
 import { OutputPreview } from "output_preview.slint";
+import { PopOutButton } from "pop_out_button.slint";
 import { PropsMenu } from "quick_menu.slint";
 import { TimersMenu } from "timers.slint";
 
@@ -57,6 +58,14 @@ export component OutputPanel inherits Panel {
                 text: OutputPreview.message;
                 color: Theme.muted-text;
                 font-size: 12px;
+            }
+            // Hovering the picture shows the pop-out button.
+            hover := TouchArea {}
+            PopOutButton {
+                x: 8px;
+                y: 8px;
+                visible: OutputPreview.can-pop-out && (hover.has-hover || self.hovered);
+                clicked => { OutputPreview.pop-out(); root.focus-keys(); }
             }
         }
         // The live slide's video or sound.

@@ -128,6 +128,7 @@ impl Show {
             | Command::SetDebugOverlay { .. }
             | Command::SetAudioOutput { .. }
             | Command::SetVideoDecoder { .. }
+            | Command::PopOutPreview { .. }
             | Command::SetOutputLevel { .. }
             | Command::SetSlideLevel { .. }
             // The live slide's video or sound is the player's (`transport`).

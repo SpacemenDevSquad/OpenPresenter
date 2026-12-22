@@ -24,6 +24,7 @@ The heart of the program: the thread that owns the windows on the displays and k
 | [`src/app/client_commands.rs`](src/app/client_commands.rs) | Does what the operator, or a key on a display, asks. |
 | [`src/app/display_setup.rs`](src/app/display_setup.rs) | Keeps track of which displays are used, and adds, tries and removes them. |
 | [`src/app/output_windows.rs`](src/app/output_windows.rs) | Opens, closes and resizes the window on each display. |
+| [`src/app/previews.rs`](src/app/previews.rs) | Opens, draws and closes pop-out preview windows of a display. |
 | [`src/app/presentation.rs`](src/app/presentation.rs) | Keeps the presentation, and the screens and transitions it is shown with. |
 | [`src/app/redraw.rs`](src/app/redraw.rs) | Decides when each display is drawn again, so nothing is drawn while nothing changes. |
 | [`src/app/transition.rs`](src/app/transition.rs) | Works out how far a transition from one image to the next has come, and the shader's numbers for its kind. |
@@ -66,6 +67,9 @@ Everything that talks to the graphics card. Slides arrive as finished images, so
 |---|---|
 | [`src/gpu/device.rs`](src/gpu/device.rs) | Opens the graphics card, and connects it to each window. |
 | [`src/gpu/surface.rs`](src/gpu/surface.rs) | Draws one display. |
+| [`src/gpu/window_surface.rs`](src/gpu/window_surface.rs) | A window's drawing surface, for displays and previews alike. |
+| [`src/gpu/preview.rs`](src/gpu/preview.rs) | Draws a pop-out preview: the display's picture, rounded, on the operator's backdrop. |
+| [`src/gpu/preview.wgsl`](src/gpu/preview.wgsl) | The shader that does it. |
 | [`src/gpu/presenter.rs`](src/gpu/presenter.rs) | Waits for each display's next frame on a thread of its own, so each keeps its refresh rate. |
 | [`src/gpu/textures.rs`](src/gpu/textures.rs) | Keeps images on the graphics card. |
 | [`src/gpu/yuv.rs`](src/gpu/yuv.rs) | Turns videos' YUV frames into RGB on the graphics card. |

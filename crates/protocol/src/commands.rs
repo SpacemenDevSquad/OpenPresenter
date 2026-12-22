@@ -1,5 +1,6 @@
 //! What the operator asks the output engine to do.
 
+use crate::previews::Backdrop;
 use model::Presentation;
 use serde::{Deserialize, Serialize};
 
@@ -200,6 +201,17 @@ pub enum Command {
     SetVideoDecoder {
         /// The choice.
         decoder: VideoDecoder,
+    },
+    /// Open a window on the computer's own screen that shows what a
+    /// display shows, or bring it forward if it is open already. It closes
+    /// with its close button, or when the display goes.
+    PopOutPreview {
+        /// Which display (its label).
+        display: String,
+        /// The window's title: the display's name.
+        title: String,
+        /// The colors behind the picture.
+        backdrop: Backdrop,
     },
     /// Close the output engine. Sent when the operator quits normally.
     Shutdown,

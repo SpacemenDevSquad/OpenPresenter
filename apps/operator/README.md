@@ -239,7 +239,7 @@ The output engine and its displays, as the operator sees them.
 | [`src/controller/output/link.rs`](src/controller/output/link.rs) | Takes in what the output engine reports, and tells it everything when it connects. |
 | [`src/controller/output/displays.rs`](src/controller/output/displays.rs) | Chooses which displays are used, and tries a new one before keeping it. |
 | [`src/controller/output/display_names.rs`](src/controller/output/display_names.rs) | Keeps the names people give displays. |
-| [`src/controller/output/preview.rs`](src/controller/output/preview.rs) | Shows the picture of what a display is showing. |
+| [`src/controller/output/preview.rs`](src/controller/output/preview.rs) | Shows the picture of what a display is showing, and asks for its pop-out window. |
 | [`src/controller/output/playback.rs`](src/controller/output/playback.rs) | The play button and bar under that picture, for the live slide's video or sound. |
 
 ## `src/controller/overlays/`
@@ -388,6 +388,7 @@ The Show tab.
 | [`ui/show/output_panel.slint`](ui/show/output_panel.slint) | The panel on the right: the output and the quick menu. |
 | [`ui/show/new_label.slint`](ui/show/new_label.slint) | The New Label pop-out, and the labels used last. |
 | [`ui/show/output_preview.slint`](ui/show/output_preview.slint) | The picture of a display's output. |
+| [`ui/show/pop_out_button.slint`](ui/show/pop_out_button.slint) | The button over that picture that opens a pop-out preview window. |
 | [`ui/show/live_media.slint`](ui/show/live_media.slint) | The play button, bar and times under it. |
 | [`ui/show/quick_menu.slint`](ui/show/quick_menu.slint) | The props under it, and grid or list for the macros and props. |
 | [`ui/show/timers.slint`](ui/show/timers.slint) | The timers under it: each with its time, Start / Stop and Reset, and + for a new one. |

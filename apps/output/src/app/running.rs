@@ -99,6 +99,9 @@ pub(crate) struct Running {
     pub(crate) highlight: Option<String>,
     /// The ring as drawn.
     pub(crate) ring: Option<Ring>,
+    /// Pop-out preview windows, and those asked for and not yet opened.
+    pub(crate) previews: Vec<crate::app::previews::Preview>,
+    pub(crate) preview_requests: Vec<crate::app::previews::PreviewRequest>,
 
     pub(crate) presentation_name: String,
     pub(crate) presentation: Presentation,

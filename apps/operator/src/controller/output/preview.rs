@@ -4,8 +4,8 @@ use crate::controller::Controller;
 use crate::previews::{self, Purpose};
 use crate::ui;
 use model::Slide;
-use protocol::DisplayInfo;
-use slint::ComponentHandle;
+use protocol::{Backdrop, BackdropStop, Command, DisplayInfo};
+use slint::{Brush, ComponentHandle};
 
 /// Width of the sidebar's output preview image.
 const PREVIEW_WIDTH: u32 = 512;
@@ -28,6 +28,19 @@ impl Controller {
         let next = (current + step).rem_euclid(with_output.len() as isize) as usize;
         self.preview_display = Some(with_output[next].label.clone());
         self.show_preview();
+    }
+
+    /// The preview's pop-out button: a window on this computer's screen
+    /// showing what the display shows, on the window's own backdrop.
+    pub fn pop_out_preview(&self) {
+        let (Some(ui), Some(display)) = (self.ui.upgrade(), &self.preview_display) else {
+            return;
+        };
+        self.link.send(Command::PopOutPreview {
+            display: display.clone(),
+            title: self.display_name(display),
+            backdrop: backdrop_of(&ui.global::<ui::Theme>().get_backdrop()),
+        });
     }
 
     /// Updates the sidebar preview: which display, and its image.
@@ -54,8 +67,10 @@ impl Controller {
             output_preview.set_has_image(false);
             output_preview.set_message("Not showing on any display".into());
             output_preview.set_label("No output".into());
+            output_preview.set_can_pop_out(false);
             return;
         };
+        ui.global::<ui::OutputPreview>().set_can_pop_out(true);
         ui.global::<ui::OutputPreview>()
             .set_label(self.display_name(&display.label).into());
         ui.global::<ui::OutputPreview>()
@@ -101,3 +116,29 @@ impl Controller {
         }
     }
 }
+
+/// The theme's backdrop as the output engine draws it: a linear gradient,
+/// or one flat color.
+fn backdrop_of(brush: &Brush) -> Backdrop {
+    let stop = |color: slint::Color, position: f32| BackdropStop {
+        color: [color.red(), color.green(), color.blue()],
+        percent: (position.clamp(0.0, 1.0) * 100.0).round() as u8,
+    };
+    match brush {
+        Brush::LinearGradient(gradient) => Backdrop {
+            angle: (gradient.angle().rem_euclid(360.0).round() as u16) % 360,
+            stops: gradient
+                .stops()
+                .map(|gradient_stop| stop(gradient_stop.color, gradient_stop.position))
+                .collect(),
+        },
+        other => Backdrop {
+            angle: 0,
+            stops: vec![stop(other.color(), 0.0)],
+        },
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../tests/unit/controller/output/preview.rs"]
+mod tests;

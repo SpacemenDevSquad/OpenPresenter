@@ -8,6 +8,9 @@ export global OutputPreview {
     // Which display it is, and its width over its height.
     in property <string> label;
     in property <float> aspect: 16 / 9;
+    // A display is shown, so it can have a pop-out preview window.
+    in property <bool> can-pop-out: false;
     callback previous();
     callback next();
+    callback pop-out();
 }
