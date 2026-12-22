@@ -19,12 +19,17 @@ pub(crate) struct OpenFrame {
 
 /// A window's surface: how it is set up, and its frame thread.
 pub(crate) struct WindowSurface {
+    /// Fetches the next frame buffer off the window thread, so each window
+    /// keeps its own display's refresh rate.
+    ///
+    /// First, so it is dropped first: its thread stops and lets go of the
+    /// surface before `surface` below does. The surface holds the window,
+    /// and on macOS a window let go of on another thread waits for the
+    /// window thread, which would be waiting for that thread to stop.
+    frames: FrameGate<Frame>,
     /// Shared with the thread that waits for its frames.
     pub(crate) surface: Arc<wgpu::Surface<'static>>,
     pub(crate) config: wgpu::SurfaceConfiguration,
-    /// Fetches the next frame buffer off the window thread, so each window
-    /// keeps its own display's refresh rate.
-    frames: FrameGate<Frame>,
 }
 
 impl WindowSurface {
@@ -44,9 +49,9 @@ impl WindowSurface {
             anyhow::anyhow!("could not start a window's frame thread: {error}")
         })?;
         Ok(Self {
+            frames,
             surface,
             config,
-            frames,
         })
     }
 

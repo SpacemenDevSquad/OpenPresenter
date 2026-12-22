@@ -105,3 +105,28 @@ fn dropping_the_gate_stops_its_thread() {
     let (gate, _ready, _) = counting_gate();
     drop(gate);
 }
+
+#[test]
+fn a_dropped_gate_has_let_go_of_what_it_fetched_with() {
+    // Regression: closing a pop-out preview froze the output engine. The
+    // frame thread let go of the surface (and with it the window) last,
+    // and on macOS that waits for the window thread, which was waiting
+    // for the frame thread to stop.
+    let surface = Arc::new(());
+    let held = surface.clone();
+    let gate = FrameGate::spawn(
+        move || {
+            let _ = &held;
+            0
+        },
+        || {},
+    )
+    .expect("thread starts");
+    gate.want();
+    drop(gate);
+    assert_eq!(
+        Arc::strong_count(&surface),
+        1,
+        "only the window thread's copy is left"
+    );
+}
