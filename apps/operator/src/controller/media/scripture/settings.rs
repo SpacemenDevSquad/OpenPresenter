@@ -1,4 +1,5 @@
-//! Settings → Media: the Bible translations' folder (ADR-0022).
+//! Settings → Media: the Bible translations' folder, and the YouVersion
+//! API key's field (ADR-0022).
 
 use crate::controller::Controller;
 use crate::controller::media::folders::{ask_to_purge, folder_size, format_size, open_folder};
@@ -6,14 +7,15 @@ use crate::ui;
 use slint::ComponentHandle;
 
 impl Controller {
-    /// Shows how much the translations' folder holds.
+    /// Shows how much the translations' folder holds, and the key.
     pub fn show_scripture_settings(&self) {
         if let Some(ui) = self.ui.upgrade() {
             let bytes = database::scripture_folder()
                 .map(|folder| folder_size(&folder))
                 .unwrap_or(0);
-            ui.global::<ui::MediaSettings>()
-                .set_scripture_size(format_size(bytes).into());
+            let media = ui.global::<ui::MediaSettings>();
+            media.set_scripture_size(format_size(bytes).into());
+            media.set_youversion_key(self.youversion_key().into());
         }
     }
 

@@ -8,6 +8,12 @@ pub enum ScriptureError {
     /// bible.helloao.org couldn't be reached, or refused.
     #[error("couldn't reach bible.helloao.org: {0}")]
     Network(String),
+    /// YouVersion couldn't be reached, or failed.
+    #[error("couldn't reach YouVersion: {0}")]
+    YouVersion(String),
+    /// YouVersion refused the API key, or there is none.
+    #[error("the YouVersion API key isn't valid")]
+    BadKey,
     /// What came back, or a file on disk, isn't what was expected.
     #[error("the translation is damaged: {0}")]
     Damaged(String),

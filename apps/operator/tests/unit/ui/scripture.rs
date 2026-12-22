@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 #[test]
-fn media_has_the_scripture_folder_and_a_download_button() {
+fn media_has_the_scripture_folder_the_key_and_a_download_button() {
     let ui = window(1400.0, 900.0);
     ui.global::<ui::Navigation>().set_current_tab(3);
     ui.global::<ui::Navigation>().invoke_jump_to_settings(4);
@@ -21,13 +21,63 @@ fn media_has_the_scripture_folder_and_a_download_button() {
     };
     media.on_open_scripture(hear("open"));
     media.on_purge_scripture(hear("purge"));
+    media.on_get_youversion_key(hear("get a key"));
     media.on_download_translation(hear("download"));
     ui.show().expect("shows");
     wait(100);
     click_named(&ui, "Open Scripture Folder");
     click_named(&ui, "Purge Scripture…");
+    click_named(&ui, "Get a Key…");
     click_named(&ui, "Download Translation…");
-    assert_eq!(*heard.borrow(), ["open", "purge", "download"]);
+    assert_eq!(*heard.borrow(), ["open", "purge", "get a key", "download"]);
+    // The key field shows the saved key, and what is typed goes back.
+    media.set_youversion_key("saved".into());
+    let fields: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "TextField")
+        .filter(|field| field.accessible_placeholder_text().as_deref() == Some("None"))
+        .collect();
+    let [field] = fields.as_slice() else {
+        panic!("one key field, found {}", fields.len());
+    };
+    assert_eq!(field.accessible_value().as_deref(), Some("saved"));
+    field.set_accessible_value("typed");
+    assert_eq!(media.get_youversion_key(), "typed");
+}
+
+#[test]
+fn the_box_switches_between_the_free_bible_api_and_youversion() {
+    let ui = window(1400.0, 900.0);
+    let dialog = ui.global::<ui::TranslationDialog>();
+    let sources = Rc::new(RefCell::new(Vec::new()));
+    dialog.on_source_chosen({
+        let sources = sources.clone();
+        move |source| sources.borrow_mut().push(source)
+    });
+    dialog.set_rows(ModelRc::new(VecModel::from(vec![row(
+        "Made-up Bible",
+        true,
+    )])));
+    dialog.set_open(true);
+    ui.show().expect("shows");
+    wait(100);
+    let said = |text: &str| {
+        ElementHandle::find_by_accessible_label(&ui, text)
+            .next()
+            .is_some()
+    };
+    assert!(said("Downloaded from the Free Bible API, to use offline."));
+    assert!(said("Downloaded"));
+    click_named(&ui, "YouVersion");
+    click_named(&ui, "Free Bible API");
+    assert_eq!(*sources.borrow(), [1, 0]);
+    // YouVersion's are added, not downloaded; and without a key, the
+    // middle says so.
+    dialog.set_source(1);
+    wait(100);
+    assert!(said("Internet only: nothing is downloaded."));
+    assert!(said("Added"));
+    dialog.set_error("No YouVersion API key.\nAdd one in Settings → Media.".into());
+    wait(100);
+    assert!(said("No YouVersion API key.\nAdd one in Settings → Media."));
 }
 
 fn row(name: &str, downloaded: bool) -> ui::TranslationRow {

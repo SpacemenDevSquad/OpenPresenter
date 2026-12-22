@@ -51,10 +51,15 @@ pub(super) fn connect(ui: &AppWindow) {
     media_settings.on_purge_fonts(|| with_controller(|c| c.purge_fonts()));
     media_settings.on_open_scripture(|| with_controller(|c| c.open_scripture_folder()));
     media_settings.on_purge_scripture(|| with_controller(|c| c.purge_scripture()));
+    media_settings
+        .on_set_youversion_key(|text| with_controller(|c| c.set_youversion_key_text(&text)));
+    media_settings.on_get_youversion_key(|| with_controller(|c| c.open_youversion_key_page()));
     media_settings.on_download_translation(|| with_controller(|c| c.open_translation_dialog()));
     let translation_dialog = ui.global::<ui::TranslationDialog>();
     translation_dialog.on_searched(|text| with_controller(|c| c.search_translations(&text)));
     translation_dialog.on_chosen(|row| with_controller(|c| c.choose_translation(row)));
+    translation_dialog
+        .on_source_chosen(|source| with_controller(|c| c.choose_translation_source(source)));
     translation_dialog.on_cancel(|| with_controller(|c| c.close_translation_dialog()));
 
     let video_settings = ui.global::<ui::VideoSettings>();

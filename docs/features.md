@@ -184,7 +184,9 @@ The protocol is ready for these, but none is built yet.
 | ✅ | Settings → Media opens or purges the folder translations are kept in |
 | ⬜ | Look up a verse by reference (John 3:16) |
 | ⬜ | Search a translation for a phrase |
-| ⬜ | YouVersion Platform translations: fetched a passage at a time while online, since its terms forbid keeping whole Bibles; its key must stay out of the repository |
+| ✅ | Add YouVersion Platform translations with your own API key: Settings → Media → YouVersion API key and Get a Key…; the pop-up's YouVersion tab lists what the key can use (ADR-0022) |
+| ⬜ | Show YouVersion verses, fetched a passage at a time while online (its terms forbid keeping whole Bibles) |
+| ⬜ | See and remove the translations downloaded or added |
 | ⬜ | Show verses as slides, with the reference and the translation's notice |
 
 ## 10. Platform & distribution
