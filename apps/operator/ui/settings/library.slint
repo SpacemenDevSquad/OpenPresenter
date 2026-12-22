@@ -1,7 +1,7 @@
-import { ScrollView } from "std-widgets.slint";
 import { ThemeButton } from "../controls/buttons.slint";
 import { TextField } from "../controls/text_field.slint";
 import { Library } from "../library/library.slint";
+import { TimerButton } from "../show/timers.slint";
 import { Theme } from "../theme/theme.slint";
 import { BackupOptions } from "backups.slint";
 
@@ -63,11 +63,13 @@ export component LibraryOptions inherits VerticalLayout {
         color: Theme.text;
     }
     Text {
+        width: 400px;
         text: "Each deck can be in one category. Deleting a category keeps its decks, with no category.";
         color: Theme.muted-text;
         wrap: word-wrap;
     }
     HorizontalLayout {
+        width: 400px;
         spacing: 10px;
         new-name := TextField {
             placeholder-text: "New category name";
@@ -86,55 +88,62 @@ export component LibraryOptions inherits VerticalLayout {
             }
         }
     }
-    // A box of a fixed height that scrolls on its own:
-    // adding categories never stretches the page.
+    // A box of a fixed size that scrolls on its own, like Settings →
+    // Timers: adding categories never stretches the page.
     Rectangle {
-        height: 240px;
+        width: 400px;
+        height: 200px;
+        border-radius: Theme.radius;
         border-width: 1px;
         border-color: Theme.line;
-        border-radius: Theme.radius;
-        // In the middle of the box until there are some.
+        clip: true;
         if Library.categories.length == 0: Text {
-            width: parent.width;
-            height: parent.height;
-            text: "No categories yet.";
+            text: "No categories";
             color: Theme.muted-text;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
-        if Library.categories.length > 0: ScrollView {
-            category-list := VerticalLayout {
-                padding-left: 10px;
-                padding-right: 10px;
-                for category in Library.categories: VerticalLayout {
-                    HorizontalLayout {
-                        spacing: 10px;
-                        padding-top: 6px;
-                        padding-bottom: 6px;
-                        VerticalLayout {
-                            alignment: center;
-                            Text {
-                                text: category.name;
-                                color: Theme.text;
-                                font-weight: 600;
-                            }
-                            Text {
-                                text: category.details;
-                                color: Theme.muted-text;
-                                font-size: 12px;
-                            }
-                        }
-                        Rectangle { horizontal-stretch: 1; }
-                        ThemeButton {
-                            text: "Rename…";
-                            clicked => { Library.rename-category(category.id); }
-                        }
-                        ThemeButton {
-                            text: "Delete…";
-                            clicked => { Library.delete-category(category.id); }
-                        }
+        if Library.categories.length > 0: Flickable {
+            content-height: Library.categories.length * 40px + 8px;
+            for category[index] in Library.categories: HorizontalLayout {
+                y: 4px + index * 40px;
+                height: 40px;
+                width: parent.width;
+                padding-left: 12px;
+                padding-right: 6px;
+                spacing: 4px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: category.name;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                // The buttons' symbols sit 6px inside them: the same gap
+                // after the deck count as between the symbols.
+                HorizontalLayout {
+                    padding-right: 6px;
+                    Text {
+                        text: category.details;
+                        color: Theme.muted-text;
+                        vertical-alignment: center;
                     }
-                    Rectangle { height: 1px; background: Theme.line; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    TimerButton {
+                        label: "Rename";
+                        commands: "M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z";
+                        clicked => { Library.rename-category(category.id); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    TimerButton {
+                        label: "Delete";
+                        commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                        clicked => { Library.delete-category(category.id); }
+                    }
                 }
             }
         }

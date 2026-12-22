@@ -106,7 +106,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Library tab + → Import…: each of the five opens its file chooser | | | |
 | Library tab + → Paste Lyrics…: paste with the keys and with a right-click; long lyrics scroll; a click beside the window keeps it open; Add makes a deck with slides and labels | | | |
 | Search titles and lyrics as you type | | | |
-| Category filter; add, rename, delete categories in Settings | | | |
+| Category filter; add, rename (pencil) and delete (bin) categories in Settings, in a box as wide as the timers' that scrolls | | | |
 | Open a deck, edit it, edits saved to the library | | | |
 | Rename, duplicate, change category, delete a deck | | | |
 | Add a playlist deck to the library; same title asks Overwrite / Keep both / Skip | | | |

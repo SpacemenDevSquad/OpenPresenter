@@ -24,6 +24,7 @@ mod pop_out;
 mod prop_transition;
 mod section_order;
 mod settings;
+mod settings_categories;
 mod settings_timers;
 mod show;
 mod support;
