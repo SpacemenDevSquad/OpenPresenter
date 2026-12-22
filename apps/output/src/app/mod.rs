@@ -18,6 +18,7 @@
 //!   `displays.toml` are checked, and windows are opened or closed to match
 //!   (ADR-0003).
 
+pub(crate) mod classes;
 pub(crate) mod client_commands;
 pub(crate) mod content;
 pub(crate) mod display_setup;

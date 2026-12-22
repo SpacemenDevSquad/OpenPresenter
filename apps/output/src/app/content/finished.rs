@@ -42,6 +42,14 @@ impl Running {
         {
             return;
         }
+        // Drawn before a macro changed a class on this slide (ADR-0014):
+        // its newer drawing is on its way.
+        if request.presentation_version == self.presentation_version
+            && !std::sync::Arc::ptr_eq(&request.slides, &self.slides)
+            && request.slides.get(request.slide_index) != self.slides.get(request.slide_index)
+        {
+            return;
+        }
         if request.generation == self.generation {
             self.pending.remove(&key);
         }

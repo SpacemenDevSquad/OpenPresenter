@@ -6,6 +6,7 @@
 //! through slide changes until taken off. A blacked-out display hides it
 //! (the caller decides that, from `Show`).
 
+use crate::slides::classes::ClassChanges;
 use protocol::{Command, PropPlace as Where};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -35,27 +36,36 @@ impl ShownProp {
     }
 
     /// The prop as it looks while slide `live` of `slides` is on screen
-    /// (`None`: no slide's words are), and a number for that look: the
-    /// same look, the same number. Text boxes showing a slide's words
-    /// (ADR-0010) show them; a prop without any always looks the same
-    /// (`None`: its own slide), so it is drawn again only when it changes.
+    /// (`None`: no slide's words are) and with what macros changed by
+    /// class, and a number for that look: the same look, the same number.
+    /// Text boxes showing a slide's words (ADR-0010) show them; a prop
+    /// with neither always looks the same (`None`: its own slide), so it
+    /// is drawn again only when it changes.
     pub fn view(
         &self,
         slides: &[model::Slide],
         live: Option<usize>,
+        classes: &ClassChanges,
     ) -> (Option<model::Slide>, u64) {
         use std::hash::{Hash, Hasher};
-        let shown = match live {
-            Some(index) => self.design.slide.with_text_sources(slides, index),
-            None => self.design.slide.with_text_sources(&[], 0),
+        // What macros changed by class first (ADR-0014): a box given text
+        // by class no longer shows a slide's words.
+        let classed = classes.apply_to(&self.design.slide);
+        let slide = classed.as_ref().unwrap_or(&self.design.slide);
+        let sourced = match live {
+            Some(index) => slide.with_text_sources(slides, index),
+            None => slide.with_text_sources(&[], 0),
         };
-        let Some(shown) = shown else {
+        let Some(shown) = sourced.or(classed) else {
             return (None, self.version);
         };
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         self.version.hash(&mut hasher);
-        for text_box in shown.text_boxes() {
-            text_box.text.hash(&mut hasher);
+        for element in &shown.elements {
+            element.hidden().hash(&mut hasher);
+            if let model::Element::Text(text_box) = element {
+                text_box.text.hash(&mut hasher);
+            }
         }
         (Some(shown), hasher.finish())
     }

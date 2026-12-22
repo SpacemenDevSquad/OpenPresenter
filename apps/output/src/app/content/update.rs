@@ -157,7 +157,7 @@ impl Running {
         let views: Vec<(Option<model::Slide>, u64)> = self
             .props
             .iter()
-            .map(|prop| prop.view(&self.slides, live))
+            .map(|prop| prop.view(&self.slides, live, &self.class_changes))
             .collect();
         for index in 0..self.outputs.len() {
             let label = self.outputs[index].label.clone();

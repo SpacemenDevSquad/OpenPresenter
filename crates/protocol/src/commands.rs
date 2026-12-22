@@ -82,16 +82,17 @@ pub enum Command {
     },
     /// Takes every prop off every display.
     HideAllProps,
-    /// Screens' text boxes of class `class` show `text` instead of their
-    /// own (ADR-0014). Not saved: gone when the output engine restarts.
+    /// Text boxes of class `class`, on the slides, props and screens, show
+    /// `text` instead of their own (ADR-0014). Not saved: gone when the
+    /// output engine restarts.
     SetClassText {
-        /// The class name (as set in the Overlays tab).
+        /// The class name (as set in an element's Config).
         class: String,
         /// What they show.
         text: String,
     },
-    /// Hides (or shows again) screens' elements of class `class`
-    /// (ADR-0014). Not saved: gone when the output engine restarts.
+    /// Hides (or shows again) the elements of class `class`, on the
+    /// slides, props and screens (ADR-0014). Not saved: gone when the output engine restarts.
     SetClassHidden {
         /// The class name.
         class: String,

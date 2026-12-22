@@ -18,9 +18,10 @@ The **Overlays tab** makes three kinds of **design**. Each is one slide with a n
 
 - A screen's elements are drawn over the live slide. **Hide slide content** leaves out the chosen kinds (text, shapes, images, videos).
 - A screen uses the deck's transition, at the deck's time: displays change together.
-- Its elements can have a **class** name, which macros use to change their text or hide them.
 
 Every element's sections in the editor end with **Config**, on slides, props, themes and screens alike: its class, and what a text box shows.
+
+- An element's **class** name lets macros change its text or hide it, on the live slides, props and screens. Only the slides and props it changes are drawn again.
 
 - Any text box can show the **current, previous or next slide's text**, skipping disabled slides. The output engine fills it in when drawing. A prop showing one is drawn again only when those words change.
 

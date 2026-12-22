@@ -34,3 +34,23 @@ fn classes_change_text_and_hide_elements() {
     assert!(changes.set_hidden("logo", false));
     assert!(!changes.apply(&screen()).slide.elements[1].hidden());
 }
+
+#[test]
+fn slides_change_by_class_too_and_others_are_left_alone() {
+    let mut changes = ClassChanges::default();
+    changes.set_text("title", "Good morning");
+    let changed = screen().slide;
+    let plain = model::Slide::from_text("Words", SlideSize::default());
+    assert_eq!(changes.apply_to(&plain), None, "no class of it changed");
+    let slide = changes.apply_to(&changed).expect("its title changed");
+    assert_eq!(
+        slide
+            .text_boxes()
+            .next()
+            .map(|text_box| text_box.text.as_str()),
+        Some("Good morning")
+    );
+    let all = changes.apply_to_all(&[plain.clone(), changed]);
+    assert_eq!(all[0], plain);
+    assert_eq!(all[1], slide);
+}

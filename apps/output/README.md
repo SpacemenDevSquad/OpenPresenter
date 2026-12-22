@@ -20,6 +20,7 @@ The heart of the program: the thread that owns the windows on the displays and k
 |---|---|
 | [`src/app/mod.rs`](src/app/mod.rs) | The window thread itself: what it does when it starts, when a message arrives and when the system sends an event. |
 | [`src/app/running.rs`](src/app/running.rs) | Everything the program keeps while it runs. |
+| [`src/app/classes.rs`](src/app/classes.rs) | Applies what macros change by class to the live slides, props and screens, redrawing only what changed. |
 | [`src/app/client_commands.rs`](src/app/client_commands.rs) | Does what the operator, or a key on a display, asks. |
 | [`src/app/display_setup.rs`](src/app/display_setup.rs) | Keeps track of which displays are used, and adds, tries and removes them. |
 | [`src/app/output_windows.rs`](src/app/output_windows.rs) | Opens, closes and resizes the window on each display. |

@@ -102,8 +102,8 @@ pub(crate) struct Running {
 
     pub(crate) presentation_name: String,
     pub(crate) presentation: Presentation,
-    /// The presentation's slides in running order, shared with the drawing
-    /// thread.
+    /// The presentation's slides in running order, with what macros
+    /// changed by class (ADR-0014), shared with the drawing thread.
     pub(crate) slides: Arc<[Slide]>,
     /// The size each slide is designed at: its deck's (ADR-0005).
     pub(crate) slide_sizes: Vec<SlideSize>,

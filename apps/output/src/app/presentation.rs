@@ -110,7 +110,8 @@ impl Running {
         } else {
             self.show.load(enabled);
         }
-        self.slides = Arc::from(slides);
+        // With what macros changed by class (ADR-0014).
+        self.slides = Arc::from(self.class_changes.apply_to_all(&slides));
         self.slide_sizes = presentation
             .slides_with_decks()
             .map(|(_, deck)| deck.slide_size)

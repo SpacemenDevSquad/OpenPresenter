@@ -121,12 +121,12 @@ impl Running {
             }
             Command::SetClassText { class, text } => {
                 if self.class_changes.set_text(&class, &text) {
-                    self.build_looks();
+                    self.classes_changed();
                 }
             }
             Command::SetClassHidden { class, hidden } => {
                 if self.class_changes.set_hidden(&class, hidden) {
-                    self.build_looks();
+                    self.classes_changed();
                 }
             }
             Command::ShowProp { .. } | Command::HideProp { .. } | Command::HideAllProps => {
