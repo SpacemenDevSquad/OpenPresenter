@@ -91,6 +91,11 @@ export component BlockShape inherits Rectangle {
     callback pull-started(int, length, length);
     callback pulled(length, length);
     callback pull-let-go(length);
+    // Changes when its macro starts: a "When this macro runs" block shines
+    // green for a second.
+    in property <int> run-serial;
+    property <bool> shining;
+    changed run-serial => { root.shining = true; }
     property <bool> hat: Macros.is-hat(root.kind);
     property <bool> holds: Macros.is-repeat(root.kind);
     property <bool> two: root.kind == 29;
@@ -111,6 +116,22 @@ export component BlockShape inherits Rectangle {
         : root.two ? 48px + root.body-height + 40px + root.else-height + 24px
         : root.holds ? 48px + root.body-height + 24px
         : root.bar;
+    Timer {
+        interval: 1s;
+        running: root.shining;
+        triggered => { root.shining = false; }
+    }
+    // The shine: a green glow around its body.
+    Rectangle {
+        y: root.body-top;
+        height: root.height - root.body-top;
+        border-radius: 6px;
+        background: #34D399;
+        drop-shadow-color: #34D399;
+        drop-shadow-blur: 18px;
+        opacity: root.shining ? 0.9 : 0;
+        animate opacity { duration: 250ms; easing: ease-out; }
+    }
     Path {
         x: 0;
         y: 0;
@@ -123,8 +144,8 @@ export component BlockShape inherits Rectangle {
         // block's thicker outline shrink the whole block and shift it in.
         fit: fill;
         fill: root.outline-only ? transparent : root.ghost ? #FFFFFF30 : Macros.color(root.kind);
-        stroke: root.ghost ? #FFFFFF50 : root.selected ? white : Macros.color(root.kind).brighter(0.3);
-        stroke-width: root.selected ? 2.5px : 1px;
+        stroke: root.ghost ? #FFFFFF50 : root.selected ? white : root.shining ? #A7F3D0 : Macros.color(root.kind).brighter(0.3);
+        stroke-width: root.selected || root.shining ? 2.5px : 1px;
         commands: root.round
             ? "M 20 0 L " + (root.w - 20) + " 0 A 20 20 0 0 1 " + (root.w - 20) + " 40 L 20 40 A 20 20 0 0 1 20 0 Z"
             : root.pointed

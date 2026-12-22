@@ -236,6 +236,7 @@ export component MacrosView inherits Rectangle {
                 condition-right-kind: block.condition-right-kind;
                 condition-negated: block.condition-negated;
                 condition-timer: block.condition-timer;
+                run-serial: block.kind == 0 ? Macros.run-serial : 0;
                 origin-x: block.x * 1px;
                 origin-y: block.y * 1px;
                 hovered(place, over) => { Macros.hover(id, place, over); }

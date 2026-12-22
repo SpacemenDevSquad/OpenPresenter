@@ -218,13 +218,14 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Make a theme, prop and screen in the Overlays tab | | | |
 | Select one element of each kind, in Edit and Overlays: Config is the last section, with Class; a text box's sections are Layer, Size, Font, Layout, Letter Outline, Text Shadow, Rotation, Background, Outline, Config; a theme's text box has its import settings in Config | | | |
 | A slide's text box set to Next slide shows the next slide's words on the output; a prop's set to Current slide follows the live slide | | | |
-| Config → Content → Timer: the box counts with the timer on the output; with Keep counting on, Overtime color turns it that color past zero. Current Time: the time now, in the chosen zone, AM/PM or 24HR, seconds ticking when chosen; idle CPU stays near zero without one | | | |
+| Config → Content → Timer: the box counts with the timer on the output; with Keep counting on, Overtime color turns it that color past zero. Current Time: the time now, in the chosen zone (typing in the menu's search box narrows it; "new york" finds America/New_York), AM/PM or 24HR, seconds ticking when chosen; idle CPU stays near zero without one | | | |
 | Give a slide's text box and a prop's a class; a macro's set class text and hide class change them on the output, and a timer in set class text counts on them | | | |
 | Screen hides chosen element kinds | | | |
 | Macros tab: blocks snap together; save, symbol, pin | | | |
 | Right-click a macro → Export Macro…; import it (File → Import Macro…, or drop it): same blocks and symbol, prop/screen/timer/macro choices empty, displays and classes kept, a taken name gets a number | | | |
 | Pinned macros run from the Show sidebar | | | |
-| Macros tab: ▶ under the zoom buttons runs the open macro, not twice at once; drag beside the macro list to resize it, kept after restart; set/hide/show class under Slides, "join" under Logic; the arrows at the canvas's top corners hide each sidebar, leaving only the arrow, and show it again | | | |
+| Macros tab: ▶ under the zoom buttons runs the open macro, not twice at once; drag beside the macro list to resize it, kept after restart; set/hide/show class under Slides, "join" under Logic; the arrows at the canvas's top corners hide each sidebar, leaving only the arrow, and show it again; starting the open macro (▶, its pin or hotkey) makes "When this macro runs" shine green for a second | | | |
+| Settings → Library, window narrowed: the library and backup buttons wrap onto more rows, words never squeezed; with no categories, "No categories yet." is centered in its box | | | |
 | Settings → User Interface → Theme: Violet, Dark and Orange change every screen and the Playback window at once; kept at the next start | | | |
 | Settings' sidebar scrolls in a low window | | | |
 | Show → Timers: + makes a timer for a length and one until a time of day (AM/PM); Start, Stop, Start goes on where it stopped; Reset; at zero it stops, or counts on with Keep counting past zero; right-click Edit… / Delete; after restarting, the timers are there, reset | | | |

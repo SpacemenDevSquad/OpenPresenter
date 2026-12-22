@@ -157,6 +157,9 @@ export global Macros {
     callback run-pinned(int);
     // Run was clicked: run the macro chosen in the list.
     callback run-selected();
+    // Goes up each time the open macro starts: its "When this macro runs"
+    // blocks shine.
+    in property <int> run-serial;
 
     // How each block reads (ADR-0014): three runs of words
     // with up to two values between them, and what each value is (0 none,

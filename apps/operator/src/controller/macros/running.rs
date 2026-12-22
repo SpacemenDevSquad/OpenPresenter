@@ -6,6 +6,7 @@ use crate::controller::macros::runner::Runner;
 use crate::controller::macros::runner::actions::Action;
 use crate::controller::macros::runner::variables::Variables;
 use database::MacroId;
+use slint::ComponentHandle;
 use std::time::{Duration, Instant};
 
 /// The shortest time a clicked macro stays lit, so even one that is done
@@ -100,7 +101,15 @@ impl Controller {
             tracing::warn!(macro_id = id, "a macro to start isn't there");
             return false;
         };
-        self.start_stacks(id, runner::runnable(&found.stacks), from_pin, notify)
+        let started = self.start_stacks(id, runner::runnable(&found.stacks), from_pin, notify);
+        if started
+            && self.macros.selected == Some(id)
+            && let Some(ui) = self.ui.upgrade()
+        {
+            let macros = ui.global::<crate::ui::Macros>();
+            macros.set_run_serial(macros.get_run_serial().wrapping_add(1));
+        }
+        started
     }
 
     /// Starts a run of macro `id` running `runners` (its stacks that start

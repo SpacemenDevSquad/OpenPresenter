@@ -20,9 +20,10 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 - OpenPresenter's file icons are filled with its blue-to-violet gradient.
 - Pictures are kept in an Images folder until purged in **Settings → Images**, instead of going once nothing used them. Purging pictures or videos keeps the ones the library or the open playlist uses.
-- **Macros tab:** Run (▶) beside the zoom buttons runs the open macro. The macro list resizes by dragging beside it. Arrows at the canvas corners hide the list and the blocks entirely. Class blocks are under Slides, and "join" under Logic.
+- **Macros tab:** Run (▶) beside the zoom buttons runs the open macro. The macro list resizes by dragging beside it. Arrows at the canvas corners hide the list and the blocks entirely. "When this macro runs" shines green as the open macro starts. Class blocks are under Slides, and "join" under Logic.
+- Settings → Library: its buttons wrap onto more rows in a small window instead of squeezing, and "No categories yet." is in the middle of its box.
 - Screens no longer have their own fade time: they change with the deck's transition.
-- **Timers and the time in text boxes:** Config → Content shows a timer, with a color for when it runs past zero, or the current time, in any time zone, as AM/PM or 24HR, with or without seconds.
+- **Timers and the time in text boxes:** Config → Content shows a timer, with a color for when it runs past zero, or the current time, in any time zone (searched as fonts are), as AM/PM or 24HR, with or without seconds.
 - **Config for every element:** each element's sections end with Config, with its class. Macros' class blocks now change slides and props too, not just screens. Any text box, not just a screen's, can show the current, previous or next slide's text. A text box's sections come in the order Layer, Size, Font, Layout, Letter Outline, Text Shadow, Rotation, Background, Outline, Config, and text boxes have Size.
 - **Props come on with a transition:** None, Fade, Card, Wipe, Push or Confetti, with a time and a direction, in the Overlays tab. They go off the same way, backwards. It replaces their fade time.
 - **Settings → User Interface** holds what were UI Theme and Quick Menu. It no longer offers a grid for timers: they are always a list.
