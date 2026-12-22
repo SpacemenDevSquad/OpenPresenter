@@ -72,31 +72,36 @@ export component DisplaysPage inherits VerticalLayout {
                 }
             }
             Rectangle { horizontal-stretch: 1; }
-            // Its look (ADR-0010).
-            Text {
-                text: Displays.screen-names[display.screen];
-                color: Theme.muted-text;
-                vertical-alignment: center;
-            }
-            VerticalLayout {
-                alignment: center;
-                TimerButton {
-                    label: "Edit";
-                    commands: "M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z";
-                    clicked => {
-                        Displays.edit-title = display.name;
-                        Displays.edit-name = display.name;
-                        Displays.edit-screen = display.screen;
-                        Displays.edit-label = display.label;
+            // Its look (ADR-0010), then its buttons. The icons sit 6px inside
+            // their buttons, so these gaps leave 12px between all three.
+            HorizontalLayout {
+                spacing: 0px;
+                Text {
+                    text: Displays.screen-names[display.screen];
+                    color: Theme.muted-text;
+                    vertical-alignment: center;
+                }
+                Rectangle { width: 6px; }
+                VerticalLayout {
+                    alignment: center;
+                    TimerButton {
+                        label: "Edit";
+                        commands: "M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z";
+                        clicked => {
+                            Displays.edit-title = display.name;
+                            Displays.edit-name = display.name;
+                            Displays.edit-screen = display.screen;
+                            Displays.edit-label = display.label;
+                        }
                     }
                 }
-            }
-            VerticalLayout {
-                alignment: center;
-                TimerButton {
-                    label: "Remove";
-                    commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
-                    clicked => { Displays.remove(display.label); }
+                VerticalLayout {
+                    alignment: center;
+                    TimerButton {
+                        label: "Remove";
+                        commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                        clicked => { Displays.remove(display.label); }
+                    }
                 }
             }
         }
