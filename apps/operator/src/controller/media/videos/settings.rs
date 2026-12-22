@@ -1,7 +1,7 @@
-//! Settings → Video.
+//! Settings → Media: the video settings and the videos' folder.
 
 use crate::controller::Controller;
-use crate::controller::media::folders::{ask_to_purge, format_size, open_folder};
+use crate::controller::media::folders::{ask_to_purge, folder_size, format_size, open_folder};
 use crate::ui;
 use protocol::Command;
 use slint::ComponentHandle;
@@ -30,7 +30,7 @@ impl Controller {
             .is_none_or(|value| value != "false")
     }
 
-    /// Settings → Video → Convert videos was ticked or unticked.
+    /// Settings → Media → Convert videos was ticked or unticked.
     pub fn set_video_conversion(&mut self, on: bool) {
         if let Some(database) = self.database()
             && let Err(error) =
@@ -68,7 +68,7 @@ impl Controller {
         }
     }
 
-    /// Settings → Video → Set max imported video resolution, and its
+    /// Settings → Media → Set max imported video resolution, and its
     /// dropdown (`index` into [`media::MaxResolution::CHOICES`]). Used by
     /// conversions from the next one on.
     pub fn set_max_resolution(&mut self, on: bool, index: i32) {
@@ -89,8 +89,7 @@ impl Controller {
         self.show_video_settings();
     }
 
-    /// Shows the Video settings page's values: the switches, and how much
-    /// the video folder holds.
+    /// Shows the video settings, and how much the videos' folder holds.
     pub fn show_video_settings(&self) {
         if let Some(ui) = self.ui.upgrade() {
             let video_settings = ui.global::<ui::VideoSettings>();
@@ -102,21 +101,22 @@ impl Controller {
                 .position(|known| *known == choice)
                 .unwrap_or(0);
             video_settings.set_max_index(index as i32);
-            let bytes = database::media_folder()
-                .map(|folder| video_folder_size(&folder))
+            let bytes = database::videos_folder()
+                .map(|folder| folder_size(&folder))
                 .unwrap_or(0);
-            video_settings.set_folder_size(format_size(bytes).into());
+            ui.global::<ui::MediaSettings>()
+                .set_videos_size(format_size(bytes).into());
         }
         self.show_video_decoder();
     }
 
-    /// Settings → Video → Open Video Folder: shows it in Finder (or the
+    /// Settings → Media → Open Videos Folder: shows it in Finder (or the
     /// file manager).
     pub fn open_video_folder(&mut self) {
-        open_folder(database::media_folder(), "video");
+        open_folder(database::videos_folder(), "videos");
     }
 
-    /// Settings → Video → Purge Videos… (ADR-0011): after asking, deletes
+    /// Settings → Media → Purge Videos… (ADR-0011): after asking, deletes
     /// the videos no library deck, prop, theme or screen uses and the
     /// operator doesn't have open. Videos aren't removed automatically,
     /// since a saved playlist may still need one; slides that used a
@@ -198,23 +198,4 @@ impl Controller {
             ui.global::<ui::DeveloperSettings>().set_debug_overlay(on);
         }
     }
-}
-
-/// How many bytes the videos and sounds take: the media folder's own
-/// files and its `converting` folder, without the pictures' and fonts'
-/// folders.
-fn video_folder_size(folder: &std::path::Path) -> u64 {
-    let Ok(entries) = std::fs::read_dir(folder) else {
-        return 0;
-    };
-    entries
-        .flatten()
-        .map(|entry| match entry.metadata() {
-            Ok(metadata) if metadata.is_file() => metadata.len(),
-            Ok(_) if entry.file_name() == media::CONVERTING_FOLDER => {
-                crate::controller::media::folders::folder_size(&entry.path())
-            }
-            _ => 0,
-        })
-        .sum()
 }

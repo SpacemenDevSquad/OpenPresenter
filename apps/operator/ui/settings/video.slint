@@ -1,13 +1,11 @@
-import { ThemeButton } from "../controls/buttons.slint";
 import { CheckBox } from "../controls/check_box.slint";
 import { DropDown } from "../controls/drop_down.slint";
 import { Theme } from "../theme/theme.slint";
 
-// Settings → Video (ADR-0011).
+// Settings → Media: the video settings (ADR-0011).
 export global VideoSettings {
-    // Convert added videos to H.264 MP4; the video folder's size.
+    // Convert added videos to H.264 MP4.
     in-out property <bool> conversion: true;
-    in property <string> folder-size;
     callback set-conversion(bool);
     // Set max imported video resolution: on/off, and an index into the
     // choices below.
@@ -20,22 +18,13 @@ export global VideoSettings {
     in-out property <int> decoder;
     callback set-decoder(int);
     callback shown();
-    callback open-folder();
-    callback purge();
 }
 
-// The section.
+// The Media section's first part.
 export component VideoOptions inherits VerticalLayout {
-    padding: 22px;
     spacing: 10px;
     alignment: start;
     init => { VideoSettings.shown(); }
-    Text {
-        text: "Video";
-        font-size: 18px;
-        font-weight: 600;
-        color: Theme.text;
-    }
     CheckBox {
         text: "Convert videos to H.264 MP4 (recommended)";
         checked <=> VideoSettings.conversion;
@@ -76,30 +65,6 @@ export component VideoOptions inherits VerticalLayout {
             model: VideoSettings.decoder-names;
             current-index <=> VideoSettings.decoder;
             selected => { VideoSettings.set-decoder(self.current-index); }
-        }
-    }
-    Rectangle { height: 10px; }
-    Text {
-        text: "Video folder";
-        font-weight: 600;
-        color: Theme.text;
-    }
-    Text {
-        text: "Videos take " + VideoSettings.folder-size + ". They stay until purged, since a saved playlist may still use one. Purging keeps those the library or the open playlist uses.";
-        color: Theme.muted-text;
-        wrap: word-wrap;
-    }
-    HorizontalLayout {
-        spacing: 10px;
-        alignment: start;
-        ThemeButton {
-            text: "Open Video Folder";
-            clicked => { VideoSettings.open-folder(); }
-        }
-        ThemeButton {
-            text: "Purge Videos…";
-            danger: true;
-            clicked => { VideoSettings.purge(); }
         }
     }
 }

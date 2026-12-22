@@ -44,11 +44,10 @@ import { DeveloperSettings } from "settings/developer.slint";
 import { SavingSettings } from "settings/saving.slint";
 import { SettingsTab } from "settings/settings_tab.slint";
 import { UpdateSettings } from "settings/updates.slint";
-import { FontSettings } from "settings/fonts.slint";
-import { ImageSettings } from "settings/images.slint";
 import { QuickTimers, TimerEntry } from "show/timers.slint";
 import { TimerDialog } from "show/timer_dialog.slint";
 import { VideoSettings } from "settings/video.slint";
+import { MediaSettings } from "settings/media.slint";
 import { LiveKeys } from "show/live_keys.slint";
 import { NewLabel, RecentLabel, SlideLabels } from "show/new_label.slint";
 import { OutputPreview } from "show/output_preview.slint";
@@ -65,7 +64,7 @@ import { ConnectionState, Status } from "window/status.slint";
 import { FileChoice, Submenus } from "window/submenus.slint";
 import { TopBar } from "window/top_bar.slint";
 
-export { CustomSize, SlideSizes, Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, ImageSettings, VideoSettings, FontSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, ElementConfig, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
+export { CustomSize, SlideSizes, Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, MediaSettings, VideoSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, ElementConfig, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
 
 export component AppWindow inherits Window {
     title: root.window-title;

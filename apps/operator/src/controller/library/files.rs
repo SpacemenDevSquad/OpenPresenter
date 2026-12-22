@@ -194,7 +194,7 @@ impl Controller {
         self.store_sounds(std::mem::take(&mut file.attachments.sounds));
         self.store_fonts(&std::mem::take(&mut file.attachments.fonts));
         let library = std::mem::take(&mut file.data);
-        // Its videos are copied into the video folder in the background
+        // Its videos are copied into the videos' folder in the background
         // (ADR-0004); slides using one show it once it is there.
         self.unpack_videos(file);
         if let Some(database) = self.database() {

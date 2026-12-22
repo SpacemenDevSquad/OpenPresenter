@@ -112,8 +112,6 @@ impl Controller {
             show_error("Couldn't change the library", &error.to_string());
         }
         self.refresh_library();
-        // Pictures only deleted decks used go (ADR-0009).
-        self.clean_up_sounds();
     }
 
     /// The rename dialog's Save (true) or Cancel (false).

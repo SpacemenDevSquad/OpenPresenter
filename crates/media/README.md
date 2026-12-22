@@ -17,13 +17,13 @@ Turns the pictures, videos and sounds people add into what OpenPresenter stores:
 | [`src/pictures/heic/pixels.rs`](src/pictures/heic/pixels.rs) | Turns decoded tiles into RGB pixels, then turns, flips and crops the picture. |
 | [`src/pictures/heic/macos.rs`](src/pictures/heic/macos.rs) | macOS's own HEIC reader (`sips`). |
 | [`src/video/mod.rs`](src/video/mod.rs) | How videos are stored, and the list of the files below. |
-| [`src/video/add.rs`](src/video/add.rs) | Adds a video or sound: names it by its contents and copies it into the media folder. |
+| [`src/video/add.rs`](src/video/add.rs) | Adds a video or sound: names it by its contents and copies it into the media folder's `videos` or `sounds` folder. |
 | [`src/video/probe.rs`](src/video/probe.rs) | Finds out what is in a video or sound file: its size, length and formats. |
 | [`src/video/convert.rs`](src/video/convert.rs) | Converts a video or sound that can't be stored as it is. |
 | [`src/video/pipelines.rs`](src/video/pipelines.rs) | The GStreamer steps that rewrite or convert a file, and their progress. |
 | [`src/video/encoders.rs`](src/video/encoders.rs) | The video and sound encoders to try on each system, best first. |
 | [`src/video/max_resolution.rs`](src/video/max_resolution.rs) | The largest a stored video can be, and the size it shrinks to. |
-| [`src/video/media_folder.rs`](src/video/media_folder.rs) | Deletes files in the media folder that nothing needs any more. |
+| [`src/video/media_folder.rs`](src/video/media_folder.rs) | Deletes files in the `videos` and `sounds` folders that nothing needs any more. |
 | [`src/video/preview/mod.rs`](src/video/preview/mod.rs) | Plays a video in the operator's Playback window. |
 | [`src/video/preview/poster.rs`](src/video/preview/poster.rs) | Takes one picture from a video, to show where it isn't playing. |
 | [`src/audio/devices.rs`](src/audio/devices.rs) | Lists the sound outputs, and opens the one chosen. |

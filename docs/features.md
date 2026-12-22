@@ -31,7 +31,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans |
 | ✅ | An aspect ratio (16:9, 16:10, 4:3, or custom ones added in Settings → Deck by ratio, resolution or display) and transition per deck; other screen shapes get black bars (ADR-0005) |
 | ✅ | Settings → Deck: the aspect ratio and transition new decks start with |
-| ✅ | Fonts travel inside `.opp`, `.opd`, `.oplib` and `.opb` files, so a presentation looks the same on another computer; a computer without them keeps them in a Fonts folder (Settings → Fonts: open, purge unused) (ADR-0002) |
+| ✅ | Fonts travel inside `.opp`, `.opd`, `.oplib` and `.opb` files, so a presentation looks the same on another computer; a computer without them keeps them in a Fonts folder (Settings → Media: open, purge unused) (ADR-0002) |
 | ✅ | More transitions: Card, Wipe, Block and Push, each Left, Right, Up or Down, and Confetti; a slide can override its deck's transition (ADR-0005) |
 | ✅ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0010); a screen can hide the slide's content by type or by class, add its own elements, and override the slides' transitions with its own |
 | ✅ | Any text box (on a slide, prop or screen) can show the current, previous or next slide's text, a timer (with an overtime color), or the current time in any time zone (the zones searched by name), from Config, which every element's sections end with (ADR-0010) |
@@ -47,12 +47,12 @@ The core of the app: content on screens, smoothly.
 
 | Status | Feature |
 |---|---|
-| ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; kept in an Images folder until purged in Settings → Images, which keeps those the library or the open playlist uses (ADR-0009) |
+| ✅ | Images on slides: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, SVG and HEIC; stored as WebP, animated GIF or SVG without metadata, shrunk to 4K; saved with presentations, decks and the library; kept in an Images folder until purged in Settings → Media, which keeps those the library or the open playlist uses (ADR-0009) |
 | ✅ | Animated GIFs play on screen, any number on a slide with videos; copies of one GIF share one player (ADR-0009) |
-| ✅ | Sounds on slides: an Audio element (an icon only the operator sees), converted to AAC, played through Audio Output while its slide is live, with trim, skips, Loop and volume (ADR-0012); kept like pictures, inside playlist files |
+| ✅ | Sounds on slides: an Audio element (an icon only the operator sees), converted to AAC, played through Audio Output while its slide is live, with trim, skips, Loop and volume (ADR-0012); carried inside playlist files, and kept in a Sounds folder until purged in Settings → Media |
 | ✅ | Drop pictures, videos and sounds into a slide of the Show grid: they fill it (keeping their shape) or, for sounds, sit at its top-right corner (ADR-0006; the selected slide on Linux) |
 | ✅ | Gradient backgrounds: the color pop-out turns a shape's or a text box's background into a gradient, with a second color and an angle (ADR-0005) |
-| ✅ | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in a media folder, played by GStreamer on the output, any number per slide (ADR-0011) |
+| ✅ | Video playback: videos are H.264 MP4 (others converted automatically by the computer's own encoder), kept in the media folder's Videos folder, played by GStreamer on the output, any number per slide (ADR-0011) |
 | ✅ | Playlist bundles: File → Export Playlist → OpenPresenter Bundle (.opb) takes a playlist with its pictures and videos to another computer; it opens as a new playlist (ADR-0004) |
 | ✅ | Hardware video decoding (VideoToolbox / D3D11 / VA-API): GStreamer uses the computer's own decoder where it has one, and frames go to the GPU as YUV, converted to RGB there (ADR-0011) |
 | ✅ | Looping video backgrounds behind lyrics: Loop in the Playback window, seamless (ADR-0011) |
@@ -193,7 +193,7 @@ The protocol is ready for these, but none is built yet.
 | ✅ | Log files and crash logs written locally (never uploaded): the last 10 launches kept, a notice after a crash; Settings → Developer shows their size, opens and purges the folder, and turns on detailed logs (ADR-0016) |
 | ✅ | OpenPresenter's files (`.opp`, `.opb`, `.oplib`, `.opd`) have their own icons and open in OpenPresenter when double-clicked, on macOS and Windows, and on Linux with an AppImage integration tool; a running OpenPresenter opens them itself (ADR-0019); Windows and Linux still to be tried |
 | ✅ | Updates (opt-in, no tracking): Settings → Updates checks openpresenter.org for a newer version, signed by the developer (ADR-0018); Update Found offers Update Now (with a progress bar, and Cancel while downloading), Release Notes or Ignore, or updates install themselves when OpenPresenter quits; pre-releases only with Include pre-releases on; installing on Windows and Linux still to be tried |
-| ✅ | Choose the video decoder explicitly (VideoToolbox / D3D11 / VA-API, or software) instead of GStreamer picking one: Settings → Video → Video decoder (ADR-0011) |
+| ✅ | Choose the video decoder explicitly (VideoToolbox / D3D11 / VA-API, or software) instead of GStreamer picking one: Settings → Media → Video decoder (ADR-0011) |
 | ⬜ | Online documentation that describes every feature, kept up to date automatically from the code and this list; the user guide and first-launch setup guide live there too. Planned in the openpresenter.org repository's `features.md` |
 | ⬜ | iPad version. Slint, wgpu and GStreamer run on iPadOS. Needed first: one program instead of two (iPad apps can't start others), output on the external display through UIKit scenes, a license the App Store accepts (or shipping outside it), a touch-friendly operator window, and replacements for the menu bar, file drops, double-click opening, the library folder choice and sound device choice. Not possible there: display capture, PowerPoint import, built-in updates, global hotkeys, and more than one external display |
 

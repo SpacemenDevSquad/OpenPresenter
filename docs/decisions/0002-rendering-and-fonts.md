@@ -26,7 +26,7 @@
 
 - A font whose maker forbids sharing it (the OS/2 `fsType` says *restricted*, or bitmap-only) is left out, and so are fonts that came with macOS (`/System/Library/`): their licenses allow use only on that Mac. Saving still succeeds; a note names the fonts left out, once per run. Other computers show Noto Sans for them.
 - Opening a file puts each carried font this computer lacks in the library's **fonts folder** (`media/fonts`, beside `media/images`). Fonts it has already (bundled, installed or in the folder) are skipped. Both programs read the folder like the computer's own fonts: when a slide names a family they haven't found, they load the folder's new files first. The editor hands the folder's files to Slint with the bundled ones.
-- Fonts are never cleaned up on their own. **Settings → Fonts** opens the folder or purges it: a purge keeps the fonts that a library deck, prop, theme or screen uses, or the open playlist (with its undo history and clipboard), and runs on a background thread.
+- Fonts are never cleaned up on their own. **Settings → Media** opens the folder or purges it: a purge keeps the fonts that a library deck, prop, theme or screen uses, or the open playlist (with its undo history and clipboard), and runs on a background thread.
 - Which fonts are where comes from one shared list of every font (bundled, system and folder), made the first time a file is saved or opened with a font that isn't bundled, or when the Edit tab opens. Making it takes 12 to 37 ms on an M1 Pro; after that, a question takes under 0.2 ms.
 - Backups don't name fonts one by one, so restoring an older backup keeps the folder as it is. Moving the library copies the whole media folder, fonts included.
 

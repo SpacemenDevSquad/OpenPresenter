@@ -38,18 +38,18 @@ pub(super) fn connect(ui: &AppWindow) {
     });
     deck_settings.on_set_title_slide(|on| with_controller(|c| c.set_default_title_slide(on)));
 
-    let image_settings = ui.global::<ui::ImageSettings>();
-    image_settings.on_shown(|| with_controller(|c| c.show_image_settings()));
-    image_settings.on_open_folder(|| with_controller(|c| c.open_image_folder()));
-    image_settings.on_purge(|| with_controller(|c| c.purge_images()));
-    let font_settings = ui.global::<ui::FontSettings>();
-    font_settings.on_shown(|| with_controller(|c| c.show_font_settings()));
-    font_settings.on_open_folder(|| with_controller(|c| c.open_font_folder()));
-    font_settings.on_purge(|| with_controller(|c| c.purge_fonts()));
+    let media_settings = ui.global::<ui::MediaSettings>();
+    media_settings.on_shown(|| with_controller(|c| c.show_media_settings()));
+    media_settings.on_open_images(|| with_controller(|c| c.open_image_folder()));
+    media_settings.on_purge_images(|| with_controller(|c| c.purge_images()));
+    media_settings.on_open_videos(|| with_controller(|c| c.open_video_folder()));
+    media_settings.on_purge_videos(|| with_controller(|c| c.purge_videos()));
+    media_settings.on_open_sounds(|| with_controller(|c| c.open_sound_folder()));
+    media_settings.on_purge_sounds(|| with_controller(|c| c.purge_sounds()));
+    media_settings.on_open_fonts(|| with_controller(|c| c.open_font_folder()));
+    media_settings.on_purge_fonts(|| with_controller(|c| c.purge_fonts()));
 
     let video_settings = ui.global::<ui::VideoSettings>();
-    video_settings.on_open_folder(|| with_controller(|c| c.open_video_folder()));
-    video_settings.on_purge(|| with_controller(|c| c.purge_videos()));
     video_settings.on_set_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
     video_settings.on_shown(|| with_controller(|c| c.show_video_settings()));
     video_settings.on_set_max(|on, index| with_controller(|c| c.set_max_resolution(on, index)));

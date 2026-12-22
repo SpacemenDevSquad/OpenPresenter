@@ -25,6 +25,7 @@ mod prop_transition;
 mod section_order;
 mod settings;
 mod settings_categories;
+mod settings_media;
 mod settings_timers;
 mod show;
 mod slide_sizes;

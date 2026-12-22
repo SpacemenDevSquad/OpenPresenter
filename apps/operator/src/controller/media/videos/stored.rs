@@ -1,6 +1,7 @@
 //! The videos in the library: unpacking them, and deleting old copies.
 
 use crate::controller::Controller;
+use crate::controller::media::folders::carried_file;
 use model::MediaState;
 use protocol::Command;
 use std::path::PathBuf;
@@ -32,8 +33,8 @@ impl Controller {
         self.wipe_converting_folder();
     }
 
-    /// Removes the media folder's `converting` folder with everything in
-    /// it (stray files too, such as Finder's `.DS_Store`) once nothing
+    /// Removes the `videos` and `sounds` folders' `converting` folders with
+    /// everything in them (stray files too, such as Finder's `.DS_Store`) once nothing
     /// needs it: no video being added, waiting, converting, or kept
     /// playing from its copy.
     pub(crate) fn wipe_converting_folder(&self) {
@@ -48,16 +49,18 @@ impl Controller {
         let Ok(folder) = database::media_folder() else {
             return;
         };
-        let converting = folder.join(media::CONVERTING_FOLDER);
-        if converting.exists() {
-            match std::fs::remove_dir_all(&converting) {
-                Ok(()) => tracing::info!("removed the empty converting folder"),
-                Err(error) => tracing::warn!(%error, "couldn't remove the converting folder"),
+        for kind in [model::MediaKind::Video, model::MediaKind::Audio] {
+            let converting = folder.join(kind.folder()).join(media::CONVERTING_FOLDER);
+            if converting.exists() {
+                match std::fs::remove_dir_all(&converting) {
+                    Ok(()) => tracing::info!("removed an empty converting folder"),
+                    Err(error) => tracing::warn!(%error, "couldn't remove a converting folder"),
+                }
             }
         }
     }
 
-    /// The names of the videos `slides` use whose file isn't in the video
+    /// The names of the videos `slides` use whose file isn't in the videos'
     /// folder (purged, or never recorded), to warn about before exporting.
     pub(crate) fn missing_videos<'a>(
         &self,
@@ -112,7 +115,7 @@ impl Controller {
     }
 
     /// Copies the videos of an imported library or an opened bundle
-    /// (ADR-0004) into the video folder in the background, one at a time;
+    /// (ADR-0004) into the videos' folder in the background, one at a time;
     /// those already there are skipped.
     pub(crate) fn unpack_videos<T: Send + 'static>(
         &mut self,
@@ -140,10 +143,15 @@ impl Controller {
             .name("import-videos".into())
             .spawn(move || {
                 for index in wanted {
-                    let packed = file.videos[index].clone();
-                    let result = file
-                        .copy_video(index, &folder.join(&packed.media.file))
-                        .map_err(|error| error.to_string());
+                    let mut packed = file.videos[index].clone();
+                    let result = match carried_file(&packed.media) {
+                        Some(place) => {
+                            packed.media.file = place;
+                            file.copy_video(index, &folder.join(&packed.media.file))
+                                .map_err(|error| error.to_string())
+                        }
+                        None => Err("it has no file name".to_string()),
+                    };
                     let _ = slint::invoke_from_event_loop(move || {
                         crate::controller::with_controller(|controller| {
                             controller.library_video_unpacked(packed, result);
@@ -155,8 +163,8 @@ impl Controller {
                         controller.conversions.adding =
                             controller.conversions.adding.saturating_sub(1);
                         controller.wipe_converting_folder();
-                        // The video folder grew: Settings → Video shows
-                        // its new size.
+                        // The videos' folder grew: Settings → Media
+                        // shows its new size.
                         controller.show_video_settings();
                     });
                 });
@@ -167,7 +175,7 @@ impl Controller {
         }
     }
 
-    /// An imported library's video is in the video folder: recorded, with
+    /// An imported library's video is in the videos' folder: recorded, with
     /// its poster, and shown where it is used. One still waiting to be
     /// converted is converted now.
     fn library_video_unpacked(

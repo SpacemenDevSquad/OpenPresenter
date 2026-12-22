@@ -14,3 +14,10 @@ fn image_names_are_fingerprints_of_their_bytes() {
         "6c62272e07bb014262b821756295c58d"
     );
 }
+
+#[test]
+fn videos_and_sounds_each_have_their_own_folder() {
+    use crate::MediaKind;
+    assert_eq!(MediaKind::Video.folder(), "videos");
+    assert_eq!(MediaKind::Audio.folder(), "sounds");
+}

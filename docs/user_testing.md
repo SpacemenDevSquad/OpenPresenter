@@ -194,17 +194,19 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Animated GIF plays on the output | | | |
 | Drop a picture / video / sound onto a slide in the Show grid | | | |
 | Video converts in the background; plays smoothly live | | | |
-| Settings → Video → Video decoder: Hardware plays an H.264 video smoothly with low CPU; Software plays it with more CPU; a video Hardware can't decode (e.g. VP9 on an older Mac) shows "can't play with hardware decoding"; Auto plays everything as before | | | |
+| Settings → Media → Video decoder: Hardware plays an H.264 video smoothly with low CPU; Software plays it with more CPU; a video Hardware can't decode (e.g. VP9 on an older Mac) shows "can't play with hardware decoding"; Auto plays everything as before | | | |
 | Video loop (seamless), start/end, skips, brightness, volume | | | |
 | Looping video background behind lyrics | | | |
 | Sound on a slide plays while live; stops when the slide changes | | | |
 | A live slide with one video (or one sound): Play/Pause and the bar under the output preview; drag it and the output follows live, then plays on from there (a paused one stays paused); the time doesn't jump to 0:00; at the end, Play starts over. Two videos: no bar | | | |
 | Audio Output device and volume; Audio Monitoring in Playback window | | | |
 | Crop a picture and a video, by number and by dragging | | | |
-| Settings → Video: folder size, open; Purge Videos… keeps videos the library and the open playlist use | | | |
-| A playlist using a font installed on this computer (not bundled, not from macOS): save it, open it on a computer without the font; the slides look the same and the font is in Settings → Fonts → Open Fonts Folder, and in the editor's font list | | | |
-| Settings → Fonts (below Video): folder size, Open Fonts Folder; Purge Fonts… keeps fonts the library and the open playlist use | | | |
-| Settings → Images (above Video): folder size, Open Images Folder; Purge Images… keeps pictures the library and the open playlist use; a playlist closed and opened again still shows its pictures | | | |
+| Settings → Media: one section with the video settings first, then Images, Videos, Sounds and Fonts, each with its size, Open … Folder and Purge …; the sidebar's Media jumps to it | | | |
+| Settings → Media: Purge Videos… keeps videos the library and the open playlist use; added videos are in the media folder's `videos` folder | | | |
+| Sounds: added sounds are in the media folder's `sounds` folder and stay after the playlist using them is closed; Purge Sounds… deletes those the library and the open playlist don't use; a playlist carrying a sound puts it back there when opened | | | |
+| A playlist using a font installed on this computer (not bundled, not from macOS): save it, open it on a computer without the font; the slides look the same and the font is in Settings → Media → Open Fonts Folder, and in the editor's font list | | | |
+| Settings → Media → Fonts: folder size, Open Fonts Folder; Purge Fonts… keeps fonts the library and the open playlist use | | | |
+| Settings → Media → Images: folder size, Open Images Folder; Purge Images… keeps pictures the library and the open playlist use; a playlist closed and opened again still shows its pictures | | | |
 
 ## Live Input
 

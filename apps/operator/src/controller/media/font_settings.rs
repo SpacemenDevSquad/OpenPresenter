@@ -1,4 +1,4 @@
-//! Settings → Fonts (ADR-0002): the folder of fonts that came inside files.
+//! Settings → Media: the folder of fonts that came inside files (ADR-0002).
 
 use crate::controller::Controller;
 use crate::controller::media::folders::{ask_to_purge, folder_size, format_size, open_folder};
@@ -15,17 +15,17 @@ impl Controller {
             let bytes = database::fonts_folder()
                 .map(|folder| folder_size(&folder))
                 .unwrap_or(0);
-            ui.global::<ui::FontSettings>()
-                .set_folder_size(format_size(bytes).into());
+            ui.global::<ui::MediaSettings>()
+                .set_fonts_size(format_size(bytes).into());
         }
     }
 
-    /// Settings → Fonts → Open Fonts Folder.
+    /// Settings → Media → Open Fonts Folder.
     pub fn open_font_folder(&mut self) {
         open_folder(database::fonts_folder(), "fonts");
     }
 
-    /// Settings → Fonts → Purge Fonts…: after asking, deletes the fonts no
+    /// Settings → Media → Purge Fonts…: after asking, deletes the fonts no
     /// library deck, prop, theme or screen uses and that the operator
     /// doesn't have open. Reading every deck and font takes a moment, so
     /// it happens off the window thread.

@@ -7,8 +7,8 @@
 ### Format and storage
 
 - **H.264 with AAC in MP4**, up to 4K: every computer of the last decade decodes it in hardware. Files already in H.264 are only rewritten, without metadata. Others are converted with **the computer's own encoder** (VideoToolbox, Media Foundation, VA-API…). x264 is never used, since it doesn't ship. Settings can set a smaller maximum, or turn conversion off.
-- Videos live in a **`media` folder** beside the database, named by the fingerprint of the file they were **added** from. That name never changes, so slides needn't be rewritten when converting ends. (Hardware encoders don't make the same bytes twice, so the result can't be the name.)
-- **Videos are never deleted on their own:** a saved playlist may refer to one. Settings → Video shows the folder's size and can purge it. A purge keeps the videos a library deck, prop, theme or screen uses and those the operator has open.
+- Videos live in the **`videos` folder** of the `media` folder beside the database, named by the fingerprint of the file they were **added** from. That name never changes, so slides needn't be rewritten when converting ends. (Hardware encoders don't make the same bytes twice, so the result can't be the name.)
+- **Videos are never deleted on their own:** a saved playlist may refer to one. Settings → Media shows the folder's size, opens it and can purge it. A purge keeps the videos a library deck, prop, theme or screen uses and those the operator has open.
 
 ### Adding
 
@@ -19,7 +19,7 @@ The video goes on its slide at once and plays from a copy while it converts in t
 - **GStreamer** plays in the output engine only. A slide is split around its **moving elements** (videos, GIFs, live inputs) into still images and layers, and the GPU puts them together, so lyrics sit over a motion background and crossfades work as usual. One player serves every display.
 - There is no limit on videos per slide. Pictures are made at the size shown, and frames are batched. On an M1 Pro at 4K, 25 videos took about 1.3 cores and 790 MB and stayed smooth.
 - A video that can't play shows why, in a gray box in its place: still converting, conversion is off, or "Video File Missing".
-- **The video decoder** is Auto (GStreamer's best-ranked, usually the hardware's), Hardware (VideoToolbox, Direct3D 11 or VA-API) or Software, in Settings → Video. The output engine ranks the other kind out (GStreamer marks hardware decoders "Hardware" in their class), so playbin can't pick one: a video the chosen kind can't decode shows a message naming the setting, rather than falling back. Ranks are the program's, so a change takes effect from the next video. The operator's previews and conversions keep Auto.
+- **The video decoder** is Auto (GStreamer's best-ranked, usually the hardware's), Hardware (VideoToolbox, Direct3D 11 or VA-API) or Software, in Settings → Media. The output engine ranks the other kind out (GStreamer marks hardware decoders "Hardware" in their class), so playbin can't pick one: a video the chosen kind can't decode shows a message naming the setting, rather than falling back. Ranks are the program's, so a change takes effect from the next video. The operator's previews and conversions keep Auto.
 - **Frames go to the GPU as the decoder makes them** (NV12 or I420), and a small shader turns them into RGB, with the video's own color matrix (BT.601, BT.709 or BT.2020) and range. Nothing is converted on the processor, and half the bytes are copied. For 10 s of 1080p H.264 on an M1 Pro, this took the processor from 2.3 s to 0.6 s (VP9, decoded in software: 4.5 s to 3.0 s). Live inputs and GIFs still arrive as RGBA.
 - Brightness is a multiply in the shader: 50% is as recorded.
 

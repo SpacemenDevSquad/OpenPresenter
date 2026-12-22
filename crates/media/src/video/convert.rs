@@ -9,8 +9,8 @@ use model::{MediaKind, MediaState, StoredMedia};
 use std::path::Path;
 
 /// Converts a video waiting in the `converting` folder to H.264 MP4 as
-/// `<name>.mp4` (ADR-0011), keeping its name; a sound to AAC as
-/// `<name>.m4a` (ADR-0012; AAC is only rewritten, and `max` doesn't
+/// `videos/<name>.mp4` (ADR-0011), keeping its name; a sound to AAC as
+/// `sounds/<name>.m4a` (ADR-0012; AAC is only rewritten, and `max` doesn't
 /// apply). The waiting copy
 /// stays: it may be playing on screen. Delete it with
 /// [`remove_waiting_copy`](crate::video::media_folder::remove_waiting_copy) once it isn't (ADR-0011). A video larger than
@@ -26,15 +26,17 @@ pub fn convert_video(
 ) -> Result<StoredMedia, Box<(StoredMedia, MediaError)>> {
     let waiting = media_folder.join(&media.file);
     let sound = media.kind == MediaKind::Audio;
-    let file = format!(
+    let kind_folder = media_folder.join(media.kind.folder());
+    let name = format!(
         "{}.{}",
         media.id.as_str(),
         if sound { "m4a" } else { "mp4" }
     );
+    let file = format!("{}/{name}", media.kind.folder());
     let destination = media_folder.join(&file);
     // Written under a temporary name, so a half-written file is never taken
     // for the video.
-    let partial = media_folder.join(format!(".{file}.partial"));
+    let partial = kind_folder.join(format!(".{name}.partial"));
     let converted = (|| {
         if sound {
             let probe = probe_audio(&waiting)?;
@@ -88,9 +90,9 @@ pub fn convert_video(
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let kept = if std::fs::rename(&waiting, media_folder.join(&name)).is_ok() {
-                let _ = std::fs::remove_dir(media_folder.join(CONVERTING_FOLDER));
-                name
+            let kept = if std::fs::rename(&waiting, kind_folder.join(&name)).is_ok() {
+                let _ = std::fs::remove_dir(kind_folder.join(CONVERTING_FOLDER));
+                format!("{}/{name}", media.kind.folder())
             } else {
                 media.file.clone()
             };

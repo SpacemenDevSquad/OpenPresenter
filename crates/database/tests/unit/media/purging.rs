@@ -166,13 +166,13 @@ fn unused_sounds_go_and_used_ones_stay() {
     database.put_media(&sound).expect("records");
     assert!(
         database
-            .remove_unused_sounds(std::slice::from_ref(&sound.id))
+            .purge_sounds(std::slice::from_ref(&sound.id))
             .expect("cleans")
             .is_empty(),
         "in use"
     );
     assert_eq!(
-        database.remove_unused_sounds(&[]).expect("cleans"),
+        database.purge_sounds(&[]).expect("cleans"),
         std::slice::from_ref(&sound)
     );
     assert_eq!(database.media(&sound.id).expect("reads"), None);

@@ -12,8 +12,8 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Screen transitions:** a screen's Override slide transitions box gives every slide change on its displays the screen's own transition.
 - **Split displays:** Settings → Displays → Edit splits a display into up to 4 × 4 outputs, for a video splitter. Each output has its own name and screen, shows in the live preview, props and macros like a display, and can be turned off.
 - **Pop-out live preview:** point at the Show sidebar's output preview and click its share button to open a window showing exactly what that display shows, with its name and frame times at the top, in the operator's theme.
-- **Settings → Video → Video decoder:** Auto, Hardware (VideoToolbox, Direct3D 11 or VA-API) or Software. A video the chosen decoders can't play says so.
-- **Fonts travel with your files:** playlists, decks, libraries and bundles carry the fonts they use, so they look the same on another computer. Fonts whose makers don't allow sharing are left out, with a note. **Settings → Fonts** opens or purges the folder they are kept in.
+- **Settings → Media → Video decoder:** Auto, Hardware (VideoToolbox, Direct3D 11 or VA-API) or Software. A video the chosen decoders can't play says so.
+- **Fonts travel with your files:** playlists, decks, libraries and bundles carry the fonts they use, so they look the same on another computer. Fonts whose makers don't allow sharing are left out, with a note. **Settings → Media** opens or purges the folder they are kept in.
 - **Timers** in the Show tab's quick menu: + makes one that counts down a length or to a time of day. Start, stop and reset each from the list. They are kept with the library.
 - **Transitions:** decks can use None, Fade, Card, Wipe, Block, Push or Confetti, with a time and, for some, a direction, in Edit → Deck. Settings → Deck sets what new decks start with: None, unless changed. A slide can override its deck's transition in Edit → Slide. Edit → Deck can rename the deck.
 - **Macros:** the blocks on the right have working menus; a block dragged out keeps what they chose.
@@ -26,7 +26,8 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - Each display fades at its own refresh rate, instead of all at the slowest one's.
 - **Settings → Displays:** each display has an edit and a trash button. Edit renames it and chooses its screen.
 - OpenPresenter's file icons are filled with its blue-to-violet gradient.
-- Pictures are kept in an Images folder until purged in **Settings → Images**, instead of going once nothing used them. Purging pictures or videos keeps the ones the library or the open playlist uses.
+- Pictures and sounds are kept until purged in **Settings → Media**, instead of going once nothing used them. Purging keeps the ones the library or the open playlist uses.
+- **Settings → Media** replaces Images, Video and Fonts: the video settings, then each folder (Images, Videos, Sounds, Fonts) with Open and Purge buttons. Videos and sounds now have their own folders in the media folder; ones added before are no longer found, so add them again.
 - **Macros tab:** Run (▶) beside the zoom buttons runs the open macro. The macro list resizes by dragging beside it. Arrows at the canvas corners hide the list and the blocks entirely. "When this macro runs" shines green as the open macro starts. Class blocks are under Slides, and "join" under Logic.
 - Settings → Library: its buttons wrap onto more rows in a small window instead of squeezing, and "No categories yet." is in the middle of its box.
 - **Screens:** Hide slide content by type has Live input, apart from Videos. Hide slide content by class leaves out the slide's elements of the classes listed.

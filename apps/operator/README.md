@@ -211,18 +211,19 @@ Pictures, videos and sounds: storing them, converting videos, and the Playback w
 | File | What it does |
 |---|---|
 | [`src/controller/media/images.rs`](src/controller/media/images.rs) | Stores pictures in the library, and lists the ones the operator has open. |
-| [`src/controller/media/image_settings.rs`](src/controller/media/image_settings.rs) | Settings → Images: the pictures' folder's size, opening it, and purging unused pictures. |
+| [`src/controller/media/image_settings.rs`](src/controller/media/image_settings.rs) | Settings → Media: the pictures' folder's size, opening it, and purging unused pictures. |
 | [`src/controller/media/fonts.rs`](src/controller/media/fonts.rs) | Fonts carried in files: which to carry when saving, the note about fonts left out, and putting carried fonts this computer lacks in the fonts folder. |
-| [`src/controller/media/font_settings.rs`](src/controller/media/font_settings.rs) | Settings → Fonts: the fonts folder's size, opening it, and purging unused fonts on a background thread. |
-| [`src/controller/media/folders.rs`](src/controller/media/folders.rs) | What the Images, Video and Fonts settings share: a folder's size, opening it, and asking before a purge. |
-| [`src/controller/media/sounds.rs`](src/controller/media/sounds.rs) | Stores sounds, and removes those no longer used. |
+| [`src/controller/media/font_settings.rs`](src/controller/media/font_settings.rs) | Settings → Media: the fonts folder's size, opening it, and purging unused fonts on a background thread. |
+| [`src/controller/media/folders.rs`](src/controller/media/folders.rs) | What Settings → Media's folders share: showing them all, a folder's size, opening it, asking before a purge, and where a video or sound that came inside a file goes. |
+| [`src/controller/media/sounds.rs`](src/controller/media/sounds.rs) | Packs sounds into files being saved, and stores those of opened files. |
+| [`src/controller/media/sound_settings.rs`](src/controller/media/sound_settings.rs) | Settings → Media: the sounds' folder's size, opening it, and purging unused sounds. |
 | [`src/controller/media/audio.rs`](src/controller/media/audio.rs) | Settings → Audio: the devices for output and for monitoring. |
 | [`src/controller/media/videos/mod.rs`](src/controller/media/videos/mod.rs) | The start of the videos: what happens to one that is added. |
 | [`src/controller/media/videos/adding.rs`](src/controller/media/videos/adding.rs) | Adds videos, and makes the picture that stands for each. |
 | [`src/controller/media/videos/converting.rs`](src/controller/media/videos/converting.rs) | Converts videos in the background. |
-| [`src/controller/media/videos/decoder.rs`](src/controller/media/videos/decoder.rs) | Keeps Settings → Video → Video decoder, and sends it to the output engine. |
+| [`src/controller/media/videos/decoder.rs`](src/controller/media/videos/decoder.rs) | Keeps Settings → Media → Video decoder, and sends it to the output engine. |
 | [`src/controller/media/videos/stored.rs`](src/controller/media/videos/stored.rs) | Finds the videos in the library, and deletes old copies. |
-| [`src/controller/media/videos/settings.rs`](src/controller/media/videos/settings.rs) | Settings → Video. |
+| [`src/controller/media/videos/settings.rs`](src/controller/media/videos/settings.rs) | Settings → Media: the video settings, and the videos' folder. |
 | [`src/controller/media/playback/mod.rs`](src/controller/media/playback/mod.rs) | The start of the Playback window, where a video's start, end and skips are chosen. |
 | [`src/controller/media/playback/window.rs`](src/controller/media/playback/window.rs) | Opens and closes the Playback window. |
 | [`src/controller/media/playback/session.rs`](src/controller/media/playback/session.rs) | Keeps the video that is open in it. |
@@ -544,9 +545,8 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/credits.slint`](ui/settings/credits.slint) | The Credits page. |
 | [`ui/settings/commands.slint`](ui/settings/commands.slint) | The commands and their keys, for every screen. |
 | [`ui/settings/audio.slint`](ui/settings/audio.slint) | Sound devices. |
-| [`ui/settings/images.slint`](ui/settings/images.slint) | Settings → Images: the pictures' folder. |
-| [`ui/settings/fonts.slint`](ui/settings/fonts.slint) | Settings → Fonts: the folder of fonts that came inside files. |
-| [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos, and the video folder. |
+| [`ui/settings/media.slint`](ui/settings/media.slint) | Settings → Media: the video settings, then the Images, Videos, Sounds and Fonts folders, each with Open and Purge. |
+| [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos, their largest size, and the video decoder (in Media). |
 | [`ui/settings/deck.slint`](ui/settings/deck.slint) | What new presentations start with. |
 | [`ui/settings/slide_sizes.slint`](ui/settings/slide_sizes.slint) | The Aspect ratio menus' sizes, and the list of custom ones. |
 | [`ui/settings/new_ratio_dialog.slint`](ui/settings/new_ratio_dialog.slint) | Create New Ratio: a custom aspect ratio by ratio, resolution or output. |

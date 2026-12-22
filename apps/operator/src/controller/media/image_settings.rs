@@ -1,4 +1,4 @@
-//! Settings → Images (ADR-0009): the pictures' folder.
+//! Settings → Media: the pictures' folder (ADR-0009).
 
 use crate::controller::Controller;
 use crate::controller::media::folders::{ask_to_purge, folder_size, format_size, open_folder};
@@ -12,17 +12,17 @@ impl Controller {
             let bytes = database::images_folder()
                 .map(|folder| folder_size(&folder))
                 .unwrap_or(0);
-            ui.global::<ui::ImageSettings>()
-                .set_folder_size(format_size(bytes).into());
+            ui.global::<ui::MediaSettings>()
+                .set_images_size(format_size(bytes).into());
         }
     }
 
-    /// Settings → Images → Open Images Folder.
+    /// Settings → Media → Open Images Folder.
     pub fn open_image_folder(&mut self) {
         open_folder(database::images_folder(), "images");
     }
 
-    /// Settings → Images → Purge Images…: after asking, deletes the
+    /// Settings → Media → Purge Images…: after asking, deletes the
     /// pictures no library deck, prop, theme, screen or video poster uses
     /// and that the operator doesn't have open. Slides of saved playlists
     /// that used one show without it.

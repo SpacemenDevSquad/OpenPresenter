@@ -1,4 +1,4 @@
-//! Settings → Video → Video decoder (ADR-0011): which decoders the output
+//! Settings → Media → Video decoder (ADR-0011): which decoders the output
 //! engine plays videos with. Kept in the operator's settings and sent to
 //! the output engine after connecting and whenever it changes.
 
@@ -50,7 +50,7 @@ impl Controller {
         self.show_video_decoder();
     }
 
-    /// Shows the decoder in Settings → Video's menu.
+    /// Shows the decoder in Settings → Media's menu.
     pub(crate) fn show_video_decoder(&self) {
         let choice = self.video_decoder();
         if let Some(ui) = self.ui.upgrade() {

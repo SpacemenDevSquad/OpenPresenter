@@ -39,7 +39,7 @@ impl Controller {
                 database.media(id).ok().flatten().map(|video| video.file)
             });
             if removed > 0 {
-                tracing::info!(removed, "tidied the video folder");
+                tracing::info!(removed, "tidied the videos and sounds folders");
             }
         }
         let waiting = self

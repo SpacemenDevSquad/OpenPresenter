@@ -7,7 +7,7 @@ use std::path::PathBuf;
 /// File name of the database inside the library's folder.
 pub const FILE_NAME: &str = "openpresenter.db";
 
-/// The folder beside it, with its videos and sounds.
+/// The folder beside it, with its pictures, videos, sounds and fonts.
 pub(crate) const MEDIA_FOLDER: &str = "media";
 
 /// The folder inside the media folder with the pictures (ADR-0009).
@@ -23,9 +23,9 @@ pub fn library_path() -> Result<PathBuf, DbError> {
     Ok(Place::here()?.folder().join(FILE_NAME))
 }
 
-/// The media folder (ADR-0011): video and sound files, each once, named by
-/// fingerprint, next to the database. Both apps read it; the operator
-/// writes it.
+/// The media folder, next to the database: a folder each for pictures,
+/// videos, sounds and fonts. A video's or sound's recorded file is relative
+/// to it. Both apps read it; the operator writes it.
 pub fn media_folder() -> Result<PathBuf, DbError> {
     Ok(Place::here()?.folder().join(MEDIA_FOLDER))
 }
@@ -35,6 +35,18 @@ pub fn media_folder() -> Result<PathBuf, DbError> {
 /// writes it.
 pub fn images_folder() -> Result<PathBuf, DbError> {
     Ok(media_folder()?.join(IMAGES_FOLDER))
+}
+
+/// The videos' folder (ADR-0011): each video once, named by its
+/// fingerprint, in the media folder.
+pub fn videos_folder() -> Result<PathBuf, DbError> {
+    Ok(media_folder()?.join(model::MediaKind::Video.folder()))
+}
+
+/// The sounds' folder (ADR-0012): each sound once, named by its
+/// fingerprint, in the media folder.
+pub fn sounds_folder() -> Result<PathBuf, DbError> {
+    Ok(media_folder()?.join(model::MediaKind::Audio.folder()))
 }
 
 /// The fonts' folder (ADR-0002): fonts that came inside playlists, decks

@@ -80,8 +80,6 @@ impl Controller {
                 self.adding = None;
                 tracing::info!(added, "finished adding decks to the library");
                 self.refresh_library();
-                // Pictures of skipped decks go (ADR-0009).
-                self.clean_up_sounds();
                 return;
             };
             let Some(database) = self.database.as_ref().ok() else {

@@ -1,10 +1,9 @@
 //! Removing pictures, videos and sounds that nothing uses.
 //!
-//! Sounds go on their own once nothing uses them (ADR-0012). Pictures and
-//! videos stay until purged in Settings (ADR-0009, ADR-0011), since a
-//! saved playlist may still use one; a purge removes only those no library
-//! deck, prop, theme or screen uses, and that the operator doesn't have
-//! open.
+//! Pictures, videos and sounds stay until purged in Settings → Media
+//! (ADR-0009, ADR-0011, ADR-0012), since a saved playlist may still use
+//! one; a purge removes only those no library deck, prop, theme or screen
+//! uses, and that the operator doesn't have open.
 
 use crate::Database;
 use crate::error::DbError;
@@ -19,7 +18,7 @@ const USED_IN_LIBRARY: &str = "SELECT image_id FROM deck_images
      UNION SELECT image_id FROM screen_images";
 
 impl Database {
-    /// Settings → Images → Purge (ADR-0009): deletes every picture that no
+    /// Settings → Media → Purge Images (ADR-0009): deletes every picture that no
     /// library deck, prop, theme or screen uses, that isn't a kept
     /// video's poster, and that isn't in `in_use` (what the operator has
     /// open: the playlist, undo history, the clipboard). Files in the
@@ -77,7 +76,7 @@ impl Database {
         Ok(())
     }
 
-    /// Settings → Video → Purge (ADR-0011): forgets every video that no
+    /// Settings → Media → Purge Videos (ADR-0011): forgets every video that no
     /// library deck, prop, theme or screen uses and that isn't in `in_use`
     /// (what the operator has open), and returns their records, for the
     /// caller to delete their files. Sounds aren't touched.
@@ -85,12 +84,11 @@ impl Database {
         self.forget_unused_media("video", in_use)
     }
 
-    /// Forgets every sound (ADR-0012) that no library deck, prop, theme or
-    /// screen uses and that isn't in `in_use` (what the operator has open),
-    /// and returns their records, for the caller to delete their files.
-    /// Sounds are cleaned up as soon as nothing uses them, since files
-    /// carry them.
-    pub fn remove_unused_sounds(&self, in_use: &[MediaId]) -> Result<Vec<StoredMedia>, DbError> {
+    /// Settings → Media → Purge Sounds (ADR-0012): forgets every sound that
+    /// no library deck, prop, theme or screen uses and that isn't in
+    /// `in_use` (what the operator has open), and returns their records,
+    /// for the caller to delete their files. Videos aren't touched.
+    pub fn purge_sounds(&self, in_use: &[MediaId]) -> Result<Vec<StoredMedia>, DbError> {
         self.forget_unused_media("audio", in_use)
     }
 
