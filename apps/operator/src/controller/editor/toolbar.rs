@@ -231,6 +231,15 @@ impl Controller {
                 common(styles.iter().map(|style| style.strikethrough)),
                 &mut mixed,
             ));
+            let raise = common(styles.iter().map(|style| style.raise));
+            if raise.is_none() {
+                mixed.push("raised");
+            }
+            editor.set_raise(raise.map_or(-1, |raise| match raise {
+                model::TextRaise::Normal => 0,
+                model::TextRaise::Raised => 1,
+                model::TextRaise::Lowered => 2,
+            }));
             editor.set_all_caps(flag(
                 "all caps",
                 common(texts.iter().map(|text| text.1.style.all_caps)),

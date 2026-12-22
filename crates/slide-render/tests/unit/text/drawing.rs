@@ -84,3 +84,61 @@ fn line_extents(image: &RenderedSlide) -> Vec<(u32, u32)> {
     lines.extend(current);
     lines
 }
+
+/// The top and bottom rows of ink between columns `from` and `to`.
+fn ink_rows(image: &crate::RenderedSlide, from: u32, to: u32) -> (u32, u32) {
+    let rows: Vec<u32> = crate::test_support::lit(image)
+        .filter(|&(x, _)| x >= from && x < to)
+        .map(|(_, y)| y)
+        .collect();
+    let top = rows.iter().copied().min().expect("ink");
+    let bottom = rows.iter().copied().max().expect("ink");
+    (top, bottom)
+}
+
+#[test]
+fn raised_text_is_small_and_above_the_line_and_lowered_text_below() {
+    // "1", a raised "1" and a lowered "1", far apart on one line.
+    let mut slide = crate::test_support::styled("1    1    1", |style| {
+        style.font_size = 300;
+        style.alignment = model::TextAlignment::Left;
+    });
+    let model::Element::Text(text_box) = &mut slide.elements[0] else {
+        panic!("a text box");
+    };
+    let span = |start, raise| model::TextSpan {
+        start,
+        end: start + 1,
+        raise: Some(raise),
+        ..model::TextSpan::default()
+    };
+    text_box.spans = vec![
+        span(5, model::TextRaise::Raised),
+        span(10, model::TextRaise::Lowered),
+    ];
+    let image = crate::test_support::render_slide(&slide);
+    let columns: Vec<u32> = crate::test_support::lit(&image).map(|(x, _)| x).collect();
+    let (left, right) = (
+        columns.iter().copied().min().expect("ink"),
+        columns.iter().copied().max().expect("ink"),
+    );
+    let third = (right - left) / 3;
+    let normal = ink_rows(&image, left, left + third);
+    let raised = ink_rows(&image, left + third, left + 2 * third);
+    let lowered = ink_rows(&image, left + 2 * third, right + 1);
+    let height = |(top, bottom): (u32, u32)| bottom - top;
+    assert!(
+        height(raised) < height(normal),
+        "smaller: {raised:?} {normal:?}"
+    );
+    assert!(height(lowered) < height(normal));
+    assert!(raised.0 <= normal.0, "its top at the line's top or above");
+    assert!(
+        raised.1 < normal.1 - height(normal) / 3,
+        "well above the line"
+    );
+    assert!(
+        lowered.1 > normal.1,
+        "below the line: {lowered:?} {normal:?}"
+    );
+}

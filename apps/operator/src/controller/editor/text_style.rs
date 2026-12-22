@@ -1,7 +1,7 @@
 //! How text looks.
 
 use crate::controller::Controller;
-use model::{Element, TextAlignment, TextBox, TextStyle, VerticalAlignment};
+use model::{Element, TextAlignment, TextBox, TextRaise, TextStyle, VerticalAlignment};
 
 impl Controller {
     /// The I button.
@@ -34,6 +34,23 @@ impl Controller {
                 text_box.clear_spans(|span| span.strikethrough = None);
             },
             |span, _| span.strikethrough = Some(on),
+        );
+    }
+
+    /// The raised (1) and lowered (2) buttons; 0 puts the text back on
+    /// the line.
+    pub fn editor_set_raise(&mut self, raise: i32) {
+        let raise = match raise {
+            1 => TextRaise::Raised,
+            2 => TextRaise::Lowered,
+            _ => TextRaise::Normal,
+        };
+        self.change_text(
+            |text_box| {
+                text_box.style.raise = raise;
+                text_box.clear_spans(|span| span.raise = None);
+            },
+            |span, _| span.raise = Some(raise),
         );
     }
 

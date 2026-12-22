@@ -122,6 +122,7 @@ fn styled_slide(size: SlideSize) -> Slide {
             italic: true,
             underline: true,
             strikethrough: true,
+            raise: model::TextRaise::Raised,
             color: Color::rgb(0x8B, 0x5C, 0xF6),
             alignment: TextAlignment::Justify,
             all_caps: true,

@@ -242,6 +242,7 @@ impl TextBox {
             style.italic = span.italic.unwrap_or(style.italic);
             style.underline = span.underline.unwrap_or(style.underline);
             style.strikethrough = span.strikethrough.unwrap_or(style.strikethrough);
+            style.raise = span.raise.unwrap_or(style.raise);
             style.color = span.color.unwrap_or(style.color);
         }
         style

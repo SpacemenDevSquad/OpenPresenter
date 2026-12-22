@@ -192,6 +192,7 @@ pub(super) fn connect(ui: &AppWindow) {
     editor.on_set_italic(|on| with_controller(|c| c.editor_set_italic(on)));
     editor.on_set_underline(|on| with_controller(|c| c.editor_set_underline(on)));
     editor.on_set_strikethrough(|on| with_controller(|c| c.editor_set_strikethrough(on)));
+    editor.on_set_raise(|raise| with_controller(|c| c.editor_set_raise(raise)));
     editor.on_set_alignment(|alignment| with_controller(|c| c.editor_set_alignment(alignment)));
     editor.on_caret_changed(|cursor, anchor| {
         with_controller(|c| c.editor_caret_changed(cursor, anchor))

@@ -143,6 +143,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Edit and Overlays with nothing open, window made narrow: "Nothing to edit yet" wraps and stays between the sidebars | | | |
 | Add text box, rectangle, circle, triangle, star, heart, line | | | |
 | Type on the slide; style selected characters (font, size, bold, italic, underline, color) | | | |
+| Select characters and click x², then x₂: they get small and sit above, then below the line; click again to put them back | | | |
 | Double-click a text box: typing starts with that word selected; a third click selects the line | | | |
 | While typing: click, double-click, triple-click and drag each work the first time | | | |
 | A slightly shaky double-click doesn't move the text box | | | |

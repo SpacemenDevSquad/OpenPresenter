@@ -73,7 +73,7 @@ pub use stored_media::{
 };
 pub use text::effects::{LetterOutline, TextShadow};
 pub use text::families::font_families_used;
-pub use text::style::{TextAlignment, TextSpan, TextStyle, VerticalAlignment};
+pub use text::style::{TextAlignment, TextRaise, TextSpan, TextStyle, VerticalAlignment};
 pub use text::text_box::{Clock, TextBox, TextSource};
 pub use timers::{Timer, TimerCount};
 pub use transitions::{Direction, Transition, TransitionKind};

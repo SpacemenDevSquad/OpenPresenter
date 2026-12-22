@@ -6,7 +6,7 @@ use crate::text::drawing::draw_buffer;
 use cosmic_text::{
     Align, Attrs, Buffer, Color, Family, Metrics, Shaping, Style, UnderlineStyle, Weight, Wrap,
 };
-use model::{TextAlignment, TextBox, TextSpan, TextStyle, VerticalAlignment};
+use model::{TextAlignment, TextBox, TextRaise, TextSpan, TextStyle, VerticalAlignment};
 
 /// Line height as a multiple of the font size.
 pub(crate) const LINE_HEIGHT_SCALE: f32 = 1.2;
@@ -104,7 +104,12 @@ impl SlideRenderer {
             // lines, and lyrics are lines typed with Enter.
             TextAlignment::Justify => Align::Left,
         };
-        let base = text_attrs(&text_box.style, family);
+        let base = raised(
+            text_attrs(&text_box.style, family),
+            text_box.style.raise,
+            font_size,
+            &text_box.style,
+        );
         if text_box.spans.is_empty() {
             buffer.set_text(
                 &text_box.shown_text(),
@@ -156,6 +161,29 @@ impl SlideRenderer {
     }
 }
 
+/// How much smaller raised and lowered text is.
+pub(crate) const RAISED_SIZE: f32 = 0.6;
+
+/// Tells drawing which glyphs to move up or down (`Attrs::metadata`).
+pub(crate) const RAISED_MARK: usize = 1;
+pub(crate) const LOWERED_MARK: usize = 2;
+
+/// `attrs` made small and marked to be moved up or down when drawn, if
+/// `raise` says so. `size` is the text's size before shrinking.
+fn raised<'a>(attrs: Attrs<'a>, raise: TextRaise, size: f32, style: &TextStyle) -> Attrs<'a> {
+    let mark = match raise {
+        TextRaise::Normal => return attrs,
+        TextRaise::Raised => RAISED_MARK,
+        TextRaise::Lowered => LOWERED_MARK,
+    };
+    attrs
+        .metrics(Metrics::relative(
+            (size * RAISED_SIZE).max(1.0),
+            line_height(style),
+        ))
+        .metadata(mark)
+}
+
 /// Text attributes for a style, using `family` (already resolved).
 fn text_attrs<'a>(style: &TextStyle, family: &'a str) -> Attrs<'a> {
     let color = style.color;
@@ -192,13 +220,11 @@ fn span_attrs<'a>(style: &TextStyle, span: &TextSpan, family: &'a str, ratio: f3
         ..style.clone()
     };
     let mut attrs = text_attrs(&merged, family);
-    if let Some(size) = span.font_size {
-        attrs = attrs.metrics(Metrics::relative(
-            (size as f32 * ratio).max(1.0),
-            line_height(style),
-        ));
+    let size = span.font_size.unwrap_or(style.font_size) as f32 * ratio;
+    if span.font_size.is_some() {
+        attrs = attrs.metrics(Metrics::relative(size.max(1.0), line_height(style)));
     }
-    attrs
+    raised(attrs, span.raise.unwrap_or(style.raise), size, style)
 }
 
 /// Width of the widest laid-out line.

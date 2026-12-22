@@ -119,6 +119,9 @@ fn tidy_spans(parts: Vec<TextSpan>, style: &TextStyle) -> Vec<TextSpan> {
         if part.strikethrough == Some(style.strikethrough) {
             part.strikethrough = None;
         }
+        if part.raise == Some(style.raise) {
+            part.raise = None;
+        }
         if part.color == Some(style.color) {
             part.color = None;
         }

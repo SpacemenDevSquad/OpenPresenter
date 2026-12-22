@@ -27,7 +27,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Hotplug: detect displays connecting/disconnecting and restore assignments |
 | ✅ | Remember display assignments between launches |
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0003) |
-| ✅ | Text styling per text box: font, size or Autosize (fill the box, with optional Min and Max sizes, ADR-0005), color with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0005) |
+| ✅ | Text styling per text box: font, size or Autosize (fill the box, with optional Min and Max sizes, ADR-0005), color with opacity, weight, italic, underline, strikethrough, raised or lowered small text, all caps, alignment including justify; a background and outline (ADR-0005) |
 | ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans |
 | ✅ | An aspect ratio (16:9, 16:10, 4:3, or custom ones added in Settings → Deck by ratio, resolution or display) and transition per deck; other screen shapes get black bars (ADR-0005) |
 | ✅ | Settings → Deck: the aspect ratio and transition new decks start with |
@@ -141,10 +141,11 @@ The core of the app: content on screens, smoothly.
 | ✅ | Import a whole ProPresenter library folder in one go |
 | ✅ | Drop ProPresenter songs, folders and playlists (and `.opp`, `.txt`) on the window to import them |
 | ✅ | Styled parts of a text box (mixed sizes, fonts, colors) and vertical alignment (ADR-0005) |
+| ⬜ | Read ProPresenter's raised and lowered text (superscript, subscript) on import |
 | ✅ | Disable slides: never live, skipped by Next/Previous, dimmed; kept from ProPresenter (ADR-0005) |
 | ✅ | Export and import single decks (`.opd`): library right-click → Export…, File → Import to Library, drag & drop (ADR-0004) |
 | ✅ | Text shadows (color or gradient, blur, distance, angle), outlines around letters and line spacing, per text box (ADR-0005); ProPresenter imports bring them in (ADR-0007) |
-| ✅ | Type on the styled text and style selected characters: font, size, weight, italic, underline, strikethrough, color; ⌘B/⌘I/⌘U (ADR-0006) |
+| ✅ | Type on the styled text and style selected characters: font, size, weight, italic, underline, strikethrough, raised or lowered, color; ⌘B/⌘I/⌘U (ADR-0006) |
 | ✅ | Import ProPresenter playlists (`.proplaylist`; headers become dividers) |
 | ✅ | Import song lyrics text, such as SongSelect lyric downloads: title, labeled sections split into slides (lines per slide from the import theme, ADR-0010), CCLI details, optional Title slide (ADR-0007) |
 | ⬜ | Import from OpenLP |

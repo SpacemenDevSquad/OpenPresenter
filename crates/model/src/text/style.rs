@@ -33,6 +33,19 @@ pub enum VerticalAlignment {
     Bottom,
 }
 
+/// Text raised above the line or lowered below it, small, like the "2" in
+/// x² or H₂O; or neither.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum TextRaise {
+    /// On the line, at full size.
+    #[default]
+    Normal,
+    /// Small and above the line (superscript), such as verse numbers.
+    Raised,
+    /// Small and below the line (subscript).
+    Lowered,
+}
+
 /// How a text box's text looks. It applies to the whole box, except where
 /// one of the box's [`TextSpan`]s says otherwise.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -60,6 +73,8 @@ pub struct TextStyle {
     pub underline: bool,
     /// Struck through.
     pub strikethrough: bool,
+    /// Raised or lowered, small.
+    pub raise: TextRaise,
     /// Text color.
     pub color: Color,
     /// Line alignment across the box.
@@ -107,6 +122,8 @@ pub struct TextSpan {
     pub underline: Option<bool>,
     /// Struck through.
     pub strikethrough: Option<bool>,
+    /// Raised or lowered, small.
+    pub raise: Option<TextRaise>,
     /// Text color (its opacity is ignored: the box's color sets the
     /// opacity of all its text).
     pub color: Option<Color>,
@@ -121,6 +138,7 @@ impl TextSpan {
             && self.italic.is_none()
             && self.underline.is_none()
             && self.strikethrough.is_none()
+            && self.raise.is_none()
             && self.color.is_none()
     }
 }
@@ -139,6 +157,7 @@ impl TextStyle {
             italic: false,
             underline: false,
             strikethrough: false,
+            raise: TextRaise::Normal,
             color: Color::WHITE,
             alignment: TextAlignment::Center,
             all_caps: false,

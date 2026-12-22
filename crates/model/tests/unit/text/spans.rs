@@ -147,3 +147,22 @@ fn the_styles_in_a_range_tell_where_settings_differ() {
     assert_eq!(sizes(7..9), [30]);
     assert_eq!(sizes(8..8), [30], "an empty range: the style there");
 }
+
+#[test]
+fn raised_text_is_a_span_and_goes_when_put_back_on_the_line() {
+    // "16 For God": the verse number raised.
+    let mut text_box = crate::TextBox::filling(crate::SlideSize::WIDESCREEN, "16 For God");
+    text_box.style_range(0..2, |span, _| span.raise = Some(crate::TextRaise::Raised));
+    assert_eq!(text_box.style_at(0).raise, crate::TextRaise::Raised);
+    assert_eq!(text_box.style_at(5).raise, crate::TextRaise::Normal);
+    let raised: Vec<_> = text_box
+        .styles_in(0..10)
+        .iter()
+        .map(|style| style.raise)
+        .collect();
+    assert!(
+        raised.contains(&crate::TextRaise::Raised) && raised.contains(&crate::TextRaise::Normal)
+    );
+    text_box.style_range(0..2, |span, _| span.raise = Some(crate::TextRaise::Normal));
+    assert!(text_box.spans.is_empty(), "nothing left to change");
+}
