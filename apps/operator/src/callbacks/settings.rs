@@ -58,8 +58,6 @@ pub(super) fn connect(ui: &AppWindow) {
     let translation_dialog = ui.global::<ui::TranslationDialog>();
     translation_dialog.on_searched(|text| with_controller(|c| c.search_translations(&text)));
     translation_dialog.on_chosen(|row| with_controller(|c| c.choose_translation(row)));
-    translation_dialog
-        .on_source_chosen(|source| with_controller(|c| c.choose_translation_source(source)));
     translation_dialog.on_cancel(|| with_controller(|c| c.close_translation_dialog()));
 
     let video_settings = ui.global::<ui::VideoSettings>();

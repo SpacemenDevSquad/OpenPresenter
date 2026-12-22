@@ -1,8 +1,5 @@
 use crate::error::ScriptureError;
-use crate::youversion::{
-    YouVersionBible, added_from_text, added_to_text, fetch_youversion_bibles,
-    parse_youversion_page, sort_bibles,
-};
+use crate::youversion::{fetch_youversion_bibles, parse_youversion_page, sort_bibles};
 
 #[test]
 fn a_page_lists_its_translations_and_the_next_page() {
@@ -35,20 +32,6 @@ fn no_key_is_refused_without_going_online() {
         fetch_youversion_bibles("  "),
         Err(ScriptureError::BadKey)
     ));
-}
-
-#[test]
-fn added_translations_are_kept_as_text() {
-    let bible = YouVersionBible {
-        id: 3034,
-        title: "Berean Standard Bible".into(),
-        localized_title: String::new(),
-        abbreviation: "BSB".into(),
-        language_tag: "en".into(),
-    };
-    let text = added_to_text(std::slice::from_ref(&bible));
-    assert_eq!(added_from_text(&text).expect("reads"), [bible]);
-    assert!(added_from_text("not json").is_err());
 }
 
 /// Lists with a real key, only when `OPENPRESENTER_YOUVERSION_KEY` is set.

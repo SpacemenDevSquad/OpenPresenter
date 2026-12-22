@@ -1,11 +1,9 @@
 // Settings → Media → Download Translation…: the Bible translations
-// bible.helloao.org and YouVersion offer, searched by name, language or
-// abbreviation (ADR-0022). Choosing one closes it, and downloads it in
-// the background (Free Bible API) or adds it (YouVersion, internet only).
+// bible.helloao.org offers, searched by name, language or abbreviation
+// (ADR-0022). Choosing one closes it and downloads it in the background.
 
 import { ListView } from "std-widgets.slint";
 import { ThemeButton } from "../controls/buttons.slint";
-import { Segments } from "../controls/choices.slint";
 import { TextField } from "../controls/text_field.slint";
 import { Dialog, DialogTitle } from "../dialogs/dialog.slint";
 import { Theme } from "../theme/theme.slint";
@@ -15,21 +13,15 @@ export struct TranslationRow {
     name: string,
     // Its language and abbreviation.
     detail: string,
-    // Downloaded already or waiting to be (Free Bible API), or added
-    // (YouVersion).
+    // Downloaded already, or waiting to be.
     downloaded: bool,
 }
 
 export global TranslationDialog {
     in property <bool> open;
-    // Where the list comes from: 0 for the Free Bible API, 1 for
-    // YouVersion.
-    in property <int> source;
-    callback source-chosen(int);
     // The list is still being fetched.
     in property <bool> loading;
-    // Said in the middle instead of the list: why it couldn't be fetched,
-    // or that there is no YouVersion key.
+    // Why the list couldn't be fetched, if it couldn't.
     in property <string> error;
     // What matches the search.
     in property <[TranslationRow]> rows;
@@ -66,8 +58,7 @@ component Row inherits Rectangle {
         }
         Text {
             horizontal-stretch: 0;
-            text: !root.translation.downloaded ? root.translation.detail
-                : TranslationDialog.source == 0 ? "Downloaded" : "Added";
+            text: root.translation.downloaded ? "Downloaded" : root.translation.detail;
             color: Theme.muted-text;
             horizontal-alignment: right;
             vertical-alignment: center;
@@ -84,16 +75,6 @@ export component TranslationDialogView inherits Dialog {
     // Ten rows show, fewer when the window is too low for them.
     property <length> list-height: Math.max(76px, Math.min(380px, root.height - 220px));
     DialogTitle { text: "Download Translation"; }
-    Segments {
-        choices: ["Free Bible API", "YouVersion"];
-        current: TranslationDialog.source;
-        chosen(index) => { TranslationDialog.source-chosen(index); }
-    }
-    Text {
-        text: TranslationDialog.source == 0 ? "Downloaded from the Free Bible API, to use offline."
-            : "Internet only: nothing is downloaded.";
-        color: Theme.muted-text;
-    }
     search := TextField {
         placeholder-text: "Search";
         text <=> TranslationDialog.search-text;

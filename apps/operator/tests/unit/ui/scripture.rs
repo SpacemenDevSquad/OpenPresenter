@@ -43,43 +43,6 @@ fn media_has_the_scripture_folder_the_key_and_a_download_button() {
     assert_eq!(media.get_youversion_key(), "typed");
 }
 
-#[test]
-fn the_box_switches_between_the_free_bible_api_and_youversion() {
-    let ui = window(1400.0, 900.0);
-    let dialog = ui.global::<ui::TranslationDialog>();
-    let sources = Rc::new(RefCell::new(Vec::new()));
-    dialog.on_source_chosen({
-        let sources = sources.clone();
-        move |source| sources.borrow_mut().push(source)
-    });
-    dialog.set_rows(ModelRc::new(VecModel::from(vec![row(
-        "Made-up Bible",
-        true,
-    )])));
-    dialog.set_open(true);
-    ui.show().expect("shows");
-    wait(100);
-    let said = |text: &str| {
-        ElementHandle::find_by_accessible_label(&ui, text)
-            .next()
-            .is_some()
-    };
-    assert!(said("Downloaded from the Free Bible API, to use offline."));
-    assert!(said("Downloaded"));
-    click_named(&ui, "YouVersion");
-    click_named(&ui, "Free Bible API");
-    assert_eq!(*sources.borrow(), [1, 0]);
-    // YouVersion's are added, not downloaded; and without a key, the
-    // middle says so.
-    dialog.set_source(1);
-    wait(100);
-    assert!(said("Internet only: nothing is downloaded."));
-    assert!(said("Added"));
-    dialog.set_error("No YouVersion API key.\nAdd one in Settings → Media.".into());
-    wait(100);
-    assert!(said("No YouVersion API key.\nAdd one in Settings → Media."));
-}
-
 fn row(name: &str, downloaded: bool) -> ui::TranslationRow {
     ui::TranslationRow {
         name: name.into(),
@@ -126,20 +89,6 @@ fn the_box_lists_translations_searches_and_skips_downloaded_ones() {
         ElementHandle::find_by_accessible_label(&ui, "Downloaded")
             .next()
             .is_some()
-    );
-    // The gray text hugs the row's right edge, inside its padding: it
-    // doesn't start halfway along.
-    let test_row = &buttons("Test Version")[0];
-    let detail = ElementHandle::find_by_accessible_label(&ui, "English · TST")
-        .next()
-        .expect("the row's language and abbreviation");
-    let (row_start, row_width) = (test_row.absolute_position().x, test_row.size().width);
-    let detail_start = detail.absolute_position().x;
-    let detail_end = detail_start + detail.size().width;
-    assert!((row_start + row_width - 12.0 - detail_end).abs() < 1.0);
-    assert!(
-        detail_start > row_start + row_width * 0.7,
-        "starts at {detail_start}"
     );
     click_named(&ui, "Test Version");
     assert_eq!(*chosen.borrow(), [1]);

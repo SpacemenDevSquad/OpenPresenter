@@ -1,6 +1,5 @@
 //! The translations a YouVersion Platform key can use (ADR-0022). They are
-//! internet only: YouVersion's terms forbid keeping whole Bibles, so only
-//! which ones the user added is kept, never their text.
+//! internet only: YouVersion's terms forbid keeping whole Bibles.
 
 use crate::error::ScriptureError;
 use crate::source::{MAX_CATALOG_BYTES, agent};
@@ -98,18 +97,6 @@ pub fn parse_youversion_page(
         serde_json::from_slice(json).map_err(|error| ScriptureError::Damaged(error.to_string()))?;
     let next = page.next_page_token.filter(|token| !token.is_empty());
     Ok((page.data, next))
-}
-
-/// The YouVersion translations a user added, as text for the library's
-/// settings.
-pub fn added_to_text(bibles: &[YouVersionBible]) -> String {
-    // Plain strings and numbers can't fail to become JSON.
-    serde_json::to_string(bibles).unwrap_or_default()
-}
-
-/// Reads what [`added_to_text`] wrote.
-pub fn added_from_text(text: &str) -> Result<Vec<YouVersionBible>, ScriptureError> {
-    serde_json::from_str(text).map_err(|error| ScriptureError::Damaged(error.to_string()))
 }
 
 /// By language, then name.

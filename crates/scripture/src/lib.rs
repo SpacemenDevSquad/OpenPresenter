@@ -31,6 +31,5 @@ pub use convert::convert;
 pub use download::download_translation;
 pub use error::ScriptureError;
 pub use youversion::{
-    YouVersionBible, added_from_text, added_to_text, fetch_youversion_bibles,
-    parse_youversion_page, sort_bibles,
+    YouVersionBible, fetch_youversion_bibles, parse_youversion_page, sort_bibles,
 };

@@ -286,10 +286,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | No internet: the pop-up says the list couldn't be fetched | | | |
 | Scripture's size grows; Open Scripture Folder shows a .bin file per translation; Purge asks, then empties it | | | |
 | Get a Key… opens YouVersion's apps page in the browser | | | |
-| The YouVersion API key is hidden while typed and is still there after a restart | | | |
-| YouVersion tab with no key, then a wrong key: the middle says so | | | |
-| YouVersion tab with a real key: translations list; choosing one closes the pop-up; reopened, it says "Added" | | | |
-| The line under the buttons says Free Bible API translations are downloaded and YouVersion's are internet only | | | |
+| The YouVersion API key shows as typed and is still there after a restart | | | |
+| "Free Bible API" sits left of Download Translation…, with room above it | | | |
 
 ## Reference hardware
 

@@ -1,25 +1,23 @@
 //! Settings → Media → Download Translation…: the pop-up listing what
-//! bible.helloao.org and YouVersion offer (ADR-0022). Each list is fetched
-//! off the window thread the first time it is shown, and kept for the
-//! session.
+//! bible.helloao.org offers (ADR-0022). The list is fetched off the window
+//! thread the first time it opens, and kept for the session.
 
 use crate::controller::Controller;
-use crate::controller::media::scripture::Source;
 use crate::ui;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-/// What the pop-up shows for one source.
-pub(crate) struct Shown {
+/// What the pop-up shows.
+struct Shown {
     pub(crate) loading: bool,
     /// Said in the middle instead of a list.
     pub(crate) message: String,
-    /// The places in the source's list that match the search.
+    /// The places in the list that match the search.
     pub(crate) places: Vec<usize>,
     pub(crate) rows: Vec<ui::TranslationRow>,
 }
 
 impl Controller {
-    /// Opens the pop-up on the source it last showed.
+    /// Opens the pop-up, fetching the list if it hasn't been yet.
     pub fn open_translation_dialog(&mut self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
@@ -29,26 +27,7 @@ impl Controller {
         dialog.set_open(true);
         // A list that failed is tried again.
         self.scripture.catalog_error = None;
-        self.scripture.youversion_error = None;
-        self.show_source();
-    }
-
-    /// One of the buttons at the top was clicked: 0 for the Free Bible
-    /// API, 1 for YouVersion.
-    pub fn choose_translation_source(&mut self, source: i32) {
-        self.scripture.source = match source {
-            1 => Source::YouVersion,
-            _ => Source::FreeBible,
-        };
-        self.show_source();
-    }
-
-    /// Shows the source chosen, fetching its list if it hasn't been yet.
-    fn show_source(&mut self) {
-        match self.scripture.source {
-            Source::FreeBible => self.fetch_catalog_if_needed(),
-            Source::YouVersion => self.fetch_youversion_if_needed(),
-        }
+        self.fetch_catalog_if_needed();
         self.refresh_translations();
     }
 
@@ -91,23 +70,16 @@ impl Controller {
         self.refresh_translations();
     }
 
-    /// Shows the chosen source's state: loading, a message, or the
-    /// translations matching the search.
+    /// Shows the pop-up's state: loading, a message, or the translations
+    /// matching the search.
     pub(crate) fn refresh_translations(&mut self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
         let dialog = ui.global::<ui::TranslationDialog>();
         let search = dialog.get_search_text();
-        let shown = match self.scripture.source {
-            Source::FreeBible => self.free_bible_shown(&search),
-            Source::YouVersion => self.youversion_shown(&search),
-        };
+        let shown = self.free_bible_shown(&search);
         self.scripture.shown = shown.places;
-        dialog.set_source(match self.scripture.source {
-            Source::FreeBible => 0,
-            Source::YouVersion => 1,
-        });
         dialog.set_loading(shown.loading);
         dialog.set_error(shown.message.into());
         dialog.set_rows(ModelRc::new(VecModel::from(shown.rows)));
@@ -155,29 +127,15 @@ impl Controller {
         }
     }
 
-    /// A translation was chosen: the pop-up closes, and it downloads (Free
-    /// Bible API) or is added (YouVersion).
+    /// A translation was chosen: the pop-up closes and it downloads.
     pub fn choose_translation(&mut self, row: i32) {
         let place = usize::try_from(row)
             .ok()
             .and_then(|row| self.scripture.shown.get(row).copied());
         self.close_translation_dialog();
-        let Some(place) = place else {
-            return;
-        };
-        match self.scripture.source {
-            Source::FreeBible => {
-                let listing = self
-                    .scripture
-                    .catalog
-                    .as_ref()
-                    .and_then(|catalog| catalog.get(place))
-                    .cloned();
-                if let Some(listing) = listing {
-                    self.queue_translation(listing);
-                }
-            }
-            Source::YouVersion => self.add_youversion(place),
+        let listing = place.and_then(|place| self.scripture.catalog.as_ref()?.get(place).cloned());
+        if let Some(listing) = listing {
+            self.queue_translation(listing);
         }
     }
 

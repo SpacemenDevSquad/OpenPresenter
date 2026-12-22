@@ -148,7 +148,6 @@ export component MediaOptions inherits VerticalLayout {
             width: 170px;
             text <=> MediaSettings.youversion-key;
             placeholder-text: "None";
-            input-type: password;
             accepted(text) => { MediaSettings.set-youversion-key(text); }
             changed has-focus => {
                 if !self.has-focus {
@@ -161,12 +160,17 @@ export component MediaOptions inherits VerticalLayout {
             clicked => { MediaSettings.get-youversion-key(); }
         }
     }
+    // Apart from the key: these download, and YouVersion is internet only.
+    Rectangle { height: 8px; }
     HorizontalLayout {
         spacing: 10px;
         alignment: start;
-        // The name and size columns above, so it lines up with the Open
-        // buttons.
-        Rectangle { width: 158px; }
+        Text {
+            width: 158px;
+            text: "Free Bible API";
+            color: Theme.text;
+            vertical-alignment: center;
+        }
         FolderButton {
             text: "Download Translation…";
             clicked => { MediaSettings.download-translation(); }
