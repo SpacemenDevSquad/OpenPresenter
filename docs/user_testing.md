@@ -176,6 +176,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Drop-downs (Settings, Library, Edit) open, choose with a click or the arrow keys, and close | | | |
 | Reflow: Insert and Delete Slide Break, and the text size slider (kept at the next start) | | | |
 | Aspect ratio and transition per deck; black bars on other screen shapes | | | |
+| Settings → Deck → Custom aspect ratios: add 16:8 and 1920x1200, and a display or output from the menu; nonsense or 5:1 says so, and a shape already there says which; they list in a box like the timers' and show in Edit → Deck's, the Overlays' and Settings' Aspect ratio menus; a deck on one fills a display of that shape; deleting one leaves its decks' size alone (the menu shows blank) | | | |
 | Edit → Deck: Time shows for all but None, Direction only for Card, Wipe, Block and Push | | | |
 | Confetti: the old slide breaks into pieces that tumble and fall away, the new one behind; smooth at 60 fps | | | |
 | Edit → Deck → Deck Options: typing a Name renames the deck (in the playlist, or the library deck); empty keeps the old name | | | |

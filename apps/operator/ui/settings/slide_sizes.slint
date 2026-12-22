@@ -1,0 +1,123 @@
+// The slide sizes the Aspect ratio menus offer (ADR-0005), and Settings →
+// Deck's list of the user's own.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { DropDown } from "../controls/drop_down.slint";
+import { TextField } from "../controls/text_field.slint";
+import { TimerButton } from "../show/timers.slint";
+import { Theme } from "../theme/theme.slint";
+
+// One of the user's slide sizes: its name and its size in slide pixels.
+export struct CustomSize {
+    name: string,
+    details: string,
+}
+
+export global SlideSizes {
+    // What every Aspect ratio menu lists: the presets, then the user's.
+    in property <[string]> names: ["16:9", "16:10", "4:3"];
+    in property <[CustomSize]> custom;
+    // The added displays and outputs, for From display.
+    in property <[string]> displays;
+    // A typed ratio ("16:8") or resolution ("1920x1080").
+    callback add-typed(string);
+    // A display's shape, by its place in `displays`.
+    callback add-display(int);
+    // A size's place in `custom`.
+    callback delete(int);
+}
+
+// Settings → Deck: adding sizes by ratio, resolution or display, and the
+// list of them in a box like Settings → Timers'.
+export component CustomSizeOptions inherits VerticalLayout {
+    spacing: 10px;
+    Text {
+        text: "Custom aspect ratios";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    HorizontalLayout {
+        width: 400px;
+        spacing: 10px;
+        typed := TextField {
+            placeholder-text: "16:9 or 1920x1080";
+            accepted(text) => {
+                SlideSizes.add-typed(text);
+                self.text = "";
+            }
+        }
+        ThemeButton {
+            text: "Add";
+            enabled: typed.text != "";
+            clicked => {
+                SlideSizes.add-typed(typed.text);
+                typed.text = "";
+            }
+        }
+    }
+    HorizontalLayout {
+        width: 400px;
+        spacing: 10px;
+        display := DropDown {
+            model: SlideSizes.displays;
+            current-index: -1;
+            enabled: SlideSizes.displays.length > 0;
+        }
+        ThemeButton {
+            text: "Add from display";
+            enabled: display.current-index >= 0;
+            clicked => { SlideSizes.add-display(display.current-index); }
+        }
+    }
+    Rectangle {
+        width: 400px;
+        height: 200px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        if SlideSizes.custom.length == 0: Text {
+            width: parent.width;
+            height: parent.height;
+            text: "No custom aspect ratios";
+            color: Theme.muted-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if SlideSizes.custom.length > 0: Flickable {
+            content-height: SlideSizes.custom.length * 40px + 8px;
+            for size[index] in SlideSizes.custom: HorizontalLayout {
+                y: 4px + index * 40px;
+                height: 40px;
+                width: parent.width;
+                padding-left: 12px;
+                padding-right: 6px;
+                spacing: 4px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: size.name;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                // The bin's symbol sits 6px inside it.
+                HorizontalLayout {
+                    padding-right: 6px;
+                    Text {
+                        text: size.details;
+                        color: Theme.muted-text;
+                        vertical-alignment: center;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    TimerButton {
+                        label: "Delete";
+                        commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                        clicked => { SlideSizes.delete(index); }
+                    }
+                }
+            }
+        }
+    }
+}

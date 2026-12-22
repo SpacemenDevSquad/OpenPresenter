@@ -120,7 +120,7 @@ impl Controller {
     }
 
     /// Shows which design is selected, its name and aspect ratio.
-    fn show_current_design(&self) {
+    pub(crate) fn show_current_design(&self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
@@ -136,9 +136,9 @@ impl Controller {
                 .unwrap_or_default()
                 .into(),
         );
-        editor.set_design_size_index(design.map_or(0, |design| {
-            crate::controller::settings::deck_defaults::preset_index(design.slide_size)
-        }));
+        editor.set_design_size_index(
+            design.map_or(0, |design| self.slide_size_index(design.slide_size)),
+        );
         editor.set_design_hide_slide(design.is_some_and(|design| design.hide_slide));
         // A new list each time, so every box shows what is saved.
         let kinds = design.map(|design| design.hidden_kinds).unwrap_or_default();

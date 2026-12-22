@@ -280,6 +280,7 @@ The Settings tab. Audio, video, library and macro settings are with their featur
 | [`src/controller/settings/backups/restoring.rs`](src/controller/settings/backups/restoring.rs) | Restores a backup. |
 | [`src/controller/settings/commands.rs`](src/controller/settings/commands.rs) | The key of each command, in Settings → Hotkeys. |
 | [`src/controller/settings/deck_defaults.rs`](src/controller/settings/deck_defaults.rs) | The size, transition and other choices that new presentations start with. |
+| [`src/controller/settings/slide_sizes.rs`](src/controller/settings/slide_sizes.rs) | The slide sizes every Aspect ratio menu offers: the presets and the user's own. |
 | [`src/controller/settings/logging.rs`](src/controller/settings/logging.rs) | The logs folder, detailed logs, and the notice after a crash. |
 | [`src/controller/settings/quick_menu.rs`](src/controller/settings/quick_menu.rs) | Whether macros, props and timers show as a grid or a list. |
 | [`src/controller/settings/saving.rs`](src/controller/settings/saving.rs) | Autosaving. |
@@ -547,6 +548,7 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/fonts.slint`](ui/settings/fonts.slint) | Settings → Fonts: the folder of fonts that came inside files. |
 | [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos, and the video folder. |
 | [`ui/settings/deck.slint`](ui/settings/deck.slint) | What new presentations start with. |
+| [`ui/settings/slide_sizes.slint`](ui/settings/slide_sizes.slint) | The Aspect ratio menus' sizes, and adding and deleting custom ones. |
 | [`ui/settings/library.slint`](ui/settings/library.slint) | Categories, and moving a library. |
 | [`ui/settings/backups.slint`](ui/settings/backups.slint) | Backups of the library, in the same section. |
 | [`ui/settings/saving.slint`](ui/settings/saving.slint) | Autosaving. |

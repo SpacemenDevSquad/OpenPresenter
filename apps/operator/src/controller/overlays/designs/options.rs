@@ -3,13 +3,12 @@
 use crate::controller::Controller;
 use crate::controller::settings::transitions::{TransitionChange, overridden};
 use database::DesignKind;
-use model::SlideSize;
 
 impl Controller {
     /// The Aspect ratio box: resizes the design (its elements are scaled
     /// to the new shape, as for a deck).
     pub fn set_design_size(&mut self, preset: usize) {
-        let Some((_, size)) = SlideSize::PRESETS.get(preset).copied() else {
+        let Some(size) = self.listed_slide_size(preset) else {
             return;
         };
         self.editor_end_typing();

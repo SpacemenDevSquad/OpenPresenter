@@ -165,8 +165,10 @@ impl Controller {
             .set_displays_showing(showing as i32);
         ui.global::<ui::Displays>()
             .set_available(ModelRc::new(VecModel::from(available)));
-        // The display blocks offer the added displays (ADR-0014).
+        // The display blocks offer the added displays (ADR-0014), and
+        // Settings → Deck's From display their shapes.
         self.show_macro_displays();
+        self.show_slide_sizes();
 
         // A display on trial opens the confirmation dialog; when the trial
         // ends (kept, reverted or timed out), the dialog closes.

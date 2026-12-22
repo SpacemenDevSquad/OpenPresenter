@@ -27,6 +27,7 @@ mod settings;
 mod settings_categories;
 mod settings_timers;
 mod show;
+mod slide_sizes;
 mod support;
 mod timers;
 mod transitions;

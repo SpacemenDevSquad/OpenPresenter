@@ -29,7 +29,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0003) |
 | ✅ | Text styling per text box: font, size or Autosize (fill the box, with optional Min and Max sizes, ADR-0005), color with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0005) |
 | ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans |
-| ✅ | An aspect ratio (16:9, 16:10, 4:3) and transition per deck; other screen shapes get black bars (ADR-0005) |
+| ✅ | An aspect ratio (16:9, 16:10, 4:3, or custom ones added in Settings → Deck by ratio, resolution or display) and transition per deck; other screen shapes get black bars (ADR-0005) |
 | ✅ | Settings → Deck: the aspect ratio and transition new decks start with |
 | ✅ | Fonts travel inside `.opp`, `.opd`, `.oplib` and `.opb` files, so a presentation looks the same on another computer; a computer without them keeps them in a Fonts folder (Settings → Fonts: open, purge unused) (ADR-0002) |
 | ✅ | More transitions: Card, Wipe, Block and Push, each Left, Right, Up or Down, and Confetti; a slide can override its deck's transition (ADR-0005) |

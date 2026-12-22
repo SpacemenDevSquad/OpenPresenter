@@ -99,10 +99,10 @@ impl Controller {
         }
     }
 
-    /// Settings → Deck: a default slide size was chosen
-    /// ([`SlideSize::PRESETS`] index).
+    /// Settings → Deck: a default slide size was chosen (its place in the
+    /// Aspect ratio menu).
     pub fn set_default_deck_size(&mut self, preset: usize) {
-        if let Some((_, size)) = SlideSize::PRESETS.get(preset) {
+        if let Some(size) = self.listed_slide_size(preset) {
             self.save_setting(SIZE_SETTING, &format!("{}x{}", size.width, size.height));
         }
         self.show_deck_defaults();
@@ -169,7 +169,7 @@ impl Controller {
         };
         let defaults = self.deck_defaults();
         let deck_settings = ui.global::<ui::DeckSettings>();
-        deck_settings.set_size_index(preset_index(defaults.slide_size));
+        deck_settings.set_size_index(self.slide_size_index(defaults.slide_size));
         let shown = ShownTransition::of(&defaults.transition);
         deck_settings.set_transition(shown.kind);
         deck_settings.set_time(shown.time.into());
@@ -262,14 +262,6 @@ fn parse_size(text: &str) -> Option<SlideSize> {
         height: height.trim().parse().ok()?,
     };
     (size.width > 0 && size.height > 0).then_some(size)
-}
-
-/// Where `size` is in [`SlideSize::PRESETS`], or -1.
-pub(crate) fn preset_index(size: SlideSize) -> i32 {
-    SlideSize::PRESETS
-        .iter()
-        .position(|(_, preset)| *preset == size)
-        .map_or(-1, |index| index as i32)
 }
 
 /// A time typed in seconds ("1.5", "1,5", "1.5 s") as whole

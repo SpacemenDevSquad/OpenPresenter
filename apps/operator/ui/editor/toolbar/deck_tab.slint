@@ -1,5 +1,6 @@
 // The toolbar's Deck tab: settings for the whole deck.
 
+import { SlideSizes } from "../../settings/slide_sizes.slint";
 import { DropDown } from "../../controls/drop_down.slint";
 import { NumberField } from "../../controls/fields.slint";
 import { TextField } from "../../controls/text_field.slint";
@@ -66,7 +67,7 @@ export component DeckTab inherits VerticalLayout {
         FieldRow {
             label: "Aspect ratio";
             DropDown {
-                model: ["16:9", "16:10", "4:3"];
+                model: SlideSizes.names;
                 current-index <=> Editor.slide-size-index;
                 enabled: Editor.current-slide >= 0;
                 selected => { Editor.set-slide-size(self.current-index); }

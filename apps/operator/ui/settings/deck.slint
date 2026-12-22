@@ -1,3 +1,4 @@
+import { CustomSizeOptions, SlideSizes } from "slide_sizes.slint";
 import { CheckBox } from "../controls/check_box.slint";
 import { DropDown } from "../controls/drop_down.slint";
 import { NumberField } from "../controls/fields.slint";
@@ -5,7 +6,7 @@ import { Theme } from "../theme/theme.slint";
 
 // Settings → Deck: what new decks start with.
 export global DeckSettings {
-    // 0 16:9, 1 16:10, 2 4:3.
+    // Its place in `SlideSizes.names`.
     in-out property <int> size-index: 0;
     // The transition (ADR-0005): the kind (0 None, 1 Fade, 2 Card,
     // 3 Wipe, 4 Block, 5 Push), the time in seconds as text, and the
@@ -62,11 +63,13 @@ export component DeckOptions inherits VerticalLayout {
         }
         DropDown {
             width: 160px;
-            model: ["16:9", "16:10", "4:3"];
+            model: SlideSizes.names;
             current-index <=> DeckSettings.size-index;
             selected => { DeckSettings.set-size(self.current-index); }
         }
     }
+    CustomSizeOptions {}
+    Rectangle { height: 4px; }
     HorizontalLayout {
         spacing: 12px;
         alignment: start;

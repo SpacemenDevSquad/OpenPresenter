@@ -17,6 +17,7 @@ impl Controller {
     /// Reads the saved sidebar state and fills the library. Called once the
     /// window exists.
     pub fn start_library(&mut self) {
+        self.show_slide_sizes();
         self.show_deck_defaults();
         if let Some(database) = self.database() {
             self.library_open = database

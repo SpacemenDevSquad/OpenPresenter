@@ -123,7 +123,7 @@ export global Editor {
     // The one being edited (-1: none).
     in property <int> current-design: -1;
     in-out property <string> design-name;
-    // Its aspect ratio: 0 16:9, 1 16:10, 2 4:3.
+    // Its aspect ratio: its place in `SlideSizes.names`.
     in-out property <int> design-size-index;
     callback set-overlay-section(int);
     callback add-design();

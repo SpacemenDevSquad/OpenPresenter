@@ -12,6 +12,10 @@ pub(super) fn connect(ui: &AppWindow) {
     deck_settings
         .on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));
     deck_settings.on_set_size(|preset| with_controller(|c| c.set_default_deck_size(place(preset))));
+    let slide_sizes = ui.global::<ui::SlideSizes>();
+    slide_sizes.on_add_typed(|text| with_controller(|c| c.add_typed_slide_size(&text)));
+    slide_sizes.on_add_display(|index| with_controller(|c| c.add_display_slide_size(place(index))));
+    slide_sizes.on_delete(|index| with_controller(|c| c.delete_slide_size(place(index))));
     deck_settings.on_set_transition(|index| {
         with_controller(|c| c.set_default_deck_transition(TransitionChange::Kind(index)))
     });

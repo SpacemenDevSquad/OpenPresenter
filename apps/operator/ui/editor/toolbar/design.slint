@@ -1,5 +1,6 @@
 // A prop's, theme's or screen's name, shape and settings (ADR-0010).
 
+import { SlideSizes } from "../../settings/slide_sizes.slint";
 import { ScrollView } from "std-widgets.slint";
 import { CheckBox } from "../../controls/check_box.slint";
 import { DropDown } from "../../controls/drop_down.slint";
@@ -24,7 +25,7 @@ export component DesignSection inherits VerticalLayout {
         FieldRow {
             label: "Aspect ratio";
             DropDown {
-                model: ["16:9", "16:10", "4:3"];
+                model: SlideSizes.names;
                 current-index <=> Editor.design-size-index;
                 selected => { Editor.set-design-size(self.current-index); }
             }
