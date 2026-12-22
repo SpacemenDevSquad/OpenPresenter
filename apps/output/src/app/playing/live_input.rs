@@ -89,7 +89,14 @@ impl Running {
                     .for_each(|element| note(element, *slide_size));
             }
         }
-        for look in &self.looks {
+        // Only the screens an output uses: one turned off, or on a display
+        // that isn't there, starts no camera (ADR-0003).
+        let in_use = self
+            .outputs
+            .iter()
+            .filter_map(|output| self.look_of.get(&output.label))
+            .filter_map(|look| self.looks.get(*look));
+        for look in in_use {
             look.slide
                 .elements
                 .iter()

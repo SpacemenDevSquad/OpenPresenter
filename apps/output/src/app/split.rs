@@ -44,6 +44,8 @@ impl Running {
         self.splits = splits;
         if self.arrange_outputs() {
             self.sizes_changed();
+            // An output turned off lets go of the cameras only it showed.
+            self.refresh_live_pool();
             self.update(Instant::now());
         }
     }
