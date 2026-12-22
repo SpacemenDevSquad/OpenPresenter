@@ -16,7 +16,7 @@ const SETTING_PREFIX: &str = "display.name.";
 impl Controller {
     /// What the operator calls the display or output labeled `label`: the
     /// user's name for it, or else its label (an output of a split display:
-    /// "<display> [Output 2]").
+    /// "Front [Output 2]" for display "Front").
     pub(crate) fn display_name(&self, label: &str) -> String {
         if let Some(name) = self.saved_display_name(label) {
             return name;
