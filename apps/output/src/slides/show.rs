@@ -130,6 +130,7 @@ impl Show {
             | Command::SetVideoDecoder { .. }
             | Command::PopOutPreview { .. }
             | Command::SetPreviewLook { .. }
+            | Command::SetDisplaySplits { .. }
             | Command::SetOutputLevel { .. }
             | Command::SetSlideLevel { .. }
             // The live slide's video or sound is the player's (`transport`).

@@ -38,6 +38,8 @@ impl Controller {
             }
             LinkEvent::Event(Event::DisplaysChanged { displays }) => {
                 self.displays = displays;
+                // A display added again has its outputs back.
+                self.send_splits();
                 self.show_displays();
                 self.show_props_on();
                 // A display capture's Display menu lists them (ADR-0013).
@@ -100,6 +102,8 @@ impl Controller {
         // And the video decoder (ADR-0011).
         self.send_video_decoder();
         self.send_preview_look();
+        // And how displays are split into outputs (ADR-0003).
+        self.send_splits();
         // The output engine keeps no screens of its own (ADR-0010): send
         // them again even if they haven't changed here.
         self.display_screens.clear();

@@ -29,6 +29,7 @@ pub(crate) mod previews;
 pub(crate) mod redraw;
 pub(crate) mod running;
 pub(crate) mod shown_text;
+pub(crate) mod split;
 pub(crate) mod transition;
 
 use crate::app::client_commands::Outcome;
@@ -102,7 +103,9 @@ impl App {
         })?;
         let mut running = Running {
             gpu: None,
+            windows: Vec::new(),
             outputs: Vec::new(),
+            splits: HashMap::new(),
             database: None,
             setup: DisplaySetup::default(),
             data_version: None,
@@ -165,7 +168,7 @@ impl App {
         running.load_assignments();
         let connected = connected::connected(event_loop);
         running.refresh_outputs(event_loop, &connected);
-        if running.outputs.is_empty() {
+        if running.windows.is_empty() {
             tracing::info!("no assigned display is connected: nothing is shown");
         }
         Ok(running)

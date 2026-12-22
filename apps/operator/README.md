@@ -236,9 +236,11 @@ The output engine and its displays, as the operator sees them.
 
 | File | What it does |
 |---|---|
+| [`src/controller/output/splits.rs`](src/controller/output/splits.rs) | How displays are split into outputs: kept, sent to the output engine, and listed as displays. |
 | [`src/controller/output/link.rs`](src/controller/output/link.rs) | Takes in what the output engine reports, and tells it everything when it connects. |
 | [`src/controller/output/displays.rs`](src/controller/output/displays.rs) | Chooses which displays are used, and tries a new one before keeping it. |
-| [`src/controller/output/display_names.rs`](src/controller/output/display_names.rs) | Keeps the names people give displays. |
+| [`src/controller/output/display_edit.rs`](src/controller/output/display_edit.rs) | The display edit dialog: its name, screen and outputs, kept on Save. |
+| [`src/controller/output/display_names.rs`](src/controller/output/display_names.rs) | Keeps the names people give displays and their outputs. |
 | [`src/controller/output/preview.rs`](src/controller/output/preview.rs) | Shows the picture of what a display is showing, asks for its pop-out window, and sends how pop-outs look. |
 | [`src/controller/output/playback.rs`](src/controller/output/playback.rs) | The play button and bar under that picture, for the live slide's video or sound. |
 
@@ -526,6 +528,7 @@ The displays, as data and as questions.
 |---|---|
 | [`ui/displays/displays.slint`](ui/displays/displays.slint) | The displays that are used, and what is done with them. |
 | [`ui/displays/dialogs.slint`](ui/displays/dialogs.slint) | Adding a display, keeping it after trying it, and editing its name and screen. |
+| [`ui/displays/outputs.slint`](ui/displays/outputs.slint) | The edit dialog's outputs: a picture of the split, its buttons, and each output's name, screen and On. |
 
 ## `ui/settings/`
 

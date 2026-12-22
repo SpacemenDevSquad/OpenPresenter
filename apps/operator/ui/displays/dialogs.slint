@@ -1,9 +1,9 @@
 import { ThemeButton } from "../controls/buttons.slint";
-import { DropDown } from "../controls/drop_down.slint";
 import { TextField } from "../controls/text_field.slint";
 import { Dialog, DialogText, DialogTitle } from "../dialogs/dialog.slint";
 import { Theme } from "../theme/theme.slint";
 import { Displays } from "displays.slint";
+import { FieldLabel, OutputsSection } from "outputs.slint";
 
 // Settings → Displays → Add display…
 export component AddDisplayDialog inherits Dialog {
@@ -77,24 +77,17 @@ export component KeepDisplayDialog inherits Dialog {
     }
 }
 
-component FieldLabel inherits Text {
-    color: Theme.muted-text;
-    font-size: 12px;
-}
-
-// Settings → Displays → a display's edit button: its name and its screen.
+// Settings → Displays → a display's edit button: its name, and its
+// screen or its outputs.
 export component EditDisplayDialog inherits Dialog {
+    card-width: 520px;
     DialogTitle { text: "Edit “" + Displays.edit-title + "”"; }
     FieldLabel { text: "Name"; }
     TextField {
         text <=> Displays.edit-name;
         accepted => { Displays.save-edit(); }
     }
-    FieldLabel { text: "Screen"; }
-    DropDown {
-        model: Displays.screen-names;
-        current-index <=> Displays.edit-screen;
-    }
+    OutputsSection {}
     HorizontalLayout {
         spacing: 10px;
         alignment: end;

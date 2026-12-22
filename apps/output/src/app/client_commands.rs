@@ -121,6 +121,7 @@ impl Running {
                     .push(crate::app::previews::PreviewRequest { display, title });
             }
             Command::SetPreviewLook { look } => self.set_preview_look(look),
+            Command::SetDisplaySplits { splits } => self.set_display_splits(splits),
             Command::HighlightDisplay { display } => {
                 self.highlight = display;
                 // The ring is drawn by the next check, which has the event

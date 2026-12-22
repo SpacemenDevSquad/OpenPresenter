@@ -56,6 +56,11 @@ pub struct Controller {
     /// The names the user gave displays, by label, as read (`None`: no
     /// name).
     display_names: std::cell::RefCell<std::collections::HashMap<String, Option<String>>>,
+    /// How each display is split into outputs, by label, as read
+    /// (ADR-0003).
+    display_splits: std::cell::RefCell<std::collections::HashMap<String, model::DisplaySplit>>,
+    /// The display edit dialog's outputs while it is open.
+    display_edit: Option<output::display_edit::DisplayEdit>,
     /// The display shown in the sidebar preview.
     preview_display: Option<String>,
     preview_serial: u64,
@@ -194,6 +199,8 @@ impl Controller {
             live: LiveState::default(),
             displays: Vec::new(),
             display_names: Default::default(),
+            display_splits: Default::default(),
+            display_edit: None,
             preview_display: None,
             preview_serial: 0,
             connected_before: false,

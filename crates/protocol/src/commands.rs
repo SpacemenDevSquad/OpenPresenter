@@ -1,5 +1,6 @@
 //! What the operator asks the output engine to do.
 
+use crate::displays::SplitDisplay;
 use crate::previews::PreviewLook;
 use model::Presentation;
 use serde::{Deserialize, Serialize};
@@ -210,6 +211,13 @@ pub enum Command {
         display: String,
         /// The display's name, shown at the top of the window.
         title: String,
+    },
+    /// The displays split into several outputs (ADR-0003); displays not
+    /// listed show one output. Replaces the previous list. The operator
+    /// sends it after connecting and whenever a split changes.
+    SetDisplaySplits {
+        /// Each split display.
+        splits: Vec<SplitDisplay>,
     },
     /// How pop-out previews look: the operator's theme. Sent after
     /// connecting and whenever the theme changes; open previews follow.

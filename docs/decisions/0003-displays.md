@@ -16,6 +16,8 @@
 - The display being pointed at gets a **red ring**: four thin click-through windows along its edges.
 - Moving the mouse over an output shows a **✕** for 3 seconds, which removes that display.
 
+**Split displays** (`SetDisplaySplits`). A laptop with too few display ports can feed a video splitter, which the computer sees as one display. Settings → Displays → Edit splits a display into a grid of equal outputs, up to 4 × 4. Each output is labeled `<display> (<column>,<row>)` and stands for a display everywhere: its own name, screen, live preview, props and macro blocks. An unsplit display keeps its own label. An output turned off is black and costs nothing. The output engine keeps one window per display and draws all its outputs into it in one pass, each in its own viewport. How a display is split is the operator's setting (`display.split.<label>`), not a database table, and is sent after connecting and on every change; removing an output clears its name and screen.
+
 **Pop-out previews** (`PopOutPreview`, `SetPreviewLook`). The button at the top-left of the Show sidebar's preview opens a normal window on the computer's own screen that shows what that display shows, rounded, on the operator's backdrop. A row at its top has the display's name and its size and frame times, always, even without `--debug`; on macOS the window's buttons share that row. The operator sends its theme's colors after connecting and when the theme changes, and open previews follow. The output engine owns the window, with wgpu only, no Slint: the display draws the same frame into the preview's texture in the same pass, so the preview is exactly what the screen shows and costs nothing while nothing moves. It closes with its close button or when the display goes. Asking again brings it forward.
 
 **macOS windows.** Output windows are borderless and sit just above the menu bar's level, on their display in every Space. They do not use system fullscreen, where the menu bar and title bar sometimes appeared on the projector. Windows and Linux use winit's borderless fullscreen; on Wayland that is a fullscreen-on-output request.
@@ -26,6 +28,7 @@
 - **Identifying displays by position:** changes when a cable moves.
 - **A trial timer in the operator:** fails in exactly the case it is for.
 - **The screen-saver window level:** would cover system alerts too.
+- **A window per output on a split display:** the system would place them, not the splitter's grid, and each would wait for its own frame.
 
 ## Watch out
 

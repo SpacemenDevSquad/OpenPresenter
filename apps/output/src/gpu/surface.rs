@@ -1,12 +1,10 @@
-//! Drawing on one display.
+//! Drawing one output: a whole display, or one part of a split one
+//! (ADR-0003). Its window draws it into the output's rectangle.
 
 use crate::gpu::badge::{Badge, Corner};
 use crate::gpu::composer::to_clip;
 use crate::gpu::device::Gpu;
 use crate::gpu::pipelines::PARAMS_SIZE;
-use crate::gpu::window_surface::{Frame, WindowSurface};
-use std::sync::Arc;
-use winit::window::Window;
 
 /// What happened when a frame was requested.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,12 +18,12 @@ pub enum FrameOutcome {
     Skipped,
 }
 
-/// One output window's surface and what it is blending.
+/// What one output is blending, and how big it is.
 pub struct OutputSurface {
-    pub(crate) window: Arc<Window>,
-    /// Its surface, and the thread that fetches its frame buffers so each
-    /// display keeps its own refresh rate (ADR-0002).
-    pub(crate) target: WindowSurface,
+    /// Its size in pixels: its window's, or its part of it.
+    pub(crate) size: (u32, u32),
+    /// Its window's pixel format.
+    pub(crate) format: wgpu::TextureFormat,
     pub(crate) crossfade_params: wgpu::Buffer,
     pub(crate) bind_group: wgpu::BindGroup,
     /// The two images currently being blended.
@@ -64,37 +62,24 @@ pub(crate) struct PropLayer {
 }
 
 impl OutputSurface {
-    /// The window this surface draws into.
-    pub fn window(&self) -> &Arc<Window> {
-        &self.window
-    }
-
     /// Current drawing size in pixels.
     pub fn size(&self) -> (u32, u32) {
-        self.target.size()
+        self.size
     }
 
-    /// The surface's pixel format.
+    /// Its window's pixel format.
     pub fn format(&self) -> wgpu::TextureFormat {
-        self.target.config.format
+        self.format
     }
 
-    /// Matches the surface to a new window size. Returns false if nothing
-    /// changed. Zero sizes (minimized) are ignored.
-    pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) -> bool {
-        self.target.resize(gpu, width, height)
-    }
-
-    /// Asks for a frame buffer. [`OutputSurface::take_frame`] has it once
-    /// the display is ready for another frame.
-    pub fn want_frame(&self) {
-        self.target.want_frame();
-    }
-
-    /// The frame buffer fetched after [`OutputSurface::want_frame`], if it
-    /// has arrived.
-    pub fn take_frame(&self) -> Option<Frame> {
-        self.target.take_frame()
+    /// Takes a new size. Returns false if nothing changed. Zero sizes
+    /// (minimized) are ignored.
+    pub fn resize(&mut self, width: u32, height: u32) -> bool {
+        if width == 0 || height == 0 || (width, height) == self.size {
+            return false;
+        }
+        self.size = (width, height);
+        true
     }
 
     /// Chooses the two images to blend between, with a fade (see
@@ -172,31 +157,19 @@ impl OutputSurface {
         }
     }
 
-    /// Draws one frame into `frame`: the transition at `amount` (0 = from,
-    /// 1 = to), plus the overlay if set, then presents it. With `mirror`,
-    /// draws the same picture into it too, for a pop-out preview.
-    pub fn draw(
-        &mut self,
-        gpu: &Gpu,
-        frame: Frame,
-        amount: f32,
-        mirror: Option<&wgpu::TextureView>,
-    ) -> FrameOutcome {
-        let frame = match self.target.open(gpu, frame) {
-            Ok(frame) => frame,
-            Err(outcome) => return outcome,
-        };
+    /// Writes this frame's numbers: the transition at `amount` (0 = from,
+    /// 1 = to), and where the badges go. Before [`OutputSurface::record`].
+    pub fn prepare(&self, gpu: &Gpu, amount: f32) {
         self.write_crossfade_amount(gpu, amount);
-        let mut encoder = gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("frame"),
-            });
-        self.encode(gpu, &mut encoder, &frame.view);
-        if let Some(mirror) = mirror {
-            self.encode(gpu, &mut encoder, mirror);
+        for corner in [Corner::TopLeft, Corner::TopRight] {
+            if let Some(rect) = self.badge_rect(corner) {
+                gpu.queue.write_buffer(
+                    &self.badges[corner as usize].params,
+                    0,
+                    bytemuck::bytes_of(&to_clip(rect, self.size())),
+                );
+            }
         }
-        self.target.present(gpu, frame, encoder)
     }
 
     fn write_crossfade_amount(&self, gpu: &Gpu, amount: f32) {
@@ -209,20 +182,16 @@ impl OutputSurface {
         );
     }
 
-    /// Records the crossfade, props and badges into `target`.
-    fn encode(&self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
-        for corner in [Corner::TopLeft, Corner::TopRight] {
-            if let Some(rect) = self.badge_rect(corner) {
-                gpu.queue.write_buffer(
-                    &self.badges[corner as usize].params,
-                    0,
-                    bytemuck::bytes_of(&to_clip(rect, self.size())),
-                );
-            }
-        }
-        let pipelines = gpu.pipelines(self.target.config.format);
+    /// Draws the picture alone into `target`, as for a pop-out preview's
+    /// mirror. Call [`OutputSurface::prepare`] first.
+    pub fn encode(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+    ) {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("crossfade"),
+            label: Some("output"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: target,
                 depth_slice: None,
@@ -240,6 +209,13 @@ impl OutputSurface {
             occlusion_query_set: None,
             multiview_mask: None,
         });
+        self.record(gpu, &mut pass);
+    }
+
+    /// Records the crossfade, props and badges into `pass`, filling its
+    /// viewport. Call [`OutputSurface::prepare`] first.
+    pub fn record(&self, gpu: &Gpu, pass: &mut wgpu::RenderPass<'_>) {
+        let pipelines = gpu.pipelines(self.format);
         pass.set_pipeline(&pipelines.crossfade);
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.draw(0..3, 0..1);

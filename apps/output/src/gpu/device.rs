@@ -34,13 +34,13 @@ pub struct Gpu {
 
 impl Gpu {
     /// Opens the GPU device, choosing an adapter that can draw to `window`,
-    /// and returns it with `window`'s surface. Blocks until the device is
-    /// ready.
+    /// and returns it with `window`'s surface (`frame_ready` as for
+    /// [`Gpu::create_window_surface`]). Blocks until the device is ready.
     pub fn new(
         instance: wgpu::Instance,
         window: Arc<Window>,
         frame_ready: impl Fn() + Send + 'static,
-    ) -> anyhow::Result<(Self, OutputSurface)> {
+    ) -> anyhow::Result<(Self, WindowSurface)> {
         let started = Instant::now();
         let surface = instance
             .create_surface(window.clone())
@@ -161,26 +161,15 @@ impl Gpu {
             black_view,
             yuv,
         };
-        let target = gpu.configure_surface(surface, &window, frame_ready)?;
-        let output = gpu.output_surface(window, target);
+        let output = gpu.configure_surface(surface, &window, frame_ready)?;
         tracing::debug!(elapsed_ms = started.elapsed().as_millis(), "graphics ready");
         Ok((gpu, output))
     }
 
-    /// Creates the surface for another output window on the same device.
+    /// A configured surface for another window on the same device: an
+    /// output window, a strip of the red ring or a pop-out preview.
     /// `frame_ready` is called, on another thread, each time a frame buffer
-    /// asked for with [`OutputSurface::want_frame`] has arrived.
-    pub fn create_surface(
-        &mut self,
-        window: Arc<Window>,
-        frame_ready: impl Fn() + Send + 'static,
-    ) -> anyhow::Result<OutputSurface> {
-        let target = self.create_window_surface(window.clone(), frame_ready)?;
-        Ok(self.output_surface(window, target))
-    }
-
-    /// A configured surface for any window on the same device, such as a
-    /// pop-out preview. `frame_ready` is as for [`Gpu::create_surface`].
+    /// asked for with [`WindowSurface::want_frame`] has arrived.
     pub(crate) fn create_window_surface(
         &mut self,
         window: Arc<Window>,
@@ -232,8 +221,12 @@ impl Gpu {
         WindowSurface::new(self, surface, config, frame_ready)
     }
 
-    /// An output window's surface, showing black.
-    fn output_surface(&self, window: Arc<Window>, target: WindowSurface) -> OutputSurface {
+    /// An output of `size` pixels in a window of `format`, showing black.
+    pub(crate) fn output_surface(
+        &self,
+        size: (u32, u32),
+        format: wgpu::TextureFormat,
+    ) -> OutputSurface {
         let make_params = |label| {
             self.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
@@ -257,8 +250,8 @@ impl Gpu {
             self.crossfade_bind_group(&crossfade_params, &self.black_view, &self.black_view);
 
         OutputSurface {
-            window,
-            target,
+            size,
+            format,
             crossfade_params,
             bind_group,
             from_view: self.black_view.clone(),

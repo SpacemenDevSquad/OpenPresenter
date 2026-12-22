@@ -1,5 +1,5 @@
 use crate::commands::{Command, DisplayScreen};
-use crate::displays::DisplayInfo;
+use crate::displays::{DisplayInfo, SplitDisplay};
 use crate::events::{Event, LiveState, OutputState, Playback};
 use crate::messages::{ClientMessage, ServerMessage, decode_line, encode_line};
 use crate::previews::{Backdrop, BackdropStop, PreviewLook};
@@ -118,6 +118,16 @@ fn every_message_round_trips_on_one_line() {
         Command::PopOutPreview {
             display: "DELL U2720Q".into(),
             title: "Stage".into(),
+        },
+        Command::SetDisplaySplits {
+            splits: vec![SplitDisplay {
+                display: "DELL U2720Q".into(),
+                split: model::DisplaySplit {
+                    columns: 2,
+                    rows: 2,
+                    off: vec![(1, 1)],
+                },
+            }],
         },
         Command::SetPreviewLook {
             look: PreviewLook {

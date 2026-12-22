@@ -41,7 +41,7 @@ mod previews;
 mod props;
 
 pub use commands::{Command, DISPLAY_TRIAL_SECONDS, DisplayScreen, TimerText, VideoDecoder};
-pub use displays::{CaptureSpot, DisplayInfo};
+pub use displays::{CaptureSpot, DisplayInfo, SplitDisplay};
 pub use events::{Event, LiveState, OutputState, Playback};
 pub use messages::{ClientMessage, ProtocolError, ServerMessage, decode_line, encode_line};
 pub use previews::{Backdrop, BackdropStop, PreviewLook};

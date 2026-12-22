@@ -13,6 +13,15 @@ export struct DisplayData {
     screen: int,
 }
 
+// One output of a split display, in the edit dialog's picture (ADR-0003).
+export struct EditOutput {
+    column: int,
+    row: int,
+    name: string,
+    on: bool,
+    selected: bool,
+}
+
 // The displays the output shows on.
 export global Displays {
     in property <[DisplayData]> added;
@@ -30,15 +39,33 @@ export global Displays {
     callback highlight(string);
     callback add(string);
     callback remove(string);
-    // A display's screen was chosen (an index into `screen-names`).
-    callback set-screen(string, int);
     // The edit dialog: the display being edited (empty when closed), its
     // name as shown in the title, and its name and screen as changed.
     in-out property <string> edit-label;
     in-out property <string> edit-title;
     in-out property <string> edit-name;
     in-out property <int> edit-screen;
-    // Save: the name (what the operator shows for it) and the screen.
+    // Fills in the dialog's outputs once it has the display's label.
+    callback open-edit(string);
+    // How it is split into outputs (ADR-0003), and its width over height
+    // for the picture of them.
+    in property <int> edit-columns: 1;
+    in property <int> edit-rows: 1;
+    in property <float> edit-aspect: 16 / 9;
+    // Left to right, then top to bottom.
+    in property <[EditOutput]> edit-outputs;
+    // The selected output's name, screen and whether it is on.
+    in-out property <string> edit-output-name;
+    in-out property <int> edit-output-screen;
+    in-out property <bool> edit-output-on: true;
+    callback select-output(int);
+    callback output-toggled();
+    callback split-horizontally();
+    callback split-vertically();
+    callback remove-column();
+    callback remove-row();
+    // Save: the name (what the operator shows for it), the screen or the
+    // outputs.
     callback save-edit();
     // The Settings → Displays page opened.
     callback settings-shown();

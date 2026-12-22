@@ -82,17 +82,6 @@ impl Controller {
         self.show_displays();
     }
 
-    /// A display's screen was chosen in its edit dialog: `index` 0 is
-    /// the default look, then the screens in Overlays order (ADR-0010).
-    pub(crate) fn set_display_screen(&mut self, label: &str, index: usize) {
-        let (screens, _) = self.display_screens();
-        let screen = index
-            .checked_sub(1)
-            .and_then(|index| screens.get(index))
-            .map(|(id, _)| *id);
-        self.set_screen_of(label, screen);
-    }
-
     /// Gives display `label` screen `screen` (`None`: the default look),
     /// remembered, and sends the displays' screens (ADR-0010; also the
     /// "set display X to screen X" block, ADR-0014).
@@ -148,7 +137,7 @@ impl Controller {
             screen: screen_of(&display.label),
             label: display.label.clone().into(),
             name: self.display_name(&display.label).into(),
-            details: describe(display).into(),
+            details: with_outputs(describe(display), &self.split_of(&display.label)).into(),
             status: if display.on_trial {
                 "Confirming…".into()
             } else {
@@ -171,7 +160,7 @@ impl Controller {
         ui.global::<ui::Displays>()
             .set_added(ModelRc::new(VecModel::from(added)));
         // The status at the right of the top bar.
-        let showing = self.displays.iter().filter(|d| d.has_output).count();
+        let showing = self.showing_outputs().len();
         ui.global::<ui::Status>()
             .set_displays_showing(showing as i32);
         ui.global::<ui::Displays>()
@@ -200,6 +189,16 @@ impl Controller {
         }
         self.show_trial();
         self.show_preview();
+    }
+}
+
+/// `details`, and how many outputs a split display has.
+fn with_outputs(details: String, split: &model::DisplaySplit) -> String {
+    if split.is_split() {
+        let on = split.parts().filter(|part| split.is_on(*part)).count();
+        format!("{details}, {on} outputs")
+    } else {
+        details
     }
 }
 

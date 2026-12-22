@@ -181,11 +181,10 @@ impl Controller {
     fn menu_entry(&self, menu: Option<Option<Choice>>, index: usize) -> Option<Value> {
         match menu {
             Some(None) => self
-                .displays
-                .iter()
-                .filter(|display| display.added)
+                .added_outputs()
+                .into_iter()
                 .nth(index)
-                .map(|display| Value::Display(display.label.clone())),
+                .map(|display| Value::Display(display.label)),
             Some(Some(Choice::Macro)) => self
                 .macros
                 .list

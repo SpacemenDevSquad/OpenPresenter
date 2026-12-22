@@ -1,0 +1,118 @@
+// The display edit dialog's outputs: splitting a display into a grid of
+// outputs for a video splitter (ADR-0003), and each output's name and
+// screen.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { CheckBox } from "../controls/check_box.slint";
+import { DropDown } from "../controls/drop_down.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Theme } from "../theme/theme.slint";
+import { Displays } from "displays.slint";
+
+export component FieldLabel inherits Text {
+    color: Theme.muted-text;
+    font-size: 12px;
+}
+
+// The display as a box, with a numbered box for each output. Click one
+// to choose it; outputs turned off are dimmed.
+component OutputsPicture inherits Rectangle {
+    property <bool> split: Displays.edit-columns * Displays.edit-rows > 1;
+    property <length> picture-width: Math.min(250px, 160px * Displays.edit-aspect);
+    property <length> cell-width: self.width / Displays.edit-columns;
+    property <length> cell-height: self.height / Displays.edit-rows;
+    width: self.picture-width;
+    height: self.picture-width / Displays.edit-aspect;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.line;
+    for output[index] in Displays.edit-outputs: Rectangle {
+        x: output.column * root.cell-width + 3px;
+        y: output.row * root.cell-height + 3px;
+        width: root.cell-width - 6px;
+        height: root.cell-height - 6px;
+        accessible-role: button;
+        accessible-label: "Output " + (index + 1);
+        accessible-action-default => { Displays.select-output(index); }
+        border-radius: 4px;
+        background: root.split && output.selected ? Theme.accent-soft
+            : touch.has-hover && root.split ? Theme.hover : Theme.control;
+        animate background { duration: Theme.fade; easing: ease-out; }
+        border-width: root.split && output.selected ? 1px : 0px;
+        border-color: Theme.accent;
+        opacity: output.on ? 1 : 0.35;
+        Text {
+            text: index + 1;
+            color: Theme.text;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        touch := TouchArea {
+            enabled: root.split;
+            clicked => { Displays.select-output(index); }
+        }
+    }
+}
+
+// The picture and the split buttons, then the chosen output's name,
+// screen and whether it is on. Unsplit, the display's own screen.
+export component OutputsSection inherits VerticalLayout {
+    property <bool> split: Displays.edit-columns * Displays.edit-rows > 1;
+    spacing: 14px;
+    FieldLabel { text: "Outputs"; }
+    HorizontalLayout {
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            OutputsPicture {}
+        }
+        VerticalLayout {
+            spacing: 8px;
+            alignment: center;
+            ThemeButton {
+                text: "Split horizontally";
+                enabled: Displays.edit-columns < 4;
+                clicked => { Displays.split-horizontally(); }
+            }
+            ThemeButton {
+                text: "Split vertically";
+                enabled: Displays.edit-rows < 4;
+                clicked => { Displays.split-vertically(); }
+            }
+            ThemeButton {
+                text: "Remove column";
+                enabled: Displays.edit-columns > 1;
+                clicked => { Displays.remove-column(); }
+            }
+            ThemeButton {
+                text: "Remove row";
+                enabled: Displays.edit-rows > 1;
+                clicked => { Displays.remove-row(); }
+            }
+        }
+    }
+    if root.split: VerticalLayout {
+        spacing: 14px;
+        FieldLabel { text: "Output name"; }
+        TextField { text <=> Displays.edit-output-name; }
+        FieldLabel { text: "Screen"; }
+        DropDown {
+            model: Displays.screen-names;
+            current-index <=> Displays.edit-output-screen;
+        }
+        CheckBox {
+            text: "On";
+            checked <=> Displays.edit-output-on;
+            toggled => { Displays.output-toggled(); }
+        }
+    }
+    if !root.split: VerticalLayout {
+        spacing: 14px;
+        FieldLabel { text: "Screen"; }
+        DropDown {
+            model: Displays.screen-names;
+            current-index <=> Displays.edit-screen;
+        }
+    }
+}

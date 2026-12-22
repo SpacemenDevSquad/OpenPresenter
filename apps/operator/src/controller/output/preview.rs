@@ -13,11 +13,7 @@ const PREVIEW_WIDTH: u32 = 512;
 impl Controller {
     /// The sidebar's ◀ (-1) and ▶ (+1) buttons.
     pub fn cycle_preview(&mut self, step: isize) {
-        let with_output: Vec<&DisplayInfo> = self
-            .displays
-            .iter()
-            .filter(|display| display.has_output)
-            .collect();
+        let with_output: Vec<DisplayInfo> = self.showing_outputs();
         if with_output.is_empty() {
             return;
         }
@@ -64,11 +60,7 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        let with_output: Vec<&DisplayInfo> = self
-            .displays
-            .iter()
-            .filter(|display| display.has_output)
-            .collect();
+        let with_output: Vec<DisplayInfo> = self.showing_outputs();
         if !with_output
             .iter()
             .any(|display| Some(&display.label) == self.preview_display.as_ref())

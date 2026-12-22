@@ -45,3 +45,14 @@ pub struct CaptureSpot {
     /// Height, in physical pixels.
     pub height: u32,
 }
+
+/// A display split into several outputs (ADR-0003). Each output's label
+/// ([`model::DisplaySplit::part_label`]) stands for it in every other
+/// command, like a display's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SplitDisplay {
+    /// The display's label (see [`DisplayInfo::label`]).
+    pub display: String,
+    /// How it is split.
+    pub split: model::DisplaySplit,
+}

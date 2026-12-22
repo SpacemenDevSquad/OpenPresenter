@@ -114,6 +114,42 @@ impl WindowSurface {
         })
     }
 
+    /// The surface's pixel format.
+    pub(crate) fn format(&self) -> wgpu::TextureFormat {
+        self.config.format
+    }
+
+    /// Fills a fetched frame buffer with one color and shows it, as for
+    /// the red ring's strips.
+    pub(crate) fn fill(&self, gpu: &Gpu, frame: Frame, color: wgpu::Color) -> FrameOutcome {
+        let frame = match self.open(gpu, frame) {
+            Ok(frame) => frame,
+            Err(outcome) => return outcome,
+        };
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("fill"),
+            });
+        encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("fill"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &frame.view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(color),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        self.present(gpu, frame, encoder)
+    }
+
     /// Submits what was drawn into `frame` and shows it.
     pub(crate) fn present(
         &self,

@@ -41,7 +41,7 @@ The core of the app: content on screens, smoothly.
 | ⬜ | NDI output |
 | ⬜ | Syphon (macOS) / Spout (Windows) output |
 | ⬜ | An OBS plugin that shows OpenPresenter's output in OBS, as if it were a display |
-| ⬜ | Split one display into several screens (4 on one display, 3 on another, and so on) |
+| ✅ | Split one display into several outputs, up to 4 × 4, for a video splitter |
 
 ## 2. Media
 
