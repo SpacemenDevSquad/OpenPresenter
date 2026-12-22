@@ -19,6 +19,18 @@ impl Controller {
         if name.trim().is_empty() {
             return;
         }
+        if let Some(existing) = existing_category(
+            self.categories
+                .iter()
+                .map(|category| category.name.as_str()),
+            name,
+        ) {
+            show_error(
+                "Couldn't add the category",
+                &format!("There's already a category named “{existing}”."),
+            );
+            return;
+        }
         if let Err(error) = database.category_named(name) {
             show_error("Couldn't add the category", &error.to_string());
         }
@@ -151,3 +163,16 @@ impl Controller {
         }
     }
 }
+
+/// The category among `names` that `name` would repeat, compared without
+/// the spaces around them or capitals; `None` if it is new.
+fn existing_category<'a>(names: impl IntoIterator<Item = &'a str>, name: &str) -> Option<&'a str> {
+    let name = name.trim().to_lowercase();
+    names
+        .into_iter()
+        .find(|existing| existing.trim().to_lowercase() == name)
+}
+
+#[cfg(test)]
+#[path = "../../../tests/unit/controller/library/categories.rs"]
+mod tests;

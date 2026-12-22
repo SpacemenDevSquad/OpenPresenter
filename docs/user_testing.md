@@ -106,7 +106,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Library tab + → Import…: each of the five opens its file chooser | | | |
 | Library tab + → Paste Lyrics…: paste with the keys and with a right-click; long lyrics scroll; a click beside the window keeps it open; Add makes a deck with slides and labels | | | |
 | Search titles and lyrics as you type | | | |
-| Category filter; add, rename (pencil) and delete (bin) categories in Settings, in a box as wide as the timers' that scrolls, with thin lines between rows | | | |
+| Category filter; add, rename (pencil) and delete (bin) categories in Settings (adding one that exists, any capitals, says so), in a box as wide as the timers' that scrolls, with thin lines between rows | | | |
 | Open a deck, edit it, edits saved to the library | | | |
 | Rename, duplicate, change category, delete a deck | | | |
 | Add a playlist deck to the library; same title asks Overwrite / Keep both / Skip | | | |
@@ -238,7 +238,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Show → Timers: + makes a timer for a length and one until a time of day (AM/PM); Start, Stop, Start goes on where it stopped; Reset; at zero it stops, or counts on with Keep counting past zero; right-click Edit… / Delete; after restarting, the timers are there, reset | | | |
 | Settings → User Interface: a Quick Menu heading over the macros and props choices; no timers choice; macros and props as grid or list still work | | | |
 | Macros palette: choose a display, prop, screen, macro or timer in a block on the right, drag it out: it has that choice, and the palette keeps it; the canvas block's menu still changes it | | | |
-| Settings → Timers: Create New Timer (above the list) and the pencil open the timer window; the time, pencil and bin are evenly spaced; the bin deletes; thin lines between rows; many timers scroll inside the box; changes show on Show at once | | | |
+| Settings → Timers: Create New Timer (above the list) and the pencil open the timer window; a new one is named Timer, or Timer [1] if that is taken; a name another timer has (any capitals) says "Another timer has that name."; the time, pencil and bin are evenly spaced; the bin deletes; thin lines between rows; many timers scroll inside the box; changes show on Show at once | | | |
 | If / condition blocks, props, classes, volumes | | | |
 | Countdown timer shown on a screen | | | |
 | Macros → Timers: a timer block's menu lists the Show tab's timers ("No timers yet" with none); start / stop / reset / add time move the same timer the Show tab shows; "When timer ends" runs when it reaches zero, even started from the Show tab; "is done" / "is running" in an if; a timer in "set class text" counts on screen; no Create timer block | | | |
