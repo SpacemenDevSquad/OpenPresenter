@@ -98,6 +98,8 @@ export component LibraryOptions inherits VerticalLayout {
         border-color: Theme.line;
         clip: true;
         if Library.categories.length == 0: Text {
+            width: parent.width;
+            height: parent.height;
             text: "No categories";
             color: Theme.muted-text;
             horizontal-alignment: center;

@@ -37,6 +37,8 @@ export component TimerOptions inherits VerticalLayout {
         border-color: Theme.line;
         clip: true;
         if QuickTimers.entries.length == 0: Text {
+            width: parent.width;
+            height: parent.height;
             text: "No timers";
             color: Theme.muted-text;
             horizontal-alignment: center;
