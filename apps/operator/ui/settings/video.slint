@@ -14,6 +14,11 @@ export global VideoSettings {
     in-out property <bool> max-on;
     in-out property <int> max-index: 2;
     callback set-max(bool, int);
+    // The video decoder (ADR-0011): its menu's words, and the choice (0
+    // Auto, 1 Hardware, 2 Software).
+    in property <[string]> decoder-names: ["Auto", "Hardware", "Software"];
+    in-out property <int> decoder;
+    callback set-decoder(int);
     callback shown();
     callback open-folder();
     callback purge();
@@ -56,6 +61,21 @@ export component VideoOptions inherits VerticalLayout {
             model: ["4K (2160p)", "1440p", "1080p", "720p", "480p"];
             current-index <=> VideoSettings.max-index;
             selected => { VideoSettings.set-max(true, self.current-index); }
+        }
+    }
+    Rectangle { height: 10px; }
+    Text {
+        text: "Video decoder";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    HorizontalLayout {
+        alignment: start;
+        DropDown {
+            min-width: 220px;
+            model: VideoSettings.decoder-names;
+            current-index <=> VideoSettings.decoder;
+            selected => { VideoSettings.set-decoder(self.current-index); }
         }
     }
     Rectangle { height: 10px; }

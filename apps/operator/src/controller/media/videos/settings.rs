@@ -107,6 +107,7 @@ impl Controller {
                 .unwrap_or(0);
             video_settings.set_folder_size(format_size(bytes).into());
         }
+        self.show_video_decoder();
     }
 
     /// Settings → Video → Open Video Folder: shows it in Finder (or the

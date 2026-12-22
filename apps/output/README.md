@@ -106,6 +106,7 @@ Playing videos and animated GIFs.
 
 | File | What it does |
 |---|---|
+| [`src/video/decoders.rs`](src/video/decoders.rs) | Uses the video decoders chosen in Settings: Auto, hardware or software. |
 | [`src/video/gif.rs`](src/video/gif.rs) | Plays an animated GIF, keeping only the newest picture in memory. |
 | [`src/video/player/mod.rs`](src/video/player/mod.rs) | Plays a video with GStreamer, and hands over each picture as it is due. |
 | [`src/video/player/trim.rs`](src/video/player/trim.rs) | Works out which part of a video plays, and what it skips. |

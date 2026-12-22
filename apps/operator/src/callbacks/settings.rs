@@ -41,6 +41,7 @@ pub(super) fn connect(ui: &AppWindow) {
     video_settings.on_set_conversion(|on| with_controller(|c| c.set_video_conversion(on)));
     video_settings.on_shown(|| with_controller(|c| c.show_video_settings()));
     video_settings.on_set_max(|on, index| with_controller(|c| c.set_max_resolution(on, index)));
+    video_settings.on_set_decoder(|index| with_controller(|c| c.set_video_decoder(index)));
 
     let audio_settings = ui.global::<ui::AudioSettings>();
     audio_settings.on_shown(|| with_controller(|c| c.show_audio_settings()));

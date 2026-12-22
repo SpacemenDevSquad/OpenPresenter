@@ -191,6 +191,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Animated GIF plays on the output | | | |
 | Drop a picture / video / sound onto a slide in the Show grid | | | |
 | Video converts in the background; plays smoothly live | | | |
+| Settings → Video → Video decoder: Hardware plays an H.264 video smoothly with low CPU; Software plays it with more CPU; a video Hardware can't decode (e.g. VP9 on an older Mac) shows "can't play with hardware decoding"; Auto plays everything as before | | | |
 | Video loop (seamless), start/end, skips, brightness, volume | | | |
 | Looping video background behind lyrics | | | |
 | Sound on a slide plays while live; stops when the slide changes | | | |

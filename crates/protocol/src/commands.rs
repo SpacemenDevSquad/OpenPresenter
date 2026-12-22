@@ -194,8 +194,29 @@ pub enum Command {
         /// Milliseconds from the beginning of its file.
         position_ms: u64,
     },
+    /// Which video decoders the output engine uses (Settings → Video →
+    /// Video decoder, ADR-0011). Sent after connecting and whenever it
+    /// changes; videos already playing keep theirs.
+    SetVideoDecoder {
+        /// The choice.
+        decoder: VideoDecoder,
+    },
     /// Close the output engine. Sent when the operator quits normally.
     Shutdown,
+}
+
+/// Which video decoders play videos (ADR-0011).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum VideoDecoder {
+    /// Whichever GStreamer ranks best (usually the hardware's).
+    #[default]
+    Auto,
+    /// Only the system's hardware decoders: VideoToolbox on macOS,
+    /// Direct3D 11 on Windows, VA-API on Linux. A video they can't decode
+    /// shows a message instead.
+    Hardware,
+    /// Only software decoders.
+    Software,
 }
 
 /// A display and the screen it uses (ADR-0010).

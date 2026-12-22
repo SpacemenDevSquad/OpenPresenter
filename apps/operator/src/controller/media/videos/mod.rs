@@ -14,6 +14,7 @@
 
 pub(crate) mod adding;
 pub(crate) mod converting;
+pub(crate) mod decoder;
 pub(crate) mod settings;
 pub(crate) mod stored;
 

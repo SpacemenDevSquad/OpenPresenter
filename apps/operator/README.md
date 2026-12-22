@@ -220,6 +220,7 @@ Pictures, videos and sounds: storing them, converting videos, and the Playback w
 | [`src/controller/media/videos/mod.rs`](src/controller/media/videos/mod.rs) | The start of the videos: what happens to one that is added. |
 | [`src/controller/media/videos/adding.rs`](src/controller/media/videos/adding.rs) | Adds videos, and makes the picture that stands for each. |
 | [`src/controller/media/videos/converting.rs`](src/controller/media/videos/converting.rs) | Converts videos in the background. |
+| [`src/controller/media/videos/decoder.rs`](src/controller/media/videos/decoder.rs) | Keeps Settings → Video → Video decoder, and sends it to the output engine. |
 | [`src/controller/media/videos/stored.rs`](src/controller/media/videos/stored.rs) | Finds the videos in the library, and deletes old copies. |
 | [`src/controller/media/videos/settings.rs`](src/controller/media/videos/settings.rs) | Settings → Video. |
 | [`src/controller/media/playback/mod.rs`](src/controller/media/playback/mod.rs) | The start of the Playback window, where a video's start, end and skips are chosen. |

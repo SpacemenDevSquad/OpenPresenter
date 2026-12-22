@@ -8,6 +8,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Added
 
+- **Settings → Video → Video decoder:** Auto, Hardware (VideoToolbox, Direct3D 11 or VA-API) or Software. A video the chosen decoders can't play says so.
 - **Fonts travel with your files:** playlists, decks, libraries and bundles carry the fonts they use, so they look the same on another computer. Fonts whose makers don't allow sharing are left out, with a note. **Settings → Fonts** opens or purges the folder they are kept in.
 - **Timers** in the Show tab's quick menu: + makes one that counts down a length or to a time of day. Start, stop and reset each from the list. They are kept with the library.
 - **Transitions:** decks can use None, Fade, Card, Wipe, Block, Push or Confetti, with a time and, for some, a direction, in Edit → Deck. Settings → Deck sets what new decks start with: None, unless changed. A slide can override its deck's transition in Edit → Slide. Edit → Deck can rename the deck.
