@@ -180,7 +180,13 @@ The protocol is ready for these, but none is built yet.
 
 | Status | Feature |
 |---|---|
-| ⬜ | Bible verse lookup and display (public-domain translations first) |
+| ✅ | Download Bible translations from the Free Use Bible API: Settings → Media → Download Translation…, searched, one at a time in the background with a bar in the top bar (ADR-0022) |
+| ✅ | Settings → Media opens or purges the folder translations are kept in |
+| 🚧 | A YouVersion API key in Settings → Media (kept, not used yet) |
+| ⬜ | Look up a verse by reference (John 3:16) |
+| ⬜ | Search a translation for a phrase |
+| ⬜ | YouVersion Platform translations, with your own key |
+| ⬜ | Show verses as slides, with the reference and the translation's notice |
 
 ## 10. Platform & distribution
 

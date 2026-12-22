@@ -107,6 +107,8 @@ pub struct Controller {
     editor: editor::state::EditorState,
     /// Videos being converted in the background (ADR-0011).
     conversions: crate::controller::media::videos::converting::Conversions,
+    /// Bible translations: the list offered and the downloads (ADR-0022).
+    scripture: crate::controller::media::scripture::Scripture,
     /// Saves the playlist every few seconds (ADR-0004).
     autosave_timer: slint::Timer,
     /// An autosave is being written.
@@ -229,6 +231,7 @@ impl Controller {
             editor: editor::state::EditorState::default(),
             display_screens: Vec::new(),
             conversions: crate::controller::media::videos::converting::Conversions::default(),
+            scripture: crate::controller::media::scripture::Scripture::default(),
             playback: None,
             audio_choices: crate::controller::media::audio::AudioChoices::default(),
             reflow: crate::controller::playlist::reflow::ReflowState::default(),

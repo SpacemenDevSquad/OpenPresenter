@@ -1,0 +1,15 @@
+# Scripture
+
+Bible translations: downloading them from the [Free Use Bible API](https://bible.helloao.org), and keeping each in a compact file of its own (ADR-0022). It only goes online when asked to. It has no UI, and doesn't look verses up or search yet.
+
+| File | What it does |
+|---|---|
+| [`src/lib.rs`](src/lib.rs) | The start of the crate: what it does, and what other crates can use. |
+| [`src/bible.rs`](src/bible.rs) | A translation's books, chapters and verses, and the `bible.bin` file they are kept in. |
+| [`src/catalog.rs`](src/catalog.rs) | The list of translations the API offers. |
+| [`src/convert.rs`](src/convert.rs) | Turns a downloaded translation into the kept form. |
+| [`src/download.rs`](src/download.rs) | Downloads a translation, with its progress, and keeps it. |
+| [`src/source.rs`](src/source.rs) | Where translations come from, and how they are fetched. |
+| [`src/error.rs`](src/error.rs) | What can go wrong, in words the user can read. |
+| [`tests/unit/`](tests/unit/) | The tests, laid out in the same folders as `src/`. The real download runs only with `OPENPRESENTER_NETWORK_TESTS` set. |
+| [`tests/fixtures/`](tests/fixtures/) | A made-up translation and list that the tests read. |

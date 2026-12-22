@@ -1,0 +1,29 @@
+//! Bible translations (ADR-0022): downloading them from bible.helloao.org
+//! in the background, and their folder in Settings → Media.
+
+pub(crate) mod catalog;
+pub(crate) mod downloads;
+pub(crate) mod settings;
+
+use std::collections::VecDeque;
+
+/// What the Download Translation pop-up and the downloads know.
+#[derive(Debug, Default)]
+pub(crate) struct Scripture {
+    /// The translations bible.helloao.org offers, once fetched (kept for
+    /// the rest of the session).
+    pub(crate) catalog: Option<Vec<scripture::Listing>>,
+    /// The list is being fetched.
+    pub(crate) fetching: bool,
+    /// The places in `catalog` the pop-up shows now (what matches the
+    /// search).
+    pub(crate) shown: Vec<usize>,
+    /// The translation downloading now, and how far it is (0 to 1).
+    pub(crate) current: Option<(scripture::Listing, f32)>,
+    /// Translations waiting to download, in order.
+    pub(crate) queue: VecDeque<scripture::Listing>,
+    /// How many have finished since the queue was last empty, and how many
+    /// were asked for in that time.
+    pub(crate) done: usize,
+    pub(crate) total: usize,
+}

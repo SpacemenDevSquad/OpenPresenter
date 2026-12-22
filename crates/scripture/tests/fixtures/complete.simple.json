@@ -1,0 +1,15 @@
+{"translation":{"id":"TST","name":"Test Translation","website":"https://example.org/","licenseUrl":"https://example.org/license","license":{"publicDomain":true},"shortName":"TST","englishName":"Test Translation","language":"eng","textDirection":"ltr","numberOfBooks":2,"languageName":"English","languageEnglishName":"English"},
+"books":[
+ {"id":"GEN","name":"Genesis","commonName":"Genesis","order":1,"numberOfChapters":2,"chapters":[
+  {"numberOfVerses":2,"thisChapterAudioLinks":{},"chapter":{"number":1,"content":[
+   {"type":"heading","text":"The Start"},
+   {"type":"line_break","paragraph":"p"},
+   {"type":"verse","number":1,"text":"  First made-up verse. ","footnotes":[]},
+   {"type":"verse","number":2,"text":"Second made-up verse.","footnotes":[{"noteId":1,"text":"A note"}],"poem":1}
+  ]}},
+  {"numberOfVerses":1,"chapter":{"number":2,"content":[{"type":"verse","number":1,"text":"Chapter two, verse one.","footnotes":[]}]}}
+ ]},
+ {"id":"JHN","name":"John","chapters":[
+  {"chapter":{"number":3,"content":[{"type":"hebrew_subtitle","content":["x"]},{"type":"verse","number":16,"text":"A verse with a number of its own.","footnotes":[],"wordsOfJesus":true}]}}
+ ]}
+]}

@@ -8,6 +8,29 @@ import { AppActions } from "actions.slint";
 import { Navigation } from "navigation.slint";
 import { ConnectionState, Status } from "status.slint";
 
+// A thin bar for work going on in the background, with its details on
+// hover.
+component WorkBar inherits Rectangle {
+    in property <float> progress;
+    in property <string> details;
+    width: 90px;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 6px;
+        border-radius: 3px;
+        background: Theme.hover;
+        Rectangle {
+            x: 0;
+            width: parent.width * Math.clamp(root.progress, 0, 1);
+            border-radius: 3px;
+            background: Theme.main;
+        }
+    }
+    // The whole height, not just the thin bar, so it is easy to point at.
+    TouchArea { }
+    Tooltip { text: @markdown("\{root.details}"); }
+}
+
 export component TopBar inherits Rectangle {
     // The room the system's window buttons take at the left (0 for none).
     in property <length> window-buttons-width;
@@ -85,28 +108,19 @@ export component TopBar inherits Rectangle {
             width: self.preferred-width;
             spacing: 6px;
             alignment: end;
-            // Videos converting in the background: hover for details.
-            if Status.converting: Rectangle {
-                y: (parent.height - self.height) / 2;
-                width: 90px;
-                height: 6px;
-                border-radius: 3px;
-                background: Theme.hover;
-                Rectangle {
-                    x: 0;
-                    width: parent.width * Math.clamp(Status.converting-progress, 0, 1);
-                    border-radius: 3px;
-                    background: Theme.main;
-                }
-                // A taller area than the thin bar, so it is easy to
-                // point at.
-                TouchArea {
-                    y: -8px;
-                    height: parent.height + 16px;
-                }
-                Tooltip { text: @markdown("\{Status.converting-details}"); }
+            // Work in the background, each in a bar of its own: videos
+            // converting (ADR-0011) and Bible translations downloading
+            // (ADR-0022). Hover for details. A bar not shown leaves no gap.
+            if Status.converting: WorkBar {
+                progress: Status.converting-progress;
+                details: Status.converting-details;
             }
             if Status.converting: Rectangle { width: 8px; }
+            if Status.downloading: WorkBar {
+                progress: Status.downloading-progress;
+                details: Status.downloading-details;
+            }
+            if Status.downloading: Rectangle { width: 8px; }
             Rectangle {
                 y: (parent.height - self.height) / 2;
                 width: 9px;

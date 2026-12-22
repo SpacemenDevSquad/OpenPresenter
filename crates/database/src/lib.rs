@@ -74,8 +74,8 @@ pub use library::decks::{Added, DeckId, DeckSummary, OnSameTitle};
 pub use macros::MacroId;
 pub use media::pictures::PictureInfo;
 pub use paths::{
-    FILE_NAME, fonts_folder, images_folder, library_path, media_folder, sounds_folder,
-    videos_folder,
+    FILE_NAME, fonts_folder, images_folder, library_path, media_folder, scripture_folder,
+    sounds_folder, videos_folder,
 };
 pub use place::backups::{Backup, backup_folder_in, backups_in, make_backup};
 pub use place::change::LibraryChange;

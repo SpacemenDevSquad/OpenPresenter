@@ -274,6 +274,19 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Include pre-releases off (the default): Check Now never offers one. On: it does | | | |
 | Settings → Updates shows the new version afterwards | | | |
 
+## Scripture
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Settings → Media → Download Translation… lists translations; the search narrows them | | | |
+| Choosing one closes the pop-up; a bar fills in the top bar; hover shows its name and progress | | | |
+| Choosing two more while one downloads: they wait, then download one after another | | | |
+| Converting a video at the same time: two bars, no gap when either is gone | | | |
+| Downloaded ones say "Downloaded" and can't be chosen again | | | |
+| No internet: the pop-up says the list couldn't be fetched | | | |
+| Scripture's size grows; Open Scripture Folder shows a folder per translation; Purge asks, then empties it | | | |
+| The YouVersion API key is hidden while typed and is still there after a restart | | | |
+
 ## Reference hardware
 
 Potato macOS: a ~2015 Intel Mac with macOS 10.15. Potato Windows: a ~2015 Intel laptop with integrated graphics, 8 GB and Windows 10.

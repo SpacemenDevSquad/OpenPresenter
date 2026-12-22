@@ -81,14 +81,18 @@ fn the_folder_buttons_are_one_width_and_line_up() {
     let buttons: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "FolderButton")
         .map(|button| (button.absolute_position(), button.size()))
         .collect();
-    assert_eq!(buttons.len(), 8, "Open and Purge for four folders");
+    // Open and Purge for five folders, then Download Translation….
+    assert_eq!(buttons.len(), 11);
     let width = buttons[0].1.width;
     assert!(buttons.iter().all(|(_, size)| size.width == width));
     // Every Open button starts at one place, and every Purge button too.
+    let (folders, download) = buttons.split_at(10);
     for column in [0, 1] {
-        let x = buttons[column].0.x;
-        for (corner, _) in buttons.iter().skip(column).step_by(2) {
+        let x = folders[column].0.x;
+        for (corner, _) in folders.iter().skip(column).step_by(2) {
             assert_eq!(corner.x, x);
         }
     }
+    // Download Translation… lines up under the Open buttons.
+    assert_eq!(download[0].0.x, folders[0].0.x);
 }

@@ -7,7 +7,8 @@ use std::path::PathBuf;
 /// File name of the database inside the library's folder.
 pub const FILE_NAME: &str = "openpresenter.db";
 
-/// The folder beside it, with its pictures, videos, sounds and fonts.
+/// The folder beside it, with its pictures, videos, sounds, fonts and
+/// Bible translations.
 pub(crate) const MEDIA_FOLDER: &str = "media";
 
 /// The folder inside the media folder with the pictures (ADR-0009).
@@ -24,7 +25,7 @@ pub fn library_path() -> Result<PathBuf, DbError> {
 }
 
 /// The media folder, next to the database: a folder each for pictures,
-/// videos, sounds and fonts. A video's or sound's recorded file is relative
+/// videos, sounds, fonts and Bible translations. A video's or sound's recorded file is relative
 /// to it. Both apps read it; the operator writes it.
 pub fn media_folder() -> Result<PathBuf, DbError> {
     Ok(Place::here()?.folder().join(MEDIA_FOLDER))
@@ -47,6 +48,16 @@ pub fn videos_folder() -> Result<PathBuf, DbError> {
 /// fingerprint, in the media folder.
 pub fn sounds_folder() -> Result<PathBuf, DbError> {
     Ok(media_folder()?.join(model::MediaKind::Audio.folder()))
+}
+
+/// The folder inside the media folder with downloaded Bible translations,
+/// one folder each (ADR-0022).
+const SCRIPTURE_FOLDER: &str = "scripture";
+
+/// The Bible translations' folder (ADR-0022): one folder per translation,
+/// each with its `bible.bin`. Only the operator uses it.
+pub fn scripture_folder() -> Result<PathBuf, DbError> {
+    Ok(media_folder()?.join(SCRIPTURE_FOLDER))
 }
 
 /// The fonts' folder (ADR-0002): fonts that came inside playlists, decks

@@ -219,13 +219,13 @@ pub const CREDITS: &[(&str, &[Credit])] = &[
             ),
             credit(
                 "ureq",
-                "Checking for updates",
+                "Checking for updates, and downloading Bibles",
                 MIT_APACHE,
                 "https://github.com/algesten/ureq",
             ),
             credit(
                 "rustls",
-                "Secure connections for update checks",
+                "Secure connections for updates and Bibles",
                 "Apache-2.0, ISC or MIT",
                 "https://github.com/rustls/rustls",
             ),

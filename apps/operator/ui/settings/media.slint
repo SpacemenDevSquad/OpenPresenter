@@ -1,14 +1,22 @@
 import { ThemeButton } from "../controls/buttons.slint";
+import { TextField } from "../controls/text_field.slint";
 import { Theme } from "../theme/theme.slint";
 import { VideoOptions } from "video.slint";
 
 // Settings → Media: the folders of pictures (ADR-0009), videos (ADR-0011),
-// sounds (ADR-0012) and fonts that came inside files (ADR-0002).
+// sounds (ADR-0012), fonts that came inside files (ADR-0002) and Bible
+// translations (ADR-0022), and where translations come from.
 export global MediaSettings {
     in property <string> images-size;
     in property <string> videos-size;
     in property <string> sounds-size;
     in property <string> fonts-size;
+    in property <string> scripture-size;
+    // The YouVersion Platform key, as typed; applied when left or on
+    // Enter.
+    in-out property <string> youversion-key;
+    callback set-youversion-key(string);
+    callback download-translation();
     callback shown();
     callback open-images();
     callback purge-images();
@@ -18,6 +26,8 @@ export global MediaSettings {
     callback purge-sounds();
     callback open-fonts();
     callback purge-fonts();
+    callback open-scripture();
+    callback purge-scripture();
 }
 
 // One of a folder's buttons: all the same width, so the rows' buttons
@@ -36,7 +46,7 @@ component FolderRow inherits HorizontalLayout {
     spacing: 10px;
     alignment: start;
     Text {
-        width: 64px;
+        width: 76px;
         text: root.name;
         font-weight: 600;
         color: Theme.text;
@@ -79,7 +89,7 @@ export component MediaOptions inherits VerticalLayout {
         color: Theme.text;
     }
     Text {
-        text: "Files stay until purged, since a saved playlist may still use one. Purging keeps those the library or the open playlist uses.";
+        text: "Files stay until purged, since a saved playlist may still use one.";
         color: Theme.muted-text;
         wrap: word-wrap;
     }
@@ -108,6 +118,51 @@ export component MediaOptions inherits VerticalLayout {
             size: MediaSettings.fonts-size;
             open => { MediaSettings.open-fonts(); }
             purge => { MediaSettings.purge-fonts(); }
+        }
+        FolderRow {
+            name: "Scripture";
+            size: MediaSettings.scripture-size;
+            open => { MediaSettings.open-scripture(); }
+            purge => { MediaSettings.purge-scripture(); }
+        }
+    }
+    Rectangle { height: 10px; }
+    Text {
+        text: "Bible translations";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        Text {
+            // The name and size columns above, so the field lines up with
+            // the Open buttons.
+            width: 158px;
+            text: "YouVersion API key";
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        TextField {
+            width: 350px;
+            text <=> MediaSettings.youversion-key;
+            placeholder-text: "None";
+            input-type: password;
+            accepted(text) => { MediaSettings.set-youversion-key(text); }
+            changed has-focus => {
+                if !self.has-focus {
+                    MediaSettings.set-youversion-key(self.text);
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        Rectangle { width: 158px; }
+        FolderButton {
+            text: "Download Translation…";
+            clicked => { MediaSettings.download-translation(); }
         }
     }
 }

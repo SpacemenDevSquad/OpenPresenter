@@ -1,0 +1,33 @@
+# 0022 — Scripture
+
+- **Status:** Accepted
+
+## Decision
+
+**Bibles are downloaded, not bundled.** Settings → Media → Download Translation… lists what the [Free Use Bible API](https://bible.helloao.org) offers (about 1,500 translations), searched by name, language or abbreviation. Choosing one downloads it in the background.
+
+- The list and each translation come from the internet **only when the user opens the pop-up or chooses one**. Startup does no network.
+- A whole translation is one file, `/api/{id}/complete.simple.json`. The BSB is 8 MB and downloads in about a second.
+- Downloads run **one at a time**, on a thread of their own. Another one chosen meanwhile waits its turn. The top bar shows them in **a bar of their own**, beside the videos' one (0011). A bar not shown leaves no gap.
+
+**Each translation is a folder** in the media folder's `scripture` folder, named by its id, holding `bible.bin`:
+
+- `OPBIBLE\0`, then the format version (a little-endian `u32`, 1), then the translation's details and then its books, both `postcard`.
+- The details come first so the list of translations reads only the start of each file.
+- The BSB is 3.9 MB, read whole in 4 ms (release build, M1 Pro). Headings, footnotes and line breaks are left out: only the verses are kept.
+- It is written to `bible.bin.partial` and then renamed, so a cut-short download never looks finished.
+- Folders stay until **Purge Scripture…**, which asks, then deletes them all. Moving the library takes them along. Backups leave them out: they can be downloaded again.
+
+**The YouVersion API key** is kept in the library's settings, as plain text. It isn't used yet.
+
+## Why not
+
+- **Bundled Bibles:** megabytes most churches would never use.
+- **The JSON as downloaded:** twice the size, and slower to read.
+- **A SQLite file per translation:** heavier to write. Search will build its own index when it comes.
+
+## Watch out
+
+- Licenses vary: about half the translations don't allow commercial use. Each keeps its website and license link.
+- The catalog's checksums don't match the simple file, so they can't be checked. The download is HTTPS only, and its id must match the one asked for.
+- An id becomes a folder name, so only 1–64 letters, digits, `_` or `-` are accepted.

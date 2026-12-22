@@ -217,6 +217,10 @@ Pictures, videos and sounds: storing them, converting videos, and the Playback w
 | [`src/controller/media/folders.rs`](src/controller/media/folders.rs) | What Settings → Media's folders share: showing them all, a folder's size, opening it, asking before a purge, and where a video or sound that came inside a file goes. |
 | [`src/controller/media/sounds.rs`](src/controller/media/sounds.rs) | Packs sounds into files being saved, and stores those of opened files. |
 | [`src/controller/media/sound_settings.rs`](src/controller/media/sound_settings.rs) | Settings → Media: the sounds' folder's size, opening it, and purging unused sounds. |
+| [`src/controller/media/scripture/mod.rs`](src/controller/media/scripture/mod.rs) | The start of Bible translations: the list on offer, and the downloads waiting. |
+| [`src/controller/media/scripture/settings.rs`](src/controller/media/scripture/settings.rs) | Settings → Media: the Scripture folder's size, opening and purging it, and the YouVersion API key. |
+| [`src/controller/media/scripture/catalog.rs`](src/controller/media/scripture/catalog.rs) | The Download Translation pop-up: fetching the list off the window thread, and searching it. |
+| [`src/controller/media/scripture/downloads.rs`](src/controller/media/scripture/downloads.rs) | Downloads translations one at a time in the background, with their bar in the top bar. |
 | [`src/controller/media/audio.rs`](src/controller/media/audio.rs) | Settings → Audio: the devices for output and for monitoring. |
 | [`src/controller/media/videos/mod.rs`](src/controller/media/videos/mod.rs) | The start of the videos: what happens to one that is added. |
 | [`src/controller/media/videos/adding.rs`](src/controller/media/videos/adding.rs) | Adds videos, and makes the picture that stands for each. |
@@ -326,11 +330,11 @@ What belongs to the whole window.
 
 | File | What it does |
 |---|---|
-| [`ui/window/top_bar.slint`](ui/window/top_bar.slint) | The bar at the top: the tabs, the playlist's name and the displays. |
+| [`ui/window/top_bar.slint`](ui/window/top_bar.slint) | The bar at the top: the tabs, the playlist's name, the displays, and a bar each for videos converting and Bibles downloading. |
 | [`ui/window/navigation.slint`](ui/window/navigation.slint) | Which screen is open, and which tab in it. |
 | [`ui/window/submenus.slint`](ui/window/submenus.slint) | What is chosen in the menus inside the File menu. |
 | [`ui/window/actions.slint`](ui/window/actions.slint) | Actions for the whole app, mostly from the menus. |
-| [`ui/window/status.slint`](ui/window/status.slint) | The link to the output engine, the number of displays, and videos being converted. |
+| [`ui/window/status.slint`](ui/window/status.slint) | The link to the output engine, the number of displays, videos being converted and Bibles downloading. |
 
 ## `ui/theme/`
 
@@ -546,7 +550,8 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/credits.slint`](ui/settings/credits.slint) | The Credits page. |
 | [`ui/settings/commands.slint`](ui/settings/commands.slint) | The commands and their keys, for every screen. |
 | [`ui/settings/audio.slint`](ui/settings/audio.slint) | Sound devices. |
-| [`ui/settings/media.slint`](ui/settings/media.slint) | Settings → Media: the video settings, then the Images, Videos, Sounds and Fonts folders, each with Open and Purge. |
+| [`ui/settings/media.slint`](ui/settings/media.slint) | Settings → Media: the video settings, then the Images, Videos, Sounds, Fonts and Scripture folders, each with Open and Purge, then the YouVersion API key and Download Translation…. |
+| [`ui/settings/translation_dialog.slint`](ui/settings/translation_dialog.slint) | Download Translation: the Bible translations on offer, with a search. |
 | [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos, their largest size, and the video decoder (in Media). |
 | [`ui/settings/deck.slint`](ui/settings/deck.slint) | What new presentations start with. |
 | [`ui/settings/slide_sizes.slint`](ui/settings/slide_sizes.slint) | The Aspect ratio menus' sizes, and the list of custom ones. |
