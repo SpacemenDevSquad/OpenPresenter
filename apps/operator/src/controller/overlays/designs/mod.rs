@@ -175,6 +175,16 @@ impl Controller {
         editor.set_prop_transition(transition.kind);
         editor.set_prop_transition_time(transition.time.into());
         editor.set_prop_direction(transition.direction);
+        // A screen's own transition (ADR-0010).
+        let own = design
+            .filter(|_| self.design_kind() == Some(database::DesignKind::Screen))
+            .and_then(|design| design.transition);
+        let shown =
+            crate::controller::settings::transitions::ShownTransition::of(&own.unwrap_or_default());
+        editor.set_screen_transition_on(own.is_some());
+        editor.set_screen_transition(shown.kind);
+        editor.set_screen_transition_time(shown.time.into());
+        editor.set_screen_direction(shown.direction);
     }
 }
 

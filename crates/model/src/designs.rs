@@ -34,8 +34,10 @@ pub struct Design {
     /// while it is off.
     pub hidden_classes: Vec<String>,
     /// On a prop (ADR-0014): how it comes on a display, and goes off it
-    /// (the same, reversed). `None`: [`PROP_TRANSITION`]. Other designs
-    /// have none.
+    /// (the same, reversed). `None`: [`PROP_TRANSITION`]. On a screen
+    /// (ADR-0010): the transition of every slide change on its displays,
+    /// to black too, instead of the slides' and decks' (`None`: theirs).
+    /// Themes have none.
     pub transition: Option<Transition>,
 }
 

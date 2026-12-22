@@ -41,3 +41,34 @@ fn a_props_transition_shows_time_and_direction_only_when_they_apply() {
     wait(50);
     assert_eq!(height(), fade, "Confetti has no direction");
 }
+
+#[test]
+fn a_screen_overrides_slide_transitions_once_its_box_is_ticked() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_current_tab(2);
+    let editor = ui.global::<ui::Editor>();
+    editor.set_overlay_section(2);
+    editor.set_current_design(0);
+    let ticked = std::rc::Rc::new(std::cell::Cell::new(None));
+    let note = ticked.clone();
+    editor.on_set_screen_transition_on(move |on| note.set(Some(on)));
+    ui.show().expect("shows");
+    wait(50);
+    let height = || {
+        ElementHandle::find_by_element_type_name(&ui, "DesignSection")
+            .next()
+            .expect("the SCREEN section")
+            .size()
+            .height
+    };
+    let off = height();
+    let checkbox = ElementHandle::find_by_accessible_label(&ui, "Override slide transitions")
+        .next()
+        .expect("the box");
+    checkbox.invoke_accessible_default_action();
+    assert_eq!(ticked.get(), Some(true));
+    // The transition, a time, and (Card) a direction.
+    editor.set_screen_transition(2);
+    wait(50);
+    assert!(height() > off + 60.0, "{} after {off}", height());
+}

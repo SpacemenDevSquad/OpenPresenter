@@ -1,7 +1,7 @@
 //! The size, transition, and hidden kinds and classes of a design.
 
 use crate::controller::Controller;
-use crate::controller::settings::transitions::TransitionChange;
+use crate::controller::settings::transitions::{TransitionChange, overridden};
 use database::DesignKind;
 use model::SlideSize;
 
@@ -50,6 +50,41 @@ impl Controller {
             return None;
         }
         Some(self.current_design()?.prop_transition())
+    }
+
+    /// The SCREEN section's "Override slide transitions" box (ADR-0010):
+    /// ticked, every slide change on its displays uses the screen's own
+    /// transition, starting from a fade.
+    pub fn override_screen_transition(&mut self, on: bool) {
+        if self.design_kind() != Some(DesignKind::Screen) {
+            return;
+        }
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        let own = overridden(design.transition, on, model::Transition::default());
+        if design.transition != own {
+            design.transition = own;
+            self.save_design();
+        }
+        self.show_current_design();
+    }
+
+    /// The screen's own transition was changed (ADR-0010).
+    pub fn change_screen_transition(&mut self, change: TransitionChange) {
+        if self.design_kind() != Some(DesignKind::Screen) {
+            return;
+        }
+        let Some(own) = self
+            .current_design_mut()
+            .and_then(|design| design.transition.as_mut())
+        else {
+            return;
+        };
+        if change.apply(own) {
+            self.save_design();
+        }
+        self.show_current_design();
     }
 
     /// The SCREEN section's Hide slide checkbox (ADR-0010).

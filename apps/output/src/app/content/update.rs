@@ -1,15 +1,14 @@
 //! Bringing every display up to date with what is live.
 
 use crate::app::content::image::Content;
-use crate::app::presentation::FADE;
 use crate::app::running::Running;
-use crate::app::transition::{Transition, same_slide, shader_style};
+use crate::app::transition::{Transition, same_slide, transition_into};
 use crate::gpu::badge::Corner;
 use crate::gpu::frame_stats::FrameStats;
 use crate::slides::prerender;
 use slide_render::SlideRenderer;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// Font size of the debug overlay, in logical pixels (scaled up on
 /// high-density displays such as Retina screens).
@@ -74,20 +73,20 @@ impl Running {
                 let Some(gpu) = &self.gpu else {
                     continue;
                 };
-                // The transition into a slide is its deck's; to black, a
-                // fade. An edit of the slide on screen cuts.
                 let edited = same_slide(self.outputs[index].showing, wanted, self.loaded_version);
-                let (style, duration) = match wanted {
-                    Content::Slide { .. } if edited => (None, Duration::ZERO),
+                let slide_transition = match wanted {
                     Content::Slide { index, .. } => {
-                        let transition = self.transitions.get(index).copied().unwrap_or_default();
-                        (
-                            shader_style(&transition),
-                            Duration::from_millis(u64::from(transition.duration())),
-                        )
+                        self.transitions.get(index).copied().unwrap_or_default()
                     }
-                    Content::Black => (Some((0, 0)), FADE),
+                    Content::Black => model::Transition::default(),
                 };
+                let screen_transition = self
+                    .look_of
+                    .get(&self.outputs[index].label)
+                    .and_then(|look| self.looks.get(*look))
+                    .and_then(|screen| screen.transition);
+                let (style, duration) =
+                    transition_into(wanted, edited, slide_transition, screen_transition);
                 let output = &mut self.outputs[index];
                 // Mid-transition, the running one ends at once and the new
                 // one starts from its last image, so quick clicks never

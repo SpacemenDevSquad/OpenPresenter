@@ -224,6 +224,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Config → Content → Timer: the box counts with the timer on the output; with Keep counting on, Overtime color turns it that color past zero. Current Time: the time now, in the chosen zone (typing in the menu's search box narrows it; "new york" finds America/New_York), AM/PM or 24HR, seconds ticking when chosen; idle CPU stays near zero without one | | | |
 | Give a slide's text box and a prop's a class; a macro's set class text and hide class change them on the output, and a timer in set class text counts on them | | | |
 | Screen hides chosen element kinds | | | |
+| Overlays → Screens: tick Override slide transitions and pick Push: every slide change and black on displays using that screen pushes, while other displays use the deck's; untick and the deck's returns; props keep their own | | | |
 | Macros tab: blocks snap together; save, symbol, pin | | | |
 | Right-click a macro → Export Macro…; import it (File → Import Macro…, or drop it): same blocks and symbol, prop/screen/timer/macro choices empty, displays and classes kept, a taken name gets a number | | | |
 | Pinned macros run from the Show sidebar | | | |

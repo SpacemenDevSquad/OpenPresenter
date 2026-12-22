@@ -44,6 +44,30 @@ pub(crate) fn shader_style(transition: &model::Transition) -> Option<(u8, u8)> {
     Some((kind, direction))
 }
 
+/// How an output goes to `wanted`: the shader's numbers (`None`: a cut)
+/// and how long. A screen's own transition (ADR-0010) replaces every
+/// other; otherwise a slide comes in with `slide_transition` (its own or
+/// its deck's) and black fades. An `edited` slide on screen always cuts.
+pub(crate) fn transition_into(
+    wanted: Content,
+    edited: bool,
+    slide_transition: model::Transition,
+    screen_transition: Option<model::Transition>,
+) -> (Option<(u8, u8)>, Duration) {
+    let of = |transition: model::Transition| {
+        (
+            shader_style(&transition),
+            Duration::from_millis(u64::from(transition.duration())),
+        )
+    };
+    match (wanted, screen_transition) {
+        (Content::Slide { .. }, _) if edited => (None, Duration::ZERO),
+        (_, Some(transition)) => of(transition),
+        (Content::Slide { .. }, None) => of(slide_transition),
+        (Content::Black, None) => (Some((0, 0)), crate::app::presentation::FADE),
+    }
+}
+
 /// Whether going from `showing` to `wanted` keeps the same slide on
 /// screen: an edit of the live slide, which cuts instead of playing a
 /// transition. Versions from `loaded_version` on are edits of the same
