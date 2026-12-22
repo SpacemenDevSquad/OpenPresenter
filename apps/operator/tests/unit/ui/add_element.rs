@@ -99,13 +99,6 @@ fn stored_media_is_chosen_from_a_list_or_imported() {
     wait(20);
     let cells: Vec<_> = ElementHandle::find_by_accessible_label(&ui, "Picture").collect();
     assert_eq!(cells.len(), 12);
-    // The fourth starts the second row.
-    assert!(cells[3].absolute_position().y > cells[0].absolute_position().y);
-    assert_eq!(
-        cells[3].absolute_position().x,
-        cells[0].absolute_position().x
-    );
-    assert!(cells[0].size().width >= 190.0, "tiles are large");
     let scroller = ElementHandle::find_by_element_type_name(&ui, "ScrollView")
         .find(|view| view.size().width > 600.0)
         .expect("the grid scrolls");

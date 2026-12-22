@@ -19,7 +19,7 @@ fn press(ui: &AppWindow, key: impl Into<SharedString>) {
 }
 
 #[test]
-fn the_license_number_is_typed_under_the_aspect_ratio() {
+fn the_license_number_typed_is_sent() {
     let ui = window(1400.0, 900.0);
     ui.global::<ui::Navigation>().set_current_tab(3);
     ui.global::<ui::Navigation>().invoke_jump_to_settings(1);
@@ -29,15 +29,6 @@ fn the_license_number_is_typed_under_the_aspect_ratio() {
     deck.on_set_ccli_license(move |text| note.borrow_mut().push(text.to_string()));
     ui.show().expect("shows");
     wait(50);
-    let label = |text: &str| {
-        ElementHandle::find_by_accessible_label(&ui, text)
-            .next()
-            .unwrap_or_else(|| panic!("{text}"))
-            .absolute_position()
-            .y
-    };
-    assert!(label("CCLI license #") > label("Aspect ratio"));
-    assert!(label("CCLI license #") < label("Transition"));
     let field = ElementHandle::find_by_element_type_name(&ui, "DeckOptions")
         .next()
         .expect("the Deck section")
@@ -56,28 +47,4 @@ fn the_license_number_is_typed_under_the_aspect_ratio() {
     }
     press(&ui, Key::Return);
     assert_eq!(heard.borrow().first().map(String::as_str), Some("123"));
-}
-
-#[test]
-fn song_info_is_the_last_content_choice() {
-    let ui = window(1400.0, 2000.0);
-    ui.global::<ui::Navigation>().set_current_tab(1);
-    let editor = ui.global::<ui::Editor>();
-    editor.set_toolbar_tab(1);
-    editor.set_current_slide(0);
-    editor.set_selected_kind(0);
-    editor.set_selected_count(1);
-    let config = ui.global::<ui::ElementConfig>();
-    config.set_shown(true);
-    config.set_source_shown(true);
-    config.set_source(6);
-    ui.show().expect("shows");
-    wait(50);
-    // The menu shows the choice's name, and nothing of the timer's or
-    // time's settings.
-    assert!(ElementHandle::find_by_accessible_label(&ui, "Song info").count() > 0);
-    assert_eq!(
-        ElementHandle::find_by_accessible_label(&ui, "Show seconds").count(),
-        0
-    );
 }

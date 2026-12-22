@@ -19,7 +19,7 @@ fn categories(count: usize) -> slint::ModelRc<CategoryRow> {
 }
 
 #[test]
-fn categories_are_renamed_and_deleted_in_a_box_as_wide_as_the_timers() {
+fn categories_are_renamed_and_deleted_in_a_scrolling_box() {
     // Tall enough to show both sections.
     let ui = window(1400.0, 3000.0);
     ui.global::<ui::Navigation>().set_current_tab(3);
@@ -59,24 +59,6 @@ fn categories_are_renamed_and_deleted_in_a_box_as_wide_as_the_timers() {
     button("Delete").invoke_accessible_default_action();
     wait(20);
     assert_eq!(*heard.borrow(), ["rename 7", "delete 7"]);
-    // The same right edge as the timers' box: the bins line up.
-    let timers_bin = ElementHandle::find_by_element_type_name(&ui, "TimerOptions")
-        .next()
-        .expect("the Timers section")
-        .query_descendants()
-        .match_predicate(|element| element.accessible_label().as_deref() == Some("Delete"))
-        .find_first()
-        .expect("a timer's bin");
-    let (left, right) = (
-        button("Delete").absolute_position().x - section().absolute_position().x,
-        timers_bin.absolute_position().x
-            - ElementHandle::find_by_element_type_name(&ui, "TimerOptions")
-                .next()
-                .expect("the Timers section")
-                .absolute_position()
-                .x,
-    );
-    assert!((left - right).abs() < 0.5, "{left} and {right}");
     library.set_categories(categories(3));
     wait(50);
     // A thin line between each two rows, none above the first.

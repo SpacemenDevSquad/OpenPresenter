@@ -151,21 +151,6 @@ fn the_aspect_ratio_menus_offer_the_custom_sizes() {
         .match_predicate(|element| element.accessible_label().as_deref() == Some("2:1"))
         .find_first();
     assert!(shown.is_some(), "the Aspect ratio menu shows 2:1");
-    // The custom ones come after every default for new decks.
-    let below = |label: &'static str| {
-        deck.query_descendants()
-            .match_predicate(move |element| element.accessible_label().as_deref() == Some(label))
-            .find_first()
-            .map(|element| element.absolute_position().y)
-            .unwrap_or_else(|| panic!("{label}"))
-    };
-    let custom = ElementHandle::find_by_element_type_name(&ui, "CustomSizeOptions")
-        .next()
-        .expect("the custom ratios")
-        .absolute_position()
-        .y;
-    assert!(custom > below("Transition"), "below the transition");
-    assert!(custom < below("Text imports"), "above the imports");
 }
 
 #[test]

@@ -363,7 +363,3 @@ pub const CREDITS: &[(&str, &[Credit])] = &[
         ],
     ),
 ];
-
-#[cfg(test)]
-#[path = "../tests/unit/credits.rs"]
-mod tests;

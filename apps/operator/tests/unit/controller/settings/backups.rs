@@ -1,5 +1,5 @@
 use super::options::{last_backup, shown_date};
-use super::{MAX_KEEP, SCHEDULES, Schedule, clamp_keep, time_left};
+use super::{MAX_KEEP, clamp_keep, time_left};
 use chrono::{NaiveDate, NaiveDateTime};
 use std::time::Duration;
 
@@ -7,12 +7,6 @@ fn at(hour: u32, minute: u32) -> NaiveDateTime {
     NaiveDate::from_ymd_opt(2026, 12, 17)
         .and_then(|day| day.and_hms_opt(hour, minute, 0))
         .expect("a time")
-}
-
-#[test]
-fn backups_are_off_until_turned_on() {
-    // What is used when nothing was chosen.
-    assert_eq!(SCHEDULES[0].2, Schedule::Off);
 }
 
 #[test]

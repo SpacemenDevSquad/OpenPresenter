@@ -1,4 +1,4 @@
-use crate::fonts::{BUNDLED_FAMILIES, DEFAULT_FAMILY, is_bundled};
+use crate::fonts::{BUNDLED_FAMILIES, is_bundled};
 use crate::renderer::{RenderedSlide, SlideRenderer};
 use crate::test_support::{render_slide, styled};
 use crate::text::families::{font_families, nearest_weight};
@@ -59,7 +59,6 @@ fn every_bundled_family_is_loaded() {
     }
     assert!(is_bundled("noto sans"));
     assert!(!is_bundled("Comic Sans MS"));
-    assert_eq!(DEFAULT_FAMILY, model::DEFAULT_FONT_FAMILY);
 }
 
 #[test]

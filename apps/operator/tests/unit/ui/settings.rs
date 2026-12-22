@@ -70,43 +70,6 @@ fn the_library_buttons_wrap_in_a_small_window_rather_than_squeeze() {
 }
 
 #[test]
-fn no_categories_yet_is_in_the_middle_of_its_box() {
-    let ui = window(1400.0, 900.0);
-    ui.global::<ui::Navigation>().set_current_tab(3);
-    ui.global::<ui::Navigation>().set_settings_page(1);
-    ui.show().expect("shows");
-    wait(50);
-    let text = ElementHandle::find_by_accessible_label(&ui, "No categories")
-        .next()
-        .expect("the placeholder");
-    // It fills its box, as big as the timers' (400 by 200).
-    let size = text.size();
-    assert_eq!((size.width, size.height), (400.0, 200.0));
-}
-
-#[test]
-fn the_backup_fields_are_the_same_width() {
-    let ui = window(1400.0, 900.0);
-    ui.global::<ui::Navigation>().set_current_tab(3);
-    ui.global::<ui::Navigation>().set_settings_page(1);
-    ui.show().expect("shows");
-    let row = |label: &str| {
-        let text = ElementHandle::find_by_accessible_label(&ui, label)
-            .next()
-            .expect("the label");
-        let y = text.absolute_position().y;
-        move |found: &(LogicalPosition, LogicalSize)| (found.0.y - y).abs() < 20.0
-    };
-    let schedule = boxes(&ui, "DropDown").into_iter().find(row("Back up"));
-    let arrows = boxes(&ui, "StepArrows")
-        .into_iter()
-        .find(row("Keep the last"));
-    let (schedule, arrows) = (schedule.expect("a drop-down"), arrows.expect("arrows"));
-    let right_edge = |(corner, size): (LogicalPosition, LogicalSize)| corner.x + size.width;
-    assert!((right_edge(schedule) - right_edge(arrows)).abs() < 0.5);
-}
-
-#[test]
 fn back_up_now_is_off_while_a_backup_is_made() {
     let ui = window(1400.0, 900.0);
     ui.global::<ui::Navigation>().set_current_tab(3);

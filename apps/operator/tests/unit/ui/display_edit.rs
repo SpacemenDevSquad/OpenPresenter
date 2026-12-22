@@ -41,17 +41,11 @@ fn a_displays_edit_button_opens_its_name_and_screen() {
     });
     ui.show().expect("shows");
     wait(50);
-    // The row shows no screen name, only the two buttons.
-    assert_eq!(
-        ElementHandle::find_by_accessible_label(&ui, "Stage").count(),
-        0
-    );
-    let buttons: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "TimerButton").collect();
-    assert_eq!(buttons.len(), 2, "edit and remove");
     let middle = |button: &ElementHandle| {
         let (corner, size) = (button.absolute_position(), button.size());
         LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0)
     };
+    let buttons: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "TimerButton").collect();
     click_at(ui.window(), middle(&buttons[1]), 20);
     click_at(ui.window(), middle(&buttons[0]), 20);
     wait(50);

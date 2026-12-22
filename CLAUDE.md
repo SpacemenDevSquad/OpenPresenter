@@ -104,6 +104,7 @@ It must run well on a ten-year-old laptop. Breaking one of these budgets is a bu
 ## Tests
 
 - New behavior gets tests. A bug gets a test that fails before the fix.
+- Test behavior, not things that are fixed: no checks of constants, labels, fixed text or static positions.
 - Tests are in `tests/`, apart from the code (see Layout). `slide-render` has PNG snapshots (`insta`): look at them before accepting new ones.
 - Clicks and drags in the UI are tested without a window in `apps/operator/tests/unit/ui/`.
 - Tests that need real files or devices run only when their `OPENPRESENTER_…` variable is set.

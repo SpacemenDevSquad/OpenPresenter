@@ -51,29 +51,8 @@ fn timers_are_made_changed_and_deleted_in_a_box_of_fixed_height() {
             .find_first()
             .unwrap_or_else(|| panic!("the {label} button"))
     };
-    // The time, the pencil and the bin are evenly spaced: each symbol is
-    // 16 px wide in the middle of its 28 px button.
-    let time = section()
-        .query_descendants()
-        .match_predicate(|element| element.accessible_label().as_deref() == Some("5:00"))
-        .find_first()
-        .expect("the time");
-    let (edit, delete) = (button("Edit"), button("Delete"));
-    let time_end = time.absolute_position().x + time.size().width;
-    let pencil = edit.absolute_position().x + 6.0;
-    let bin = delete.absolute_position().x + 6.0;
-    let first_gap = pencil - time_end;
-    let second_gap = bin - (pencil + 16.0);
-    assert!(
-        (first_gap - second_gap).abs() < 0.5,
-        "{first_gap} then {second_gap}"
-    );
     button("Edit").invoke_accessible_default_action();
     button("Delete").invoke_accessible_default_action();
-    assert!(
-        button("Create New Timer").absolute_position().y < edit.absolute_position().y,
-        "the button is above the list"
-    );
     button("Create New Timer").invoke_accessible_default_action();
     wait(20);
     assert_eq!(*heard.borrow(), ["edit 0", "delete 0", "add"]);

@@ -24,7 +24,6 @@ mod menu_bar;
 mod pop_out;
 mod prop_transition;
 mod scripture;
-mod section_order;
 mod settings;
 mod settings_categories;
 mod settings_media;
