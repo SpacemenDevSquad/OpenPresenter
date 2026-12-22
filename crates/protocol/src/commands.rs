@@ -91,6 +91,13 @@ pub enum Command {
         /// What they show.
         text: String,
     },
+    /// What the library's timers show now (ADR-0014), for text boxes
+    /// showing one (ADR-0010): sent when any of them changes, about once a
+    /// second while one runs. Every timer, each time.
+    SetTimerTexts {
+        /// Each timer's text and whether it is past zero.
+        timers: Vec<TimerText>,
+    },
     /// Hides (or shows again) the elements of class `class`, on the
     /// slides, props and screens (ADR-0014). Not saved: gone when the output engine restarts.
     SetClassHidden {
@@ -198,4 +205,15 @@ pub struct DisplayScreen {
     pub display: String,
     /// The screen.
     pub screen: model::Screen,
+}
+
+/// What one of the library's timers shows now (ADR-0014).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimerText {
+    /// The timer's id in the library.
+    pub timer: i64,
+    /// As the Show tab's Timers list shows it, such as "4:59".
+    pub text: String,
+    /// It keeps counting and is past zero.
+    pub overtime: bool,
 }

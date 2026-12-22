@@ -6,7 +6,6 @@
 //! through slide changes until taken off. A blacked-out display hides it
 //! (the caller decides that, from `Show`).
 
-use crate::slides::classes::ClassChanges;
 use protocol::{Command, PropPlace as Where};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -36,27 +35,29 @@ impl ShownProp {
     }
 
     /// The prop as it looks while slide `live` of `slides` is on screen
-    /// (`None`: no slide's words are) and with what macros changed by
-    /// class, and a number for that look: the same look, the same number.
-    /// Text boxes showing a slide's words (ADR-0010) show them; a prop
-    /// with neither always looks the same (`None`: its own slide), so it
-    /// is drawn again only when it changes.
+    /// (`None`: no slide's words are), with `shown_text` filled in (what
+    /// macros changed by class, timers and the time), and a number for
+    /// that look: the same look, the same number. Text boxes showing a
+    /// slide's words (ADR-0010) show them; a prop with none of these
+    /// always looks the same (`None`: its own slide), so it is drawn again
+    /// only when it changes.
     pub fn view(
         &self,
         slides: &[model::Slide],
         live: Option<usize>,
-        classes: &ClassChanges,
+        shown_text: impl Fn(&model::Slide) -> Option<model::Slide>,
     ) -> (Option<model::Slide>, u64) {
         use std::hash::{Hash, Hasher};
-        // What macros changed by class first (ADR-0014): a box given text
-        // by class no longer shows a slide's words.
-        let classed = classes.apply_to(&self.design.slide);
-        let slide = classed.as_ref().unwrap_or(&self.design.slide);
+        // What macros changed by class, timers and the time first
+        // (`shown_text`): a box given text by class no longer shows a
+        // slide's words.
+        let changed = shown_text(&self.design.slide);
+        let slide = changed.as_ref().unwrap_or(&self.design.slide);
         let sourced = match live {
             Some(index) => slide.with_text_sources(slides, index),
             None => slide.with_text_sources(&[], 0),
         };
-        let Some(shown) = sourced.or(classed) else {
+        let Some(shown) = sourced.or(changed) else {
             return (None, self.version);
         };
         let mut hasher = std::collections::hash_map::DefaultHasher::new();

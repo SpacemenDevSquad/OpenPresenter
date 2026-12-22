@@ -98,11 +98,8 @@ fn a_prop_showing_a_slides_words_is_drawn_again_only_when_they_change() {
     let mut props = Props::default();
     props.apply(&show(1, None));
     let plain = props.iter().next().expect("shown").clone();
-    let classes = crate::slides::classes::ClassChanges::default();
-    assert_eq!(
-        plain.view(&slides, Some(0), &classes),
-        (None, plain.version)
-    );
+    let classes = |_: &Slide| None;
+    assert_eq!(plain.view(&slides, Some(0), classes), (None, plain.version));
     // A lower third with the live slide's words.
     let mut design = model::Design::new("Lyrics");
     let mut text_box = TextBox::filling(size, "Current slide");
@@ -114,18 +111,18 @@ fn a_prop_showing_a_slides_words_is_drawn_again_only_when_they_change() {
         display: None,
     });
     let lyrics = props.iter().next().expect("shown").clone();
-    let (shown, first) = lyrics.view(&slides, Some(0), &classes);
+    let (shown, first) = lyrics.view(&slides, Some(0), classes);
     let words: Vec<String> = shown
         .expect("its own look")
         .text_boxes()
         .map(|text_box| text_box.text.clone())
         .collect();
     assert_eq!(words, ["One"]);
-    let (_, second) = lyrics.view(&slides, Some(1), &classes);
-    let (_, third) = lyrics.view(&slides, Some(2), &classes);
+    let (_, second) = lyrics.view(&slides, Some(1), classes);
+    let (_, third) = lyrics.view(&slides, Some(2), classes);
     assert_ne!(first, second, "new words, new image");
     assert_eq!(second, third, "the same words, the same image");
-    let (shown, _) = lyrics.view(&slides, None, &classes);
+    let (shown, _) = lyrics.view(&slides, None, classes);
     assert_eq!(
         shown
             .expect("its own look")
@@ -151,10 +148,10 @@ fn a_prop_changed_by_class_gets_a_new_look() {
     });
     let prop = props.iter().next().expect("shown").clone();
     let mut classes = crate::slides::classes::ClassChanges::default();
-    let (_, before) = prop.view(&[], None, &classes);
+    let (_, before) = prop.view(&[], None, |slide| classes.apply_to(slide));
     assert_eq!(before, prop.version);
     classes.set_text("name", "Pastor Sam");
-    let (shown, after) = prop.view(&[], None, &classes);
+    let (shown, after) = prop.view(&[], None, |slide| classes.apply_to(slide));
     assert_ne!(after, before);
     assert_eq!(
         shown
@@ -165,6 +162,6 @@ fn a_prop_changed_by_class_gets_a_new_look() {
         Some("Pastor Sam")
     );
     classes.set_hidden("name", true);
-    let (_, hidden) = prop.view(&[], None, &classes);
+    let (_, hidden) = prop.view(&[], None, |slide| classes.apply_to(slide));
     assert_ne!(hidden, after, "hiding it changes its look too");
 }

@@ -122,11 +122,15 @@ pub(crate) struct Running {
     pub(crate) generation: u64,
     /// The screens displays use (ADR-0010), each once.
     pub(crate) looks: Vec<Arc<model::Screen>>,
-    /// Each display's screen as the operator sent it, and the changes
-    /// macros made to screens' classes (ADR-0014): `looks` are these with
-    /// the changes made.
+    /// Each display's screen as the operator sent it, the changes macros
+    /// made by class (ADR-0014), and what the timers show (ADR-0010):
+    /// `looks` are the screens with these filled in, as are `slides`.
     pub(crate) sent_screens: Vec<protocol::DisplayScreen>,
     pub(crate) class_changes: crate::slides::classes::ClassChanges,
+    pub(crate) live_texts: crate::slides::live_texts::LiveTexts,
+    /// When the time of day next changes, while a slide, screen or prop
+    /// shows it (ADR-0010); otherwise nothing ticks.
+    pub(crate) next_clock: Option<Instant>,
     /// Which of `looks` each display (by label) uses; others show the
     /// default look.
     pub(crate) look_of: HashMap<String, usize>,

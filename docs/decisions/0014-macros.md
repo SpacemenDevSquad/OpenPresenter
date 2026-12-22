@@ -47,7 +47,7 @@ People build their own shortcuts by snapping blocks together, as in Scratch, on 
 - **Running macros in the output engine:** every step would need a message of its own.
 - **Timers made by macro blocks:** two sets of timers, one only macros could see, confused people; a timer is now made once, in the Show tab, and used everywhere.
 - **Tracking props in the operator:** wrong after an output restart.
-- **`jiff` for timers:** maintained, but new; `chrono` was already in the build through Slint. Its "unmaintained" advisory is allowed in `deny.toml` until Slint drops it.
+- **`jiff` for timers:** `chrono` was already in the build through Slint, and timers need only the local time of day. Its "unmaintained" advisory is allowed in `deny.toml` until Slint drops it. `jiff` is in the build now too, for text boxes showing the time in other zones (ADR-0010), so timers can move to it then.
 
 ## Watch out
 

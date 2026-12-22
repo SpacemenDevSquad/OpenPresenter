@@ -19,6 +19,7 @@ import { AddDisplayDialog, KeepDisplayDialog } from "displays/dialogs.slint";
 import { DisplayData, Displays } from "displays/displays.slint";
 import { SlideEditor } from "editor/slide_editor.slint";
 import { Looks } from "editor/looks.slint";
+import { ElementConfig } from "editor/config_state.slint";
 import { Editor } from "editor/state.slint";
 import { DesignData, EditorElement, GuideLine, KindRow, LinePiece, PointPlace, SelectionRect } from "editor/types.slint";
 import { Files } from "files/files.slint";
@@ -62,7 +63,7 @@ import { ConnectionState, Status } from "window/status.slint";
 import { FileChoice, Submenus } from "window/submenus.slint";
 import { TopBar } from "window/top_bar.slint";
 
-export { Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, ImageSettings, VideoSettings, FontSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
+export { Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, ImageSettings, VideoSettings, FontSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, ElementConfig, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
 
 export component AppWindow inherits Window {
     title: root.window-title;

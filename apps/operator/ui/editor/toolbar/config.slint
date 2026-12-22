@@ -4,9 +4,10 @@
 // imported text goes in.
 
 import { CheckBox } from "../../controls/check_box.slint";
+import { ColorField } from "../../controls/color_field.slint";
 import { DropDown } from "../../controls/drop_down.slint";
 import { LabelField, NumberField } from "../../controls/fields.slint";
-import { Theme } from "../../theme/theme.slint";
+import { ElementConfig } from "../config_state.slint";
 import { Editor } from "../state.slint";
 import { Divider, FieldRow, Section } from "sections.slint";
 
@@ -14,7 +15,7 @@ export component ConfigSection inherits VerticalLayout {
     Divider { }
     Section {
         title: "CONFIG";
-        if Editor.live-shown && Editor.screen-config-shown: FieldRow {
+        if Editor.live-shown && ElementConfig.on-screen: FieldRow {
             label: "Input";
             DropDown {
                 model: ["None", "Video", "Audio", "Display Capture"];
@@ -22,35 +23,80 @@ export component ConfigSection inherits VerticalLayout {
                 selected => { Editor.set-live-kind(self.current-index); }
             }
         }
-        if Editor.text-source-shown: FieldRow {
+        if ElementConfig.source-shown: FieldRow {
             label: "Content";
             DropDown {
-                model: ["Standard text", "Current slide", "Previous slide", "Next slide"];
-                current-index <=> Editor.text-source;
-                selected => { Editor.set-text-source(self.current-index); }
+                model: ["Standard text", "Current slide", "Previous slide", "Next slide", "Timer", "Current Time"];
+                current-index <=> ElementConfig.source;
+                selected => { ElementConfig.set-source(self.current-index); }
             }
         }
-        // A theme's text box.
-        if Editor.import-config-shown: CheckBox {
-            text: "Receive text input from import";
-            checked <=> Editor.import-box;
-            toggled => { Editor.set-import-box(self.checked); }
+        // A timer.
+        if ElementConfig.source-shown && ElementConfig.source == 4: FieldRow {
+            label: "Timer";
+            DropDown {
+                model: ElementConfig.timers;
+                current-index <=> ElementConfig.timer;
+                selected => { ElementConfig.set-timer(self.current-index); }
+            }
         }
-        if Editor.import-config-shown && Editor.import-box: FieldRow {
+        if ElementConfig.source-shown && ElementConfig.source == 4 && ElementConfig.overtime-shown: CheckBox {
+            text: "Overtime color";
+            checked <=> ElementConfig.overtime-on;
+            toggled => { ElementConfig.set-overtime-on(self.checked); }
+        }
+        if ElementConfig.source-shown && ElementConfig.source == 4 && ElementConfig.overtime-shown && ElementConfig.overtime-on: FieldRow {
+            label: "Color";
+            ColorField {
+                color: ElementConfig.overtime-color;
+                hex <=> ElementConfig.overtime-hex;
+                picked(color) => { Editor.set-color(5, color); }
+                hex-typed(text) => { Editor.set-color-hex(5, text); }
+            }
+        }
+        // The time.
+        if ElementConfig.source-shown && ElementConfig.source == 5: FieldRow {
+            label: "Time zone";
+            DropDown {
+                model: ElementConfig.zones;
+                current-index <=> ElementConfig.zone;
+                selected => { ElementConfig.set-zone(self.current-index); }
+            }
+        }
+        if ElementConfig.source-shown && ElementConfig.source == 5: FieldRow {
+            label: "Format";
+            DropDown {
+                model: ["AM/PM", "24HR"];
+                current-index <=> ElementConfig.hours;
+                selected => { ElementConfig.set-hours(self.current-index); }
+            }
+        }
+        if ElementConfig.source-shown && ElementConfig.source == 5: CheckBox {
+            text: "Show seconds";
+            checked <=> ElementConfig.seconds;
+            toggled => { ElementConfig.set-seconds(self.checked); }
+        }
+        // A theme's text box.
+        if ElementConfig.import-shown: CheckBox {
+            text: "Receive text input from import";
+            checked <=> ElementConfig.import-box;
+            toggled => { ElementConfig.set-import-box(self.checked); }
+        }
+        if ElementConfig.import-shown && ElementConfig.import-box: FieldRow {
             label: "Lines";
             NumberField {
-                text <=> Editor.import-lines-text;
-                apply(text) => { Editor.set-import-lines-text(text); }
-                step(step) => { Editor.step-import-lines(step); }
+                text <=> ElementConfig.import-lines-text;
+                apply(text) => { ElementConfig.set-import-lines-text(text); }
+                step(step) => { ElementConfig.step-import-lines(step); }
             }
         }
         FieldRow {
             label: "Class";
             LabelField {
-                text <=> Editor.element-class;
+                text <=> ElementConfig.class;
                 // Applied on Enter or when the field is left.
-                accepted(text) => { Editor.set-element-class(text); }
-                left(text) => { Editor.set-element-class(text); }
+                accepted(text) => { ElementConfig.set-class(text); }
+                left(text) => { ElementConfig.set-class(text); }
             }
         }
     }

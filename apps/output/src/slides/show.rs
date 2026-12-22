@@ -139,6 +139,7 @@ impl Show {
             // Screens' classes are changed by `classes` (ADR-0014).
             | Command::SetClassText { .. }
             | Command::SetClassHidden { .. }
+            | Command::SetTimerTexts { .. }
             | Command::Shutdown => {}
         }
         self.live != before

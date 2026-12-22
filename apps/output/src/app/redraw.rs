@@ -48,6 +48,7 @@ impl Running {
                     .filter_map(|output| output.pointer_until),
             )
             .chain(self.playback_wake())
+            .chain(self.next_clock)
             .fold(self.next_check, Instant::min)
     }
 

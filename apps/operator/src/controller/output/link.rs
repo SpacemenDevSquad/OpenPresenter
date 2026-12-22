@@ -104,6 +104,10 @@ impl Controller {
             screens: Vec::new(),
         });
         self.send_screens();
+        // So do the timers' texts (ADR-0010): read now if they weren't.
+        self.quick_timers.sent = None;
+        self.listed_timers();
+        self.show_timers(false);
         if first_connection {
             // Pictures left from a crash or forced quit go, now that what
             // is on screen is known (ADR-0009).

@@ -46,3 +46,26 @@ fn a_box_showing_other_text_is_left_out_of_its_slides_words() {
         .collect();
     assert_eq!(texts, ["Words", "Words"]);
 }
+
+#[test]
+fn timers_and_clocks_are_not_a_slides_words() {
+    use crate::text::text_box::Clock;
+    let size = SlideSize::default();
+    let mut slides = vec![Slide::from_text("Words", size)];
+    slides[0]
+        .elements
+        .push(sourced(TextSource::CurrentTime(Clock::default())));
+    // Filled in by the output engine, not from slides.
+    assert!(!slides[0].has_text_sources());
+    assert_eq!(slides[0].with_text_sources(&slides, 0), None);
+    let clock = |twenty_four_hours, seconds| {
+        TextSource::CurrentTime(Clock {
+            zone: None,
+            twenty_four_hours,
+            seconds,
+        })
+        .placeholder()
+    };
+    assert_eq!(clock(false, false), "12:00 PM");
+    assert_eq!(clock(true, true), "12:00:00");
+}

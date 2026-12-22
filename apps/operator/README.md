@@ -117,6 +117,8 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/text_style.rs`](src/controller/editor/text_style.rs) | Changes how text looks: bold, italic, alignment and so on. |
 | [`src/controller/editor/text_effects.rs`](src/controller/editor/text_effects.rs) | Changes line spacing, and the outline and shadow of letters. |
 | [`src/controller/editor/text_source.rs`](src/controller/editor/text_source.rs) | Sets where a text box gets its text, and the class name that macros use. |
+| [`src/controller/editor/config.rs`](src/controller/editor/config.rs) | Shows the Config section for the selected element, and lists the time zones. |
+| [`src/controller/editor/live_text.rs`](src/controller/editor/live_text.rs) | A text box showing a timer or the time: which timer, its overtime color, and the time's zone and format. |
 | [`src/controller/editor/text_editing.rs`](src/controller/editor/text_editing.rs) | Starts and ends typing on a slide. |
 | [`src/controller/editor/typing/mod.rs`](src/controller/editor/typing/mod.rs) | Typing on the slide: the caret, the selection and the changed text. |
 | [`src/controller/editor/typing/presses.rs`](src/controller/editor/typing/presses.rs) | Tells clicks, double-clicks and drags on text apart. |
@@ -432,6 +434,7 @@ The slide editor, on the Edit and Overlays tabs.
 |---|---|
 | [`ui/editor/slide_editor.slint`](ui/editor/slide_editor.slint) | The whole editor: the list, the slide and the toolbar. |
 | [`ui/editor/state.slint`](ui/editor/state.slint) | What the editor shows, and what is done in it. |
+| [`ui/editor/config_state.slint`](ui/editor/config_state.slint) | What the Config section shows of the selected element, and what is done in it. |
 | [`ui/editor/looks.slint`](ui/editor/looks.slint) | What the toolbar shows about gradients, letter outlines, shadows and lines, and what is done to them. |
 | [`ui/editor/types.slint`](ui/editor/types.slint) | What the editor is told about a slide and its elements. |
 | [`ui/editor/slide_list.slint`](ui/editor/slide_list.slint) | The slides at the left of the Edit tab. |

@@ -5,6 +5,7 @@
 mod add_element;
 mod add_song;
 mod canvas;
+mod config_content;
 mod controls;
 mod deck_tab;
 mod editor_placeholder;

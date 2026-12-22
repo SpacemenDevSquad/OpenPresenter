@@ -121,12 +121,17 @@ impl Running {
             }
             Command::SetClassText { class, text } => {
                 if self.class_changes.set_text(&class, &text) {
-                    self.classes_changed();
+                    self.shown_text_changed();
                 }
             }
             Command::SetClassHidden { class, hidden } => {
                 if self.class_changes.set_hidden(&class, hidden) {
-                    self.classes_changed();
+                    self.shown_text_changed();
+                }
+            }
+            Command::SetTimerTexts { timers } => {
+                if self.live_texts.set_timers(timers) {
+                    self.shown_text_changed();
                 }
             }
             Command::ShowProp { .. } | Command::HideProp { .. } | Command::HideAllProps => {

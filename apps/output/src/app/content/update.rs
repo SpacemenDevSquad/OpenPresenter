@@ -38,6 +38,7 @@ impl Running {
     /// changed and its image is ready everywhere, brings new or resized
     /// outputs up to date, then asks for nearby slides to be drawn.
     pub(crate) fn update(&mut self, now: Instant) {
+        self.watch_clock();
         let target = self.target_content();
         // What each output should show (one blacked out on its own shows
         // black, ADR-0014).
@@ -157,7 +158,7 @@ impl Running {
         let views: Vec<(Option<model::Slide>, u64)> = self
             .props
             .iter()
-            .map(|prop| prop.view(&self.slides, live, &self.class_changes))
+            .map(|prop| prop.view(&self.slides, live, |slide| self.shown_slide(slide)))
             .collect();
         for index in 0..self.outputs.len() {
             let label = self.outputs[index].label.clone();

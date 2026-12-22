@@ -18,7 +18,6 @@
 //!   `displays.toml` are checked, and windows are opened or closed to match
 //!   (ADR-0003).
 
-pub(crate) mod classes;
 pub(crate) mod client_commands;
 pub(crate) mod content;
 pub(crate) mod display_setup;
@@ -28,6 +27,7 @@ pub(crate) mod pointer;
 pub(crate) mod presentation;
 pub(crate) mod redraw;
 pub(crate) mod running;
+pub(crate) mod shown_text;
 pub(crate) mod transition;
 
 use crate::app::client_commands::Outcome;
@@ -125,6 +125,8 @@ impl App {
             look_of: HashMap::new(),
             sent_screens: Vec::new(),
             class_changes: crate::slides::classes::ClassChanges::default(),
+            live_texts: crate::slides::live_texts::LiveTexts::default(),
+            next_clock: None,
             textures: HashMap::new(),
             playing: Vec::new(),
             piece_players: Vec::new(),
@@ -191,6 +193,11 @@ impl ApplicationHandler<UserEvent> for App {
         if now >= running.next_check {
             running.check_for_changes(event_loop);
             running.next_check = Instant::now() + CHECK_INTERVAL;
+        }
+        // A text box showing the time of day: its next second.
+        if running.next_clock.is_some_and(|tick| tick <= now) {
+            running.next_clock = None;
+            running.shown_text_changed();
         }
         running.hide_idle_pointers(now);
         running.report_playback(now);

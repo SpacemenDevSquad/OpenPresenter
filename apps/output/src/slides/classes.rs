@@ -54,14 +54,6 @@ impl ClassChanges {
         changed
     }
 
-    /// `slides`, each with the changes made.
-    pub fn apply_to_all(&self, slides: &[Slide]) -> Vec<Slide> {
-        slides
-            .iter()
-            .map(|slide| self.apply_to(slide).unwrap_or_else(|| slide.clone()))
-            .collect()
-    }
-
     /// `slide` with the changes made: its elements of a changed class show
     /// their new text, or are hidden. Elements without a class are never
     /// touched. `None` if none of its elements has a changed class.

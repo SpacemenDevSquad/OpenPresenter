@@ -27,7 +27,10 @@ impl Running {
         let old_looks = std::mem::take(&mut self.looks);
         let old_look_of = std::mem::take(&mut self.look_of);
         for protocol::DisplayScreen { display, screen } in &self.sent_screens {
-            let screen = self.class_changes.apply(screen);
+            let mut screen = self.class_changes.apply(screen);
+            if let Some(slide) = self.with_live_texts(&screen.slide) {
+                screen.slide = slide;
+            }
             let display = display.clone();
             let look = match self.looks.iter().position(|look| **look == screen) {
                 Some(look) => look,
@@ -110,8 +113,6 @@ impl Running {
         } else {
             self.show.load(enabled);
         }
-        // With what macros changed by class (ADR-0014).
-        self.slides = Arc::from(self.class_changes.apply_to_all(&slides));
         self.slide_sizes = presentation
             .slides_with_decks()
             .map(|(_, deck)| deck.slide_size)
@@ -129,6 +130,9 @@ impl Running {
         self.pending.clear();
         self.presentation_name = name.clone();
         self.presentation = presentation.clone();
+        // With what macros changed by class (ADR-0014), and timers and the
+        // time filled in (ADR-0010).
+        self.slides = self.shown_slides();
         self.refresh_live_pool();
         self.broadcast(Event::PresentationChanged { name, presentation });
         self.broadcast(Event::LiveChanged(self.show.live()));

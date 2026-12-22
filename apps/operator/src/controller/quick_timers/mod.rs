@@ -10,7 +10,9 @@
 //!
 //! Macro blocks start, stop, reset and add time to these same timers, ask
 //! whether one is done or running, start stacks when one ends, and show
-//! one in screens' text boxes (ADR-0014, [`crate::controller::macros::timers`]).
+//! one through classes (ADR-0014, [`crate::controller::macros::timers`]).
+//! Text boxes can show one too (ADR-0010): what every timer shows is sent
+//! to the output engine whenever it changes.
 
 pub(crate) mod counting;
 mod dialog;
@@ -62,6 +64,9 @@ pub(crate) struct QuickTimersState {
     pub(crate) list: Option<Vec<ListedTimer>>,
     /// The times last shown, to show them again only when they change.
     shown: Vec<String>,
+    /// The timers' texts last sent to the output engine, for text boxes
+    /// showing a timer (ADR-0010); `None` until sent on this connection.
+    pub(crate) sent: Option<Vec<protocol::TimerText>>,
     ticker: slint::Timer,
     /// The timer the pop-out window edits (`None`: a new one).
     editing: Option<TimerId>,
@@ -142,6 +147,17 @@ impl Controller {
             .iter()
             .map(|listed| counting::shown_time(&listed.timer, listed.state, now))
             .collect();
+        // For text boxes showing a timer (ADR-0010).
+        let texts: Vec<protocol::TimerText> = list
+            .iter()
+            .zip(&times)
+            .map(|(listed, time)| protocol::TimerText {
+                timer: listed.id,
+                text: time.clone(),
+                overtime: counting::left(&listed.timer, listed.state, now)
+                    .is_some_and(|left| left < 0),
+            })
+            .collect();
         let running = list
             .iter()
             .any(|listed| matches!(listed.state, State::Running(_)));
@@ -168,6 +184,12 @@ impl Controller {
             });
         } else if !running {
             ticker.stop();
+        }
+        if self.quick_timers.sent.as_ref() != Some(&texts) {
+            self.link.send(protocol::Command::SetTimerTexts {
+                timers: texts.clone(),
+            });
+            self.quick_timers.sent = Some(texts);
         }
         self.show_class_timers(now);
         for timer in ended {

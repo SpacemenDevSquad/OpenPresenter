@@ -18,8 +18,9 @@ fn a_text_boxs_sections_come_in_order_with_config_last() {
     editor.set_selected_count(1);
     editor.set_size_shown(true);
     editor.set_rotation_shown(true);
-    editor.set_config_shown(true);
-    editor.set_text_source_shown(true);
+    let config = ui.global::<ui::ElementConfig>();
+    config.set_shown(true);
+    config.set_source_shown(true);
     ui.show().expect("shows");
     wait(50);
     let top = |name: &str| {

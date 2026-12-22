@@ -50,7 +50,4 @@ fn slides_change_by_class_too_and_others_are_left_alone() {
             .map(|text_box| text_box.text.as_str()),
         Some("Good morning")
     );
-    let all = changes.apply_to_all(&[plain.clone(), changed]);
-    assert_eq!(all[0], plain);
-    assert_eq!(all[1], slide);
 }

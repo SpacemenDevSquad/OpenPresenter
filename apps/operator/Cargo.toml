@@ -31,6 +31,7 @@ slint = { workspace = true, features = ["unstable-winit-030", "unstable-fontique
 rfd.workspace = true
 global-hotkey.workspace = true
 chrono.workspace = true
+jiff.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 logs.workspace = true

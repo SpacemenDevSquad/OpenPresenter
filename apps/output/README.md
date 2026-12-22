@@ -20,7 +20,7 @@ The heart of the program: the thread that owns the windows on the displays and k
 |---|---|
 | [`src/app/mod.rs`](src/app/mod.rs) | The window thread itself: what it does when it starts, when a message arrives and when the system sends an event. |
 | [`src/app/running.rs`](src/app/running.rs) | Everything the program keeps while it runs. |
-| [`src/app/classes.rs`](src/app/classes.rs) | Applies what macros change by class to the live slides, props and screens, redrawing only what changed. |
+| [`src/app/shown_text.rs`](src/app/shown_text.rs) | Fills in what macros change by class, timers and the time on the live slides, props and screens, redrawing only what changed; ticks each second while the time shows. |
 | [`src/app/client_commands.rs`](src/app/client_commands.rs) | Does what the operator, or a key on a display, asks. |
 | [`src/app/display_setup.rs`](src/app/display_setup.rs) | Keeps track of which displays are used, and adds, tries and removes them. |
 | [`src/app/output_windows.rs`](src/app/output_windows.rs) | Opens, closes and resizes the window on each display. |
@@ -96,6 +96,7 @@ Which slide is live, what is laid over it, and drawing slides ahead of time.
 | [`src/slides/show.rs`](src/slides/show.rs) | Knows which slide is live and whether the displays are cleared or black. |
 | [`src/slides/props.rs`](src/slides/props.rs) | Knows which props are on which displays, and how far each has come on or gone off. |
 | [`src/slides/classes.rs`](src/slides/classes.rs) | Keeps the changes that macros make to text boxes and elements by their class name. |
+| [`src/slides/live_texts.rs`](src/slides/live_texts.rs) | Fills in text boxes showing a timer or the time of day, in any time zone. |
 | [`src/slides/prerender/mod.rs`](src/slides/prerender/mod.rs) | Draws slides on a background thread, so showing one never waits. |
 | [`src/slides/prerender/stored_media.rs`](src/slides/prerender/stored_media.rs) | Reads pictures, videos and sounds from the library. |
 

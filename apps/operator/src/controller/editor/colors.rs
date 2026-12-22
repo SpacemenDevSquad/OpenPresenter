@@ -16,11 +16,13 @@ pub enum ColorTarget {
     LetterOutline,
     /// The shadow of a text box's letters.
     Shadow,
+    /// A text box's color past zero, showing a timer (ADR-0010).
+    Overtime,
 }
 
 impl ColorTarget {
     /// From the UI's number: 0 text, 1 fill, 2 outline, 3 letter outline,
-    /// 4 shadow.
+    /// 4 shadow, 5 overtime.
     pub fn from_index(index: i32) -> Option<Self> {
         match index {
             0 => Some(Self::Text),
@@ -28,6 +30,7 @@ impl ColorTarget {
             2 => Some(Self::Stroke),
             3 => Some(Self::LetterOutline),
             4 => Some(Self::Shadow),
+            5 => Some(Self::Overtime),
             _ => None,
         }
     }
@@ -63,6 +66,7 @@ impl Controller {
                 self.change_text_style(|style| style.letter_outline.color = color);
             }
             ColorTarget::Shadow => self.change_text_style(|style| style.shadow.color = color),
+            ColorTarget::Overtime => self.editor_set_overtime_color(color),
         }
     }
 }

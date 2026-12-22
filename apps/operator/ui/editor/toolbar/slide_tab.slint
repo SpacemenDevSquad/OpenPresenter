@@ -5,6 +5,7 @@ import { ScrollView } from "std-widgets.slint";
 import { ThemeButton } from "../../controls/buttons.slint";
 import { Theme } from "../../theme/theme.slint";
 import { Looks } from "../looks.slint";
+import { ElementConfig } from "../config_state.slint";
 import { Editor } from "../state.slint";
 import { AddElementButton } from "add_element.slint";
 import { BackgroundSection, OutlineSection } from "appearance.slint";
@@ -101,7 +102,7 @@ export component SlideTab inherits ScrollView {
 
         // ----- live input (ADR-0013) -----
         // On a screen, Input is in CONFIG.
-        if Editor.live-shown && !Editor.screen-config-shown: LiveInputSection {}
+        if Editor.live-shown && !ElementConfig.on-screen: LiveInputSection {}
         if Editor.live-shown && Editor.live-kind == 1: LiveVideoSection {}
         if Editor.live-shown && Editor.live-kind == 2: LiveAudioSection {}
         if Editor.live-shown && Editor.live-kind == 3: LiveScreenSection {}
@@ -116,7 +117,7 @@ export component SlideTab inherits ScrollView {
         if Editor.selected-kind >= 0: OutlineSection {}
 
         // ----- class, and what a text box shows (one element) -----
-        if Editor.config-shown: ConfigSection {}
+        if ElementConfig.shown: ConfigSection {}
 
         if Editor.selected-kind >= 0: VerticalLayout {
             Divider { }
