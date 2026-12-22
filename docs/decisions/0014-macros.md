@@ -15,17 +15,17 @@ People build their own shortcuts by snapping blocks together, as in Scratch, on 
 | Category | What they do |
 |---|---|
 | Events | When this macro runs; end, start, or start and wait for a macro |
-| Slides | Forward or back by slides or decks; the display variable |
+| Slides | Forward or back by slides or decks; the display variable; change or hide elements by class |
 | Props | Props on and off; black and clear, on one display or all |
-| Screens | Change a display's screen; change or hide elements by class |
+| Screens | Change a display's screen |
 | Audio | Output, monitoring or this slide's volume |
 | Timers | The library's timers: start, stop, reset, add time; "when it ends", "is done", "is running"; the timer block |
-| Logic | Wait, repeat, if, if … else, "is" and "is not" |
+| Logic | Wait, repeat, if, if … else, "is" and "is not"; "join" |
 | Variables | "set (variable) to …", for each kind; "When (variable) changes" |
 
 **Running** (`controller/macros/run.rs`) is in the operator, with the same commands a remote could send.
 
-- Every stack under "When this macro runs" runs at once. A clicked macro stays lit until done and can't be started twice; one started by a block is a run of its own, at most 32 at a time.
+- Every stack under "When this macro runs" runs at once. A macro clicked (pinned, or with Run on the Macros tab) stays lit until done and can't be started twice; one started by a block is a run of its own, at most 32 at a time.
 - A run uses the macro as it was when started.
 - A prop is read from the library when its block runs, so the latest edit shows.
 - "is" says what it checks from its two sides: a prop on a display is "is currently overlaying", a display and a screen "is set to". The output engine reports which props are on screen, so conditions follow what is really there. An empty side never holds.

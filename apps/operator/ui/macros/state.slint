@@ -252,9 +252,11 @@ export global Macros {
     public pure function color(kind: int) -> color {
         return kind >= 42 ? #C2410C
             : kind >= 30 && kind <= 32 ? #8A6A0A
-            : kind >= 33 && kind <= 41 ? #0E6E7A
+            : kind >= 33 && kind <= 40 ? #0E6E7A
             : kind == 0 || (kind >= 9 && kind <= 11) ? #8B5CF6
-            : kind <= 2 || kind == 17 || kind == 18 || kind == 23 ? #1F4E9E
+            // Slides, with the class blocks (20 to 22).
+            : kind <= 2 || kind == 17 || kind == 18 || kind == 23 || (kind >= 20 && kind <= 22) ? #1F4E9E
+            // Logic, with "join" (41).
             : kind == 7 || kind == 8 || kind >= 26 ? #A8322D
             : kind == 24 ? #1E7B45
             : kind >= 19 ? #5B2A86
