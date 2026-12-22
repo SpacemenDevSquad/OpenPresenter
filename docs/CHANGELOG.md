@@ -8,7 +8,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Added
 
-- **Bible translations:** Settings → Media → Download Translation… downloads one from the Free Use Bible API in the background, with its own bar in the top bar. Settings → Media also opens or purges their folder, and keeps a YouVersion API key.
+- **Bible translations:** Settings → Media → Download Translation… downloads one from the Free Use Bible API in the background, with its own bar in the top bar. Settings → Media also opens or purges their folder.
 - **Song info:** a text box's Config → Content → Song info shows the live song's author, copyright and CCLI song number, and the church's CCLI license number from **Settings → Deck → CCLI license #**.
 - **Custom aspect ratios:** Settings → Deck → Create New Ratio adds them by ratio (16:8), resolution (1920 × 1080) or a display's shape; decks, props, themes and screens can then use them.
 - **Screen transitions:** a screen's Override slide transitions box gives every slide change on its displays the screen's own transition.

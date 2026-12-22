@@ -285,7 +285,6 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Downloaded ones say "Downloaded" and can't be chosen again | | | |
 | No internet: the pop-up says the list couldn't be fetched | | | |
 | Scripture's size grows; Open Scripture Folder shows a folder per translation; Purge asks, then empties it | | | |
-| The YouVersion API key is hidden while typed and is still there after a restart | | | |
 
 ## Reference hardware
 

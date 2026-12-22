@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 #[test]
-fn media_has_the_scripture_folder_the_key_and_a_download_button() {
+fn media_has_the_scripture_folder_and_a_download_button() {
     let ui = window(1400.0, 900.0);
     ui.global::<ui::Navigation>().set_current_tab(3);
     ui.global::<ui::Navigation>().invoke_jump_to_settings(4);
@@ -28,17 +28,6 @@ fn media_has_the_scripture_folder_the_key_and_a_download_button() {
     click_named(&ui, "Purge Scripture…");
     click_named(&ui, "Download Translation…");
     assert_eq!(*heard.borrow(), ["open", "purge", "download"]);
-    // The key field shows the saved key, and what is typed goes back.
-    media.set_youversion_key("saved".into());
-    let fields: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "TextField")
-        .filter(|field| field.accessible_placeholder_text().as_deref() == Some("None"))
-        .collect();
-    let [field] = fields.as_slice() else {
-        panic!("one key field, found {}", fields.len());
-    };
-    assert_eq!(field.accessible_value().as_deref(), Some("saved"));
-    field.set_accessible_value("typed");
-    assert_eq!(media.get_youversion_key(), "typed");
 }
 
 fn row(name: &str, downloaded: bool) -> ui::TranslationRow {

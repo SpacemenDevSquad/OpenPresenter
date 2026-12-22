@@ -18,7 +18,7 @@
 - It is written to `bible.bin.partial` and then renamed, so a cut-short download never looks finished.
 - Folders stay until **Purge Scripture…**, which asks, then deletes them all. Moving the library takes them along. Backups leave them out: they can be downloaded again.
 
-**The YouVersion API key** is kept in the library's settings, as plain text. It isn't used yet.
+**YouVersion Platform** isn't used yet. Its developer agreement says the app key must be kept "confidential and not share[d] with any third-party", so it can never go in this public repository. Its caching guide says "Don't download Bibles in bulk, and don't store Bible text permanently", so its translations can't be downloaded like these: they would be fetched a passage at a time while online, kept only as long as each response's `Cache-Control` allows.
 
 ## Why not
 
