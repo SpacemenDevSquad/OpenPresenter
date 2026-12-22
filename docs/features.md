@@ -81,7 +81,6 @@ The core of the app: content on screens, smoothly.
 | ✅ | Choose the folder the library is stored in (Settings → Library): it moves there and OpenPresenter reopens; Reset to Default moves it back. A missing folder is asked about at startup |
 | ✅ | Automatic library backups (Settings → Library), off until turned on: at launch, every 30 minutes, every hour, every day or when quitting; in the settings folder or a chosen one; the last 10 or another number are kept; Back Up Now; Restore Backup… |
 | ⬜ | Show CCLI license info on the first or last slide |
-| ⬜ | Song usage log for CCLI reporting (local only, exportable) |
 
 ## 4. Editing
 
@@ -150,7 +149,9 @@ The core of the app: content on screens, smoothly.
 | ✅ | Import song lyrics text, such as SongSelect lyric downloads: title, labeled sections split into slides (lines per slide from the import theme, ADR-0010), CCLI details, optional Title slide (ADR-0007) |
 | ⬜ | Import SongSelect ChordPro files (chords stripped for display, kept in the file) |
 | ⬜ | Import SongSelect `.usr` files |
-| ⬜ | Import from OpenLP / OpenSong / EasyWorship |
+| ⬜ | Import from OpenLP |
+| ⬜ | Import from OpenSong |
+| ⬜ | Import from EasyWorship |
 
 > **Note:** CCLI has closed its SongSelect API partner program, so OpenPresenter imports files the user downloads from SongSelect. It does not connect to SongSelect directly.
 
