@@ -16,7 +16,7 @@
 
 **The top bar is the title bar on macOS.** The system's title bar is see-through over ours, so the close, minimize and zoom buttons sit in our bar (`src/window/title_bar.rs`). Empty parts of the bar move the window. In full screen, where macOS hides the buttons, the tabs move into their place. Esc leaves full screen when nothing else has a use for it (a selection, typing, a dialog). Windows and Linux keep their own title bar.
 
-**Sidebars resize** by dragging the gap beside them on Show, Edit, Overlays and Macros, up to 36% of the window. Widths are kept as settings. Reflow is as wide as Playlist and Library; a slider sets the size of its text.
+**Sidebars resize** by dragging the gap beside them on Show, Edit, Overlays and Macros, up to 36% of the window. On Macros, arrows at the canvas corners hide either sidebar entirely. Widths are kept as settings. Reflow is as wide as Playlist and Library; a slider sets the size of its text.
 
 **Slides in the Show grid fill their row.** A slider in the grid's lower right corner says how many go in one, from 2 to 5; right is fewer and larger. Their pictures are 320 pixels wide whatever the size, because larger ones would take much more memory.
 

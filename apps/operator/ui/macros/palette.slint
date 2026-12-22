@@ -1,6 +1,5 @@
 // The palette at the right of the canvas: every kind of block, to drag out.
 
-import { IconButton } from "../controls/buttons.slint";
 import { SectionTitle } from "../controls/choices.slint";
 import { Panel, Theme } from "../theme/theme.slint";
 import { BlockShape } from "block.slint";
@@ -101,7 +100,7 @@ component CategoryButton inherits Rectangle {
     touch := TouchArea { clicked => { root.clicked(); } }
 }
 
-// The blocks by category, folded to a strip when it isn't needed.
+// The blocks by category.
 export component BlockPalette inherits Panel {
     // A block dragged out of it, where it goes, and where it is let go
     // (window coordinates).
@@ -117,36 +116,14 @@ export component BlockPalette inherits Panel {
     TouchArea {
         scroll-event(event) => { return accept; }
     }
-    // Folded: a strip with the button that opens it.
-    if !Macros.palette-open: VerticalLayout {
-        padding-top: 8px;
-        alignment: start;
-        HorizontalLayout {
-            alignment: center;
-            IconButton {
-                icon: "‹";
-                tooltip: "Show Blocks";
-                clicked => { Macros.palette-open = true; }
-            }
-        }
-    }
-    if Macros.palette-open: HorizontalLayout {
+    HorizontalLayout {
         // Inside the panel's edge.
         padding: 1px;
-        // Categories, to jump to their blocks, under the button that
-        // folds the palette.
+        // Categories, to jump to their blocks.
         VerticalLayout {
             width: 64px;
             alignment: start;
             padding-top: 8px;
-            HorizontalLayout {
-                alignment: center;
-                IconButton {
-                    icon: "›";
-                    tooltip: "Hide Blocks";
-                    clicked => { Macros.palette-open = false; }
-                }
-            }
             CategoryButton {
                 text: "Events";
                 dot: Macros.color(0);

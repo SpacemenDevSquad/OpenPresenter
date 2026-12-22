@@ -326,6 +326,8 @@ export global Macros {
     callback choose-in-palette(int, int, int);
     // The palette is open (wide) or folded to a strip.
     in-out property <bool> palette-open: true;
+    // The macro list is shown.
+    in-out property <bool> list-open: true;
     // A variable or "is" block being dragged (-1: none): its kind and
     // top-left corner on the canvas, so places it fits light up (ADR-0014).
     in property <int> drag-kind: -1;

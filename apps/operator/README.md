@@ -492,13 +492,14 @@ The Macros tab, and the pinned macros on the Show tab.
 | [`ui/macros/list.slint`](ui/macros/list.slint) | The list of macros. |
 | [`ui/macros/palette.slint`](ui/macros/palette.slint) | The blocks to drag out, with their menus. |
 | [`ui/macros/block.slint`](ui/macros/block.slint) | One block. |
+| [`ui/macros/block_copy.slint`](ui/macros/block_copy.slint) | A block drawn again from its data: a selected outline, or one being dragged. |
 | [`ui/macros/slots.slint`](ui/macros/slots.slint) | The places in a block that take a value or another block. |
 | [`ui/macros/place.slint`](ui/macros/place.slint) | One place in a block, drawn as what it holds. |
 | [`ui/macros/name_oval.slint`](ui/macros/name_oval.slint) | A set block's variable: its kind menu, and its name to rename or drag out. |
 | [`ui/macros/tooltips.slint`](ui/macros/tooltips.slint) | What each block does, for its tooltip. |
 | [`ui/macros/block_menus.slint`](ui/macros/block_menus.slint) | The menus of those values, on the canvas and in the palette. |
 | [`ui/macros/canvas_keys.slint`](ui/macros/canvas_keys.slint) | The keys that work on selected blocks. |
-| [`ui/macros/zoom_buttons.slint`](ui/macros/zoom_buttons.slint) | Zoom in, zoom out, center and run. |
+| [`ui/macros/zoom_buttons.slint`](ui/macros/zoom_buttons.slint) | Round buttons over the canvas: zoom, center, run, and hide or show the sidebars. |
 | [`ui/macros/dialog.slint`](ui/macros/dialog.slint) | Names a macro and chooses its symbol. |
 | [`ui/macros/symbols.slint`](ui/macros/symbols.slint) | The symbols. |
 | [`ui/macros/pinned.slint`](ui/macros/pinned.slint) | The pinned macros, beside the slides. |

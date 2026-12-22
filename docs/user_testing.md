@@ -224,7 +224,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Macros tab: blocks snap together; save, symbol, pin | | | |
 | Right-click a macro → Export Macro…; import it (File → Import Macro…, or drop it): same blocks and symbol, prop/screen/timer/macro choices empty, displays and classes kept, a taken name gets a number | | | |
 | Pinned macros run from the Show sidebar | | | |
-| Macros tab: ▶ under the zoom buttons runs the open macro, not twice at once; drag beside the macro list to resize it, kept after restart; set/hide/show class under Slides, "join" under Logic | | | |
+| Macros tab: ▶ under the zoom buttons runs the open macro, not twice at once; drag beside the macro list to resize it, kept after restart; set/hide/show class under Slides, "join" under Logic; the arrows at the canvas's top corners hide each sidebar, leaving only the arrow, and show it again | | | |
 | Settings → User Interface → Theme: Violet, Dark and Orange change every screen and the Playback window at once; kept at the next start | | | |
 | Settings' sidebar scrolls in a low window | | | |
 | Show → Timers: + makes a timer for a length and one until a time of day (AM/PM); Start, Stop, Start goes on where it stopped; Reset; at zero it stops, or counts on with Keep counting past zero; right-click Edit… / Delete; after restarting, the timers are there, reset | | | |

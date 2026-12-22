@@ -10,6 +10,7 @@
 import { Theme } from "../theme/theme.slint";
 import { ResizeHandle, Sizes } from "../theme/sizes.slint";
 import { BlockShape } from "block.slint";
+import { BlockCopy } from "block_copy.slint";
 import { Navigation } from "../window/navigation.slint";
 import { BlockMenus } from "block_menus.slint";
 import { CanvasKeys } from "canvas_keys.slint";
@@ -17,13 +18,13 @@ import { MacroDialog } from "dialog.slint";
 import { MacroList } from "list.slint";
 import { BlockPalette } from "palette.slint";
 import { Macros } from "state.slint";
-import { ZoomButtons } from "zoom_buttons.slint";
+import { ZoomButton, ZoomButtons } from "zoom_buttons.slint";
 
 export component MacrosView inherits Rectangle {
-    // The sidebars' widths, with the gap beside them.
-    property <length> list-width: Sizes.fit(Sizes.macros-left, 180px, root.width) + Theme.gap;
-    // The palette: wide enough for every block, or folded to a strip.
-    property <length> palette-width: (Macros.palette-open ? 400px : 36px) + Theme.gap;
+    // The sidebars' widths, with the gap beside them; none when hidden.
+    property <length> list-width: Macros.list-open ? Sizes.fit(Sizes.macros-left, 180px, root.width) + Theme.gap : 0;
+    // The palette is wide enough for every block.
+    property <length> palette-width: Macros.palette-open ? 400px + Theme.gap : 0;
     // Grid spacing, in canvas units (the dot image's size).
     property <length> grid: 24px;
     // Space kept between the blocks and the view's edges at the farthest
@@ -280,25 +281,9 @@ export component MacrosView inherits Rectangle {
         // Selected blocks' outlines, over every block.
         for block in Macros.blocks: Rectangle {
             z: 9999;
-            if block.selected && block.shown && !block.dragged: BlockShape {
-                x: block.x * 1px;
-                y: block.y * 1px;
+            if block.selected && block.shown && !block.dragged: BlockCopy {
+                block: block;
                 outline-only: true;
-                selected: true;
-                kind: block.kind;
-                value: block.value;
-                value2: block.value2;
-                body-height: block.body-height * 1px;
-                else-height: block.else-height * 1px;
-                value-kind: block.value-kind;
-                value2-kind: block.value2-kind;
-                has-condition: block.has-condition;
-                condition-left: block.condition-left;
-                condition-left-kind: block.condition-left-kind;
-                condition-right: block.condition-right;
-                condition-right-kind: block.condition-right-kind;
-                condition-negated: block.condition-negated;
-                condition-timer: block.condition-timer;
             }
         }
 
@@ -315,25 +300,7 @@ export component MacrosView inherits Rectangle {
         // The dragged blocks, over everything else.
         for block in Macros.blocks: Rectangle {
             z: 10001 + block.depth;
-            if block.dragged && block.shown: BlockShape {
-                x: block.x * 1px;
-                y: block.y * 1px;
-                kind: block.kind;
-                selected: block.selected;
-                value: block.value;
-                value2: block.value2;
-                body-height: block.body-height * 1px;
-                else-height: block.else-height * 1px;
-                value-kind: block.value-kind;
-                value2-kind: block.value2-kind;
-                has-condition: block.has-condition;
-                condition-left: block.condition-left;
-                condition-left-kind: block.condition-left-kind;
-                condition-right: block.condition-right;
-                condition-right-kind: block.condition-right-kind;
-                condition-negated: block.condition-negated;
-                condition-timer: block.condition-timer;
-            }
+            if block.dragged && block.shown: BlockCopy { block: block; }
         }
     }
 
@@ -359,6 +326,22 @@ export component MacrosView inherits Rectangle {
         vertical-alignment: center;
     }
 
+    // ----- arrows that hide and show the sidebars (top corners of the canvas) -----
+    ZoomButton {
+        x: root.list-width + 16px;
+        y: 16px;
+        symbol: Macros.list-open ? 4 : 5;
+        tooltip: Macros.list-open ? "Hide Macros" : "Show Macros";
+        clicked => { Macros.list-open = !Macros.list-open; }
+    }
+    ZoomButton {
+        x: root.width - root.palette-width - self.width - 16px;
+        y: 16px;
+        symbol: Macros.palette-open ? 5 : 4;
+        tooltip: Macros.palette-open ? "Hide Blocks" : "Show Blocks";
+        clicked => { Macros.palette-open = !Macros.palette-open; }
+    }
+
     // ----- zoom buttons (bottom right of the canvas, clear of the palette) -----
     ZoomButtons {
         x: root.width - root.palette-width - self.width - 16px;
@@ -369,23 +352,25 @@ export component MacrosView inherits Rectangle {
     }
 
     // ----- macro list (left, see-through) -----
-    MacroList {
+    if Macros.list-open: MacroList {
         x: Theme.gap;
         y: Theme.gap;
         width: root.list-width - Theme.gap;
         height: root.height - 2 * Theme.gap;
     }
-    ResizeHandle {
+    if Macros.list-open: ResizeHandle {
         x: root.list-width;
         dragged(by) => { Sizes.macros-left = Sizes.fit(root.list-width - Theme.gap + by, 180px, root.width); }
         let-go => { Sizes.changed(); }
     }
 
     // ----- block palette (right, see-through) -----
+    // Hidden, not removed: its blocks measured their widths for the canvas.
     BlockPalette {
+        visible: Macros.palette-open;
         x: root.width - root.palette-width;
         y: Theme.gap;
-        width: root.palette-width - Theme.gap;
+        width: 400px;
         height: root.height - 2 * Theme.gap;
         dragged-out(kind, x, y) => { Macros.start-new(kind, root.canvas-x(x), root.canvas-y(y)); }
         dragged-to(x, y) => { Macros.drag-to(root.canvas-x(x), root.canvas-y(y)); }
