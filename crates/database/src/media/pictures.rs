@@ -167,13 +167,6 @@ impl Database {
             Err(source) => Err(DbError::File { path: file, source }),
         }
     }
-
-    /// How many pictures are stored.
-    pub fn image_count(&self) -> Result<u32, DbError> {
-        Ok(self
-            .connection
-            .query_row("SELECT COUNT(*) FROM images", [], |row| row.get(0))?)
-    }
 }
 
 /// Writes `bytes` to `file` under a temporary name first, so a crash

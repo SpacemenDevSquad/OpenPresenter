@@ -37,7 +37,7 @@ fn a_purge_keeps_pictures_the_library_or_the_operator_uses() {
     // Deleting the deck lets its picture go too.
     database.delete_deck(id).expect("deletes");
     database.purge_pictures(&[]).expect("purges");
-    assert_eq!(database.image_count().expect("counts"), 0);
+    assert_eq!(image_count(&database), 0);
 }
 
 #[test]
@@ -56,7 +56,7 @@ fn a_purge_keeps_pictures_on_props_themes_and_screens() {
         );
         database.delete_design(kind, id).expect("deletes");
         database.purge_pictures(&[]).expect("purges");
-        assert_eq!(database.image_count().expect("counts"), 0, "{kind:?}");
+        assert_eq!(image_count(&database), 0, "{kind:?}");
     }
 }
 
@@ -85,7 +85,7 @@ fn saving_a_deck_updates_the_pictures_a_purge_keeps() {
     // Clearing the library frees everything.
     database.clear_library().expect("clears");
     database.purge_pictures(&[]).expect("purges");
-    assert_eq!(database.image_count().expect("counts"), 0);
+    assert_eq!(image_count(&database), 0);
 }
 
 #[test]
@@ -176,4 +176,12 @@ fn unused_sounds_go_and_used_ones_stay() {
         std::slice::from_ref(&sound)
     );
     assert_eq!(database.media(&sound.id).expect("reads"), None);
+}
+
+/// How many pictures are stored.
+fn image_count(database: &crate::Database) -> u32 {
+    database
+        .connection
+        .query_row("SELECT COUNT(*) FROM images", [], |row| row.get(0))
+        .expect("counts")
 }

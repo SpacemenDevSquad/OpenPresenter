@@ -22,7 +22,7 @@ fn real_videos_preview_when_available() {
             let _ = send.lock().map(|send| send.send(event));
         })
         .expect("opens");
-        preview.set_muted(true);
+        preview.set_volume(0.0);
         let next_frame = || loop {
             match events
                 .recv_timeout(std::time::Duration::from_secs(10))

@@ -86,11 +86,6 @@ impl TransitionKind {
         Self::Push,
         Self::Confetti,
     ];
-
-    /// Whether it moves one way ([`Transition::direction`] is used).
-    pub fn has_direction(self) -> bool {
-        !matches!(self, Self::None | Self::Fade | Self::Confetti)
-    }
 }
 
 /// Which way a transition moves: the way the next slide travels as it

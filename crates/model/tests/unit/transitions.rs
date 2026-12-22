@@ -10,8 +10,5 @@ fn none_takes_no_time_and_others_are_capped() {
         direction: Direction::Up,
     };
     assert_eq!(push.duration(), crate::MAX_FADE_MS);
-    assert!(TransitionKind::Push.has_direction());
-    assert!(!TransitionKind::Fade.has_direction());
-    assert!(!TransitionKind::Confetti.has_direction());
     assert_eq!(TransitionKind::ALL.last(), Some(&TransitionKind::Confetti));
 }

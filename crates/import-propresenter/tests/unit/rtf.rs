@@ -1,5 +1,10 @@
 use crate::rtf::document::{Alignment, RunStyle};
-use crate::rtf::{parse, to_text};
+use crate::rtf::parse;
+
+/// Just the text of an RTF document.
+fn to_text(rtf: &[u8]) -> String {
+    parse(rtf).text
+}
 
 #[test]
 fn reads_macos_rtf_with_escaped_line_breaks() {

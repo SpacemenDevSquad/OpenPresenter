@@ -8,7 +8,7 @@ fn pictures_are_stored_once_and_read_back() {
     let image = picture(b"a picture");
     database.put_image(&image).expect("stores");
     database.put_image(&image).expect("stores again");
-    assert_eq!(database.image_count().expect("counts"), 1);
+    assert_eq!(image_count(&database), 1);
     assert_eq!(database.image(&image.id).expect("reads"), Some(image));
     assert_eq!(
         database.image(&ImageId::of(b"missing")).expect("reads"),
@@ -91,4 +91,12 @@ fn a_picture_keeps_the_first_name_it_was_given_and_leaves_with_it() {
     database.put_image(&sunset).expect("stores");
     database.name_image(&sunset.id, "again.jpg").expect("names");
     assert_eq!(database.pictures().expect("lists")[0].name, "again.jpg");
+}
+
+/// How many pictures are stored.
+fn image_count(database: &crate::Database) -> u32 {
+    database
+        .connection
+        .query_row("SELECT COUNT(*) FROM images", [], |row| row.get(0))
+        .expect("counts")
 }
