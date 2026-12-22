@@ -6,6 +6,7 @@ import { DropDown } from "../../controls/drop_down.slint";
 import { LabelField, NumberField } from "../../controls/fields.slint";
 import { Theme } from "../../theme/theme.slint";
 import { Editor } from "../state.slint";
+import { HiddenClasses } from "hidden_classes.slint";
 import { Divider, FieldRow, Section } from "sections.slint";
 
 export component DesignSection inherits VerticalLayout {
@@ -62,7 +63,7 @@ export component DesignSection inherits VerticalLayout {
         if Editor.overlay-section == 2: HorizontalLayout {
             alignment: start;
             CheckBox {
-                text: "Hide slide content";
+                text: "Hide slide content by type";
                 checked <=> Editor.design-hide-slide;
                 toggled => { Editor.set-design-hide-slide(self.checked); }
             }
@@ -105,6 +106,15 @@ export component DesignSection inherits VerticalLayout {
                 }
             }
         }
+        if Editor.overlay-section == 2: HorizontalLayout {
+            alignment: start;
+            CheckBox {
+                text: "Hide slide content by class";
+                checked <=> Editor.design-hide-by-class;
+                toggled => { Editor.set-design-hide-by-class(self.checked); }
+            }
+        }
+        if Editor.overlay-section == 2 && Editor.design-hide-by-class: HiddenClasses { }
         if Editor.overlay-section == 2: Text {
             text: Editor.design-hide-slide
                 ? "Displays using this screen show only its own elements, on black: for example the lyrics alone for the band."

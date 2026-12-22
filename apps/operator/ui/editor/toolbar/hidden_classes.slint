@@ -1,0 +1,70 @@
+// A screen's Hide slide content by class (ADR-0010): type a class to add
+// it; the list, in a box of fixed height, scrolls, and each can be deleted.
+
+import { ThemeButton } from "../../controls/buttons.slint";
+import { TextField } from "../../controls/text_field.slint";
+import { TimerButton } from "../../show/timers.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Editor } from "../state.slint";
+
+export component HiddenClasses inherits VerticalLayout {
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 8px;
+        name := TextField {
+            placeholder-text: "Class name";
+            accepted(text) => {
+                Editor.add-design-hidden-class(text);
+                self.text = "";
+            }
+        }
+        ThemeButton {
+            text: "Add";
+            enabled: name.text != "";
+            clicked => {
+                Editor.add-design-hidden-class(name.text);
+                name.text = "";
+            }
+        }
+    }
+    Rectangle {
+        height: 140px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        if Editor.design-hidden-classes.length == 0: Text {
+            width: parent.width;
+            height: parent.height;
+            text: "No classes yet.";
+            color: Theme.muted-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if Editor.design-hidden-classes.length > 0: Flickable {
+            content-height: Editor.design-hidden-classes.length * 34px + 8px;
+            for class[index] in Editor.design-hidden-classes: HorizontalLayout {
+                y: 4px + index * 34px;
+                height: 34px;
+                width: parent.width;
+                padding-left: 10px;
+                padding-right: 4px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: class;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    TimerButton {
+                        label: "Delete";
+                        commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                        clicked => { Editor.remove-design-hidden-class(index); }
+                    }
+                }
+            }
+        }
+    }
+}

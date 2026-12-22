@@ -94,6 +94,8 @@ fn every_message_round_trips_on_one_line() {
                 display: "SHARP DLP PJ".into(),
                 screen: model::Screen {
                     hide_slide: true,
+                    hide_by_class: true,
+                    hidden_classes: vec!["lower third".into()],
                     ..model::Screen::new("Back")
                 },
             }],

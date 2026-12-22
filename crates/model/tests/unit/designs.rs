@@ -107,7 +107,7 @@ fn a_screen_shows_the_live_slide_with_its_own_elements_on_top() {
         HiddenKinds::from_bits(HiddenKinds::ALL.bits()),
         HiddenKinds::ALL
     );
-    assert_eq!(HiddenKinds::from_bits(0b1010).bits(), 0b1010);
+    assert_eq!(HiddenKinds::from_bits(0b1_1010).bits(), 0b1_1010);
 }
 
 #[test]
@@ -130,4 +130,38 @@ fn a_prop_comes_on_with_its_own_transition_or_a_half_second_fade() {
     });
     assert_eq!(prop.prop_transition().kind, TransitionKind::Fade);
     assert_eq!(prop.prop_transition().duration_ms, 1200);
+}
+
+#[test]
+fn a_screen_hides_the_slides_elements_by_class_or_by_kind() {
+    let size = SlideSize::default();
+    let mut slide = Slide::from_text("Words", size);
+    let mut lower_third = Element::Rectangle(Rectangle::new_on(size));
+    lower_third.set_class("lower third".into());
+    slide.elements.push(lower_third);
+    slide.elements.push(Element::Ellipse(Ellipse::new_on(size)));
+    let mut screen = Design::new("Stage");
+    let kept = |screen: &Design| {
+        screen
+            .screen_view(std::slice::from_ref(&slide), 0, size)
+            .elements
+            .len()
+    };
+    assert_eq!(kept(&screen), 3);
+    // By class: only that class goes; the list is kept while it's off.
+    screen.hidden_classes = vec!["lower third".into(), String::new()];
+    assert_eq!(kept(&screen), 3, "off");
+    screen.hide_by_class = true;
+    assert_eq!(
+        kept(&screen),
+        2,
+        "the rest still shows; no class never matches"
+    );
+    // With by kind too: either is enough.
+    screen.hide_slide = true;
+    screen.hidden_kinds = HiddenKinds {
+        shapes: false,
+        ..HiddenKinds::ALL
+    };
+    assert_eq!(kept(&screen), 1, "the circle alone");
 }

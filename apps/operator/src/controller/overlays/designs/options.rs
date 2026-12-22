@@ -1,4 +1,4 @@
-//! The size, transition and hidden kinds of a design.
+//! The size, transition, and hidden kinds and classes of a design.
 
 use crate::controller::Controller;
 use crate::controller::settings::transitions::TransitionChange;
@@ -67,7 +67,7 @@ impl Controller {
 
     /// A row of the screen's list of kinds to hide was ticked or unticked
     /// (ADR-0010): 0 "Select All" (every kind), then text boxes, shapes,
-    /// images and videos.
+    /// images, videos and live inputs.
     pub fn set_design_hidden_kind(&mut self, row: usize, on: bool) {
         let Some(design) = self.current_design_mut() else {
             return;
@@ -85,9 +85,63 @@ impl Controller {
             2 => kinds.shapes = on,
             3 => kinds.images = on,
             4 => kinds.videos = on,
+            5 => kinds.live_inputs = on,
             _ => return,
         }
         self.save_design();
         self.show_current_design();
     }
+
+    /// The SCREEN section's Hide slide content by class checkbox
+    /// (ADR-0010).
+    pub fn set_design_hide_by_class(&mut self, on: bool) {
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        if design.hide_by_class == on {
+            return;
+        }
+        design.hide_by_class = on;
+        self.save_design();
+        self.show_current_design();
+    }
+
+    /// A class was typed into the screen's list of classes to hide.
+    pub fn add_design_hidden_class(&mut self, class: &str) {
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        if add_class(&mut design.hidden_classes, class) {
+            self.save_design();
+        }
+        self.show_current_design();
+    }
+
+    /// A class was deleted from the screen's list of classes to hide.
+    pub fn remove_design_hidden_class(&mut self, row: usize) {
+        let Some(design) = self.current_design_mut() else {
+            return;
+        };
+        if row >= design.hidden_classes.len() {
+            return;
+        }
+        design.hidden_classes.remove(row);
+        self.save_design();
+        self.show_current_design();
+    }
 }
+
+/// Adds `class` (without spaces at its ends) to `classes`, unless it is
+/// blank or already there. Returns whether it was added.
+fn add_class(classes: &mut Vec<String>, class: &str) -> bool {
+    let class = class.trim();
+    if class.is_empty() || classes.iter().any(|known| known == class) {
+        return false;
+    }
+    classes.push(class.to_string());
+    true
+}
+
+#[cfg(test)]
+#[path = "../../../../tests/unit/controller/overlays/designs/options.rs"]
+mod tests;

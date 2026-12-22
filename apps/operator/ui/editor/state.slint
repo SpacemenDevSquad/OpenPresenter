@@ -142,10 +142,17 @@ export global Editor {
     // With Hide slide content: which kinds of the slide's elements are
     // left out (ADR-0010), and "Select All" (a list of one, made new each
     // time so its box shows what is saved). Row 0 ("Select All") or 1 to
-    // 4 (the kinds) was ticked or unticked.
+    // 5 (the kinds) was ticked or unticked.
     in property <[KindRow]> design-hide-all;
     in property <[KindRow]> design-hidden-kinds;
     callback set-design-hidden-kind(int, bool);
+    // A screen's Hide slide content by class (ADR-0010): whether it is on,
+    // and the classes it hides, added by name and deleted by row.
+    in-out property <bool> design-hide-by-class;
+    callback set-design-hide-by-class(bool);
+    in property <[string]> design-hidden-classes;
+    callback add-design-hidden-class(string);
+    callback remove-design-hidden-class(int);
     // How a prop comes on and goes off (ADR-0014): the kind (0 None,
     // 1 Fade, 2 Card, 3 Wipe, 4 Push, 5 Confetti: no Block), the time in
     // seconds as text, and the direction (0 Left, 1 Right, 2 Up, 3 Down).

@@ -26,6 +26,13 @@ pub struct Design {
     /// On a screen with [`hide_slide`](Self::hide_slide): which kinds of
     /// the live slide's elements are left out (all, unless changed).
     pub hidden_kinds: HiddenKinds,
+    /// On a screen (ADR-0010): the live slide's elements whose class is in
+    /// [`hidden_classes`](Self::hidden_classes) are left out; the rest of
+    /// it still shows.
+    pub hide_by_class: bool,
+    /// The classes [`hide_by_class`](Self::hide_by_class) leaves out, kept
+    /// while it is off.
+    pub hidden_classes: Vec<String>,
     /// On a prop (ADR-0014): how it comes on a display, and goes off it
     /// (the same, reversed). `None`: [`PROP_TRANSITION`]. Other designs
     /// have none.
@@ -52,6 +59,8 @@ pub struct HiddenKinds {
     pub images: bool,
     /// Videos.
     pub videos: bool,
+    /// Cameras and display captures (a sound input isn't drawn anyway).
+    pub live_inputs: bool,
 }
 
 impl Default for HiddenKinds {
@@ -68,6 +77,7 @@ impl HiddenKinds {
         shapes: true,
         images: true,
         videos: true,
+        live_inputs: true,
     };
 
     /// Whether `element` is left out.
@@ -79,18 +89,19 @@ impl HiddenKinds {
             }
             Element::Image(_) => self.images,
             Element::Video(_) => self.videos,
-            Element::LiveInput(live) => live.kind != LiveKind::Audio && self.videos,
+            Element::LiveInput(live) => live.kind != LiveKind::Audio && self.live_inputs,
             Element::Audio(_) => false,
         }
     }
 
-    /// As a number for storing: one bit each for text, shapes, images and
-    /// videos.
+    /// As a number for storing: one bit each for text, shapes, images,
+    /// videos and live inputs.
     pub fn bits(&self) -> u8 {
         u8::from(self.text)
             | u8::from(self.shapes) << 1
             | u8::from(self.images) << 2
             | u8::from(self.videos) << 3
+            | u8::from(self.live_inputs) << 4
     }
 
     /// From [`HiddenKinds::bits`].
@@ -100,6 +111,7 @@ impl HiddenKinds {
             shapes: bits & 2 != 0,
             images: bits & 4 != 0,
             videos: bits & 8 != 0,
+            live_inputs: bits & 16 != 0,
         }
     }
 }
@@ -169,8 +181,20 @@ impl Design {
             slide: Slide::default(),
             hide_slide: false,
             hidden_kinds: HiddenKinds::default(),
+            hide_by_class: false,
+            hidden_classes: Vec::new(),
             transition: None,
         }
+    }
+
+    /// Whether a screen leaves the live slide's `element` out: by its kind
+    /// or by its class (either is enough).
+    pub fn hides(&self, element: &Element) -> bool {
+        let class = element.class();
+        (self.hide_slide && self.hidden_kinds.hides(element))
+            || (self.hide_by_class
+                && !class.is_empty()
+                && self.hidden_classes.iter().any(|hidden| hidden == class))
     }
 
     /// How this prop comes on and goes off a display (ADR-0014): its own
@@ -186,17 +210,17 @@ impl Design {
 
     /// What a display using this screen shows while slide `index` of
     /// `slides` is live, for slides of `size` (ADR-0010): the live slide
-    /// (with [`hide_slide`](Self::hide_slide), without the kinds of
-    /// elements it hides), with the screen's
+    /// (without the kinds of elements [`hide_slide`](Self::hide_slide)
+    /// hides, nor the classes [`hide_by_class`](Self::hide_by_class) hides),
+    /// with the screen's
     /// elements on top, scaled to `size`. A text box with a
     /// [`TextSource`](crate::TextSource) shows that slide's text in its own style (empty if
     /// there is no such slide).
     pub fn screen_view(&self, slides: &[Slide], index: usize, size: SlideSize) -> Slide {
         let mut view = match slides.get(index) {
-            Some(live) if self.hide_slide => {
+            Some(live) if self.hide_slide || self.hide_by_class => {
                 let mut kept = live.clone();
-                kept.elements
-                    .retain(|element| !self.hidden_kinds.hides(element));
+                kept.elements.retain(|element| !self.hides(element));
                 kept
             }
             Some(live) => live.clone(),

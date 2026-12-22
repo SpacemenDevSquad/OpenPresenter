@@ -68,6 +68,12 @@ pub(super) fn connect(ui: &AppWindow) {
     editor.on_set_live_volume(|volume| with_controller(|c| c.editor_set_live_volume(volume)));
     editor.on_set_live_pointer(|shown| with_controller(|c| c.editor_set_live_pointer(shown)));
     editor.on_set_design_hide_slide(|on| with_controller(|c| c.set_design_hide_slide(on)));
+    editor.on_set_design_hide_by_class(|on| with_controller(|c| c.set_design_hide_by_class(on)));
+    editor
+        .on_add_design_hidden_class(|class| with_controller(|c| c.add_design_hidden_class(&class)));
+    editor.on_remove_design_hidden_class(|row| {
+        with_controller(|c| c.remove_design_hidden_class(place(row)))
+    });
     editor.on_set_design_hidden_kind(|row, on| {
         with_controller(|c| c.set_design_hidden_kind(place(row), on))
     });

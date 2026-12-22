@@ -10,6 +10,7 @@ mod controls;
 mod deck_tab;
 mod editor_placeholder;
 mod gradients;
+mod hidden_classes;
 mod keys;
 mod labels;
 mod library;

@@ -43,7 +43,16 @@ impl DesignKind {
     fn hidden_kinds_column(self) -> &'static str {
         match self {
             Self::Screen => "hidden_kinds",
-            Self::Prop | Self::Theme => "15",
+            Self::Prop | Self::Theme => "31",
+        }
+    }
+
+    /// What to read for a screen's Hide slide content by class (ADR-0010):
+    /// whether it is on, and its classes as JSON. Only screens have it.
+    fn hidden_classes_columns(self) -> &'static str {
+        match self {
+            Self::Screen => "hide_by_class, hidden_classes",
+            Self::Prop | Self::Theme => "0, '[]'",
         }
     }
 
@@ -69,10 +78,11 @@ impl Database {
     /// Every design of `kind`, in the order they are listed.
     pub fn designs(&self, kind: DesignKind) -> Result<Vec<(DesignId, Design)>, DbError> {
         let mut statement = self.connection.prepare(&format!(
-            "SELECT id, name, slide_width, slide_height, slide, {}, {}, {} FROM {} ORDER BY position, id",
+            "SELECT id, name, slide_width, slide_height, slide, {}, {}, {}, {} FROM {} ORDER BY position, id",
             kind.hide_slide_column(),
             kind.transition_column(),
             kind.hidden_kinds_column(),
+            kind.hidden_classes_columns(),
             kind.table()
         ))?;
         let rows = statement.query_map([], |row| {
@@ -85,11 +95,24 @@ impl Database {
                 row.get::<_, bool>(5)?,
                 row.get::<_, Option<String>>(6)?,
                 row.get::<_, u8>(7)?,
+                row.get::<_, bool>(8)?,
+                row.get::<_, String>(9)?,
             ))
         })?;
         let mut designs = Vec::new();
         for row in rows {
-            let (id, name, width, height, slide, hide_slide, transition, hidden_kinds) = row?;
+            let (
+                id,
+                name,
+                width,
+                height,
+                slide,
+                hide_slide,
+                transition,
+                hidden_kinds,
+                hide_by_class,
+                hidden_classes,
+            ) = row?;
             designs.push((
                 id,
                 Design {
@@ -98,6 +121,8 @@ impl Database {
                     slide: serde_json::from_str(&slide)?,
                     hide_slide,
                     hidden_kinds: model::HiddenKinds::from_bits(hidden_kinds),
+                    hide_by_class,
+                    hidden_classes: serde_json::from_str(&hidden_classes)?,
                     transition: transition
                         .map(|transition| serde_json::from_str(&transition))
                         .transpose()?,
@@ -175,8 +200,15 @@ impl Database {
     ) -> Result<(), DbError> {
         if kind == DesignKind::Screen {
             self.connection.execute(
-                "UPDATE screens SET hide_slide = ?1, hidden_kinds = ?2 WHERE id = ?3",
-                params![design.hide_slide, design.hidden_kinds.bits(), id],
+                "UPDATE screens SET hide_slide = ?1, hidden_kinds = ?2, hide_by_class = ?3,
+                 hidden_classes = ?4 WHERE id = ?5",
+                params![
+                    design.hide_slide,
+                    design.hidden_kinds.bits(),
+                    design.hide_by_class,
+                    serde_json::to_string(&design.hidden_classes)?,
+                    id
+                ],
             )?;
         }
         // How a prop comes on and goes off (ADR-0014), as JSON like its

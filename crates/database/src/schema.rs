@@ -125,8 +125,10 @@ impl Database {
                  slide_width  INTEGER NOT NULL,
                  slide_height INTEGER NOT NULL,
                  slide        TEXT NOT NULL,
-                 hide_slide   INTEGER NOT NULL DEFAULT 0,
-                 hidden_kinds INTEGER NOT NULL DEFAULT 15
+                 hide_slide     INTEGER NOT NULL DEFAULT 0,
+                 hidden_kinds   INTEGER NOT NULL DEFAULT 31,
+                 hide_by_class  INTEGER NOT NULL DEFAULT 0,
+                 hidden_classes TEXT NOT NULL DEFAULT '[]'
              );
              CREATE TABLE screen_images (
                  design_id INTEGER NOT NULL REFERENCES screens(id) ON DELETE CASCADE,

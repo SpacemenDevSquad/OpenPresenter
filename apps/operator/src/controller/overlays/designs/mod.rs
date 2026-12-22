@@ -152,9 +152,21 @@ impl Controller {
             row("Shapes", kinds.shapes),
             row("Images", kinds.images),
             row("Videos", kinds.videos),
+            row("Live input", kinds.live_inputs),
         ];
         editor.set_design_hide_all(slint::ModelRc::new(slint::VecModel::from(all)));
         editor.set_design_hidden_kinds(slint::ModelRc::new(slint::VecModel::from(rows)));
+        editor.set_design_hide_by_class(design.is_some_and(|design| design.hide_by_class));
+        let classes: Vec<slint::SharedString> = design
+            .map(|design| {
+                design
+                    .hidden_classes
+                    .iter()
+                    .map(|class| class.into())
+                    .collect()
+            })
+            .unwrap_or_default();
+        editor.set_design_hidden_classes(slint::ModelRc::new(slint::VecModel::from(classes)));
         let transition = crate::controller::settings::transitions::ShownTransition::of_prop(
             &self
                 .current_prop_transition()

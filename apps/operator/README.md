@@ -478,7 +478,8 @@ The settings at the right of the editor.
 | [`ui/editor/toolbar/arrange.slint`](ui/editor/toolbar/arrange.slint) | Layer, angle, size and crop. |
 | [`ui/editor/toolbar/media.slint`](ui/editor/toolbar/media.slint) | The settings of a video or sound. |
 | [`ui/editor/toolbar/live_input.slint`](ui/editor/toolbar/live_input.slint) | The settings of a Live Input. |
-| [`ui/editor/toolbar/design.slint`](ui/editor/toolbar/design.slint) | The name, size and fade of a prop, theme or screen. |
+| [`ui/editor/toolbar/design.slint`](ui/editor/toolbar/design.slint) | The name, size and transition of a prop, theme or screen, and what a screen hides. |
+| [`ui/editor/toolbar/hidden_classes.slint`](ui/editor/toolbar/hidden_classes.slint) | The classes a screen hides: add by name, delete from the list. |
 | [`ui/editor/toolbar/config.slint`](ui/editor/toolbar/config.slint) | CONFIG at the bottom of every element: its class, what a text box shows, and a theme box's imported text. |
 | [`ui/editor/toolbar/zone_picker.slint`](ui/editor/toolbar/zone_picker.slint) | Chooses a text box's time zone, with a search box. |
 
