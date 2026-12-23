@@ -121,9 +121,9 @@ impl Controller {
                     .collect()
             })
             .unwrap_or_default();
-        // A YouVersion chapter still on its way has no words yet.
-        let waiting = rows.iter().any(|row| row.text.is_empty());
         let online = verses.online_bible.as_ref();
+        // A YouVersion chapter still on its way has no words yet.
+        let waiting = online.is_some() && rows.iter().any(|row| row.text.is_empty());
         let unreachable = online.is_some_and(|online| online.unreachable);
         let typed = dialog.get_verse_search();
         let nothing_to_choose = verses.translations.as_ref().is_some_and(Vec::is_empty)

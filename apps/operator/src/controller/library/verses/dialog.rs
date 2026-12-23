@@ -5,7 +5,7 @@
 //! off the window thread, in downloaded translations only.
 
 use crate::controller::Controller;
-use crate::controller::library::verses::passage::{passage, select};
+use crate::controller::library::verses::passage::{passage, select, with_words};
 use crate::controller::library::verses::reading::OnlineBible;
 use crate::controller::library::verses::translations::{Choice, OnlineList};
 use crate::ui;
@@ -84,7 +84,13 @@ impl Controller {
                 typed.chapter = Some(1);
             }
             verses.book = typed.book.clone();
-            verses.found = scripture::look_up(&bible, &typed);
+            let found = scripture::look_up(&bible, &typed);
+            // A YouVersion outline's verses get their words later.
+            verses.found = if verses.online_bible.is_some() {
+                found
+            } else {
+                with_words(&bible, found)
+            };
             verses.by_words = false;
             self.fetch_listed_chapters();
             self.refresh_verses_dialog();

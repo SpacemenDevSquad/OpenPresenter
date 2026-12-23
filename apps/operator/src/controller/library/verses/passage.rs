@@ -86,6 +86,21 @@ pub(crate) fn reference(bible: &Bible, first: VerseAt, last: VerseAt) -> Option<
     })
 }
 
+/// `verses` without those that have no words. Some translations keep a
+/// verse most others leave out (John 5:4) as an empty one; it is neither
+/// listed nor imported.
+pub(crate) fn with_words(bible: &Bible, mut verses: Vec<VerseAt>) -> Vec<VerseAt> {
+    verses.retain(|at| {
+        bible
+            .books
+            .get(at.book)
+            .and_then(|book| book.chapters.get(at.chapter))
+            .and_then(|chapter| chapter.verses.get(at.verse))
+            .is_some_and(|verse| !verse.text.trim().is_empty())
+    });
+    verses
+}
+
 #[cfg(test)]
 #[path = "../../../../tests/unit/controller/library/verses/passage.rs"]
 mod tests;

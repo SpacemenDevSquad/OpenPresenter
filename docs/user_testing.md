@@ -300,6 +300,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | A YouVersion translation: John 3 shows "Loading…", then its verses; words say they need a downloaded translation | | | |
 | Importing YouVersion verses: Song info shows the translation and its copyright | | | |
 | Clicking a verse found by words shows its chapter with the verse chosen | | | |
+| In a downloaded ASV or FBV, typing John (or Mark, Acts) lists the whole book, skipping verses it leaves empty such as John 5:4 | | | |
 | Click, then Shift-click: the run is chosen and named at the bottom; Import… asks for a theme, then a category | | | |
 | The deck's slides hold as many lines as the theme allows, with small raised verse numbers; Song info shows the translation | | | |
 

@@ -1,4 +1,4 @@
-use crate::controller::library::verses::passage::{passage, select};
+use crate::controller::library::verses::passage::{passage, select, with_words};
 use scripture::{Bible, Book, Chapter, Translation, Verse, VerseAt};
 
 fn bible() -> Bible {
@@ -77,4 +77,24 @@ fn a_new_chapter_is_numbered_with_its_chapter() {
     assert_eq!(numbers, ["36", "4:1", "2"]);
     assert_eq!(found.verses[1].text, "Words of verse 1.");
     assert!(found.notice.contains("Test Bible"));
+}
+
+#[test]
+fn verses_with_no_words_are_left_out() {
+    // A translation that keeps John 5:4 as an empty verse.
+    let mut bible = bible();
+    bible.books[0].chapters[1].verses[0].text = " ".into();
+    let looked_up = scripture::look_up(
+        &bible,
+        &scripture::Reference {
+            book: Some("JHN".into()),
+            chapter: None,
+            verses: None,
+        },
+    );
+    assert_eq!(looked_up.len(), 4);
+    assert_eq!(
+        with_words(&bible, looked_up),
+        [at(0, 0), at(0, 1), at(1, 1)]
+    );
 }
