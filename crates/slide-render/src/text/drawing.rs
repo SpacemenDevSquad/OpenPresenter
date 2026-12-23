@@ -1,10 +1,9 @@
 //! Drawing text that is laid out.
 
 use crate::placement::Clip;
+use crate::text::decorations::render_decorations;
 use crate::text::layout::{LOWERED_MARK, RAISED_MARK};
-use cosmic_text::{
-    Buffer, Color, FontSystem, LayoutRun, LegacyRenderer, Renderer, SwashCache, render_decoration,
-};
+use cosmic_text::{Buffer, Color, FontSystem, LayoutRun, LegacyRenderer, Renderer, SwashCache};
 
 /// Blends the laid-out text into `pixmap` with its top-left corner at
 /// `origin`, at `opacity` (0–255). Only pixels inside `clip` (and the
@@ -95,7 +94,7 @@ pub(crate) fn render_lines(
             let physical = glyph.physical((0.0, run.line_y + raised_by(glyph)), 1.0);
             renderer.glyph(physical, glyph.color_opt.unwrap_or(color));
         }
-        render_decoration(renderer, &run, color);
+        render_decorations(renderer, &run, color);
     }
 }
 

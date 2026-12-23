@@ -13,7 +13,7 @@
 | Line | Two or more points, with or without an arrowhead at each end |
 | Image, video, sound, live input | See 0009, 0011, 0012, 0013 |
 
-**Text boxes.** A box has one style, plus `spans`: parts whose font, size, weight, color and so on differ. Broken spans are ignored, never a crash, and spans follow the text as it is typed. All caps keeps the text as typed and draws it in capitals. Raised and lowered text (for verse numbers, footnotes and exponents) is drawn at 60% of its size, above or below the line, without changing the line's height. Autosize can have a smallest and a largest size; text that doesn't fit at the smallest overflows, so the user can see it.
+**Text boxes.** A box has one style, plus `spans`: parts whose font, size, weight, color and so on differ. Broken spans are ignored, never a crash, and spans follow the text as it is typed. All caps keeps the text as typed and draws it in capitals. Raised and lowered text (for verse numbers, footnotes and exponents) is drawn at 60% of its size, above or below the line, without changing the line's height. Their underline and strikethrough are drawn at their size and level, not the line's. Autosize can have a smallest and a largest size; text that doesn't fit at the smallest overflows, so the user can see it.
 
 **Gradients.** The background of a shape or a text box can run from its color to a second one, at an angle in degrees clockwise (0 is left to right, 90 top to bottom). Each end is reached exactly at the edge of the box. Pictures, videos and outlines have one color.
 

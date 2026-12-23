@@ -142,3 +142,78 @@ fn raised_text_is_small_and_above_the_line_and_lowered_text_below() {
         "below the line: {lowered:?} {normal:?}"
     );
 }
+
+/// "1", a raised "1" and a lowered "1", far apart on one line, at 300
+/// pixels, each decorated by `decorate`.
+fn three_levels(decorate: impl Fn(&mut model::TextStyle)) -> RenderedSlide {
+    let mut slide = styled("1    1    1", |style| {
+        style.font_size = 300;
+        style.alignment = TextAlignment::Left;
+        decorate(style);
+    });
+    let model::Element::Text(text_box) = &mut slide.elements[0] else {
+        panic!("a text box");
+    };
+    let span = |start, raise| model::TextSpan {
+        start,
+        end: start + 1,
+        raise: Some(raise),
+        ..model::TextSpan::default()
+    };
+    text_box.spans = vec![
+        span(5, model::TextRaise::Raised),
+        span(10, model::TextRaise::Lowered),
+    ];
+    render_slide(&slide)
+}
+
+/// The columns of each of the three letters, from the undecorated text.
+fn letter_columns(plain: &RenderedSlide) -> Vec<(u32, u32)> {
+    let mut columns: Vec<u32> = lit(plain).map(|(x, _)| x).collect();
+    columns.sort_unstable();
+    columns.dedup();
+    let mut letters: Vec<(u32, u32)> = Vec::new();
+    for x in columns {
+        match letters.last_mut() {
+            Some((_, right)) if x <= *right + 20 => *right = x,
+            _ => letters.push((x, x)),
+        }
+    }
+    assert_eq!(letters.len(), 3, "{letters:?}");
+    letters
+}
+
+#[test]
+fn underlines_and_strikethroughs_follow_raised_and_lowered_text() {
+    let plain = three_levels(|_| {});
+    let letters = letter_columns(&plain);
+    let rows = |image: &RenderedSlide, (left, right): (u32, u32)| ink_rows(image, left, right + 1);
+    let normal = rows(&plain, letters[0]);
+    let raised = rows(&plain, letters[1]);
+    let lowered = rows(&plain, letters[2]);
+
+    let underlined = three_levels(|style| style.underline = true);
+    let normal_line = rows(&underlined, letters[0]).1;
+    let raised_line = rows(&underlined, letters[1]).1;
+    let lowered_line = rows(&underlined, letters[2]).1;
+    assert!(
+        normal_line > normal.1,
+        "under the letter: {normal_line} {normal:?}"
+    );
+    assert!(
+        raised_line < normal.1,
+        "under the raised letter, above the line: {raised_line} {normal:?}"
+    );
+    assert!(raised_line > raised.1, "{raised_line} {raised:?}");
+    assert!(lowered_line > normal_line, "{lowered_line} {normal_line}");
+
+    // A strikethrough stays within each small letter's own height.
+    let struck = three_levels(|style| style.strikethrough = true);
+    for (letter, plain_rows) in [(letters[1], raised), (letters[2], lowered)] {
+        let struck_rows = rows(&struck, letter);
+        assert!(
+            struck_rows.0 >= plain_rows.0 && struck_rows.1 <= plain_rows.1,
+            "{struck_rows:?} within {plain_rows:?}"
+        );
+    }
+}
