@@ -36,6 +36,7 @@ Connects the window to the controller: each file takes the clicks and typing of 
 | [`src/callbacks/overlays.rs`](src/callbacks/overlays.rs) | The props in the quick menu. |
 | [`src/callbacks/macros.rs`](src/callbacks/macros.rs) | The Macros tab, and the macros' hotkeys. |
 | [`src/callbacks/displays.rs`](src/callbacks/displays.rs) | Settings → Displays, and its dialogs. |
+| [`src/callbacks/network.rs`](src/callbacks/network.rs) | Settings → Connections → Networking and Remote Control. |
 | [`src/callbacks/commands.rs`](src/callbacks/commands.rs) | The commands' keys in Settings → Hotkeys. |
 | [`src/callbacks/settings.rs`](src/callbacks/settings.rs) | The rest of Settings → Configuration, and the sizes that are remembered. |
 | [`src/callbacks/credits.rs`](src/callbacks/credits.rs) | Fills Settings → Credits. |
@@ -214,6 +215,16 @@ The Show tab's Timers: kept in the library, started, stopped and reset from the 
 | [`src/controller/quick_timers/mod.rs`](src/controller/quick_timers/mod.rs) | Reads the timers when first needed, starts, stops and resets them, and shows their times while one runs; notices timers ending. |
 | [`src/controller/quick_timers/counting.rs`](src/controller/quick_timers/counting.rs) | How a timer counts by the clock: the time left, stopping at zero, and the time of day it counts to. |
 | [`src/controller/quick_timers/dialog.rs`](src/controller/quick_timers/dialog.rs) | The window that makes or changes a timer, and deleting one. |
+
+## `src/controller/networking/`
+
+Settings → Connections → Networking and Remote Control (ADR-0023): when the network server runs, the paired remotes, and doing what they ask. The `network` crate does the serving.
+
+| File | What it does |
+|---|---|
+| [`src/controller/networking/mod.rs`](src/controller/networking/mod.rs) | The server while it runs, and the devices connected to it. |
+| [`src/controller/networking/listening.rs`](src/controller/networking/listening.rs) | The Networking switch and port: starting and stopping the server on threads of their own, at launch too, and saying why a port can't be used. |
+| [`src/controller/networking/remote.rs`](src/controller/networking/remote.rs) | The Remote Control switches and password, the paired devices (rename, remove), and next, previous, black and clear from remotes. |
 
 ## `src/controller/media/`
 
@@ -558,7 +569,10 @@ The Settings tab, one file for each page or section.
 |---|---|
 | [`ui/settings/settings_tab.slint`](ui/settings/settings_tab.slint) | The sidebar, and the page that is open. |
 | [`ui/settings/configuration.slint`](ui/settings/configuration.slint) | The Configuration page, which holds most sections below. |
-| [`ui/settings/displays.slint`](ui/settings/displays.slint) | The Displays page. |
+| [`ui/settings/connections.slint`](ui/settings/connections.slint) | The Connections page: displays, networking and remote control, with the sidebar's jumps. |
+| [`ui/settings/displays.slint`](ui/settings/displays.slint) | The Displays section. |
+| [`ui/settings/network.slint`](ui/settings/network.slint) | The Networking section, and what it and Remote Control show and send. |
+| [`ui/settings/remote.slint`](ui/settings/remote.slint) | The Remote Control section: its switches, the password and the paired devices. |
 | [`ui/settings/hotkeys.slint`](ui/settings/hotkeys.slint) | The Hotkeys page. |
 | [`ui/settings/credits.slint`](ui/settings/credits.slint) | The Credits page. |
 | [`ui/settings/commands.slint`](ui/settings/commands.slint) | The commands and their keys, for every screen. |

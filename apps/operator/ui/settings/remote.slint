@@ -1,0 +1,93 @@
+// Settings → Connections → Remote Control (ADR-0023): remotes on phones
+// and tablets, paired with a password.
+
+import { CheckBox } from "../controls/check_box.slint";
+import { TextField } from "../controls/text_field.slint";
+import { TimerButton } from "../show/timers.slint";
+import { Theme } from "../theme/theme.slint";
+import { NetworkSettings } from "network.slint";
+
+// The section.
+export component RemoteOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    Text {
+        text: "Remote Control";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    CheckBox {
+        text: "Allow remote control";
+        checked <=> NetworkSettings.remote;
+        toggled => { NetworkSettings.set-remote(self.checked); }
+    }
+    CheckBox {
+        text: "Allow new devices";
+        checked <=> NetworkSettings.allow-new;
+        toggled => { NetworkSettings.set-allow-new(self.checked); }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: "Password";
+            color: Theme.text;
+            vertical-alignment: center;
+            width: 120px;
+        }
+        TextField {
+            width: 240px;
+            text <=> NetworkSettings.password;
+            placeholder-text: "None";
+            accepted(text) => { NetworkSettings.set-password(text); }
+            changed has-focus => {
+                if !self.has-focus {
+                    NetworkSettings.set-password(self.text);
+                }
+            }
+        }
+    }
+    Text {
+        text: "Devices";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    if NetworkSettings.devices.length == 0: Text {
+        text: "No devices paired.";
+        color: Theme.muted-text;
+    }
+    for device in NetworkSettings.devices: VerticalLayout {
+        HorizontalLayout {
+            spacing: 12px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            TextField {
+                width: 240px;
+                text: device.name;
+                accepted(text) => { NetworkSettings.rename-device(device.id, text); }
+                changed has-focus => {
+                    if !self.has-focus && self.text != device.name {
+                        NetworkSettings.rename-device(device.id, self.text);
+                    }
+                }
+            }
+            Text {
+                text: device.connected ? "Connected" : "";
+                color: Theme.accent;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                alignment: center;
+                TimerButton {
+                    label: "Remove";
+                    commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                    clicked => { NetworkSettings.remove-device(device.id); }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+    }
+}

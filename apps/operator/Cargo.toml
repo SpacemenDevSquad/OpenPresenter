@@ -21,6 +21,7 @@ presentation-file.workspace = true
 import-propresenter.workspace = true
 import-text.workspace = true
 scripture.workspace = true
+network.workspace = true
 import-pptx.workspace = true
 media.workspace = true
 database.workspace = true

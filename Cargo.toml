@@ -33,6 +33,7 @@ import-pptx = { path = "crates/import-pptx" }
 logs = { path = "crates/logs" }
 updates = { path = "crates/updates" }
 scripture = { path = "crates/scripture" }
+network = { path = "crates/network" }
 
 # Text layout and drawing (slide-render). No fontconfig: we only use our
 # bundled font, so there is no system font scan at startup. See ADR-0002.

@@ -15,6 +15,7 @@ mod history;
 mod library;
 mod macros;
 pub(crate) mod media;
+pub(crate) mod networking;
 pub(crate) mod output;
 pub(crate) mod overlays;
 pub(crate) mod playlist;
@@ -107,6 +108,8 @@ pub struct Controller {
     editor: editor::state::EditorState,
     /// Videos being converted in the background (ADR-0011).
     conversions: crate::controller::media::videos::converting::Conversions,
+    /// The network server and the remotes connected to it (ADR-0023).
+    network: networking::NetworkState,
     /// Bible translations: the list offered and the downloads (ADR-0022).
     scripture: crate::controller::media::scripture::Scripture,
     /// The Bible Verses dialog while it is open (ADR-0022).
@@ -233,6 +236,7 @@ impl Controller {
             editor: editor::state::EditorState::default(),
             display_screens: Vec::new(),
             conversions: crate::controller::media::videos::converting::Conversions::default(),
+            network: networking::NetworkState::default(),
             scripture: crate::controller::media::scripture::Scripture::default(),
             verses: library::verses::dialog::VersesDialog::default(),
             playback: None,

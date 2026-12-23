@@ -10,6 +10,7 @@ mod files;
 mod library;
 mod looks;
 mod macros;
+mod network;
 mod overlays;
 mod playlist;
 mod settings;
@@ -30,6 +31,7 @@ pub(crate) fn connect(ui: &AppWindow) {
     library::connect(ui);
     looks::connect(ui);
     macros::connect(ui);
+    network::connect(ui);
     overlays::connect(ui);
     playlist::connect(ui);
     settings::connect(ui);

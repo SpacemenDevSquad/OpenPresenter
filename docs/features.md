@@ -155,11 +155,12 @@ The core of the app: content on screens, smoothly.
 
 ## 7. Remote control & networking
 
-The protocol is ready for these, but none is built yet.
+The network server and the remote's side of OpenPresenter are built; the remote's pages come next (ADR-0023).
 
 | Status | Feature |
 |---|---|
-| ⬜ | Network remote: next/previous/clear from another device on the local network |
+| 🚧 | Network remote: next/previous/black/clear from another device on the local network. Settings → Connections → Networking listens on a port (8543 unless changed); Remote Control pairs new devices with a password and lists them to rename or remove. The remote's web pages aren't written yet |
+| ⬜ | Download the remote's web pages from GitHub in Settings → Connections → Networking, and check for newer ones |
 | ⬜ | Stage display (current/next slide, clock) in any browser |
 | ⬜ | Bitfocus Companion / Stream Deck support |
 | ⬜ | MIDI / OSC control input |

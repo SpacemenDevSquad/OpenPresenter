@@ -1,0 +1,191 @@
+//! Settings → Connections → Networking: whether OpenPresenter listens on
+//! the network, and on which port.
+
+use crate::controller::window::show_error;
+use crate::controller::{Controller, with_controller};
+use crate::ui;
+use network::{NetworkError, Server};
+use slint::ComponentHandle;
+
+/// "true" while OpenPresenter should listen on the network, also at launch.
+const ENABLED_SETTING: &str = "network.enabled";
+
+/// The port to listen on, as digits.
+const PORT_SETTING: &str = "network.port";
+
+/// The port used until another is chosen.
+pub(crate) const DEFAULT_PORT: u16 = 8543;
+
+impl Controller {
+    /// The port chosen in Settings.
+    pub(crate) fn network_port(&self) -> u16 {
+        self.database()
+            .and_then(|database| database.setting(PORT_SETTING).ok().flatten())
+            .and_then(|digits| parse_port(&digits))
+            .unwrap_or(DEFAULT_PORT)
+    }
+
+    /// At launch: listens again if networking was left on. The server
+    /// starts on a thread of its own, so the window isn't kept waiting.
+    pub fn start_network_if_on(&mut self) {
+        if self.setting_on(ENABLED_SETTING) {
+            self.start_network();
+        }
+    }
+
+    /// The Networking switch.
+    pub fn set_networking(&mut self, on: bool) {
+        self.save_setting(ENABLED_SETTING, if on { "true" } else { "false" });
+        if on {
+            self.start_network();
+        } else {
+            self.stop_network();
+        }
+        self.show_network_settings();
+    }
+
+    /// The port field was left or Enter was pressed in it. A port that
+    /// isn't allowed, or any change while listening, puts the field back.
+    pub fn set_network_port_text(&mut self, text: &str) {
+        let listening = self.network.server.is_some() || self.network.starting;
+        if !listening && let Some(port) = parse_port(text) {
+            self.save_setting(PORT_SETTING, &port.to_string());
+        }
+        self.show_network_settings();
+    }
+
+    fn start_network(&mut self) {
+        if self.network.server.is_some() || self.network.starting {
+            return;
+        }
+        let web_files = match database::web_files_folder() {
+            Ok(folder) => folder,
+            Err(error) => {
+                self.network_failed(&error.to_string());
+                return;
+            }
+        };
+        let port = self.network_port();
+        let remote = self.remote_settings();
+        let keys = self.remote_device_keys();
+        let stopping = self.network.stopping.take();
+        self.network.starting = true;
+        let spawned = std::thread::Builder::new()
+            .name("network-start".into())
+            .spawn(move || {
+                if let Some(stopping) = stopping {
+                    let _ = stopping.join();
+                }
+                let started = Server::start(port, web_files, remote, keys, |event| {
+                    let _ = slint::invoke_from_event_loop(move || {
+                        with_controller(|controller| controller.network_event(event));
+                    });
+                });
+                let _ = slint::invoke_from_event_loop(move || {
+                    with_controller(|controller| controller.network_started(started));
+                });
+            });
+        if let Err(error) = spawned {
+            self.network.starting = false;
+            self.network_failed(&error.to_string());
+        }
+    }
+
+    /// The server started, or couldn't.
+    fn network_started(&mut self, started: Result<Server, NetworkError>) {
+        self.network.starting = false;
+        match started {
+            // Turned off while it started.
+            Ok(server) if !self.setting_on(ENABLED_SETTING) => self.stop_server(server),
+            Ok(server) => self.network.server = Some(server),
+            Err(error) => self.network_failed(&port_problem(&error)),
+        }
+        self.show_network_settings();
+    }
+
+    /// Turns the switch off and says why.
+    fn network_failed(&mut self, problem: &str) {
+        self.save_setting(ENABLED_SETTING, "false");
+        self.show_network_settings();
+        show_error("Couldn't turn on networking", problem);
+    }
+
+    fn stop_network(&mut self) {
+        if let Some(server) = self.network.server.take() {
+            self.stop_server(server);
+        }
+        self.network.connected.clear();
+        self.show_remote_devices();
+    }
+
+    /// Stops `server` on a thread of its own: it waits for its connections.
+    fn stop_server(&mut self, server: Server) {
+        let previous = self.network.stopping.take();
+        let stopping = std::thread::Builder::new()
+            .name("network-stop".into())
+            .spawn(move || {
+                if let Some(previous) = previous {
+                    let _ = previous.join();
+                }
+                server.stop();
+            });
+        match stopping {
+            Ok(handle) => self.network.stopping = Some(handle),
+            Err(error) => {
+                tracing::warn!(%error, "couldn't stop the network server on its own thread")
+            }
+        }
+    }
+
+    /// Shows the Networking section: the switch, the port, and where
+    /// remotes can find OpenPresenter.
+    pub fn show_network_settings(&self) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let settings = ui.global::<ui::NetworkSettings>();
+        let port = self.network_port();
+        settings.set_listening(self.setting_on(ENABLED_SETTING));
+        settings.set_locked(self.network.server.is_some() || self.network.starting);
+        settings.set_port(port.to_string().into());
+        let status = if self.network.starting {
+            "Starting…".to_owned()
+        } else if self.network.server.is_some() {
+            listening_at(network::local_address(), port)
+        } else {
+            String::new()
+        };
+        settings.set_status(status.into());
+    }
+}
+
+/// A typed port: 1024 to 65535 (lower ones need an administrator), with
+/// spaces allowed around it.
+pub(crate) fn parse_port(text: &str) -> Option<u16> {
+    text.trim().parse().ok().filter(|port| *port >= 1024)
+}
+
+/// Where remotes can reach OpenPresenter.
+pub(crate) fn listening_at(address: Option<std::net::IpAddr>, port: u16) -> String {
+    match address {
+        Some(address) => format!("Listening at http://{address}:{port}"),
+        None => format!("Listening on port {port}"),
+    }
+}
+
+/// Why the server couldn't start, for people.
+pub(crate) fn port_problem(error: &NetworkError) -> String {
+    match error {
+        NetworkError::PortTaken(port) => {
+            format!("Port {port} is in use by another program. Choose another port.")
+        }
+        NetworkError::Listen { port, .. } => {
+            format!("OpenPresenter isn't allowed to listen on port {port}. Choose another port.")
+        }
+        NetworkError::Threads(error) => error.to_string(),
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../tests/unit/controller/networking/listening.rs"]
+mod tests;

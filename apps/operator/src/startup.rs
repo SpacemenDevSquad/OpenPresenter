@@ -72,6 +72,8 @@ pub(crate) fn run(
     crate::opening::opened_files::deliver();
     crate::callbacks::connect(&ui);
     with_controller(|c| c.start_library());
+    // Networking left on listens again, on a thread of its own (ADR-0023).
+    with_controller(|c| c.start_network_if_on());
     crate::opening::drops::watch(&ui);
     ui.window().on_close_requested(|| {
         let mut quit = false;

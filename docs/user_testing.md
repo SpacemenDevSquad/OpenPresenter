@@ -304,6 +304,17 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Click, then Shift-click: the run is chosen and named at the bottom; Import… asks for a theme, then a category | | | |
 | The deck's slides hold as many lines as the theme allows, with small raised verse numbers; Song info shows the translation | | | |
 
+## Networking and remotes
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Settings → Connections shows Displays, Networking and Remote Control; the sidebar's links scroll to each | | | |
+| Listen on the network: "Listening at http://…:8543"; a phone's browser at that address says the remote isn't installed | | | |
+| The port can't be changed while listening; changed while off, it is used next time | | | |
+| Another program on the port (`python3 -m http.server 8543`): turning networking on says the port is in use, and the switch turns off | | | |
+| Quit with networking on: the next launch listens again without slowing startup | | | |
+| The system's firewall asks once, the first time OpenPresenter listens | | | |
+
 ## Reference hardware
 
 Potato macOS: a ~2015 Intel Mac with macOS 10.15. Potato Windows: a ~2015 Intel laptop with integrated graphics, 8 GB and Windows 10.

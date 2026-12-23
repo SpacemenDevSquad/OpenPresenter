@@ -21,6 +21,12 @@
 
 **The operator keeps the devices** in the library's `remote_devices` table (0004): name, key, when it paired and when it was last seen. The key is plain text, like the remote's password and the YouVersion key in settings, so backups have them. The server keeps only the keys, in memory, and tells the operator what happens through events.
 
+**Settings → Connections** is one page to scroll through: Displays, Networking and Remote Control, with a sidebar link to each.
+
+- **Networking** has the switch and the port: 8543 until another from 1024 to 65535 is typed. The port can't change while listening. The switch is remembered: left on, the next launch starts the server again, on a thread of its own after the window is up. A port in use turns the switch off and says so.
+- **Remote Control** has its own switch, "Allow new devices", the password (shown as typed, like the YouVersion key) and the paired devices, each renamed in place or removed. Connected ones say so.
+- With no password set, no device can pair.
+
 ## Why not
 
 - **A remote hosted on the internet:** browsers block it from reaching the local network (above).

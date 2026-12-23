@@ -1,0 +1,115 @@
+//! Settings → Connections → Networking and Remote Control.
+
+use super::support::{click_at, wait, window};
+use crate::ui::{self, AppWindow, RemoteDeviceRow};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use slint::platform::{Key, WindowEvent};
+use slint::{ComponentHandle, LogicalPosition, VecModel};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+fn open(height: f32) -> AppWindow {
+    let ui = window(1400.0, height);
+    ui.global::<ui::Navigation>().set_current_tab(3);
+    ui.global::<ui::Navigation>().invoke_jump_to_connections(0);
+    ui
+}
+
+fn section(ui: &AppWindow, name: &str) -> ElementHandle {
+    ElementHandle::find_by_element_type_name(ui, name)
+        .next()
+        .unwrap_or_else(|| panic!("the {name} section"))
+}
+
+fn control(ui: &AppWindow, section_name: &str, role: AccessibleRole, label: &str) -> ElementHandle {
+    let label = label.to_owned();
+    section(ui, section_name)
+        .query_descendants()
+        .match_predicate(move |element| {
+            element.accessible_role() == Some(role)
+                && (label.is_empty() || element.accessible_label().as_deref() == Some(&label))
+        })
+        .find_first()
+        .unwrap_or_else(|| panic!("a {role:?} in {section_name}"))
+}
+
+#[test]
+fn networking_turns_on_and_the_port_is_locked_while_listening() {
+    let ui = open(2000.0);
+    let settings = ui.global::<ui::NetworkSettings>();
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let note = heard.clone();
+    settings.on_set_listening(move |on| note.borrow_mut().push(on));
+    ui.show().expect("shows");
+    wait(50);
+    let port = || control(&ui, "NetworkOptions", AccessibleRole::TextInput, "");
+    assert_eq!(port().accessible_enabled(), Some(true));
+    control(
+        &ui,
+        "NetworkOptions",
+        AccessibleRole::Checkbox,
+        "Listen on the network",
+    )
+    .invoke_accessible_default_action();
+    wait(20);
+    assert_eq!(*heard.borrow(), [true]);
+    settings.set_locked(true);
+    wait(20);
+    assert_eq!(port().accessible_enabled(), Some(false));
+}
+
+#[test]
+fn paired_devices_are_renamed_and_removed() {
+    let ui = open(2000.0);
+    let settings = ui.global::<ui::NetworkSettings>();
+    let device = RemoteDeviceRow {
+        id: 4,
+        name: "Phone".into(),
+        connected: true,
+    };
+    settings.set_devices(Rc::new(VecModel::from(vec![device])).into());
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let note = heard.clone();
+    settings
+        .on_rename_device(move |id, name| note.borrow_mut().push(format!("rename {id} {name}")));
+    let note = heard.clone();
+    settings.on_remove_device(move |id| note.borrow_mut().push(format!("remove {id}")));
+    ui.show().expect("shows");
+    wait(50);
+    let fields: Vec<ElementHandle> = section(&ui, "RemoteOptions")
+        .query_descendants()
+        .match_accessible_role(AccessibleRole::TextInput)
+        .find_all();
+    let name = fields.last().expect("the device's name field");
+    assert_eq!(name.accessible_value().as_deref(), Some("Phone"));
+    let (corner, size) = (name.absolute_position(), name.size());
+    click_at(
+        ui.window(),
+        LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0),
+        50,
+    );
+    let enter: slint::SharedString = Key::Return.into();
+    ui.window().dispatch_event(WindowEvent::KeyPressed {
+        text: enter.clone(),
+    });
+    ui.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: enter });
+    control(&ui, "RemoteOptions", AccessibleRole::Button, "Remove")
+        .invoke_accessible_default_action();
+    wait(20);
+    assert_eq!(*heard.borrow(), ["rename 4 Phone", "remove 4"]);
+}
+
+#[test]
+fn the_sidebar_jumps_to_remote_control() {
+    // Too low to show every section at once.
+    let ui = open(600.0);
+    ui.show().expect("shows");
+    wait(50);
+    let remote_y = || section(&ui, "RemoteOptions").absolute_position().y;
+    let before = remote_y();
+    ui.global::<ui::Navigation>().invoke_jump_to_connections(2);
+    wait(50);
+    assert!(remote_y() < before);
+    assert!(remote_y() < 600.0);
+}
