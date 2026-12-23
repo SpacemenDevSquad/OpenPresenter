@@ -19,6 +19,9 @@ pub struct Listing {
     /// Its abbreviation, such as "BSB".
     #[serde(default)]
     pub short_name: String,
+    /// Its language's three-letter code, such as "spa".
+    #[serde(default)]
+    pub language: String,
     /// Its language's name in English, such as "Spanish".
     #[serde(default, rename = "languageEnglishName")]
     pub language_name: String,
@@ -48,8 +51,9 @@ pub fn fetch_catalog() -> Result<Vec<Listing>, ScriptureError> {
 }
 
 /// Reads the list's bytes: the translations that can be downloaded (ones
-/// whose name can't be a folder name are left out), by language, then
-/// name.
+/// whose name can't be a folder name are left out), by name. See
+/// [`language_first`](crate::language_first) for the computer's language
+/// first.
 pub fn parse_catalog(json: &[u8]) -> Result<Vec<Listing>, ScriptureError> {
     let catalog: Catalog =
         serde_json::from_slice(json).map_err(|error| ScriptureError::Damaged(error.to_string()))?;
@@ -58,12 +62,7 @@ pub fn parse_catalog(json: &[u8]) -> Result<Vec<Listing>, ScriptureError> {
         .into_iter()
         .filter(|listing| crate::bible::plain_id(&listing.id).is_some())
         .collect();
-    listings.sort_by_cached_key(|listing| {
-        (
-            listing.language_name.to_lowercase(),
-            listing.name.to_lowercase(),
-        )
-    });
+    listings.sort_by_cached_key(|listing| listing.name.to_lowercase());
     Ok(listings)
 }
 

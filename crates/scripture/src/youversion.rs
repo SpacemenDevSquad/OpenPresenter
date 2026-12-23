@@ -99,14 +99,10 @@ pub fn parse_youversion_page(
     Ok((page.data, next))
 }
 
-/// By language, then name.
+/// By name. See [`language_first`](crate::language_first) for the
+/// computer's language first.
 pub fn sort_bibles(bibles: &mut [YouVersionBible]) {
-    bibles.sort_by_cached_key(|bible| {
-        (
-            bible.language_tag.to_lowercase(),
-            bible.name().to_lowercase(),
-        )
-    });
+    bibles.sort_by_cached_key(|bible| bible.name().to_lowercase());
 }
 
 /// A refused key, or a network error, in words.

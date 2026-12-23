@@ -181,7 +181,7 @@ The protocol is ready for these, but none is built yet.
 
 | Status | Feature |
 |---|---|
-| ✅ | Download Bible translations from the Free Use Bible API: Settings → Media → Download Translation…, searched, one at a time in the background with a bar in the top bar (ADR-0022) |
+| ✅ | Download Bible translations from the Free Use Bible API: Settings → Media → Download Translation…, searched, your language first, one at a time in the background with a bar in the top bar (ADR-0022) |
 | ✅ | Settings → Media opens or purges the folder translations are kept in |
 | ✅ | Look up verses by reference (John, John 3, John 3:16, 3:16, 3) and search a downloaded translation's words (ADR-0022) |
 | ✅ | Import Bible verses to the library: Library + → Bible Verses… or File → Import to Library; a downloaded translation, a click or Shift-click run of verses, then a theme and a category. They fill slides like lyrics, with raised verse numbers; the deck's copyright is the translation (ADR-0022) |

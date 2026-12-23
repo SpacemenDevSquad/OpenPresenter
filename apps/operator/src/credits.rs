@@ -242,6 +242,12 @@ pub const CREDITS: &[(&str, &[Credit])] = &[
                 "https://github.com/chronotope/chrono",
             ),
             credit(
+                "sys-locale",
+                "Listing Bible translations in your language first",
+                MIT_APACHE,
+                "https://github.com/1Password/sys-locale",
+            ),
+            credit(
                 "jiff",
                 "The time in the world's time zones, for text boxes showing it",
                 "MIT or Unlicense",

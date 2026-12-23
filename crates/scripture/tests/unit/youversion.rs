@@ -14,7 +14,7 @@ fn a_page_lists_its_translations_and_the_next_page() {
     assert_eq!(bibles[1].name(), "Versión de Prueba");
     sort_bibles(&mut bibles);
     let order: Vec<u32> = bibles.iter().map(|bible| bible.id).collect();
-    assert_eq!(order, [9003, 9001, 9002], "by language, then name");
+    assert_eq!(order, [9003, 9001, 9002], "by name");
 }
 
 #[test]

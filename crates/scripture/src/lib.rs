@@ -21,6 +21,7 @@ mod catalog;
 mod convert;
 mod download;
 mod error;
+mod languages;
 mod reference;
 mod search;
 mod source;
@@ -34,6 +35,7 @@ pub use catalog::{Listing, fetch_catalog, parse_catalog};
 pub use convert::convert;
 pub use download::download_translation;
 pub use error::ScriptureError;
+pub use languages::{Language, language_first};
 pub use reference::{Reference, VerseAt, look_up, parse_reference};
 pub use search::WordIndex;
 pub use youversion::{

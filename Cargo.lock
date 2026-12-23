@@ -4225,6 +4225,7 @@ dependencies = [
  "slide-render",
  "slint",
  "slint-build",
+ "sys-locale",
  "tracing",
  "updates",
  "windows-sys 0.61.2",

@@ -280,7 +280,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
-| Settings → Media → Download Translation… lists translations; the search narrows them | | | |
+| Settings → Media → Download Translation… lists translations in the computer's language first, then the rest by name; the search narrows them | | | |
 | Choosing one closes the pop-up; a bar fills in the top bar; hover shows its name and progress | | | |
 | Choosing two more while one downloads: they wait, then download one after another | | | |
 | Converting a video at the same time: two bars, no gap when either is gone | | | |

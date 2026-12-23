@@ -12,6 +12,7 @@ Bible translations: downloading them from the [Free Use Bible API](https://bible
 | [`src/youversion.rs`](src/youversion.rs) | The YouVersion translations a key can use. |
 | [`src/books.rs`](src/books.rs) | The books' English names and abbreviations, with their USFM codes. |
 | [`src/reference.rs`](src/reference.rs) | Reads a typed reference such as "John 3:16" and finds its verses. |
+| [`src/languages.rs`](src/languages.rs) | Matches translations to the computer's language, to list them first. |
 | [`src/search.rs`](src/search.rs) | Finds verses of a downloaded translation by their words. |
 | [`src/source.rs`](src/source.rs) | Where translations come from, and how they are fetched. |
 | [`src/error.rs`](src/error.rs) | What can go wrong, in words the user can read. |

@@ -40,7 +40,14 @@ impl Controller {
         let spawned = std::thread::Builder::new()
             .name("translation-list".into())
             .spawn(|| {
-                let result = scripture::fetch_catalog().map_err(|error| error.to_string());
+                let result = scripture::fetch_catalog()
+                    .map(|mut listings| {
+                        scripture::language_first(&mut listings, &system_language(), |listing| {
+                            &listing.language
+                        });
+                        listings
+                    })
+                    .map_err(|error| error.to_string());
                 let _ = slint::invoke_from_event_loop(move || {
                     crate::controller::with_controller(|controller| {
                         controller.translations_fetched(result);
@@ -202,6 +209,14 @@ pub(crate) fn listing_detail(language: &str, abbreviation: &str) -> String {
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join(" · ")
+}
+
+/// The computer's language, to list translations in it first. Unknown
+/// when the system doesn't say: then the lists stay by name.
+pub(crate) fn system_language() -> scripture::Language {
+    sys_locale::get_locale().map_or_else(scripture::Language::default, |locale| {
+        scripture::Language::from_tag(&locale)
+    })
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@
 
 ## Decision
 
-**Bibles are downloaded, not bundled.** Settings → Media → Download Translation… lists what the [Free Use Bible API](https://bible.helloao.org) offers (about 1,500 translations), searched by name, language or abbreviation. Choosing one downloads it in the background.
+**Bibles are downloaded, not bundled.** Settings → Media → Download Translation… lists what the [Free Use Bible API](https://bible.helloao.org) offers (about 1,500 translations), searched by name, language or abbreviation. Those in the computer's language come first, then the rest by name; the system's two-letter language code is matched to the API's three-letter ones with a small ISO 639 table rather than a library. Choosing one downloads it in the background.
 
 - The list and each translation come from the internet **only when the user opens the pop-up or chooses one**. Startup does no network.
 - A whole translation is one file, `/api/{id}/complete.simple.json`. The BSB is 8 MB and downloads in about a second.
