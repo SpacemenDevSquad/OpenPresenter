@@ -23,7 +23,7 @@
 - Each verse is kept once more in a plain form (lowercase, no punctuation) when the translation is opened: 19 ms for the BSB. A search scans that text: 2.6 ms (release build, M1 Pro).
 - Verses with the words together come first, then those with every word anywhere.
 
-**Importing verses.** Library + → Bible Verses… and File → Import to Library → Bible Verses… open a dialog: the translations downloaded (the last one used chosen), a search for a reference or words, and the verses found. A click chooses a verse, Shift-click a run; a click on a verse found by words shows its chapter. Import… asks for a theme and a category, as a text file does (0010).
+**Importing verses.** Library + → Bible Verses… and File → Import to Library → Bible Verses… open a dialog: the translations downloaded, then under a YouVersion heading those YouVersion's key allows (the last one used chosen), a search for a reference or words, and the verses found. A click chooses a verse, Shift-click a run; a click on a verse found by words shows its chapter. Import… asks for a theme and a category, as a text file does (0010).
 
 - Verses run together and fill each slide up to the theme's line count (two without a theme), like lyrics. Each verse number is raised text (0005); a new chapter's first verse shows its chapter ("4:1"). A verse that doesn't fit starts the next slide; one too long for a slide alone is split between words.
 - Lines are counted as they will be drawn, on the drawing thread, which owns the fonts: 10 ms for 60 slides (release build, M1 Pro).
@@ -32,7 +32,11 @@
 **YouVersion Platform translations are internet only**: never downloaded, only searched and fetched online. The Download pop-up offers only the Free Bible API, and Settings → Media labels its button so.
 
 - Each church uses **its own key**, typed in Settings → Media, where it shows as typed. **Get a Key…** opens YouVersion's apps page. The developer agreement says a key must be kept "confidential and not share[d] with any third-party", so none ever goes in this public repository. The key is kept in the library's settings as plain text, so backups have it.
-- The caching guide says "Don't download Bibles in bulk, and don't store Bible text permanently", so verses are fetched a passage at a time, kept only as long as each response's `Cache-Control` allows.
+- The caching guide says "Don't download Bibles in bulk, and don't store Bible text permanently", so verses are fetched a chapter at a time when they are listed, and kept only while the dialog is open. The list of translations (360 for a key, 4 pages, about 1 s) is kept for the hour its `Cache-Control` allows; an outline (books, chapters and verse numbers, no text: 1.6 MB, 0.7–0.9 s) for the session.
+- The dialog shows the YouVersion section only when the list loaded: nothing for no key or a refused one, and "Can't reach YouVersion" when offline. The computer's language comes first, then the rest by name.
+- A chosen translation's outline is a `Bible` with empty verses, so references are read and looked up exactly as for a downloaded one; each fetched chapter fills its verses in. Words can't be searched, since that would need the whole text. YouVersion serves one chapter per request (a whole book or a range across chapters is refused), so "John" alone lists chapter 1.
+- Verses are split from the passage's HTML at its `<span class="yv-v" v="16">` marks, leaving out the number labels, notes and headings. Every translation checked (20 languages) uses only `div` and `span` and the same marks, so a few lines read it rather than an HTML library.
+- The imported deck's copyright is the translation's name and YouVersion's copyright line for it.
 
 ## Why not
 

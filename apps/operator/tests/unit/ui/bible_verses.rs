@@ -45,6 +45,13 @@ fn translations_and_verses_are_chosen_by_clicks_and_shift_clicks() {
     dialog.on_import(move || hear("import".into()));
     dialog.set_translations(ModelRc::new(VecModel::from(vec![
         ui::VerseTranslationRow {
+            kind: 1,
+            name: "Downloaded".into(),
+            detail: "".into(),
+            chosen: false,
+        },
+        ui::VerseTranslationRow {
+            kind: 0,
             name: "Test Bible".into(),
             detail: "English · TST".into(),
             chosen: false,
@@ -58,6 +65,8 @@ fn translations_and_verses_are_chosen_by_clicks_and_shift_clicks() {
     ui.show().expect("shows");
     wait(100);
 
+    // A heading isn't a translation.
+    click_label(&ui, "Downloaded");
     click_label(&ui, "Test Bible");
     click_label(&ui, "3:16");
     ui.window().dispatch_event(WindowEvent::KeyPressed {
@@ -74,7 +83,7 @@ fn translations_and_verses_are_chosen_by_clicks_and_shift_clicks() {
     click_named(&ui, "Import…");
     assert_eq!(
         *heard.borrow(),
-        ["translation 0", "verse 0 false", "verse 1 true", "search J"],
+        ["translation 1", "verse 0 false", "verse 1 true", "search J"],
         "Import… waits for verses to be chosen"
     );
     dialog.set_chosen("John 3:16–17".into());

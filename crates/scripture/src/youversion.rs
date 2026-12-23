@@ -6,7 +6,7 @@ use crate::source::{MAX_CATALOG_BYTES, agent};
 use serde::{Deserialize, Serialize};
 
 /// The API's address.
-const YOUVERSION_API: &str = "https://api.youversion.com/v1";
+pub(crate) const YOUVERSION_API: &str = "https://api.youversion.com/v1";
 
 /// The most pages of 99 asked for: far more than the catalog holds, so a
 /// page token that never ends can't loop forever.
@@ -106,7 +106,7 @@ pub fn sort_bibles(bibles: &mut [YouVersionBible]) {
 }
 
 /// A refused key, or a network error, in words.
-fn youversion_error(error: ureq::Error) -> ScriptureError {
+pub(crate) fn youversion_error(error: ureq::Error) -> ScriptureError {
     match error {
         ureq::Error::StatusCode(401 | 403) => ScriptureError::BadKey,
         other => ScriptureError::YouVersion(other.to_string()),

@@ -10,6 +10,7 @@ Bible translations: downloading them from the [Free Use Bible API](https://bible
 | [`src/convert.rs`](src/convert.rs) | Turns a downloaded translation into the kept form. |
 | [`src/download.rs`](src/download.rs) | Downloads a translation, with its progress, and keeps it. |
 | [`src/youversion.rs`](src/youversion.rs) | The YouVersion translations a key can use. |
+| [`src/youversion_text.rs`](src/youversion_text.rs) | A YouVersion translation's outline, and its chapters' verses fetched online. |
 | [`src/books.rs`](src/books.rs) | The books' English names and abbreviations, with their USFM codes. |
 | [`src/reference.rs`](src/reference.rs) | Reads a typed reference such as "John 3:16" and finds its verses. |
 | [`src/languages.rs`](src/languages.rs) | Matches translations to the computer's language, to list them first. |

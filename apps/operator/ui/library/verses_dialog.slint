@@ -1,4 +1,5 @@
-// Library + → Bible Verses… (ADR-0022): a downloaded translation, then a
+// Library + → Bible Verses… (ADR-0022): a downloaded or YouVersion
+// translation, then a
 // reference ("John 3:16") or words typed, and the verses found. A click
 // chooses a verse, Shift-click a run of them; Import… makes them a deck.
 
@@ -8,8 +9,10 @@ import { TextField } from "../controls/text_field.slint";
 import { Dialog, DialogTitle } from "../dialogs/dialog.slint";
 import { Theme } from "../theme/theme.slint";
 
-// A translation in the list.
+// A row of the translations: a translation (kind 0), a section's heading
+// (1), or a note under a heading, such as "Loading…" (2).
 export struct VerseTranslationRow {
+    kind: int,
     name: string,
     // Its language and abbreviation.
     detail: string,
@@ -27,8 +30,6 @@ export struct VerseRow {
 export global BibleVerses {
     in-out property <bool> open;
     in property <[VerseTranslationRow]> translations;
-    // Said instead of the translations, when there are none.
-    in property <string> translations-message;
     in-out property <string> translation-search;
     callback translation-searched(string);
     callback translation-chosen(int);
@@ -54,9 +55,10 @@ component Message inherits Text {
 component TranslationItem inherits Rectangle {
     in property <VerseTranslationRow> translation;
     callback clicked();
-    height: 34px;
+    property <bool> choosable: root.translation.kind == 0;
+    height: root.choosable ? 34px : 28px;
     border-radius: Theme.radius;
-    background: root.translation.chosen ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    background: root.translation.chosen ? Theme.selected : touch.has-hover && root.choosable ? Theme.hover : transparent;
     accessible-role: list-item;
     accessible-label: root.translation.name;
     accessible-item-selected: root.translation.chosen;
@@ -69,8 +71,9 @@ component TranslationItem inherits Rectangle {
             horizontal-stretch: 1;
             min-width: 0;
             text: root.translation.name;
-            color: Theme.text;
-            vertical-alignment: center;
+            color: root.choosable ? Theme.text : Theme.muted-text;
+            font-weight: root.translation.kind == 1 ? 600 : 400;
+            vertical-alignment: root.translation.kind == 1 ? bottom : center;
             overflow: elide;
         }
         Text {
@@ -81,6 +84,7 @@ component TranslationItem inherits Rectangle {
         }
     }
     touch := TouchArea {
+        enabled: root.choosable;
         clicked => { root.clicked(); }
     }
 }
@@ -135,11 +139,7 @@ export component VersesDialogView inherits Dialog {
                 text <=> BibleVerses.translation-search;
                 edited(text) => { BibleVerses.translation-searched(text); }
             }
-            if BibleVerses.translations-message != "": Message {
-                height: root.list-height;
-                text: BibleVerses.translations-message;
-            }
-            if BibleVerses.translations-message == "": ListView {
+            ListView {
                 height: root.list-height;
                 for row[index] in BibleVerses.translations: TranslationItem {
                     translation: row;

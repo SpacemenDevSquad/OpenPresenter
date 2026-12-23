@@ -26,6 +26,7 @@ mod reference;
 mod search;
 mod source;
 mod youversion;
+mod youversion_text;
 
 pub use bible::{
     BIBLE_EXTENSION, Bible, Book, Chapter, FORMAT_VERSION, Translation, Verse, bible_file,
@@ -40,6 +41,10 @@ pub use reference::{Reference, VerseAt, look_up, parse_reference};
 pub use search::WordIndex;
 pub use youversion::{
     YouVersionBible, fetch_youversion_bibles, parse_youversion_page, sort_bibles,
+};
+pub use youversion_text::{
+    YouVersionOutline, fetch_youversion_chapter, fetch_youversion_outline,
+    parse_youversion_copyright, parse_youversion_html, parse_youversion_index,
 };
 
 #[cfg(test)]

@@ -30,4 +30,9 @@ pub(crate) struct Scripture {
     /// were asked for in that time.
     pub(crate) done: usize,
     pub(crate) total: usize,
+    /// YouVersion's translations for the key, kept for an hour, and the
+    /// outlines of those chosen (no text), kept for the session.
+    pub(crate) youversion_list: Option<crate::controller::library::verses::translations::KeptList>,
+    pub(crate) youversion_outlines:
+        std::collections::HashMap<u32, std::sync::Arc<scripture::YouVersionOutline>>,
 }

@@ -1,13 +1,15 @@
 //! Library + → Bible Verses… and File → Import to Library → Bible Verses…
-//! (ADR-0022): verses chosen from a downloaded translation become a
-//! library deck, with a theme and a category, like a text file. The
-//! slides are filled on the drawing thread, which measures how the text
-//! wraps in the slide's box.
+//! (ADR-0022): verses chosen from a downloaded or YouVersion translation
+//! become a library deck, with a theme and a category, like a text file.
+//! The slides are filled on the drawing thread, which measures how the
+//! text wraps in the slide's box.
 
 pub(crate) mod dialog;
 pub(crate) mod filling;
 pub(crate) mod passage;
+pub(crate) mod reading;
 pub(crate) mod shown;
+pub(crate) mod translations;
 
 use crate::controller::Controller;
 use crate::controller::library::dialogs::Pending;
