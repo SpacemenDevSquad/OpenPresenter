@@ -184,11 +184,9 @@ The protocol is ready for these, but none is built yet.
 | ✅ | Download Bible translations from the Free Use Bible API: Settings → Media → Download Translation…, searched, your language first, one at a time in the background with a bar in the top bar (ADR-0022) |
 | ✅ | Settings → Media opens or purges the folder translations are kept in |
 | ✅ | Look up verses by reference (John, John 3, John 3:16, 3:16, 3) and search a downloaded translation's words (ADR-0022) |
-| ✅ | Import Bible verses to the library: Library + → Bible Verses… or File → Import to Library; a downloaded translation, a click or Shift-click run of verses, then a theme and a category. They fill slides like lyrics, with raised verse numbers; the deck's copyright is the translation (ADR-0022) |
-| ✅ | YouVersion translations in the Bible Verses dialog, under their own heading, searched and fetched online a chapter at a time with the church's key (ADR-0022) |
+| ✅ | Import Bible verses to the library: Library + → Bible Verses… or File → Import to Library; a downloaded or YouVersion translation, a click or Shift-click run of verses, then a theme and a category. They fill slides like lyrics, with raised verse numbers; the deck's copyright is the translation, and for YouVersion its copyright line too (ADR-0022) |
+| ✅ | YouVersion translations in the Bible Verses dialog, under their own heading after those downloaded, your language first, looked up by reference and fetched online a chapter at a time with the church's key; hidden without a valid key (ADR-0022) |
 | ✅ | Settings → Media → YouVersion API key, with Get a Key… opening YouVersion's page for one (ADR-0022) |
-| ⬜ | See and remove the translations downloaded |
-| ⬜ | Show verses live without importing them first, with the reference and the translation's notice |
 
 ## 10. Platform & distribution
 
