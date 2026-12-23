@@ -50,6 +50,17 @@ pub fn sounds_folder() -> Result<PathBuf, DbError> {
     Ok(media_folder()?.join(model::MediaKind::Audio.folder()))
 }
 
+/// The folder beside the media folder with the files OpenPresenter serves
+/// on the local network, such as the remote's pages (ADR-0023).
+const WEB_FILES_FOLDER: &str = "web-files";
+
+/// The web files' folder (ADR-0023): the pages, scripts and styles the
+/// network server hands to browsers, next to the media folder. Only the
+/// operator uses it.
+pub fn web_files_folder() -> Result<PathBuf, DbError> {
+    Ok(Place::here()?.folder().join(WEB_FILES_FOLDER))
+}
+
 /// The folder inside the media folder with downloaded Bible translations,
 /// one folder each (ADR-0022).
 const SCRIPTURE_FOLDER: &str = "scripture";

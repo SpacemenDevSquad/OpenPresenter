@@ -160,6 +160,13 @@ impl Database {
                  pinned   INTEGER NOT NULL DEFAULT 0,
                  hotkey   TEXT
              );
+             CREATE TABLE remote_devices (
+                 id        INTEGER PRIMARY KEY,
+                 name      TEXT NOT NULL,
+                 key       TEXT NOT NULL UNIQUE,
+                 paired_at INTEGER NOT NULL,
+                 last_seen INTEGER
+             );
              CREATE TABLE timers (
                  id            INTEGER PRIMARY KEY,
                  position      INTEGER NOT NULL,
