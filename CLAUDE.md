@@ -49,6 +49,7 @@ python3 .github/scripts/check-layout.py  # file length, and no tests in src/
 | `crates/media` | Converting and previewing pictures, video, sound and live sources |
 | `crates/import-*` | One crate per format |
 | `crates/scripture` | Downloading Bible translations and the files they are kept in; listing YouVersion's |
+| `crates/network` | The server on the local network: the remote's pages, and remotes' connections |
 | `crates/logs`, `updates` | Log and crash files; signed updates |
 
 - The two programs talk **only** through `crates/protocol`. The output must keep running if the operator crashes.

@@ -26,6 +26,7 @@ Short notes on why OpenPresenter is the way it is: what we chose, what we passed
 | [0020](0020-operator-look.md) | The operator window's look |
 | [0021](0021-code-layout.md) | How the code is laid out, and a README for each part |
 | [0022](0022-scripture.md) | Scripture: downloading Bible translations |
+| [0023](0023-network-remote.md) | The network server and remotes |
 
 ## Writing one
 

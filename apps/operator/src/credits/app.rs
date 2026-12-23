@@ -1,4 +1,4 @@
-//! The libraries for the rest of the app.
+//! The libraries for the rest of the app, and for the network.
 
 use super::{Credit, MIT_APACHE, credit};
 
@@ -99,5 +99,39 @@ pub const THE_APP: &[Credit] = &[
         "Logs",
         "MIT",
         "https://github.com/tokio-rs/tracing",
+    ),
+];
+
+/// The server on the local network, for remotes (ADR-0023).
+pub const NETWORK: &[Credit] = &[
+    credit(
+        "tokio",
+        "Running the network server",
+        "MIT",
+        "https://tokio.rs",
+    ),
+    credit(
+        "axum",
+        "The network server",
+        "MIT",
+        "https://github.com/tokio-rs/axum",
+    ),
+    credit(
+        "tower-http",
+        "Serving the remote's pages",
+        "MIT",
+        "https://github.com/tower-rs/tower-http",
+    ),
+    credit(
+        "tungstenite",
+        "Talking to remotes",
+        MIT_APACHE,
+        "https://github.com/snapview/tungstenite-rs",
+    ),
+    credit(
+        "getrandom",
+        "The keys remotes sign in with",
+        MIT_APACHE,
+        "https://github.com/rust-random/getrandom",
     ),
 ];

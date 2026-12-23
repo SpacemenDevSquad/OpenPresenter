@@ -45,5 +45,6 @@ pub const CREDITS: &[(&str, &[Credit])] = &[
     ("Slides and pictures", libraries::SLIDES_AND_PICTURES),
     ("Files and imports", libraries::FILES_AND_IMPORTS),
     ("The app", app::THE_APP),
+    ("Network", app::NETWORK),
     ("Fonts", fonts::FONTS),
 ];

@@ -88,6 +88,18 @@ sys-locale = "0.3"
 # trusted certificates, and minisign signatures on the update file.
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "_ring", "platform-verifier"] }
 minisign-verify = "0.3"
+# The network server (crates/network, ADR-0023): it serves the remote's
+# pages and talks to remotes over WebSockets, and will carry pictures and
+# video later, so it runs on an async runtime. Started only when networking
+# is turned on. getrandom makes the keys paired devices sign in with (zip
+# already builds it).
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
+tower-http = { version = "0.6", default-features = false, features = ["fs"] }
+getrandom = "0.4"
+# A WebSocket client for the network crate's tests (tests only). axum's
+# WebSockets are built on it.
+tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
 # The icon inside the Windows programs (build scripts only, ADR-0017).
 winresource = { version = "0.1", default-features = false }
 
