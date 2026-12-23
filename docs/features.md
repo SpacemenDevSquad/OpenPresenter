@@ -141,7 +141,6 @@ The core of the app: content on screens, smoothly.
 | ✅ | Import a whole ProPresenter library folder in one go |
 | ✅ | Drop ProPresenter songs, folders and playlists (and `.opp`, `.txt`) on the window to import them |
 | ✅ | Styled parts of a text box (mixed sizes, fonts, colors) and vertical alignment (ADR-0005) |
-| ⬜ | Read ProPresenter's raised and lowered text (superscript, subscript) on import |
 | ✅ | Disable slides: never live, skipped by Next/Previous, dimmed; kept from ProPresenter (ADR-0005) |
 | ✅ | Export and import single decks (`.opd`): library right-click → Export…, File → Import to Library, drag & drop (ADR-0004) |
 | ✅ | Text shadows (color or gradient, blur, distance, angle), outlines around letters and line spacing, per text box (ADR-0005); ProPresenter imports bring them in (ADR-0007) |
