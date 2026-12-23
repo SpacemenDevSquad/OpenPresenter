@@ -36,3 +36,21 @@ pub(crate) struct Scripture {
     pub(crate) youversion_outlines:
         std::collections::HashMap<u32, std::sync::Arc<scripture::YouVersionOutline>>,
 }
+
+/// What is said when the Free Use Bible API failed: the server not
+/// answering in plain words (the network's own error is only logged),
+/// anything else after `context` ("Couldn't get the list"), if any.
+pub(crate) fn problem(context: &str, error: &scripture::ScriptureError) -> String {
+    match error {
+        scripture::ScriptureError::Network(_) => {
+            tracing::warn!(%error, "couldn't reach the Free Use Bible API");
+            "Couldn't contact bible.helloao.org server.".to_string()
+        }
+        other if context.is_empty() => other.to_string(),
+        other => format!("{context}: {other}"),
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../../tests/unit/controller/media/scripture/mod.rs"]
+mod tests;

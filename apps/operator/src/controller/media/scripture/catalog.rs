@@ -47,7 +47,7 @@ impl Controller {
                         });
                         listings
                     })
-                    .map_err(|error| error.to_string());
+                    .map_err(|error| super::problem("Couldn't get the list", &error));
                 let _ = slint::invoke_from_event_loop(move || {
                     crate::controller::with_controller(|controller| {
                         controller.translations_fetched(result);
@@ -55,7 +55,7 @@ impl Controller {
                 });
             });
         if let Err(error) = spawned {
-            self.translations_fetched(Err(error.to_string()));
+            self.translations_fetched(Err(format!("Couldn't get the list: {error}")));
         }
     }
 
@@ -66,7 +66,7 @@ impl Controller {
             Ok(listings) => self.scripture.catalog = Some(listings),
             Err(error) => {
                 tracing::warn!(%error, "couldn't list the Bible translations");
-                self.scripture.catalog_error = Some(format!("Couldn't get the list: {error}"));
+                self.scripture.catalog_error = Some(error);
             }
         }
         self.refresh_translations();

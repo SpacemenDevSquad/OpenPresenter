@@ -267,6 +267,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | Check for updates off by default; Check Now works | | | |
+| Offline, Check Now says "Couldn't contact OpenPresenter server." | | | |
 | Update Found: Update Now downloads, quits, installs, reopens as the new version | | | |
 | The bar fills while downloading, in the theme's colors; moves from side to side while installing | | | |
 | Cancel while downloading closes the window; Check Now and Update Now then work again | | | |
@@ -281,6 +282,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | Settings → Media → Download Translation… lists translations in the computer's language first, then the rest by name; the search narrows them | | | |
+| Offline, Download Translation… says "Couldn't contact bible.helloao.org server."; so does a download started before going offline | | | |
 | Choosing one closes the pop-up; a bar fills in the top bar; hover shows its name and progress | | | |
 | Choosing two more while one downloads: they wait, then download one after another | | | |
 | Converting a video at the same time: two bars, no gap when either is gone | | | |

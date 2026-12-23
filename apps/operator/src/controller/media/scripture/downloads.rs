@@ -70,7 +70,7 @@ impl Controller {
                         });
                     }
                 })
-                .map_err(|error| error.to_string());
+                .map_err(|error| super::problem("", &error));
                 let _ = slint::invoke_from_event_loop(move || {
                     crate::controller::with_controller(|controller| {
                         controller.translation_downloaded(result);
