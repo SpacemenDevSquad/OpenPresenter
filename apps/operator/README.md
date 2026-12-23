@@ -121,6 +121,7 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/live_text.rs`](src/controller/editor/live_text.rs) | A text box showing a timer or the time: which timer, its overtime color, and the time's zone and format. |
 | [`src/controller/editor/text_editing.rs`](src/controller/editor/text_editing.rs) | Starts and ends typing on a slide. |
 | [`src/controller/editor/typing/mod.rs`](src/controller/editor/typing/mod.rs) | Typing on the slide: the caret, the selection and the changed text. |
+| [`src/controller/editor/typing/next_style.rs`](src/controller/editor/typing/next_style.rs) | Italic, underline, strikethrough, raised and lowered chosen with only a caret: kept for the text typed next. |
 | [`src/controller/editor/typing/presses.rs`](src/controller/editor/typing/presses.rs) | Tells clicks, double-clicks and drags on text apart. |
 | [`src/controller/editor/typing/words.rs`](src/controller/editor/typing/words.rs) | Finds the word or line at a place in the text. |
 | [`src/controller/editor/media.rs`](src/controller/editor/media.rs) | Adds and changes pictures, videos and sounds on a slide. |

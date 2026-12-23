@@ -216,22 +216,26 @@ impl Controller {
                 }
                 value.unwrap_or(false)
             };
+            // With only a caret, the five settings below show the text
+            // typed next, the only text they change.
+            let caret_style = self.caret_style().map(|style| vec![style]);
+            let typed_next = caret_style.as_ref().unwrap_or(&styles);
             editor.set_italic(flag(
                 "italic",
-                common(styles.iter().map(|style| style.italic)),
+                common(typed_next.iter().map(|style| style.italic)),
                 &mut mixed,
             ));
             editor.set_underline(flag(
                 "underline",
-                common(styles.iter().map(|style| style.underline)),
+                common(typed_next.iter().map(|style| style.underline)),
                 &mut mixed,
             ));
             editor.set_strikethrough(flag(
                 "strikethrough",
-                common(styles.iter().map(|style| style.strikethrough)),
+                common(typed_next.iter().map(|style| style.strikethrough)),
                 &mut mixed,
             ));
-            let raise = common(styles.iter().map(|style| style.raise));
+            let raise = common(typed_next.iter().map(|style| style.raise));
             if raise.is_none() {
                 mixed.push("raised");
             }

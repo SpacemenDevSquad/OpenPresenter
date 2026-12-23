@@ -27,6 +27,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Changed
 
+- **Typing:** with only a caret in a text box, italic, underline, strikethrough, raised and lowered apply to what you type next instead of the whole box.
 - Each display fades at its own refresh rate, instead of all at the slowest one's.
 - **Settings → Displays:** each display has an edit and a trash button. Edit renames it and chooses its screen.
 - OpenPresenter's file icons are filled with its blue-to-violet gradient.

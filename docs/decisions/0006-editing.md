@@ -9,6 +9,7 @@
 **Typing on the slide.** While typing, the slide shows the text as it will really look. The caret and selection are drawn over it, from where the renderer laid the text out (`SlideRenderer::text_geometry`). An **invisible text field** takes the keys, so input methods, copy and paste, and the system's own editing keep working.
 
 - With characters selected, the toolbar styles only them; otherwise the whole box. Where styles differ it says "Multiple".
+- With only a caret, italic, underline, strikethrough, raised and lowered change nothing yet: they apply to what is typed next there, as in word processors. Moving the caret drops them. Font, weight, size and color still change the whole box.
 - A double-click starts typing with that word selected; a third click selects the line. A word is found from the letter under the mouse, and presses made before the text is drawn wait for it.
 
 **Moving and resizing.**

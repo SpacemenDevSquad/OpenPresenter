@@ -6,7 +6,7 @@ use model::{Element, TextAlignment, TextBox, TextRaise, TextStyle, VerticalAlign
 impl Controller {
     /// The I button.
     pub fn editor_set_italic(&mut self, on: bool) {
-        self.change_text(
+        self.change_text_or_next(
             |text_box| {
                 text_box.style.italic = on;
                 text_box.clear_spans(|span| span.italic = None);
@@ -17,7 +17,7 @@ impl Controller {
 
     /// The U button.
     pub fn editor_set_underline(&mut self, on: bool) {
-        self.change_text(
+        self.change_text_or_next(
             |text_box| {
                 text_box.style.underline = on;
                 text_box.clear_spans(|span| span.underline = None);
@@ -28,7 +28,7 @@ impl Controller {
 
     /// The S button.
     pub fn editor_set_strikethrough(&mut self, on: bool) {
-        self.change_text(
+        self.change_text_or_next(
             |text_box| {
                 text_box.style.strikethrough = on;
                 text_box.clear_spans(|span| span.strikethrough = None);
@@ -45,7 +45,7 @@ impl Controller {
             2 => TextRaise::Lowered,
             _ => TextRaise::Normal,
         };
-        self.change_text(
+        self.change_text_or_next(
             |text_box| {
                 text_box.style.raise = raise;
                 text_box.clear_spans(|span| span.raise = None);
