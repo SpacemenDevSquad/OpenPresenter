@@ -13,7 +13,10 @@ The window people work in: it builds presentations and playlists, edits slides a
 | [`src/connection/version_check.rs`](src/connection/version_check.rs) | What a failed handshake means: an old engine making way, a broken install, or an engine too old to answer. |
 | [`src/previews.rs`](src/previews.rs) | Draws the small pictures of slides on a background thread, and measures text there. |
 | [`src/hotkeys.rs`](src/hotkeys.rs) | Registers the keys that run macros, even while another app is in front. |
-| [`src/credits.rs`](src/credits.rs) | Lists the projects and fonts shown in Settings → Credits, with their licenses. |
+| [`src/credits/mod.rs`](src/credits/mod.rs) | Lists the projects and fonts shown in Settings → Credits, with their licenses, under their headings. |
+| [`src/credits/libraries.rs`](src/credits/libraries.rs) | The libraries that draw, read and save. |
+| [`src/credits/app.rs`](src/credits/app.rs) | The libraries for the rest of the app. |
+| [`src/credits/fonts.rs`](src/credits/fonts.rs) | The bundled fonts. |
 
 ## `src/callbacks/`
 
