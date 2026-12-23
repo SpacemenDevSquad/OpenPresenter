@@ -217,8 +217,14 @@ impl Design {
     /// with the screen's
     /// elements on top, scaled to `size`. A text box with a
     /// [`TextSource`](crate::TextSource) shows that slide's text in its own style (empty if
-    /// there is no such slide).
-    pub fn screen_view(&self, slides: &[Slide], index: usize, size: SlideSize) -> Slide {
+    /// there is no such slide), and a Song info box `song_info`.
+    pub fn screen_view(
+        &self,
+        slides: &[Slide],
+        index: usize,
+        size: SlideSize,
+        song_info: &str,
+    ) -> Slide {
         let mut view = match slides.get(index) {
             Some(live) if self.hide_slide || self.hide_by_class => {
                 let mut kept = live.clone();
@@ -235,7 +241,8 @@ impl Design {
         };
         view.elements.extend(screen.elements);
         // The live slide's own boxes may show other text too.
-        view.with_text_sources(slides, index).unwrap_or(view)
+        view.with_text_sources(slides, index, song_info)
+            .unwrap_or(view)
     }
 }
 

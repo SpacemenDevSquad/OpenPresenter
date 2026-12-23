@@ -56,6 +56,7 @@ impl Running {
                         .unwrap_or_default(),
                     presentation_version,
                     slide_index,
+                    song_info: self.song_info_at(slide_index),
                     screen: look.and_then(|look| self.looks.get(look).cloned()),
                     look,
                     width,

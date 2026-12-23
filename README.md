@@ -117,5 +117,5 @@ The main projects OpenPresenter uses. The full list, with fonts, is in the app u
 | [prost](https://github.com/tokio-rs/prost) and [ProPresenter7-Proto](https://github.com/greyshirtguy/ProPresenter7-Proto) | Importing ProPresenter files | Apache-2.0; MIT |
 | [interprocess](https://github.com/kotauskas/interprocess) | The operator talking to the output engine | 0BSD or Apache-2.0 |
 | [rfd](https://github.com/PolyMeilex/rfd) | Open and save dialogs | MIT |
-| [ureq](https://github.com/algesten/ureq), [rustls](https://github.com/rustls/rustls) and [minisign-verify](https://github.com/jedisct1/rust-minisign-verify) | Checking for signed updates | MIT or Apache-2.0; Apache-2.0, ISC or MIT; MIT |
+| [ureq](https://github.com/algesten/ureq), [rustls](https://github.com/rustls/rustls) and [minisign-verify](https://github.com/jedisct1/rust-minisign-verify) | Checking for signed updates, and downloading Bibles | MIT or Apache-2.0; Apache-2.0, ISC or MIT; MIT |
 | [Noto](https://notofonts.github.io), [Inter](https://fonts.google.com/specimen/Inter) and nine more fonts | Bundled fonts | SIL Open Font License 1.1 |

@@ -96,6 +96,26 @@ impl Running {
         )
     }
 
+    /// What a Song info text box shows while slide `index` is live
+    /// (ADR-0010): its deck's details and the license number.
+    pub(crate) fn song_info_at(&self, index: usize) -> String {
+        self.presentation.song_info_at(index, self.ccli_license)
+    }
+
+    /// The church's CCLI license number changed (ADR-0010): slides are
+    /// drawn again, as for an edit (an output showing one cuts to it), and
+    /// props follow.
+    pub(crate) fn set_ccli_license(&mut self, number: Option<u32>) {
+        if self.ccli_license == number {
+            return;
+        }
+        self.ccli_license = number;
+        self.presentation_version += 1;
+        self.textures.clear();
+        self.pending.clear();
+        self.update(Instant::now());
+    }
+
     /// Loads a new presentation (nothing live), or with `keep_live` an
     /// edited version of the same one (the live slide stays if it still
     /// exists; its image is redrawn and cut to, without a transition).

@@ -1,0 +1,30 @@
+{
+  "data": [
+    {
+      "id": 9001,
+      "abbreviation": "TSV",
+      "localized_abbreviation": "TSV",
+      "title": "Test Standard Version",
+      "localized_title": "Test Standard Version",
+      "language_tag": "en",
+      "copyright": "Made up for tests.",
+      "books": ["GEN", "EXO"],
+      "youversion_deep_link": "https://www.bible.com/versions/9001"
+    },
+    {
+      "id": 9002,
+      "abbreviation": "VDP",
+      "localized_abbreviation": "VDP",
+      "title": "Test Version in Spanish",
+      "localized_title": "Versión de Prueba",
+      "language_tag": "es"
+    },
+    {
+      "id": 9003,
+      "abbreviation": "ATV",
+      "title": "Another Test Version",
+      "language_tag": "en"
+    }
+  ],
+  "next_page_token": "page-2"
+}

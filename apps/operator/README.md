@@ -11,7 +11,7 @@ The window people work in: it builds presentations and playlists, edits slides a
 | [`src/cli.rs`](src/cli.rs) | Reads the command-line options and the files to open. |
 | [`src/connection.rs`](src/connection.rs) | Keeps the link to the output engine up, on a thread of its own, and starts the engine if it isn't running. |
 | [`src/connection/version_check.rs`](src/connection/version_check.rs) | What a failed handshake means: an old engine making way, a broken install, or an engine too old to answer. |
-| [`src/previews.rs`](src/previews.rs) | Draws the small pictures of slides on a background thread. |
+| [`src/previews.rs`](src/previews.rs) | Draws the small pictures of slides on a background thread, and measures text there. |
 | [`src/hotkeys.rs`](src/hotkeys.rs) | Registers the keys that run macros, even while another app is in front. |
 | [`src/credits.rs`](src/credits.rs) | Lists the projects and fonts shown in Settings → Credits, with their licenses. |
 
@@ -121,6 +121,7 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/live_text.rs`](src/controller/editor/live_text.rs) | A text box showing a timer or the time: which timer, its overtime color, and the time's zone and format. |
 | [`src/controller/editor/text_editing.rs`](src/controller/editor/text_editing.rs) | Starts and ends typing on a slide. |
 | [`src/controller/editor/typing/mod.rs`](src/controller/editor/typing/mod.rs) | Typing on the slide: the caret, the selection and the changed text. |
+| [`src/controller/editor/typing/next_style.rs`](src/controller/editor/typing/next_style.rs) | Italic, underline, strikethrough, raised and lowered chosen with only a caret: kept for the text typed next. |
 | [`src/controller/editor/typing/presses.rs`](src/controller/editor/typing/presses.rs) | Tells clicks, double-clicks and drags on text apart. |
 | [`src/controller/editor/typing/words.rs`](src/controller/editor/typing/words.rs) | Finds the word or line at a place in the text. |
 | [`src/controller/editor/media.rs`](src/controller/editor/media.rs) | Adds and changes pictures, videos and sounds on a slide. |
@@ -158,6 +159,13 @@ The library of presentations.
 | [`src/controller/library/dialogs.rs`](src/controller/library/dialogs.rs) | Asks the library's questions and acts on the answers. |
 | [`src/controller/library/files.rs`](src/controller/library/files.rs) | Imports and exports presentations and whole libraries. |
 | [`src/controller/library/text_import.rs`](src/controller/library/text_import.rs) | Imports lyrics, from text files or pasted. |
+| [`src/controller/library/verses/mod.rs`](src/controller/library/verses/mod.rs) | Imports chosen Bible verses as a deck, after a theme and a category. |
+| [`src/controller/library/verses/dialog.rs`](src/controller/library/verses/dialog.rs) | The Bible Verses dialog: searching and choosing verses, and importing them. |
+| [`src/controller/library/verses/translations.rs`](src/controller/library/verses/translations.rs) | The dialog's translations: downloaded, then YouVersion's, searched and chosen. |
+| [`src/controller/library/verses/reading.rs`](src/controller/library/verses/reading.rs) | Reads the chosen translation: a downloaded file, or YouVersion's outline and chapters. |
+| [`src/controller/library/verses/shown.rs`](src/controller/library/verses/shown.rs) | What the Bible Verses dialog shows: its rows and messages. |
+| [`src/controller/library/verses/filling.rs`](src/controller/library/verses/filling.rs) | Fills slides with verses like lyrics, with raised verse numbers. |
+| [`src/controller/library/verses/passage.rs`](src/controller/library/verses/passage.rs) | The verses chosen, with their title, notice and numbers. |
 
 ## `src/controller/macros/`
 
@@ -217,6 +225,11 @@ Pictures, videos and sounds: storing them, converting videos, and the Playback w
 | [`src/controller/media/folders.rs`](src/controller/media/folders.rs) | What Settings → Media's folders share: showing them all, a folder's size, opening it, asking before a purge, and where a video or sound that came inside a file goes. |
 | [`src/controller/media/sounds.rs`](src/controller/media/sounds.rs) | Packs sounds into files being saved, and stores those of opened files. |
 | [`src/controller/media/sound_settings.rs`](src/controller/media/sound_settings.rs) | Settings → Media: the sounds' folder's size, opening it, and purging unused sounds. |
+| [`src/controller/media/scripture/mod.rs`](src/controller/media/scripture/mod.rs) | The start of Bible translations: the list on offer, and the downloads waiting. |
+| [`src/controller/media/scripture/settings.rs`](src/controller/media/scripture/settings.rs) | Settings → Media: the Scripture folder's size, opening and purging it, and the key's field. |
+| [`src/controller/media/scripture/catalog.rs`](src/controller/media/scripture/catalog.rs) | The Download Translation pop-up: fetching the list off the window thread, and searching it. |
+| [`src/controller/media/scripture/downloads.rs`](src/controller/media/scripture/downloads.rs) | Downloads translations one at a time in the background, with their bar in the top bar. |
+| [`src/controller/media/scripture/youversion.rs`](src/controller/media/scripture/youversion.rs) | The YouVersion API key, and the page for getting one. |
 | [`src/controller/media/audio.rs`](src/controller/media/audio.rs) | Settings → Audio: the devices for output and for monitoring. |
 | [`src/controller/media/videos/mod.rs`](src/controller/media/videos/mod.rs) | The start of the videos: what happens to one that is added. |
 | [`src/controller/media/videos/adding.rs`](src/controller/media/videos/adding.rs) | Adds videos, and makes the picture that stands for each. |
@@ -281,6 +294,7 @@ The Settings tab. Audio, video, library and macro settings are with their featur
 | [`src/controller/settings/backups/restoring.rs`](src/controller/settings/backups/restoring.rs) | Restores a backup. |
 | [`src/controller/settings/commands.rs`](src/controller/settings/commands.rs) | The key of each command, in Settings → Hotkeys. |
 | [`src/controller/settings/deck_defaults.rs`](src/controller/settings/deck_defaults.rs) | The size, transition and other choices that new presentations start with. |
+| [`src/controller/settings/ccli_license.rs`](src/controller/settings/ccli_license.rs) | Settings → Deck → CCLI license #: keeps the church's license number and sends it to the output engine. |
 | [`src/controller/settings/slide_sizes.rs`](src/controller/settings/slide_sizes.rs) | The slide sizes every Aspect ratio menu offers: the presets and the user's own. |
 | [`src/controller/settings/logging.rs`](src/controller/settings/logging.rs) | The logs folder, detailed logs, and the notice after a crash. |
 | [`src/controller/settings/quick_menu.rs`](src/controller/settings/quick_menu.rs) | Whether macros, props and timers show as a grid or a list. |
@@ -325,11 +339,11 @@ What belongs to the whole window.
 
 | File | What it does |
 |---|---|
-| [`ui/window/top_bar.slint`](ui/window/top_bar.slint) | The bar at the top: the tabs, the playlist's name and the displays. |
+| [`ui/window/top_bar.slint`](ui/window/top_bar.slint) | The bar at the top: the tabs, the playlist's name, the displays, and a bar each for videos converting and Bibles downloading. |
 | [`ui/window/navigation.slint`](ui/window/navigation.slint) | Which screen is open, and which tab in it. |
 | [`ui/window/submenus.slint`](ui/window/submenus.slint) | What is chosen in the menus inside the File menu. |
 | [`ui/window/actions.slint`](ui/window/actions.slint) | Actions for the whole app, mostly from the menus. |
-| [`ui/window/status.slint`](ui/window/status.slint) | The link to the output engine, the number of displays, and videos being converted. |
+| [`ui/window/status.slint`](ui/window/status.slint) | The link to the output engine, the number of displays, videos being converted and Bibles downloading. |
 
 ## `ui/theme/`
 
@@ -422,6 +436,7 @@ The sidebar's Library tab.
 | [`ui/library/library.slint`](ui/library/library.slint) | What the library shows, and what is done in it. |
 | [`ui/library/library_tab.slint`](ui/library/library_tab.slint) | The tab: search, categories and the presentations. |
 | [`ui/library/adding.slint`](ui/library/adding.slint) | The + menu's pop-ups: what to import, and pasting lyrics. |
+| [`ui/library/verses_dialog.slint`](ui/library/verses_dialog.slint) | Bible Verses: a translation, a search, and the verses to import. |
 
 ## `ui/files/`
 
@@ -545,7 +560,8 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/credits.slint`](ui/settings/credits.slint) | The Credits page. |
 | [`ui/settings/commands.slint`](ui/settings/commands.slint) | The commands and their keys, for every screen. |
 | [`ui/settings/audio.slint`](ui/settings/audio.slint) | Sound devices. |
-| [`ui/settings/media.slint`](ui/settings/media.slint) | Settings → Media: the video settings, then the Images, Videos, Sounds and Fonts folders, each with Open and Purge. |
+| [`ui/settings/media.slint`](ui/settings/media.slint) | Settings → Media: the video settings, then the Images, Videos, Sounds, Fonts and Scripture folders, each with Open and Purge, then the YouVersion API key with Get a Key…, and Free Bible API's Download Translation…. |
+| [`ui/settings/translation_dialog.slint`](ui/settings/translation_dialog.slint) | Download Translation: the Bible translations on offer, with a search. |
 | [`ui/settings/video.slint`](ui/settings/video.slint) | Converting videos, their largest size, and the video decoder (in Media). |
 | [`ui/settings/deck.slint`](ui/settings/deck.slint) | What new presentations start with. |
 | [`ui/settings/slide_sizes.slint`](ui/settings/slide_sizes.slint) | The Aspect ratio menus' sizes, and the list of custom ones. |

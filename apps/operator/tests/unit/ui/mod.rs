@@ -4,7 +4,9 @@
 
 mod add_element;
 mod add_song;
+mod bible_verses;
 mod canvas;
+mod ccli_license;
 mod config_content;
 mod controls;
 mod deck_tab;
@@ -22,7 +24,7 @@ mod macros;
 mod menu_bar;
 mod pop_out;
 mod prop_transition;
-mod section_order;
+mod scripture;
 mod settings;
 mod settings_categories;
 mod settings_media;

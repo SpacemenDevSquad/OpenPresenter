@@ -118,7 +118,7 @@ impl Controller {
             }
             Err(error) => {
                 tracing::warn!(%error, "couldn't check for updates");
-                update_settings.set_status(format!("Couldn't check: {error}.").into());
+                update_settings.set_status(check_failed(&error).into());
                 return;
             }
             Ok(Check::Available {
@@ -248,3 +248,17 @@ fn seconds_now() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs())
 }
+
+/// What Settings says when a check failed: the server not answering in
+/// plain words (the network's own error is only logged), anything else
+/// as it is.
+pub(crate) fn check_failed(error: &UpdateError) -> String {
+    match error {
+        UpdateError::Network(_) => "Couldn't contact OpenPresenter server.".to_string(),
+        other => format!("Couldn't check: {other}."),
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../../tests/unit/controller/settings/updates/mod.rs"]
+mod tests;

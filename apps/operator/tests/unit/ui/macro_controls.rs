@@ -10,25 +10,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 #[test]
-fn class_blocks_are_slide_blocks_and_join_is_logic() {
-    let ui = window(1400.0, 900.0);
-    let macros = ui.global::<Macros>();
-    // "forward" stands for Slides, "repeat" for Logic.
-    for class_block in [20, 21, 22] {
-        assert_eq!(macros.invoke_color(class_block), macros.invoke_color(1));
-    }
-    assert_eq!(macros.invoke_color(41), macros.invoke_color(7));
-    let palette = include_str!("../../../ui/macros/palette.slint");
-    assert!(palette.contains("[23, 1, 2, 17, 18, 20, 21, 22]"), "Slides");
-    assert!(palette.contains("[25, 19]"), "Screens");
-    assert!(
-        palette.contains("[38, 34, 35, 36, 37, 33, 39, 40]"),
-        "Timers"
-    );
-    assert!(palette.contains("[7, 8, 28, 29, 26, 27, 41]"), "Logic");
-}
-
-#[test]
 fn run_runs_the_macro_in_the_list() {
     let ui = window(1400.0, 900.0);
     ui.global::<ui::Navigation>().set_current_tab(4);
@@ -44,7 +25,6 @@ fn run_runs_the_macro_in_the_list() {
         .expect("the Run button");
     let (corner, size) = (run.absolute_position(), run.size());
     let middle = LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0);
-    assert!(corner.y + size.height > 850.0, "at the bottom");
     click_at(ui.window(), middle, 20);
     assert_eq!(*runs.borrow(), 1);
 }

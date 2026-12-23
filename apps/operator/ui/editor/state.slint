@@ -223,6 +223,8 @@ export global Editor {
     in property <bool> italic;
     in property <bool> underline;
     in property <bool> strikethrough;
+    // 0 on the line, 1 raised, 2 lowered; -1 when the selection differs.
+    in property <int> raise;
     in-out property <bool> all-caps;
     in property <int> alignment;
     // 0 top, 1 middle, 2 bottom; -1 when the selection differs.
@@ -340,6 +342,8 @@ export global Editor {
     callback set-italic(bool);
     callback set-underline(bool);
     callback set-strikethrough(bool);
+    // 0 on the line, 1 raised, 2 lowered.
+    callback set-raise(int);
     callback set-alignment(int);
     callback set-vertical-alignment(int);
     // Colors: 0 text, 1 fill, 2 outline, 3 letter outline, 4 shadow,

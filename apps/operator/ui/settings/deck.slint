@@ -2,6 +2,7 @@ import { CustomSizeOptions, SlideSizes } from "slide_sizes.slint";
 import { CheckBox } from "../controls/check_box.slint";
 import { DropDown } from "../controls/drop_down.slint";
 import { NumberField } from "../controls/fields.slint";
+import { TextField } from "../controls/text_field.slint";
 import { Theme } from "../theme/theme.slint";
 
 // Settings → Deck: what new decks start with.
@@ -24,6 +25,10 @@ export global DeckSettings {
     in property <[string]> powerpoint-engines: ["PowerPoint", "LibreOffice"];
     in property <string> powerpoint-engine-note;
     callback set-size(int);
+    // The church's CCLI license number, for Song info text boxes
+    // (ADR-0010), as typed; applied when left or on Enter.
+    in-out property <string> ccli-license;
+    callback set-ccli-license(string);
     // A kind or direction chosen, or the seconds typed.
     callback set-transition(int);
     callback set-time(string);
@@ -66,6 +71,28 @@ export component DeckOptions inherits VerticalLayout {
             model: SlideSizes.names;
             current-index <=> DeckSettings.size-index;
             selected => { DeckSettings.set-size(self.current-index); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: "CCLI license #";
+            color: Theme.text;
+            vertical-alignment: center;
+            width: 120px;
+        }
+        TextField {
+            width: 160px;
+            text <=> DeckSettings.ccli-license;
+            placeholder-text: "None";
+            input-type: number;
+            accepted(text) => { DeckSettings.set-ccli-license(text); }
+            changed has-focus => {
+                if !self.has-focus {
+                    DeckSettings.set-ccli-license(self.text);
+                }
+            }
         }
     }
     HorizontalLayout {

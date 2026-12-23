@@ -17,12 +17,13 @@ The plain data that everything else is built on: slides and what is on them, pre
 | [`src/slides/slide.rs`](src/slides/slide.rs) | A slide: made from text, split, joined and resized, and the transition into it. |
 | [`src/slides/labels.rs`](src/slides/labels.rs) | Slide labels such as Verse 1, the sections they make, and their colors. |
 | [`src/text/text_box.rs`](src/text/text_box.rs) | A text box and the text in it: typing, splitting and joining. |
-| [`src/text/style.rs`](src/text/style.rs) | How text looks: font, size, color, alignment and line spacing. |
+| [`src/text/style.rs`](src/text/style.rs) | How text looks: font, size, color, raised or lowered, alignment and line spacing. |
 | [`src/text/effects.rs`](src/text/effects.rs) | What is drawn around letters: an outline and a shadow. |
 | [`src/text/spans.rs`](src/text/spans.rs) | Parts of a text box that look different from the rest. |
 | [`src/text/families.rs`](src/text/families.rs) | The font families slides use, to carry them in files and purge unused ones. |
 | [`src/text/import_lines.rs`](src/text/import_lines.rs) | The text box of a theme that imported text goes into. |
-| [`src/text/sources.rs`](src/text/sources.rs) | Text boxes that show a slide's words instead of their own. |
+| [`src/text/sources.rs`](src/text/sources.rs) | Text boxes that show a slide's words, or its song's details, instead of their own. |
+| [`src/text/song_info.rs`](src/text/song_info.rs) | The lines a Song info text box shows: author, copyright, CCLI song number and license number. |
 | [`src/elements/element.rs`](src/elements/element.rs) | Anything that can be on a slide, and what all of it has in common. |
 | [`src/elements/shapes.rs`](src/elements/shapes.rs) | Rectangles, ellipses, triangles, stars and hearts, and what an outline is. |
 | [`src/elements/line.rs`](src/elements/line.rs) | A line: its points, its arrowheads, and adding and removing points. |

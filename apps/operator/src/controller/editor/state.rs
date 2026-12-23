@@ -34,6 +34,9 @@ pub(crate) struct EditorState {
     /// The last press on the typed text, to recognize double and triple
     /// clicks and drag by words or lines.
     pub(crate) last_press: Option<typing::presses::Press>,
+    /// While typing with only a caret: settings chosen for the text typed
+    /// next there.
+    pub(crate) next_style: Option<typing::next_style::NextStyle>,
     /// An element being moved or resized, and how many drags there were.
     pub(crate) drag: Option<dragging::Drag>,
     pub(crate) drag_counter: u64,
@@ -139,6 +142,7 @@ impl Default for EditorState {
             caret: (0, 0),
             geometry: None,
             last_press: None,
+            next_style: None,
             drag: None,
             drag_counter: 0,
             sprites: std::collections::HashMap::new(),

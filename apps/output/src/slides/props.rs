@@ -35,7 +35,8 @@ impl ShownProp {
     }
 
     /// The prop as it looks while slide `live` of `slides` is on screen
-    /// (`None`: no slide's words are), with `shown_text` filled in (what
+    /// (`None`: no slide's words are), its song's details `song_info`
+    /// (ADR-0010), with `shown_text` filled in (what
     /// macros changed by class, timers and the time), and a number for
     /// that look: the same look, the same number. Text boxes showing a
     /// slide's words (ADR-0010) show them; a prop with none of these
@@ -45,6 +46,7 @@ impl ShownProp {
         &self,
         slides: &[model::Slide],
         live: Option<usize>,
+        song_info: Option<&str>,
         shown_text: impl Fn(&model::Slide) -> Option<model::Slide>,
     ) -> (Option<model::Slide>, u64) {
         use std::hash::{Hash, Hasher};
@@ -54,8 +56,8 @@ impl ShownProp {
         let changed = shown_text(&self.design.slide);
         let slide = changed.as_ref().unwrap_or(&self.design.slide);
         let sourced = match live {
-            Some(index) => slide.with_text_sources(slides, index),
-            None => slide.with_text_sources(&[], 0),
+            Some(index) => slide.with_text_sources(slides, index, song_info.unwrap_or_default()),
+            None => slide.with_text_sources(&[], 0, ""),
         };
         let Some(shown) = sourced.or(changed) else {
             return (None, self.version);

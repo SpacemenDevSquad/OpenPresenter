@@ -48,6 +48,7 @@ python3 .github/scripts/check-layout.py  # file length, and no tests in src/
 | `crates/database`, `presentation-file` | The SQLite library and settings; `.opp`, `.opd`, `.oplib`, `.opb` files |
 | `crates/media` | Converting and previewing pictures, video, sound and live sources |
 | `crates/import-*` | One crate per format |
+| `crates/scripture` | Downloading Bible translations and the files they are kept in; listing YouVersion's |
 | `crates/logs`, `updates` | Log and crash files; signed updates |
 
 - The two programs talk **only** through `crates/protocol`. The output must keep running if the operator crashes.
@@ -103,6 +104,7 @@ It must run well on a ten-year-old laptop. Breaking one of these budgets is a bu
 ## Tests
 
 - New behavior gets tests. A bug gets a test that fails before the fix.
+- Test behavior, not things that are fixed: no checks of constants, labels, fixed text or static positions.
 - Tests are in `tests/`, apart from the code (see Layout). `slide-render` has PNG snapshots (`insta`): look at them before accepting new ones.
 - Clicks and drags in the UI are tested without a window in `apps/operator/tests/unit/ui/`.
 - Tests that need real files or devices run only when their `OPENPRESENTER_…` variable is set.

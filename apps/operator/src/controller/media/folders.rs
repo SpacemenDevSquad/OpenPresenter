@@ -12,6 +12,7 @@ impl Controller {
         self.show_image_settings();
         self.show_sound_settings();
         self.show_font_settings();
+        self.show_scripture_settings();
     }
 }
 

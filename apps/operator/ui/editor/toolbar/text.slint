@@ -56,6 +56,20 @@ export component FontSection inherits VerticalLayout {
                     active: Editor.strikethrough;
                     clicked => { Editor.set-strikethrough(!Editor.strikethrough); }
                 }
+                // Small text above or below the line; clicked again, it
+                // goes back on the line.
+                ToggleButton {
+                    text: "x²";
+                    tooltip: "Raised";
+                    active: Editor.raise == 1;
+                    clicked => { Editor.set-raise(Editor.raise == 1 ? 0 : 1); }
+                }
+                ToggleButton {
+                    text: "x₂";
+                    tooltip: "Lowered";
+                    active: Editor.raise == 2;
+                    clicked => { Editor.set-raise(Editor.raise == 2 ? 0 : 2); }
+                }
             }
         }
         FieldRow {

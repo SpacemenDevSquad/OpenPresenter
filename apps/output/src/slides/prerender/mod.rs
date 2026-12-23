@@ -29,6 +29,8 @@ pub struct Request {
     pub presentation_version: u64,
     /// Which slide.
     pub slide_index: usize,
+    /// What a Song info text box shows while it is live (ADR-0010).
+    pub song_info: String,
     /// The screen of the displays it is for (ADR-0010): what they show is
     /// built from the slide with [`model::Design::screen_view`]. `None`
     /// for the default look.
@@ -168,8 +170,13 @@ impl Prerenderer {
                             &request.slides,
                             request.slide_index,
                             request.slide_size,
+                            &request.song_info,
                         )),
-                        None => slide.with_text_sources(&request.slides, request.slide_index),
+                        None => slide.with_text_sources(
+                            &request.slides,
+                            request.slide_index,
+                            &request.song_info,
+                        ),
                     };
                     let shown = view.as_ref().unwrap_or(slide);
                     let (size, width, height) = (request.slide_size, request.width, request.height);

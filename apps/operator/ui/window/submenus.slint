@@ -10,7 +10,7 @@ import { Navigation } from "navigation.slint";
 
 export enum FileChoice {
     open-recent, import-text, import-deck, import-propresenter-folder, import-propresenter-songs,
-    import-powerpoint, import-bundle, import-propresenter-playlist, export-bundle
+    import-powerpoint, import-bible-verses, import-bundle, import-propresenter-playlist, export-bundle
 }
 
 export component Submenus inherits Rectangle {
@@ -44,6 +44,8 @@ export component Submenus inherits Rectangle {
             Files.import-propresenter-songs();
         } else if (root.choice == FileChoice.import-powerpoint) {
             Files.import-powerpoint();
+        } else if (root.choice == FileChoice.import-bible-verses) {
+            Files.import-bible-verses();
         } else if (root.choice == FileChoice.import-bundle) {
             Files.import-bundle();
         } else if (root.choice == FileChoice.import-propresenter-playlist) {

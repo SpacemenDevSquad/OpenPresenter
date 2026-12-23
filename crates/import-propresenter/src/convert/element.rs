@@ -139,6 +139,7 @@ pub(crate) fn convert_element(
             underline: (run_style.underline != style.underline).then_some(run_style.underline),
             strikethrough: (run_style.strikethrough != style.strikethrough)
                 .then_some(run_style.strikethrough),
+            raise: None,
             color: (run_style.color != style.color).then_some(run_style.color),
         };
         if span.is_plain() {

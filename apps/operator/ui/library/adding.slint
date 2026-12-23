@@ -22,7 +22,7 @@ export component ChooseImport inherits Dialog {
     DialogTitle { text: "Import"; }
     VerticalLayout {
         spacing: 4px;
-        for name[index] in ["Text File…", "OpenPresenter Deck…", "ProPresenter Library Folder…", "ProPresenter Songs…", "PowerPoint…"]: ChoiceRow {
+        for name[index] in ["Text File…", "OpenPresenter Deck…", "ProPresenter Library Folder…", "ProPresenter Songs…", "PowerPoint…", "Bible Verses…"]: ChoiceRow {
             text: name;
             clicked => {
                 // Before the file chooser opens over it.
@@ -35,8 +35,10 @@ export component ChooseImport inherits Dialog {
                     Files.import-propresenter-folder();
                 } else if (index == 3) {
                     Files.import-propresenter-songs();
-                } else {
+                } else if (index == 4) {
                     Files.import-powerpoint();
+                } else {
+                    Files.import-bible-verses();
                 }
             }
         }

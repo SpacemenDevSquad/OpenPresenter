@@ -33,7 +33,9 @@ impl Controller {
     pub fn editor_text_edited(&mut self, index: usize, text: &str) {
         if let Some(Element::Text(text_box)) = self.editor_element_mut(index) {
             // Styled parts move with the typed text (ADR-0005).
+            let old = text_box.text.clone();
             text_box.set_text(text.to_string());
+            self.apply_next_style(index, &old);
             // Typing ends a run of clicks, and any click still waiting for
             // the text to be drawn.
             self.editor.last_press = None;
@@ -60,6 +62,7 @@ impl Controller {
         if self.editor.typing.take().is_some() {
             self.editor.geometry = None;
             self.editor.last_press = None;
+            self.editor.next_style = None;
             self.show_caret();
             self.editor_slide_changed(true);
         }

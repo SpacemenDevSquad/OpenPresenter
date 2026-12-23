@@ -61,6 +61,7 @@ impl Controller {
                     "import-propresenter-folder" => global.set_import_propresenter_folder(shortcut),
                     "import-propresenter-songs" => global.set_import_propresenter_songs(shortcut),
                     "import-powerpoint" => global.set_import_powerpoint(shortcut),
+                    "import-bible-verses" => global.set_import_bible_verses(shortcut),
                     "import-bundle" => global.set_import_bundle(shortcut),
                     "import-propresenter-playlist" => {
                         global.set_import_propresenter_playlist(shortcut)

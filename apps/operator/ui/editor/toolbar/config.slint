@@ -27,7 +27,7 @@ export component ConfigSection inherits VerticalLayout {
         if ElementConfig.source-shown: FieldRow {
             label: "Content";
             DropDown {
-                model: ["Standard text", "Current slide", "Previous slide", "Next slide", "Timer", "Current Time"];
+                model: ["Standard text", "Current slide", "Previous slide", "Next slide", "Timer", "Current Time", "Song info"];
                 current-index <=> ElementConfig.source;
                 selected => { ElementConfig.set-source(self.current-index); }
             }

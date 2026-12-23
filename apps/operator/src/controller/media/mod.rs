@@ -7,6 +7,7 @@ pub(crate) mod fonts;
 pub(crate) mod image_settings;
 pub(crate) mod images;
 pub(crate) mod playback;
+pub(crate) mod scripture;
 pub(crate) mod sound_settings;
 pub(crate) mod sounds;
 pub(crate) mod videos;

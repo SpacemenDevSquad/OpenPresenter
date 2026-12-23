@@ -9,6 +9,7 @@
 //! starts and ends are worked out from it too, because the invisible
 //! field's own lines don't match the drawn ones.
 
+pub(crate) mod next_style;
 pub(crate) mod presses;
 pub(crate) mod words;
 
@@ -52,6 +53,7 @@ impl Controller {
         let caret = (at(cursor), at(anchor));
         if caret != self.editor.caret {
             self.editor.caret = caret;
+            self.keep_next_style_at(caret.0, caret.1);
             // Where the field's caret goes back to when it gets the keys
             // again (after the size field had them, for example).
             if let Some(ui) = self.ui.upgrade() {
@@ -213,7 +215,7 @@ impl Controller {
         };
         let style = match self.text_selection() {
             Some((_, range)) => text_box.style_at(range.start),
-            None => text_box.style.clone(),
+            None => self.caret_style().unwrap_or_else(|| text_box.style.clone()),
         };
         match shortcut {
             SHORTCUT_BOLD => self.editor_set_weight(if style.weight >= 600 { 400 } else { 700 }),
@@ -221,6 +223,19 @@ impl Controller {
             SHORTCUT_UNDERLINE => self.editor_set_underline(!style.underline),
             _ => {}
         }
+    }
+
+    /// While typing with only a caret: the look of the text typed next
+    /// there, with any settings chosen for it.
+    pub(crate) fn caret_style(&self) -> Option<model::TextStyle> {
+        if self.text_selection().is_some() {
+            return None;
+        }
+        let style = self.typed_box()?.style_at(self.editor.caret.0);
+        Some(match &self.editor.next_style {
+            Some(next) => next.over(style),
+            None => style,
+        })
     }
 
     /// The text box being typed into.
@@ -284,6 +299,7 @@ impl Controller {
     /// selecting from `anchor`.
     pub(crate) fn set_caret(&mut self, cursor: usize, anchor: usize) {
         self.editor.caret = (cursor, anchor);
+        self.keep_next_style_at(cursor, anchor);
         if let Some(ui) = self.ui.upgrade() {
             let editor = ui.global::<Editor>();
             editor.set_caret_request_cursor(i32::try_from(cursor).unwrap_or(i32::MAX));

@@ -158,6 +158,13 @@ pub enum Command {
         /// Shown.
         on: bool,
     },
+    /// The church's CCLI license number (Settings → Deck), for the last
+    /// line of Song info text boxes (ADR-0010). Sent after connecting and
+    /// whenever it changes.
+    SetCcliLicense {
+        /// The number; `None` leaves the line out.
+        number: Option<u32>,
+    },
     /// The sound device slides play their sound through (Settings → Audio
     /// → Audio Output, ADR-0012). Sent after connecting and whenever it
     /// changes; a playing video moves to it at once.

@@ -7,7 +7,8 @@ use model::{Element, TextSource};
 impl Controller {
     /// The Config section → Content (ADR-0010): 0 the box's own text,
     /// 1 the current slide's, 2 the previous slide's, 3 the next slide's,
-    /// 4 a timer (the first, until another is chosen), 5 the time. A box
+    /// 4 a timer (the first, until another is chosen), 5 the time, 6 the
+    /// live song's CCLI details (ADR-0010). A box
     /// showing other text shows a stand-in in the editor and can't be
     /// typed into.
     pub fn editor_set_text_source(&mut self, choice: i32) {
@@ -23,6 +24,7 @@ impl Controller {
                 overtime_color: None,
             }),
             5 => Some(TextSource::CurrentTime(model::Clock::default())),
+            6 => Some(TextSource::SongInfo),
             _ => None,
         };
         self.end_typing();

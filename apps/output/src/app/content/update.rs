@@ -157,7 +157,12 @@ impl Running {
         let views: Vec<(Option<model::Slide>, u64)> = self
             .props
             .iter()
-            .map(|prop| prop.view(&self.slides, live, |slide| self.shown_slide(slide)))
+            .map(|prop| {
+                let song_info = live.map(|index| self.song_info_at(index));
+                prop.view(&self.slides, live, song_info.as_deref(), |slide| {
+                    self.shown_slide(slide)
+                })
+            })
             .collect();
         for index in 0..self.outputs.len() {
             let label = self.outputs[index].label.clone();
@@ -180,6 +185,7 @@ impl Running {
                         slide_size: prop.design.slide_size,
                         presentation_version: *version,
                         slide_index: 0,
+                        song_info: String::new(),
                         screen: None,
                         look: None,
                         width: size.0,

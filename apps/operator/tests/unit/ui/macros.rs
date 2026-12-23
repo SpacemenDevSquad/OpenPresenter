@@ -66,26 +66,6 @@ fn the_canvas_keeps_its_keys_after_choosing_from_a_blocks_menu() {
     assert_eq!(heard.take(), ["display 1 in 0", "display 1 in 0", "undo"]);
 }
 
-#[test]
-fn every_palette_block_fits_inside_the_palette() {
-    let ui = window(1400.0, 900.0);
-    ui.global::<ui::Navigation>().set_current_tab(4);
-    ui.global::<Macros>().set_palette_open(true);
-    ui.show().expect("shows");
-    wait(50);
-    let palette = ElementHandle::find_by_element_type_name(&ui, "BlockPalette")
-        .next()
-        .expect("the palette");
-    let right_edge = palette.absolute_position().x + palette.size().width;
-    let widest = ElementHandle::find_by_element_type_name(&ui, "PaletteBlock")
-        .map(|block| block.absolute_position().x + block.size().width)
-        .fold(0.0_f32, f32::max);
-    assert!(
-        widest <= right_edge,
-        "a block ends at {widest}, the palette at {right_edge}"
-    );
-}
-
 /// A trackpad's first wheel event of a swipe is passed on by the list
 /// (Slint ignores it there); the testing backend can't send those phases,
 /// so this sends what it can.

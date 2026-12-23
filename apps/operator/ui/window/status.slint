@@ -11,4 +11,9 @@ export global Status {
     in property <bool> converting;
     in property <float> converting-progress;
     in property <string> converting-details;
+    // Bible translations downloading in the background (ADR-0022): the
+    // same, in a bar of its own.
+    in property <bool> downloading;
+    in property <float> downloading-progress;
+    in property <string> downloading-details;
 }

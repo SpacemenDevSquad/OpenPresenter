@@ -109,9 +109,19 @@ pub struct Drawn {
     pub geometry: Option<(usize, slide_render::TextGeometry)>,
 }
 
+/// Work that needs the drawing thread's fonts but draws no image, such
+/// as measuring how text wraps. It runs before any waiting drawing.
+pub type Measuring = Box<dyn FnOnce(&mut SlideRenderer) + Send>;
+
+/// What the drawing thread is sent.
+enum Work {
+    Draw(Job),
+    Measure(Measuring),
+}
+
 /// Handle to the drawing thread.
 pub struct Previews {
-    jobs: mpsc::Sender<Job>,
+    jobs: mpsc::Sender<Work>,
     /// Newest presentation version; older thumbnail jobs are skipped.
     current_version: Arc<AtomicU64>,
 }
@@ -119,7 +129,7 @@ pub struct Previews {
 impl Previews {
     /// Starts the drawing thread. `deliver` is called on it with each image.
     pub fn start(deliver: impl Fn(Drawn) + Send + 'static) -> std::io::Result<Self> {
-        let (jobs, incoming) = mpsc::channel::<Job>();
+        let (jobs, incoming) = mpsc::channel::<Work>();
         let current_version = Arc::new(AtomicU64::new(0));
         let thread_version = current_version.clone();
         thread::Builder::new()
@@ -132,12 +142,16 @@ impl Previews {
                     // Wait for work only when there's none queued.
                     if queues.is_empty() {
                         match incoming.recv() {
-                            Ok(job) => queues.add(job),
+                            Ok(Work::Draw(job)) => queues.add(job),
+                            Ok(Work::Measure(measure)) => measure(&mut renderer),
                             Err(_) => return,
                         }
                     }
-                    while let Ok(job) = incoming.try_recv() {
-                        queues.add(job);
+                    while let Ok(work) = incoming.try_recv() {
+                        match work {
+                            Work::Draw(job) => queues.add(job),
+                            Work::Measure(measure) => measure(&mut renderer),
+                        }
                     }
                     let Some(job) = queues.next() else {
                         continue;
@@ -219,7 +233,14 @@ impl Previews {
         if let Purpose::Thumbnail { version, .. } = job.purpose {
             self.current_version.fetch_max(version, Ordering::Relaxed);
         }
-        if self.jobs.send(job).is_err() {
+        if self.jobs.send(Work::Draw(job)).is_err() {
+            tracing::error!("preview drawing thread has stopped");
+        }
+    }
+
+    /// Runs `measure` on the drawing thread, with its renderer.
+    pub fn measure(&self, measure: impl FnOnce(&mut SlideRenderer) + Send + 'static) {
+        if self.jobs.send(Work::Measure(Box::new(measure))).is_err() {
             tracing::error!("preview drawing thread has stopped");
         }
     }

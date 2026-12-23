@@ -27,14 +27,14 @@ The core of the app: content on screens, smoothly.
 | ✅ | Hotplug: detect displays connecting/disconnecting and restore assignments |
 | ✅ | Remember display assignments between launches |
 | ✅ | Safe display adding: a 15-second confirmation that reverts, a red ring on the display being chosen, and a ✕ on output windows (ADR-0003) |
-| ✅ | Text styling per text box: font, size or Autosize (fill the box, with optional Min and Max sizes, ADR-0005), color with opacity, weight, italic, underline, strikethrough, all caps, alignment including justify; a background and outline (ADR-0005) |
+| ✅ | Text styling per text box: font, size or Autosize (fill the box, with optional Min and Max sizes, ADR-0005), color with opacity, weight, italic, underline, strikethrough, raised or lowered small text, all caps, alignment including justify; a background and outline (ADR-0005) |
 | ✅ | Bundled OFL fonts (11 families) plus the computer's own fonts; a missing font shows in Noto Sans |
 | ✅ | An aspect ratio (16:9, 16:10, 4:3, or custom ones added in Settings → Deck by ratio, resolution or display) and transition per deck; other screen shapes get black bars (ADR-0005) |
 | ✅ | Settings → Deck: the aspect ratio and transition new decks start with |
 | ✅ | Fonts travel inside `.opp`, `.opd`, `.oplib` and `.opb` files, so a presentation looks the same on another computer; a computer without them keeps them in a Fonts folder (Settings → Media: open, purge unused) (ADR-0002) |
 | ✅ | More transitions: Card, Wipe, Block and Push, each Left, Right, Up or Down, and Confetti; a slide can override its deck's transition (ADR-0005) |
 | ✅ | Per-screen looks: each screen (front projector, back/confidence screen, lobby TV) shows its own view. Screens are made in the Overlays tab and chosen per display in Settings → Displays (ADR-0010); a screen can hide the slide's content by type or by class, add its own elements, and override the slides' transitions with its own |
-| ✅ | Any text box (on a slide, prop or screen) can show the current, previous or next slide's text, a timer (with an overtime color), or the current time in any time zone (the zones searched by name), from Config, which every element's sections end with (ADR-0010) |
+| ✅ | Any text box (on a slide, prop or screen) can show the current, previous or next slide's text, the live song's CCLI details (author, copyright, CCLI song number and the church's license number from Settings → Deck), a timer (with an overtime color), or the current time in any time zone (the zones searched by name), from Config, which every element's sections end with (ADR-0010) |
 | ✅ | Macros: user-programmed actions in the Show sidebar, including clear and black. The Macros tab (⌘4) is built: a zoomable dotted grid where sample blocks snap together as in Scratch (ADR-0014); macros can be added, renamed, duplicated and deleted, and keep their blocks in the library; blocks can be selected with a box, moved together, copied and deleted; each macro has a symbol, and pinned macros show in the Show tab's Macros area as a grid or list; clicking a pinned macro, or Run (▶) on the Macros tab, runs it (its "When this macro runs" blocks shine green as it starts; the macro list resizes, and arrows hide it and the palette), with blocks to move slides, black out or clear one or every display, wait, and repeat, put props on screen and take them off, and start or end macros, move by decks, change a display's screen, and change or hide elements by class (on slides, props and screens); display, prop and screen variables, "is" / "is not" conditions, and if / if … else blocks; undo and redo; hotkeys that run macros, even from other apps (ADR-0015); every command's key can be changed on Settings → Hotkeys. Audio blocks set Audio Output's, Audio Monitoring's or the live slide's volume. Timer blocks start, stop, reset and add time to the Show tab's timers, start stacks when one ends, and show one through classes. Each macro has its own variables (text, number, display, prop, screen or timer): "set" blocks name and set them, round copies go into any place of their kind or "is", and "When (variable) changes" stacks run when one changes |
 | ✅ | Export macros as `.opm` files and import them on another computer (File → Import Macro…, dropping or double-clicking); prop, screen, timer and macro choices are cleared on import (ADR-0014) |
 | ✅ | Each display fades at its own refresh rate (ADR-0002) |
@@ -80,8 +80,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Song details: title, author, copyright, CCLI number (Deck tab) |
 | ✅ | Choose the folder the library is stored in (Settings → Library): it moves there and OpenPresenter reopens; Reset to Default moves it back. A missing folder is asked about at startup |
 | ✅ | Automatic library backups (Settings → Library), off until turned on: at launch, every 30 minutes, every hour, every day or when quitting; in the settings folder or a chosen one; the last 10 or another number are kept; Back Up Now; Restore Backup… |
-| ⬜ | Show CCLI license info on the first or last slide |
-| ⬜ | Song usage log for CCLI reporting (local only, exportable) |
+| ✅ | Show CCLI license info on the first or last slide, or any other: a text box set to Song info (ADR-0010) |
 
 ## 4. Editing
 
@@ -145,12 +144,12 @@ The core of the app: content on screens, smoothly.
 | ✅ | Disable slides: never live, skipped by Next/Previous, dimmed; kept from ProPresenter (ADR-0005) |
 | ✅ | Export and import single decks (`.opd`): library right-click → Export…, File → Import to Library, drag & drop (ADR-0004) |
 | ✅ | Text shadows (color or gradient, blur, distance, angle), outlines around letters and line spacing, per text box (ADR-0005); ProPresenter imports bring them in (ADR-0007) |
-| ✅ | Type on the styled text and style selected characters: font, size, weight, italic, underline, strikethrough, color; ⌘B/⌘I/⌘U (ADR-0006) |
+| ✅ | Type on the styled text and style selected characters: font, size, weight, italic, underline, strikethrough, raised or lowered, color; ⌘B/⌘I/⌘U (ADR-0006) |
 | ✅ | Import ProPresenter playlists (`.proplaylist`; headers become dividers) |
 | ✅ | Import song lyrics text, such as SongSelect lyric downloads: title, labeled sections split into slides (lines per slide from the import theme, ADR-0010), CCLI details, optional Title slide (ADR-0007) |
-| ⬜ | Import SongSelect ChordPro files (chords stripped for display, kept in the file) |
-| ⬜ | Import SongSelect `.usr` files |
-| ⬜ | Import from OpenLP / OpenSong / EasyWorship |
+| ⬜ | Import from OpenLP |
+| ⬜ | Import from OpenSong |
+| ⬜ | Import from EasyWorship |
 
 > **Note:** CCLI has closed its SongSelect API partner program, so OpenPresenter imports files the user downloads from SongSelect. It does not connect to SongSelect directly.
 
@@ -181,7 +180,12 @@ The protocol is ready for these, but none is built yet.
 
 | Status | Feature |
 |---|---|
-| ⬜ | Bible verse lookup and display (public-domain translations first) |
+| ✅ | Download Bible translations from the Free Use Bible API: Settings → Media → Download Translation…, searched, your language first, one at a time in the background with a bar in the top bar (ADR-0022) |
+| ✅ | Settings → Media opens or purges the folder translations are kept in |
+| ✅ | Look up verses by reference (John, John 3, John 3:16, 3:16, 3) and search a downloaded translation's words (ADR-0022) |
+| ✅ | Import Bible verses to the library: Library + → Bible Verses… or File → Import to Library; a downloaded or YouVersion translation, a click or Shift-click run of verses, then a theme and a category. They fill slides like lyrics, with raised verse numbers; the deck's copyright is the translation, and for YouVersion its copyright line too (ADR-0022) |
+| ✅ | YouVersion translations in the Bible Verses dialog, under their own heading after those downloaded, your language first, looked up by reference and fetched online a chapter at a time with the church's key; hidden without a valid key (ADR-0022) |
+| ✅ | Settings → Media → YouVersion API key, with Get a Key… opening YouVersion's page for one (ADR-0022) |
 
 ## 10. Platform & distribution
 

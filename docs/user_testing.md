@@ -143,6 +143,9 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Edit and Overlays with nothing open, window made narrow: "Nothing to edit yet" wraps and stays between the sidebars | | | |
 | Add text box, rectangle, circle, triangle, star, heart, line | | | |
 | Type on the slide; style selected characters (font, size, bold, italic, underline, color) | | | |
+| Select characters and click x², then x₂: they get small and sit above, then below the line; click again to put them back | | | |
+| Underline or strike through text with raised and lowered parts: each part's line sits at its own level and size | | | |
+| Typing with only a caret, click I (or U, S, x², x₂): the text already there stays; what you type next is styled. Click it again and type: back to plain. Move the caret first and nothing changes | | | |
 | Double-click a text box: typing starts with that word selected; a third click selects the line | | | |
 | While typing: click, double-click, triple-click and drag each work the first time | | | |
 | A slightly shaky double-click doesn't move the text box | | | |
@@ -225,6 +228,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Make a theme, prop and screen in the Overlays tab | | | |
 | Select one element of each kind, in Edit and Overlays: Config is the last section, with Class; a text box's sections are Layer, Size, Font, Layout, Letter Outline, Text Shadow, Rotation, Background, Outline, Config; a theme's text box has its import settings in Config | | | |
 | A slide's text box set to Next slide shows the next slide's words on the output; a prop's set to Current slide follows the live slide | | | |
+| A prop or screen text box set to Song info shows the live song's author, © copyright, CCLI Song # and, once typed in Settings → Deck → CCLI license #, CCLI License #; a deck without details shows nothing; changing the license number updates the output | | | |
 | Config → Content → Timer: the box counts with the timer on the output; with Keep counting on, Overtime color turns it that color past zero. Current Time: the time now, in the chosen zone (typing in the menu's search box narrows it; "new york" finds America/New_York), AM/PM or 24HR, seconds ticking when chosen; idle CPU stays near zero without one | | | |
 | Give a slide's text box and a prop's a class; a macro's set class text and hide class change them on the output, and a timer in set class text counts on them | | | |
 | Screen hides chosen element kinds | | | |
@@ -264,6 +268,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | Check for updates off by default; Check Now works | | | |
+| Offline, Check Now says "Couldn't contact OpenPresenter server." | | | |
 | Update Found: Update Now downloads, quits, installs, reopens as the new version | | | |
 | The bar fills while downloading, in the theme's colors; moves from side to side while installing | | | |
 | Cancel while downloading closes the window; Check Now and Update Now then work again | | | |
@@ -272,6 +277,32 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Automatically install updates: installs at quit; "Updated" notice at next start | | | |
 | Include pre-releases off (the default): Check Now never offers one. On: it does | | | |
 | Settings → Updates shows the new version afterwards | | | |
+
+## Scripture
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Settings → Media → Download Translation… lists translations in the computer's language first, then the rest by name; the search narrows them | | | |
+| Offline, Download Translation… says "Couldn't contact bible.helloao.org server."; so does a download started before going offline | | | |
+| Choosing one closes the pop-up; a bar fills in the top bar; hover shows its name and progress | | | |
+| Choosing two more while one downloads: they wait, then download one after another | | | |
+| Converting a video at the same time: two bars, no gap when either is gone | | | |
+| Downloaded ones say "Downloaded" and can't be chosen again | | | |
+| No internet: the pop-up says the list couldn't be fetched | | | |
+| Scripture's size grows; Open Scripture Folder shows a .bin file per translation; Purge asks, then empties it | | | |
+| Get a Key… opens YouVersion's apps page in the browser | | | |
+| The YouVersion API key shows as typed and is still there after a restart | | | |
+| "Free Bible API" sits left of Download Translation…, with room above it | | | |
+| Library + → Bible Verses… lists the translations downloaded, the last one used chosen; with none, it says to download one | | | |
+| Typing John, John 3, John 3:16, 3:16 and 3 lists those verses; words list the verses that have them | | | |
+| With a YouVersion key: a YouVersion heading under Downloaded, your language's translations first; the search finds others | | | |
+| A wrong key, or no key: no YouVersion heading. Offline: "Can't reach YouVersion" under it | | | |
+| A YouVersion translation: John 3 shows "Loading…", then its verses; words say they need a downloaded translation | | | |
+| Importing YouVersion verses: Song info shows the translation and its copyright | | | |
+| Clicking a verse found by words shows its chapter with the verse chosen | | | |
+| In a downloaded ASV or FBV, typing John (or Mark, Acts) lists the whole book, skipping verses it leaves empty such as John 5:4 | | | |
+| Click, then Shift-click: the run is chosen and named at the bottom; Import… asks for a theme, then a category | | | |
+| The deck's slides hold as many lines as the theme allows, with small raised verse numbers; Song info shows the translation | | | |
 
 ## Reference hardware
 

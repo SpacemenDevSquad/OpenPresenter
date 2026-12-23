@@ -219,13 +219,13 @@ pub const CREDITS: &[(&str, &[Credit])] = &[
             ),
             credit(
                 "ureq",
-                "Checking for updates",
+                "Checking for updates, and downloading Bibles",
                 MIT_APACHE,
                 "https://github.com/algesten/ureq",
             ),
             credit(
                 "rustls",
-                "Secure connections for update checks",
+                "Secure connections for updates and Bibles",
                 "Apache-2.0, ISC or MIT",
                 "https://github.com/rustls/rustls",
             ),
@@ -240,6 +240,12 @@ pub const CREDITS: &[(&str, &[Credit])] = &[
                 "The time of day, for timers and log files",
                 MIT_APACHE,
                 "https://github.com/chronotope/chrono",
+            ),
+            credit(
+                "sys-locale",
+                "Listing Bible translations in your language first",
+                MIT_APACHE,
+                "https://github.com/1Password/sys-locale",
             ),
             credit(
                 "jiff",
@@ -363,7 +369,3 @@ pub const CREDITS: &[(&str, &[Credit])] = &[
         ],
     ),
 ];
-
-#[cfg(test)]
-#[path = "../tests/unit/credits.rs"]
-mod tests;

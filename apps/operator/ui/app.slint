@@ -11,6 +11,8 @@ import { AreYouSure, ConfirmDialog } from "dialogs/confirm.slint";
 import { ConflictDialog, SameTitle } from "dialogs/conflict.slint";
 import { NameDialog, TypeName } from "dialogs/name.slint";
 import { ChooseMedia, MediaDialog, StoredEntry } from "dialogs/stored_media.slint";
+import { TranslationDialog, TranslationDialogView, TranslationRow } from "settings/translation_dialog.slint";
+import { BibleVerses, VerseRow, VerseTranslationRow, VersesDialogView } from "library/verses_dialog.slint";
 import { ProgressDialog, ShowProgress } from "dialogs/progress.slint";
 import { ChooseBackup, RestoreDialog } from "dialogs/restore.slint";
 import { ChooseTheme, ThemeDialog } from "dialogs/theme.slint";
@@ -64,7 +66,7 @@ import { ConnectionState, Status } from "window/status.slint";
 import { FileChoice, Submenus } from "window/submenus.slint";
 import { TopBar } from "window/top_bar.slint";
 
-export { CustomSize, SlideSizes, Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, MediaSettings, VideoSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, ElementConfig, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
+export { CustomSize, SlideSizes, Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, TranslationDialog, TranslationRow, BibleVerses, VerseRow, VerseTranslationRow, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, MediaSettings, VideoSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, DeveloperSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, ElementConfig, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
 
 export component AppWindow inherits Window {
     title: root.window-title;
@@ -162,6 +164,11 @@ export component AppWindow inherits Window {
                     title: "PowerPoint…";
                     shortcut: Commands.import-powerpoint;
                     activated => { submenus.choose(FileChoice.import-powerpoint, 0); }
+                }
+                MenuItem {
+                    title: "Bible Verses…";
+                    shortcut: Commands.import-bible-verses;
+                    activated => { submenus.choose(FileChoice.import-bible-verses, 0); }
                 }
             }
             Menu {
@@ -362,6 +369,8 @@ export component AppWindow inherits Window {
         if SlideSizes.dialog-open: NewRatioDialog {}
         if RestoreDialog.open: ChooseBackup {}
         if MediaDialog.open: ChooseMedia {}
+        if TranslationDialog.open: TranslationDialogView {}
+        if BibleVerses.open: VersesDialogView {}
         if ProgressDialog.open: ShowProgress {}
     }
 }

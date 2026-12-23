@@ -105,6 +105,10 @@ fn every_message_round_trips_on_one_line() {
             media: model::MediaId::from_hex(&"ab".repeat(16)).expect("hex"),
         },
         Command::SetDebugOverlay { on: true },
+        Command::SetCcliLicense {
+            number: Some(1234567),
+        },
+        Command::SetCcliLicense { number: None },
         Command::SetAudioOutput {
             device: Some("BuiltInSpeakerDevice".into()),
         },

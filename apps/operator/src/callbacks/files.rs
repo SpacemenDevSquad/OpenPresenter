@@ -26,6 +26,7 @@ pub(super) fn connect(ui: &AppWindow) {
     files.on_open_recent(|index| with_controller(|c| c.open_recent(index)));
     files.on_cancel_import(|| with_controller(|c| c.importing_cancel()));
     files.on_import_powerpoint(|| with_controller(|c| c.file_import_powerpoint()));
+    files.on_import_bible_verses(|| with_controller(|c| c.open_verses_dialog()));
     files.on_import_propresenter_songs(|| with_controller(|c| c.file_import_propresenter_songs()));
     files.on_import_propresenter_playlist(|| {
         with_controller(|c| c.file_import_propresenter_playlist())

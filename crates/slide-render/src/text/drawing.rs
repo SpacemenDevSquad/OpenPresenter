@@ -1,9 +1,9 @@
 //! Drawing text that is laid out.
 
 use crate::placement::Clip;
-use cosmic_text::{
-    Buffer, Color, FontSystem, LayoutRun, LegacyRenderer, Renderer, SwashCache, render_decoration,
-};
+use crate::text::decorations::render_decorations;
+use crate::text::layout::{LOWERED_MARK, RAISED_MARK};
+use cosmic_text::{Buffer, Color, FontSystem, LayoutRun, LegacyRenderer, Renderer, SwashCache};
 
 /// Blends the laid-out text into `pixmap` with its top-left corner at
 /// `origin`, at `opacity` (0–255). Only pixels inside `clip` (and the
@@ -91,10 +91,20 @@ pub(crate) fn render_lines(
             line_w: run.line_w,
         };
         for glyph in run.glyphs {
-            let physical = glyph.physical((0.0, run.line_y), 1.0);
+            let physical = glyph.physical((0.0, run.line_y + raised_by(glyph)), 1.0);
             renderer.glyph(physical, glyph.color_opt.unwrap_or(color));
         }
-        render_decoration(renderer, &run, color);
+        render_decorations(renderer, &run, color);
+    }
+}
+
+/// How far down a glyph is moved: raised text goes up by most of its
+/// own (small) height, lowered text down a little, below the line.
+pub(crate) fn raised_by(glyph: &cosmic_text::LayoutGlyph) -> f32 {
+    match glyph.metadata {
+        RAISED_MARK => -glyph.font_size * 0.65,
+        LOWERED_MARK => glyph.font_size * 0.3,
+        _ => 0.0,
     }
 }
 

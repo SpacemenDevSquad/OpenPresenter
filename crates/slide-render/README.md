@@ -19,6 +19,7 @@ Draws a slide as an image. Each slide is drawn once, and the image is then shown
 | [`src/text/layout.rs`](src/text/layout.rs) | Lays text out in its box: font, lines, alignment and spacing. |
 | [`src/text/autosize.rs`](src/text/autosize.rs) | Finds the largest size at which text fits its box. |
 | [`src/text/drawing.rs`](src/text/drawing.rs) | Draws the laid-out text, and stretches justified lines. |
+| [`src/text/decorations.rs`](src/text/decorations.rs) | Draws underlines and strikethroughs at the size and level of their letters. |
 | [`src/text/effects.rs`](src/text/effects.rs) | Draws the shadow and the outline of letters. |
 | [`src/text/blur.rs`](src/text/blur.rs) | Blurs a shadow. |
 | [`src/text/carets.rs`](src/text/carets.rs) | Where the caret and the selection are in a text box, for typing in the editor. |

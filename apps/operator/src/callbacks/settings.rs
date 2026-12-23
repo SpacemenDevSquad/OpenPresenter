@@ -10,6 +10,7 @@ use slint::ComponentHandle;
 pub(super) fn connect(ui: &AppWindow) {
     let deck_settings = ui.global::<ui::DeckSettings>();
     deck_settings.on_shown(|| with_controller(|c| c.deck_settings_shown()));
+    deck_settings.on_set_ccli_license(|text| with_controller(|c| c.set_ccli_license_text(&text)));
     deck_settings
         .on_set_powerpoint_engine(|index| with_controller(|c| c.set_powerpoint_engine(index)));
     deck_settings.on_set_size(|preset| with_controller(|c| c.set_default_deck_size(place(preset))));
@@ -48,6 +49,23 @@ pub(super) fn connect(ui: &AppWindow) {
     media_settings.on_purge_sounds(|| with_controller(|c| c.purge_sounds()));
     media_settings.on_open_fonts(|| with_controller(|c| c.open_font_folder()));
     media_settings.on_purge_fonts(|| with_controller(|c| c.purge_fonts()));
+    media_settings.on_open_scripture(|| with_controller(|c| c.open_scripture_folder()));
+    media_settings.on_purge_scripture(|| with_controller(|c| c.purge_scripture()));
+    media_settings
+        .on_set_youversion_key(|text| with_controller(|c| c.set_youversion_key_text(&text)));
+    media_settings.on_get_youversion_key(|| with_controller(|c| c.open_youversion_key_page()));
+    media_settings.on_download_translation(|| with_controller(|c| c.open_translation_dialog()));
+    let verses = ui.global::<ui::BibleVerses>();
+    verses.on_translation_searched(|text| with_controller(|c| c.search_verse_translations(&text)));
+    verses.on_translation_chosen(|row| with_controller(|c| c.choose_verse_translation(row)));
+    verses.on_verse_searched(|text| with_controller(|c| c.search_verses(&text)));
+    verses.on_verse_clicked(|row, extend| with_controller(|c| c.click_verse(row, extend)));
+    verses.on_import(|| with_controller(|c| c.import_chosen_verses()));
+    verses.on_cancel(|| with_controller(|c| c.close_verses_dialog()));
+    let translation_dialog = ui.global::<ui::TranslationDialog>();
+    translation_dialog.on_searched(|text| with_controller(|c| c.search_translations(&text)));
+    translation_dialog.on_chosen(|row| with_controller(|c| c.choose_translation(row)));
+    translation_dialog.on_cancel(|| with_controller(|c| c.close_translation_dialog()));
 
     let video_settings = ui.global::<ui::VideoSettings>();
     video_settings.on_set_conversion(|on| with_controller(|c| c.set_video_conversion(on)));

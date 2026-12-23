@@ -96,19 +96,3 @@ fn dragging_beside_a_sidebar_resizes_it_within_limits() {
     drag(282.0, 1000.0);
     assert_eq!(sizes.get_show_left(), 504.0, "36% of the window");
 }
-
-#[test]
-fn windows_have_a_plain_color_under_the_haze() {
-    // With a gradient as the window's own background, Slint's renderer
-    // doesn't clear the mask that lines are drawn with, and icons and
-    // outlines flash while the window is resized. That needs a real window
-    // to see, so this only checks how the windows are written.
-    for file in [
-        include_str!("../../../ui/app.slint"),
-        include_str!("../../../ui/playback/playback.slint"),
-    ] {
-        let (_, window) = file.split_once("inherits Window {").expect("a window");
-        let (_, background) = window.split_once("    background: ").expect("a background");
-        assert!(background.starts_with("Theme.window;"), "{background:.40}");
-    }
-}

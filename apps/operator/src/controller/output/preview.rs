@@ -104,7 +104,10 @@ impl Controller {
                 let slide = match (screen, self.live.visible_slide()) {
                     (Some(chosen), Some(index)) => {
                         let slides: Vec<Slide> = self.presentation.slides().cloned().collect();
-                        chosen.screen.screen_view(&slides, index, deck.slide_size)
+                        let song_info = deck.info.shown_lines(self.ccli_license());
+                        chosen
+                            .screen
+                            .screen_view(&slides, index, deck.slide_size, &song_info)
                     }
                     _ => Slide::clone(slide),
                 };

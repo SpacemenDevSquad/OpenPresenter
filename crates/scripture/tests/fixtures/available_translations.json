@@ -1,0 +1,6 @@
+{"translations":[
+ {"id":"spa_tst","name":"Traducción de prueba","englishName":"Test Spanish","shortName":"TSP","language":"spa","languageEnglishName":"Spanish","totalNumberOfVerses":31102,"license":{}},
+ {"id":"BSB","name":"Berean Standard Bible","englishName":"Berean Standard Bible","shortName":"BSB","language":"eng","languageEnglishName":"English","totalNumberOfVerses":31086},
+ {"id":"../escape","name":"Not a folder","languageEnglishName":"English"},
+ {"id":"AAB","name":"Accessible Ancients Bible","shortName":"AAB","languageEnglishName":"English","totalNumberOfVerses":31087}
+]}
