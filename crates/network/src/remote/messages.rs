@@ -79,7 +79,9 @@ impl Request {
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub(crate) enum Reply {
-    /// What a device may do here: sent first, and again when it changes,
+    /// OpenPresenter's UI theme: sent first, and again when it changes.
+    Theme { name: String },
+    /// What a device may do here: sent next, and again when it changes,
     /// until the device signs in.
     Options {
         /// Devices may connect as Controllers.

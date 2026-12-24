@@ -1,6 +1,7 @@
 //! The server on a real port on this computer.
 
 use super::*;
+use crate::test_remote::Remote;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 
@@ -75,4 +76,24 @@ fn the_web_files_are_served_only_once_installed_and_while_hosting() {
     assert!(!refused.contains('<'));
     server.set_hosting(true);
     assert!(get(&server, "/").starts_with("HTTP/1.1 200"));
+}
+
+#[test]
+fn every_device_is_told_the_theme_and_follows_a_change() {
+    let (server, _folder) = start("theme", 0).expect("starts");
+    let mut before = Remote::connect(server.port());
+    assert_eq!(before.hear()["name"], "violet", "until the operator says");
+    server.set_theme("orange");
+    let (mut after, _) = Remote::with_options(server.port());
+    // The one already connected is told; then the same again sends nothing.
+    assert_eq!(before.hear()["type"], "options");
+    let changed = before.hear();
+    assert_eq!(
+        (changed["type"].clone(), changed["name"].clone()),
+        ("theme".into(), "orange".into())
+    );
+    server.set_theme("orange");
+    server.set_theme("dark");
+    assert_eq!(before.hear()["name"], "dark");
+    assert_eq!(after.hear()["name"], "dark");
 }

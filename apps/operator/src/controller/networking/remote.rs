@@ -195,6 +195,13 @@ impl Controller {
         self.show_remote_devices();
     }
 
+    /// Tells every device the UI theme, for the web remote to follow.
+    pub(crate) fn send_theme_to_remotes(&self) {
+        if let Some(server) = &self.network.server {
+            server.set_theme(self.ui_theme_name());
+        }
+    }
+
     /// Shows the Remote Controller section.
     pub fn show_remote_settings(&self) {
         if let Some(ui) = self.ui.upgrade() {

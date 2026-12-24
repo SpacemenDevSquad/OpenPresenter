@@ -32,3 +32,8 @@ pub use remote::pairing::clean_name;
 pub use remote::secure::{Identity, IdentityError};
 pub use remote::{RemoteAction, RemoteSettings};
 pub use server::Server;
+
+/// The test remote the remotes' and the server's tests connect with.
+#[cfg(test)]
+#[path = "../tests/unit/remote/client.rs"]
+mod test_remote;

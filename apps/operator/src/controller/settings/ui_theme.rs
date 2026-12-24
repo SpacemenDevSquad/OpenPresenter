@@ -29,8 +29,9 @@ impl Controller {
         if let Some(playback) = &self.playback {
             playback.window.global::<Theme>().set_choice(choice);
         }
-        // Open pop-out previews follow.
+        // Open pop-out previews and remotes follow.
         self.send_preview_look();
+        self.send_theme_to_remotes();
         let name = usize::try_from(choice)
             .ok()
             .and_then(|place| THEMES.get(place));
@@ -39,6 +40,16 @@ impl Controller {
         {
             tracing::warn!(%error, "couldn't save the UI theme");
         }
+    }
+
+    /// The theme shown, by the name the setting keeps ("violet"…), for
+    /// remotes to follow.
+    pub(crate) fn ui_theme_name(&self) -> &'static str {
+        usize::try_from(self.ui_theme())
+            .ok()
+            .and_then(|place| THEMES.get(place))
+            .copied()
+            .unwrap_or(THEMES[0])
     }
 
     /// The theme shown, for other windows to follow.

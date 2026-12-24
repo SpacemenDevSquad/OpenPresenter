@@ -28,8 +28,10 @@ pub(crate) async fn serve(mut socket: WebSocket, shared: Arc<Shared>) {
     };
     let changes = shared.remote.subscribe();
     let controls = shared.controls.subscribe();
+    let theme = shared.theme.subscribe();
     let mut session = Session {
         controls,
+        theme,
         sent: None,
         connection: shared.next_connection.fetch_add(1, Ordering::Relaxed),
         socket,
@@ -53,6 +55,8 @@ enum Next {
 }
 
 struct Session {
+    /// OpenPresenter's UI theme, which every device follows.
+    theme: watch::Receiver<String>,
     /// What Controllers see.
     controls: watch::Receiver<ControlState>,
     /// What this one was sent of it, once signed in.
@@ -75,6 +79,9 @@ struct Session {
 
 impl Session {
     async fn run(&mut self, mut changes: watch::Receiver<RemoteState>) {
+        if let Next::Close = self.send_theme().await {
+            return;
+        }
         let state = changes.borrow_and_update().clone();
         if let Next::Close = self.changed(&state).await {
             return;
@@ -94,6 +101,10 @@ impl Session {
                         let state = changes.borrow_and_update().clone();
                         self.changed(&state).await
                     }
+                    Err(_) => Next::Close,
+                },
+                changed = self.theme.changed() => match changed {
+                    Ok(()) => self.send_theme().await,
                     Err(_) => Next::Close,
                 },
                 changed = self.controls.changed() => match changed {
@@ -265,6 +276,12 @@ impl Session {
             self.options = Some(options);
             next
         }
+    }
+
+    /// Tells the device the theme, first and whenever it changes.
+    async fn send_theme(&mut self) -> Next {
+        let name = self.theme.borrow_and_update().clone();
+        self.send(&Reply::Theme { name }).await
     }
 
     /// Signed in: everything a Controller sees, from the start.

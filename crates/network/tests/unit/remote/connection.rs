@@ -1,14 +1,11 @@
 //! Remotes on a real port on this computer, through the encrypted channel.
 
-#[path = "client.rs"]
-mod client;
-
 use super::*;
+use crate::test_remote::{Remote, closes, open_socket};
 use crate::{
     Controls, Identity, MacroButton, PropButton, RemoteAction, RemoteSettings, Server,
     SlideButtons, TimerRow, TimerTime,
 };
-use client::{Remote, closes, open_socket};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, SystemTime};
 use tungstenite::Message;

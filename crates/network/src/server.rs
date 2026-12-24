@@ -26,6 +26,8 @@ const REMOTE_SOCKET: &str = "/socket/remote";
 const LARGEST_REMOTE_MESSAGE: usize = 4096;
 /// The server's threads: enough for a few remotes now, and pictures later.
 const THREADS: usize = 2;
+/// The theme devices are told until the operator says which it is.
+const DEFAULT_THEME: &str = "violet";
 /// How long stopping waits for connections to close.
 const STOP_TIME: Duration = Duration::from_secs(1);
 
@@ -35,6 +37,8 @@ pub(crate) struct Shared {
     pub(crate) remote: watch::Sender<RemoteState>,
     /// What signed-in Controllers see. Connections watch it.
     pub(crate) controls: watch::Sender<ControlState>,
+    /// OpenPresenter's UI theme, which every device is told and follows.
+    pub(crate) theme: watch::Sender<String>,
     /// The next prop picture's number.
     next_picture: AtomicU64,
     /// OpenPresenter's signing key, for every connection's handshake.
@@ -100,6 +104,7 @@ impl Server {
         let shared = Arc::new(Shared {
             remote: watch::Sender::new(state),
             controls: watch::Sender::new(ControlState::default()),
+            theme: watch::Sender::new(DEFAULT_THEME.to_owned()),
             next_picture: AtomicU64::new(0),
             identity,
             next_connection: AtomicU64::new(0),
@@ -151,6 +156,18 @@ impl Server {
     /// are connected stay connected.
     pub fn set_hosting(&self, on: bool) {
         self.shared.hosting.store(on, Ordering::Relaxed);
+    }
+
+    /// Tells every device, connected now or later, OpenPresenter's UI
+    /// theme by the name the settings keep ("violet", "dark", "orange").
+    pub fn set_theme(&self, theme: &str) {
+        self.shared.theme.send_if_modified(|current| {
+            if current == theme {
+                return false;
+            }
+            theme.clone_into(current);
+            true
+        });
     }
 
     /// Changes what signed-in Controllers see. Each is sent only the parts

@@ -116,7 +116,10 @@ impl Controller {
         match started {
             // Turned off while it started.
             Ok(server) if !self.setting_on(ENABLED_SETTING) => self.stop_server(server),
-            Ok(server) => self.network.server = Some(server),
+            Ok(server) => {
+                self.network.server = Some(server);
+                self.send_theme_to_remotes();
+            }
             Err(error) => self.network_failed(&port_problem(&error)),
         }
         self.show_network_settings();

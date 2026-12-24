@@ -114,9 +114,10 @@ impl Remote {
         self.hear()
     }
 
-    /// Connects and hears the options first sent.
+    /// Connects and hears the theme and options first sent.
     pub(crate) fn with_options(port: u16) -> (Self, serde_json::Value) {
         let mut remote = Self::connect(port);
+        assert_eq!(remote.hear()["type"], "theme");
         let options = remote.hear();
         assert_eq!(options["type"], "options");
         (remote, options)

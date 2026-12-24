@@ -36,7 +36,8 @@ From then on every message is sealed binary JSON. The keys are new for each conn
 
 **Devices pair once as a Controller, then sign in with a secret.** Inside the channel:
 
-- OpenPresenter first sends `options`: whether Controllers are allowed, new devices may pair, and a password is needed. It sends them again when they change, until the device signs in. The web remote shows Controller only when allowed, but the server enforces every rule itself.
+- OpenPresenter first sends `theme`, the UI theme's name (`violet`, `dark` or `orange`), to every device, and again when it changes. The pages are the same files whatever the theme: the web remote has all three and shows the one it is told, remembering it so it opens in it next time.
+- Then `options`: whether Controllers are allowed, new devices may pair, and a password is needed. It sends them again when they change, until the device signs in. The web remote shows Controller only when allowed, but the server enforces every rule itself.
 - `pairing` with the device's name: OpenPresenter lists it with the code under Remote Controller until it pairs or leaves. The device sends it again as the name is typed, and the list follows. OpenPresenter can stop a pairing (`refused` with `pairing_stopped`).
 - `pair` with the name and the password (when required): the answer is `paired` with a secret, 32 random bytes as hex. A wrong password waits a second, and the fifth closes the connection. A required password that was never set lets nobody pair.
 - `sign_in` with that secret and the device's name: `signed_in`, while Controllers are allowed and the device is still paired, whether or not new devices are.
