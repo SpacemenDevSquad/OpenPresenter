@@ -1,10 +1,10 @@
 //! Settings → Connections → Networking and Remote Controller.
 
-use super::support::{click_at, wait, window};
-use crate::ui::{self, AppWindow, PairingRow, RemoteDeviceRow};
+use super::support::{wait, window};
+use crate::ui::{self, AppWindow, RemoteDeviceRow};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use slint::platform::{Key, WindowEvent};
-use slint::{ComponentHandle, LogicalPosition, VecModel};
+use slint::{ComponentHandle, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -58,16 +58,30 @@ fn networking_turns_on_and_the_port_is_locked_while_listening() {
     assert_eq!(port().accessible_enabled(), Some(false));
 }
 
+fn paired(id: i32, name: &str, connected: bool) -> RemoteDeviceRow {
+    RemoteDeviceRow {
+        id,
+        name: name.into(),
+        connected,
+        pairing_code: "".into(),
+        connection: -1,
+    }
+}
+
+fn shown(ui: &AppWindow, text: &str) -> bool {
+    let text = text.to_owned();
+    section(ui, "RemoteOptions")
+        .query_descendants()
+        .match_predicate(move |element| element.accessible_label().as_deref() == Some(&text))
+        .find_first()
+        .is_some()
+}
+
 #[test]
-fn paired_devices_are_renamed_and_removed() {
+fn paired_devices_are_renamed_in_place_and_removed() {
     let ui = open(2000.0);
     let settings = ui.global::<ui::NetworkSettings>();
-    let device = RemoteDeviceRow {
-        id: 4,
-        name: "Phone".into(),
-        connected: true,
-    };
-    settings.set_devices(Rc::new(VecModel::from(vec![device])).into());
+    settings.set_devices(Rc::new(VecModel::from(vec![paired(4, "Phone", true)])).into());
     let heard = Rc::new(RefCell::new(Vec::new()));
     let note = heard.clone();
     settings
@@ -76,28 +90,63 @@ fn paired_devices_are_renamed_and_removed() {
     settings.on_remove_device(move |id| note.borrow_mut().push(format!("remove {id}")));
     ui.show().expect("shows");
     wait(50);
-    let fields: Vec<ElementHandle> = section(&ui, "RemoteOptions")
-        .query_descendants()
-        .match_accessible_role(AccessibleRole::TextInput)
-        .find_all();
-    let name = fields.last().expect("the device's name field");
-    assert_eq!(name.accessible_value().as_deref(), Some("Phone"));
-    let (corner, size) = (name.absolute_position(), name.size());
-    click_at(
-        ui.window(),
-        LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0),
-        50,
-    );
+    control(&ui, "RemoteOptions", AccessibleRole::Button, "Rename")
+        .invoke_accessible_default_action();
+    wait(50);
+    // The name is typed over, then Enter saves it.
+    ui.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: "P".into() });
+    ui.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: "P".into() });
     let enter: slint::SharedString = Key::Return.into();
     ui.window().dispatch_event(WindowEvent::KeyPressed {
         text: enter.clone(),
     });
     ui.window()
         .dispatch_event(WindowEvent::KeyReleased { text: enter });
+    wait(20);
+    assert_eq!(settings.get_renaming(), -1);
     control(&ui, "RemoteOptions", AccessibleRole::Button, "Remove")
         .invoke_accessible_default_action();
     wait(20);
-    assert_eq!(*heard.borrow(), ["rename 4 Phone", "remove 4"]);
+    assert_eq!(*heard.borrow(), ["rename 4 P", "remove 4"]);
+}
+
+#[test]
+fn devices_say_whether_they_are_connected_or_pairing_and_a_pairing_can_be_stopped() {
+    let ui = open(2000.0);
+    let settings = ui.global::<ui::NetworkSettings>();
+    let pairing = RemoteDeviceRow {
+        id: -1,
+        name: "iPhone".into(),
+        connected: false,
+        pairing_code: "042-917".into(),
+        connection: 7,
+    };
+    let rows = vec![
+        pairing,
+        paired(1, "Lectern", true),
+        paired(2, "Tablet", false),
+    ];
+    settings.set_devices(Rc::new(VecModel::from(rows)).into());
+    let stopped = Rc::new(RefCell::new(Vec::new()));
+    let note = stopped.clone();
+    settings.on_stop_pairing(move |connection| note.borrow_mut().push(connection));
+    ui.show().expect("shows");
+    wait(50);
+    assert!(shown(&ui, "PAIRING: 042-917"));
+    assert!(shown(&ui, "Connected"));
+    assert!(shown(&ui, "Disconnected"));
+    let renames = section(&ui, "RemoteOptions")
+        .query_descendants()
+        .match_accessible_role(AccessibleRole::Button)
+        .match_predicate(|element| element.accessible_label().as_deref() == Some("Rename"))
+        .find_all();
+    assert_eq!(renames.len(), 2, "only paired devices are renamed");
+    control(&ui, "RemoteOptions", AccessibleRole::Button, "Stop Pairing")
+        .invoke_accessible_default_action();
+    wait(20);
+    assert_eq!(*stopped.borrow(), [7]);
 }
 
 #[test]
@@ -213,22 +262,4 @@ fn the_password_is_asked_for_only_when_required_and_new_devices_are_allowed() {
     wait(20);
     assert_eq!(*heard.borrow(), [true]);
     assert_eq!(fields(), 1, "the password");
-}
-
-#[test]
-fn devices_pairing_now_show_their_codes() {
-    let ui = open(2000.0);
-    let settings = ui.global::<ui::NetworkSettings>();
-    let pairing = PairingRow {
-        name: "iPhone".into(),
-        code: "042 917".into(),
-    };
-    settings.set_pairing(Rc::new(VecModel::from(vec![pairing])).into());
-    ui.show().expect("shows");
-    wait(50);
-    let shown = section(&ui, "RemoteOptions")
-        .query_descendants()
-        .match_predicate(|element| element.accessible_label().as_deref() == Some("042 917"))
-        .find_first();
-    assert!(shown.is_some(), "the code is on screen");
 }

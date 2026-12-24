@@ -114,3 +114,25 @@ fn the_newest_release_on_github_downloads_and_unpacks() {
     assert_eq!(version, release.version);
     assert_eq!(installed_version(&folder), Some(version));
 }
+
+#[test]
+fn the_browsers_a_remote_needs_are_read_from_it_and_only_if_sensible() {
+    let folder = place("browsers");
+    std::fs::write(folder.join("index.html"), "<p>remote</p>").expect("writes");
+    std::fs::write(
+        folder.join("version.json"),
+        r#"{"version":"0.2.0","browsers":{"safari":"14.1","chrome":"90","evil":"<b>","Firefox":"90"}}"#,
+    )
+    .expect("writes");
+    assert_eq!(
+        installed_browsers(&folder),
+        [
+            ("chrome".to_owned(), "90".to_owned()),
+            ("safari".to_owned(), "14.1".to_owned())
+        ]
+    );
+    // An older build that doesn't say.
+    std::fs::write(folder.join("version.json"), r#"{"version":"0.1.0"}"#).expect("writes");
+    assert!(installed_browsers(&folder).is_empty());
+    assert_eq!(installed_version(&folder).as_deref(), Some("0.1.0"));
+}

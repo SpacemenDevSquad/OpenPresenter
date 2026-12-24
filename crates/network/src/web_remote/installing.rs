@@ -1,9 +1,10 @@
 //! Putting a release's files in the web-files folder, reading which
-//! version is there, and deleting them.
+//! version is there and the browsers it needs, and deleting them.
 
 use super::releases::{MAX_ZIP_BYTES, download};
 use super::{Progress, Release, WebRemoteError};
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 
@@ -15,13 +16,43 @@ const FRONT_PAGE: &str = "index.html";
 #[derive(Deserialize)]
 struct VersionFile {
     version: String,
+    /// The oldest version of each browser the build works in, by the
+    /// browser's name in lowercase: `{"chrome":"90","safari":"14.1"}`.
+    #[serde(default)]
+    browsers: BTreeMap<String, String>,
+}
+
+fn version_file(folder: &Path) -> Option<VersionFile> {
+    let text = std::fs::read(folder.join(VERSION_FILE)).ok()?;
+    let file: VersionFile = serde_json::from_slice(&text).ok()?;
+    folder.join(FRONT_PAGE).is_file().then_some(file)
 }
 
 /// The version of the web remote in `folder`, or `None` when there is none.
 pub fn installed_version(folder: &Path) -> Option<String> {
-    let text = std::fs::read(folder.join(VERSION_FILE)).ok()?;
-    let file: VersionFile = serde_json::from_slice(&text).ok()?;
-    folder.join(FRONT_PAGE).is_file().then_some(file.version)
+    version_file(folder).map(|file| file.version)
+}
+
+/// The oldest version of each browser the web remote in `folder` works in,
+/// as its build says, in alphabetical order of the browsers' names
+/// ("chrome", "90"). Empty when there is none, or it doesn't say. Anything
+/// but a short lowercase name and a version of digits and dots is left
+/// out: it came from a download.
+pub fn installed_browsers(folder: &Path) -> Vec<(String, String)> {
+    let Some(file) = version_file(folder) else {
+        return Vec::new();
+    };
+    file.browsers
+        .into_iter()
+        .filter(|(name, version)| {
+            (1..=20).contains(&name.len())
+                && name.bytes().all(|byte| byte.is_ascii_lowercase())
+                && (1..=12).contains(&version.len())
+                && version
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit() || byte == b'.')
+        })
+        .collect()
 }
 
 /// Downloads `release` and puts its files in `folder` in place of what was

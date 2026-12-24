@@ -5,17 +5,14 @@ import { CheckBox } from "../controls/check_box.slint";
 import { TextField } from "../controls/text_field.slint";
 import { Theme } from "../theme/theme.slint";
 
-// A paired remote.
+// A paired device, or one pairing now (`pairing-code` "123-456", and its
+// `connection` to stop it with; `id` is unused).
 export struct RemoteDeviceRow {
     id: int,
     name: string,
     connected: bool,
-}
-
-// A device pairing now, and the code it shows ("123 456").
-export struct PairingRow {
-    name: string,
-    code: string,
+    pairing-code: string,
+    connection: int,
 }
 
 export global NetworkSettings {
@@ -32,6 +29,9 @@ export global NetworkSettings {
     // it (`web-busy` while fetching, then what happened).
     in property <string> web-version;
     in property <string> web-size;
+    // The oldest browsers the downloaded Web Remote works in, as it says
+    // ("" when it doesn't).
+    in property <string> web-browsers;
     in-out property <bool> host-web;
     in property <bool> web-busy;
     in property <string> web-status;
@@ -43,19 +43,21 @@ export global NetworkSettings {
     callback set-check-web-on-launch(bool);
     callback set-web-pre-releases(bool);
     // Remote Controller: the switches, the password new devices pair with
-    // when it is required, the devices pairing now, and the paired ones.
+    // when it is required, and the devices: pairing now, then paired
+    // (`renaming` is the row being renamed, or -1).
     in-out property <bool> controller;
     in-out property <bool> allow-new;
     in-out property <bool> require-password;
     in-out property <string> password;
-    in property <[PairingRow]> pairing;
     in property <[RemoteDeviceRow]> devices;
+    in-out property <int> renaming: -1;
     callback set-controller(bool);
     callback set-allow-new(bool);
     callback set-require-password(bool);
     callback set-password(string);
     callback rename-device(int, string);
     callback remove-device(int);
+    callback stop-pairing(int);
     callback shown();
 }
 

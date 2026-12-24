@@ -8,7 +8,7 @@ mod messages;
 pub(crate) mod pairing;
 pub(crate) mod secure;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// How remotes are allowed to connect, as set in Settings → Connections →
 /// Remote Controller.
@@ -46,4 +46,6 @@ pub enum RemoteAction {
 pub(crate) struct RemoteState {
     pub(crate) settings: RemoteSettings,
     pub(crate) devices: HashMap<String, String>,
+    /// Pairings OpenPresenter stopped, by connection, until they close.
+    pub(crate) stopped_pairings: HashSet<u64>,
 }

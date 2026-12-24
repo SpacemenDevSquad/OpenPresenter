@@ -326,7 +326,13 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | The displays box is a third taller and as wide as the page | | | |
 | "Require password for new devices" grays out with "Allow new devices" off; unchecked, the password field hides | | | |
 | With Allow Controller off, the Web Remote says "Nothing to connect to"; turned on, a Controller button appears without reloading | | | |
-| Controller on a new device: its code matches the one under Remote Controller in OpenPresenter; a wrong password says so; the right one pairs, named as typed (20 characters at most) | | | |
+| Controller on a new device: it shows in OpenPresenter's devices box with a green PAIRING: XXX-XXX matching the device's code; a wrong password says so; the right one pairs, named as typed (20 characters at most) | | | |
+| While pairing, changing the name on the device changes it in OpenPresenter's list within a moment | | | |
+| The trash icon on a pairing device stops it, and the device says OpenPresenter stopped the pairing | | | |
+| Paired devices say Connected (blue) or Disconnected (red); the pencil renames in place (Enter saves, Esc cancels) and the device shows the new name at once | | | |
+| Under Web Remote: "Works in Chrome 90+, Firefox 90+ and Safari 14.1+", read from the downloaded remote | | | |
+| A fresh library: everything under Networking and Remote Controller is off except Check for updates on launch | | | |
+| A browser too old for the remote (Safari 13) says it is too old instead of waiting | | | |
 | Without a required password, a device pairs with none; required but empty, it is refused | | | |
 | A paired device reopened signs in by itself, also with Allow new devices off; renamed in OpenPresenter, its name changes | | | |
 | Removing a device in OpenPresenter sends it home; Forget on the device removes it from OpenPresenter's list | | | |

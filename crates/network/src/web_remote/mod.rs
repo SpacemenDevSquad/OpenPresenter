@@ -5,7 +5,7 @@
 mod installing;
 mod releases;
 
-pub use installing::{delete, install, installed_version};
+pub use installing::{delete, install, installed_browsers, installed_version};
 pub use releases::{Release, latest_release};
 
 /// How far installing a release is.

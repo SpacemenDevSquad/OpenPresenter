@@ -60,22 +60,54 @@ pub(crate) fn new_secret() -> Result<String, getrandom::Error> {
     Ok(super::secure::to_hex(&bytes))
 }
 
-/// The name a device gave, without control characters or extra spaces, and
-/// not too long to show. A device that gave none is called "Remote".
+/// The name a device gave, or one typed in OpenPresenter: plain text of at
+/// most 20 characters, without control or invisible characters or extra
+/// spaces. A device that gave none is called "Remote". The web remote
+/// cleans names the same way (`ts/remote/device_name.ts`).
+///
+/// Names are only ever shown as text, never read as markup, so nothing in
+/// one can run; this keeps them honest to look at.
 pub fn clean_name(name: &str) -> String {
-    let words: Vec<&str> = name.split_whitespace().collect();
-    let cleaned: String = words
-        .join(" ")
+    let visible: String = name
         .chars()
-        .filter(|character| !character.is_control())
-        .take(LONGEST_NAME)
+        .filter(|character| !character.is_control() && !is_hidden(*character))
         .collect();
+    let words: Vec<&str> = visible.split_whitespace().collect();
+    let cleaned: String = words.join(" ").chars().take(LONGEST_NAME).collect();
     let cleaned = cleaned.trim_end();
     if cleaned.is_empty() {
         "Remote".to_owned()
     } else {
         cleaned.to_owned()
     }
+}
+
+/// Characters that show nothing, or turn the text around it backward, so
+/// a name could pass for another: soft hyphens, zero-width spaces, marks
+/// that set the direction of text, and fillers. The joiners emoji and some
+/// languages need (U+200C, U+200D) are kept.
+fn is_hidden(character: char) -> bool {
+    matches!(
+        character,
+        '\u{00AD}'
+            | '\u{034F}'
+            | '\u{061C}'
+            | '\u{115F}'
+            | '\u{1160}'
+            | '\u{17B4}'
+            | '\u{17B5}'
+            | '\u{180E}'
+            | '\u{200B}'
+            | '\u{200E}'
+            | '\u{200F}'
+            | '\u{2028}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{3164}'
+            | '\u{FEFF}'
+            | '\u{FFA0}'
+            | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{E0000}'..='\u{E007F}'
+    )
 }
 
 /// Compares two texts in a time that doesn't depend on where they differ,

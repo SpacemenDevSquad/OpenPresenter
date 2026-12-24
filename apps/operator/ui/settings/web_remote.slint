@@ -17,6 +17,10 @@ export component WebRemoteOptions inherits VerticalLayout {
         font-weight: 600;
         color: Theme.text;
     }
+    if NetworkSettings.web-browsers != "": Text {
+        text: NetworkSettings.web-browsers;
+        color: Theme.muted-text;
+    }
     CheckBox {
         text: "Host Web Remote";
         enabled: NetworkSettings.web-version != "";

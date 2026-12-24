@@ -13,8 +13,7 @@ use std::rc::Rc;
 const CONTROLLER_SETTING: &str = "remote.allow_controller";
 /// "true" while new devices may pair.
 const ALLOW_NEW_SETTING: &str = "remote.allow_new";
-/// "false" when new devices pair without the password; required until
-/// turned off.
+/// "true" while new devices must give the password to pair.
 const REQUIRE_PASSWORD_SETTING: &str = "remote.require_password";
 /// What a new device must give to pair, as typed.
 const PASSWORD_SETTING: &str = "remote.password";
@@ -40,8 +39,7 @@ impl Controller {
         RemoteSettings {
             allow_controller: self.setting_on(CONTROLLER_SETTING),
             allow_new_devices: self.setting_on(ALLOW_NEW_SETTING),
-            require_password: self.saved_setting(REQUIRE_PASSWORD_SETTING).as_deref()
-                != Some("false"),
+            require_password: self.setting_on(REQUIRE_PASSWORD_SETTING),
             password: self.saved_setting(PASSWORD_SETTING).unwrap_or_default(),
         }
     }
@@ -128,6 +126,13 @@ impl Controller {
         self.show_remote_devices();
     }
 
+    /// Stops a device's pairing; it is told so.
+    pub fn stop_remote_pairing(&mut self, connection: u64) {
+        if let Some(server) = &self.network.server {
+            server.stop_pairing(connection);
+        }
+    }
+
     /// Forgets a device and signs it out. It must pair again to come back.
     pub fn remove_remote_device(&mut self, id: i64) {
         let key = self
@@ -154,11 +159,21 @@ impl Controller {
                 connection,
                 name,
                 code,
-            } => self.network.pairing.push(Pairing {
-                connection,
-                name,
-                code,
-            }),
+            } => {
+                // Sent again when the device changes its name.
+                let pairing = &mut self.network.pairing;
+                match pairing
+                    .iter_mut()
+                    .find(|known| known.connection == connection)
+                {
+                    Some(known) => known.name = name,
+                    None => pairing.push(Pairing {
+                        connection,
+                        name,
+                        code,
+                    }),
+                }
+            }
             Event::PairingEnded { connection } => self
                 .network
                 .pairing
@@ -229,34 +244,38 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        let rows: Vec<ui::RemoteDeviceRow> = self
+        let pairing = self
+            .network
+            .pairing
+            .iter()
+            .map(|pairing| ui::RemoteDeviceRow {
+                id: -1,
+                name: pairing.name.as_str().into(),
+                connected: false,
+                pairing_code: dashed_code(&pairing.code).into(),
+                connection: i32::try_from(pairing.connection).unwrap_or(i32::MAX),
+            });
+        let paired = self
             .paired_devices()
             .into_iter()
             .map(|device| ui::RemoteDeviceRow {
                 id: device.id as i32,
                 connected: self.network.connected.contains_key(&device.key),
                 name: device.name.into(),
-            })
-            .collect();
-        let pairing: Vec<ui::PairingRow> = self
-            .network
-            .pairing
-            .iter()
-            .map(|pairing| ui::PairingRow {
-                name: pairing.name.as_str().into(),
-                code: spaced_code(&pairing.code).into(),
-            })
-            .collect();
-        let settings = ui.global::<ui::NetworkSettings>();
-        settings.set_devices(Rc::new(VecModel::from(rows)).into());
-        settings.set_pairing(Rc::new(VecModel::from(pairing)).into());
+                pairing_code: Default::default(),
+                connection: -1,
+            });
+        let rows: Vec<ui::RemoteDeviceRow> = pairing.chain(paired).collect();
+        ui.global::<ui::NetworkSettings>()
+            .set_devices(Rc::new(VecModel::from(rows)).into());
     }
 }
 
-/// "123456" as "123 456", easier to compare at a glance.
-pub(crate) fn spaced_code(code: &str) -> String {
+/// "123456" as "123-456", easier to compare at a glance, as the device
+/// shows it.
+pub(crate) fn dashed_code(code: &str) -> String {
     if code.len() == 6 && code.is_ascii() {
-        format!("{} {}", &code[..3], &code[3..])
+        format!("{}-{}", &code[..3], &code[3..])
     } else {
         code.to_owned()
     }

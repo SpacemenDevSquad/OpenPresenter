@@ -10,6 +10,7 @@ fn state(allow_new_devices: bool, require_password: bool, password: &str) -> Rem
             password: password.into(),
         },
         devices: [("known".to_owned(), "Phone".to_owned())].into(),
+        ..RemoteState::default()
     }
 }
 
@@ -105,4 +106,16 @@ fn device_names_are_tidied_kept_short_and_never_empty() {
     // Cut at the limit, it doesn't end in a space.
     let cut = clean_name("Nineteen characters go here");
     assert!(!cut.ends_with(' '), "{cut:?}");
+}
+
+#[test]
+fn names_cannot_hide_characters_or_turn_text_backward() {
+    // A right-to-left override would show "iPhone" as something else.
+    assert_eq!(clean_name("evil\u{202E}enohPi"), "evilenohPi");
+    assert_eq!(clean_name("Pas\u{200B}tor\u{FEFF}"), "Pastor");
+    assert_eq!(clean_name("\u{200B}\u{2066}"), "Remote");
+    // Accents, other languages and emoji joined together stay.
+    assert_eq!(clean_name("Música 👨‍👩‍👧"), "Música 👨‍👩‍👧");
+    // Markup is kept as the plain text it is, and only ever shown as text.
+    assert_eq!(clean_name("<b>Hi</b>"), "<b>Hi</b>");
 }

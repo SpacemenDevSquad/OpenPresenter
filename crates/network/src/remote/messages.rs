@@ -13,7 +13,8 @@ pub(crate) enum Request {
         secret: String,
     },
     /// A new device has started pairing: OpenPresenter shows its name and
-    /// the pairing code until it pairs or leaves.
+    /// the pairing code until it pairs or leaves. Sent again whenever the
+    /// name is changed on the device.
     Pairing {
         #[serde(default)]
         name: String,
@@ -82,6 +83,8 @@ pub(crate) enum Refusal {
     WrongPassword,
     UnknownDevice,
     NotSignedIn,
+    /// OpenPresenter stopped this device's pairing.
+    PairingStopped,
 }
 
 #[cfg(test)]

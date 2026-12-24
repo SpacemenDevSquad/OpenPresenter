@@ -254,3 +254,34 @@ fn an_action_before_signing_in_is_refused() {
     );
     assert!(events.recv_timeout(Duration::from_millis(200)).is_err());
 }
+
+#[test]
+fn a_name_changed_while_pairing_is_shown_and_a_stopped_pairing_ends() {
+    let (server, events) = start("stop-pairing", settings(true, ""), &[]);
+    let (mut phone, _) = Remote::with_options(server.port());
+    phone.send(r#"{"type":"pairing","name":"iPhone"}"#);
+    let Event::Pairing { connection, .. } = next_event(&events) else {
+        panic!("pairing first");
+    };
+    // The same name again isn't news.
+    phone.send(r#"{"type":"pairing","name":"iPhone"}"#);
+    phone.send(r#"{"type":"pairing","name":"Pastor's iPhone"}"#);
+    assert_eq!(
+        next_event(&events),
+        Event::Pairing {
+            connection,
+            name: "Pastor's iPhone".into(),
+            code: phone.code.clone()
+        }
+    );
+    server.stop_pairing(connection);
+    assert_eq!(phone.hear()["reason"], "pairing_stopped");
+    assert!(phone.closes());
+    assert_eq!(next_event(&events), Event::PairingEnded { connection });
+    // Another device pairs as before.
+    let (mut tablet, _) = Remote::with_options(server.port());
+    assert_eq!(
+        tablet.say(r#"{"type":"pair","name":"Tablet"}"#)["type"],
+        "paired"
+    );
+}

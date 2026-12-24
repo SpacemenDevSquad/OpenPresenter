@@ -6,9 +6,9 @@ use crate::RemoteAction;
 /// threads, in the order they happened.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
-    /// A new device started pairing. Show its name and `code` until
-    /// [`Event::PairingEnded`], so the code can be compared with the one
-    /// on the device.
+    /// A new device started pairing, or changed its name while pairing.
+    /// Show its name and `code` until [`Event::PairingEnded`], so the code
+    /// can be compared with the one on the device.
     Pairing {
         /// Tells this pairing from others at the same time.
         connection: u64,

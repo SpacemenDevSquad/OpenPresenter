@@ -29,3 +29,18 @@ fn the_bar_fills_steadily_from_downloading_through_unpacking() {
     assert_eq!(filled.first(), Some(&0.0));
     assert_eq!(filled.last(), Some(&1.0));
 }
+
+#[test]
+fn the_browsers_the_web_remote_needs_are_listed_in_a_sentence() {
+    let browser = |name: &str, version: &str| (name.to_owned(), version.to_owned());
+    assert_eq!(
+        works_in(&[
+            browser("chrome", "90"),
+            browser("firefox", "90"),
+            browser("safari", "14.1")
+        ]),
+        "Works in Chrome 90+, Firefox 90+ and Safari 14.1+"
+    );
+    assert_eq!(works_in(&[browser("safari", "15")]), "Works in Safari 15+");
+    assert_eq!(works_in(&[]), "");
+}

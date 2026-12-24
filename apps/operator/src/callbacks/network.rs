@@ -29,4 +29,9 @@ pub(super) fn connect(ui: &AppWindow) {
         with_controller(|c| c.rename_remote_device(i64::from(id), &name))
     });
     settings.on_remove_device(|id| with_controller(|c| c.remove_remote_device(i64::from(id))));
+    settings.on_stop_pairing(|connection| {
+        if let Ok(connection) = u64::try_from(connection) {
+            with_controller(|c| c.stop_remote_pairing(connection));
+        }
+    });
 }

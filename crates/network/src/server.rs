@@ -8,6 +8,7 @@ use axum::extract::State;
 use axum::extract::ws::WebSocketUpgrade;
 use axum::response::Response;
 use axum::routing::get;
+use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::PathBuf;
@@ -88,6 +89,7 @@ impl Server {
         let state = RemoteState {
             settings: remote,
             devices: devices.into_iter().collect(),
+            stopped_pairings: HashSet::new(),
         };
         let shared = Arc::new(Shared {
             remote: watch::Sender::new(state),
@@ -147,6 +149,14 @@ impl Server {
     pub fn forget_device(&self, key: &str) {
         self.shared.remote.send_modify(|state| {
             state.devices.remove(key);
+        });
+    }
+
+    /// Stops the pairing on `connection` (from [`Event::Pairing`]): the
+    /// device is told, and its connection closes.
+    pub fn stop_pairing(&self, connection: u64) {
+        self.shared.remote.send_modify(|state| {
+            state.stopped_pairings.insert(connection);
         });
     }
 

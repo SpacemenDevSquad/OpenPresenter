@@ -15,7 +15,7 @@
 
 - Each release carries `openpresenter-remote-web.zip`, the contents of the remote's build with `index.html` and `version.json` at the top. The list of releases is read, rather than the fixed "latest" address, so **Include pre-releases** can offer those too. Drafts never count.
 - The zip is unpacked beside `web-files` and swapped in only once it is all there, so a cut-short download leaves the old remote working. Names leaving the folder are refused, and so is anything unpacking past 64 MB.
-- `version.json` says which version is installed; a newer one (semantic versioning, as for app updates) replaces it. Open remotes notice the new `version.json` within seconds and reload.
+- `version.json` says which version is installed; a newer one (semantic versioning, as for app updates) replaces it. It also says the oldest browsers the build works in (`"browsers": {"chrome": "90", …}`), which Networking lists under Web Remote, so a build that needs newer browsers says so without a change here. Only short lowercase names and versions of digits and dots are shown. Open remotes notice the new `version.json` within seconds and reload.
 - Downloading and unpacking fill the top bar's downloads bar, shared with Bible translations (0022): downloading most of it, unpacking the rest, so it never goes back.
 - Host Web Remote and Check for updates on launch can't be turned on until the remote is downloaded, and deleting it turns hosting off.
 - The download is HTTPS from GitHub, which keeps it intact on the way; it isn't signed like app updates (0018), so it is trusted as far as the repository is.
@@ -37,19 +37,20 @@ From then on every message is sealed binary JSON. The keys are new for each conn
 **Devices pair once as a Controller, then sign in with a secret.** Inside the channel:
 
 - OpenPresenter first sends `options`: whether Controllers are allowed, new devices may pair, and a password is needed. It sends them again when they change, until the device signs in. The web remote shows Controller only when allowed, but the server enforces every rule itself.
-- `pairing` with the device's name: OpenPresenter lists it with the code under Remote Controller until it pairs or leaves.
+- `pairing` with the device's name: OpenPresenter lists it with the code under Remote Controller until it pairs or leaves. The device sends it again as the name is typed, and the list follows. OpenPresenter can stop a pairing (`refused` with `pairing_stopped`).
 - `pair` with the name and the password (when required): the answer is `paired` with a secret, 32 random bytes as hex. A wrong password waits a second, and the fifth closes the connection. A required password that was never set lets nobody pair.
 - `sign_in` with that secret: `signed_in` with the name OpenPresenter knows it by, while Controllers are allowed and the device is still paired, whether or not new devices are. A rename in OpenPresenter is sent as `named`.
 - Then `next`, `previous`, `black` and `clear`, which the operator does as its own keys do, and `forget`, which unpairs the device.
 - Turning Controllers off or removing a device sends `refused` with a reason and closes the connection.
-- Device names are what the device guesses about itself ("iPhone · Safari"), editable before pairing, 20 characters at most. Devices are known by their secret, not their address: phones change MAC addresses for privacy, and the server only sees IP addresses.
+- Device names are what the device guesses about itself ("iPhone · Safari"), editable before pairing, 20 characters at most (counted as people see them, an emoji as one). Both ends clean them alike: no control characters, none that show nothing or turn text backward (which could disguise a name), single spaces. Names are only ever shown as text, never read as markup. Devices are known by their secret, not their address: phones change MAC addresses for privacy, and the server only sees IP addresses.
 
 **The operator keeps the devices** in the library's `remote_devices` table (0004): name, secret (`key`), when it paired and when it was last seen. The server keeps the secrets and names in memory, and tells the operator what happens through events.
 
 **Settings → Connections** is one page to scroll through: Displays, Networking and Remote Controller, with a sidebar link to each.
 
 - **Networking** has the switch and the port: 8543 until another from 1024 to 65535 is typed. The port can't change while listening. The switch is remembered: left on, the next launch starts the server again, on a thread of its own after the window is up. A port in use turns the switch off and says so.
-- **Remote Controller** has "Allow Controller", "Allow new devices", "Require password for new devices" (on until turned off; grayed out while new devices aren't allowed) and the password, shown as typed only while required. Devices pairing now are listed with their codes, and the paired ones are renamed in place or removed. Connected ones say so.
+- **Remote Controller** has "Allow Controller", "Allow new devices", "Require password for new devices" (grayed out while new devices aren't allowed) and the password, shown as typed only while required. The devices box lists devices pairing now first, with a green "PAIRING: XXX-XXX" and a trash icon that stops the pairing, then the paired ones, "Connected" (in the theme's accent color, blue by default) or "Disconnected" (red), with a pencil to rename in place and a trash icon to remove. A rename reaches the device at once.
+- Everything on this page starts off, except Check for updates on launch.
 
 ## Why not
 

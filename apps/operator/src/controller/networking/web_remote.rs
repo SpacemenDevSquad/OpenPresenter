@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 /// "true" while browsers are given the Web Remote's pages.
 pub(crate) const HOST_SETTING: &str = "network.host_web_remote";
-/// "true" to look for a newer Web Remote a minute after launch.
+/// Look for a newer Web Remote a minute after launch: on unless "false".
 const CHECK_ON_LAUNCH_SETTING: &str = "web_remote.check_on_launch";
 /// "true" when pre-releases of the Web Remote count too.
 const PRE_RELEASES_SETTING: &str = "web_remote.pre_releases";
@@ -173,7 +173,7 @@ impl Controller {
         let Some(installed) = self.web_remote_version() else {
             return;
         };
-        if !self.setting_on(CHECK_ON_LAUNCH_SETTING) {
+        if !self.setting_on_by_default(CHECK_ON_LAUNCH_SETTING) {
             return;
         }
         let pre_releases = self.setting_on(PRE_RELEASES_SETTING);
@@ -222,11 +222,18 @@ impl Controller {
             .unwrap_or_default();
         let size = folder.as_deref().map(folder_size).unwrap_or(0);
         settings.set_web_size(format_size(size).into());
+        let browsers = folder
+            .as_deref()
+            .map(web_remote::installed_browsers)
+            .unwrap_or_default();
+        settings.set_web_browsers(works_in(&browsers).into());
         let installed = !version.is_empty();
         settings.set_host_web(installed && self.setting_on(HOST_SETTING));
         settings.set_web_version(version.into());
         settings.set_web_busy(self.network.fetching_web_remote);
-        settings.set_check_web_on_launch(installed && self.setting_on(CHECK_ON_LAUNCH_SETTING));
+        settings.set_check_web_on_launch(
+            installed && self.setting_on_by_default(CHECK_ON_LAUNCH_SETTING),
+        );
         settings.set_web_pre_releases(self.setting_on(PRE_RELEASES_SETTING));
     }
 
@@ -236,6 +243,30 @@ impl Controller {
             settings.set_web_status(status.into());
             settings.set_web_busy(self.network.fetching_web_remote);
         }
+    }
+}
+
+/// "Works in Chrome 90+, Firefox 90+ and Safari 14.1+": the oldest
+/// browsers the downloaded Web Remote says it works in. "" when it says
+/// nothing.
+pub(crate) fn works_in(browsers: &[(String, String)]) -> String {
+    let named: Vec<String> = browsers
+        .iter()
+        .map(|(browser, version)| {
+            let name = match browser.as_str() {
+                "chrome" => "Chrome".to_owned(),
+                "firefox" => "Firefox".to_owned(),
+                "safari" => "Safari".to_owned(),
+                "edge" => "Edge".to_owned(),
+                other => other.to_owned(),
+            };
+            format!("{name} {version}+")
+        })
+        .collect();
+    match named.as_slice() {
+        [] => String::new(),
+        [only] => format!("Works in {only}"),
+        [first @ .., last] => format!("Works in {} and {last}", first.join(", ")),
     }
 }
 

@@ -33,6 +33,7 @@ pub(crate) async fn serve(mut socket: WebSocket, shared: Arc<Shared>) {
         shared,
         code,
         pairing: false,
+        pairing_name: String::new(),
         wrong_passwords: 0,
         secret: None,
         name: String::new(),
@@ -56,6 +57,8 @@ struct Session {
     code: String,
     /// OpenPresenter is showing this device's pairing code.
     pairing: bool,
+    /// The name OpenPresenter shows beside the code.
+    pairing_name: String,
     wrong_passwords: u32,
     /// The device's secret, once signed in.
     secret: Option<String>,
@@ -136,9 +139,14 @@ impl Session {
     async fn start_pairing(&mut self, allowed: Result<(), Refusal>, name: &str) -> Next {
         match allowed {
             Ok(()) => {
-                self.pairing = true;
-                let (connection, code) = (self.connection, self.code.clone());
+                // Sent again as the name is typed: only a change is shown.
                 let name = clean_name(name);
+                if self.pairing && name == self.pairing_name {
+                    return Next::Continue;
+                }
+                self.pairing = true;
+                self.pairing_name = name.clone();
+                let (connection, code) = (self.connection, self.code.clone());
                 self.event(Event::Pairing {
                     connection,
                     name,
@@ -223,10 +231,13 @@ impl Session {
                 _ => Next::Continue,
             }
         } else {
-            if self.pairing
-                && let Err(reason) = may_start_pairing(state)
-            {
-                return self.refuse(reason).await;
+            if self.pairing {
+                if state.stopped_pairings.contains(&self.connection) {
+                    return self.refuse(Refusal::PairingStopped).await;
+                }
+                if let Err(reason) = may_start_pairing(state) {
+                    return self.refuse(reason).await;
+                }
             }
             let options = options(state);
             if self.options.as_ref() == Some(&options) {
@@ -267,6 +278,10 @@ impl Session {
     /// The connection closed.
     fn leave(&mut self) {
         self.end_pairing();
+        let connection = self.connection;
+        self.shared
+            .remote
+            .send_if_modified(|state| state.stopped_pairings.remove(&connection));
         if let Some(key) = self.secret.take() {
             self.event(Event::Disconnected { key });
         }
