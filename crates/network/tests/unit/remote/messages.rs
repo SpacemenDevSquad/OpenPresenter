@@ -25,25 +25,43 @@ fn remotes_sign_in_pair_and_ask_for_actions_in_json() {
             name: "Lectern".into()
         }
     );
-    let actions: Vec<Option<RemoteAction>> = ["next", "previous", "black", "clear", "rename"]
-        .iter()
-        .map(|kind| {
-            serde_json::from_str::<Request>(&format!(r#"{{"type":"{kind}"}}"#))
-                .expect("reads")
-                .action()
-        })
-        .collect();
+    let actions: Vec<Option<RemoteAction>> = [
+        r#"{"type":"next"}"#,
+        r#"{"type":"previous"}"#,
+        r#"{"type":"run_macro","id":4}"#,
+        r#"{"type":"prop","id":5,"on":false}"#,
+        r#"{"type":"timer","id":6,"running":true}"#,
+        r#"{"type":"reset_timer","id":6}"#,
+        r#"{"type":"rename"}"#,
+    ]
+    .iter()
+    .map(|json| {
+        serde_json::from_str::<Request>(json)
+            .expect("reads")
+            .action()
+    })
+    .collect();
     assert_eq!(
         actions,
         [
             Some(RemoteAction::Next),
             Some(RemoteAction::Previous),
-            Some(RemoteAction::Black),
-            Some(RemoteAction::Clear),
+            Some(RemoteAction::RunMacro { id: 4 }),
+            Some(RemoteAction::SetProp { id: 5, on: false }),
+            Some(RemoteAction::SetTimer {
+                id: 6,
+                running: true
+            }),
+            Some(RemoteAction::ResetTimer { id: 6 }),
             None
         ]
     );
-    assert!(serde_json::from_str::<Request>(r#"{"type":"jump"}"#).is_err());
+    // Black and clear are no longer asked for here.
+    for gone in ["black", "clear", "jump"] {
+        assert!(serde_json::from_str::<Request>(&format!(r#"{{"type":"{gone}"}}"#)).is_err());
+    }
+    // An action without what it acts on isn't one.
+    assert!(serde_json::from_str::<Request>(r#"{"type":"run_macro"}"#).is_err());
 }
 
 #[test]

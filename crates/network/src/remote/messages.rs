@@ -2,6 +2,7 @@
 //! (sealed, `secure`). Each has a `type`: `{"type":"sign_in","secret":"…"}`.
 
 use super::RemoteAction;
+use super::controls::{MacroButton, PropButton};
 use serde::{Deserialize, Serialize};
 
 /// What a remote sends.
@@ -37,8 +38,23 @@ pub(crate) enum Request {
     },
     Next,
     Previous,
-    Black,
-    Clear,
+    /// Runs a pinned macro.
+    RunMacro {
+        id: i64,
+    },
+    /// Puts a prop on every display, or takes it off.
+    Prop {
+        id: i64,
+        on: bool,
+    },
+    /// Starts or stops a timer.
+    Timer {
+        id: i64,
+        running: bool,
+    },
+    ResetTimer {
+        id: i64,
+    },
 }
 
 impl Request {
@@ -47,8 +63,13 @@ impl Request {
         match self {
             Request::Next => Some(RemoteAction::Next),
             Request::Previous => Some(RemoteAction::Previous),
-            Request::Black => Some(RemoteAction::Black),
-            Request::Clear => Some(RemoteAction::Clear),
+            Request::RunMacro { id } => Some(RemoteAction::RunMacro { id: *id }),
+            Request::Prop { id, on } => Some(RemoteAction::SetProp { id: *id, on: *on }),
+            Request::Timer { id, running } => Some(RemoteAction::SetTimer {
+                id: *id,
+                running: *running,
+            }),
+            Request::ResetTimer { id } => Some(RemoteAction::ResetTimer { id: *id }),
             _ => None,
         }
     }
@@ -70,11 +91,36 @@ pub(crate) enum Reply {
     },
     /// Paired: sign in with `secret` from now on.
     Paired { secret: String },
-    /// Signed in.
+    /// Signed in. What it controls follows.
     SignedIn,
+    /// Which slide buttons do anything.
+    Slides { previous: bool, next: bool },
+    /// The pinned macros.
+    Macros { macros: Vec<MacroButton> },
+    /// The props. Their pictures come one by one, once each.
+    Props { props: Vec<PropButton> },
+    /// A prop's picture: a JPEG in base64.
+    Picture { prop: i64, jpeg: String },
+    /// The timers.
+    Timers { timers: Vec<TimerReply> },
     /// Not let in, or signed out. Only a wrong password leaves the
     /// connection open, to try again; anything else closes it.
     Refused { reason: Refusal },
+}
+
+/// A timer as a Controller is told it.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub(crate) struct TimerReply {
+    pub(crate) id: i64,
+    pub(crate) name: String,
+    /// Counting down now, from `left` when it arrives.
+    pub(crate) running: bool,
+    /// Milliseconds left (negative: overtime); none while it shows `until`.
+    pub(crate) left: Option<i64>,
+    /// The time of day it counts to ("10:30 AM"), before it starts.
+    pub(crate) until: Option<String>,
+    /// It goes on counting below zero instead of stopping there.
+    pub(crate) keeps_counting: bool,
 }
 
 /// Why a remote wasn't let in or was signed out.

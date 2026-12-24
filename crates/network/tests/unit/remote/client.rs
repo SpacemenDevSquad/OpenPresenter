@@ -122,6 +122,16 @@ impl Remote {
         (remote, options)
     }
 
+    /// Hears what a Controller is sent after signing in: the slide
+    /// buttons, macros, props and timers.
+    pub(crate) fn hear_controls(&mut self) -> [serde_json::Value; 4] {
+        ["slides", "macros", "props", "timers"].map(|kind| {
+            let message = self.hear();
+            assert_eq!(message["type"], kind);
+            message
+        })
+    }
+
     pub(crate) fn closes(&mut self) -> bool {
         closes(&mut self.socket)
     }

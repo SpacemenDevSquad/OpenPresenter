@@ -1,6 +1,8 @@
 //! Starting and stopping the server, and telling it about changes.
 
 use crate::remote::connection;
+use crate::remote::controls::{ControlState, Controls, Picture};
+use crate::remote::pictures::jpeg_base64;
 use crate::remote::{RemoteSettings, RemoteState};
 use crate::{Event, Identity, NetworkError, pages};
 use axum::Router;
@@ -31,6 +33,10 @@ const STOP_TIME: Duration = Duration::from_secs(1);
 pub(crate) struct Shared {
     /// The remote settings and paired devices. Connections watch it.
     pub(crate) remote: watch::Sender<RemoteState>,
+    /// What signed-in Controllers see. Connections watch it.
+    pub(crate) controls: watch::Sender<ControlState>,
+    /// The next prop picture's number.
+    next_picture: AtomicU64,
     /// OpenPresenter's signing key, for every connection's handshake.
     pub(crate) identity: Identity,
     /// The next connection's number, for telling pairings apart.
@@ -93,6 +99,8 @@ impl Server {
         };
         let shared = Arc::new(Shared {
             remote: watch::Sender::new(state),
+            controls: watch::Sender::new(ControlState::default()),
+            next_picture: AtomicU64::new(0),
             identity,
             next_connection: AtomicU64::new(0),
             events: Box::new(events),
@@ -143,6 +151,48 @@ impl Server {
     /// are connected stay connected.
     pub fn set_hosting(&self, on: bool) {
         self.shared.hosting.store(on, Ordering::Relaxed);
+    }
+
+    /// Changes what signed-in Controllers see. Each is sent only the parts
+    /// that changed; nothing is sent if nothing did. Pictures of props no
+    /// longer listed are dropped.
+    pub fn set_controls(&self, controls: Controls) {
+        self.shared.controls.send_if_modified(|state| {
+            if state.controls == controls {
+                return false;
+            }
+            state
+                .pictures
+                .retain(|prop, _| controls.props.iter().any(|listed| listed.id == *prop));
+            state.controls = controls;
+            true
+        });
+    }
+
+    /// Gives prop `prop` the picture `width` × `height`, with premultiplied
+    /// `rgba` pixels. It is made into a small JPEG on the server's threads,
+    /// and each Controller is sent it once.
+    pub fn set_prop_picture(&self, prop: i64, width: u32, height: u32, rgba: Vec<u8>) {
+        let Some(runtime) = &self.runtime else {
+            return;
+        };
+        let shared = Arc::clone(&self.shared);
+        runtime.spawn_blocking(move || {
+            let Some(jpeg) = jpeg_base64(width, height, &rgba) else {
+                tracing::warn!(prop, "couldn't make a prop's picture for remotes");
+                return;
+            };
+            let number = shared.next_picture.fetch_add(1, Ordering::Relaxed);
+            shared.controls.send_modify(|state| {
+                state.pictures.insert(
+                    prop,
+                    Picture {
+                        number,
+                        jpeg: jpeg.into(),
+                    },
+                );
+            });
+        });
     }
 
     /// Stops letting the device with `key` sign in, and signs it out.

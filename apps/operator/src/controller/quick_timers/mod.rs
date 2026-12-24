@@ -192,6 +192,7 @@ impl Controller {
             self.quick_timers.sent = Some(texts);
         }
         self.show_class_timers(now);
+        self.send_controls();
         for timer in ended {
             tracing::info!(timer, "a timer ended");
             self.start_when_timer_ends(timer);

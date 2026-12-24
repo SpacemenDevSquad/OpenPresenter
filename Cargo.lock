@@ -3967,6 +3967,7 @@ dependencies = [
  "axum",
  "flate2",
  "getrandom 0.4.3",
+ "image",
  "ring",
  "serde",
  "serde_json",

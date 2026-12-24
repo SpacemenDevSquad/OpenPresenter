@@ -4,9 +4,13 @@
 mod client;
 
 use super::*;
-use crate::{Identity, RemoteAction, RemoteSettings, Server};
+use crate::{
+    Controls, Identity, MacroButton, PropButton, RemoteAction, RemoteSettings, Server,
+    SlideButtons, TimerRow, TimerTime,
+};
 use client::{Remote, closes, open_socket};
 use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, SystemTime};
 use tungstenite::Message;
 
 fn settings(allow_new_devices: bool, password: &str) -> RemoteSettings {
@@ -166,6 +170,7 @@ fn controllers_turned_off_are_signed_out_and_devices_see_it() {
         tablet.say(r#"{"type":"sign_in","secret":"tablet"}"#)["type"],
         "signed_in"
     );
+    tablet.hear_controls();
     let (mut watching, _) = Remote::with_options(server.port());
     server.set_remote(RemoteSettings::default());
     assert_eq!(tablet.hear()["reason"], "controller_off");
@@ -185,6 +190,7 @@ fn devices_name_themselves_and_removed_ones_are_signed_out() {
     );
     let (mut tablet, _) = Remote::with_options(server.port());
     tablet.say(r#"{"type":"sign_in","secret":"tablet","name":"Lectern"}"#);
+    tablet.hear_controls();
     assert_eq!(
         next_event(&events),
         Event::Connected {
@@ -296,5 +302,81 @@ fn a_name_changed_while_pairing_is_shown_and_a_stopped_pairing_ends() {
     assert_eq!(
         tablet.say(r#"{"type":"pair","name":"Tablet"}"#)["type"],
         "paired"
+    );
+}
+
+#[test]
+fn controllers_get_the_controls_once_then_only_what_changes() {
+    let (server, events) = start("controls", settings(false, ""), &[("tablet", "Tablet")]);
+    let mut controls = Controls {
+        slides: SlideButtons {
+            previous: false,
+            next: true,
+        },
+        macros: vec![MacroButton {
+            id: 1,
+            name: "Welcome".into(),
+            symbol: "star".into(),
+            running: false,
+        }],
+        props: vec![PropButton {
+            id: 7,
+            name: "Logo".into(),
+            on: false,
+        }],
+        timers: Vec::new(),
+    };
+    server.set_controls(controls.clone());
+    let (mut tablet, _) = Remote::with_options(server.port());
+    tablet.say(r#"{"type":"sign_in","secret":"tablet"}"#);
+    let [slides, macros, props, timers] = tablet.hear_controls();
+    assert_eq!(
+        (slides["previous"].clone(), slides["next"].clone()),
+        (false.into(), true.into())
+    );
+    assert_eq!(macros["macros"][0]["name"], "Welcome");
+    assert_eq!(props["props"][0]["id"], 7);
+    assert_eq!(timers["timers"], serde_json::json!([]));
+
+    server.set_prop_picture(7, 2, 1, vec![255, 0, 0, 255, 0, 0, 0, 0]);
+    let picture = tablet.hear();
+    assert_eq!(
+        (picture["type"].clone(), picture["prop"].clone()),
+        ("picture".into(), 7.into())
+    );
+    assert!(
+        picture["jpeg"]
+            .as_str()
+            .is_some_and(|jpeg| jpeg.starts_with("/9j/"))
+    );
+
+    // The same again sends nothing: the next message is the timer.
+    server.set_controls(controls.clone());
+    controls.timers.push(TimerRow {
+        id: 3,
+        name: "Countdown".into(),
+        time: TimerTime::Running(SystemTime::now() + Duration::from_secs(60)),
+        keeps_counting: false,
+    });
+    server.set_controls(controls);
+    let timers = tablet.hear();
+    assert_eq!(timers["type"], "timers");
+    assert_eq!(timers["timers"][0]["running"], true);
+    let left = timers["timers"][0]["left"].as_i64().expect("time left");
+    assert!((50_000..=60_000).contains(&left), "{left}");
+
+    assert_eq!(
+        next_event(&events),
+        Event::Connected {
+            key: "tablet".into()
+        }
+    );
+    tablet.send(r#"{"type":"prop","id":7,"on":true}"#);
+    assert_eq!(
+        next_event(&events),
+        Event::Action {
+            key: "tablet".into(),
+            action: RemoteAction::SetProp { id: 7, on: true }
+        }
     );
 }

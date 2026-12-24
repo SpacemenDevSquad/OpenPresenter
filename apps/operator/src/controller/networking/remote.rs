@@ -5,8 +5,7 @@
 
 use crate::controller::Controller;
 use crate::ui;
-use network::{Event, Identity, RemoteAction, RemoteSettings};
-use protocol::Command;
+use network::{Event, Identity, RemoteSettings};
 use slint::{ComponentHandle, VecModel};
 use std::rc::Rc;
 
@@ -176,6 +175,7 @@ impl Controller {
             }
             Event::Connected { key } => {
                 *self.network.connected.entry(key.clone()).or_default() += 1;
+                self.controller_signed_in();
                 if let Some(database) = self.database()
                     && let Ok(Some(id)) = database.remote_device_with_key(&key)
                 {
@@ -193,16 +193,6 @@ impl Controller {
             Event::Action { action, .. } => self.perform_remote_action(action),
         }
         self.show_remote_devices();
-    }
-
-    /// Does what a remote asked, as the keys and macros do.
-    fn perform_remote_action(&mut self, action: RemoteAction) {
-        match action {
-            RemoteAction::Next => self.next(),
-            RemoteAction::Previous => self.previous(),
-            RemoteAction::Black => self.link.send(Command::SetBlack { on: true }),
-            RemoteAction::Clear => self.link.send(Command::SetBlack { on: false }),
-        }
     }
 
     /// Shows the Remote Controller section.

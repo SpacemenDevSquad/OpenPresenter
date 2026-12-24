@@ -2,6 +2,7 @@
 //! its requests, until it leaves or may no longer stay.
 
 use super::RemoteState;
+use super::controls::{ControlState, Sent};
 use super::messages::{Refusal, Reply, Request};
 use super::pairing::{clean_name, may_pair, may_start_pairing, may_stay, new_secret, options};
 use super::secure::{Channel, Secured, handshake};
@@ -10,7 +11,7 @@ use crate::server::Shared;
 use axum::extract::ws::{Message, WebSocket};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use tokio::sync::watch;
 use tokio::time::sleep;
 
@@ -26,7 +27,10 @@ pub(crate) async fn serve(mut socket: WebSocket, shared: Arc<Shared>) {
         return;
     };
     let changes = shared.remote.subscribe();
+    let controls = shared.controls.subscribe();
     let mut session = Session {
+        controls,
+        sent: None,
         connection: shared.next_connection.fetch_add(1, Ordering::Relaxed),
         socket,
         channel,
@@ -49,6 +53,10 @@ enum Next {
 }
 
 struct Session {
+    /// What Controllers see.
+    controls: watch::Receiver<ControlState>,
+    /// What this one was sent of it, once signed in.
+    sent: Option<Sent>,
     connection: u64,
     socket: WebSocket,
     channel: Channel,
@@ -86,6 +94,10 @@ impl Session {
                         let state = changes.borrow_and_update().clone();
                         self.changed(&state).await
                     }
+                    Err(_) => Next::Close,
+                },
+                changed = self.controls.changed() => match changed {
+                    Ok(()) => self.send_controls().await,
                     Err(_) => Next::Close,
                 },
             };
@@ -160,7 +172,8 @@ impl Session {
                 if !name.trim().is_empty() {
                     self.rename(secret, name);
                 }
-                self.send(&Reply::SignedIn).await
+                self.send(&Reply::SignedIn).await;
+                self.start_controls().await
             }
             Err(reason) => self.refuse(reason).await,
         }
@@ -215,7 +228,8 @@ impl Session {
                     key: secret.clone(),
                 });
                 self.signed_in(secret.clone());
-                self.send(&Reply::Paired { secret }).await
+                self.send(&Reply::Paired { secret }).await;
+                self.start_controls().await
             }
         }
     }
@@ -251,6 +265,27 @@ impl Session {
             self.options = Some(options);
             next
         }
+    }
+
+    /// Signed in: everything a Controller sees, from the start.
+    async fn start_controls(&mut self) -> Next {
+        self.sent = Some(Sent::default());
+        self.send_controls().await
+    }
+
+    /// Sends a signed-in Controller what changed in what it sees.
+    async fn send_controls(&mut self) -> Next {
+        let state = self.controls.borrow_and_update().clone();
+        let replies = match &mut self.sent {
+            Some(sent) => sent.replies(&state, SystemTime::now()),
+            None => return Next::Continue,
+        };
+        for reply in &replies {
+            if let Next::Close = self.send(reply).await {
+                return Next::Close;
+            }
+        }
+        Next::Continue
     }
 
     /// Sends `reason` and closes.

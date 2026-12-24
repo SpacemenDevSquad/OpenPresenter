@@ -69,7 +69,7 @@ impl Controller {
 
     /// Runs macro `id` for a button (pinned, or Run), unless a run started
     /// by a button is still going.
-    fn run_from_button(&mut self, id: MacroId) {
+    pub(crate) fn run_from_button(&mut self, id: MacroId) {
         if self
             .macros
             .running

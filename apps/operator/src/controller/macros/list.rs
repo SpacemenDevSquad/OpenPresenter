@@ -359,5 +359,6 @@ impl Controller {
         macros.set_selected(selected);
         macros.set_has_macro(self.macros.selected.is_some());
         self.show_hotkeys();
+        self.send_controls();
     }
 }

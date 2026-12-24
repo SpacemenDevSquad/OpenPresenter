@@ -337,9 +337,13 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | A paired device reopened starts at home; tapping Controller signs in without pairing, also with Allow new devices off |
 | The logo goes home, and OpenPresenter shows the device Disconnected; Controller connects it again |
 | Home's Controller card rises into view each time home shows; every screen change fades (350 ms) |
-| On a phone's width the navbar shows only the logo, the name and the green or red dot | | | |
+| On a phone's width the navbar shows the logo and OpenPresenter, the name and only the green or red dot | | | |
 | Removing a device in OpenPresenter sends it home, and it has to pair again | | | |
 | Restarting OpenPresenter with a device open: it reconnects and signs in again on its own | | | |
+| Controller: with no playlist, Previous and Next are grayed out; with nothing live, Previous is grayed out and Next shows the first slide; at the last slide Next grays out, at the first Previous does; slides turned off are skipped | | | |
+| Controller → Macros: the pinned macros with their symbols; tapping runs one, lit (and not tappable) until it is done; pinning or unpinning one in OpenPresenter changes the list | | | |
+| Controller → Props: each prop's picture and name; tapping puts it on every display (lit), again takes it off; one put on in OpenPresenter or by a macro lights up; a prop added or edited in Overlays shows within a second | | | |
+| Controller → Timers: start, stop and reset match OpenPresenter's list; a running one counts down on the device within a second of OpenPresenter; one that keeps counting goes red below zero; a time-of-day timer shows its time until started | | | |
 
 ## Reference hardware
 

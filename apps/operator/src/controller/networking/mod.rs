@@ -3,6 +3,7 @@
 //! the serving and the web remote's downloads; this decides when it runs,
 //! does what remotes ask, and fetches the web remote when asked.
 
+pub(crate) mod controls;
 pub(crate) mod listening;
 pub(crate) mod remote;
 pub(crate) mod web_remote;
@@ -28,4 +29,9 @@ pub(crate) struct NetworkState {
     fetching_web_remote: bool,
     /// How far downloading and unpacking it is (0 to 1), while it is.
     web_remote_progress: Option<f32>,
+    /// A Controller signed in to this server, so what they see is kept up
+    /// to date.
+    controls_ready: bool,
+    /// Waits for edits to a prop to settle before remotes see it.
+    props_settling: slint::Timer,
 }

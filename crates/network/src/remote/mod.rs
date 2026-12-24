@@ -1,11 +1,13 @@
 //! Remotes: devices that make an encrypted channel, pair once as a
 //! Controller (with a password, if one is required), sign in with the
-//! secret they were given, and then ask for the next or previous slide,
-//! black or clear.
+//! secret they were given, and then move through slides, run pinned
+//! macros, put props on and off, and start, stop and reset timers.
 
 pub(crate) mod connection;
+pub(crate) mod controls;
 mod messages;
 pub(crate) mod pairing;
+pub(crate) mod pictures;
 pub(crate) mod secure;
 
 use std::collections::{HashMap, HashSet};
@@ -26,17 +28,38 @@ pub struct RemoteSettings {
     pub password: String,
 }
 
-/// What a remote asks for.
+/// What a remote asks for. Each says what it wants, not what to toggle,
+/// so it is safe to send twice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RemoteAction {
-    /// The next slide.
+    /// The next slide (the first, if none is live).
     Next,
     /// The previous slide.
     Previous,
-    /// Black out the screens.
-    Black,
-    /// Bring the screens back from black.
-    Clear,
+    /// Run the pinned macro `id`.
+    RunMacro {
+        /// The library's id for it.
+        id: i64,
+    },
+    /// Put prop `id` on every display, or take it off.
+    SetProp {
+        /// The library's id for it.
+        id: i64,
+        /// On screen.
+        on: bool,
+    },
+    /// Start or stop timer `id`.
+    SetTimer {
+        /// The library's id for it.
+        id: i64,
+        /// Counting.
+        running: bool,
+    },
+    /// Reset timer `id`.
+    ResetTimer {
+        /// The library's id for it.
+        id: i64,
+    },
 }
 
 /// The settings and the paired devices' names, by their secrets. Shared by
