@@ -222,10 +222,11 @@ impl Controller {
             .unwrap_or_default();
         let size = folder.as_deref().map(folder_size).unwrap_or(0);
         settings.set_web_size(format_size(size).into());
-        settings.set_host_web(!version.is_empty() && self.setting_on(HOST_SETTING));
+        let installed = !version.is_empty();
+        settings.set_host_web(installed && self.setting_on(HOST_SETTING));
         settings.set_web_version(version.into());
         settings.set_web_busy(self.network.fetching_web_remote);
-        settings.set_check_web_on_launch(self.setting_on(CHECK_ON_LAUNCH_SETTING));
+        settings.set_check_web_on_launch(installed && self.setting_on(CHECK_ON_LAUNCH_SETTING));
         settings.set_web_pre_releases(self.setting_on(PRE_RELEASES_SETTING));
     }
 

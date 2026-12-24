@@ -102,6 +102,7 @@ fn the_web_files_are_served_once_installed() {
     let (server, _events, folder) = start("pages", settings(true), &[]);
     let missing = get(&server, "/");
     assert!(missing.starts_with("HTTP/1.1 404"), "{missing}");
+    assert!(!missing.contains("<"), "no page of its own: {missing}");
     std::fs::write(folder.join("index.html"), "<p>the remote</p>").expect("writes");
     let served = get(&server, "/");
     assert!(served.starts_with("HTTP/1.1 200"), "{served}");

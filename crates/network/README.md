@@ -6,7 +6,7 @@ OpenPresenter's server on the local network (ADR-0023). It serves the web remote
 |---|---|
 | [`src/lib.rs`](src/lib.rs) | The start of the crate: what the server does, and what other crates can use. |
 | [`src/server.rs`](src/server.rs) | Starts and stops the server, and passes on changes to hosting, the remote's settings and devices. |
-| [`src/pages.rs`](src/pages.rs) | Serves the web-files folder while hosting the web remote, or a page saying it isn't installed or isn't hosted. |
+| [`src/pages.rs`](src/pages.rs) | Serves the web-files folder while hosting the web remote; refuses every request, with no page, otherwise. |
 | [`src/event.rs`](src/event.rs) | What the server tells the operator: devices pairing, connecting, leaving and asking for something. |
 | [`src/address.rs`](src/address.rs) | This computer's address on the local network. |
 | [`src/error.rs`](src/error.rs) | Why the server couldn't start. |

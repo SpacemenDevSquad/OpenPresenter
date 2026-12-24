@@ -145,13 +145,23 @@ fn the_web_remote_is_hosted_only_once_downloaded_and_can_be_fetched_and_deleted(
             .match_accessible_role(AccessibleRole::Button)
             .find_all()
     };
+    let check_on_launch = || {
+        control(
+            &ui,
+            "WebRemoteOptions",
+            AccessibleRole::Checkbox,
+            "Check for updates on launch",
+        )
+    };
     assert_eq!(host().accessible_enabled(), Some(false));
+    assert_eq!(check_on_launch().accessible_enabled(), Some(false));
     assert_eq!(buttons().len(), 1, "only a way to download it");
     buttons()[0].invoke_accessible_default_action();
 
     settings.set_web_version("0.1.0".into());
     wait(20);
     assert_eq!(host().accessible_enabled(), Some(true));
+    assert_eq!(check_on_launch().accessible_enabled(), Some(true));
     host().invoke_accessible_default_action();
     let [fetch, delete] = buttons().try_into().ok().expect("check and delete");
     fetch.invoke_accessible_default_action();

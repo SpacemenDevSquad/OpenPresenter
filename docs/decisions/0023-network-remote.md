@@ -4,7 +4,7 @@
 
 ## Decision
 
-**OpenPresenter serves its own remote.** A small server in `crates/network` (tokio, axum, tower-http) hands browsers on the local network the files in the library's `web-files` folder, beside `media`, and talks to remotes over a WebSocket at `/socket/remote`. Browsers get the pages only while **Host Web Remote** is on; the WebSocket works either way, for remotes that aren't web pages.
+**OpenPresenter serves its own remote.** A small server in `crates/network` (tokio, axum, tower-http) hands browsers on the local network the files in the library's `web-files` folder, beside `media`, and talks to remotes over a WebSocket at `/socket/remote`. Browsers get the pages only while **Host Web Remote** is on and the remote is downloaded; otherwise every request gets an empty 404, since the server has no pages of its own. The WebSocket works either way, for remotes that aren't web pages.
 
 - **Plain HTTP, served by OpenPresenter.** Safari, iOS and Firefox won't let a page served over HTTPS from the internet open an `http://` or `ws://` connection to a computer on the local network, so a remote hosted elsewhere couldn't reach OpenPresenter. Anyone can still host the same files themselves for people to download.
 - **Off unless turned on.** Nothing listens, and no threads run, until networking is turned on. The server runs in the operator on two threads of its own; the output engine never depends on it, and it changes nothing that the operator doesn't also do from a key press.
@@ -17,7 +17,7 @@
 - The zip is unpacked beside `web-files` and swapped in only once it is all there, so a cut-short download leaves the old remote working. Names leaving the folder are refused, and so is anything unpacking past 64 MB.
 - `version.json` says which version is installed; a newer one (semantic versioning, as for app updates) replaces it. Open remotes notice the new `version.json` within seconds and reload.
 - Downloading and unpacking fill the top bar's downloads bar, shared with Bible translations (0022): downloading most of it, unpacking the rest, so it never goes back.
-- Host Web Remote can't be turned on until the remote is downloaded, and deleting it turns hosting off.
+- Host Web Remote and Check for updates on launch can't be turned on until the remote is downloaded, and deleting it turns hosting off.
 - The download is HTTPS from GitHub, which keeps it intact on the way; it isn't signed like app updates (0018), so it is trusted as far as the repository is.
 
 **Devices pair once, then sign in with a key.** The first message on a remote's WebSocket is JSON with a `type`:

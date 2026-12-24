@@ -25,6 +25,7 @@ export component WebRemoteOptions inherits VerticalLayout {
     }
     CheckBox {
         text: "Check for updates on launch";
+        enabled: NetworkSettings.web-version != "";
         checked <=> NetworkSettings.check-web-on-launch;
         toggled => { NetworkSettings.set-check-web-on-launch(self.checked); }
     }

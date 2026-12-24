@@ -34,6 +34,8 @@ pub(crate) struct Shared {
     pub(crate) events: Box<dyn Fn(Event) + Send + Sync>,
     /// Browsers are given the web remote's pages.
     pub(crate) hosting: AtomicBool,
+    /// Where the web remote's pages are.
+    pub(crate) web_files: PathBuf,
 }
 
 /// The running server. Dropping it stops it.
@@ -86,6 +88,7 @@ impl Server {
             remote: watch::Sender::new(state),
             events: Box::new(events),
             hosting: AtomicBool::new(hosting),
+            web_files: web_files.clone(),
         });
         // The pages only while hosting; the socket, added after the layer,
         // always.

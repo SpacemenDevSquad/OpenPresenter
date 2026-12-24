@@ -309,13 +309,13 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | Settings → Connections shows Displays, Networking and Remote Control; the sidebar's links scroll to each | | | |
-| Listen on the network: "Listening at http://…:8543"; a phone's browser at that address says the remote isn't installed | | | |
+| Listen on the network: "Listening at http://…:8543"; a device's browser at that address gets nothing (refused) until the Web Remote is downloaded | | | |
 | The port can't be changed while listening; changed while off, it is used next time | | | |
 | Another program on the port (`python3 -m http.server 8543`): turning networking on says the port is in use, and the switch turns off | | | |
 | Quit with networking on: the next launch listens again without slowing startup | | | |
 | The system's firewall asks once, the first time OpenPresenter listens | | | |
 | Host Web Remote is grayed out until Download is clicked; Download shows the version and size, then Check for Updates says "Up to date." | | | |
-| With Host Web Remote off, a device at the address gets "isn't hosting"; on, it gets the remote, and its corner says Connected | | | |
+| With Host Web Remote off, a device at the address is refused; on, it gets the remote, and its corner says Connected | | | |
 | Offline, Download says it couldn't contact GitHub | | | |
 | Download: the top bar's downloads bar fills, and hovering says it is the Web Remote; with a Bible translation downloading too, hovering lists both | | | |
 | Delete… is red | | | |
