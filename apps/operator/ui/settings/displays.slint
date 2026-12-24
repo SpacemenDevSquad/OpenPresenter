@@ -35,71 +35,101 @@ export component DisplaysPage inherits VerticalLayout {
         wrap: word-wrap;
         color: Theme.muted-text;
     }
-    Rectangle { height: 6px; }
-    if Displays.added.length == 0: Text {
-        text: Status.connection == ConnectionState.connected
-            ? "No displays added yet. Nothing is shown until you add one."
-            : "Waiting for the output engine…";
-        color: Theme.muted-text;
-    }
-    for display in Displays.added: VerticalLayout {
-        HorizontalLayout {
-            spacing: 12px;
-            padding-top: 8px;
-            padding-bottom: 8px;
-            VerticalLayout {
-                alignment: center;
+    // A box of a fixed size that scrolls on its own, like Settings →
+    // Library's categories: adding displays never stretches the page.
+    Rectangle {
+        width: 520px;
+        height: 200px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        if Displays.added.length == 0: Text {
+            x: 16px;
+            width: parent.width - 32px;
+            height: parent.height;
+            text: Status.connection == ConnectionState.connected
+                ? "No displays added yet. Nothing is shown until you add one."
+                : "Waiting for the output engine…";
+            color: Theme.muted-text;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if Displays.added.length > 0: Flickable {
+            content-height: Displays.added.length * 56px + 8px;
+            for display[index] in Displays.added: Rectangle {
+                y: 4px + index * 56px;
+                height: 56px;
+                width: parent.width;
+                // A thin line between rows.
+                if index > 0: Rectangle {
+                    x: 12px;
+                    y: 0px;
+                    width: parent.width - 24px;
+                    height: 1px;
+                    background: Theme.line;
+                }
                 HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
-                    Text {
-                        text: display.name;
-                        color: display.connected ? Theme.text : Theme.live;
-                        font-weight: 600;
-                    }
-                    if !display.connected: Text {
-                        text: "[DISCONNECTED]";
-                        color: Theme.live;
-                        font-weight: 600;
-                        font-size: 12px;
-                        vertical-alignment: center;
-                    }
-                }
-                Text {
-                    text: display.status == "" ? display.details : display.details + " · " + display.status;
-                    color: Theme.muted-text;
-                    font-size: 12px;
-                }
-            }
-            Rectangle { horizontal-stretch: 1; }
-            // Its buttons. The icons sit 6px inside their buttons, so no
-            // gap leaves 12px between them.
-            HorizontalLayout {
-                spacing: 0px;
-                VerticalLayout {
-                    alignment: center;
-                    TimerButton {
-                        label: "Edit";
-                        commands: "M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z";
-                        clicked => {
-                            Displays.edit-title = display.name;
-                            Displays.edit-name = display.name;
-                            Displays.edit-screen = display.screen;
-                            Displays.edit-label = display.label;
-                            Displays.open-edit(display.label);
+                    padding-left: 12px;
+                    padding-right: 6px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Text {
+                                text: display.name;
+                                color: display.connected ? Theme.text : Theme.live;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            if !display.connected: Text {
+                                text: "[DISCONNECTED]";
+                                color: Theme.live;
+                                font-weight: 600;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Text {
+                            text: display.status == "" ? display.details : display.details + " · " + display.status;
+                            color: Theme.muted-text;
+                            font-size: 12px;
+                            overflow: elide;
                         }
                     }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    TimerButton {
-                        label: "Remove";
-                        commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
-                        clicked => { Displays.remove(display.label); }
+                    // Its buttons. The icons sit 6px inside their buttons, so
+                    // no gap leaves 12px between them.
+                    HorizontalLayout {
+                        spacing: 0px;
+                        VerticalLayout {
+                            alignment: center;
+                            TimerButton {
+                                label: "Edit";
+                                commands: "M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z";
+                                clicked => {
+                                    Displays.edit-title = display.name;
+                                    Displays.edit-name = display.name;
+                                    Displays.edit-screen = display.screen;
+                                    Displays.edit-label = display.label;
+                                    Displays.open-edit(display.label);
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            TimerButton {
+                                label: "Remove";
+                                commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                                clicked => { Displays.remove(display.label); }
+                            }
+                        }
                     }
                 }
             }
         }
-        Rectangle { height: 1px; background: Theme.line; }
     }
 }

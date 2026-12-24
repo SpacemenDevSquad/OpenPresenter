@@ -159,8 +159,8 @@ The network server and the remote's side of OpenPresenter are built; the remote'
 
 | Status | Feature |
 |---|---|
-| 🚧 | Network remote: next/previous/black/clear from another device on the local network. Settings → Connections → Networking listens on a port (8543 unless changed); Remote Control pairs new devices with a password and lists them to rename or remove. Next, previous, black and clear buttons in the web remote aren't written yet |
-| ✅ | Web remote: Settings → Connections → Networking downloads it from GitHub, checks for updates (also at launch if asked, pre-releases if asked), shows its version and size, deletes it, and hosts it only when Host web remote is on. Networking works without it |
+| 🚧 | Network remote: next/previous/black/clear from another device on the local network. Settings → Connections → Networking listens on a port (8543 unless changed); Remote Control pairs new devices with a password and lists them to rename or remove. Next, previous, black and clear buttons in the Web Remote aren't written yet |
+| ✅ | Web Remote: Settings → Connections → Networking downloads it from GitHub (progress in the downloads bar), checks for updates (also at launch if asked, pre-releases if asked), shows its version and size, deletes it, and hosts it only when Host Web Remote is on. Networking works without it |
 | ⬜ | Stage display (current/next slide, clock) in any browser |
 | ⬜ | Bitfocus Companion / Stream Deck support |
 | ⬜ | MIDI / OSC control input |

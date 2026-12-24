@@ -22,6 +22,8 @@ pub(crate) struct NetworkState {
     stopping: Option<JoinHandle<()>>,
     /// How many connections each signed-in device has open, by its key.
     connected: HashMap<String, usize>,
-    /// The web remote is being downloaded or checked.
+    /// The Web Remote is being downloaded or checked.
     fetching_web_remote: bool,
+    /// How far downloading and unpacking it is (0 to 1), while it is.
+    web_remote_progress: Option<f32>,
 }

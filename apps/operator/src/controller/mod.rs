@@ -9,6 +9,7 @@
 //! output's events come back. The operator owns the presentation and its
 //! file.
 
+mod downloads;
 mod editor;
 pub(crate) mod files;
 mod history;

@@ -314,10 +314,13 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Another program on the port (`python3 -m http.server 8543`): turning networking on says the port is in use, and the switch turns off | | | |
 | Quit with networking on: the next launch listens again without slowing startup | | | |
 | The system's firewall asks once, the first time OpenPresenter listens | | | |
-| Host web remote is grayed out until Download is clicked; Download shows the version and size, then Check for Updates says "Up to date." | | | |
-| With Host web remote off, a phone at the address gets "isn't hosting"; on, it gets the remote, and its corner says Connected | | | |
+| Host Web Remote is grayed out until Download is clicked; Download shows the version and size, then Check for Updates says "Up to date." | | | |
+| With Host Web Remote off, a device at the address gets "isn't hosting"; on, it gets the remote, and its corner says Connected | | | |
 | Offline, Download says it couldn't contact GitHub | | | |
-| Delete… asks, then removes the files; Host web remote turns off and grays out | | | |
+| Download: the top bar's downloads bar fills, and hovering says it is the Web Remote; with a Bible translation downloading too, hovering lists both | | | |
+| Delete… is red | | | |
+| With many displays or paired devices, their boxes stay the same size and scroll | | | |
+| Delete… asks, then removes the files; Host Web Remote turns off and grays out | | | |
 | Check for updates on launch: with an older version installed (edit version.json), a minute after launch it offers the newer one | | | |
 
 ## Reference hardware

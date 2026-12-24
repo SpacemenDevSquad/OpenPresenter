@@ -7,15 +7,15 @@ use crate::controller::media::folders::{folder_size, format_size};
 use crate::controller::window::show_error;
 use crate::controller::{Controller, with_controller};
 use crate::ui;
-use network::web_remote::{self, Release, WebRemoteError};
+use network::web_remote::{self, Progress, Release, WebRemoteError};
 use slint::ComponentHandle;
 use std::path::PathBuf;
 
-/// "true" while browsers are given the web remote's pages.
+/// "true" while browsers are given the Web Remote's pages.
 pub(crate) const HOST_SETTING: &str = "network.host_web_remote";
-/// "true" to look for a newer web remote a minute after launch.
+/// "true" to look for a newer Web Remote a minute after launch.
 const CHECK_ON_LAUNCH_SETTING: &str = "web_remote.check_on_launch";
-/// "true" when pre-releases of the web remote count too.
+/// "true" when pre-releases of the Web Remote count too.
 const PRE_RELEASES_SETTING: &str = "web_remote.pre_releases";
 
 /// What a download or check found.
@@ -33,20 +33,20 @@ impl Controller {
         match database::web_files_folder() {
             Ok(folder) => Some(folder),
             Err(error) => {
-                show_error("Couldn't find the web remote's folder", &error.to_string());
+                show_error("Couldn't find the Web Remote's folder", &error.to_string());
                 None
             }
         }
     }
 
-    /// The version of the web remote downloaded, if any.
+    /// The version of the Web Remote downloaded, if any.
     fn web_remote_version(&self) -> Option<String> {
         database::web_files_folder()
             .ok()
             .and_then(|folder| web_remote::installed_version(&folder))
     }
 
-    /// The "Host web remote" switch. It stays off until the web remote is
+    /// The "Host Web Remote" switch. It stays off until the Web Remote is
     /// downloaded.
     pub fn set_host_web_remote(&mut self, on: bool) {
         let on = on && self.web_remote_version().is_some();
@@ -96,7 +96,20 @@ impl Controller {
                     {
                         Ok(Fetched::UpToDate)
                     } else {
-                        web_remote::install(&release, &folder).map(Fetched::Installed)
+                        // Only whole percents are sent to the window.
+                        let mut sent = None;
+                        web_remote::install(&release, &folder, |step| {
+                            let percent = (bar_progress(step) * 100.0) as u32;
+                            if sent != Some(percent) {
+                                sent = Some(percent);
+                                let _ = slint::invoke_from_event_loop(move || {
+                                    with_controller(|controller| {
+                                        controller.web_remote_progressed(percent as f32 / 100.0);
+                                    });
+                                });
+                            }
+                        })
+                        .map(Fetched::Installed)
                     }
                 });
                 let _ = slint::invoke_from_event_loop(move || {
@@ -109,13 +122,27 @@ impl Controller {
         }
     }
 
+    /// How far downloading and unpacking the Web Remote is, while it is.
+    pub(crate) fn web_remote_progress(&self) -> Option<f32> {
+        self.network.web_remote_progress
+    }
+
+    fn web_remote_progressed(&mut self, progress: f32) {
+        if self.network.fetching_web_remote {
+            self.network.web_remote_progress = Some(progress);
+            self.show_downloads();
+        }
+    }
+
     fn web_remote_fetched(&mut self, fetched: Result<Fetched, WebRemoteError>) {
         self.network.fetching_web_remote = false;
+        self.network.web_remote_progress = None;
+        self.show_downloads();
         let status = match fetched {
             Ok(Fetched::UpToDate) => "Up to date.".to_owned(),
             Ok(Fetched::Installed(version)) => format!("Version {version} downloaded."),
             Err(error) => {
-                tracing::warn!(%error, "couldn't fetch the web remote");
+                tracing::warn!(%error, "couldn't fetch the Web Remote");
                 fetch_problem(&error)
             }
         };
@@ -123,7 +150,7 @@ impl Controller {
         self.show_web_remote_status(&status);
     }
 
-    /// Delete…: after asking, deletes the web remote's files and stops
+    /// Delete…: after asking, deletes the Web Remote's files and stops
     /// hosting them.
     pub fn delete_web_remote(&mut self) {
         if self.network.fetching_web_remote || !ask_to_delete() {
@@ -134,7 +161,7 @@ impl Controller {
         };
         self.set_host_web_remote(false);
         if let Err(error) = web_remote::delete(&folder) {
-            show_error("Couldn't delete the web remote", &error.to_string());
+            show_error("Couldn't delete the Web Remote", &error.to_string());
         }
         self.show_web_remote_settings();
         self.show_web_remote_status("");
@@ -163,14 +190,14 @@ impl Controller {
                 }
             });
         if let Err(error) = spawned {
-            tracing::warn!(%error, "couldn't check for a newer web remote");
+            tracing::warn!(%error, "couldn't check for a newer Web Remote");
         }
     }
 
     fn offer_web_remote(&mut self, release: &Release) {
         let answer = rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Info)
-            .set_title(format!("Web remote {} is out", release.version))
+            .set_title(format!("Web Remote {} is out", release.version))
             .set_description("Download it now?")
             .set_buttons(rfd::MessageButtons::OkCancelCustom(
                 "Download".into(),
@@ -182,7 +209,7 @@ impl Controller {
         }
     }
 
-    /// Shows the web remote's version, size and switches.
+    /// Shows the Web Remote's version, size and switches.
     pub fn show_web_remote_settings(&self) {
         let Some(ui) = self.ui.upgrade() else {
             return;
@@ -211,13 +238,23 @@ impl Controller {
     }
 }
 
+/// Where an install step puts the downloads bar: downloading fills most of
+/// it, unpacking (much quicker) the rest, so it never goes back.
+pub(crate) fn bar_progress(step: Progress) -> f32 {
+    const DOWNLOAD_SHARE: f32 = 0.9;
+    match step {
+        Progress::Downloading(done) => done * DOWNLOAD_SHARE,
+        Progress::Unpacking(done) => DOWNLOAD_SHARE + done * (1.0 - DOWNLOAD_SHARE),
+    }
+}
+
 /// Why fetching failed, for people.
 pub(crate) fn fetch_problem(error: &WebRemoteError) -> String {
     match error {
         WebRemoteError::Network(_) => "Couldn't contact GitHub.".to_owned(),
-        WebRemoteError::NoRelease => "No web remote was found to download.".to_owned(),
-        WebRemoteError::Damaged(_) => "The download wasn't a web remote.".to_owned(),
-        WebRemoteError::Files(error) => format!("Couldn't save the web remote: {error}"),
+        WebRemoteError::NoRelease => "No Web Remote was found to download.".to_owned(),
+        WebRemoteError::Damaged(_) => "The download wasn't a Web Remote.".to_owned(),
+        WebRemoteError::Files(error) => format!("Couldn't save the Web Remote: {error}"),
     }
 }
 
@@ -225,8 +262,8 @@ pub(crate) fn fetch_problem(error: &WebRemoteError) -> String {
 fn ask_to_delete() -> bool {
     let answer = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Warning)
-        .set_title("Delete the web remote?")
-        .set_description("Phones can't open the remote until it is downloaded again.")
+        .set_title("Delete the Web Remote?")
+        .set_description("Devices can't open it until it is downloaded again.")
         .set_buttons(rfd::MessageButtons::OkCancelCustom(
             "Delete".into(),
             "Cancel".into(),

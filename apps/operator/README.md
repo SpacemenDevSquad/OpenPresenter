@@ -86,6 +86,7 @@ The operator's state and behavior: what is open, what is live, and what every bu
 |---|---|
 | [`src/controller/mod.rs`](src/controller/mod.rs) | The controller itself: everything it keeps, and how it is made. |
 | [`src/controller/shared.rs`](src/controller/shared.rs) | Holds the app's one controller, and lets callbacks and other threads reach it. |
+| [`src/controller/downloads.rs`](src/controller/downloads.rs) | The top bar's downloads bar, shared by Bible translations and the Web Remote. |
 | [`src/controller/history.rs`](src/controller/history.rs) | Keeps the steps for Undo and Redo. |
 | [`src/controller/window.rs`](src/controller/window.rs) | Brings the window to the front, opens links and shows error messages. |
 
@@ -224,7 +225,7 @@ Settings → Connections → Networking and Remote Control (ADR-0023): when the 
 |---|---|
 | [`src/controller/networking/mod.rs`](src/controller/networking/mod.rs) | The server while it runs, and the devices connected to it. |
 | [`src/controller/networking/listening.rs`](src/controller/networking/listening.rs) | The Networking switch and port: starting and stopping the server on threads of their own, at launch too, and saying why a port can't be used. |
-| [`src/controller/networking/web_remote.rs`](src/controller/networking/web_remote.rs) | The web remote: downloading it or checking for updates on a thread of its own, at launch if asked, deleting it, its version and size, and the Host web remote switch. |
+| [`src/controller/networking/web_remote.rs`](src/controller/networking/web_remote.rs) | The Web Remote: downloading it or checking for updates on a thread of its own (progress in the downloads bar), at launch if asked, deleting it, its version and size, and the Host Web Remote switch. |
 | [`src/controller/networking/remote.rs`](src/controller/networking/remote.rs) | The Remote Control switches and password, the paired devices (rename, remove), and next, previous, black and clear from remotes. |
 
 ## `src/controller/media/`
@@ -243,7 +244,7 @@ Pictures, videos and sounds: storing them, converting videos, and the Playback w
 | [`src/controller/media/scripture/mod.rs`](src/controller/media/scripture/mod.rs) | The start of Bible translations: the list on offer, and the downloads waiting. |
 | [`src/controller/media/scripture/settings.rs`](src/controller/media/scripture/settings.rs) | Settings → Media: the Scripture folder's size, opening and purging it, and the key's field. |
 | [`src/controller/media/scripture/catalog.rs`](src/controller/media/scripture/catalog.rs) | The Download Translation pop-up: fetching the list off the window thread, and searching it. |
-| [`src/controller/media/scripture/downloads.rs`](src/controller/media/scripture/downloads.rs) | Downloads translations one at a time in the background, with their bar in the top bar. |
+| [`src/controller/media/scripture/downloads.rs`](src/controller/media/scripture/downloads.rs) | Downloads translations one at a time in the background, shown in the downloads bar. |
 | [`src/controller/media/scripture/youversion.rs`](src/controller/media/scripture/youversion.rs) | The YouVersion API key, and the page for getting one. |
 | [`src/controller/media/audio.rs`](src/controller/media/audio.rs) | Settings → Audio: the devices for output and for monitoring. |
 | [`src/controller/media/videos/mod.rs`](src/controller/media/videos/mod.rs) | The start of the videos: what happens to one that is added. |
@@ -571,10 +572,10 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/settings_tab.slint`](ui/settings/settings_tab.slint) | The sidebar, and the page that is open. |
 | [`ui/settings/configuration.slint`](ui/settings/configuration.slint) | The Configuration page, which holds most sections below. |
 | [`ui/settings/connections.slint`](ui/settings/connections.slint) | The Connections page: displays, networking and remote control, with the sidebar's jumps. |
-| [`ui/settings/displays.slint`](ui/settings/displays.slint) | The Displays section. |
+| [`ui/settings/displays.slint`](ui/settings/displays.slint) | The Displays section, its displays in a box that scrolls. |
 | [`ui/settings/network.slint`](ui/settings/network.slint) | The Networking section, and what it and Remote Control show and send. |
-| [`ui/settings/web_remote.slint`](ui/settings/web_remote.slint) | The web remote, under Networking: hosting it, its version and size, Download or Check for Updates, Delete, and its update switches. |
-| [`ui/settings/remote.slint`](ui/settings/remote.slint) | The Remote Control section: its switches, the password and the paired devices. |
+| [`ui/settings/web_remote.slint`](ui/settings/web_remote.slint) | The Web Remote, under Networking: hosting it, its update switches, its version and size, Download or Check for Updates, and Delete. |
+| [`ui/settings/remote.slint`](ui/settings/remote.slint) | The Remote Control section: its switches, the password and the paired devices in a box that scrolls. |
 | [`ui/settings/hotkeys.slint`](ui/settings/hotkeys.slint) | The Hotkeys page. |
 | [`ui/settings/credits.slint`](ui/settings/credits.slint) | The Credits page. |
 | [`ui/settings/commands.slint`](ui/settings/commands.slint) | The commands and their keys, for every screen. |

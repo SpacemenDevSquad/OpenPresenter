@@ -1,5 +1,5 @@
-// Settings → Connections → Remote Control (ADR-0023): remotes on phones
-// and tablets, paired with a password.
+// Settings → Connections → Remote Control (ADR-0023): remotes on other
+// devices, paired with a password.
 
 import { CheckBox } from "../controls/check_box.slint";
 import { TextField } from "../controls/text_field.slint";
@@ -17,6 +17,10 @@ export component RemoteOptions inherits VerticalLayout {
         font-size: 18px;
         font-weight: 600;
         color: Theme.text;
+    }
+    Text {
+        text: "Networking must be on for this to work.";
+        color: Theme.muted-text;
     }
     CheckBox {
         text: "Allow remote control";
@@ -54,40 +58,69 @@ export component RemoteOptions inherits VerticalLayout {
         font-weight: 600;
         color: Theme.text;
     }
-    if NetworkSettings.devices.length == 0: Text {
-        text: "No devices paired.";
-        color: Theme.muted-text;
-    }
-    for device in NetworkSettings.devices: VerticalLayout {
-        HorizontalLayout {
-            spacing: 12px;
-            padding-top: 6px;
-            padding-bottom: 6px;
-            TextField {
-                width: 240px;
-                text: device.name;
-                accepted(text) => { NetworkSettings.rename-device(device.id, text); }
-                changed has-focus => {
-                    if !self.has-focus && self.text != device.name {
-                        NetworkSettings.rename-device(device.id, self.text);
+    // A box of a fixed size that scrolls on its own, like Settings →
+    // Library's categories: pairing devices never stretches the page.
+    Rectangle {
+        width: 400px;
+        height: 200px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        if NetworkSettings.devices.length == 0: Text {
+            width: parent.width;
+            height: parent.height;
+            text: "No devices paired";
+            color: Theme.muted-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if NetworkSettings.devices.length > 0: Flickable {
+            content-height: NetworkSettings.devices.length * 44px + 8px;
+            for device[index] in NetworkSettings.devices: Rectangle {
+                y: 4px + index * 44px;
+                height: 44px;
+                width: parent.width;
+                // A thin line between rows.
+                if index > 0: Rectangle {
+                    x: 12px;
+                    y: 0px;
+                    width: parent.width - 24px;
+                    height: 1px;
+                    background: Theme.line;
+                }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 6px;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 10px;
+                    TextField {
+                        width: 220px;
+                        text: device.name;
+                        accepted(text) => { NetworkSettings.rename-device(device.id, text); }
+                        changed has-focus => {
+                            if !self.has-focus && self.text != device.name {
+                                NetworkSettings.rename-device(device.id, self.text);
+                            }
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: device.connected ? "Connected" : "";
+                        color: Theme.accent;
+                        vertical-alignment: center;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        TimerButton {
+                            label: "Remove";
+                            commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                            clicked => { NetworkSettings.remove-device(device.id); }
+                        }
                     }
                 }
             }
-            Text {
-                text: device.connected ? "Connected" : "";
-                color: Theme.accent;
-                vertical-alignment: center;
-            }
-            Rectangle { horizontal-stretch: 1; }
-            VerticalLayout {
-                alignment: center;
-                TimerButton {
-                    label: "Remove";
-                    commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
-                    clicked => { NetworkSettings.remove-device(device.id); }
-                }
-            }
         }
-        Rectangle { height: 1px; background: Theme.line; }
     }
 }

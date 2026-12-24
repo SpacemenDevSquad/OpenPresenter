@@ -1,9 +1,7 @@
-//! Downloading translations in the background, one at a time, with a bar
-//! of their own in the top bar (ADR-0022).
+//! Downloading translations in the background, one at a time, shown in
+//! the top bar's downloads bar (ADR-0022, `controller/downloads.rs`).
 
 use crate::controller::Controller;
-use crate::ui;
-use slint::ComponentHandle;
 
 impl Controller {
     /// Downloads `listing` once those before it are done. One already
@@ -107,30 +105,9 @@ impl Controller {
         self.download_next();
         self.show_downloads();
     }
-
-    /// The top bar's downloads bar, and its hover text.
-    fn show_downloads(&self) {
-        let Some(ui) = self.ui.upgrade() else {
-            return;
-        };
-        let status = ui.global::<ui::Status>();
-        status.set_downloading(self.scripture.current.is_some());
-        if let Some((listing, progress)) = &self.scripture.current {
-            status.set_downloading_progress(*progress);
-            status.set_downloading_details(
-                download_details(
-                    &listing.name,
-                    *progress,
-                    self.scripture.done,
-                    self.scripture.total,
-                )
-                .into(),
-            );
-        }
-    }
 }
 
-/// The downloads bar's hover text.
+/// The downloads bar's hover text for translations.
 pub(crate) fn download_details(name: &str, progress: f32, done: usize, total: usize) -> String {
     format!(
         // Markdown (the tooltip's text): two spaces end a line.

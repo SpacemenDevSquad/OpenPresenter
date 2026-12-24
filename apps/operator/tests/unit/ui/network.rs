@@ -106,12 +106,16 @@ fn the_sidebar_jumps_to_remote_control() {
     let ui = open(600.0);
     ui.show().expect("shows");
     wait(50);
-    let remote_y = || section(&ui, "RemoteOptions").absolute_position().y;
-    let before = remote_y();
+    // Only what is in view can be found.
+    let remote_y = || {
+        ElementHandle::find_by_element_type_name(&ui, "RemoteOptions")
+            .next()
+            .map(|element| element.absolute_position().y)
+    };
+    assert!(remote_y().is_none_or(|y| y >= 600.0));
     ui.global::<ui::Navigation>().invoke_jump_to_connections(2);
     wait(50);
-    assert!(remote_y() < before);
-    assert!(remote_y() < 600.0);
+    assert!(remote_y().is_some_and(|y| y < 600.0));
 }
 
 #[test]
@@ -132,7 +136,7 @@ fn the_web_remote_is_hosted_only_once_downloaded_and_can_be_fetched_and_deleted(
             &ui,
             "WebRemoteOptions",
             AccessibleRole::Checkbox,
-            "Host web remote",
+            "Host Web Remote",
         )
     };
     let buttons = || {

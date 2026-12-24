@@ -8,6 +8,15 @@ mod releases;
 pub use installing::{delete, install, installed_version};
 pub use releases::{Release, latest_release};
 
+/// How far installing a release is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Progress {
+    /// Downloading the zip: how much has arrived, 0 to 1.
+    Downloading(f32),
+    /// Unpacking it: how many of its files are written, 0 to 1.
+    Unpacking(f32),
+}
+
 /// Why the web remote couldn't be found, downloaded or unpacked.
 #[derive(Debug, thiserror::Error)]
 pub enum WebRemoteError {
@@ -15,10 +24,10 @@ pub enum WebRemoteError {
     #[error("couldn't reach GitHub: {0}")]
     Network(String),
     /// No release has the web remote's zip.
-    #[error("no release of the web remote was found")]
+    #[error("no release of the Web Remote was found")]
     NoRelease,
     /// The download isn't a web remote.
-    #[error("the download isn't a web remote: {0}")]
+    #[error("the download isn't a Web Remote: {0}")]
     Damaged(String),
     /// The files couldn't be written or deleted.
     #[error("{0}")]

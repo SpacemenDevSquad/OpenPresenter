@@ -2,7 +2,7 @@
 //! version is there, and deleting them.
 
 use super::releases::{MAX_ZIP_BYTES, download};
-use super::{Release, WebRemoteError};
+use super::{Progress, Release, WebRemoteError};
 use serde::Deserialize;
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
@@ -25,21 +25,31 @@ pub fn installed_version(folder: &Path) -> Option<String> {
 }
 
 /// Downloads `release` and puts its files in `folder` in place of what was
-/// there. Returns the version now installed. Blocking.
+/// there, telling `progress` how far it is. Returns the version now
+/// installed. Blocking.
 ///
 /// The files are unpacked beside `folder` first and swapped in only once
 /// all are there, so a cut-short download leaves the old ones working.
-pub fn install(release: &Release, folder: &Path) -> Result<String, WebRemoteError> {
-    let zip = download(release)?;
-    unpack(&zip, folder)
+pub fn install(
+    release: &Release,
+    folder: &Path,
+    mut progress: impl FnMut(Progress),
+) -> Result<String, WebRemoteError> {
+    let zip = download(release, |done| progress(Progress::Downloading(done)))?;
+    unpack(&zip, folder, |done| progress(Progress::Unpacking(done)))
 }
 
 /// Unpacks the zip `bytes` into `folder` in place of what was there.
-pub(crate) fn unpack(bytes: &[u8], folder: &Path) -> Result<String, WebRemoteError> {
+/// `progress` hears how many of its files are written (0 to 1).
+pub(crate) fn unpack(
+    bytes: &[u8],
+    folder: &Path,
+    progress: impl FnMut(f32),
+) -> Result<String, WebRemoteError> {
     let partial = beside(folder, "partial");
     let old = beside(folder, "old");
     let _ = std::fs::remove_dir_all(&partial);
-    let unpacked = extract(bytes, &partial).and_then(|()| {
+    let unpacked = extract(bytes, &partial, progress).and_then(|()| {
         installed_version(&partial).ok_or_else(|| {
             WebRemoteError::Damaged(format!("it has no {FRONT_PAGE} or {VERSION_FILE}"))
         })
@@ -63,11 +73,13 @@ pub(crate) fn unpack(bytes: &[u8], folder: &Path) -> Result<String, WebRemoteErr
 /// Writes every file in the zip under `into`. Names that would leave it
 /// (`../`, absolute paths) are refused, and so is a zip that would unpack
 /// to far more than any web remote, in case it is a zip bomb.
-fn extract(bytes: &[u8], into: &Path) -> Result<(), WebRemoteError> {
+fn extract(bytes: &[u8], into: &Path, mut progress: impl FnMut(f32)) -> Result<(), WebRemoteError> {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes))
         .map_err(|error| WebRemoteError::Damaged(error.to_string()))?;
     let mut written = 0u64;
-    for index in 0..archive.len() {
+    let count = archive.len();
+    for index in 0..count {
+        progress(index as f32 / count as f32);
         let mut entry = archive
             .by_index(index)
             .map_err(|error| WebRemoteError::Damaged(error.to_string()))?;
@@ -93,6 +105,7 @@ fn extract(bytes: &[u8], into: &Path) -> Result<(), WebRemoteError> {
         }
         std::fs::write(&path, contents)?;
     }
+    progress(1.0);
     Ok(())
 }
 

@@ -2,6 +2,7 @@
 
 use super::WebRemoteError;
 use serde::Deserialize;
+use std::io::Read;
 use std::time::Duration;
 
 /// The list of releases, newest first.
@@ -79,17 +80,38 @@ pub(crate) fn newest(json: &[u8], pre_releases: bool) -> Result<Release, WebRemo
         .ok_or(WebRemoteError::NoRelease)
 }
 
-/// Downloads a release's zip into memory. Blocking.
-pub(crate) fn download(release: &Release) -> Result<Vec<u8>, WebRemoteError> {
-    agent()
-        .get(&release.zip_url)
-        .call()
-        .map_err(network)?
-        .body_mut()
-        .with_config()
-        .limit(MAX_ZIP_BYTES)
-        .read_to_vec()
-        .map_err(network)
+/// Downloads a release's zip into memory. `progress` hears how much of it
+/// has arrived (0 to 1), when GitHub says how big it is. Blocking.
+pub(crate) fn download(
+    release: &Release,
+    mut progress: impl FnMut(f32),
+) -> Result<Vec<u8>, WebRemoteError> {
+    let response = agent().get(&release.zip_url).call().map_err(network)?;
+    let total: Option<u64> = response
+        .headers()
+        .get("content-length")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse().ok())
+        .filter(|total| *total > 0);
+    let mut reader = response.into_body().into_reader().take(MAX_ZIP_BYTES + 1);
+    let mut bytes = Vec::with_capacity(total.unwrap_or(0).min(MAX_ZIP_BYTES) as usize);
+    let mut buffer = vec![0; 64 * 1024];
+    loop {
+        let read = reader
+            .read(&mut buffer)
+            .map_err(|error| WebRemoteError::Network(error.to_string()))?;
+        if read == 0 {
+            break;
+        }
+        bytes.extend_from_slice(&buffer[..read]);
+        if let Some(total) = total {
+            progress((bytes.len() as f32 / total as f32).min(1.0));
+        }
+    }
+    if bytes.len() as u64 > MAX_ZIP_BYTES {
+        return Err(WebRemoteError::Damaged("it is far too big".to_owned()));
+    }
+    Ok(bytes)
 }
 
 /// An HTTPS client that trusts what this computer trusts (so it also works

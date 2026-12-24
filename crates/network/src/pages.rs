@@ -26,7 +26,7 @@ pub(crate) fn serve_files<State: Clone + Send + Sync + 'static>(
         let message = if front_page.is_file() {
             "Not found."
         } else {
-            "OpenPresenter's web remote isn't installed on this computer."
+            "OpenPresenter's Web Remote isn't installed on this computer."
         };
         async move { not_found(message) }
     };
@@ -42,7 +42,7 @@ pub(crate) async fn only_while_hosting(
     if shared.hosting.load(Ordering::Relaxed) {
         next.run(request).await
     } else {
-        not_found("OpenPresenter isn't hosting its web remote.")
+        not_found("OpenPresenter isn't hosting its Web Remote.")
     }
 }
 
