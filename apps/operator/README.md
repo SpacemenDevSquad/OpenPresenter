@@ -224,6 +224,7 @@ Settings → Connections → Networking and Remote Control (ADR-0023): when the 
 |---|---|
 | [`src/controller/networking/mod.rs`](src/controller/networking/mod.rs) | The server while it runs, and the devices connected to it. |
 | [`src/controller/networking/listening.rs`](src/controller/networking/listening.rs) | The Networking switch and port: starting and stopping the server on threads of their own, at launch too, and saying why a port can't be used. |
+| [`src/controller/networking/web_remote.rs`](src/controller/networking/web_remote.rs) | The web remote: downloading it or checking for updates on a thread of its own, at launch if asked, deleting it, its version and size, and the Host web remote switch. |
 | [`src/controller/networking/remote.rs`](src/controller/networking/remote.rs) | The Remote Control switches and password, the paired devices (rename, remove), and next, previous, black and clear from remotes. |
 
 ## `src/controller/media/`
@@ -572,6 +573,7 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/connections.slint`](ui/settings/connections.slint) | The Connections page: displays, networking and remote control, with the sidebar's jumps. |
 | [`ui/settings/displays.slint`](ui/settings/displays.slint) | The Displays section. |
 | [`ui/settings/network.slint`](ui/settings/network.slint) | The Networking section, and what it and Remote Control show and send. |
+| [`ui/settings/web_remote.slint`](ui/settings/web_remote.slint) | The web remote, under Networking: hosting it, its version and size, Download or Check for Updates, Delete, and its update switches. |
 | [`ui/settings/remote.slint`](ui/settings/remote.slint) | The Remote Control section: its switches, the password and the paired devices. |
 | [`ui/settings/hotkeys.slint`](ui/settings/hotkeys.slint) | The Hotkeys page. |
 | [`ui/settings/credits.slint`](ui/settings/credits.slint) | The Credits page. |

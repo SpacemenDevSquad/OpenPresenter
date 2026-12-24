@@ -18,6 +18,10 @@ thiserror.workspace = true
 tokio.workspace = true
 tower-http.workspace = true
 tracing.workspace = true
+ureq.workspace = true
+zip.workspace = true
+# Only chooses zip's inflate backend; not used directly.
+flate2.workspace = true
 
 [dev-dependencies]
 tungstenite.workspace = true

@@ -34,6 +34,7 @@ fn start(test: &str, remote: RemoteSettings, keys: &[&str]) -> (Server, Receiver
     let server = Server::start(
         0,
         folder.clone(),
+        true,
         remote,
         keys.iter().map(|key| key.to_string()),
         move |event| {
@@ -84,7 +85,7 @@ fn get(server: &Server, path: &str) -> String {
 fn a_port_in_use_is_reported_as_taken() {
     let other = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).expect("binds");
     let port = other.local_addr().expect("address").port();
-    let started = Server::start(port, web_files("taken"), settings(true), [], |_| {});
+    let started = Server::start(port, web_files("taken"), true, settings(true), [], |_| {});
     assert!(matches!(started, Err(NetworkError::PortTaken(taken)) if taken == port));
 }
 
@@ -105,6 +106,23 @@ fn the_web_files_are_served_once_installed() {
     let served = get(&server, "/");
     assert!(served.starts_with("HTTP/1.1 200"), "{served}");
     assert!(served.contains("<p>the remote</p>"));
+}
+
+#[test]
+fn the_pages_are_served_only_while_hosting_but_remotes_still_connect() {
+    let (server, _events, folder) = start("hosting", settings(true), &["phone"]);
+    std::fs::write(folder.join("index.html"), "<p>the remote</p>").expect("writes");
+    server.set_hosting(false);
+    let refused = get(&server, "/");
+    assert!(refused.starts_with("HTTP/1.1 404"), "{refused}");
+    assert!(!refused.contains("<p>the remote</p>"));
+    let mut phone = connect(&server);
+    assert_eq!(
+        say(&mut phone, r#"{"type":"hello","key":"phone"}"#)["type"],
+        "welcome"
+    );
+    server.set_hosting(true);
+    assert!(get(&server, "/").starts_with("HTTP/1.1 200"));
 }
 
 #[test]

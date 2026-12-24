@@ -9,11 +9,18 @@ pub(super) fn connect(ui: &AppWindow) {
     settings.on_shown(|| {
         with_controller(|c| {
             c.show_network_settings();
+            c.show_web_remote_settings();
             c.show_remote_settings();
         })
     });
     settings.on_set_listening(|on| with_controller(|c| c.set_networking(on)));
     settings.on_set_port(|text| with_controller(|c| c.set_network_port_text(&text)));
+    settings.on_set_host_web(|on| with_controller(|c| c.set_host_web_remote(on)));
+    settings.on_fetch_web(|| with_controller(|c| c.fetch_web_remote()));
+    settings.on_delete_web(|| with_controller(|c| c.delete_web_remote()));
+    settings
+        .on_set_check_web_on_launch(|on| with_controller(|c| c.set_check_web_remote_on_launch(on)));
+    settings.on_set_web_pre_releases(|on| with_controller(|c| c.set_web_remote_pre_releases(on)));
     settings.on_set_remote(|on| with_controller(|c| c.set_remote_control(on)));
     settings.on_set_allow_new(|on| with_controller(|c| c.set_allow_new_devices(on)));
     settings.on_set_password(|text| with_controller(|c| c.set_remote_password_text(&text)));

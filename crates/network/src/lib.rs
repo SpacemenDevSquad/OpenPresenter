@@ -11,6 +11,9 @@
 //! internet reach a computer on the local network. It keeps no files of its
 //! own: the operator stores the paired devices and is told what happens
 //! through [`Event`]s.
+//!
+//! [`web_remote`] downloads the remote's pages from GitHub into the
+//! web-files folder, only when the user asks.
 
 mod address;
 mod error;
@@ -18,6 +21,7 @@ mod event;
 mod pages;
 mod remote;
 mod server;
+pub mod web_remote;
 
 pub use address::local_address;
 pub use error::NetworkError;

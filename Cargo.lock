@@ -3965,6 +3965,7 @@ name = "network"
 version = "1.0.0"
 dependencies = [
  "axum",
+ "flate2",
  "getrandom 0.4.3",
  "serde",
  "serde_json",
@@ -3973,6 +3974,8 @@ dependencies = [
  "tower-http",
  "tracing",
  "tungstenite",
+ "ureq",
+ "zip",
 ]
 
 [[package]]

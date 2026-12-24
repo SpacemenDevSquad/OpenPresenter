@@ -1,0 +1,98 @@
+use super::*;
+use std::io::Write;
+use zip::write::SimpleFileOptions;
+
+/// A folder of its own for a test, empty.
+fn place(test: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!(
+        "openpresenter-web-remote-{test}-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("makes the folder");
+    folder
+}
+
+/// A zip holding these files.
+fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for (name, contents) in files {
+        writer.start_file(*name, options).expect("starts a file");
+        writer.write_all(contents.as_bytes()).expect("writes");
+    }
+    writer.finish().expect("finishes").into_inner()
+}
+
+fn remote(version: &str) -> Vec<u8> {
+    let version_file = format!(r#"{{"version":"{version}"}}"#);
+    zip_of(&[
+        ("index.html", "<p>remote</p>"),
+        ("version.json", &version_file),
+        ("js/main-ABC.js", "run()"),
+    ])
+}
+
+#[test]
+fn a_release_replaces_the_files_that_were_there() {
+    let folder = place("replace").join("web-files");
+    assert_eq!(installed_version(&folder), None);
+    assert_eq!(unpack(&remote("0.1.0"), &folder).expect("unpacks"), "0.1.0");
+    std::fs::write(folder.join("left-over.txt"), "old").expect("writes");
+    assert_eq!(unpack(&remote("0.2.0"), &folder).expect("unpacks"), "0.2.0");
+    assert_eq!(installed_version(&folder).as_deref(), Some("0.2.0"));
+    assert!(folder.join("js/main-ABC.js").is_file());
+    assert!(!folder.join("left-over.txt").exists());
+    let leftovers: Vec<_> = std::fs::read_dir(folder.parent().expect("a parent"))
+        .expect("lists")
+        .collect();
+    assert_eq!(leftovers.len(), 1, "only web-files is left beside it");
+}
+
+#[test]
+fn a_bad_download_leaves_the_old_files_working() {
+    let folder = place("bad").join("web-files");
+    unpack(&remote("0.1.0"), &folder).expect("unpacks");
+    let not_a_remote = zip_of(&[("readme.txt", "hello")]);
+    assert!(matches!(
+        unpack(&not_a_remote, &folder),
+        Err(WebRemoteError::Damaged(_))
+    ));
+    assert!(matches!(
+        unpack(b"not a zip", &folder),
+        Err(WebRemoteError::Damaged(_))
+    ));
+    let escaping = zip_of(&[("index.html", "x"), ("../escaped.txt", "x")]);
+    assert!(unpack(&escaping, &folder).is_err());
+    assert!(
+        !folder
+            .parent()
+            .expect("a parent")
+            .join("escaped.txt")
+            .exists()
+    );
+    assert_eq!(installed_version(&folder).as_deref(), Some("0.1.0"));
+}
+
+#[test]
+fn deleting_removes_the_files_and_is_fine_when_there_are_none() {
+    let folder = place("delete").join("web-files");
+    unpack(&remote("0.1.0"), &folder).expect("unpacks");
+    delete(&folder).expect("deletes");
+    assert!(!folder.exists());
+    delete(&folder).expect("nothing to delete");
+}
+
+/// Downloads the real newest release from GitHub. Only with
+/// OPENPRESENTER_WEB_REMOTE_DOWNLOAD set, since it goes online.
+#[test]
+fn the_newest_release_on_github_downloads_and_unpacks() {
+    if std::env::var_os("OPENPRESENTER_WEB_REMOTE_DOWNLOAD").is_none() {
+        return;
+    }
+    let release = crate::web_remote::latest_release(false).expect("a release");
+    let folder = place("github").join("web-files");
+    let version = install(&release, &folder).expect("installs");
+    assert_eq!(version, release.version);
+    assert_eq!(installed_version(&folder), Some(version));
+}

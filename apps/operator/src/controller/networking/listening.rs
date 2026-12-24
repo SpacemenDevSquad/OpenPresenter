@@ -66,6 +66,7 @@ impl Controller {
             }
         };
         let port = self.network_port();
+        let host_web_remote = self.setting_on(super::web_remote::HOST_SETTING);
         let remote = self.remote_settings();
         let keys = self.remote_device_keys();
         let stopping = self.network.stopping.take();
@@ -76,7 +77,10 @@ impl Controller {
                 if let Some(stopping) = stopping {
                     let _ = stopping.join();
                 }
-                let started = Server::start(port, web_files, remote, keys, |event| {
+                // Only once its files are there.
+                let hosting =
+                    host_web_remote && network::web_remote::installed_version(&web_files).is_some();
+                let started = Server::start(port, web_files, hosting, remote, keys, |event| {
                     let _ = slint::invoke_from_event_loop(move || {
                         with_controller(|controller| controller.network_event(event));
                     });

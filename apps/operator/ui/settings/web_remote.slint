@@ -1,0 +1,59 @@
+// Settings → Connections → Networking → Web remote (ADR-0023): the
+// remote's pages, downloaded from GitHub, and whether browsers get them.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { CheckBox } from "../controls/check_box.slint";
+import { Theme } from "../theme/theme.slint";
+import { NetworkSettings } from "network.slint";
+
+// Under Networking, in the same section.
+export component WebRemoteOptions inherits VerticalLayout {
+    padding: 22px;
+    padding-top: 4px;
+    spacing: 10px;
+    alignment: start;
+    Text {
+        text: "Web remote";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    CheckBox {
+        text: "Host web remote";
+        enabled: NetworkSettings.web-version != "";
+        checked <=> NetworkSettings.host-web;
+        toggled => { NetworkSettings.set-host-web(self.checked); }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        if NetworkSettings.web-version != "": Text {
+            text: "Version " + NetworkSettings.web-version + " · " + NetworkSettings.web-size;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        ThemeButton {
+            text: NetworkSettings.web-version == "" ? "Download" : "Check for Updates";
+            enabled: !NetworkSettings.web-busy;
+            clicked => { NetworkSettings.fetch-web(); }
+        }
+        if NetworkSettings.web-version != "": ThemeButton {
+            text: "Delete…";
+            enabled: !NetworkSettings.web-busy;
+            clicked => { NetworkSettings.delete-web(); }
+        }
+    }
+    if NetworkSettings.web-status != "": Text {
+        text: NetworkSettings.web-status;
+        color: Theme.muted-text;
+    }
+    CheckBox {
+        text: "Check for updates on launch";
+        checked <=> NetworkSettings.check-web-on-launch;
+        toggled => { NetworkSettings.set-check-web-on-launch(self.checked); }
+    }
+    CheckBox {
+        text: "Include pre-releases";
+        checked <=> NetworkSettings.web-pre-releases;
+        toggled => { NetworkSettings.set-web-pre-releases(self.checked); }
+    }
+}

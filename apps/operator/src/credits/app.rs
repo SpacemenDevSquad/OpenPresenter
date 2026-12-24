@@ -24,7 +24,7 @@ pub const THE_APP: &[Credit] = &[
     ),
     credit(
         "ureq",
-        "Checking for updates, and downloading Bibles",
+        "Checking for updates, downloading Bibles and the web remote",
         MIT_APACHE,
         "https://github.com/algesten/ureq",
     ),

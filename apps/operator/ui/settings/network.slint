@@ -21,6 +21,21 @@ export global NetworkSettings {
     in property <string> status;
     callback set-listening(bool);
     callback set-port(string);
+    // The web remote: the version downloaded ("" for none) and its size,
+    // whether browsers are given it, and downloading, checking or deleting
+    // it (`web-busy` while fetching, then what happened).
+    in property <string> web-version;
+    in property <string> web-size;
+    in-out property <bool> host-web;
+    in property <bool> web-busy;
+    in property <string> web-status;
+    in-out property <bool> check-web-on-launch;
+    in-out property <bool> web-pre-releases;
+    callback set-host-web(bool);
+    callback fetch-web();
+    callback delete-web();
+    callback set-check-web-on-launch(bool);
+    callback set-web-pre-releases(bool);
     // Remote Control: the switches, the password new devices pair with,
     // and the paired devices.
     in-out property <bool> remote;

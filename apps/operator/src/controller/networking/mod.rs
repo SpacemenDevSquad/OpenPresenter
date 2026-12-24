@@ -1,9 +1,11 @@
 //! Settings → Connections → Networking and Remote Control (ADR-0023): the
 //! network server, and the remotes paired to it. The `network` crate does
-//! the serving; this decides when it runs and does what remotes ask.
+//! the serving and the web remote's downloads; this decides when it runs,
+//! does what remotes ask, and fetches the web remote when asked.
 
 pub(crate) mod listening;
 pub(crate) mod remote;
+pub(crate) mod web_remote;
 
 use std::collections::HashMap;
 use std::thread::JoinHandle;
@@ -20,4 +22,6 @@ pub(crate) struct NetworkState {
     stopping: Option<JoinHandle<()>>,
     /// How many connections each signed-in device has open, by its key.
     connected: HashMap<String, usize>,
+    /// The web remote is being downloaded or checked.
+    fetching_web_remote: bool,
 }

@@ -113,3 +113,53 @@ fn the_sidebar_jumps_to_remote_control() {
     assert!(remote_y() < before);
     assert!(remote_y() < 600.0);
 }
+
+#[test]
+fn the_web_remote_is_hosted_only_once_downloaded_and_can_be_fetched_and_deleted() {
+    let ui = open(2000.0);
+    let settings = ui.global::<ui::NetworkSettings>();
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let note = heard.clone();
+    settings.on_fetch_web(move || note.borrow_mut().push("fetch".to_owned()));
+    let note = heard.clone();
+    settings.on_delete_web(move || note.borrow_mut().push("delete".to_owned()));
+    let note = heard.clone();
+    settings.on_set_host_web(move |on| note.borrow_mut().push(format!("host {on}")));
+    ui.show().expect("shows");
+    wait(50);
+    let host = || {
+        control(
+            &ui,
+            "WebRemoteOptions",
+            AccessibleRole::Checkbox,
+            "Host web remote",
+        )
+    };
+    let buttons = || {
+        section(&ui, "WebRemoteOptions")
+            .query_descendants()
+            .match_accessible_role(AccessibleRole::Button)
+            .find_all()
+    };
+    assert_eq!(host().accessible_enabled(), Some(false));
+    assert_eq!(buttons().len(), 1, "only a way to download it");
+    buttons()[0].invoke_accessible_default_action();
+
+    settings.set_web_version("0.1.0".into());
+    wait(20);
+    assert_eq!(host().accessible_enabled(), Some(true));
+    host().invoke_accessible_default_action();
+    let [fetch, delete] = buttons().try_into().ok().expect("check and delete");
+    fetch.invoke_accessible_default_action();
+    delete.invoke_accessible_default_action();
+    wait(20);
+    assert_eq!(*heard.borrow(), ["fetch", "host true", "fetch", "delete"]);
+
+    settings.set_web_busy(true);
+    wait(20);
+    assert!(
+        buttons()
+            .iter()
+            .all(|button| button.accessible_enabled() == Some(false))
+    );
+}

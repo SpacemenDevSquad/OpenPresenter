@@ -12,6 +12,7 @@ use std::io::ErrorKind;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::runtime::Runtime;
 use tokio::sync::watch;
@@ -31,6 +32,8 @@ pub(crate) struct Shared {
     pub(crate) remote: watch::Sender<RemoteState>,
     /// Where events go.
     pub(crate) events: Box<dyn Fn(Event) + Send + Sync>,
+    /// Browsers are given the web remote's pages.
+    pub(crate) hosting: AtomicBool,
 }
 
 /// The running server. Dropping it stops it.
@@ -41,8 +44,9 @@ pub struct Server {
 }
 
 impl Server {
-    /// Listens on `port` on every network the computer is on, serving the
-    /// files in `web_files` and letting remotes in as `remote` allows.
+    /// Listens on `port` on every network the computer is on, letting
+    /// remotes in as `remote` allows, and serving the files in `web_files`
+    /// while `hosting`.
     /// `device_keys` are the keys of the devices paired before. `events`
     /// is called on the server's threads as things happen.
     ///
@@ -51,6 +55,7 @@ impl Server {
     pub fn start(
         port: u16,
         web_files: PathBuf,
+        hosting: bool,
         remote: RemoteSettings,
         device_keys: impl IntoIterator<Item = String>,
         events: impl Fn(Event) + Send + Sync + 'static,
@@ -80,9 +85,17 @@ impl Server {
         let shared = Arc::new(Shared {
             remote: watch::Sender::new(state),
             events: Box::new(events),
+            hosting: AtomicBool::new(hosting),
         });
-        let router = Router::new().route(REMOTE_SOCKET, get(remote_socket));
-        let router = pages::serve_files(router, web_files).with_state(Arc::clone(&shared));
+        // The pages only while hosting; the socket, added after the layer,
+        // always.
+        let router = pages::serve_files(Router::new(), web_files)
+            .layer(axum::middleware::from_fn_with_state(
+                Arc::clone(&shared),
+                pages::only_while_hosting,
+            ))
+            .route(REMOTE_SOCKET, get(remote_socket))
+            .with_state(Arc::clone(&shared));
         let listener = {
             let _inside = runtime.enter();
             tokio::net::TcpListener::from_std(listener)
@@ -112,6 +125,12 @@ impl Server {
         self.shared
             .remote
             .send_modify(|state| state.settings = settings);
+    }
+
+    /// Starts or stops giving browsers the web remote's pages. Remotes that
+    /// are connected stay connected.
+    pub fn set_hosting(&self, on: bool) {
+        self.shared.hosting.store(on, Ordering::Relaxed);
     }
 
     /// Stops letting the device with `key` sign in, and signs it out.

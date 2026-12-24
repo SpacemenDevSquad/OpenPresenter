@@ -115,6 +115,8 @@ pub(crate) fn run(
     // (ADR-0018).
     slint::Timer::single_shot(controller::UPDATE_CHECK_DELAY, || {
         with_controller(|c| c.check_for_updates_if_due());
+        // And a newer web remote, if asked to (ADR-0023).
+        with_controller(|c| c.check_web_remote_if_asked());
     });
     ui.run().context("the window closed unexpectedly")?;
     // A ready update is installed once OpenPresenter has ended (ADR-0018).

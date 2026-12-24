@@ -8,7 +8,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Added
 
-- **Networking and Remote Control:** Settings → Connections can listen on the local network (port 8543 unless changed) and let remotes pair with a password, then go to the next or previous slide, black out or clear. Paired devices are listed to rename or remove. The remote itself comes in a later version.
+- **Networking and Remote Control:** Settings → Connections can listen on the local network (port 8543 unless changed) and let remotes pair with a password, then go to the next or previous slide, black out or clear. Paired devices are listed to rename or remove. **Networking → Web remote** downloads the phone remote from GitHub, keeps it up to date and hosts it when turned on.
 - **Bible verses:** Library + → Bible Verses… (or File → Import to Library) finds verses of a downloaded translation by reference ("John 3:16") or by words, or of a YouVersion translation online by reference, and imports a run of them as a deck, filled like lyrics with raised verse numbers.
 - **Raised and lowered text:** the editor's x² and x₂ buttons make text small and above or below the line, for verse numbers and footnotes.
 - **Bible translations:** Settings → Media → Download Translation… downloads one from the Free Use Bible API in the background (your language listed first; offline, it says it couldn't contact the server), with its own bar in the top bar. Settings → Media also opens or purges their folder. It also keeps a YouVersion API key, with **Get a Key…**.
