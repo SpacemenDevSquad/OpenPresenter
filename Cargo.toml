@@ -98,6 +98,10 @@ tokio = { version = "1", default-features = false, features = ["rt-multi-thread"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
 tower-http = { version = "0.6", default-features = false, features = ["fs"] }
 getrandom = "0.4"
+# The remotes' encrypted channel (crates/network, ADR-0023): X25519 to agree
+# on keys, Ed25519 to sign OpenPresenter's half, HKDF and ChaCha20-Poly1305.
+# ureq's HTTPS already builds it.
+ring = "0.17"
 # A WebSocket client for the network crate's tests (tests only). axum's
 # WebSockets are built on it.
 tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }

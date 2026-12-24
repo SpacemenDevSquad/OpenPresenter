@@ -226,7 +226,7 @@ Settings → Connections → Networking and Remote Control (ADR-0023): when the 
 | [`src/controller/networking/mod.rs`](src/controller/networking/mod.rs) | The server while it runs, and the devices connected to it. |
 | [`src/controller/networking/listening.rs`](src/controller/networking/listening.rs) | The Networking switch and port: starting and stopping the server on threads of their own, at launch too, and saying why a port can't be used. |
 | [`src/controller/networking/web_remote.rs`](src/controller/networking/web_remote.rs) | The Web Remote: downloading it or checking for updates on a thread of its own (progress in the downloads bar), at launch if asked, deleting it, its version and size, and the Host Web Remote switch. |
-| [`src/controller/networking/remote.rs`](src/controller/networking/remote.rs) | The Remote Control switches and password, the paired devices (rename, remove), and next, previous, black and clear from remotes. |
+| [`src/controller/networking/remote.rs`](src/controller/networking/remote.rs) | The Remote Controller switches and password, the signing key remotes check, devices pairing now and their codes, the paired devices (rename, remove), and next, previous, black and clear from remotes. |
 
 ## `src/controller/media/`
 

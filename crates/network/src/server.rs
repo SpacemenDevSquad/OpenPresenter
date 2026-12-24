@@ -2,7 +2,7 @@
 
 use crate::remote::connection;
 use crate::remote::{RemoteSettings, RemoteState};
-use crate::{Event, NetworkError, pages};
+use crate::{Event, Identity, NetworkError, pages};
 use axum::Router;
 use axum::extract::State;
 use axum::extract::ws::WebSocketUpgrade;
@@ -12,7 +12,7 @@ use std::io::ErrorKind;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::runtime::Runtime;
 use tokio::sync::watch;
@@ -28,8 +28,12 @@ const STOP_TIME: Duration = Duration::from_secs(1);
 
 /// What every connection shares.
 pub(crate) struct Shared {
-    /// The remote settings and paired keys. Connections watch it.
+    /// The remote settings and paired devices. Connections watch it.
     pub(crate) remote: watch::Sender<RemoteState>,
+    /// OpenPresenter's signing key, for every connection's handshake.
+    pub(crate) identity: Identity,
+    /// The next connection's number, for telling pairings apart.
+    pub(crate) next_connection: AtomicU64,
     /// Where events go.
     pub(crate) events: Box<dyn Fn(Event) + Send + Sync>,
     /// Browsers are given the web remote's pages.
@@ -48,9 +52,9 @@ pub struct Server {
 impl Server {
     /// Listens on `port` on every network the computer is on, letting
     /// remotes in as `remote` allows, and serving the files in `web_files`
-    /// while `hosting`.
-    /// `device_keys` are the keys of the devices paired before. `events`
-    /// is called on the server's threads as things happen.
+    /// while `hosting`. Remotes' handshakes are signed with `identity`.
+    /// `devices` are the secrets and names of the devices paired before.
+    /// `events` is called on the server's threads as things happen.
     ///
     /// The port is taken before this returns, so a port in use is reported
     /// here, as [`NetworkError::PortTaken`]. Port 0 picks a free one.
@@ -58,8 +62,9 @@ impl Server {
         port: u16,
         web_files: PathBuf,
         hosting: bool,
+        identity: Identity,
         remote: RemoteSettings,
-        device_keys: impl IntoIterator<Item = String>,
+        devices: impl IntoIterator<Item = (String, String)>,
         events: impl Fn(Event) + Send + Sync + 'static,
     ) -> Result<Self, NetworkError> {
         let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).map_err(|source| {
@@ -82,10 +87,12 @@ impl Server {
             .map_err(NetworkError::Threads)?;
         let state = RemoteState {
             settings: remote,
-            keys: device_keys.into_iter().collect(),
+            devices: devices.into_iter().collect(),
         };
         let shared = Arc::new(Shared {
             remote: watch::Sender::new(state),
+            identity,
+            next_connection: AtomicU64::new(0),
             events: Box::new(events),
             hosting: AtomicBool::new(hosting),
             web_files: web_files.clone(),
@@ -139,7 +146,16 @@ impl Server {
     /// Stops letting the device with `key` sign in, and signs it out.
     pub fn forget_device(&self, key: &str) {
         self.shared.remote.send_modify(|state| {
-            state.keys.remove(key);
+            state.devices.remove(key);
+        });
+    }
+
+    /// Renames the device with `key`; if it is signed in, it is told.
+    pub fn rename_device(&self, key: &str, name: &str) {
+        self.shared.remote.send_modify(|state| {
+            if let Some(known) = state.devices.get_mut(key) {
+                *known = name.to_owned();
+            }
         });
     }
 

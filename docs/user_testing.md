@@ -308,7 +308,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
-| Settings → Connections shows Displays, Networking and Remote Control; the sidebar's links scroll to each | | | |
+| Settings → Connections shows Displays, Networking and Remote Controller; the sidebar's links scroll to each | | | |
 | Listen on the network: "Listening at http://…:8543"; a device's browser at that address gets nothing (refused) until the Web Remote is downloaded | | | |
 | The port can't be changed while listening; changed while off, it is used next time | | | |
 | Another program on the port (`python3 -m http.server 8543`): turning networking on says the port is in use, and the switch turns off | | | |
@@ -322,6 +322,15 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | With many displays or paired devices, their boxes stay the same size and scroll | | | |
 | Delete… asks, then removes the files; Host Web Remote turns off and grays out | | | |
 | Check for updates on launch: with an older version installed (edit version.json), a minute after launch it offers the newer one | | | |
+| Check for updates on launch is grayed out until the Web Remote is downloaded | | | |
+| The displays box is a third taller and as wide as the page | | | |
+| "Require password for new devices" grays out with "Allow new devices" off; unchecked, the password field hides | | | |
+| With Allow Controller off, the Web Remote says "Nothing to connect to"; turned on, a Controller button appears without reloading | | | |
+| Controller on a new device: its code matches the one under Remote Controller in OpenPresenter; a wrong password says so; the right one pairs, named as typed (20 characters at most) | | | |
+| Without a required password, a device pairs with none; required but empty, it is refused | | | |
+| A paired device reopened signs in by itself, also with Allow new devices off; renamed in OpenPresenter, its name changes | | | |
+| Removing a device in OpenPresenter sends it home; Forget on the device removes it from OpenPresenter's list | | | |
+| Restarting OpenPresenter with a device open: it reconnects and signs in again on its own | | | |
 
 ## Reference hardware
 

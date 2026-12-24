@@ -1,104 +1,282 @@
-//! One remote's WebSocket: signing in, then its requests, until it leaves
-//! or may no longer stay.
+//! One remote's WebSocket: its channel, then pairing or signing in, then
+//! its requests, until it leaves or may no longer stay.
 
+use super::RemoteState;
 use super::messages::{Refusal, Reply, Request};
-use super::pairing::{clean_name, may_pair, may_stay, new_key};
+use super::pairing::{clean_name, may_pair, may_start_pairing, may_stay, new_secret, options};
+use super::secure::{Channel, Secured, handshake};
 use crate::Event;
 use crate::server::Shared;
 use axum::extract::ws::{Message, WebSocket};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
-use tokio::time::{sleep, timeout};
+use tokio::sync::watch;
+use tokio::time::sleep;
 
-/// How long a new connection has to pair or sign in.
-const SIGN_IN_TIME: Duration = Duration::from_secs(10);
 /// How long a wrong password waits before it is refused, so passwords
 /// can't be tried quickly one after another.
 const WRONG_PASSWORD_WAIT: Duration = Duration::from_secs(1);
+/// Wrong passwords one connection may give before it is closed.
+const WRONG_PASSWORDS_ALLOWED: u32 = 5;
 
 /// Serves one remote until it leaves.
 pub(crate) async fn serve(mut socket: WebSocket, shared: Arc<Shared>) {
-    let Some(key) = sign_in(&mut socket, &shared).await else {
+    let Some(Secured { channel, code }) = handshake(&mut socket, &shared.identity).await else {
         return;
     };
-    (shared.events)(Event::Connected { key: key.clone() });
-    let mut changes = shared.remote.subscribe();
-    loop {
-        tokio::select! {
-            message = socket.recv() => match message {
-                Some(Ok(Message::Text(text))) => {
-                    let action = serde_json::from_str::<Request>(&text)
-                        .ok()
-                        .and_then(|request| request.action());
-                    if let Some(action) = action {
-                        (shared.events)(Event::Action { key: key.clone(), action });
+    let changes = shared.remote.subscribe();
+    let mut session = Session {
+        connection: shared.next_connection.fetch_add(1, Ordering::Relaxed),
+        socket,
+        channel,
+        shared,
+        code,
+        pairing: false,
+        wrong_passwords: 0,
+        secret: None,
+        name: String::new(),
+        options: None,
+    };
+    session.run(changes).await;
+    session.leave();
+}
+
+/// What happens after a message or a change: go on, or close.
+enum Next {
+    Continue,
+    Close,
+}
+
+struct Session {
+    connection: u64,
+    socket: WebSocket,
+    channel: Channel,
+    shared: Arc<Shared>,
+    code: String,
+    /// OpenPresenter is showing this device's pairing code.
+    pairing: bool,
+    wrong_passwords: u32,
+    /// The device's secret, once signed in.
+    secret: Option<String>,
+    /// Its name, as last sent, once signed in.
+    name: String,
+    /// The options last sent, before signing in.
+    options: Option<Reply>,
+}
+
+impl Session {
+    async fn run(&mut self, mut changes: watch::Receiver<RemoteState>) {
+        let state = changes.borrow_and_update().clone();
+        if let Next::Close = self.changed(&state).await {
+            return;
+        }
+        loop {
+            let next = tokio::select! {
+                message = self.socket.recv() => match message {
+                    Some(Ok(Message::Binary(sealed))) => match self.open(&sealed) {
+                        Some(request) => self.handle(request).await,
+                        None => Next::Close,
+                    },
+                    Some(Ok(Message::Close(_)) | Err(_)) | None => Next::Close,
+                    Some(Ok(_)) => Next::Continue,
+                },
+                changed = changes.changed() => match changed {
+                    Ok(()) => {
+                        let state = changes.borrow_and_update().clone();
+                        self.changed(&state).await
                     }
-                }
-                Some(Ok(Message::Close(_)) | Err(_)) | None => break,
-                Some(Ok(_)) => {}
-            },
-            changed = changes.changed() => {
-                if changed.is_err() {
-                    break;
-                }
-                let allowed = may_stay(&changes.borrow_and_update(), &key);
-                if let Err(reason) = allowed {
-                    send(&mut socket, &Reply::Refused { reason }).await;
-                    break;
-                }
+                    Err(_) => Next::Close,
+                },
+            };
+            if let Next::Close = next {
+                return;
             }
         }
     }
-    (shared.events)(Event::Disconnected { key });
-}
 
-/// Pairs or signs in the device from its first message. Returns its key, or
-/// `None` once it has been refused.
-async fn sign_in(socket: &mut WebSocket, shared: &Shared) -> Option<String> {
-    let first = match timeout(SIGN_IN_TIME, socket.recv()).await {
-        Ok(Some(Ok(Message::Text(text)))) => serde_json::from_str::<Request>(&text).ok(),
-        _ => None,
-    };
-    let answer = match first {
-        Some(Request::Pair { password, name }) => pair(shared, &password, &name).await,
-        Some(Request::Hello { key }) => {
-            may_stay(&shared.remote.borrow(), &key).map(|()| (key, Reply::Welcome))
+    /// The request in `sealed`, or `None` if it can't be opened or read.
+    fn open(&mut self, sealed: &[u8]) -> Option<Request> {
+        let plain = self.channel.open(sealed)?;
+        serde_json::from_slice(&plain).ok()
+    }
+
+    async fn handle(&mut self, request: Request) -> Next {
+        if let Some(secret) = self.secret.clone() {
+            return match request {
+                Request::Forget => {
+                    self.shared.remote.send_modify(|state| {
+                        state.devices.remove(&secret);
+                    });
+                    self.event(Event::Unpaired { key: secret });
+                    Next::Close
+                }
+                request => {
+                    if let Some(action) = request.action() {
+                        self.event(Event::Action {
+                            key: secret,
+                            action,
+                        });
+                    }
+                    Next::Continue
+                }
+            };
         }
-        _ => Err(Refusal::NotSignedIn),
-    };
-    match answer {
-        Ok((key, reply)) => send(socket, &reply).await.then_some(key),
-        Err(reason) => {
-            send(socket, &Reply::Refused { reason }).await;
-            None
+        match request {
+            Request::SignIn { secret } => self.sign_in(secret).await,
+            Request::Pairing { name } => {
+                let allowed = may_start_pairing(&self.shared.remote.borrow());
+                self.start_pairing(allowed, &name).await
+            }
+            Request::Pair { name, password } => self.pair(&name, &password).await,
+            _ => self.refuse(Refusal::NotSignedIn).await,
         }
     }
+
+    async fn start_pairing(&mut self, allowed: Result<(), Refusal>, name: &str) -> Next {
+        match allowed {
+            Ok(()) => {
+                self.pairing = true;
+                let (connection, code) = (self.connection, self.code.clone());
+                let name = clean_name(name);
+                self.event(Event::Pairing {
+                    connection,
+                    name,
+                    code,
+                });
+                Next::Continue
+            }
+            Err(reason) => self.refuse(reason).await,
+        }
+    }
+
+    async fn sign_in(&mut self, secret: String) -> Next {
+        let allowed = {
+            let state = self.shared.remote.borrow();
+            may_stay(&state, &secret).map(|()| state.devices.get(&secret).cloned())
+        };
+        match allowed {
+            Ok(name) => {
+                self.signed_in(secret, name.unwrap_or_default());
+                let name = self.name.clone();
+                self.send(&Reply::SignedIn { name }).await
+            }
+            Err(reason) => self.refuse(reason).await,
+        }
+    }
+
+    async fn pair(&mut self, name: &str, password: &str) -> Next {
+        let allowed = may_pair(&self.shared.remote.borrow(), password);
+        match allowed {
+            Err(Refusal::WrongPassword) => {
+                sleep(WRONG_PASSWORD_WAIT).await;
+                self.wrong_passwords += 1;
+                let reply = Reply::Refused {
+                    reason: Refusal::WrongPassword,
+                };
+                if self.wrong_passwords >= WRONG_PASSWORDS_ALLOWED {
+                    let _ = self.send(&reply).await;
+                    return Next::Close;
+                }
+                self.send(&reply).await
+            }
+            Err(reason) => self.refuse(reason).await,
+            Ok(()) => {
+                let Ok(secret) = new_secret() else {
+                    tracing::warn!("no random secret for a new remote");
+                    return Next::Close;
+                };
+                let name = clean_name(name);
+                self.shared.remote.send_modify(|state| {
+                    state.devices.insert(secret.clone(), name.clone());
+                });
+                self.event(Event::Paired {
+                    name: name.clone(),
+                    key: secret.clone(),
+                });
+                self.signed_in(secret.clone(), name.clone());
+                self.send(&Reply::Paired { secret, name }).await
+            }
+        }
+    }
+
+    fn signed_in(&mut self, secret: String, name: String) {
+        self.end_pairing();
+        self.name = name;
+        self.secret = Some(secret.clone());
+        self.event(Event::Connected { key: secret });
+    }
+
+    /// The settings or devices changed: sign out a device that may no
+    /// longer stay, or tell it what changed.
+    async fn changed(&mut self, state: &RemoteState) -> Next {
+        if let Some(secret) = &self.secret {
+            if let Err(reason) = may_stay(state, secret) {
+                return self.refuse(reason).await;
+            }
+            match state.devices.get(secret) {
+                Some(name) if *name != self.name => {
+                    self.name = name.clone();
+                    let name = name.clone();
+                    self.send(&Reply::Named { name }).await
+                }
+                _ => Next::Continue,
+            }
+        } else {
+            if self.pairing
+                && let Err(reason) = may_start_pairing(state)
+            {
+                return self.refuse(reason).await;
+            }
+            let options = options(state);
+            if self.options.as_ref() == Some(&options) {
+                return Next::Continue;
+            }
+            let next = self.send(&options).await;
+            self.options = Some(options);
+            next
+        }
+    }
+
+    /// Sends `reason` and closes.
+    async fn refuse(&mut self, reason: Refusal) -> Next {
+        let _ = self.send(&Reply::Refused { reason }).await;
+        Next::Close
+    }
+
+    /// Seals and sends `reply`. Closes when the remote has gone.
+    async fn send(&mut self, reply: &Reply) -> Next {
+        let Ok(text) = serde_json::to_vec(reply) else {
+            return Next::Close;
+        };
+        let sealed = self.channel.seal(&text);
+        match self.socket.send(Message::Binary(sealed.into())).await {
+            Ok(()) => Next::Continue,
+            Err(_) => Next::Close,
+        }
+    }
+
+    fn end_pairing(&mut self) {
+        if self.pairing {
+            self.pairing = false;
+            let connection = self.connection;
+            self.event(Event::PairingEnded { connection });
+        }
+    }
+
+    /// The connection closed.
+    fn leave(&mut self) {
+        self.end_pairing();
+        if let Some(key) = self.secret.take() {
+            self.event(Event::Disconnected { key });
+        }
+    }
+
+    fn event(&self, event: Event) {
+        (self.shared.events)(event);
+    }
 }
 
-async fn pair(shared: &Shared, password: &str, name: &str) -> Result<(String, Reply), Refusal> {
-    let allowed = may_pair(&shared.remote.borrow(), password);
-    if allowed == Err(Refusal::WrongPassword) {
-        sleep(WRONG_PASSWORD_WAIT).await;
-    }
-    allowed?;
-    let key = new_key().map_err(|error| {
-        tracing::warn!("no random key for a new remote: {error}");
-        Refusal::NotSignedIn
-    })?;
-    shared.remote.send_modify(|state| {
-        state.keys.insert(key.clone());
-    });
-    (shared.events)(Event::Paired {
-        name: clean_name(name),
-        key: key.clone(),
-    });
-    Ok((key.clone(), Reply::Paired { key }))
-}
-
-/// Sends a reply. Returns false when the remote has gone.
-async fn send(socket: &mut WebSocket, reply: &Reply) -> bool {
-    match serde_json::to_string(reply) {
-        Ok(text) => socket.send(Message::Text(text.into())).await.is_ok(),
-        Err(_) => false,
-    }
-}
+#[cfg(test)]
+#[path = "../../tests/unit/remote/connection.rs"]
+mod tests;

@@ -134,4 +134,10 @@ pub const NETWORK: &[Credit] = &[
         MIT_APACHE,
         "https://github.com/rust-random/getrandom",
     ),
+    credit(
+        "ring",
+        "Encrypting remotes' connections",
+        "Apache-2.0 and ISC",
+        "https://github.com/briansmith/ring",
+    ),
 ];

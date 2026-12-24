@@ -1,23 +1,33 @@
-//! The JSON messages remotes send and get back over their WebSocket. Each
-//! has a `type`: `{"type":"pair","password":"…","name":"…"}`.
+//! The JSON messages remotes send and get back once their channel is made
+//! (sealed, `secure`). Each has a `type`: `{"type":"sign_in","secret":"…"}`.
 
 use super::RemoteAction;
 use serde::{Deserialize, Serialize};
 
-/// What a remote sends. The first message must be `pair` or `hello`.
+/// What a remote sends.
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub(crate) enum Request {
-    /// A new device asks to pair, giving the password and its name.
-    Pair {
-        password: String,
+    /// A paired device signs in as a Controller with its secret.
+    SignIn {
+        secret: String,
+    },
+    /// A new device has started pairing: OpenPresenter shows its name and
+    /// the pairing code until it pairs or leaves.
+    Pairing {
         #[serde(default)]
         name: String,
     },
-    /// A paired device signs in with its key.
-    Hello {
-        key: String,
+    /// A new device pairs as a Controller, giving its name and the password
+    /// (empty when none is needed).
+    Pair {
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        password: String,
     },
+    /// A signed-in device no longer wants to be paired.
+    Forget,
     Next,
     Previous,
     Black,
@@ -32,20 +42,33 @@ impl Request {
             Request::Previous => Some(RemoteAction::Previous),
             Request::Black => Some(RemoteAction::Black),
             Request::Clear => Some(RemoteAction::Clear),
-            Request::Pair { .. } | Request::Hello { .. } => None,
+            _ => None,
         }
     }
 }
 
-/// What OpenPresenter answers.
-#[derive(Debug, Serialize)]
+/// What OpenPresenter sends.
+#[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub(crate) enum Reply {
-    /// Paired: sign in with `key` from now on.
-    Paired { key: String },
-    /// Signed in.
-    Welcome,
-    /// Not let in, or signed out. The connection closes after it.
+    /// What a device may do here: sent first, and again when it changes,
+    /// until the device signs in.
+    Options {
+        /// Devices may connect as Controllers.
+        controller: bool,
+        /// New devices may pair.
+        new_devices: bool,
+        /// New devices need the password.
+        password: bool,
+    },
+    /// Paired: sign in with `secret` from now on.
+    Paired { secret: String, name: String },
+    /// Signed in, under the name OpenPresenter knows the device by.
+    SignedIn { name: String },
+    /// The device was renamed in OpenPresenter.
+    Named { name: String },
+    /// Not let in, or signed out. Only a wrong password leaves the
+    /// connection open, to try again; anything else closes it.
     Refused { reason: Refusal },
 }
 
@@ -53,7 +76,7 @@ pub(crate) enum Reply {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Refusal {
-    RemoteOff,
+    ControllerOff,
     NewDevicesOff,
     NoPassword,
     WrongPassword,

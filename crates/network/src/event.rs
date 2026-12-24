@@ -6,27 +6,49 @@ use crate::RemoteAction;
 /// threads, in the order they happened.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
-    /// A new device paired with the password. Keep it, so it can sign in
-    /// with `key` from now on.
+    /// A new device started pairing. Show its name and `code` until
+    /// [`Event::PairingEnded`], so the code can be compared with the one
+    /// on the device.
+    Pairing {
+        /// Tells this pairing from others at the same time.
+        connection: u64,
+        /// The name the device gave, cleaned up.
+        name: String,
+        /// Six digits, the same as on the device unless someone is in the
+        /// middle.
+        code: String,
+    },
+    /// The device paired, gave up or left.
+    PairingEnded {
+        /// As in [`Event::Pairing`].
+        connection: u64,
+    },
+    /// A new device paired. Keep it, so it can sign in with `key` from now
+    /// on.
     Paired {
         /// The name the device gave, cleaned up.
         name: String,
-        /// The key it was given.
+        /// The secret it was given.
+        key: String,
+    },
+    /// A paired device asked to be forgotten. It has been signed out.
+    Unpaired {
+        /// Its secret.
         key: String,
     },
     /// A paired device signed in.
     Connected {
-        /// Its key.
+        /// Its secret.
         key: String,
     },
     /// A signed-in device left, or was signed out.
     Disconnected {
-        /// Its key.
+        /// Its secret.
         key: String,
     },
     /// A signed-in device asked for something.
     Action {
-        /// Its key.
+        /// Its secret.
         key: String,
         /// What it asked for.
         action: RemoteAction,

@@ -1,9 +1,10 @@
 //! OpenPresenter's server on the local network (ADR-0023).
 //!
 //! It serves the files in the library's web-files folder (the remote's
-//! pages) and lets remotes on phones and tablets move through slides over a
-//! WebSocket. Devices pair once with the remote's password and then sign in
-//! with the key they were given.
+//! pages) and lets remotes on other devices move through slides over a
+//! WebSocket. Each connection makes its own encrypted channel; devices pair
+//! once as a Controller, with the password if one is required, and then
+//! sign in with the secret they were given.
 //!
 //! Limits: it runs only while networking is turned on, inside the operator,
 //! on its own threads; the output engine never depends on it. It speaks
@@ -26,5 +27,7 @@ pub mod web_remote;
 pub use address::local_address;
 pub use error::NetworkError;
 pub use event::Event;
+pub use remote::pairing::clean_name;
+pub use remote::secure::{Identity, IdentityError};
 pub use remote::{RemoteAction, RemoteSettings};
 pub use server::Server;

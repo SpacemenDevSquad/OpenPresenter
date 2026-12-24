@@ -1,5 +1,5 @@
-// Settings → Connections → Remote Control (ADR-0023): remotes on other
-// devices, paired with a password.
+// Settings → Connections → Remote Controller (ADR-0023): other devices
+// connecting as Controllers, paired once (with a password, if required).
 
 import { CheckBox } from "../controls/check_box.slint";
 import { TextField } from "../controls/text_field.slint";
@@ -13,7 +13,7 @@ export component RemoteOptions inherits VerticalLayout {
     spacing: 10px;
     alignment: start;
     Text {
-        text: "Remote Control";
+        text: "Remote Controller";
         font-size: 18px;
         font-weight: 600;
         color: Theme.text;
@@ -23,16 +23,22 @@ export component RemoteOptions inherits VerticalLayout {
         color: Theme.muted-text;
     }
     CheckBox {
-        text: "Allow remote control";
-        checked <=> NetworkSettings.remote;
-        toggled => { NetworkSettings.set-remote(self.checked); }
+        text: "Allow Controller";
+        checked <=> NetworkSettings.controller;
+        toggled => { NetworkSettings.set-controller(self.checked); }
     }
     CheckBox {
         text: "Allow new devices";
         checked <=> NetworkSettings.allow-new;
         toggled => { NetworkSettings.set-allow-new(self.checked); }
     }
-    HorizontalLayout {
+    CheckBox {
+        text: "Require password for new devices";
+        enabled: NetworkSettings.allow-new;
+        checked <=> NetworkSettings.require-password;
+        toggled => { NetworkSettings.set-require-password(self.checked); }
+    }
+    if NetworkSettings.require-password: HorizontalLayout {
         spacing: 12px;
         alignment: start;
         Text {
@@ -43,14 +49,32 @@ export component RemoteOptions inherits VerticalLayout {
         }
         TextField {
             width: 240px;
+            enabled: NetworkSettings.allow-new;
             text <=> NetworkSettings.password;
-            placeholder-text: "None";
             accepted(text) => { NetworkSettings.set-password(text); }
             changed has-focus => {
                 if !self.has-focus {
                     NetworkSettings.set-password(self.text);
                 }
             }
+        }
+    }
+    // Devices pairing now: their codes should match the ones on their
+    // screens.
+    for pairing in NetworkSettings.pairing: HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: "Pairing " + pairing.name;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        Text {
+            text: pairing.code;
+            font-size: 18px;
+            font-weight: 600;
+            color: Theme.accent;
+            vertical-alignment: center;
         }
     }
     Text {

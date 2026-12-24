@@ -1,20 +1,25 @@
 # Network
 
-OpenPresenter's server on the local network (ADR-0023). It serves the web remote's pages from the library's web-files folder (and downloads them from GitHub when asked), and lets paired remotes ask for the next or previous slide, black or clear. It runs in the operator, only while networking is turned on.
+OpenPresenter's server on the local network (ADR-0023). It serves the web remote's pages from the library's web-files folder (and downloads them from GitHub when asked), and lets remotes make an encrypted channel, pair as a Controller and ask for the next or previous slide, black or clear. It runs in the operator, only while networking is turned on.
 
 | File | What it does |
 |---|---|
 | [`src/lib.rs`](src/lib.rs) | The start of the crate: what the server does, and what other crates can use. |
 | [`src/server.rs`](src/server.rs) | Starts and stops the server, and passes on changes to hosting, the remote's settings and devices. |
 | [`src/pages.rs`](src/pages.rs) | Serves the web-files folder while hosting the web remote; refuses every request, with no page, otherwise. |
-| [`src/event.rs`](src/event.rs) | What the server tells the operator: devices pairing, connecting, leaving and asking for something. |
+| [`src/event.rs`](src/event.rs) | What the server tells the operator: devices pairing (with their codes), paired, forgotten, connecting, leaving and asking for something. |
 | [`src/address.rs`](src/address.rs) | This computer's address on the local network. |
 | [`src/error.rs`](src/error.rs) | Why the server couldn't start. |
-| [`src/remote/mod.rs`](src/remote/mod.rs) | The remote's settings and the actions remotes can ask for. |
-| [`src/remote/messages.rs`](src/remote/messages.rs) | The JSON messages remotes send and get back. |
-| [`src/remote/pairing.rs`](src/remote/pairing.rs) | Who may pair, sign in and stay; new keys and tidy device names. |
-| [`src/remote/connection.rs`](src/remote/connection.rs) | One remote's WebSocket, from signing in until it leaves. |
+| [`src/remote/mod.rs`](src/remote/mod.rs) | The Remote Controller settings and the actions remotes can ask for. |
+| [`src/remote/messages.rs`](src/remote/messages.rs) | The sealed JSON messages remotes send and get back. |
+| [`src/remote/pairing.rs`](src/remote/pairing.rs) | Who may pair, sign in and stay, and what devices are told they may do; new secrets and tidy device names (20 characters at most). |
+| [`src/remote/connection.rs`](src/remote/connection.rs) | One remote's WebSocket: its channel, pairing or signing in, and its requests until it leaves. |
+| [`src/remote/secure/mod.rs`](src/remote/secure/mod.rs) | The encrypted channel, and hex. |
+| [`src/remote/secure/identity.rs`](src/remote/secure/identity.rs) | OpenPresenter's long-term signing key, saved by the operator. |
+| [`src/remote/secure/handshake.rs`](src/remote/secure/handshake.rs) | OpenPresenter's side of making a connection's channel. |
+| [`src/remote/secure/keys.rs`](src/remote/secure/keys.rs) | The hashes, keys and pairing code both ends compute alike (the web remote's `ts/secure/keys.ts`). |
+| [`src/remote/secure/channel.rs`](src/remote/secure/channel.rs) | Sealing and opening messages, in order. |
 | [`src/web_remote/mod.rs`](src/web_remote/mod.rs) | The web remote's files, and what can go wrong fetching them. |
 | [`src/web_remote/releases.rs`](src/web_remote/releases.rs) | Finds the newest release on GitHub (pre-releases only if asked) and downloads its zip. |
 | [`src/web_remote/installing.rs`](src/web_remote/installing.rs) | Unpacks a release into the web-files folder in place of the old one, reads the version there, and deletes it. |
-| [`tests/unit/`](tests/unit/) | The tests, laid out in the same folders as `src/`. The server's run on a real port on this computer; the real download from GitHub only with `OPENPRESENTER_WEB_REMOTE_DOWNLOAD` set. |
+| [`tests/unit/`](tests/unit/) | The tests, laid out in the same folders as `src/`. The server's and remotes' run on a real port on this computer, with a test remote that makes the channel as the web remote does (`tests/unit/remote/client.rs`); the real download from GitHub only with `OPENPRESENTER_WEB_REMOTE_DOWNLOAD` set. |

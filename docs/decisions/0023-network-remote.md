@@ -20,21 +20,36 @@
 - Host Web Remote and Check for updates on launch can't be turned on until the remote is downloaded, and deleting it turns hosting off.
 - The download is HTTPS from GitHub, which keeps it intact on the way; it isn't signed like app updates (0018), so it is trusted as far as the repository is.
 
-**Devices pair once, then sign in with a key.** The first message on a remote's WebSocket is JSON with a `type`:
+**Every connection is encrypted, by the remote itself.** The pages arrive over plain HTTP, so their WebSocket makes its own channel (`remote/secure/`; the web remote's `ts/secure/` does the same, and a test checks both give the same bytes):
 
-- `pair` with the password and a name: allowed only while the remote is on, new devices are allowed and a password is set. The answer is `paired` with a key: 32 random bytes (getrandom), as hex. A wrong password waits a second before `refused`, so passwords can't be tried quickly.
-- `hello` with that key: `welcome` while the remote is on and the device is still paired. Changing the password signs nobody out.
-- Then `next`, `previous`, `black` and `clear`. The operator does what its own keys do: Next and Previous, and black on or off.
-- Turning the remote off, or removing a device, sends `refused` with a reason and closes the connection.
-- Devices are known by their key, not their address: phones change MAC addresses for privacy, and the server only sees IP addresses.
+1. The device sends a hash of a fresh X25519 public key (a commitment).
+2. OpenPresenter answers with its own fresh public key, its long-term Ed25519 public key, and its signature over both.
+3. The device checks the signature, then shows the key it committed to.
+4. Both agree on a secret and draw from it, with HKDF-SHA256 over a hash of everything exchanged: a ChaCha20-Poly1305 key for each direction (nonces count messages, so one replayed or reordered fails), and a six-digit **pairing code**.
 
-**The operator keeps the devices** in the library's `remote_devices` table (0004): name, key, when it paired and when it was last seen. The key is plain text, like the remote's password and the YouVersion key in settings, so backups have them. The server keeps only the keys, in memory, and tells the operator what happens through events.
+From then on every message is sealed binary JSON. The keys are new for each connection and never stored.
 
-**Settings → Connections** is one page to scroll through: Displays, Networking and Remote Control, with a sidebar link to each.
+- **The code catches someone in the middle at pairing.** They would agree on a different secret with each end, so the two screens would show different codes. The commitment stops them trying key after key until the codes match.
+- **The signing key catches them after.** A paired device remembers OpenPresenter's public key and refuses any other ("Different OpenPresenter", then Pair Again). The operator makes the key the first time networking starts and keeps it in settings (`remote.identity`).
+- The signing key, the device secrets and the password stay plain in the library, so backups have them.
+- Libraries: ring in OpenPresenter (already built for HTTPS), and @noble/curves, @noble/hashes and @noble/ciphers in the web remote. The browser's own `crypto.subtle` needs HTTPS.
+
+**Devices pair once as a Controller, then sign in with a secret.** Inside the channel:
+
+- OpenPresenter first sends `options`: whether Controllers are allowed, new devices may pair, and a password is needed. It sends them again when they change, until the device signs in. The web remote shows Controller only when allowed, but the server enforces every rule itself.
+- `pairing` with the device's name: OpenPresenter lists it with the code under Remote Controller until it pairs or leaves.
+- `pair` with the name and the password (when required): the answer is `paired` with a secret, 32 random bytes as hex. A wrong password waits a second, and the fifth closes the connection. A required password that was never set lets nobody pair.
+- `sign_in` with that secret: `signed_in` with the name OpenPresenter knows it by, while Controllers are allowed and the device is still paired, whether or not new devices are. A rename in OpenPresenter is sent as `named`.
+- Then `next`, `previous`, `black` and `clear`, which the operator does as its own keys do, and `forget`, which unpairs the device.
+- Turning Controllers off or removing a device sends `refused` with a reason and closes the connection.
+- Device names are what the device guesses about itself ("iPhone · Safari"), editable before pairing, 20 characters at most. Devices are known by their secret, not their address: phones change MAC addresses for privacy, and the server only sees IP addresses.
+
+**The operator keeps the devices** in the library's `remote_devices` table (0004): name, secret (`key`), when it paired and when it was last seen. The server keeps the secrets and names in memory, and tells the operator what happens through events.
+
+**Settings → Connections** is one page to scroll through: Displays, Networking and Remote Controller, with a sidebar link to each.
 
 - **Networking** has the switch and the port: 8543 until another from 1024 to 65535 is typed. The port can't change while listening. The switch is remembered: left on, the next launch starts the server again, on a thread of its own after the window is up. A port in use turns the switch off and says so.
-- **Remote Control** has its own switch, "Allow new devices", the password (shown as typed, like the YouVersion key) and the paired devices, each renamed in place or removed. Connected ones say so.
-- With no password set, no device can pair.
+- **Remote Controller** has "Allow Controller", "Allow new devices", "Require password for new devices" (on until turned off; grayed out while new devices aren't allowed) and the password, shown as typed only while required. Devices pairing now are listed with their codes, and the paired ones are renamed in place or removed. Connected ones say so.
 
 ## Why not
 
@@ -42,8 +57,11 @@
 - **Flask or another separate web server:** another program to install and start, with no way to send commands but the protocol socket.
 - **A thread per connection (tungstenite alone):** fine for a few remotes, but not for video later.
 - **MAC addresses:** a browser can't read them, and phones change them.
+- **A key per device instead of a password channel:** browsers on plain HTTP can't use `crypto.subtle`, and a secret sent in the clear could be copied; the channel protects both the password and the secret.
+- **HTTPS with a certificate:** a computer on a church network has no name a certificate could be issued for, and a self-signed one makes every browser warn.
 
 ## Watch out
 
-- Plain HTTP means the password and keys cross the local network unencrypted. Churches on a shared network should keep new devices off once their remotes are paired.
+- The channel hides everything from someone who only listens. Someone who can change traffic could still change the page's own script on its way over plain HTTP; only HTTPS would stop that. Churches on a shared network should keep new devices off once their remotes are paired.
+- A device's storage belongs to the address it opened, so a new IP address or port means pairing again. Safari clears storage for sites not visited in 7 days, except Home Screen web apps, and a Home Screen web app has storage apart from Safari's.
 - Some systems ask the first time OpenPresenter listens (the macOS and Windows firewalls).

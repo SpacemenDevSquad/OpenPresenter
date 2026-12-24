@@ -1,7 +1,7 @@
-//! Settings → Connections → Networking and Remote Control.
+//! Settings → Connections → Networking and Remote Controller.
 
 use super::support::{click_at, wait, window};
-use crate::ui::{self, AppWindow, RemoteDeviceRow};
+use crate::ui::{self, AppWindow, PairingRow, RemoteDeviceRow};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, VecModel};
@@ -101,7 +101,7 @@ fn paired_devices_are_renamed_and_removed() {
 }
 
 #[test]
-fn the_sidebar_jumps_to_remote_control() {
+fn the_sidebar_jumps_to_remote_controller() {
     // Too low to show every section at once.
     let ui = open(600.0);
     ui.show().expect("shows");
@@ -176,4 +176,59 @@ fn the_web_remote_is_hosted_only_once_downloaded_and_can_be_fetched_and_deleted(
             .iter()
             .all(|button| button.accessible_enabled() == Some(false))
     );
+}
+
+#[test]
+fn the_password_is_asked_for_only_when_required_and_new_devices_are_allowed() {
+    let ui = open(2000.0);
+    let settings = ui.global::<ui::NetworkSettings>();
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let note = heard.clone();
+    settings.on_set_require_password(move |on| note.borrow_mut().push(on));
+    ui.show().expect("shows");
+    wait(50);
+    let require = || {
+        control(
+            &ui,
+            "RemoteOptions",
+            AccessibleRole::Checkbox,
+            "Require password for new devices",
+        )
+    };
+    // The devices' names are the only fields while the password is hidden.
+    let fields = || {
+        section(&ui, "RemoteOptions")
+            .query_descendants()
+            .match_accessible_role(AccessibleRole::TextInput)
+            .find_all()
+            .len()
+    };
+    assert_eq!(require().accessible_enabled(), Some(false));
+    assert_eq!(fields(), 0);
+
+    settings.set_allow_new(true);
+    wait(20);
+    assert_eq!(require().accessible_enabled(), Some(true));
+    require().invoke_accessible_default_action();
+    wait(20);
+    assert_eq!(*heard.borrow(), [true]);
+    assert_eq!(fields(), 1, "the password");
+}
+
+#[test]
+fn devices_pairing_now_show_their_codes() {
+    let ui = open(2000.0);
+    let settings = ui.global::<ui::NetworkSettings>();
+    let pairing = PairingRow {
+        name: "iPhone".into(),
+        code: "042 917".into(),
+    };
+    settings.set_pairing(Rc::new(VecModel::from(vec![pairing])).into());
+    ui.show().expect("shows");
+    wait(50);
+    let shown = section(&ui, "RemoteOptions")
+        .query_descendants()
+        .match_predicate(|element| element.accessible_label().as_deref() == Some("042 917"))
+        .find_first();
+    assert!(shown.is_some(), "the code is on screen");
 }

@@ -1,20 +1,28 @@
-//! Remotes: devices that pair with a password, sign in with a key, and
-//! then ask for the next or previous slide, black or clear.
+//! Remotes: devices that make an encrypted channel, pair once as a
+//! Controller (with a password, if one is required), sign in with the
+//! secret they were given, and then ask for the next or previous slide,
+//! black or clear.
 
 pub(crate) mod connection;
 mod messages;
 pub(crate) mod pairing;
+pub(crate) mod secure;
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
-/// How remotes are allowed to connect, as set in Settings → Connections.
+/// How remotes are allowed to connect, as set in Settings → Connections →
+/// Remote Controller.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RemoteSettings {
-    /// Remotes may connect at all. Turning it off signs every device out.
-    pub enabled: bool,
+    /// Devices may connect as Controllers. Turning it off signs every
+    /// Controller out.
+    pub allow_controller: bool,
     /// New devices may pair. Paired devices sign in either way.
     pub allow_new_devices: bool,
-    /// What a new device must give to pair. With none set, none can.
+    /// New devices must give `password` to pair. With it required but none
+    /// set, none can.
+    pub require_password: bool,
+    /// What a new device must give to pair, when required.
     pub password: String,
 }
 
@@ -31,11 +39,11 @@ pub enum RemoteAction {
     Clear,
 }
 
-/// The settings with the keys of the devices allowed to sign in. Shared by
+/// The settings and the paired devices' names, by their secrets. Shared by
 /// every connection, which watches it to sign out when it no longer may
-/// stay.
+/// stay, and to tell its device what changed.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RemoteState {
     pub(crate) settings: RemoteSettings,
-    pub(crate) keys: HashSet<String>,
+    pub(crate) devices: HashMap<String, String>,
 }

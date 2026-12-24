@@ -1,4 +1,4 @@
-//! Settings → Connections → Networking and Remote Control (ADR-0023).
+//! Settings → Connections → Networking and Remote Controller (ADR-0023).
 
 use crate::controller::with_controller;
 use crate::ui::{self, AppWindow};
@@ -21,8 +21,9 @@ pub(super) fn connect(ui: &AppWindow) {
     settings
         .on_set_check_web_on_launch(|on| with_controller(|c| c.set_check_web_remote_on_launch(on)));
     settings.on_set_web_pre_releases(|on| with_controller(|c| c.set_web_remote_pre_releases(on)));
-    settings.on_set_remote(|on| with_controller(|c| c.set_remote_control(on)));
+    settings.on_set_controller(|on| with_controller(|c| c.set_allow_controller(on)));
     settings.on_set_allow_new(|on| with_controller(|c| c.set_allow_new_devices(on)));
+    settings.on_set_require_password(|on| with_controller(|c| c.set_require_remote_password(on)));
     settings.on_set_password(|text| with_controller(|c| c.set_remote_password_text(&text)));
     settings.on_rename_device(|id, name| {
         with_controller(|c| c.rename_remote_device(i64::from(id), &name))
