@@ -3,7 +3,6 @@
 
 import { CheckBox } from "../controls/check_box.slint";
 import { TextField } from "../controls/text_field.slint";
-import { RenameField } from "../playlist/rename_field.slint";
 import { TimerButton } from "../show/timers.slint";
 import { Theme } from "../theme/theme.slint";
 import { NetworkSettings } from "network.slint";
@@ -102,30 +101,12 @@ export component RemoteOptions inherits VerticalLayout {
                     padding-left: 12px;
                     padding-right: 6px;
                     spacing: 10px;
-                    Rectangle {
+                    Text {
                         horizontal-stretch: 1;
-                        // Renaming in place: Enter saves, Esc cancels,
-                        // clicking elsewhere saves.
-                        if NetworkSettings.renaming == index: RenameField {
-                            width: parent.width;
-                            height: parent.height;
-                            name: device.name;
-                            canceled => { NetworkSettings.renaming = -1; }
-                            done(text) => {
-                                // Also told when the field goes away.
-                                if (NetworkSettings.renaming == index) {
-                                    NetworkSettings.renaming = -1;
-                                    NetworkSettings.rename-device(device.id, text);
-                                }
-                            }
-                        }
-                        if NetworkSettings.renaming != index: Text {
-                            width: parent.width;
-                            text: device.name;
-                            color: Theme.text;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
+                        text: device.name;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        overflow: elide;
                     }
                     Text {
                         text: device.pairing-code != "" ? "PAIRING: " + device.pairing-code
@@ -134,29 +115,16 @@ export component RemoteOptions inherits VerticalLayout {
                         font-weight: device.pairing-code != "" ? 600 : 400;
                         vertical-alignment: center;
                     }
-                    // The icons sit 6px inside their buttons, so no gap
-                    // leaves 12px between them.
-                    HorizontalLayout {
-                        spacing: 0px;
-                        if device.pairing-code == "": VerticalLayout {
-                            alignment: center;
-                            TimerButton {
-                                label: "Rename";
-                                commands: "M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z";
-                                clicked => { NetworkSettings.renaming = index; }
-                            }
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            TimerButton {
-                                label: device.pairing-code == "" ? "Remove" : "Stop Pairing";
-                                commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
-                                clicked => {
-                                    if (device.pairing-code == "") {
-                                        NetworkSettings.remove-device(device.id);
-                                    } else {
-                                        NetworkSettings.stop-pairing(device.connection);
-                                    }
+                    VerticalLayout {
+                        alignment: center;
+                        TimerButton {
+                            label: device.pairing-code == "" ? "Remove" : "Stop Pairing";
+                            commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                            clicked => {
+                                if (device.pairing-code == "") {
+                                    NetworkSettings.remove-device(device.id);
+                                } else {
+                                    NetworkSettings.stop-pairing(device.connection);
                                 }
                             }
                         }

@@ -16,14 +16,16 @@ fn remotes_sign_in_pair_and_ask_for_actions_in_json() {
         matches!(bare, Request::Pair { name, password } if name.is_empty() && password.is_empty())
     );
     let sign_in: Request =
-        serde_json::from_str(r#"{"type":"sign_in","secret":"abc"}"#).expect("reads");
+        serde_json::from_str(r#"{"type":"sign_in","secret":"abc","name":"Lectern"}"#)
+            .expect("reads");
     assert_eq!(
         sign_in,
         Request::SignIn {
-            secret: "abc".into()
+            secret: "abc".into(),
+            name: "Lectern".into()
         }
     );
-    let actions: Vec<Option<RemoteAction>> = ["next", "previous", "black", "clear", "forget"]
+    let actions: Vec<Option<RemoteAction>> = ["next", "previous", "black", "clear", "rename"]
         .iter()
         .map(|kind| {
             serde_json::from_str::<Request>(&format!(r#"{{"type":"{kind}"}}"#))
@@ -60,11 +62,6 @@ fn replies_say_what_happened_and_why() {
     .expect("writes");
     assert_eq!(options["type"], "options");
     assert_eq!(options["new_devices"], false);
-    let paired = serde_json::to_value(Reply::Paired {
-        secret: "s".into(),
-        name: "Phone".into(),
-    })
-    .expect("writes");
+    let paired = serde_json::to_value(Reply::Paired { secret: "s".into() }).expect("writes");
     assert_eq!(paired["secret"], "s");
-    assert_eq!(paired["name"], "Phone");
 }

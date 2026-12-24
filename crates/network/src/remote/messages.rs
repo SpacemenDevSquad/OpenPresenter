@@ -8,9 +8,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub(crate) enum Request {
-    /// A paired device signs in as a Controller with its secret.
+    /// A paired device signs in as a Controller with its secret, and the
+    /// name it now goes by.
     SignIn {
         secret: String,
+        #[serde(default)]
+        name: String,
     },
     /// A new device has started pairing: OpenPresenter shows its name and
     /// the pairing code until it pairs or leaves. Sent again whenever the
@@ -27,8 +30,11 @@ pub(crate) enum Request {
         #[serde(default)]
         password: String,
     },
-    /// A signed-in device no longer wants to be paired.
-    Forget,
+    /// A signed-in device changed its name. Devices choose their own.
+    Rename {
+        #[serde(default)]
+        name: String,
+    },
     Next,
     Previous,
     Black,
@@ -63,11 +69,9 @@ pub(crate) enum Reply {
         password: bool,
     },
     /// Paired: sign in with `secret` from now on.
-    Paired { secret: String, name: String },
-    /// Signed in, under the name OpenPresenter knows the device by.
-    SignedIn { name: String },
-    /// The device was renamed in OpenPresenter.
-    Named { name: String },
+    Paired { secret: String },
+    /// Signed in.
+    SignedIn,
     /// Not let in, or signed out. Only a wrong password leaves the
     /// connection open, to try again; anything else closes it.
     Refused { reason: Refusal },

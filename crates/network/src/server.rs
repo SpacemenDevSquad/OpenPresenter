@@ -160,15 +160,6 @@ impl Server {
         });
     }
 
-    /// Renames the device with `key`; if it is signed in, it is told.
-    pub fn rename_device(&self, key: &str, name: &str) {
-        self.shared.remote.send_modify(|state| {
-            if let Some(known) = state.devices.get_mut(key) {
-                *known = name.to_owned();
-            }
-        });
-    }
-
     /// Stops listening and closes every connection. The port is free again
     /// when this returns.
     pub fn stop(mut self) {

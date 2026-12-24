@@ -75,7 +75,6 @@ fn a_device_pairs_with_the_code_both_screens_show_and_signs_in_again() {
     assert_eq!(wrong["reason"], "wrong_password");
     let paired = phone.say(r#"{"type":"pair","password":"amen","name":"Pastor's iPhone"}"#);
     assert_eq!(paired["type"], "paired");
-    assert_eq!(paired["name"], "Pastor's iPhone");
     let secret = paired["secret"].as_str().expect("a secret").to_owned();
     assert_eq!(
         next_event(&events),
@@ -114,7 +113,6 @@ fn a_device_pairs_with_the_code_both_screens_show_and_signs_in_again() {
     assert_eq!(options["new_devices"], false);
     let signed_in = again.say(&format!(r#"{{"type":"sign_in","secret":"{secret}"}}"#));
     assert_eq!(signed_in["type"], "signed_in");
-    assert_eq!(signed_in["name"], "Pastor's iPhone");
     let (mut newcomer, _) = Remote::with_options(server.port());
     assert_eq!(newcomer.identity, again.identity);
     assert_ne!(
@@ -179,42 +177,57 @@ fn controllers_turned_off_are_signed_out_and_devices_see_it() {
 }
 
 #[test]
-fn devices_are_renamed_forgotten_or_ask_to_be_forgotten() {
+fn devices_name_themselves_and_removed_ones_are_signed_out() {
     let (server, events) = start(
-        "forget",
+        "names",
         settings(false, ""),
         &[("tablet", "Tablet"), ("phone", "Phone")],
     );
     let (mut tablet, _) = Remote::with_options(server.port());
-    tablet.say(r#"{"type":"sign_in","secret":"tablet"}"#);
-    let (mut phone, _) = Remote::with_options(server.port());
-    phone.say(r#"{"type":"sign_in","secret":"phone"}"#);
-    let _ = next_event(&events);
-    let _ = next_event(&events);
-
-    server.rename_device("tablet", "Lectern");
-    assert_eq!(tablet.hear()["name"], "Lectern");
-    server.forget_device("tablet");
-    assert_eq!(tablet.hear()["reason"], "unknown_device");
-    let (mut returning, _) = Remote::with_options(server.port());
-    let refused = returning.say(r#"{"type":"sign_in","secret":"tablet"}"#);
-    assert_eq!(refused["reason"], "unknown_device");
-
-    let _ = next_event(&events); // The tablet disconnected.
-    phone.send(r#"{"type":"forget"}"#);
-    assert!(phone.closes());
+    tablet.say(r#"{"type":"sign_in","secret":"tablet","name":"Lectern"}"#);
     assert_eq!(
         next_event(&events),
-        Event::Unpaired {
+        Event::Connected {
+            key: "tablet".into()
+        }
+    );
+    assert_eq!(
+        next_event(&events),
+        Event::Renamed {
+            key: "tablet".into(),
+            name: "Lectern".into()
+        }
+    );
+    // A right-to-left override, written as JSON escapes it.
+    tablet.send(r#"{"type":"rename","name":"  Front\u202e row  "}"#);
+    assert_eq!(
+        next_event(&events),
+        Event::Renamed {
+            key: "tablet".into(),
+            name: "Front row".into()
+        }
+    );
+    // The same name as before changes nothing.
+    let (mut phone, _) = Remote::with_options(server.port());
+    phone.say(r#"{"type":"sign_in","secret":"phone","name":"Phone"}"#);
+    assert_eq!(
+        next_event(&events),
+        Event::Connected {
             key: "phone".into()
         }
     );
+
+    server.forget_device("tablet");
+    assert_eq!(tablet.hear()["reason"], "unknown_device");
     assert_eq!(
         next_event(&events),
         Event::Disconnected {
-            key: "phone".into()
+            key: "tablet".into()
         }
     );
+    let (mut returning, _) = Remote::with_options(server.port());
+    let refused = returning.say(r#"{"type":"sign_in","secret":"tablet"}"#);
+    assert_eq!(refused["reason"], "unknown_device");
 }
 
 #[test]

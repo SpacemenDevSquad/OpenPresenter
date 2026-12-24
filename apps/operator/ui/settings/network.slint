@@ -22,6 +22,8 @@ export global NetworkSettings {
     in property <bool> locked;
     in-out property <string> port;
     in property <string> status;
+    // While listening: a reminder about the firewall, with the port.
+    in property <string> firewall;
     callback set-listening(bool);
     callback set-port(string);
     // The web remote: the version downloaded ("" for none) and its size,
@@ -43,19 +45,17 @@ export global NetworkSettings {
     callback set-check-web-on-launch(bool);
     callback set-web-pre-releases(bool);
     // Remote Controller: the switches, the password new devices pair with
-    // when it is required, and the devices: pairing now, then paired
-    // (`renaming` is the row being renamed, or -1).
+    // when it is required, and the devices: pairing now, then paired.
+    // Devices choose their own names.
     in-out property <bool> controller;
     in-out property <bool> allow-new;
     in-out property <bool> require-password;
     in-out property <string> password;
     in property <[RemoteDeviceRow]> devices;
-    in-out property <int> renaming: -1;
     callback set-controller(bool);
     callback set-allow-new(bool);
     callback set-require-password(bool);
     callback set-password(string);
-    callback rename-device(int, string);
     callback remove-device(int);
     callback stop-pairing(int);
     callback shown();
@@ -102,6 +102,10 @@ export component NetworkOptions inherits VerticalLayout {
     }
     if NetworkSettings.status != "": Text {
         text: NetworkSettings.status;
+        color: Theme.muted-text;
+    }
+    if NetworkSettings.firewall != "": Text {
+        text: NetworkSettings.firewall;
         color: Theme.muted-text;
     }
 }

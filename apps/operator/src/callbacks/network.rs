@@ -25,9 +25,6 @@ pub(super) fn connect(ui: &AppWindow) {
     settings.on_set_allow_new(|on| with_controller(|c| c.set_allow_new_devices(on)));
     settings.on_set_require_password(|on| with_controller(|c| c.set_require_remote_password(on)));
     settings.on_set_password(|text| with_controller(|c| c.set_remote_password_text(&text)));
-    settings.on_rename_device(|id, name| {
-        with_controller(|c| c.rename_remote_device(i64::from(id), &name))
-    });
     settings.on_remove_device(|id| with_controller(|c| c.remove_remote_device(i64::from(id))));
     settings.on_stop_pairing(|connection| {
         if let Ok(connection) = u64::try_from(connection) {

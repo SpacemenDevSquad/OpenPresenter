@@ -36,7 +36,6 @@ pub(crate) async fn serve(mut socket: WebSocket, shared: Arc<Shared>) {
         pairing_name: String::new(),
         wrong_passwords: 0,
         secret: None,
-        name: String::new(),
         options: None,
     };
     session.run(changes).await;
@@ -62,8 +61,6 @@ struct Session {
     wrong_passwords: u32,
     /// The device's secret, once signed in.
     secret: Option<String>,
-    /// Its name, as last sent, once signed in.
-    name: String,
     /// The options last sent, before signing in.
     options: Option<Reply>,
 }
@@ -107,12 +104,9 @@ impl Session {
     async fn handle(&mut self, request: Request) -> Next {
         if let Some(secret) = self.secret.clone() {
             return match request {
-                Request::Forget => {
-                    self.shared.remote.send_modify(|state| {
-                        state.devices.remove(&secret);
-                    });
-                    self.event(Event::Unpaired { key: secret });
-                    Next::Close
+                Request::Rename { name } => {
+                    self.rename(secret, &name);
+                    Next::Continue
                 }
                 request => {
                     if let Some(action) = request.action() {
@@ -126,7 +120,7 @@ impl Session {
             };
         }
         match request {
-            Request::SignIn { secret } => self.sign_in(secret).await,
+            Request::SignIn { secret, name } => self.sign_in(secret, &name).await,
             Request::Pairing { name } => {
                 let allowed = may_start_pairing(&self.shared.remote.borrow());
                 self.start_pairing(allowed, &name).await
@@ -158,18 +152,36 @@ impl Session {
         }
     }
 
-    async fn sign_in(&mut self, secret: String) -> Next {
-        let allowed = {
-            let state = self.shared.remote.borrow();
-            may_stay(&state, &secret).map(|()| state.devices.get(&secret).cloned())
-        };
+    async fn sign_in(&mut self, secret: String, name: &str) -> Next {
+        let allowed = may_stay(&self.shared.remote.borrow(), &secret);
         match allowed {
-            Ok(name) => {
-                self.signed_in(secret, name.unwrap_or_default());
-                let name = self.name.clone();
-                self.send(&Reply::SignedIn { name }).await
+            Ok(()) => {
+                self.signed_in(secret.clone());
+                if !name.trim().is_empty() {
+                    self.rename(secret, name);
+                }
+                self.send(&Reply::SignedIn).await
             }
             Err(reason) => self.refuse(reason).await,
+        }
+    }
+
+    /// The device named itself: kept, and told to OpenPresenter if it
+    /// changed. Devices choose their own names.
+    fn rename(&mut self, secret: String, name: &str) {
+        let name = clean_name(name);
+        let changed =
+            self.shared
+                .remote
+                .send_if_modified(|state| match state.devices.get_mut(&secret) {
+                    Some(known) if *known != name => {
+                        known.clone_from(&name);
+                        true
+                    }
+                    _ => false,
+                });
+        if changed {
+            self.event(Event::Renamed { key: secret, name });
         }
     }
 
@@ -202,33 +214,25 @@ impl Session {
                     name: name.clone(),
                     key: secret.clone(),
                 });
-                self.signed_in(secret.clone(), name.clone());
-                self.send(&Reply::Paired { secret, name }).await
+                self.signed_in(secret.clone());
+                self.send(&Reply::Paired { secret }).await
             }
         }
     }
 
-    fn signed_in(&mut self, secret: String, name: String) {
+    fn signed_in(&mut self, secret: String) {
         self.end_pairing();
-        self.name = name;
         self.secret = Some(secret.clone());
         self.event(Event::Connected { key: secret });
     }
 
     /// The settings or devices changed: sign out a device that may no
-    /// longer stay, or tell it what changed.
+    /// longer stay, or tell one not signed in what it may do now.
     async fn changed(&mut self, state: &RemoteState) -> Next {
         if let Some(secret) = &self.secret {
-            if let Err(reason) = may_stay(state, secret) {
-                return self.refuse(reason).await;
-            }
-            match state.devices.get(secret) {
-                Some(name) if *name != self.name => {
-                    self.name = name.clone();
-                    let name = name.clone();
-                    self.send(&Reply::Named { name }).await
-                }
-                _ => Next::Continue,
+            match may_stay(state, secret) {
+                Ok(()) => Next::Continue,
+                Err(reason) => self.refuse(reason).await,
             }
         } else {
             if self.pairing {

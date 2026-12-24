@@ -1,6 +1,7 @@
 //! Settings → Connections → Remote Controller: whether devices may connect
 //! as Controllers, pairing new ones (and their codes while they pair), the
-//! paired devices, and doing what they ask.
+//! paired devices and the names they give themselves, and doing what they
+//! ask.
 
 use crate::controller::Controller;
 use crate::ui;
@@ -105,27 +106,6 @@ impl Controller {
         self.show_remote_settings();
     }
 
-    /// A device's name was changed. An empty name puts it back; a long
-    /// one is cut, as names devices give are.
-    pub fn rename_remote_device(&mut self, id: i64, name: &str) {
-        if !name.trim().is_empty() {
-            let name = network::clean_name(name);
-            let key = self
-                .paired_devices()
-                .into_iter()
-                .find(|device| device.id == id)
-                .map(|device| device.key);
-            if let Some(database) = self.database()
-                && let Err(error) = database.rename_remote_device(id, &name)
-            {
-                tracing::warn!(%error, "couldn't rename a remote device");
-            } else if let (Some(server), Some(key)) = (&self.network.server, key) {
-                server.rename_device(&key, &name);
-            }
-        }
-        self.show_remote_devices();
-    }
-
     /// Stops a device's pairing; it is told so.
     pub fn stop_remote_pairing(&mut self, connection: u64) {
         if let Some(server) = &self.network.server {
@@ -178,12 +158,12 @@ impl Controller {
                 .network
                 .pairing
                 .retain(|pairing| pairing.connection != connection),
-            Event::Unpaired { key } => {
+            Event::Renamed { key, name } => {
                 if let Some(database) = self.database()
                     && let Ok(Some(id)) = database.remote_device_with_key(&key)
-                    && let Err(error) = database.remove_remote_device(id)
+                    && let Err(error) = database.rename_remote_device(id, &name)
                 {
-                    tracing::warn!(%error, "couldn't forget a remote device");
+                    tracing::warn!(%error, "couldn't keep a remote device's new name");
                 }
             }
             Event::Paired { name, key } => {

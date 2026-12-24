@@ -22,3 +22,8 @@ fn people_are_told_the_address_to_open_on_their_remote() {
 fn a_port_in_use_says_which_port() {
     assert!(port_problem(&NetworkError::PortTaken(8543)).contains("8543"));
 }
+
+#[test]
+fn the_firewall_reminder_names_the_port_in_use() {
+    assert!(firewall_note(9000).contains("9000"));
+}

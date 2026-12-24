@@ -176,6 +176,12 @@ impl Controller {
             String::new()
         };
         settings.set_status(status.into());
+        let firewall = if self.network.server.is_some() {
+            firewall_note(port)
+        } else {
+            String::new()
+        };
+        settings.set_firewall(firewall.into());
     }
 }
 
@@ -191,6 +197,11 @@ pub(crate) fn listening_at(address: Option<std::net::IpAddr>, port: u16) -> Stri
         Some(address) => format!("Listening at http://{address}:{port}"),
         None => format!("Listening on port {port}"),
     }
+}
+
+/// What to check when devices can't reach OpenPresenter.
+pub(crate) fn firewall_note(port: u16) -> String {
+    format!("Make sure your firewall is off or allows port {port}")
 }
 
 /// Why the server couldn't start, for people.

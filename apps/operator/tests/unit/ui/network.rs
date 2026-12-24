@@ -3,7 +3,6 @@
 use super::support::{wait, window};
 use crate::ui::{self, AppWindow, RemoteDeviceRow};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
-use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -78,38 +77,27 @@ fn shown(ui: &AppWindow, text: &str) -> bool {
 }
 
 #[test]
-fn paired_devices_are_renamed_in_place_and_removed() {
+fn paired_devices_are_removed_but_not_renamed() {
     let ui = open(2000.0);
     let settings = ui.global::<ui::NetworkSettings>();
     settings.set_devices(Rc::new(VecModel::from(vec![paired(4, "Phone", true)])).into());
-    let heard = Rc::new(RefCell::new(Vec::new()));
-    let note = heard.clone();
-    settings
-        .on_rename_device(move |id, name| note.borrow_mut().push(format!("rename {id} {name}")));
-    let note = heard.clone();
-    settings.on_remove_device(move |id| note.borrow_mut().push(format!("remove {id}")));
+    let removed = Rc::new(RefCell::new(Vec::new()));
+    let note = removed.clone();
+    settings.on_remove_device(move |id| note.borrow_mut().push(id));
     ui.show().expect("shows");
     wait(50);
-    control(&ui, "RemoteOptions", AccessibleRole::Button, "Rename")
-        .invoke_accessible_default_action();
-    wait(50);
-    // The name is typed over, then Enter saves it.
-    ui.window()
-        .dispatch_event(WindowEvent::KeyPressed { text: "P".into() });
-    ui.window()
-        .dispatch_event(WindowEvent::KeyReleased { text: "P".into() });
-    let enter: slint::SharedString = Key::Return.into();
-    ui.window().dispatch_event(WindowEvent::KeyPressed {
-        text: enter.clone(),
-    });
-    ui.window()
-        .dispatch_event(WindowEvent::KeyReleased { text: enter });
-    wait(20);
-    assert_eq!(settings.get_renaming(), -1);
+    let buttons: Vec<String> = section(&ui, "RemoteOptions")
+        .query_descendants()
+        .match_accessible_role(AccessibleRole::Button)
+        .find_all()
+        .iter()
+        .filter_map(|button| button.accessible_label().map(|label| label.to_string()))
+        .collect();
+    assert_eq!(buttons, ["Remove"], "devices choose their own names");
     control(&ui, "RemoteOptions", AccessibleRole::Button, "Remove")
         .invoke_accessible_default_action();
     wait(20);
-    assert_eq!(*heard.borrow(), ["rename 4 P", "remove 4"]);
+    assert_eq!(*removed.borrow(), [4]);
 }
 
 #[test]
@@ -137,12 +125,6 @@ fn devices_say_whether_they_are_connected_or_pairing_and_a_pairing_can_be_stoppe
     assert!(shown(&ui, "PAIRING: 042-917"));
     assert!(shown(&ui, "Connected"));
     assert!(shown(&ui, "Disconnected"));
-    let renames = section(&ui, "RemoteOptions")
-        .query_descendants()
-        .match_accessible_role(AccessibleRole::Button)
-        .match_predicate(|element| element.accessible_label().as_deref() == Some("Rename"))
-        .find_all();
-    assert_eq!(renames.len(), 2, "only paired devices are renamed");
     control(&ui, "RemoteOptions", AccessibleRole::Button, "Stop Pairing")
         .invoke_accessible_default_action();
     wait(20);

@@ -309,7 +309,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | Settings → Connections shows Displays, Networking and Remote Controller; the sidebar's links scroll to each | | | |
-| Listen on the network: "Listening at http://…:8543"; a device's browser at that address gets nothing (refused) until the Web Remote is downloaded | | | |
+| Listen on the network: "Listening at http://…:8543", and under it "Make sure your firewall is off or allows port 8543"; a device's browser at that address gets nothing (refused) until the Web Remote is downloaded | | | |
 | The port can't be changed while listening; changed while off, it is used next time | | | |
 | Another program on the port (`python3 -m http.server 8543`): turning networking on says the port is in use, and the switch turns off | | | |
 | Quit with networking on: the next launch listens again without slowing startup | | | |
@@ -326,16 +326,19 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | The displays box is a third taller and as wide as the page | | | |
 | "Require password for new devices" grays out with "Allow new devices" off; unchecked, the password field hides | | | |
 | With Allow Controller off, the Web Remote says "Nothing to connect to"; turned on, a Controller button appears without reloading | | | |
-| Controller on a new device: it shows in OpenPresenter's devices box with a green PAIRING: XXX-XXX matching the device's code; a wrong password says so; the right one pairs, named as typed (20 characters at most) | | | |
-| While pairing, changing the name on the device changes it in OpenPresenter's list within a moment | | | |
+| Controller on a new device: it shows in OpenPresenter's devices box with a green PAIRING: XXX-XXX matching the device's code; a wrong password says so; the right one pairs, with the name in the device's navbar | | | |
+| The device's name is in its navbar; the pencil edits it in place (Enter or tapping away saves, Esc cancels, 20 characters at most), and OpenPresenter's list follows within a moment, while pairing too | | | |
 | The trash icon on a pairing device stops it, and the device says OpenPresenter stopped the pairing | | | |
-| Paired devices say Connected (blue) or Disconnected (red); the pencil renames in place (Enter saves, Esc cancels) and the device shows the new name at once | | | |
+| Paired devices say Connected (blue) or Disconnected (red), with only a trash icon | | | |
 | Under Web Remote: "Works in Chrome 90+, Firefox 90+ and Safari 14.1+", read from the downloaded remote | | | |
 | A fresh library: everything under Networking and Remote Controller is off except Check for updates on launch | | | |
 | A browser too old for the remote (Safari 13) says it is too old instead of waiting | | | |
 | Without a required password, a device pairs with none; required but empty, it is refused | | | |
-| A paired device reopened signs in by itself, also with Allow new devices off; renamed in OpenPresenter, its name changes | | | |
-| Removing a device in OpenPresenter sends it home; Forget on the device removes it from OpenPresenter's list | | | |
+| A paired device reopened starts at home; tapping Controller signs in without pairing, also with Allow new devices off |
+| The logo goes home, and OpenPresenter shows the device Disconnected; Controller connects it again |
+| Home's Controller card rises into view each time home shows; every screen change fades (350 ms) |
+| On a phone's width the navbar shows only the logo, the name and the green or red dot | | | |
+| Removing a device in OpenPresenter sends it home, and it has to pair again | | | |
 | Restarting OpenPresenter with a device open: it reconnects and signs in again on its own | | | |
 
 ## Reference hardware

@@ -31,10 +31,12 @@ pub enum Event {
         /// The secret it was given.
         key: String,
     },
-    /// A paired device asked to be forgotten. It has been signed out.
-    Unpaired {
+    /// A paired device changed its name. Devices choose their own.
+    Renamed {
         /// Its secret.
         key: String,
+        /// Its new name, cleaned up.
+        name: String,
     },
     /// A paired device signed in.
     Connected {
