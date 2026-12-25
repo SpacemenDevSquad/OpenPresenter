@@ -45,7 +45,7 @@ fn software_ranks_hardware_decoders_out() {
 
 #[test]
 fn software_takes_a_software_decoder() {
-    if crate::gstreamer_setup::init().is_err() {
+    if media::gstreamer_setup::init().is_err() {
         return;
     }
     super::use_decoder(VideoDecoder::Software);

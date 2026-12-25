@@ -20,12 +20,8 @@
 pub(crate) mod camera_modes;
 pub(crate) mod pipelines;
 
-/// Each system's display capture source.
-mod screen_source;
-
 use crate::live_input::camera_modes::{best_mode, modes_of};
 use crate::live_input::pipelines::{find_device, picture_pipeline, sound_pipeline};
-use crate::live_input::screen_source as platform;
 use gstreamer as gst;
 use gstreamer::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -35,7 +31,7 @@ use std::sync::{Arc, Mutex};
 pub struct LiveSettings {
     /// The picture, if it shows one.
     pub picture: Option<Picture>,
-    /// The sound input's id ([`device_id`](crate::audio::output::device_id)), if it plays one.
+    /// The sound input's id ([`device_id`](media::gstreamer_setup::device_id)), if it plays one.
     pub sound: Option<String>,
     /// How loud: 1.0 as it comes in, 0.0 silent, 2.0 twice as loud.
     pub volume: f64,
@@ -52,7 +48,7 @@ pub struct LiveSettings {
 /// Where a live picture comes from.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Picture {
-    /// The camera or capture card with this id ([`device_id`](crate::audio::output::device_id)).
+    /// The camera or capture card with this id ([`device_id`](media::gstreamer_setup::device_id)).
     Camera(String),
     /// A display of this computer.
     Screen(Screen),
@@ -184,7 +180,7 @@ fn run(
         valve,
         stop,
     } = shared;
-    if crate::gstreamer_setup::init().is_err() {
+    if media::gstreamer_setup::init().is_err() {
         tracing::error!("couldn't start GStreamer for a live picture");
         return;
     }
@@ -283,7 +279,7 @@ fn next_error(pipeline: &gst::Pipeline, waited: &mut bool) -> Option<gst::Messag
 /// The system's source capturing `screen`; `None` where there is none
 /// (logged).
 fn screen_source(screen: Screen) -> Option<gst::Element> {
-    let made = platform::screen_source(screen);
+    let made = media::screen_source(screen.index, screen.rect, screen.pointer);
     if let Err(error) = &made {
         tracing::warn!(%error, "can't capture the display here");
     }

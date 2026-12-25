@@ -23,7 +23,7 @@ static OWN_RANKS: OnceLock<Mutex<HashMap<String, gst::Rank>>> = OnceLock::new();
 
 /// Uses `choice` for the videos started from now on.
 pub(crate) fn use_decoder(choice: VideoDecoder) {
-    if let Err(error) = crate::gstreamer_setup::init() {
+    if let Err(error) = media::gstreamer_setup::init() {
         tracing::warn!(%error, "couldn't start GStreamer to choose a video decoder");
         return;
     }

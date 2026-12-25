@@ -116,7 +116,7 @@ impl AudioOutput {
         let spawned = std::thread::Builder::new()
             .name("audio-devices".into())
             .spawn(move || {
-                if let Err(error) = crate::gstreamer_setup::init() {
+                if let Err(error) = media::gstreamer_setup::init() {
                     tracing::warn!(%error, "couldn't start GStreamer");
                     return;
                 }
@@ -139,8 +139,8 @@ impl AudioOutput {
                 // (see `devices_of`). Only starting and stopping wait for
                 // other listings.
                 let providers = {
-                    let _one_at_a_time = crate::gstreamer_setup::monitor_lock();
-                    crate::gstreamer_setup::start_providers("Audio/Sink").unwrap_or_default()
+                    let _one_at_a_time = media::gstreamer_setup::monitor_lock();
+                    media::gstreamer_setup::start_providers("Audio/Sink").unwrap_or_default()
                 };
                 let buses: Vec<gst::Bus> =
                     providers.iter().map(|provider| provider.bus()).collect();
@@ -159,13 +159,14 @@ impl AudioOutput {
                             gst::MessageView::DeviceAdded(added) => {
                                 let device = added.device();
                                 if let Ok(mut known) = devices.lock() {
-                                    known.insert(device_id(&device), device);
+                                    known
+                                        .insert(media::gstreamer_setup::device_id(&device), device);
                                 }
                             }
                             gst::MessageView::DeviceRemoved(removed) => {
                                 let device = removed.device();
                                 if let Ok(mut known) = devices.lock() {
-                                    known.remove(&device_id(&device));
+                                    known.remove(&media::gstreamer_setup::device_id(&device));
                                 }
                             }
                             _ => {}
@@ -182,7 +183,7 @@ impl AudioOutput {
                         changed();
                     }
                 }
-                let _one_at_a_time = crate::gstreamer_setup::monitor_lock();
+                let _one_at_a_time = media::gstreamer_setup::monitor_lock();
                 for provider in providers {
                     provider.stop();
                 }
@@ -213,10 +214,10 @@ impl Drop for AudioOutput {
 
 /// Every sound output device plugged in now, by id (40 to 150 ms).
 fn list_devices() -> HashMap<String, gst::Device> {
-    match crate::gstreamer_setup::devices_of("Audio/Sink") {
+    match media::gstreamer_setup::devices_of("Audio/Sink") {
         Ok(listed) => listed
             .into_iter()
-            .map(|device| (device_id(&device), device))
+            .map(|device| (media::gstreamer_setup::device_id(&device), device))
             .collect(),
         Err(error) => {
             tracing::warn!(%error, "couldn't list sound devices");
@@ -232,31 +233,6 @@ fn silent_sink() -> Option<gst::Element> {
         .build()
         .map_err(|error| tracing::warn!(%error, "couldn't make a silent sound sink"))
         .ok()
-}
-
-/// A device's id, the same on every run: its system's own id where
-/// GStreamer gives one (macOS `unique-id`, and `avf.unique_id` for
-/// cameras, ADR-0013; Windows `device.id`, PipeWire
-/// and PulseAudio node and device names), else its name.
-///
-/// Must match `media::audio_devices` in the operator, which lists the
-/// devices the user picks from.
-pub fn device_id(device: &gst::Device) -> String {
-    const KEYS: [&str; 5] = [
-        "unique-id",
-        "avf.unique_id",
-        "device.id",
-        "node.name",
-        "device.name",
-    ];
-    device
-        .properties()
-        .and_then(|properties| {
-            KEYS.iter()
-                .find_map(|key| properties.get::<String>(*key).ok())
-        })
-        .filter(|id| !id.is_empty())
-        .unwrap_or_else(|| device.display_name().to_string())
 }
 
 #[cfg(test)]

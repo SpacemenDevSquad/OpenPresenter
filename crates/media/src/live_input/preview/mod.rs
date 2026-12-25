@@ -4,16 +4,11 @@
 //!
 //! It opens the source itself (the output engine has its own, ADR-0013),
 //! on a thread of its own, and closes it when dropped. A sound input is
-//! only measured, never played. Display capture uses each system's source,
-//! as the output engine does (`apps/output/src/live_input/`).
+//! only measured, never played.
 
-pub(crate) mod error;
 pub(crate) mod pipelines;
 
-/// Each system's display capture source (as in the output engine).
-mod screen_source;
-
-use crate::live_input::preview::error::PreviewError;
+use crate::live_input::error::LiveInputError;
 use crate::live_input::preview::pipelines::pipeline;
 use gstreamer::prelude::*;
 use gstreamer_video::prelude::*;
@@ -95,7 +90,7 @@ fn run(
 ) {
     let event = Arc::new(event);
     let pipeline = crate::gstreamer_setup::init()
-        .map_err(PreviewError::from)
+        .map_err(LiveInputError::from)
         .and_then(|()| pipeline(&source, event.clone()));
     let pipeline = match pipeline {
         Ok(pipeline) => pipeline,

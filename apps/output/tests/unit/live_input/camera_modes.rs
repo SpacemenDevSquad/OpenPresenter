@@ -36,7 +36,7 @@ fn the_camera_mode_fits_the_elements_shape_and_size() {
 
 #[test]
 fn modes_are_read_from_a_cameras_caps() {
-    if crate::gstreamer_setup::init().is_err() {
+    if media::gstreamer_setup::init().is_err() {
         return;
     }
     let caps: gst::Caps = "video/x-raw(memory:GLMemory), width=1920, height=1080, framerate=30/1; \
