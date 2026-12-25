@@ -45,6 +45,7 @@ python3 .github/scripts/check-layout.py  # file length, and no tests in src/
 | `crates/protocol`, `ipc` | Messages between the two, and the socket that carries them |
 | `crates/model` | Plain data. No I/O, drawing or UI; depends on nothing internal |
 | `crates/slide-render` | Slide → image. No windows or GPU |
+| `crates/web-renderer` | `slide-render` as WebAssembly, for the web remote |
 | `crates/database`, `presentation-file` | The SQLite library and settings; `.opp`, `.opd`, `.oplib`, `.opb` files |
 | `crates/media` | Converting and previewing pictures, video, sound and live sources |
 | `crates/import-*` | One crate per format |

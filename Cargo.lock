@@ -7110,6 +7110,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "web-renderer"
+version = "1.0.0"
+dependencies = [
+ "image",
+ "model",
+ "postcard",
+ "slide-render",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "web-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"

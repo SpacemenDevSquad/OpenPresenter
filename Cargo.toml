@@ -108,6 +108,10 @@ tungstenite = { version = "0.29", default-features = false, features = ["handsha
 # The icon inside the Windows programs (build scripts only, ADR-0017).
 winresource = { version = "0.1", default-features = false }
 
+# Calls between the web remote's JavaScript and the WebAssembly slide
+# renderer (crates/web-renderer, ADR-0023). Exact: the wasm-bindgen tool
+# the web remote's release uses must be this same version.
+wasm-bindgen = { version = "=0.2.130", default-features = false, features = ["std"] }
 # .opp presentation files (ADR-0004)
 postcard = { version = "1", default-features = false, features = ["use-std"] }
 brotli = "9"
@@ -195,6 +199,13 @@ strip = true
 # core and without link-time optimization, so it builds much faster. A bit
 # bigger and slower than `release`, which is what ships and what speed is
 # measured with. `cargo build --workspace --profile fast-release`.
+# The web remote's slide renderer (crates/web-renderer): small, since every
+# device downloads it.
+[profile.web]
+inherits = "release"
+opt-level = "z"
+lto = true
+
 [profile.fast-release]
 inherits = "release"
 lto = false
