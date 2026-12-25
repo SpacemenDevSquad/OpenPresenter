@@ -112,6 +112,10 @@ fn pictures_are_drawn_once_sent() {
     assert!(view.add_picture(&name, &postcard::to_allocvec(&stored).expect("encodes")));
     assert!(ink(&view.render(0, 64, 36).expect("a slide")) > 0);
     assert!(!view.add_picture("image/broken", b"not a picture"));
+    assert_eq!(view.pieces_of(0), std::slice::from_ref(&name));
+    assert!(view.pieces_of(1).is_empty(), "no such slide");
+    view.keep_pictures(&[]);
+    assert_eq!(ink(&view.render(0, 64, 36).expect("a slide")), 0, "let go");
 }
 
 #[test]

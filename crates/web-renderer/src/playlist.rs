@@ -59,6 +59,32 @@ impl PlaylistView {
         true
     }
 
+    /// The names of the pictures and posters slide `index` shows, to add
+    /// before drawing it.
+    pub fn pieces_of(&self, index: usize) -> Vec<String> {
+        let Some(slide) = self.presentation.slides().nth(index) else {
+            return Vec::new();
+        };
+        let images = model::images_used([slide])
+            .into_iter()
+            .map(|id| format!("image/{}", id.as_str()));
+        let posters = model::videos_used([slide])
+            .into_iter()
+            .map(|media| format!("poster/{}", media.as_str()));
+        images.chain(posters).collect()
+    }
+
+    /// Lets go of every picture and poster but those named `names`, and of
+    /// the decoded copies: a phone can't hold a whole playlist's pictures.
+    pub fn keep_pictures(&mut self, names: &[String]) {
+        self.pictures
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|name, _| names.contains(name));
+        self.renderer
+            .set_image_source(Box::new(SharedPictures(self.pictures.clone())));
+    }
+
     /// Shows the playlist in `bytes`, a `postcard` [`Presentation`], with
     /// the church's CCLI license number. False, keeping the last one, if
     /// it can't be read.

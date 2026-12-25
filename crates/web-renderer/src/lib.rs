@@ -50,6 +50,16 @@ impl WebRenderer {
         self.0.add_picture(name, bytes)
     }
 
+    /// The names of the pictures and posters slide `index` shows.
+    pub fn pieces_of(&self, index: usize) -> Vec<String> {
+        self.0.pieces_of(index)
+    }
+
+    /// Lets go of every picture and poster but those named `names`.
+    pub fn keep_pictures(&mut self, names: Vec<String>) {
+        self.0.keep_pictures(&names);
+    }
+
     /// Shows the playlist in `bytes`. False, keeping the last one, if it
     /// can't be read.
     pub fn set_playlist(&mut self, bytes: &[u8], ccli_license: Option<u32>) -> bool {
