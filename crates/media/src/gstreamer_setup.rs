@@ -15,9 +15,7 @@ use gstreamer::prelude::*;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
 
-/// GStreamer's device providers are shared by the whole program. Lists of
-/// devices, and the watcher of sound devices, start and stop them holding
-/// this, so two never do at once.
+/// Taken by [`monitor_lock`].
 static DEVICE_MONITORS: Mutex<()> = Mutex::new(());
 
 /// Starts GStreamer (again is fine), with the bundled plugins if there are
@@ -46,7 +44,9 @@ fn bundled_plugins() -> Option<PathBuf> {
     .find(|candidate| candidate.is_dir())
 }
 
-/// Held while device providers start or stop (see [`DEVICE_MONITORS`]).
+/// Held while device providers start or stop. They are shared by the
+/// whole program, so lists of devices and the watcher of sound devices
+/// never start or stop them at once.
 pub fn monitor_lock() -> MutexGuard<'static, ()> {
     // Nothing is guarded but the order: a panic elsewhere changes nothing.
     DEVICE_MONITORS
