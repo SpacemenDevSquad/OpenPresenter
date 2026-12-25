@@ -66,6 +66,7 @@ From then on every message is sealed binary JSON. The keys are new for each conn
 - **A thread per connection (tungstenite alone):** fine for a few remotes, but not for video later.
 - **MAC addresses:** a browser can't read them, and phones change them.
 - **A key per device instead of a password channel:** browsers on plain HTTP can't use `crypto.subtle`, and a secret sent in the clear could be copied; the channel protects both the password and the secret.
+- **A limit on wrong passwords across all connections:** each connection still waits and closes after five; where guessing is a worry, turning off Allow new devices once every remote is paired stops it completely.
 - **HTTPS with a certificate:** a computer on a church network has no name a certificate could be issued for, and a self-signed one makes every browser warn.
 
 ## Watch out
