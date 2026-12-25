@@ -140,10 +140,4 @@ pub const NETWORK: &[Credit] = &[
         "Apache-2.0 and ISC",
         "https://github.com/briansmith/ring",
     ),
-    credit(
-        "wasm-bindgen",
-        "Drawing slides on remotes",
-        MIT_APACHE,
-        "https://github.com/wasm-bindgen/wasm-bindgen",
-    ),
 ];

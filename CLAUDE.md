@@ -23,6 +23,10 @@ cargo deny check                   # after changing dependencies
 python3 .github/scripts/check-layout.py  # file length, and no tests in src/
 ```
 
+## On its own
+
+This repository stands alone. Its checks, tests and CI test only OpenPresenter: none builds or runs the web remote (OpenPresenter-Remote-Web) or checks the two together. Working together is tried by hand by the owner. Code and files only the web remote uses, such as its slide renderer, live in its repository.
+
 ## One step at a time
 
 - Each branch is one feature or one bug fix. Nothing for other features, not even partly: no placeholders, unused parameters or abstractions "for later". New ideas go in `docs/features.md` as ⬜.
@@ -45,7 +49,6 @@ python3 .github/scripts/check-layout.py  # file length, and no tests in src/
 | `crates/protocol`, `ipc` | Messages between the two, and the socket that carries them |
 | `crates/model` | Plain data. No I/O, drawing or UI; depends on nothing internal |
 | `crates/slide-render` | Slide → image. No windows or GPU |
-| `crates/web-renderer` | `slide-render` as WebAssembly, for the web remote |
 | `crates/database`, `presentation-file` | The SQLite library and settings; `.opp`, `.opd`, `.oplib`, `.opb` files |
 | `crates/media` | Converting and previewing pictures, video, sound and live sources |
 | `crates/import-*` | One crate per format |
