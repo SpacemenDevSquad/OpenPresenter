@@ -160,6 +160,8 @@ The network server and the remote's side of OpenPresenter are built; the remote'
 | Status | Feature |
 |---|---|
 | ✅ | Network remote: next and previous, and the quick menu's pinned macros, props and timers, from another device on the local network. Settings → Connections → Networking listens on a port (8543 unless changed); Remote Controller lets devices pair as a Controller over an encrypted connection (a code to compare on both screens, and a password if required) and lists them, named by themselves, to remove. The Web Remote pairs, signs in again and names itself, then shows Previous and Next (grayed out when there is nowhere to go) and Macros, Props and Timers tabs, kept up to date, in OpenPresenter's UI theme |
+| ✅ | The live slide on the Web Remote, drawn on the device by OpenPresenter's own renderer (WebAssembly) from the playlist sent ahead and kept there (500 MB a playlist, 900 MB in all), so the service sends only which slide is live. Previous and Next say where they are going until OpenPresenter confirms, through a dropped connection too |
+| ⬜ | The Web Remote as a wireless display, with the same renderer |
 | ✅ | Web Remote: Settings → Connections → Networking downloads it from GitHub (progress in the downloads bar), checks for updates (also at launch if asked, pre-releases if asked), shows its version and size, deletes it, and hosts it only when Host Web Remote is on. Networking works without it |
 | ⬜ | Stage display (current/next slide, clock) in any browser |
 | ⬜ | Bitfocus Companion / Stream Deck support |

@@ -346,6 +346,12 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Controller: Previous and Next are arrows of the same size; each press flashes the theme's highlight and fades back (350 ms); tapping quickly never zooms on an iPhone (pinching still does) | | | |
 | The Web Remote matches Settings → UI Theme (Violet, Dark, Orange), also on its home and pairing screens; changing the theme changes open remotes at once; reopened, it starts in the last theme | | | |
 | Controller → Timers: start, stop and reset match OpenPresenter's list; a running one counts down on the device within a second of OpenPresenter; one that keeps counting goes red below zero; a time-of-day timer shows its time until started | | | |
+| Controller with the OpenPresenter Examples playlist open: "Getting slides" once, then the live slide above Previous and Next, as on the display (fonts, pictures, shapes); a video shows its poster, a camera or display a gray box | | | |
+| Change slides in OpenPresenter: the remote follows at once; reload the remote: the slide shows again without fetching (no "Getting slides") | | | |
+| Tap Next with OpenPresenter's network off: "Going to the next slide" stays; turn networking back on: it goes to the next slide once, and the line goes; tapping Previous while waiting changes the line to "Going back a slide" | | | |
+| Edit a slide in OpenPresenter: the remote's slide changes about a second after typing stops | | | |
+| An older remote or OpenPresenter (different data): "Update OpenPresenter or the Web Remote to see slides", and the buttons still work | | | |
+| Safari 14 or Chrome 90: "Slides can't show in this browser", and the buttons still work | | | |
 
 ## Reference hardware
 
