@@ -92,6 +92,19 @@ pub fn bundled_font_files() -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
+/// The bundled font files of `family` (ignoring capitals), from the
+/// shared fonts folder: empty if it isn't bundled or the folder isn't
+/// found. Each family's files are in a folder named after it.
+pub fn bundled_files_of(family: &str) -> Vec<PathBuf> {
+    let folder_name = format!("{}/", family.to_lowercase().replace(' ', "-"));
+    bundled_font_files()
+        .into_iter()
+        .zip(BUNDLED_FONT_FILES)
+        .filter(|(_, relative)| is_bundled(family) && relative.starts_with(&folder_name))
+        .map(|(file, _)| file)
+        .collect()
+}
+
 /// Adds the bundled fonts to `database`. They are mapped from their files,
 /// not copied, so this is quick and both programs share one copy on disk
 /// (and in the system's file cache). Returns false if the fonts folder
@@ -138,3 +151,7 @@ pub fn is_bundled(family: &str) -> bool {
         .iter()
         .any(|bundled| bundled.eq_ignore_ascii_case(family))
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/fonts.rs"]
+mod tests;
