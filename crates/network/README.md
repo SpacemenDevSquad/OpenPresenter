@@ -1,6 +1,6 @@
 # Network
 
-OpenPresenter's server on the local network (ADR-0023). It serves the web remote's pages from the library's web-files folder (and downloads them from GitHub when asked), and lets remotes make an encrypted channel, pair as a Controller, move through slides and use the quick menu: pinned macros, props and timers. It runs in the operator, only while networking is turned on.
+OpenPresenter's server on the local network (ADR-0023). It serves the web remote's pages from the library's web-files folder (and downloads them from GitHub when asked), and lets remotes make an encrypted channel, pair as a Controller, move through slides and use the quick menu: pinned macros, props and timers. Controllers are sent the open playlist ahead, to draw the live slide themselves. It runs in the operator, only while networking is turned on.
 
 | File | What it does |
 |---|---|
@@ -12,8 +12,9 @@ OpenPresenter's server on the local network (ADR-0023). It serves the web remote
 | [`src/error.rs`](src/error.rs) | Why the server couldn't start. |
 | [`src/remote/mod.rs`](src/remote/mod.rs) | The Remote Controller settings and the actions remotes can ask for. |
 | [`src/remote/messages.rs`](src/remote/messages.rs) | The sealed JSON messages remotes send and get back. |
-| [`src/remote/controls.rs`](src/remote/controls.rs) | What Controllers see (slide buttons, pinned macros, props, timers), and what each was last sent, to send only what changed. |
+| [`src/remote/controls.rs`](src/remote/controls.rs) | What Controllers see (slide buttons, the live slide, pinned macros, props, timers), and what each was last sent, to send only what changed. |
 | [`src/remote/pictures.rs`](src/remote/pictures.rs) | Props' pictures as small JPEGs in base64. |
+| [`src/remote/playlist.rs`](src/remote/playlist.rs) | The open playlist offered to Controllers as named pieces with their sizes, and each piece sealed and sent when asked for. |
 | [`src/remote/pairing.rs`](src/remote/pairing.rs) | Who may pair, sign in and stay, and what devices are told they may do; new secrets, and device names cleaned of hidden characters (20 characters at most). |
 | [`src/remote/connection.rs`](src/remote/connection.rs) | One remote's WebSocket: its channel, pairing or signing in, and its requests until it leaves. |
 | [`src/remote/secure/mod.rs`](src/remote/secure/mod.rs) | The encrypted channel, and hex. |

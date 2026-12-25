@@ -2,7 +2,7 @@
 //! (sealed, `secure`). Each has a `type`: `{"type":"sign_in","secret":"…"}`.
 
 use super::RemoteAction;
-use super::controls::{MacroButton, PropButton};
+use super::controls::{LiveSlide, MacroButton, PropButton};
 use serde::{Deserialize, Serialize};
 
 /// What a remote sends.
@@ -36,8 +36,20 @@ pub(crate) enum Request {
         #[serde(default)]
         name: String,
     },
-    Next,
-    Previous,
+    /// The next slide, if `from` is still live (safe to resend).
+    Next {
+        #[serde(flatten)]
+        from: LiveSlide,
+    },
+    /// The previous slide, if `from` is still live (safe to resend).
+    Previous {
+        #[serde(flatten)]
+        from: LiveSlide,
+    },
+    /// Sends these pieces of the offered playlist, each as it is read.
+    Fetch {
+        names: Vec<String>,
+    },
     /// Runs a pinned macro.
     RunMacro {
         id: i64,
@@ -61,8 +73,8 @@ impl Request {
     /// The action asked for, if this is one.
     pub(crate) fn action(&self) -> Option<RemoteAction> {
         match self {
-            Request::Next => Some(RemoteAction::Next),
-            Request::Previous => Some(RemoteAction::Previous),
+            Request::Next { from } => Some(RemoteAction::Next { from: from.clone() }),
+            Request::Previous { from } => Some(RemoteAction::Previous { from: from.clone() }),
             Request::RunMacro { id } => Some(RemoteAction::RunMacro { id: *id }),
             Request::Prop { id, on } => Some(RemoteAction::SetProp { id: *id, on: *on }),
             Request::Timer { id, running } => Some(RemoteAction::SetTimer {
@@ -97,6 +109,17 @@ pub(crate) enum Reply {
     SignedIn,
     /// Which slide buttons do anything.
     Slides { previous: bool, next: bool },
+    /// The live slide.
+    Live {
+        #[serde(flatten)]
+        live: LiveSlide,
+    },
+    /// The open playlist's pieces, to fetch the missing ones; `null` when
+    /// none is open.
+    Playlist { playlist: Option<PlaylistReply> },
+    /// A piece asked for that can't be sent (the playlist changed, or it
+    /// is gone).
+    Missing { name: String },
     /// The pinned macros.
     Macros { macros: Vec<MacroButton> },
     /// The props. Their pictures come one by one, once each.
@@ -123,6 +146,24 @@ pub(crate) struct TimerReply {
     pub(crate) until: Option<String>,
     /// It goes on counting below zero instead of stopping there.
     pub(crate) keeps_counting: bool,
+}
+
+/// The open playlist as offered to Controllers.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub(crate) struct PlaylistReply {
+    pub(crate) id: String,
+    pub(crate) fingerprint: String,
+    pub(crate) ccli_license: Option<u32>,
+    /// The playlist's own size in bytes (the piece named `playlist`).
+    pub(crate) size: u64,
+    pub(crate) items: Vec<PlaylistItemReply>,
+}
+
+/// One of the open playlist's pieces.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub(crate) struct PlaylistItemReply {
+    pub(crate) name: String,
+    pub(crate) size: u64,
 }
 
 /// Why a remote wasn't let in or was signed out.

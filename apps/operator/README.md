@@ -227,7 +227,8 @@ Settings → Connections → Networking and Remote Control (ADR-0023): when the 
 | [`src/controller/networking/listening.rs`](src/controller/networking/listening.rs) | The Networking switch and port: starting and stopping the server on threads of their own, at launch too, saying why a port can't be used, and the firewall reminder. |
 | [`src/controller/networking/web_remote.rs`](src/controller/networking/web_remote.rs) | The Web Remote: the oldest browsers it works in, downloading it or checking for updates on a thread of its own (progress in the downloads bar), at launch if asked, deleting it, its version and size, and the Host Web Remote switch. |
 | [`src/controller/networking/remote.rs`](src/controller/networking/remote.rs) | The Remote Controller switches and password, the signing key remotes check, devices pairing now with their codes (and stopping them), the paired devices (named by themselves, removed here). |
-| [`src/controller/networking/controls.rs`](src/controller/networking/controls.rs) | What Controllers see (Previous and Next, pinned macros, props, timers), kept up to date once one signs in, and doing what they ask. |
+| [`src/controller/networking/controls.rs`](src/controller/networking/controls.rs) | What Controllers see (Previous and Next, the live slide, pinned macros, props, timers), kept up to date once one signs in, and doing what they ask. |
+| [`src/controller/networking/playlist.rs`](src/controller/networking/playlist.rs) | The open playlist offered to remotes, so they draw the live slide: its slides, pictures, videos' posters and fonts, gathered on a thread once edits settle and read when a device asks. |
 
 ## `src/controller/media/`
 

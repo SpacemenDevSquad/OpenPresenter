@@ -5,6 +5,7 @@
 
 pub(crate) mod controls;
 pub(crate) mod listening;
+pub(crate) mod playlist;
 pub(crate) mod remote;
 pub(crate) mod web_remote;
 
@@ -34,4 +35,11 @@ pub(crate) struct NetworkState {
     controls_ready: bool,
     /// Waits for edits to a prop to settle before remotes see it.
     props_settling: slint::Timer,
+    /// The playlist offered to remotes, by its id.
+    playlist_id: Option<String>,
+    /// Waits for edits to the playlist to settle before remotes are
+    /// offered it.
+    playlist_settling: slint::Timer,
+    /// Counts gatherings, so only the latest is offered.
+    playlist_generation: u64,
 }

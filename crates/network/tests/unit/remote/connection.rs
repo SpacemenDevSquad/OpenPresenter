@@ -91,12 +91,17 @@ fn a_device_pairs_with_the_code_both_screens_show_and_signs_in_again() {
             key: secret.clone()
         }
     );
-    phone.send(r#"{"type":"next"}"#);
+    phone.send(r#"{"type":"next","slide":0}"#);
     assert_eq!(
         next_event(&events),
         Event::Action {
             key: secret.clone(),
-            action: RemoteAction::Next
+            action: RemoteAction::Next {
+                from: crate::LiveSlide {
+                    playlist: None,
+                    slide: Some(0)
+                }
+            }
         }
     );
     drop(phone);
@@ -322,11 +327,12 @@ fn controllers_get_the_controls_once_then_only_what_changes() {
             on: false,
         }],
         timers: Vec::new(),
+        ..Controls::default()
     };
     server.set_controls(controls.clone());
     let (mut tablet, _) = Remote::with_options(server.port());
     tablet.say(r#"{"type":"sign_in","secret":"tablet"}"#);
-    let [slides, macros, props, timers] = tablet.hear_controls();
+    let [slides, _, macros, props, timers, _] = tablet.hear_controls();
     assert_eq!(
         (slides["previous"].clone(), slides["next"].clone()),
         (false.into(), true.into())

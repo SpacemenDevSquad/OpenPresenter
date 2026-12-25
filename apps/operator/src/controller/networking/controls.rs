@@ -29,6 +29,7 @@ impl Controller {
         self.show_timers(true);
         self.redraw_props();
         self.send_controls();
+        self.playlist_changed_for_remotes();
     }
 
     /// Hands the server what Controllers see now. It sends nothing if
@@ -98,6 +99,7 @@ impl Controller {
             .collect();
         Controls {
             slides: slide_buttons(&self.presentation, self.live.slide),
+            live: self.live_for_remotes(),
             macros,
             props: self.remote_props(),
             timers,
@@ -105,11 +107,20 @@ impl Controller {
     }
 
     /// Does what a Controller asked, as the Show tab's keys and quick menu
-    /// do.
+    /// do. Previous and Next move only from the slide the remote saw live:
+    /// sent again, or after someone else moved, they do nothing.
     pub(crate) fn perform_remote_action(&mut self, action: RemoteAction) {
         match action {
-            RemoteAction::Next => self.next(),
-            RemoteAction::Previous => self.previous(),
+            RemoteAction::Next { from } => {
+                if from == self.live_for_remotes() {
+                    self.next();
+                }
+            }
+            RemoteAction::Previous { from } => {
+                if from == self.live_for_remotes() {
+                    self.previous();
+                }
+            }
             // Only pinned macros are on remotes.
             RemoteAction::RunMacro { id } => {
                 if self

@@ -36,13 +36,16 @@ fn everything_goes_first_then_only_what_changed() {
     let mut sent = Sent::default();
     assert_eq!(
         kinds(&sent.replies(&state, now)),
-        ["slides", "macros", "props", "timers"]
+        ["slides", "live", "macros", "props", "timers"]
     );
     assert!(sent.replies(&state, now).is_empty(), "nothing changed");
 
     state.controls.props = vec![prop(1, true)];
     state.controls.slides.next = true;
     assert_eq!(kinds(&sent.replies(&state, now)), ["slides", "props"]);
+    // Going live is the one message a service sends at every slide.
+    state.controls.live.slide = Some(0);
+    assert_eq!(kinds(&sent.replies(&state, now)), ["live"]);
 }
 
 #[test]
@@ -57,7 +60,7 @@ fn each_picture_goes_once_and_again_only_when_redrawn() {
     let first = sent.replies(&state, now);
     assert_eq!(
         kinds(&first),
-        ["slides", "macros", "props", "picture", "timers"]
+        ["slides", "live", "macros", "props", "picture", "timers"]
     );
     assert!(sent.replies(&state, now).is_empty());
 

@@ -92,6 +92,7 @@ impl Controller {
         self.show_preview();
         self.show_playlist();
         self.send_controls();
+        self.playlist_changed_for_remotes();
     }
 
     pub(crate) fn show_live(&mut self) {

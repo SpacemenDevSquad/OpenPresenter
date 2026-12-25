@@ -2,7 +2,8 @@
 //!
 //! It serves the files in the library's web-files folder (the remote's
 //! pages) and lets remotes on other devices move through slides and use
-//! the quick menu ([`Controls`]) over a WebSocket. Each connection makes its own encrypted channel; devices pair
+//! the quick menu ([`Controls`]) over a WebSocket, and draw the live slide
+//! from the open [`Playlist`], sent ahead. Each connection makes its own encrypted channel; devices pair
 //! once as a Controller, with the password if one is required, and then
 //! sign in with the secret they were given.
 //!
@@ -27,8 +28,11 @@ pub mod web_remote;
 pub use address::local_address;
 pub use error::NetworkError;
 pub use event::Event;
-pub use remote::controls::{Controls, MacroButton, PropButton, SlideButtons, TimerRow, TimerTime};
+pub use remote::controls::{
+    Controls, LiveSlide, MacroButton, PropButton, SlideButtons, TimerRow, TimerTime,
+};
 pub use remote::pairing::clean_name;
+pub use remote::playlist::{Playlist, PlaylistItem, PlaylistSource};
 pub use remote::secure::{Identity, IdentityError};
 pub use remote::{RemoteAction, RemoteSettings};
 pub use server::Server;

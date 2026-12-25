@@ -97,16 +97,30 @@ impl Remote {
     }
 
     pub(crate) fn hear(&mut self) -> serde_json::Value {
+        serde_json::from_slice(&self.hear_plain()).expect("json")
+    }
+
+    /// The next sealed message, opened.
+    fn hear_plain(&mut self) -> Vec<u8> {
         loop {
             match self.socket.read().expect("hears") {
-                Message::Binary(sealed) => {
-                    let plain = self.channel.open(&sealed).expect("opens");
-                    return serde_json::from_slice(&plain).expect("json");
-                }
+                Message::Binary(sealed) => return self.channel.open(&sealed).expect("opens"),
                 Message::Text(text) => panic!("unsealed: {text}"),
                 _ => {}
             }
         }
+    }
+
+    /// The next playlist piece's name and bytes, or the JSON heard
+    /// instead.
+    pub(crate) fn hear_piece(&mut self) -> Result<(String, Vec<u8>), serde_json::Value> {
+        let plain = self.hear_plain();
+        if plain.first() != Some(&0) {
+            return Err(serde_json::from_slice(&plain).expect("json"));
+        }
+        let length = usize::from(u16::from_be_bytes([plain[1], plain[2]]));
+        let name = String::from_utf8(plain[3..3 + length].to_vec()).expect("a name");
+        Ok((name, plain[3 + length..].to_vec()))
     }
 
     pub(crate) fn say(&mut self, json: &str) -> serde_json::Value {
@@ -124,9 +138,9 @@ impl Remote {
     }
 
     /// Hears what a Controller is sent after signing in: the slide
-    /// buttons, macros, props and timers.
-    pub(crate) fn hear_controls(&mut self) -> [serde_json::Value; 4] {
-        ["slides", "macros", "props", "timers"].map(|kind| {
+    /// buttons, the live slide, macros, props, timers and the playlist.
+    pub(crate) fn hear_controls(&mut self) -> [serde_json::Value; 6] {
+        ["slides", "live", "macros", "props", "timers", "playlist"].map(|kind| {
             let message = self.hear();
             assert_eq!(message["type"], kind);
             message

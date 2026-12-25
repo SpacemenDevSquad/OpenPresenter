@@ -1,13 +1,15 @@
 //! Remotes: devices that make an encrypted channel, pair once as a
 //! Controller (with a password, if one is required), sign in with the
 //! secret they were given, and then move through slides, run pinned
-//! macros, put props on and off, and start, stop and reset timers.
+//! macros, put props on and off, and start, stop and reset timers. They
+//! are sent the open playlist ahead, to draw the live slide themselves.
 
 pub(crate) mod connection;
 pub(crate) mod controls;
 mod messages;
 pub(crate) mod pairing;
 pub(crate) mod pictures;
+pub(crate) mod playlist;
 pub(crate) mod secure;
 
 use std::collections::{HashMap, HashSet};
@@ -30,12 +32,19 @@ pub struct RemoteSettings {
 
 /// What a remote asks for. Each says what it wants, not what to toggle,
 /// so it is safe to send twice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RemoteAction {
-    /// The next slide (the first, if none is live).
-    Next,
-    /// The previous slide.
-    Previous,
+    /// The next slide (the first, if none is live), only if `from` is
+    /// still live.
+    Next {
+        /// What the remote saw live.
+        from: controls::LiveSlide,
+    },
+    /// The previous slide, only if `from` is still live.
+    Previous {
+        /// What the remote saw live.
+        from: controls::LiveSlide,
+    },
     /// Run the pinned macro `id`.
     RunMacro {
         /// The library's id for it.

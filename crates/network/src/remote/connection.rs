@@ -5,6 +5,7 @@ use super::RemoteState;
 use super::controls::{ControlState, Sent};
 use super::messages::{Refusal, Reply, Request};
 use super::pairing::{clean_name, may_pair, may_start_pairing, may_stay, new_secret, options};
+use super::playlist::{self, Playlist};
 use super::secure::{Channel, Secured, handshake};
 use crate::Event;
 use crate::server::Shared;
@@ -29,9 +30,11 @@ pub(crate) async fn serve(mut socket: WebSocket, shared: Arc<Shared>) {
     let changes = shared.remote.subscribe();
     let controls = shared.controls.subscribe();
     let theme = shared.theme.subscribe();
+    let playlist = shared.playlist.subscribe();
     let mut session = Session {
         controls,
         theme,
+        playlist,
         sent: None,
         connection: shared.next_connection.fetch_add(1, Ordering::Relaxed),
         socket,
@@ -61,6 +64,8 @@ struct Session {
     controls: watch::Receiver<ControlState>,
     /// What this one was sent of it, once signed in.
     sent: Option<Sent>,
+    /// The open playlist, offered once signed in.
+    playlist: watch::Receiver<Option<Arc<Playlist>>>,
     connection: u64,
     socket: WebSocket,
     channel: Channel,
@@ -111,6 +116,10 @@ impl Session {
                     Ok(()) => self.send_controls().await,
                     Err(_) => Next::Close,
                 },
+                changed = self.playlist.changed() => match changed {
+                    Ok(()) => self.offer_playlist().await,
+                    Err(_) => Next::Close,
+                },
             };
             if let Next::Close = next {
                 return;
@@ -131,6 +140,7 @@ impl Session {
                     self.rename(secret, &name);
                     Next::Continue
                 }
+                Request::Fetch { names } => self.send_pieces(&names).await,
                 request => {
                     if let Some(action) = request.action() {
                         self.event(Event::Action {
@@ -284,10 +294,42 @@ impl Session {
         self.send(&Reply::Theme { name }).await
     }
 
-    /// Signed in: everything a Controller sees, from the start.
+    /// Signed in: everything a Controller sees, from the start, then the
+    /// open playlist.
     async fn start_controls(&mut self) -> Next {
         self.sent = Some(Sent::default());
-        self.send_controls().await
+        if let Next::Close = self.send_controls().await {
+            return Next::Close;
+        }
+        self.offer_playlist().await
+    }
+
+    /// Tells a signed-in Controller which playlist is open, and its pieces.
+    async fn offer_playlist(&mut self) -> Next {
+        let offer = playlist::offer(self.playlist.borrow_and_update().as_deref());
+        if self.sent.is_none() {
+            return Next::Continue;
+        }
+        self.send(&offer).await
+    }
+
+    /// Sends the open playlist's pieces named `names`, each sealed on its
+    /// own; says which can't be.
+    async fn send_pieces(&mut self, names: &[String]) -> Next {
+        for name in names {
+            let Some(open) = self.playlist.borrow().clone() else {
+                return Next::Continue;
+            };
+            let read = playlist::read(&open, name).await;
+            let sent = match read.and_then(|bytes| playlist::piece(name, &bytes)) {
+                Some(plain) => self.send_sealed(&plain).await,
+                None => self.send(&Reply::Missing { name: name.clone() }).await,
+            };
+            if let Next::Close = sent {
+                return Next::Close;
+            }
+        }
+        Next::Continue
     }
 
     /// Sends a signed-in Controller what changed in what it sees.
@@ -316,7 +358,12 @@ impl Session {
         let Ok(text) = serde_json::to_vec(reply) else {
             return Next::Close;
         };
-        let sealed = self.channel.seal(&text);
+        self.send_sealed(&text).await
+    }
+
+    /// Seals and sends `plain`. Closes when the remote has gone.
+    async fn send_sealed(&mut self, plain: &[u8]) -> Next {
+        let sealed = self.channel.seal(plain);
         match self.socket.send(Message::Binary(sealed.into())).await {
             Ok(()) => Next::Continue,
             Err(_) => Next::Close,

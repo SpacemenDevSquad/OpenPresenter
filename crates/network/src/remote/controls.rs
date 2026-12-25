@@ -4,7 +4,7 @@
 //! only the parts that changed.
 
 use super::messages::{Reply, TimerReply};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -14,6 +14,8 @@ use std::time::SystemTime;
 pub struct Controls {
     /// Which slide buttons do anything.
     pub slides: SlideButtons,
+    /// The live slide.
+    pub live: LiveSlide,
     /// The pinned macros, in order.
     pub macros: Vec<MacroButton>,
     /// The props, in order.
@@ -30,6 +32,20 @@ pub struct SlideButtons {
     /// There is a slide after the live one, or none is live and there is a
     /// first one.
     pub next: bool,
+}
+
+/// Which slide is live: its number in running order in the playlist
+/// named `playlist` ([`Playlist::id`](super::playlist::Playlist::id)).
+/// Remotes ask to move from it, so a request that comes after someone else
+/// moved changes nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct LiveSlide {
+    /// The open playlist; `None` when none is open.
+    #[serde(default)]
+    pub playlist: Option<String>,
+    /// The live slide; `None` when none is.
+    #[serde(default)]
+    pub slide: Option<usize>,
 }
 
 /// A pinned macro.
@@ -102,6 +118,7 @@ pub(crate) struct ControlState {
 #[derive(Debug, Default)]
 pub(crate) struct Sent {
     slides: Option<SlideButtons>,
+    live: Option<LiveSlide>,
     macros: Option<Vec<MacroButton>>,
     props: Option<Vec<PropButton>>,
     timers: Option<Vec<TimerRow>>,
@@ -120,6 +137,12 @@ impl Sent {
             replies.push(Reply::Slides {
                 previous: controls.slides.previous,
                 next: controls.slides.next,
+            });
+        }
+        if self.live.as_ref() != Some(&controls.live) {
+            self.live = Some(controls.live.clone());
+            replies.push(Reply::Live {
+                live: controls.live.clone(),
             });
         }
         if self.macros.as_ref() != Some(&controls.macros) {

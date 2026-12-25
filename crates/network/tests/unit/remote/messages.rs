@@ -1,4 +1,5 @@
 use super::*;
+use crate::LiveSlide;
 
 #[test]
 fn remotes_sign_in_pair_and_ask_for_actions_in_json() {
@@ -26,7 +27,7 @@ fn remotes_sign_in_pair_and_ask_for_actions_in_json() {
         }
     );
     let actions: Vec<Option<RemoteAction>> = [
-        r#"{"type":"next"}"#,
+        r#"{"type":"next","playlist":"ab","slide":3}"#,
         r#"{"type":"previous"}"#,
         r#"{"type":"run_macro","id":4}"#,
         r#"{"type":"prop","id":5,"on":false}"#,
@@ -44,8 +45,16 @@ fn remotes_sign_in_pair_and_ask_for_actions_in_json() {
     assert_eq!(
         actions,
         [
-            Some(RemoteAction::Next),
-            Some(RemoteAction::Previous),
+            Some(RemoteAction::Next {
+                from: LiveSlide {
+                    playlist: Some("ab".into()),
+                    slide: Some(3)
+                }
+            }),
+            // Nothing open, nothing live.
+            Some(RemoteAction::Previous {
+                from: LiveSlide::default()
+            }),
             Some(RemoteAction::RunMacro { id: 4 }),
             Some(RemoteAction::SetProp { id: 5, on: false }),
             Some(RemoteAction::SetTimer {
@@ -60,6 +69,15 @@ fn remotes_sign_in_pair_and_ask_for_actions_in_json() {
     for gone in ["black", "clear", "jump"] {
         assert!(serde_json::from_str::<Request>(&format!(r#"{{"type":"{gone}"}}"#)).is_err());
     }
+    let fetch: Request =
+        serde_json::from_str(r#"{"type":"fetch","names":["playlist","font/1"]}"#).expect("reads");
+    assert_eq!(
+        fetch,
+        Request::Fetch {
+            names: vec!["playlist".into(), "font/1".into()]
+        }
+    );
+    assert_eq!(fetch.action(), None);
     // An action without what it acts on isn't one.
     assert!(serde_json::from_str::<Request>(r#"{"type":"run_macro"}"#).is_err());
 }
@@ -82,4 +100,24 @@ fn replies_say_what_happened_and_why() {
     assert_eq!(options["new_devices"], false);
     let paired = serde_json::to_value(Reply::Paired { secret: "s".into() }).expect("writes");
     assert_eq!(paired["secret"], "s");
+}
+
+#[test]
+fn the_live_slide_names_its_playlist() {
+    let live = serde_json::to_value(Reply::Live {
+        live: LiveSlide {
+            playlist: Some("ab".into()),
+            slide: Some(2),
+        },
+    })
+    .expect("writes");
+    assert_eq!(
+        live,
+        serde_json::json!({"type": "live", "playlist": "ab", "slide": 2})
+    );
+    let nothing = serde_json::to_value(Reply::Live {
+        live: LiveSlide::default(),
+    })
+    .expect("writes");
+    assert_eq!(nothing["slide"], serde_json::Value::Null);
 }
