@@ -29,6 +29,40 @@ pub struct Playlist {
     pub source: Arc<dyn PlaylistSource>,
 }
 
+/// What Controllers are offered of the open playlist.
+pub enum PlaylistOffer {
+    /// No playlist is open, or it has no slides.
+    Nothing,
+    /// The open playlist has never been saved: remotes get it once it is.
+    Unsaved,
+    /// The playlist as it was last opened or saved.
+    Saved(Playlist),
+}
+
+impl PlaylistOffer {
+    /// The same as `other` for remotes: the same state, playlist and CCLI
+    /// license.
+    fn same_as(&self, other: &PlaylistOffer) -> bool {
+        match (self, other) {
+            (Self::Saved(current), Self::Saved(new)) => {
+                current.id == new.id && current.ccli_license == new.ccli_license
+            }
+            (Self::Nothing, Self::Nothing) | (Self::Unsaved, Self::Unsaved) => true,
+            _ => false,
+        }
+    }
+
+    /// Replaces this offer with `new` unless they are the same. Returns
+    /// whether it changed.
+    pub(crate) fn replace(current: &mut Arc<PlaylistOffer>, new: PlaylistOffer) -> bool {
+        let changed = !current.same_as(&new);
+        if changed {
+            *current = Arc::new(new);
+        }
+        changed
+    }
+}
+
 /// One of a playlist's pieces.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlaylistItem {
@@ -45,9 +79,14 @@ pub trait PlaylistSource: Send + Sync {
     fn read(&self, name: &str) -> Option<Vec<u8>>;
 }
 
-/// What Controllers are told of `playlist`.
-pub(crate) fn offer(playlist: Option<&Playlist>) -> Reply {
+/// What Controllers are told of `offered`.
+pub(crate) fn offer(offered: &PlaylistOffer) -> Reply {
+    let playlist = match offered {
+        PlaylistOffer::Saved(playlist) => Some(playlist),
+        PlaylistOffer::Nothing | PlaylistOffer::Unsaved => None,
+    };
     Reply::Playlist {
+        unsaved: matches!(offered, PlaylistOffer::Unsaved),
         playlist: playlist.map(|playlist| PlaylistReply {
             id: playlist.id.clone(),
             fingerprint: playlist.fingerprint.clone(),
@@ -66,7 +105,7 @@ pub(crate) fn offer(playlist: Option<&Playlist>) -> Reply {
 }
 
 /// The piece of `playlist` named `name`, if it is one of its pieces.
-pub(crate) async fn read(playlist: &Arc<Playlist>, name: &str) -> Option<Vec<u8>> {
+pub(crate) async fn read(playlist: &Playlist, name: &str) -> Option<Vec<u8>> {
     if name == PLAYLIST_NAME {
         return Some(playlist.data.to_vec());
     }
@@ -79,6 +118,15 @@ pub(crate) async fn read(playlist: &Arc<Playlist>, name: &str) -> Option<Vec<u8>
         .await
         .ok()
         .flatten()
+}
+
+/// Piece `name` of the offered playlist as sent, before sealing; `None` if
+/// it can't be sent.
+pub(crate) async fn piece_of(offered: &PlaylistOffer, name: &str) -> Option<Vec<u8>> {
+    let PlaylistOffer::Saved(open) = offered else {
+        return None;
+    };
+    piece(name, &read(open, name).await?)
 }
 
 /// A piece as sent, before sealing: the mark, the name's length (two

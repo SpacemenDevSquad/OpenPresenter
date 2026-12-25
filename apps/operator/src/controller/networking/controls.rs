@@ -29,7 +29,7 @@ impl Controller {
         self.show_timers(true);
         self.redraw_props();
         self.send_controls();
-        self.playlist_changed_for_remotes();
+        self.offer_playlist_to_remotes();
     }
 
     /// Hands the server what Controllers see now. It sends nothing if

@@ -1,4 +1,4 @@
-use super::gather;
+use super::{gather, is_new_save, needs_new_copy};
 use database::Database;
 use model::{
     Element, ImageBox, ImageId, ImageKind, Item, Presentation, Slide, SlideSize, StoredImage,
@@ -86,5 +86,34 @@ fn the_id_changes_only_with_the_playlist() {
     assert!(
         gather(&Presentation::default(), None, None).is_none(),
         "no slides"
+    );
+}
+
+#[test]
+fn remotes_get_a_new_copy_for_another_file_or_an_unsaved_playlist() {
+    let file = std::path::Path::new("/a/service.opp");
+    let copy = (file.to_path_buf(), playlist());
+    assert!(!needs_new_copy(Some(file), Some(&copy)), "an edit waits");
+    assert!(needs_new_copy(Some(file), None), "just opened");
+    let other = std::path::Path::new("/a/other.opp");
+    assert!(needs_new_copy(Some(other), Some(&copy)));
+    assert!(needs_new_copy(None, Some(&copy)), "never saved");
+}
+
+#[test]
+fn only_a_save_of_the_open_file_with_changes_is_new_to_remotes() {
+    let file = std::path::Path::new("/a/service.opp");
+    let copy = (file.to_path_buf(), playlist());
+    assert!(
+        !is_new_save(Some(file), Some(&copy), file, &playlist()),
+        "no changes"
+    );
+    let edited = Presentation::default();
+    assert!(is_new_save(Some(file), Some(&copy), file, &edited));
+    assert!(is_new_save(Some(file), None, file, &playlist()));
+    let other = std::path::Path::new("/a/other.opp");
+    assert!(
+        !is_new_save(Some(other), Some(&copy), file, &edited),
+        "not open now"
     );
 }

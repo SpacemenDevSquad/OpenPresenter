@@ -1,4 +1,4 @@
-use super::{Playlist, PlaylistItem, PlaylistSource, offer, piece, read};
+use super::{Playlist, PlaylistItem, PlaylistOffer, PlaylistSource, offer, piece, read};
 use std::sync::Arc;
 
 /// Every item reads as its own name.
@@ -10,8 +10,8 @@ impl PlaylistSource for Echo {
     }
 }
 
-fn playlist() -> Arc<Playlist> {
-    Arc::new(Playlist {
+fn playlist() -> Playlist {
+    Playlist {
         id: "abc".into(),
         fingerprint: "f".into(),
         ccli_license: Some(7),
@@ -21,7 +21,7 @@ fn playlist() -> Arc<Playlist> {
             size: 7,
         }],
         source: Arc::new(Echo),
-    })
+    }
 }
 
 #[tokio::test]
@@ -50,15 +50,20 @@ fn a_piece_carries_its_name_before_its_bytes() {
 
 #[test]
 fn the_offer_lists_the_pieces_and_their_sizes() {
-    let offered = serde_json::to_value(offer(Some(&playlist()))).expect("writes");
+    let offered = serde_json::to_value(offer(&PlaylistOffer::Saved(playlist()))).expect("writes");
     assert_eq!(offered["type"], "playlist");
     assert_eq!(offered["playlist"]["id"], "abc");
     assert_eq!(offered["playlist"]["size"], 6);
     assert_eq!(offered["playlist"]["ccli_license"], 7);
     assert_eq!(offered["playlist"]["items"][0]["name"], "image/1");
     assert_eq!(offered["playlist"]["items"][0]["size"], 7);
-    let none = serde_json::to_value(offer(None)).expect("writes");
+    assert_eq!(offered["unsaved"], false);
+    let none = serde_json::to_value(offer(&PlaylistOffer::Nothing)).expect("writes");
     assert_eq!(none["playlist"], serde_json::Value::Null);
+    assert_eq!(none["unsaved"], false);
+    let unsaved = serde_json::to_value(offer(&PlaylistOffer::Unsaved)).expect("writes");
+    assert_eq!(unsaved["playlist"], serde_json::Value::Null);
+    assert_eq!(unsaved["unsaved"], true);
 }
 
 #[test]
@@ -93,10 +98,10 @@ fn controllers_are_offered_the_playlist_and_fetch_its_pieces() {
         }],
         source: Arc::new(Echo),
     };
-    server.set_playlist(Some(open()));
+    server.set_playlist(PlaylistOffer::Saved(open()));
     assert_eq!(tablet.hear()["playlist"]["id"], "abc");
     // The same again isn't offered again: the next message is the piece.
-    server.set_playlist(Some(open()));
+    server.set_playlist(PlaylistOffer::Saved(open()));
     tablet.send(r#"{"type":"fetch","names":["playlist","image/1","image/2"]}"#);
     assert_eq!(
         tablet.hear_piece(),
@@ -121,6 +126,12 @@ fn controllers_are_offered_the_playlist_and_fetch_its_pieces() {
     });
     let live = tablet.hear();
     assert_eq!((&live["type"], &live["slide"]), (&"live".into(), &4.into()));
-    server.set_playlist(None);
-    assert_eq!(tablet.hear()["playlist"], serde_json::Value::Null);
+    server.set_playlist(PlaylistOffer::Unsaved);
+    assert_eq!(tablet.hear()["unsaved"], true);
+    server.set_playlist(PlaylistOffer::Nothing);
+    let nothing = tablet.hear();
+    assert_eq!(
+        (&nothing["playlist"], &nothing["unsaved"]),
+        (&serde_json::Value::Null, &false.into())
+    );
 }

@@ -3,7 +3,7 @@
 use crate::remote::connection;
 use crate::remote::controls::{ControlState, Controls, Picture};
 use crate::remote::pictures::jpeg_base64;
-use crate::remote::playlist::Playlist;
+use crate::remote::playlist::PlaylistOffer;
 use crate::remote::{RemoteSettings, RemoteState};
 use crate::{Event, Identity, NetworkError, pages};
 use axum::Router;
@@ -41,7 +41,7 @@ pub(crate) struct Shared {
     /// OpenPresenter's UI theme, which every device is told and follows.
     pub(crate) theme: watch::Sender<String>,
     /// The open playlist, offered to signed-in Controllers.
-    pub(crate) playlist: watch::Sender<Option<Arc<Playlist>>>,
+    pub(crate) playlist: watch::Sender<Arc<PlaylistOffer>>,
     /// The next prop picture's number.
     next_picture: AtomicU64,
     /// OpenPresenter's signing key, for every connection's handshake.
@@ -108,7 +108,7 @@ impl Server {
             remote: watch::Sender::new(state),
             controls: watch::Sender::new(ControlState::default()),
             theme: watch::Sender::new(DEFAULT_THEME.to_owned()),
-            playlist: watch::Sender::new(None),
+            playlist: watch::Sender::new(Arc::new(PlaylistOffer::Nothing)),
             next_picture: AtomicU64::new(0),
             identity,
             next_connection: AtomicU64::new(0),
@@ -190,23 +190,12 @@ impl Server {
         });
     }
 
-    /// Offers `playlist` (`None`: none is open) to every signed-in
-    /// Controller, to fetch the pieces it lacks. Nothing is sent if it is
-    /// the one offered already.
-    pub fn set_playlist(&self, playlist: Option<Playlist>) {
-        self.shared.playlist.send_if_modified(|current| {
-            let same = match (current.as_deref(), &playlist) {
-                (Some(current), Some(new)) => {
-                    current.id == new.id && current.ccli_license == new.ccli_license
-                }
-                (None, None) => true,
-                _ => false,
-            };
-            if !same {
-                *current = playlist.map(Arc::new);
-            }
-            !same
-        });
+    /// Offers `offer` to every signed-in Controller, to fetch the pieces
+    /// it lacks. Nothing is sent if it is the one offered already.
+    pub fn set_playlist(&self, offer: PlaylistOffer) {
+        self.shared
+            .playlist
+            .send_if_modified(|current| PlaylistOffer::replace(current, offer));
     }
 
     /// Gives prop `prop` the picture `width` × `height`, with premultiplied

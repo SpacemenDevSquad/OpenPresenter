@@ -32,7 +32,7 @@ pub use remote::controls::{
     Controls, LiveSlide, MacroButton, PropButton, SlideButtons, TimerRow, TimerTime,
 };
 pub use remote::pairing::clean_name;
-pub use remote::playlist::{Playlist, PlaylistItem, PlaylistSource};
+pub use remote::playlist::{Playlist, PlaylistItem, PlaylistOffer, PlaylistSource};
 pub use remote::secure::{Identity, IdentityError};
 pub use remote::{RemoteAction, RemoteSettings};
 pub use server::Server;

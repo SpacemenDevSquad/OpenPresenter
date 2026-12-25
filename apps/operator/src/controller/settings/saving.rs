@@ -163,6 +163,7 @@ impl Controller {
         match result {
             Ok(()) => {
                 tracing::debug!(file = %path.display(), "autosaved");
+                self.playlist_saved_for_remotes(&path, &saved);
                 if self.file.as_deref() == Some(path.as_path()) && self.presentation == saved {
                     self.unsaved = false;
                     self.show_title();

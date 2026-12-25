@@ -115,8 +115,11 @@ pub(crate) enum Reply {
         live: LiveSlide,
     },
     /// The open playlist's pieces, to fetch the missing ones; `null` when
-    /// none is open.
-    Playlist { playlist: Option<PlaylistReply> },
+    /// none is open or it has never been saved (`unsaved`).
+    Playlist {
+        playlist: Option<PlaylistReply>,
+        unsaved: bool,
+    },
     /// A piece asked for that can't be sent (the playlist changed, or it
     /// is gone).
     Missing { name: String },

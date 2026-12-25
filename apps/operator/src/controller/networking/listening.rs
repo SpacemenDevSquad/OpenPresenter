@@ -136,7 +136,6 @@ impl Controller {
         self.network.pairing.clear();
         self.network.controls_ready = false;
         self.network.playlist_id = None;
-        self.network.playlist_settling.stop();
         self.network.playlist_generation += 1;
         self.show_remote_devices();
     }

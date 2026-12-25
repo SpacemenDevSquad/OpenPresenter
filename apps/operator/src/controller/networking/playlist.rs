@@ -1,50 +1,77 @@
 //! The open playlist for remotes (ADR-0023): its slides, pictures, videos'
 //! posters and fonts, offered to Controllers so the web remote draws the
-//! live slide itself. Gathered on a thread of its own once edits settle;
-//! the pieces are read only when a device asks for them.
+//! live slide itself. Remotes get the playlist as it was opened or saved,
+//! never unsaved edits; the pieces are read only when a device asks.
 
-use crate::controller::{Controller, with_controller};
+use crate::controller::Controller;
 use database::Database;
 use model::{ImageId, MediaHasher, MediaId, Presentation};
-use network::{LiveSlide, Playlist, PlaylistItem, PlaylistSource};
+use network::{LiveSlide, Playlist, PlaylistItem, PlaylistOffer, PlaylistSource};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
-use std::time::Duration;
-
-/// How long after the playlist changes remotes are offered it: edits come
-/// in quick runs.
-const PLAYLIST_SETTLE: Duration = Duration::from_millis(1000);
 
 /// Sizes of pictures already measured, by piece name. Pictures are named
 /// by their bytes, so a size never changes.
 static MEASURED: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Mutex::default);
 
 impl Controller {
-    /// The playlist changed: Controllers are offered it once edits settle.
+    /// Another playlist was opened or started: remotes get it as it is
+    /// now once `presentation_changed` runs.
+    pub(crate) fn forget_remote_copy(&mut self) {
+        self.network.remote_copy = None;
+    }
+
+    /// The playlist changed. Remotes are told only if it is another file,
+    /// or one never saved; edits to a saved one wait for the next save.
     pub(crate) fn playlist_changed_for_remotes(&mut self) {
+        if !needs_new_copy(self.file.as_deref(), self.network.remote_copy.as_ref()) {
+            return;
+        }
+        self.network.remote_copy = self
+            .file
+            .clone()
+            .map(|file| (file, self.presentation.clone()));
+        self.offer_playlist_to_remotes();
+    }
+
+    /// `presentation` was saved to `file`: remotes get it, unless they
+    /// have it already.
+    pub(crate) fn playlist_saved_for_remotes(&mut self, file: &Path, presentation: &Presentation) {
+        let copy = self.network.remote_copy.as_ref();
+        if is_new_save(self.file.as_deref(), copy, file, presentation) {
+            self.network.remote_copy = Some((file.to_path_buf(), presentation.clone()));
+            self.offer_playlist_to_remotes();
+        }
+    }
+
+    /// Offers remotes the saved copy, gathered on a thread of its own, or
+    /// says the playlist isn't saved.
+    pub(crate) fn offer_playlist_to_remotes(&mut self) {
         if !self.network.controls_ready || self.network.server.is_none() {
             return;
         }
-        self.network
-            .playlist_settling
-            .start(slint::TimerMode::SingleShot, PLAYLIST_SETTLE, || {
-                with_controller(Controller::gather_playlist_for_remotes);
-            });
-    }
-
-    /// Gathers the playlist's pieces on a thread of its own.
-    fn gather_playlist_for_remotes(&mut self) {
         self.network.playlist_generation += 1;
+        let Some((_, presentation)) = self.network.remote_copy.clone() else {
+            let offer = if self.presentation.slide_count() == 0 {
+                PlaylistOffer::Nothing
+            } else {
+                PlaylistOffer::Unsaved
+            };
+            return self.offer_to_remotes(offer, None);
+        };
         let generation = self.network.playlist_generation;
-        let presentation = self.presentation.clone();
         let ccli_license = self.ccli_license();
         let gathering = std::thread::Builder::new()
             .name("remote-playlist".into())
             .spawn(move || {
                 let playlist = gather(&presentation, ccli_license, open_database());
                 crate::controller::with_controller_later(move |controller| {
-                    controller.playlist_gathered(generation, playlist)
+                    if generation == controller.network.playlist_generation {
+                        let id = playlist.as_ref().map(|playlist| playlist.id.clone());
+                        let offer = playlist.map_or(PlaylistOffer::Nothing, PlaylistOffer::Saved);
+                        controller.offer_to_remotes(offer, id);
+                    }
                 });
             });
         if let Err(error) = gathering {
@@ -52,16 +79,12 @@ impl Controller {
         }
     }
 
-    /// Offers the gathered playlist, unless another was asked for since.
-    fn playlist_gathered(&mut self, generation: u64, playlist: Option<Playlist>) {
-        if generation != self.network.playlist_generation {
-            return;
-        }
+    fn offer_to_remotes(&mut self, offer: PlaylistOffer, id: Option<String>) {
         let Some(server) = &self.network.server else {
             return;
         };
-        self.network.playlist_id = playlist.as_ref().map(|playlist| playlist.id.clone());
-        server.set_playlist(playlist);
+        self.network.playlist_id = id;
+        server.set_playlist(offer);
         self.send_controls();
     }
 
@@ -72,6 +95,27 @@ impl Controller {
             slide: self.live.slide,
         }
     }
+}
+
+/// The playlist as it was last opened or saved, and its file.
+pub(crate) type RemoteCopy = (PathBuf, Presentation);
+
+/// Whether remotes need a new copy after a change: the open file is
+/// another one, or the playlist has never been saved.
+fn needs_new_copy(file: Option<&Path>, copy: Option<&RemoteCopy>) -> bool {
+    file.is_none_or(|file| copy.is_none_or(|(copy_file, _)| copy_file != file))
+}
+
+/// Whether saving `saved` to `saved_file` gives remotes something new: it
+/// is the open file, and not the copy they have.
+fn is_new_save(
+    open_file: Option<&Path>,
+    copy: Option<&RemoteCopy>,
+    saved_file: &Path,
+    saved: &Presentation,
+) -> bool {
+    open_file == Some(saved_file)
+        && copy.is_none_or(|(copy_file, copy)| copy_file != saved_file || copy != saved)
 }
 
 /// The library database, for reading pictures off the window's thread.

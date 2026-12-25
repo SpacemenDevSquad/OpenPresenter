@@ -5,7 +5,7 @@ use super::RemoteState;
 use super::controls::{ControlState, Sent};
 use super::messages::{Refusal, Reply, Request};
 use super::pairing::{clean_name, may_pair, may_start_pairing, may_stay, new_secret, options};
-use super::playlist::{self, Playlist};
+use super::playlist::{self, PlaylistOffer};
 use super::secure::{Channel, Secured, handshake};
 use crate::Event;
 use crate::server::Shared;
@@ -65,7 +65,7 @@ struct Session {
     /// What this one was sent of it, once signed in.
     sent: Option<Sent>,
     /// The open playlist, offered once signed in.
-    playlist: watch::Receiver<Option<Arc<Playlist>>>,
+    playlist: watch::Receiver<Arc<PlaylistOffer>>,
     connection: u64,
     socket: WebSocket,
     channel: Channel,
@@ -306,7 +306,7 @@ impl Session {
 
     /// Tells a signed-in Controller which playlist is open, and its pieces.
     async fn offer_playlist(&mut self) -> Next {
-        let offer = playlist::offer(self.playlist.borrow_and_update().as_deref());
+        let offer = playlist::offer(&self.playlist.borrow_and_update());
         if self.sent.is_none() {
             return Next::Continue;
         }
@@ -317,11 +317,8 @@ impl Session {
     /// own; says which can't be.
     async fn send_pieces(&mut self, names: &[String]) -> Next {
         for name in names {
-            let Some(open) = self.playlist.borrow().clone() else {
-                return Next::Continue;
-            };
-            let read = playlist::read(&open, name).await;
-            let sent = match read.and_then(|bytes| playlist::piece(name, &bytes)) {
+            let offered = Arc::clone(&self.playlist.borrow());
+            let sent = match playlist::piece_of(&offered, name).await {
                 Some(plain) => self.send_sealed(&plain).await,
                 None => self.send(&Reply::Missing { name: name.clone() }).await,
             };

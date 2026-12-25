@@ -349,7 +349,9 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Controller with the OpenPresenter Examples playlist open: "Getting slides" once, then the live slide above Previous and Next, as on the display (fonts, pictures, shapes); a video shows its poster, a camera or display a gray box | | | |
 | Change slides in OpenPresenter: the remote follows at once; reload the remote: the slide shows again without fetching (no "Getting slides") | | | |
 | Tap Next with OpenPresenter's network off: "Going to the next slide" stays; turn networking back on: it goes to the next slide once, and the line goes; tapping Previous while waiting changes the line to "Going back a slide" | | | |
-| Edit a slide in OpenPresenter: the remote's slide changes about a second after typing stops | | | |
+| Edit a slide in OpenPresenter: the remote keeps the saved slide until Save (or an autosave); then only the changed pictures are fetched | | | |
+| A new playlist never saved: the remote says "Please save the playlist on OpenPresenter to view the slides." until it is saved | | | |
+| Add a slide without saving and make it live: the remote shows an X and the same message | | | |
 | An older remote or OpenPresenter (different data): "Update OpenPresenter or the Web Remote to see slides", and the buttons still work | | | |
 | Safari 14 or Chrome 90: "Slides can't show in this browser", and the buttons still work | | | |
 

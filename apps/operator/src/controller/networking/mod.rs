@@ -37,9 +37,9 @@ pub(crate) struct NetworkState {
     props_settling: slint::Timer,
     /// The playlist offered to remotes, by its id.
     playlist_id: Option<String>,
-    /// Waits for edits to the playlist to settle before remotes are
-    /// offered it.
-    playlist_settling: slint::Timer,
+    /// The playlist as it was last opened or saved, and its file: what
+    /// remotes get. `None` while it has never been saved.
+    remote_copy: Option<playlist::RemoteCopy>,
     /// Counts gatherings, so only the latest is offered.
     playlist_generation: u64,
 }

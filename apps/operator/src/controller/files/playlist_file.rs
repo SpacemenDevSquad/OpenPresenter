@@ -22,6 +22,7 @@ impl Controller {
         self.unsaved = false;
         self.playlist_selected = None;
         self.import_name = None;
+        self.forget_remote_copy();
     }
 
     /// Takes over a presentation that the output engine already has.
@@ -145,6 +146,8 @@ impl Controller {
                 let renamed = self.file.as_deref() != Some(path);
                 self.file = Some(path.to_path_buf());
                 self.unsaved = false;
+                let saved = self.presentation.clone();
+                self.playlist_saved_for_remotes(path, &saved);
                 if renamed {
                     // A new file: it joins the recent files (ADR-0004).
                     self.remember_recent(path);
