@@ -203,3 +203,30 @@ fn large_pictures_are_shrunk_smoothly() {
     let [red, ..] = pixel(&image, 120, 135);
     assert!((90..=165).contains(&red), "gray, not black or white: {red}");
 }
+
+#[test]
+fn a_picture_that_arrives_later_is_drawn_once_missing_ones_are_forgotten() {
+    let picture = webp_picture(8, 8, [255, 255, 255, 255]);
+    let slide = Slide {
+        elements: vec![Element::Image(model::ImageBox::filling(
+            SIZE,
+            picture.id.clone(),
+        ))],
+        ..Slide::default()
+    };
+    let arrived = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let source = arrived.clone();
+    let mut renderer = SlideRenderer::new();
+    renderer.set_image_source(Box::new(move |_: &model::ImageId| {
+        source.lock().expect("not poisoned").clone()
+    }));
+    let draw = |renderer: &mut SlideRenderer| {
+        let image = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("draws");
+        lit(&image).count()
+    };
+    assert_eq!(draw(&mut renderer), 0, "not there yet");
+    *arrived.lock().expect("not poisoned") = Some(picture);
+    assert_eq!(draw(&mut renderer), 0, "missing is remembered");
+    renderer.forget_missing_pictures();
+    assert!(draw(&mut renderer) > 0);
+}

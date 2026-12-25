@@ -137,6 +137,12 @@ impl SlideRenderer {
         self.images.set_source(source);
     }
 
+    /// Looks again for pictures its source didn't have before: the source
+    /// has more now (the web remote receives them one at a time).
+    pub fn forget_missing_pictures(&mut self) {
+        self.images.forget_missing();
+    }
+
     /// Draws `slide`, designed at `slide_size`, into a `width` x `height`
     /// image: scaled to fit, with black bars if the shapes differ.
     pub fn render(

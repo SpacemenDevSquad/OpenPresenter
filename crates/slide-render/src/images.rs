@@ -68,6 +68,11 @@ impl Images {
         self.posters.clear();
     }
 
+    /// Looks again for pictures that weren't found before.
+    pub(crate) fn forget_missing(&mut self) {
+        self.decoded.retain(|_, decoded| decoded.is_some());
+    }
+
     /// Draws `video`'s poster into its frame (ADR-0011), cropped like it
     /// (ADR-0006). Returns false if it has none (or it can't be read).
     pub(crate) fn draw_poster(
