@@ -100,6 +100,30 @@ impl SlideRenderer {
         }
     }
 
+    /// Creates a renderer with no fonts at all, for where there is no
+    /// fonts folder or system fonts: a browser (the web remote). Give it
+    /// fonts with [`SlideRenderer::add_font`]; text in a family it lacks
+    /// is drawn in [`DEFAULT_FAMILY`], so add that one first.
+    pub fn without_fonts() -> Self {
+        let mut database = fontdb::Database::new();
+        database.set_sans_serif_family(DEFAULT_FAMILY);
+        let font_system = FontSystem::new_with_locale_and_db("en-US".to_string(), database);
+        Self {
+            font_system,
+            // There are none to load.
+            system_fonts_loaded: true,
+            added_fonts: crate::added_fonts::AddedFonts::default(),
+            images: images::Images::default(),
+            show_audio: false,
+        }
+    }
+
+    /// Adds a font file's bytes (TrueType, OpenType or a collection).
+    pub fn add_font(&mut self, bytes: Vec<u8>) {
+        // `db_mut` also forgets cosmic-text's cached font matches.
+        self.font_system.db_mut().load_font_data(bytes);
+    }
+
     /// Whether sounds on slides show as an icon (ADR-0012): on in the
     /// operator's editor and thumbnails, off (the default) for what the
     /// audience sees.

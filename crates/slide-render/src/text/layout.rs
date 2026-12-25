@@ -89,10 +89,13 @@ impl SlideRenderer {
         box_width: f32,
         wrap: Wrap,
     ) -> Buffer {
-        let mut buffer = Buffer::new(
-            &mut self.font_system,
-            Metrics::relative(font_size, line_height(&text_box.style)),
-        );
+        let metrics = Metrics::relative(font_size, line_height(&text_box.style));
+        // cosmic-text can't shape even an empty line without a single font
+        // (a renderer made `without_fonts` and given none): no lines then.
+        if self.font_system.db().is_empty() {
+            return Buffer::new_empty(metrics);
+        }
+        let mut buffer = Buffer::new(&mut self.font_system, metrics);
         buffer.set_wrap(wrap);
         buffer.set_size(Some(box_width), None);
         let align = match text_box.style.alignment {
