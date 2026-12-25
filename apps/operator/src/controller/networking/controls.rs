@@ -7,7 +7,7 @@
 //! what changed.
 
 use crate::controller::Controller;
-use crate::controller::quick_timers::counting::{self, State};
+use macros::timers::counting::{self, State};
 use model::{MacroSymbol, Presentation};
 use network::{Controls, MacroButton, RemoteAction, SlideButtons, TimerRow, TimerTime};
 use slide_render::RenderedSlide;

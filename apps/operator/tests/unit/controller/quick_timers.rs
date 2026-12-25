@@ -1,5 +1,5 @@
 use super::ListedTimer;
-use super::counting::State;
+use macros::timers::counting::State;
 use std::time::{Duration, SystemTime};
 
 #[test]

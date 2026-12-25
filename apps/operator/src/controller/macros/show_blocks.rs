@@ -1,10 +1,10 @@
 //! Showing the blocks, and the choices in their menus.
 
 use crate::controller::Controller;
-use crate::controller::macros::canvas::kinds::LAST_KIND;
-use crate::controller::macros::canvas::values::{Choice, value_label};
 use crate::ui::{MacroBlock, Macros};
 use database::DesignKind;
+use macros::canvas::kinds::LAST_KIND;
+use macros::canvas::values::{Choice, value_label};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 impl Controller {

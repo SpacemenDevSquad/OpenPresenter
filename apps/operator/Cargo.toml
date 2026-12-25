@@ -26,6 +26,7 @@ import-pptx.workspace = true
 media.workspace = true
 database.workspace = true
 slide-render.workspace = true
+macros.workspace = true
 # The playlist as the web remote's renderer reads it (ADR-0023).
 postcard.workspace = true
 # `unstable-winit-030`: files dropped on the window (ADR-0006).

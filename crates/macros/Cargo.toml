@@ -1,0 +1,18 @@
+[package]
+name = "macros"
+description = "OpenPresenter's macros without a window: the blocks on the canvas, running them, and timers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+model.workspace = true
+protocol.workspace = true
+chrono.workspace = true
+
+[lints]
+workspace = true

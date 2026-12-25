@@ -14,13 +14,12 @@
 //! Text boxes can show one too (ADR-0010): what every timer shows is sent
 //! to the output engine whenever it changes.
 
-pub(crate) mod counting;
 mod dialog;
 
 use crate::controller::Controller;
 use crate::ui::{QuickTimers, TimerEntry};
-use counting::State;
 use database::TimerId;
+use macros::timers::counting::{self, State};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::time::{Duration, SystemTime};
 

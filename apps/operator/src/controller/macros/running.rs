@@ -1,11 +1,11 @@
 //! Running macros.
 
 use crate::controller::Controller;
-use crate::controller::macros::runner;
-use crate::controller::macros::runner::Runner;
-use crate::controller::macros::runner::actions::Action;
-use crate::controller::macros::runner::variables::Variables;
 use database::MacroId;
+use macros::runner;
+use macros::runner::Runner;
+use macros::runner::actions::Action;
+use macros::runner::variables::Variables;
 use slint::ComponentHandle;
 use std::time::{Duration, Instant};
 

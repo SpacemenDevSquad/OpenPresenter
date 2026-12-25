@@ -34,6 +34,7 @@ logs = { path = "crates/logs" }
 updates = { path = "crates/updates" }
 scripture = { path = "crates/scripture" }
 https = { path = "crates/https" }
+macros = { path = "crates/macros" }
 network = { path = "crates/network" }
 
 # Text layout and drawing (slide-render). No fontconfig: we only use our

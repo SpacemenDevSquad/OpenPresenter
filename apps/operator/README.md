@@ -174,7 +174,7 @@ The library of presentations.
 
 ## `src/controller/macros/`
 
-Making macros out of blocks, and running them. `canvas/` works with the blocks and `runner/` steps through a macro. Neither knows about the window.
+Making macros out of blocks, and running them, in the window. The blocks themselves and running a macro step by step are in `crates/macros`.
 
 | File | What it does |
 |---|---|
@@ -187,25 +187,7 @@ Making macros out of blocks, and running them. `canvas/` works with the blocks a
 | [`src/controller/macros/hotkeys.rs`](src/controller/macros/hotkeys.rs) | Sets a hotkey for each macro. |
 | [`src/controller/macros/running.rs`](src/controller/macros/running.rs) | Runs macros, with their variables and "When it changes" stacks. |
 | [`src/controller/macros/performing.rs`](src/controller/macros/performing.rs) | Carries out what a running macro asks for. |
-| [`src/controller/macros/canvas/mod.rs`](src/controller/macros/canvas/mod.rs) | The blocks on the canvas, as plain data. |
-| [`src/controller/macros/canvas/kinds.rs`](src/controller/macros/canvas/kinds.rs) | Lists the kinds of blocks and what each can do. |
-| [`src/controller/macros/canvas/lists.rs`](src/controller/macros/canvas/lists.rs) | Keeps the stacks of blocks, and the ones inside others. |
-| [`src/controller/macros/canvas/palette.rs`](src/controller/macros/canvas/palette.rs) | What the palette's blocks' menus chose, for the blocks dragged out. |
-| [`src/controller/macros/canvas/values.rs`](src/controller/macros/canvas/values.rs) | Reads and changes the values in a block. |
-| [`src/controller/macros/canvas/embedding.rs`](src/controller/macros/canvas/embedding.rs) | Puts blocks inside the fields of other blocks. |
-| [`src/controller/macros/canvas/variables.rs`](src/controller/macros/canvas/variables.rs) | The macro's variables on the canvas: where they fit, renaming them, and changing their kind. |
-| [`src/controller/macros/canvas/dragging.rs`](src/controller/macros/canvas/dragging.rs) | Drags blocks and snaps them together. |
-| [`src/controller/macros/canvas/selection.rs`](src/controller/macros/canvas/selection.rs) | Selects, copies and deletes blocks. |
-| [`src/controller/macros/canvas/places.rs`](src/controller/macros/canvas/places.rs) | Works out where every block is. |
-| [`src/controller/macros/canvas/sizes.rs`](src/controller/macros/canvas/sizes.rs) | Works out how large every block is. |
-| [`src/controller/macros/canvas/from_macro.rs`](src/controller/macros/canvas/from_macro.rs) | Lays a saved macro out as blocks. |
-| [`src/controller/macros/canvas/to_macro.rs`](src/controller/macros/canvas/to_macro.rs) | Turns the blocks back into a macro. |
-| [`src/controller/macros/runner/mod.rs`](src/controller/macros/runner/mod.rs) | Steps through a macro, one action at a time. |
-| [`src/controller/macros/runner/actions.rs`](src/controller/macros/runner/actions.rs) | Lists what a running macro can ask for. |
-| [`src/controller/macros/runner/conditions.rs`](src/controller/macros/runner/conditions.rs) | Tells whether a condition is true right now. |
-| [`src/controller/macros/runner/variables.rs`](src/controller/macros/runner/variables.rs) | A run's variables, and the values blocks take from them. |
 | [`src/controller/macros/timers/mod.rs`](src/controller/macros/timers/mod.rs) | What timer blocks do to the Show tab's timers, their "When timer ends" stacks, and the text boxes showing a timer. |
-| [`src/controller/macros/timers/times.rs`](src/controller/macros/timers/times.rs) | Reads and writes lengths and times of day (the Show tab's timers use it too). |
 
 ## `src/controller/quick_timers/`
 
@@ -214,7 +196,6 @@ The Show tab's Timers: kept in the library, started, stopped and reset from the 
 | File | What it does |
 |---|---|
 | [`src/controller/quick_timers/mod.rs`](src/controller/quick_timers/mod.rs) | Reads the timers when first needed, starts, stops and resets them, and shows their times while one runs; notices timers ending. |
-| [`src/controller/quick_timers/counting.rs`](src/controller/quick_timers/counting.rs) | How a timer counts by the clock: the time left, stopping at zero, and the time of day it counts to. |
 | [`src/controller/quick_timers/dialog.rs`](src/controller/quick_timers/dialog.rs) | The window that makes or changes a timer, and deleting one. |
 
 ## `src/controller/networking/`
