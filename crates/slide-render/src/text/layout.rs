@@ -104,8 +104,12 @@ impl SlideRenderer {
             // lines, and lyrics are lines typed with Enter.
             TextAlignment::Justify => Align::Left,
         };
+        // Every piece gets its own metrics: cosmic-text makes a line as tall
+        // as its tallest piece that has them, ignoring the rest, so a line
+        // with only a small or lowered piece would otherwise be squeezed.
         let base = raised(
-            text_attrs(&text_box.style, family),
+            text_attrs(&text_box.style, family)
+                .metrics(Metrics::relative(font_size, line_height(&text_box.style))),
             text_box.style.raise,
             font_size,
             &text_box.style,
@@ -176,10 +180,11 @@ fn raised<'a>(attrs: Attrs<'a>, raise: TextRaise, size: f32, style: &TextStyle) 
         TextRaise::Raised => RAISED_MARK,
         TextRaise::Lowered => LOWERED_MARK,
     };
+    // Smaller letters, but the line keeps the height of full-size text.
     attrs
-        .metrics(Metrics::relative(
+        .metrics(Metrics::new(
             (size * RAISED_SIZE).max(1.0),
-            line_height(style),
+            size.max(1.0) * line_height(style),
         ))
         .metadata(mark)
 }
@@ -219,11 +224,9 @@ fn span_attrs<'a>(style: &TextStyle, span: &TextSpan, family: &'a str, ratio: f3
         color: span.color.unwrap_or(style.color),
         ..style.clone()
     };
-    let mut attrs = text_attrs(&merged, family);
     let size = span.font_size.unwrap_or(style.font_size) as f32 * ratio;
-    if span.font_size.is_some() {
-        attrs = attrs.metrics(Metrics::relative(size.max(1.0), line_height(style)));
-    }
+    let attrs =
+        text_attrs(&merged, family).metrics(Metrics::relative(size.max(1.0), line_height(style)));
     raised(attrs, span.raise.unwrap_or(style.raise), size, style)
 }
 

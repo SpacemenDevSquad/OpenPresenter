@@ -52,6 +52,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Macros:** scrolling the blocks on the right moved the canvas a little, and could scroll them sideways.
 - **Macros:** a selected block's outline could be hidden: under the Repeat or If it was in, or under the blocks inside it.
 - **Linux:** listing sound and camera devices on two threads at once could crash OpenPresenter.
+- Lines with raised, lowered or smaller text were squeezed against the line above.
 - **macOS:** the app icon is the same size and shape as other apps' icons, and follows the dark and tinted icon styles of macOS 26 and later.
 
 ## [0.12.0] — 2026-12-15 — Downloads, updates and a new look (pre-release)
