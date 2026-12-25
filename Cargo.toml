@@ -69,7 +69,8 @@ serde_json = "1"
 
 # Operator UI (apps/operator only). Slint under its GPL-3.0-only option;
 # rfd shows the OS's native open/save dialogs. See ADR-0001.
-slint = "1.19"
+# Without the system tray, which nothing uses (on Linux it also brings ksni).
+slint = { version = "1.19", default-features = false, features = ["std", "backend-default", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2"] }
 slint-build = "1.19"
 # Clicks through the real UI in tests, with no window (tests only). Its
 # version goes with slint's.
