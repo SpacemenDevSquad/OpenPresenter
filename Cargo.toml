@@ -205,6 +205,9 @@ strip = true
 inherits = "release"
 opt-level = "z"
 lto = true
+# wasm-bindgen reads which WebAssembly features are used from a section
+# stripping removes; it drops the names itself (--remove-name-section).
+strip = false
 
 [profile.fast-release]
 inherits = "release"

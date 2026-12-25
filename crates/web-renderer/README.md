@@ -14,7 +14,7 @@ The web remote's release builds it from this repository's `main` branch:
 
 ```sh
 cargo build -p web-renderer --target wasm32-unknown-unknown --profile web
-wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/web/web_renderer.wasm
+wasm-bindgen --target web --remove-name-section --out-dir pkg target/wasm32-unknown-unknown/web/web_renderer.wasm
 ```
 
 `wasm-bindgen` must be the version in `Cargo.lock`. The web remote draws slides only when its renderer's data fingerprint matches OpenPresenter's (`model::DATA_FINGERPRINT`), so every OpenPresenter release has a web remote release beside it.
