@@ -8,12 +8,6 @@ use std::path::PathBuf;
 pub(crate) fn database_images() -> Box<dyn slide_render::ImageSource> {
     let database = database::library_path()
         .and_then(|path| database::Database::open(&path))
-        .inspect(|database| {
-            // The operator may be writing at that moment: wait a little.
-            if let Err(error) = database.set_busy_timeout(std::time::Duration::from_secs(2)) {
-                tracing::warn!(%error, "couldn't set the database's wait time");
-            }
-        })
         .map_err(|error| tracing::warn!(%error, "pictures can't be read from the database"))
         .ok();
     Box::new(move |id: &model::ImageId| database.as_ref()?.image(id).ok().flatten())
