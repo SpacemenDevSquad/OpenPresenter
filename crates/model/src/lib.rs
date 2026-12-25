@@ -28,6 +28,12 @@
 //! version 1 and older files simply don't open; from 1.0 on, bump the
 //! format version and add code that converts older files (ADR-0004).
 
+/// A hash of this crate's code, ignoring comments: equal only when two
+/// programs were built with the same data types, so data one encoded with
+/// `postcard` can be read by the other (ADR-0023). Worked out by
+/// `build.rs`.
+pub const DATA_FINGERPRINT: &str = include!(concat!(env!("OUT_DIR"), "/fingerprint.rs"));
+
 mod color;
 mod defaults;
 mod designs;
@@ -81,3 +87,7 @@ pub use transitions::{Direction, Transition, TransitionKind};
 #[cfg(test)]
 #[path = "../tests/unit/support.rs"]
 mod test_support;
+
+#[cfg(test)]
+#[path = "../tests/unit/fingerprint.rs"]
+mod fingerprint_tests;
