@@ -1,6 +1,6 @@
 # Web renderer
 
-OpenPresenter's slide renderer built as WebAssembly, so the web remote draws the live slide exactly as the displays do (ADR-0023). Later a wireless display will use it too. It reads only what OpenPresenter sends: a playlist, its pictures, videos' posters and fonts.
+OpenPresenter's slide renderer built as WebAssembly, so the web remote draws the live slide exactly as the displays do (ADR-0023). It reads only what OpenPresenter sends: a playlist, its pictures, videos' posters and fonts.
 
 | File | What it does |
 |---|---|

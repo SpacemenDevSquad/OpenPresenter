@@ -3,7 +3,7 @@
 //! OpenPresenter's own slide renderer (`slide-render`) built as
 //! WebAssembly, so the web remote draws slides exactly as the displays do
 //! (ADR-0023). It is built from this repository by the web remote's
-//! release, and later serves a wireless display too.
+//! release.
 //!
 //! ## Limits
 //!
