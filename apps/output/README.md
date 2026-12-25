@@ -40,6 +40,7 @@ The heart of the program: the thread that owns the windows on the displays and k
 | [`src/app/playing/live_input.rs`](src/app/playing/live_input.rs) | Runs the cameras, displays and sound inputs on the live slide. |
 | [`src/app/playing/volume.rs`](src/app/playing/volume.rs) | Works out how loud everything is. |
 | [`src/app/playing/video_error.rs`](src/app/playing/video_error.rs) | Says on the display that a video can't play. |
+| [`src/app/playing/wake.rs`](src/app/playing/wake.rs) | Lets players wake the window thread for a new picture or a lost sound device. |
 
 ## `src/audio/`
 
