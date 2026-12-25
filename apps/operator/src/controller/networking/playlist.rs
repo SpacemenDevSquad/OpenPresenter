@@ -43,10 +43,8 @@ impl Controller {
             .name("remote-playlist".into())
             .spawn(move || {
                 let playlist = gather(&presentation, ccli_license, open_database());
-                let _ = slint::invoke_from_event_loop(move || {
-                    with_controller(|controller| {
-                        controller.playlist_gathered(generation, playlist)
-                    });
+                crate::controller::with_controller_later(move |controller| {
+                    controller.playlist_gathered(generation, playlist)
                 });
             });
         if let Err(error) = gathering {

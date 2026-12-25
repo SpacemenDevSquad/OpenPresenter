@@ -152,21 +152,15 @@ impl Controller {
                         }
                         None => Err("it has no file name".to_string()),
                     };
-                    let _ = slint::invoke_from_event_loop(move || {
-                        crate::controller::with_controller(|controller| {
-                            controller.library_video_unpacked(packed, result);
-                        });
+                    crate::controller::with_controller_later(move |controller| {
+                        controller.library_video_unpacked(packed, result);
                     });
                 }
-                let _ = slint::invoke_from_event_loop(|| {
-                    crate::controller::with_controller(|controller| {
-                        controller.conversions.adding =
-                            controller.conversions.adding.saturating_sub(1);
-                        controller.wipe_converting_folder();
-                        // The videos' folder grew: Settings → Media
-                        // shows its new size.
-                        controller.show_video_settings();
-                    });
+                crate::controller::with_controller_later(|controller| {
+                    controller.conversions.adding = controller.conversions.adding.saturating_sub(1);
+                    controller.wipe_converting_folder();
+                    // The videos' folder grew: Settings → Media shows its new size.
+                    controller.show_video_settings();
                 });
             });
         if let Err(error) = spawned {

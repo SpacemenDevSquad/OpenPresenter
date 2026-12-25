@@ -2,7 +2,7 @@
 //! the network, and on which port.
 
 use crate::controller::window::show_error;
-use crate::controller::{Controller, with_controller};
+use crate::controller::{Controller, with_controller_later};
 use crate::ui;
 use network::{NetworkError, Server};
 use slint::ComponentHandle;
@@ -95,14 +95,10 @@ impl Controller {
                     remote,
                     devices,
                     |event| {
-                        let _ = slint::invoke_from_event_loop(move || {
-                            with_controller(|controller| controller.network_event(event));
-                        });
+                        with_controller_later(move |controller| controller.network_event(event));
                     },
                 );
-                let _ = slint::invoke_from_event_loop(move || {
-                    with_controller(|controller| controller.network_started(started));
-                });
+                with_controller_later(move |controller| controller.network_started(started));
             });
         if let Err(error) = spawned {
             self.network.starting = false;

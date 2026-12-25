@@ -146,11 +146,9 @@ impl Controller {
                 };
                 let result = presentation_file::save(&path, &presentation, &attachments)
                     .map_err(|error| error.to_string());
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|controller| {
+                crate::controller::with_controller_later(move |controller| {
                         controller.autosaved(path, presentation, result);
                     });
-                });
             });
         if let Err(error) = spawned {
             self.autosaving = false;

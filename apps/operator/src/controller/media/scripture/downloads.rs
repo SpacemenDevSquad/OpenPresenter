@@ -61,18 +61,14 @@ impl Controller {
                     let percent = (done.min(total) * 100 / total) as u32;
                     if percent != sent {
                         sent = percent;
-                        let _ = slint::invoke_from_event_loop(move || {
-                            crate::controller::with_controller(|controller| {
-                                controller.translation_progress(percent as f32 / 100.0);
-                            });
+                        crate::controller::with_controller_later(move |controller| {
+                            controller.translation_progress(percent as f32 / 100.0);
                         });
                     }
                 })
                 .map_err(|error| super::problem("", &error));
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|controller| {
-                        controller.translation_downloaded(result);
-                    });
+                crate::controller::with_controller_later(move |controller| {
+                    controller.translation_downloaded(result);
                 });
             });
         if let Err(error) = spawned {

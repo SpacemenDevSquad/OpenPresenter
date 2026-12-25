@@ -78,8 +78,8 @@ impl Controller {
             .spawn(move || {
                 let mut progress = report_progress(stopped);
                 let result = Place::here().and_then(|place| place.prepare(&change, &mut progress));
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|c| c.library_prepared(change, result));
+                crate::controller::with_controller_later(move |c| {
+                    c.library_prepared(change, result)
                 });
             });
         if let Err(error) = spawned {
@@ -167,13 +167,11 @@ pub(crate) fn report_progress(stopped: Arc<AtomicBool>) -> impl FnMut(f32) -> Co
         let percent = (progress * 100.0) as i32;
         if percent != shown {
             shown = percent;
-            let _ = slint::invoke_from_event_loop(move || {
-                crate::controller::with_controller(|controller| {
-                    if let Some(ui) = controller.ui.upgrade() {
-                        ui.global::<ui::ProgressDialog>()
-                            .set_progress(percent as f32 / 100.0);
-                    }
-                });
+            crate::controller::with_controller_later(move |controller| {
+                if let Some(ui) = controller.ui.upgrade() {
+                    ui.global::<ui::ProgressDialog>()
+                        .set_progress(percent as f32 / 100.0);
+                }
             });
         }
         if stopped.load(Ordering::Relaxed) {

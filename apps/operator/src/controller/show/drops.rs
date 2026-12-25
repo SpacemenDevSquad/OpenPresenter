@@ -62,10 +62,8 @@ impl Controller {
                 .name("add-picture".into())
                 .spawn(move || {
                     let result = media::import_file(&path);
-                    let _ = slint::invoke_from_event_loop(move || {
-                        crate::controller::with_controller(|controller| {
-                            controller.show_picture_ready(&slide, &path, result);
-                        });
+                    crate::controller::with_controller_later(move |controller| {
+                        controller.show_picture_ready(&slide, &path, result);
                     });
                 });
             if let Err(error) = spawned {

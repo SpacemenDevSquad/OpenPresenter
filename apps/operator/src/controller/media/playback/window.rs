@@ -287,13 +287,11 @@ fn reporter(serial: u64) -> impl Fn(PreviewEvent) + Send + Sync + 'static {
             });
         }
         PreviewEvent::Ended => {
-            let _ = slint::invoke_from_event_loop(move || {
-                crate::controller::with_controller(|c| c.playback_stopped(serial, None));
-            });
+            crate::controller::with_controller_later(move |c| c.playback_stopped(serial, None));
         }
         PreviewEvent::Failed(reason) => {
-            let _ = slint::invoke_from_event_loop(move || {
-                crate::controller::with_controller(|c| c.playback_stopped(serial, Some(reason)));
+            crate::controller::with_controller_later(move |c| {
+                c.playback_stopped(serial, Some(reason))
             });
         }
     }

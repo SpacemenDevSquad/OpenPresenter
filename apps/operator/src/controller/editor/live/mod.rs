@@ -159,10 +159,8 @@ impl Controller {
             return;
         };
         let started = media::LivePreview::start(source.clone(), move |event| {
-            let _ = slint::invoke_from_event_loop(move || {
-                crate::controller::with_controller(|controller| {
-                    controller.live_preview_event(serial, event)
-                });
+            crate::controller::with_controller_later(move |controller| {
+                controller.live_preview_event(serial, event)
             });
         });
         match started {

@@ -33,7 +33,9 @@ pub use crate::controller::editor::text_effects::TextNumber;
 pub use crate::controller::playlist::list::SlideAction;
 pub(crate) use crate::controller::settings::backups::FIRST_BACKUP_DELAY;
 pub(crate) use crate::controller::settings::updates::DELAY_AFTER_START as UPDATE_CHECK_DELAY;
-pub(crate) use crate::controller::shared::{start, stop, try_with_controller, with_controller};
+pub(crate) use crate::controller::shared::{
+    start, stop, try_with_controller, with_controller, with_controller_later,
+};
 use crate::previews::Previews;
 use crate::ui::{AppWindow, SlideData};
 use model::{Item, LibraryDeck, Presentation};

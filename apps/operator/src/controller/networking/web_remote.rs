@@ -5,7 +5,7 @@
 
 use crate::controller::media::folders::{folder_size, format_size};
 use crate::controller::window::show_error;
-use crate::controller::{Controller, with_controller};
+use crate::controller::{Controller, with_controller_later};
 use crate::ui;
 use network::web_remote::{self, Progress, Release, WebRemoteError};
 use slint::ComponentHandle;
@@ -102,19 +102,15 @@ impl Controller {
                             let percent = (bar_progress(step) * 100.0) as u32;
                             if sent != Some(percent) {
                                 sent = Some(percent);
-                                let _ = slint::invoke_from_event_loop(move || {
-                                    with_controller(|controller| {
-                                        controller.web_remote_progressed(percent as f32 / 100.0);
-                                    });
+                                with_controller_later(move |controller| {
+                                    controller.web_remote_progressed(percent as f32 / 100.0);
                                 });
                             }
                         })
                         .map(Fetched::Installed)
                     }
                 });
-                let _ = slint::invoke_from_event_loop(move || {
-                    with_controller(|controller| controller.web_remote_fetched(fetched));
-                });
+                with_controller_later(move |controller| controller.web_remote_fetched(fetched));
             });
         if let Err(error) = spawned {
             self.network.fetching_web_remote = false;
@@ -184,9 +180,7 @@ impl Controller {
                     .ok()
                     .filter(|release| updates::is_newer(&release.version, &installed));
                 if let Some(release) = newer {
-                    let _ = slint::invoke_from_event_loop(move || {
-                        with_controller(|controller| controller.offer_web_remote(&release));
-                    });
+                    with_controller_later(move |controller| controller.offer_web_remote(&release));
                 }
             });
         if let Err(error) = spawned {
