@@ -95,25 +95,19 @@ impl Controller {
             self.live = state.live;
             self.show_live();
         }
-        // The overlay is the operator's setting (ADR-0011).
+        // These settings are the operator's: the output engine keeps none
+        // of its own (ADR-0010), so they are all sent again.
         self.send_debug_overlay();
-        // So is the church's CCLI license number (ADR-0010).
         self.send_ccli_license();
-        // So is the sound device slides play through (ADR-0012).
         self.send_audio_output();
-        // And the video decoder (ADR-0011).
         self.send_video_decoder();
         self.send_preview_look();
-        // And how displays are split into outputs (ADR-0003).
         self.send_splits();
-        // The output engine keeps no screens of its own (ADR-0010): send
-        // them again even if they haven't changed here.
         self.display_screens.clear();
         self.link.send(Command::SetScreens {
             screens: Vec::new(),
         });
         self.send_screens();
-        // So do the timers' texts (ADR-0010): read now if they weren't.
         self.quick_timers.sent = None;
         self.listed_timers();
         self.show_timers(false);
