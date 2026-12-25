@@ -2,7 +2,7 @@
 
 use crate::checking::Download;
 use crate::error::UpdateError;
-use crate::source::{PUBLIC_KEY, agent, public_key};
+use crate::source::{PUBLIC_KEY, public_key};
 use std::io::{Read, Write};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
@@ -55,7 +55,7 @@ pub fn download(
         &public_key(PUBLIC_KEY)?,
         progress,
         |url| {
-            let response = agent(None)
+            let response = https::agent(None)
                 .get(url)
                 .call()
                 .map_err(|error| UpdateError::Network(error.to_string()))?;

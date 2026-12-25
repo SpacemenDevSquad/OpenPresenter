@@ -15,7 +15,7 @@ Bible translations: downloading them from the [Free Use Bible API](https://bible
 | [`src/reference.rs`](src/reference.rs) | Reads a typed reference such as "John 3:16" and finds its verses. |
 | [`src/languages.rs`](src/languages.rs) | Matches translations to the computer's language, to list them first. |
 | [`src/search.rs`](src/search.rs) | Finds verses of a downloaded translation by their words. |
-| [`src/source.rs`](src/source.rs) | Where translations come from, and how they are fetched. |
+| [`src/source.rs`](src/source.rs) | Where translations come from, and how big they may be. |
 | [`src/error.rs`](src/error.rs) | What can go wrong, in words the user can read. |
 | [`tests/unit/`](tests/unit/) | The tests, laid out in the same folders as `src/`; `support.rs` builds a small made-up Bible. The real download runs only with `OPENPRESENTER_NETWORK_TESTS` set, and the real YouVersion listing only with `OPENPRESENTER_YOUVERSION_KEY`. |
 | [`tests/fixtures/`](tests/fixtures/) | A made-up translation, list and YouVersion page that the tests read. |

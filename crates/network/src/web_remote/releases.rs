@@ -1,9 +1,9 @@
 //! Finding the newest release of the web remote on GitHub.
 
 use super::WebRemoteError;
+use https::ReadUpTo;
 use serde::Deserialize;
 use std::io::Read;
-use std::time::Duration;
 
 /// The list of releases, newest first.
 const RELEASES_URL: &str =
@@ -44,15 +44,12 @@ struct GitHubAsset {
 /// Asks GitHub for the newest release with the web remote's zip; a
 /// pre-release counts only with `pre_releases`. Blocking.
 pub fn latest_release(pre_releases: bool) -> Result<Release, WebRemoteError> {
-    let list = agent()
+    let list = https::agent(None)
         .get(RELEASES_URL)
         .header("Accept", "application/vnd.github+json")
         .call()
         .map_err(network)?
-        .body_mut()
-        .with_config()
-        .limit(MAX_LIST_BYTES)
-        .read_to_vec()
+        .read_up_to(MAX_LIST_BYTES)
         .map_err(network)?;
     newest(&list, pre_releases)
 }
@@ -86,7 +83,10 @@ pub(crate) fn download(
     release: &Release,
     mut progress: impl FnMut(f32),
 ) -> Result<Vec<u8>, WebRemoteError> {
-    let response = agent().get(&release.zip_url).call().map_err(network)?;
+    let response = https::agent(None)
+        .get(&release.zip_url)
+        .call()
+        .map_err(network)?;
     let total: Option<u64> = response
         .headers()
         .get("content-length")
@@ -112,23 +112,6 @@ pub(crate) fn download(
         return Err(WebRemoteError::Damaged("it is far too big".to_owned()));
     }
     Ok(bytes)
-}
-
-/// An HTTPS client that trusts what this computer trusts (so it also works
-/// behind a church's filtering proxy) and says only that it is
-/// OpenPresenter.
-fn agent() -> ureq::Agent {
-    let tls = ureq::tls::TlsConfig::builder()
-        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
-        .build();
-    ureq::Agent::config_builder()
-        .tls_config(tls)
-        .timeout_connect(Some(Duration::from_secs(20)))
-        .timeout_per_read(Some(Duration::from_secs(30)))
-        .user_agent("OpenPresenter")
-        .https_only(true)
-        .build()
-        .into()
 }
 
 fn network(error: ureq::Error) -> WebRemoteError {

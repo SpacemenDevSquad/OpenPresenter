@@ -5,8 +5,9 @@
 
 use crate::bible::{Bible, Book, Chapter, Translation, Verse};
 use crate::error::ScriptureError;
-use crate::source::{MAX_CATALOG_BYTES, agent};
+use crate::source::MAX_CATALOG_BYTES;
 use crate::youversion::{YOUVERSION_API, YouVersionBible, youversion_error};
+use https::ReadUpTo;
 use serde::Deserialize;
 
 /// A YouVersion translation's outline: its books, chapters and verse
@@ -94,15 +95,12 @@ pub fn fetch_youversion_chapter(
 
 /// One GET of the API with `key`.
 fn get(key: &str, path: &str) -> Result<Vec<u8>, ScriptureError> {
-    agent()
+    https::agent(None)
         .get(format!("{YOUVERSION_API}/{path}"))
         .header("X-YVP-App-Key", key.trim())
         .call()
         .map_err(youversion_error)?
-        .body_mut()
-        .with_config()
-        .limit(MAX_CATALOG_BYTES)
-        .read_to_vec()
+        .read_up_to(MAX_CATALOG_BYTES)
         .map_err(youversion_error)
 }
 

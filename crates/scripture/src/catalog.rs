@@ -2,7 +2,8 @@
 //! (`available_translations.json`).
 
 use crate::error::ScriptureError;
-use crate::source::{API, MAX_CATALOG_BYTES, agent, network};
+use crate::source::{API, MAX_CATALOG_BYTES, network};
+use https::ReadUpTo;
 use serde::Deserialize;
 
 /// One translation that can be downloaded.
@@ -38,14 +39,11 @@ struct Catalog {
 /// Downloads the list of translations. Blocking: call it off the window
 /// thread.
 pub fn fetch_catalog() -> Result<Vec<Listing>, ScriptureError> {
-    let bytes = agent()
+    let bytes = https::agent(None)
         .get(format!("{API}/available_translations.json"))
         .call()
         .map_err(network)?
-        .body_mut()
-        .with_config()
-        .limit(MAX_CATALOG_BYTES)
-        .read_to_vec()
+        .read_up_to(MAX_CATALOG_BYTES)
         .map_err(network)?;
     parse_catalog(&bytes)
 }

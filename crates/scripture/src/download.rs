@@ -2,7 +2,7 @@
 
 use crate::bible::{Translation, plain_id, write_bible};
 use crate::error::ScriptureError;
-use crate::source::{API, MAX_TRANSLATION_BYTES, agent, network};
+use crate::source::{API, MAX_TRANSLATION_BYTES, network};
 use std::io::Read;
 use std::path::Path;
 
@@ -16,7 +16,7 @@ pub fn download_translation(
     mut progress: impl FnMut(u64, Option<u64>),
 ) -> Result<Translation, ScriptureError> {
     let id = plain_id(id).ok_or_else(|| ScriptureError::BadId(id.to_string()))?;
-    let response = agent()
+    let response = https::agent(None)
         .get(format!("{API}/{id}/complete.simple.json"))
         .call()
         .map_err(network)?;
