@@ -80,7 +80,7 @@ It must run well on a ten-year-old laptop. Breaking one of these budgets is a bu
 | Transitions | Steady 60 fps on the reference hardware (`docs/user_testing.md`) |
 | Idle CPU and GPU | Near zero |
 | Memory, both programs, typical library | Under 300 MB |
-| Installed size | Goal: under 100 MB (macOS is at about 110) |
+| Installed size | Goal: under 100 MB (macOS is at about 112) |
 
 - Draw a slide once and show it many times. Never lay out or draw text per frame.
 - Redraw only when something changes. Idle is near zero CPU and GPU.

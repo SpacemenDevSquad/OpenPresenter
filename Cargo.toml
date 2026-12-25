@@ -190,7 +190,10 @@ undocumented_unsafe_blocks = "warn"
 # Build profiles. Speed is the top priority, so release builds are optimized hard.
 # ---------------------------------------------------------------------------
 [profile.release]
-lto = "thin"
+# Whole-program optimization: the programs are about 4 MB smaller than with
+# "thin" (operator 45.4 to 42.5 MB, output 13.1 to 11.8 on Apple Silicon),
+# and no slower. Only release builds take longer.
+lto = "fat"
 codegen-units = 1
 # Leave out the symbol names (they only help read crash reports): about
 # 6 MB smaller, nothing changes for users. Installers that want readable
