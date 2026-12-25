@@ -3,7 +3,7 @@
 use crate::controller::Controller;
 use crate::previews::{self, Purpose};
 use crate::ui;
-use model::Slide;
+use model::{Presentation, Screen, Slide, SlideSize};
 use protocol::{Backdrop, BackdropStop, Command, DisplayInfo, PreviewLook};
 use slint::{Brush, ComponentHandle};
 
@@ -88,35 +88,23 @@ impl Controller {
             .set_aspect(width as f32 / height as f32);
 
         self.preview_serial += 1;
-        match self
-            .live
-            .visible_slide()
-            .and_then(|index| self.presentation.slides_with_decks().nth(index))
-        {
-            Some((slide, deck)) => {
+        let screen = self
+            .display_screens
+            .iter()
+            .find(|chosen| chosen.display == display.label)
+            .map(|chosen| &chosen.screen);
+        let shown = self.live.visible_slide().and_then(|index| {
+            shown_on_display(&self.presentation, index, screen, self.ccli_license())
+        });
+        match shown {
+            Some((slide, slide_size)) => {
                 let preview_height = (PREVIEW_WIDTH as u64 * height as u64 / width as u64).max(1);
-                // What this display shows: with its screen, if it has one
-                // (ADR-0010).
-                let screen = self
-                    .display_screens
-                    .iter()
-                    .find(|chosen| chosen.display == display.label);
-                let slide = match (screen, self.live.visible_slide()) {
-                    (Some(chosen), Some(index)) => {
-                        let slides: Vec<Slide> = self.presentation.slides().cloned().collect();
-                        let song_info = deck.info.shown_lines(self.ccli_license());
-                        chosen
-                            .screen
-                            .screen_view(&slides, index, deck.slide_size, &song_info)
-                    }
-                    _ => Slide::clone(slide),
-                };
                 self.previews.request(previews::Job {
                     purpose: Purpose::OutputPreview {
                         serial: self.preview_serial,
                     },
                     slide,
-                    slide_size: deck.slide_size,
+                    slide_size,
                     caret_box: None,
                     width: PREVIEW_WIDTH,
                     height: preview_height as u32,
@@ -126,6 +114,29 @@ impl Controller {
             None => ui.global::<ui::OutputPreview>().set_has_image(false),
         }
     }
+}
+
+/// What a display shows while slide `index` (in running order) is live,
+/// and the slide's size: with its `screen`, if it has one (ADR-0010).
+/// Boxes showing a slide's words or the song's details show them, as on
+/// the display; timers and clocks keep their stand-ins, which only the
+/// output engine fills in.
+pub(crate) fn shown_on_display(
+    presentation: &Presentation,
+    index: usize,
+    screen: Option<&Screen>,
+    ccli_license: Option<u32>,
+) -> Option<(Slide, SlideSize)> {
+    let (slide, deck) = presentation.slides_with_decks().nth(index)?;
+    let slides: Vec<Slide> = presentation.slides().cloned().collect();
+    let song_info = deck.info.shown_lines(ccli_license);
+    let shown = match screen {
+        Some(screen) => screen.screen_view(&slides, index, deck.slide_size, &song_info),
+        None => slide
+            .with_text_sources(&slides, index, &song_info)
+            .unwrap_or_else(|| slide.clone()),
+    };
+    Some((shown, deck.slide_size))
 }
 
 /// The theme's backdrop as the output engine draws it: a linear gradient,
