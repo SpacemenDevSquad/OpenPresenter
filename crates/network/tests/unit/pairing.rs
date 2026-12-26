@@ -1,16 +1,16 @@
 use super::*;
-use crate::RemoteSettings;
+use crate::PairingSettings;
 
-fn state(allow_new_devices: bool, require_password: bool, password: &str) -> RemoteState {
-    RemoteState {
-        settings: RemoteSettings {
-            allow_controller: true,
+fn state(allow_new_devices: bool, require_password: bool, password: &str) -> PairingState {
+    PairingState {
+        settings: PairingSettings {
+            allowed: true,
             allow_new_devices,
             require_password,
             password: password.into(),
         },
         devices: [("known".to_owned(), "Phone".to_owned())].into(),
-        ..RemoteState::default()
+        ..PairingState::default()
     }
 }
 
@@ -48,8 +48,8 @@ fn nobody_pairs_while_new_devices_or_controllers_are_off() {
         Err(Refusal::NewDevicesOff)
     );
     let mut controller_off = state(true, false, "");
-    controller_off.settings.allow_controller = false;
-    assert_eq!(may_pair(&controller_off, ""), Err(Refusal::ControllerOff));
+    controller_off.settings.allowed = false;
+    assert_eq!(may_pair(&controller_off, ""), Err(Refusal::Off));
 }
 
 #[test]
@@ -60,33 +60,8 @@ fn paired_devices_stay_while_controllers_are_allowed_even_when_new_ones_are_not(
         Err(Refusal::UnknownDevice)
     );
     let mut controller_off = state(true, true, "amen");
-    controller_off.settings.allow_controller = false;
-    assert_eq!(
-        may_stay(&controller_off, "known"),
-        Err(Refusal::ControllerOff)
-    );
-}
-
-#[test]
-fn devices_are_told_what_they_may_do() {
-    assert_eq!(
-        options(&state(true, false, "")),
-        Reply::Options {
-            controller: true,
-            new_devices: true,
-            password: false
-        }
-    );
-    let mut controller_off = state(true, true, "amen");
-    controller_off.settings.allow_controller = false;
-    assert_eq!(
-        options(&controller_off),
-        Reply::Options {
-            controller: false,
-            new_devices: false,
-            password: true
-        }
-    );
+    controller_off.settings.allowed = false;
+    assert_eq!(may_stay(&controller_off, "known"), Err(Refusal::Off));
 }
 
 #[test]

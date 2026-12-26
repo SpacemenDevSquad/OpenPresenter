@@ -7,6 +7,7 @@ OpenPresenter's server on the local network (ADR-0023). It serves the web remote
 | [`src/lib.rs`](src/lib.rs) | The start of the crate: what the server does, and what other crates can use. |
 | [`src/server.rs`](src/server.rs) | Starts and stops the server, and passes on changes to hosting, the remote's settings and devices. |
 | [`src/pages.rs`](src/pages.rs) | Serves the web-files folder while hosting the web remote; refuses every request, with no page, otherwise. |
+| [`src/pairing.rs`](src/pairing.rs) | Who may pair, sign in and stay, for remotes and mirrors alike; why a device is refused; new secrets, and device names cleaned of hidden characters (20 characters at most). |
 | [`src/event.rs`](src/event.rs) | What the server tells the operator: devices pairing (with their codes), paired, renamed, connecting, leaving and asking for something. |
 | [`src/address.rs`](src/address.rs) | This computer's address on the local network. |
 | [`src/error.rs`](src/error.rs) | Why the server couldn't start. |
@@ -15,7 +16,6 @@ OpenPresenter's server on the local network (ADR-0023). It serves the web remote
 | [`src/remote/controls.rs`](src/remote/controls.rs) | What Controllers see (slide buttons, the live slide, pinned macros, props, timers), and what each was last sent, to send only what changed. |
 | [`src/remote/pictures.rs`](src/remote/pictures.rs) | Props' pictures as small JPEGs in base64. |
 | [`src/remote/playlist.rs`](src/remote/playlist.rs) | The open playlist offered to Controllers as named pieces with their sizes, and each piece sealed and sent when asked for. |
-| [`src/remote/pairing.rs`](src/remote/pairing.rs) | Who may pair, sign in and stay, and what devices are told they may do; new secrets, and device names cleaned of hidden characters (20 characters at most). |
 | [`src/remote/connection.rs`](src/remote/connection.rs) | One remote's WebSocket: its channel, pairing or signing in, and its requests until it leaves. |
 | [`src/remote/secure/mod.rs`](src/remote/secure/mod.rs) | The encrypted channel, and hex. |
 | [`src/remote/secure/identity.rs`](src/remote/secure/identity.rs) | OpenPresenter's long-term signing key, saved by the operator. |

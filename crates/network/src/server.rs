@@ -1,10 +1,10 @@
 //! Starting and stopping the server, and telling it about changes.
 
+use crate::pairing::{PairingSettings, PairingState};
 use crate::remote::connection;
 use crate::remote::controls::{ControlState, Controls, Picture};
 use crate::remote::pictures::jpeg_base64;
 use crate::remote::playlist::PlaylistOffer;
-use crate::remote::{RemoteSettings, RemoteState};
 use crate::{Event, Identity, NetworkError, pages};
 use axum::Router;
 use axum::extract::State;
@@ -35,7 +35,7 @@ const STOP_TIME: Duration = Duration::from_secs(1);
 /// What every connection shares.
 pub(crate) struct Shared {
     /// The remote settings and paired devices. Connections watch it.
-    pub(crate) remote: watch::Sender<RemoteState>,
+    pub(crate) remote: watch::Sender<PairingState>,
     /// What signed-in Controllers see. Connections watch it.
     pub(crate) controls: watch::Sender<ControlState>,
     /// OpenPresenter's UI theme, which every device is told and follows.
@@ -77,7 +77,7 @@ impl Server {
         web_files: PathBuf,
         hosting: bool,
         identity: Identity,
-        remote: RemoteSettings,
+        remote: PairingSettings,
         devices: impl IntoIterator<Item = (String, String)>,
         events: impl Fn(Event) + Send + Sync + 'static,
     ) -> Result<Self, NetworkError> {
@@ -99,7 +99,7 @@ impl Server {
             .enable_time()
             .build()
             .map_err(NetworkError::Threads)?;
-        let state = RemoteState {
+        let state = PairingState {
             settings: remote,
             devices: devices.into_iter().collect(),
             stopped_pairings: HashSet::new(),
@@ -150,7 +150,7 @@ impl Server {
 
     /// Changes how remotes may connect. Devices that may no longer stay are
     /// signed out.
-    pub fn set_remote(&self, settings: RemoteSettings) {
+    pub fn set_remote(&self, settings: PairingSettings) {
         self.shared
             .remote
             .send_modify(|state| state.settings = settings);
