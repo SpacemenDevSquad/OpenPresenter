@@ -5,7 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the idea! Please check `features.md` first; it may already be planned.
+        Thanks for the idea! Please check [`docs/features.md`](https://github.com/SpacemenDevSquad/OpenPresenter/blob/main/docs/features.md) first; it may already be planned.
+        Ideas for the web remote on phones go to [OpenPresenter Remote](https://github.com/SpacemenDevSquad/OpenPresenter-Remote-Web/issues/new/choose).
         New ideas are added to that list and built one at a time.
   - type: textarea
     id: problem

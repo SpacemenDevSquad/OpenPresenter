@@ -2,6 +2,10 @@ name: Bug report
 description: Something isn't working the way it should.
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        A problem in the web remote's own pages (on a phone or browser) goes to [OpenPresenter Remote](https://github.com/SpacemenDevSquad/OpenPresenter-Remote-Web/issues/new/choose). Please leave out songs, pictures and anything private.
   - type: textarea
     id: what-happened
     attributes:
@@ -42,9 +46,11 @@ body:
     attributes:
       label: OpenPresenter version
       placeholder: e.g. v0.1.0
+    validations:
+      required: true
   - type: textarea
     id: logs
     attributes:
       label: Logs
-      description: Paste any relevant log output.
+      description: Settings → Developer opens the log folder. Paste the newest file's relevant lines, or a crash file.
       render: text
