@@ -8,8 +8,10 @@ use crate::ui;
 use qrcode::{Color, QrCode};
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 
-/// The light border scanners need around the code, in modules.
-const QUIET_ZONE: usize = 4;
+/// The light border around the code, in modules. The standard asks for
+/// four; phones' cameras read two, which keeps the code large beside the
+/// section.
+const QUIET_ZONE: usize = 2;
 
 impl Controller {
     /// Shows the QR code while browsers are given the Web Remote at an

@@ -76,13 +76,13 @@ export component WebRemoteOptions inherits Rectangle {
         y: options.y;
         width: options.height;
         height: options.height;
-        border-radius: 8px;
+        // The code's own light border is the margin: rounded corners stay
+        // inside it.
+        border-radius: 4px;
         background: #FFFFFF;
         Image {
-            x: 4px;
-            y: 4px;
-            width: parent.width - 8px;
-            height: parent.height - 8px;
+            width: parent.width;
+            height: parent.height;
             source: NetworkSettings.web-qr;
             image-rendering: pixelated;
         }
