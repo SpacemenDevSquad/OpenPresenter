@@ -167,6 +167,7 @@ pub(crate) fn convert_element(
     let margins = text.margins.clone().unwrap_or_default();
     let frame = inset(frame, &margins);
     Some(Element::Text(TextBox {
+        tag: model::Tag::new(),
         frame,
         text: document.text,
         style,

@@ -14,6 +14,7 @@ impl TextBox {
         let margin_x = (f64::from(size.width) * DEFAULT_MARGIN_FRACTION).round() as u32;
         let margin_y = (f64::from(size.height) * DEFAULT_MARGIN_FRACTION).round() as u32;
         Self {
+            tag: crate::Tag::new(),
             frame: Frame {
                 x: margin_x as i32,
                 y: margin_y as i32,

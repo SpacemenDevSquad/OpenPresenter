@@ -80,6 +80,7 @@ fn styled_slide(size: SlideSize) -> Slide {
         ..model::Ellipse::new_on(size)
     }));
     slide.elements.push(Element::Rectangle(Rectangle {
+        tag: model::Tag::new(),
         frame: Frame {
             x: 0,
             y: 860,
@@ -104,6 +105,7 @@ fn styled_slide(size: SlideSize) -> Slide {
         "Welcome!\nPlease find a seat",
     )));
     slide.elements.push(Element::Text(TextBox {
+        tag: model::Tag::new(),
         frame: Frame {
             x: -10,
             y: 900,

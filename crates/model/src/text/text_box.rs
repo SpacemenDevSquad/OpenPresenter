@@ -4,6 +4,7 @@ use crate::color::Color;
 use crate::elements::shapes::StrokeStyle;
 use crate::frame::Frame;
 use crate::gradient::Gradient;
+use crate::tag::Tag;
 use crate::text::spans::{common_prefix, common_suffix};
 use crate::text::style::{TextSpan, TextStyle};
 use serde::{Deserialize, Serialize};
@@ -47,6 +48,9 @@ pub struct TextBox {
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     pub hidden: bool,
+    /// Its name while open, never saved (ADR-0024).
+    #[serde(skip)]
+    pub tag: Tag,
 }
 
 /// What a text box shows instead of its own text (ADR-0010).

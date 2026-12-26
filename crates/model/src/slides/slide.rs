@@ -3,6 +3,7 @@
 use crate::elements::element::Element;
 use crate::frame::SlideSize;
 use crate::slides::labels::SlideLabel;
+use crate::tag::Tag;
 use crate::text::text_box::TextBox;
 use crate::transitions::Transition;
 use serde::{Deserialize, Serialize};
@@ -24,6 +25,9 @@ pub struct Slide {
     /// The slide's own transition into it, instead of its deck's
     /// (ADR-0005). `None` uses the deck's.
     pub transition: Option<Transition>,
+    /// Its name while open, never saved (ADR-0024).
+    #[serde(skip)]
+    pub tag: Tag,
 }
 
 impl Slide {
@@ -36,6 +40,7 @@ impl Slide {
     /// A slide with `text` in one box that fills a slide of `size`.
     pub fn from_text(text: impl Into<String>, size: SlideSize) -> Self {
         Self {
+            tag: Tag::new(),
             elements: vec![Element::Text(TextBox::filling(size, text))],
             label: None,
             disabled: false,
@@ -146,6 +151,7 @@ impl Slide {
         let scale_y = f64::from(to.height) / f64::from(from.height);
         let scale = scale_x.min(scale_y);
         Self {
+            tag: Tag::new(),
             elements: self
                 .elements
                 .iter()

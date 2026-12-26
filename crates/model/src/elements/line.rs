@@ -4,6 +4,7 @@ use crate::color::Color;
 use crate::elements::curve;
 use crate::elements::shapes::StrokeStyle;
 use crate::frame::{Frame, SlideSize};
+use crate::tag::Tag;
 use serde::{Deserialize, Serialize};
 
 /// A place a [`Line`] goes through, in slide pixels.
@@ -39,6 +40,9 @@ pub struct Line {
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere; the
     /// editor can't select or move it.
     pub hidden: bool,
+    /// Its name while open, never saved (ADR-0024).
+    #[serde(skip)]
+    pub tag: Tag,
 }
 
 impl Line {
@@ -47,6 +51,7 @@ impl Line {
         let frame = Frame::centered(size, size.width * 2 / 5, 1);
         let right = frame.width as i32;
         Self {
+            tag: Tag::new(),
             frame,
             points: vec![LinePoint { x: 0, y: 0 }, LinePoint { x: right, y: 0 }],
             stroke_width: 8,

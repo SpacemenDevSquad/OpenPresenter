@@ -6,6 +6,7 @@ use crate::elements::image::ImageBox;
 use crate::elements::shapes::StrokeStyle;
 use crate::frame::{Frame, SlideSize};
 use crate::stored_media::{ImageId, MediaId};
+use crate::tag::Tag;
 use serde::{Deserialize, Serialize};
 
 /// A video on a slide (ADR-0011), stretched to its frame, with the
@@ -51,6 +52,9 @@ pub struct VideoBox {
     /// How loud its sound plays, in percent (ADR-0011): 50 is as recorded,
     /// 0 silent, 100 twice as loud.
     pub volume: u32,
+    /// Its name while open, never saved (ADR-0024).
+    #[serde(skip)]
+    pub tag: Tag,
 }
 
 /// How a video or sound plays: what the Playback window sets (ADR-0011, ADR-0012).
@@ -140,6 +144,7 @@ impl VideoBox {
     pub fn new_on(size: SlideSize, media: MediaId, width: u32, height: u32) -> Self {
         let picture = ImageBox::new_on(size, ImageId(String::new()), width, height);
         Self {
+            tag: Tag::new(),
             frame: picture.frame,
             media,
             looping: false,

@@ -72,6 +72,7 @@ impl SlideRenderer {
         let shape = |element: &Element, fill, stroke_width| {
             let outline = element.outline();
             Element::Rectangle(model::Rectangle {
+                tag: model::Tag::new(),
                 frame: *element.frame(),
                 fill,
                 gradient: None,
